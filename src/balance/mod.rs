@@ -28,6 +28,11 @@
 //! want one more ([`Pack`]), which a reading acts on nothing by; a
 //! watch holds that verdict too, for the one thing that does, a
 //! packer's pass ([`pass`]).
+//!
+//! And each machine that is over says, in its row, the idle session
+//! it would move and the machine with room it would move it to
+//! ([`WouldMove`]): said only, since nothing carries a session by a
+//! reading yet.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fs;
@@ -42,11 +47,13 @@ use crate::record::{Session, State};
 use crate::room::Limit;
 
 mod hours;
+mod moves;
 mod pack;
 mod paid;
 mod shown;
 
 pub use hours::{Busiest, Mean, Stretch, over, stretch_said, within};
+pub use moves::WouldMove;
 pub use pack::{
     Act, Beside, Bites, Cordon, Emptiest, Lacks, Overhead, Pack, Standing, Unsaid, Verdict,
     VerdictHeld, Why, pass,
@@ -270,6 +277,12 @@ pub struct Load {
     /// How old its facts are, in seconds, where they say when.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub age: Option<i64>,
+    /// What it would give up while it is over, and where to, as this
+    /// reading alone tells it ([`WouldMove`]): said, and nothing
+    /// carries it. Left out of one that isn't over or takes no work,
+    /// and of a row kept before it was said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub would_move: Option<WouldMove>,
 }
 
 /// Something wrong with how work is placed.
@@ -302,10 +315,11 @@ pub enum Flag {
 /// Reads the realm's balance from `machines` and `sessions` as of `now`.
 #[must_use]
 pub fn read(machines: &[Machine], sessions: &[Session], now: jiff::Timestamp) -> Reading {
-    let loads: Vec<Load> = machines
+    let mut loads: Vec<Load> = machines
         .iter()
         .map(|machine| load(machine, sessions, now))
         .collect();
+    moves::say(&mut loads, sessions);
     let known: Vec<f64> = loads
         .iter()
         .filter(|one| one.ready)
@@ -444,6 +458,7 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
         idle: count(State::Idle),
         busy_per_core,
         age,
+        would_move: None,
     }
 }
 
@@ -1488,5 +1503,178 @@ mod tests {
             "untouched"
         );
         assert!(!folder.path().join(NOW_FILE).exists(), "nothing renamed");
+    }
+
+    /// What the row of `name` in `reading` says it would move, as a
+    /// line kept of it holds it: null where it says nothing of one.
+    fn would_move(reading: &Reading, name: &str) -> serde_json::Value {
+        let row = serde_json::to_value(of(reading, name)).expect("a row");
+        row.get("would_move").cloned().unwrap_or_default()
+    }
+
+    /// A session of `machine` waiting since `since`, a time of the
+    /// reading's day, or saying no time where that is empty.
+    fn waiting(id: &str, machine: &str, since: &str) -> Session {
+        let mut one = session(id, machine, "idle");
+        if !since.is_empty() {
+            one.since = Some(format!("2026-11-15T{since}:00Z"));
+        }
+        one
+    }
+
+    /// Osprey, over, beside kestrel, which has room.
+    fn osprey_over() -> [Machine; 2] {
+        [
+            machine("osprey", 12, 48, 41, 86.0, 40),
+            machine("kestrel", 16, 64, 40, 4.6, 20),
+        ]
+    }
+
+    // Joel, 8 December 2026: "do we not have cloud rebalancing working
+    // yet?" A reading said which machine was over and which had room,
+    // and named nothing that would go from the one to the other.
+    #[test]
+    fn a_machine_over_says_the_idle_session_it_would_move_and_where() {
+        let sessions = [
+            session("A", "osprey", "busy"),
+            waiting("B", "osprey", "23:10"),
+            waiting("C", "osprey", "22:50"),
+            waiting("D", "kestrel", "20:00"),
+        ];
+        let reading = read(&osprey_over(), &sessions, now());
+        assert_eq!(
+            would_move(&reading, "osprey"),
+            json!({"session": "C", "to": "kestrel"}),
+            "its session longest idle, to the machine with room"
+        );
+        assert_eq!(
+            would_move(&reading, "kestrel"),
+            serde_json::Value::Null,
+            "one that isn't over says nothing of it"
+        );
+        let kept = serde_json::to_string(&reading).expect("a line");
+        let again: Reading = serde_json::from_str(&kept).expect("it reads back");
+        assert_eq!(again, reading, "and a line kept of it reads back as it was");
+    }
+
+    #[test]
+    fn the_session_it_would_move_is_idle_and_leads_no_other() {
+        let moved =
+            |sessions: &[Session]| would_move(&read(&osprey_over(), sessions, now()), "osprey");
+        let waits = [
+            waiting("B", "osprey", "23:10"),
+            waiting("C", "osprey", "22:50"),
+        ];
+        let mut lane = session("L", "kestrel", "busy");
+        lane.orchestrated_by = Some("c".to_owned());
+        let led = |lane: &Session| [waits.as_slice(), std::slice::from_ref(lane)].concat();
+        assert_eq!(
+            moved(&led(&lane)),
+            json!({"session": "B", "to": "kestrel"}),
+            "C leads a lane that runs, so it stays"
+        );
+        lane.state = State::Ended;
+        assert_eq!(
+            moved(&led(&lane)),
+            json!({"session": "C", "to": "kestrel"}),
+            "a lane that has ended is led by nobody"
+        );
+        let mut own = waiting("C", "osprey", "22:50");
+        own.orchestrated_by = Some("C".to_owned());
+        assert_eq!(
+            moved(&[waiting("B", "osprey", "23:10"), own]),
+            json!({"session": "C", "to": "kestrel"}),
+            "and one naming itself leads nobody"
+        );
+        assert_eq!(
+            moved(&[waiting("B", "osprey", ""), waiting("C", "osprey", "23:30")]),
+            json!({"session": "C", "to": "kestrel"}),
+            "one that says no time waits behind one that says its own"
+        );
+        assert_eq!(
+            moved(&[waiting("C", "osprey", ""), waiting("B", "osprey", "")]),
+            json!({"session": "B", "to": "kestrel"}),
+            "and those that say none go by address"
+        );
+        assert_eq!(
+            moved(&[
+                session("A", "osprey", "busy"),
+                session("E", "osprey", "ended"),
+                waiting("D", "kestrel", "20:00"),
+            ]),
+            json!({"to": "kestrel"}),
+            "none in a turn, none ended and none of another machine"
+        );
+    }
+
+    #[test]
+    fn it_would_move_only_to_a_machine_with_room_that_takes_any_work() {
+        use crate::declared::{Effect, Taint};
+        let tainted = |name: &str, effect: Effect| {
+            let mut one = machine(name, 16, 64, 40, 4.6, 20);
+            one.declared.get_or_insert_with(Default::default).taints = vec![Taint {
+                key: placement::CORDONED.to_owned(),
+                effect,
+                why: "its person is at it".to_owned(),
+            }];
+            one
+        };
+        let to = |others: Vec<Machine>| {
+            let mut realm = vec![machine("osprey", 12, 48, 41, 86.0, 40)];
+            realm.extend(others);
+            let sessions = [waiting("C", "osprey", "22:50")];
+            would_move(&read(&realm, &sessions, now()), "osprey")
+        };
+        let stale = machine("skiff", 16, 64, 40, 4.6, STALE_SECONDS + 1);
+        let mut away = machine("wren", 16, 64, 40, 4.6, 20);
+        away.state = Readiness::Unreachable;
+        let full = machine("tern", 16, 64, 4, 4.6, 20);
+        assert_eq!(
+            to(vec![tainted("kestrel", Effect::Never), stale, away, full]),
+            json!({"session": "C"}),
+            "none that refuses, has old facts, is out of reach or has no room"
+        );
+        let heavier = || machine("tern", 16, 64, 30, 20.0, 20);
+        assert_eq!(
+            to(vec![tainted("kestrel", Effect::PreferNot), heavier()]),
+            json!({"session": "C", "to": "tern"}),
+            "one new work is kept off comes after one it isn't, however light"
+        );
+        assert_eq!(
+            to(vec![tainted("kestrel", Effect::PreferNot)]),
+            json!({"session": "C", "to": "kestrel"}),
+            "and is said where no other has room"
+        );
+        assert_eq!(
+            to(vec![heavier(), machine("kestrel", 16, 64, 40, 4.6, 20)]),
+            json!({"session": "C", "to": "kestrel"}),
+            "the lightest of those with room"
+        );
+    }
+
+    #[test]
+    fn machines_over_together_would_move_to_different_machines_while_they_last() {
+        let realm = [
+            machine("osprey", 12, 48, 41, 86.0, 40),
+            machine("skiff", 12, 48, 41, 90.0, 40),
+            machine("tern", 16, 64, 30, 20.0, 20),
+            machine("kestrel", 16, 64, 40, 4.6, 20),
+            machine("wren", 12, 48, 41, 88.0, 40),
+        ];
+        let sessions = [
+            waiting("C", "osprey", "22:50"),
+            waiting("S", "skiff", "22:50"),
+            waiting("W", "wren", "22:50"),
+        ];
+        let reading = read(&realm, &sessions, now());
+        assert_eq!(
+            ["osprey", "skiff", "wren"].map(|name| would_move(&reading, name)),
+            [
+                json!({"session": "C", "to": "kestrel"}),
+                json!({"session": "S", "to": "tern"}),
+                json!({"session": "W", "to": "kestrel"}),
+            ],
+            "each the next of those with room, lightest first, and round again"
+        );
     }
 }

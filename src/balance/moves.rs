@@ -1,0 +1,90 @@
+//! What a reading would move off a machine that is over: one idle
+//! session and a machine with room to take it, said in that machine's
+//! row and nothing more. It is the first of what turns a reading into
+//! an act, and the only part yet: nothing asks a carry by it.
+
+use serde::{Deserialize, Serialize};
+
+use super::{Load, STALE_SECONDS};
+use crate::record::{Session, State};
+
+/// The session a machine that is over would give up, and where to, as
+/// one reading alone can tell it: from the sessions the realm knows
+/// and each machine's row, so every node says the same of the same
+/// facts. Nothing carries it. A machine's own node judges what may
+/// leave it, knowing what no reading does (what is on the person's
+/// screen, what a session is part way through, how firm the ground
+/// it would go to is), so this names only where a move would begin.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WouldMove {
+    /// The address of its session idle longest that leads no other:
+    /// since the earliest time, one saying no time it reads after
+    /// those that do, then by address. A session leads another where
+    /// one that hasn't ended, other than itself, says it answers to
+    /// it. None where it has no such session.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session: Option<String>,
+    /// A machine that takes work and has room, refuses none by a
+    /// taint, and whose facts aren't too old to place by: the next
+    /// of them in turn, the lightest first and one new work is kept
+    /// off after every one it isn't, so machines over together name
+    /// different ones while they last. None where there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<String>,
+}
+
+/// Writes into each of `loads` that takes work and is over what it
+/// would move ([`WouldMove`]), in the order the rows stand in.
+pub(super) fn say(loads: &mut [Load], sessions: &[Session]) {
+    let roomy = roomy(loads);
+    let over = loads.iter_mut().filter(|one| one.ready && one.over);
+    for (turn, load) in over.enumerate() {
+        load.would_move = Some(WouldMove {
+            session: longest_idle(&load.machine, sessions),
+            to: (!roomy.is_empty()).then(|| roomy[turn % roomy.len()].clone()),
+        });
+    }
+}
+
+/// The machines of `loads` a session could go to, best first.
+fn roomy(loads: &[Load]) -> Vec<String> {
+    let mut roomy: Vec<&Load> = loads
+        .iter()
+        .filter(|one| one.ready && one.room && one.refuses.is_none())
+        .filter(|one| one.age.is_none_or(|age| age <= STALE_SECONDS))
+        .collect();
+    roomy.sort_by(|one, other| {
+        (one.cordoned.is_some().cmp(&other.cordoned.is_some()))
+            .then_with(|| (one.load.unwrap_or(1.0)).total_cmp(&other.load.unwrap_or(1.0)))
+            .then_with(|| one.machine.cmp(&other.machine))
+    });
+    roomy.into_iter().map(|one| one.machine.clone()).collect()
+}
+
+/// The address of the session of `machine` idle longest that leads no
+/// other, if it has one.
+fn longest_idle(machine: &str, sessions: &[Session]) -> Option<String> {
+    let since = |one: &Session| {
+        let said = one.since.as_deref()?;
+        said.parse::<jiff::Timestamp>().ok()
+    };
+    sessions
+        .iter()
+        .filter(|one| one.machine == machine && one.state == State::Idle)
+        .filter(|one| !leads(one, sessions))
+        .min_by_key(|&one| {
+            let since = since(one);
+            (since.is_none(), since, one.address.as_str())
+        })
+        .map(|one| one.address.clone())
+}
+
+/// Whether a session of `sessions` that hasn't ended, other than
+/// `session`, says it answers to it.
+fn leads(session: &Session, sessions: &[Session]) -> bool {
+    sessions.iter().any(|other| {
+        other.id != session.id
+            && other.state != State::Ended
+            && (other.orchestrated_by.as_deref()).is_some_and(|said| session.goes_by(said))
+    })
+}

@@ -294,6 +294,7 @@ mod tests {
                     idle: 0,
                     busy_per_core: None,
                     age: Some(0),
+                    would_move: None,
                 })
                 .collect(),
             imbalance: None,

@@ -36,6 +36,7 @@ fn machine(name: &str, load: f64, busy: usize, per_core: f64) -> Load {
         idle: 3,
         busy_per_core: Some(per_core),
         age: Some(20),
+        would_move: None,
     }
 }
 
@@ -2223,5 +2224,64 @@ fn one_machine_alone_and_two_are_said_as_they_are() {
              since it has no room; 6 of its 192 cores are taken, with 96 kept free"
         ),
         "{shown}"
+    );
+}
+
+/// `load` as a line kept of it says it, over, with what it `would`
+/// move.
+fn moving(load: &Load, would: &serde_json::Value) -> Load {
+    let mut said = serde_json::to_value(load).expect("a load");
+    said["over"] = true.into();
+    said["would_move"] = would.clone();
+    serde_json::from_value(said).expect("a load")
+}
+
+// Joel, 8 December 2026: "do we not have cloud rebalancing working
+// yet?" What a reading would move is said as a sentence a person
+// reads, with that nothing carries it, since nothing does yet.
+#[test]
+fn a_machine_over_says_what_it_would_move_and_that_nothing_carries_it() {
+    use serde_json::json;
+    let shown = |would: &serde_json::Value| {
+        let hot = moving(&machine("osprey", 0.9, 28, 1.75), would);
+        let read = reading(vec![hot, cool("kestrel", 0.2)], None, vec![]);
+        said(&read, "work", crate::swarm::WHOLE, false)
+    };
+    for (would, sentence) in [
+        (
+            json!({"session": "C", "to": "kestrel"}),
+            "would move: C, idle on osprey, to kestrel, which has room; said only, nothing \
+             carries it\n",
+        ),
+        (
+            json!({"session": "C"}),
+            "would move: C, idle on osprey, but no machine has room to take it\n",
+        ),
+        (
+            json!({"to": "kestrel"}),
+            "would move: nothing off osprey, though kestrel has room: none of its sessions \
+             is idle and leads no other\n",
+        ),
+        (
+            json!({}),
+            "would move: nothing off osprey: none of its sessions is idle and leads no \
+             other, and no machine has room\n",
+        ),
+        (
+            json!({"session": "C\u{1b}[31m", "to": "kestrel"}),
+            "would move: \"C\\u{1b}[31m\", idle on osprey, to kestrel, which has room; said \
+             only, nothing carries it\n",
+        ),
+    ] {
+        let shown = shown(&would);
+        assert!(shown.contains(sentence), "{would}:\n{shown}");
+    }
+    let mut older = machine("osprey", 0.9, 28, 1.75);
+    older.over = true;
+    let read = reading(vec![older, cool("kestrel", 0.2)], None, vec![]);
+    let shown = said(&read, "work", crate::swarm::WHOLE, false);
+    assert!(
+        !shown.contains("would move"),
+        "a row kept before it was said says nothing of it:\n{shown}"
     );
 }
