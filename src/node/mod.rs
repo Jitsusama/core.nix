@@ -11706,7 +11706,17 @@ impl<S: Store> Shared<S> {
     /// The asks of one carry out at once share the seat, so the last
     /// of them answered settles it, on what they all found
     /// ([`AskingSeat`]); the refusal answered says what became of it
-    /// ([`Self::seat_after`]).
+    /// ([`Self::seat_after`]). Before it asks another node to carry
+    /// the quest to this machine, the quest's handover is marked as
+    /// taken from that machine ([`Self::takes_home`]), so the end
+    /// that made a worker takes what its sessions hand over; the
+    /// mark goes once the carry is answered as carried, whichever
+    /// ask made it, and where this ask made it, once that node
+    /// refuses before any start is asked. It stands where the answer
+    /// is any other or never comes, since an arrival here may wait
+    /// on those files yet, until a later carry back is answered so
+    /// or the quest is taken back from that machine, and opens
+    /// nothing six hours after it was last made.
     async fn carry_back(&self, quest: &str, to: &str) -> Reply {
         let (client, processes) = (self.client, self.processes.clone());
         tokio::task::spawn_blocking(move || {
@@ -11717,6 +11727,10 @@ impl<S: Store> Shared<S> {
         let sessions = self.lock().state.sessions();
         let from = crate::carry::runs_on(&sessions, quest)?;
         if from != self.machine {
+            // Marked before that machine is asked, so what its
+            // sessions hand over crosses here as they write it.
+            let home = to == self.machine;
+            let marked = home && self.takes_home(quest, &from).await?;
             // Counted before the seat is looked at, so no ask of the
             // carry answered meanwhile takes back the seat this finds.
             let asked = self.asking_seat(quest, to);
@@ -11735,6 +11749,9 @@ impl<S: Store> Shared<S> {
             self.asking_over(asking);
             let landed = !asked_nowhere(&carried, quest, (&from, to));
             let carried = carried.map_err(String::from).and_then(|reply| reply);
+            if home && (carried.is_ok() || (marked && !landed)) {
+                self.takes_home_no_more(quest, &from).await;
+            }
             let found = (seated, landed, carried.is_err());
             let seat = self.seat_after(asked, (quest, &from, to), found).await;
             return match (carried, seat) {
@@ -11823,6 +11840,43 @@ impl<S: Store> Shared<S> {
         })
         .await
         .map_err(|error| format!("its seat couldn't be given: {error}"))?
+    }
+
+    /// Marks `quest`'s handover as taken from `from` on this machine
+    /// before `from` is asked to carry the quest back here, where this
+    /// node shares quests ([`through::takes_home`]), away from the
+    /// thread the node serves on: naming the handover may walk it.
+    /// Answers whether this ask made the mark.
+    async fn takes_home(&self, quest: &str, from: &str) -> Result<bool, String> {
+        let Some(shares) = self.shares.clone() else {
+            return Ok(false);
+        };
+        let there = self.others().into_iter().find(|one| one.name == from);
+        let carry = (quest.to_owned(), from.to_owned());
+        tokio::task::spawn_blocking(move || {
+            through::takes_home(&shares, (&carry.0, &carry.1), there.as_ref())
+        })
+        .await
+        .map_err(|error| format!("its handover couldn't be marked as taken: {error}"))?
+    }
+
+    /// Takes away the mark of `quest`'s handover as taken from `from`
+    /// ([`Self::takes_home`]), as the carry back asked of `from` is
+    /// answered ([`through::takes_home_no_more`]).
+    async fn takes_home_no_more(&self, quest: &str, from: &str) {
+        let Some(shares) = self.shares.clone() else {
+            return;
+        };
+        let carry = (quest.to_owned(), from.to_owned());
+        let taken = tokio::task::spawn_blocking(move || {
+            through::takes_home_no_more(&shares, &carry.0, &carry.1);
+        });
+        if let Err(error) = taken.await {
+            said!(
+                "the mark of {quest}'s handover as taken from {from} for a carry back \
+                 may stand yet: {error}"
+            );
+        }
     }
 
     /// Counts an ask of a carry of `quest` to `to` that this node is
@@ -35082,6 +35136,68 @@ esac
             "a gift to read raised to a seat stands whatever comes of the carry, since \
              taking it back would take the person's gift with it: {answered}"
         );
+    }
+
+    // 8 December 2026: nothing marked a quest's handover as taken
+    // from the room asked to carry it back, so the end that made the
+    // room took none of it, and each session ended there and started
+    // nowhere.
+    #[tokio::test]
+    async fn a_carry_asked_back_marks_the_handover_as_taken_until_it_is_answered() {
+        const QUEST: &str = "QEST-20261115-HARBOR";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shares, store) = harbour_shared_with_a_room(dir.path(), "osprey");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let mut tern = PlayedTern::sharing(&store, &socket, Some(shares.clone())).await;
+        let marked = || shares.takes_carry("tern", QUEST).expect("looked for");
+        let failed = |step: &str| -> Reply {
+            Err(format!(
+                "{QUEST} wasn't carried to skiff: its {step} failed: tern said no"
+            ))
+        };
+        assert!(!marked(), "nothing is marked before a carry is asked back");
+
+        let ask = tern.asks_carry(2, "skiff").await;
+        assert!(
+            marked(),
+            "the handover is marked as taken from tern before tern is asked"
+        );
+        tern.answers(ask, failed("close")).await;
+        assert!(
+            marked(),
+            "a carry that failed once a start may have been asked leaves the mark: an \
+             arrival here may wait on those files yet"
+        );
+
+        let ask = tern.asks_carry(3, "skiff").await;
+        let carried = json!({
+            "step": "carried", "state": "done", "machine": "skiff", "ms": 1, "steps": [],
+            "sessions": [],
+        });
+        tern.answers(ask, Ok(Response::Carried(carried))).await;
+        assert!(
+            !marked(),
+            "a carry answered as carried takes the mark away, whichever ask made it"
+        );
+
+        let ask = tern.asks_carry(4, "skiff").await;
+        assert!(marked(), "a later carry back marks it again");
+        tern.answers(ask, failed("find")).await;
+        assert!(
+            !marked(),
+            "one refused before any start was asked takes the mark it made away"
+        );
+
+        shares
+            .take_for_a_carry("tern", QUEST)
+            .expect("marked, as another ask of the carry would have");
+        let ask = tern.asks_carry(5, "skiff").await;
+        tern.answers(ask, failed("find")).await;
+        assert!(
+            marked(),
+            "a mark that stood before the ask is another's, and one refused leaves it"
+        );
+        tern.stopped().await;
     }
 
     // The row #1195 left: what the asks of a carry found is kept in
