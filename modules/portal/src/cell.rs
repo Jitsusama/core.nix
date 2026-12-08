@@ -613,7 +613,9 @@ impl Joined {
     pub fn scroll(&self, by: Move) {
         let mut screen = self.screen.lock();
         let owed = self.hold(&mut screen, Instant::now());
+        seat(&mut screen);
         self.moved.store(true, Ordering::Relaxed);
+        let was = screen.vi_mode_cursor.point.line;
         // But to an end, the cursor comes to the column a run of j
         // and k wants, or the one it's in, wherever a shorter line
         // leaves it: his editor keeps both through these keys.
@@ -644,7 +646,9 @@ impl Joined {
             }
             Move::Put(at) => view::put(&mut screen, at),
         }
-        if wanted != NOWHERE {
+        // On the line it was on the cursor is left where it is, even
+        // past the line's last letter, where the cell's own may be.
+        if wanted != NOWHERE && screen.vi_mode_cursor.point.line != was {
             settle(&mut screen, wanted);
         }
         select::follow(&mut screen);
@@ -1506,7 +1510,7 @@ mod tests {
     }
 
     #[test]
-    fn an_outline_s_rows_are_counted_from_the_first_kept_and_z_t_puts_one_gone_to_first() {
+    fn an_outline_s_rows_are_counted_from_the_first_kept_and_z_t_leaves_his_margin_over_one() {
         // Thirty rows on a screen of twelve: eighteen scrolled off.
         let script = "i=1; while [ $i -le 29 ]; do echo line $i; i=$((i+1)); done; \
                       printf end; sleep 30";
@@ -1540,6 +1544,61 @@ mod tests {
     }
 
     #[test]
+    fn a_counted_k_far_over_the_view_brings_its_line_to_the_middle_row() {
+        // Sixty-one rows on a screen of twelve.
+        let script = "i=1; while [ $i -le 60 ]; do echo line $i; i=$((i+1)); done; \
+                      printf end; sleep 30";
+        let (joined, _, _) = shown_in(script, "end", TALL);
+        joined.stand(true);
+        // The screen's own motion takes the view a row at a time, which
+        // would leave the line his margin under the first row. His
+        // editor's window looks once, from where it showed, and puts
+        // a line that far over it in the middle.
+        joined.go(Motion::Up, 30);
+        let (at, says) = stood(&joined);
+        assert_eq!(
+            (at, says.as_str(), joined.back()),
+            ((3, 5), "line 31", 24),
+            "thirty k left the line or the view elsewhere"
+        );
+    }
+
+    #[test]
+    fn a_yank_that_scrolls_back_to_its_first_line_holds_all_it_copied_still() {
+        let script = "i=1; while [ $i -le 60 ]; do echo line $i; i=$((i+1)); done; \
+                      printf end; sleep 30";
+        let (joined, _, _) = shown_in(script, "end", TALL);
+        joined.stand(true);
+        joined.go(Motion::Up, 30);
+        joined.select(Span::Lines);
+        joined.go(Motion::Down, 20);
+        assert_eq!(
+            (stood(&joined).1.as_str(), joined.back()),
+            ("line 51", 4),
+            "the selection's first line is still in view"
+        );
+        let (text, picked) = joined.yanked().expect("a selection to yank");
+        assert_eq!(picked, Picked::Lines(21), "the yank's own count");
+        assert!(
+            text.starts_with("line 31\n") && text.ends_with("line 51\n"),
+            "the yank copied {text:?}"
+        );
+        // The view comes back to the first line, in the middle as his
+        // editor brings one that far off, and moving it leaves what
+        // was copied selected whole for the window to light.
+        assert_eq!(
+            (stood(&joined).1.as_str(), joined.back()),
+            ("line 31", 24),
+            "the yank left the cursor or the view elsewhere"
+        );
+        assert_eq!(
+            joined.picked(),
+            Some(Picked::Lines(21)),
+            "moving the view took the selection's end with it"
+        );
+    }
+
+    #[test]
     fn the_window_s_own_cursor_goes_with_the_view_through_what_scrolled_off() {
         let script = "i=1; while [ $i -le 30 ]; do echo line $i; i=$((i+1)); done; \
                       printf end; sleep 30";
@@ -1550,6 +1609,10 @@ mod tests {
             assert_eq!((at, says.as_str(), back), wanted, "after {what}");
         };
         after("standing", ((3, 11), "end", 0));
+        // A key that leaves the cursor on its line leaves it where it
+        // is there: past the line's last letter, as the cell's own is.
+        joined.scroll(Move::Put(Put::Bottom));
+        after("z b", ((3, 11), "end", 0));
         // Up to within his margin of the top row, the view follows
         // the cursor back by the least that keeps the margin.
         joined.go(Motion::Up, 8);
@@ -2319,20 +2382,33 @@ mod tests {
 
     #[test]
     fn the_window_s_own_cursor_stays_on_a_screen_the_cell_takes_in_place_of_its_own() {
+        type Key = fn(&Joined);
         let script = "stty -echo; i=1; while [ $i -le 30 ]; do echo line $i; i=$((i+1)); done; \
                       printf end; read -r go; printf '\\033[?1049h\\033[Hother'; sleep 30";
         // Whatever reads the cursor first once the screen is taken:
-        // a key that moves it, one that pages, or the next frame.
-        let firsts: [fn(&Joined); 3] = [
+        // a key that moves it, one that pages or puts its line at a
+        // row, or the next frame.
+        let firsts: [Key; 5] = [
             |joined| joined.go(Motion::LineEnd, 1),
             |joined| joined.scroll(Move::Half { back: true }),
+            |joined| joined.scroll(Move::Screen { back: true }),
+            |joined| joined.scroll(Move::Put(Put::Top)),
             |joined| drop(row(joined, 0)),
         ];
-        for first in firsts {
+        // From the oldest line, and from one part of the way back to
+        // it, where nothing else puts him back on a line.
+        let starts: [(Key, usize); 2] = [
+            (|joined| joined.scroll(Move::Top), 25),
+            (|joined| joined.go(Motion::Up, 20), 17),
+        ];
+        for (first, (start, back)) in firsts
+            .into_iter()
+            .flat_map(|first| starts.map(|at| (first, at)))
+        {
             let (joined, _, _) = shown(script, "end");
             joined.stand(true);
-            joined.scroll(Move::Top);
-            assert_eq!(joined.back(), 25, "the view isn't at the oldest line");
+            start(&joined);
+            assert_eq!(joined.back(), back, "the view isn't back where it was sent");
             // The screen a full-screen program takes holds nothing
             // that scrolled off: the line the cursor stood on is gone.
             joined.write(b"\n".to_vec());
