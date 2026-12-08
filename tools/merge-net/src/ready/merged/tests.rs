@@ -254,7 +254,7 @@ fn only_a_machine_that_builds_the_checks_system_weighs() {
 }
 
 /// What nix says of a flake that lacks the check `named`.
-fn lacking(named: &str) -> String {
+pub(super) fn lacking(named: &str) -> String {
     format!(
         "error: flake 'git+file:///a/checkout?rev=abc' does not provide attribute \
          'packages.x86_64-linux.checks.x86_64-linux.{named}', \
@@ -650,38 +650,6 @@ fn a_build_is_allowed_what_its_count_of_checks_needs() {
         [900, 900, 900, 909, 3483, 3600, 3600, 3600],
         "a build's limit isn't fifteen minutes at the least, nine seconds a check, and an \
          hour at the most"
-    );
-    let kept = std::env::temp_dir().join(format!("merge-net-limit-{}", std::process::id()));
-    let script = format!(
-        "echo \"$1\" >> {}; case \"$*\" in *linux.gone*) echo \"{}\" >&2; exit 1;; esac; \
-         echo waiting >&2; exit 124",
-        kept.display(),
-        lacking("gone")
-    );
-    let _ = fs::remove_file(&kept);
-    // The merge lacks the first, so the rest are built again, one fewer.
-    let checks: Vec<String> = (1..387).map(|n| format!("check-{n}")).collect();
-    let mut checks: Vec<&str> = checks.iter().map(String::as_str).collect();
-    checks.insert(0, "gone");
-    let nix = |seconds: u64| {
-        let mut nix = stand_in(&script);
-        nix.arg(seconds.to_string());
-        nix
-    };
-    let said = built_by_one(&nix, "/a", "abc", &checks)
-        .expect_err("a build that was stopped passed")
-        .said;
-    // A stand-in that wrote nothing is read as one given no limit.
-    let given = fs::read_to_string(&kept).unwrap_or_default();
-    let _ = fs::remove_file(&kept);
-    assert_eq!(
-        (given.as_str(), said.as_str()),
-        (
-            "3483\n3474\n",
-            "stopped, not done within 3474 seconds, saying:\nwaiting"
-        ),
-        "a build of 387 checks, then of the 386 the merge has, wasn't given the limit \
-         each count needs, or a stop didn't say the one it was held to"
     );
 }
 

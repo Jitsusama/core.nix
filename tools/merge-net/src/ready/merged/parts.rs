@@ -20,10 +20,10 @@
 //!
 //! A derivation two parts share is built once, as nix holds its lock.
 //! Where a part fails, no further part begins, those under way run to
-//! their end, so nothing builds on behind the answer, and the build
-//! fails as the first part that failed, in the order the checks were
-//! named: what a refusal says is then the same from one ask to the
-//! next.
+//! their end, so nothing builds on behind the answer, and every part
+//! that failed is given back in the order the checks were named, for
+//! `merged.rs` to choose what the build fails as. The build has one
+//! limit however many nix build it, which is `merged.rs`'s too.
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
@@ -35,8 +35,7 @@ use std::sync::{Mutex, PoisonError};
 pub const EACH: usize = 24;
 
 /// How many nix run at once at the most, on a machine of 32 cores or
-/// more: eight, as changed-checks evaluates on a builder. Eight held
-/// 16.8 GB together at their most over the 389 checks above.
+/// more: eight, as changed-checks evaluates on a builder.
 const MOST: usize = 8;
 
 /// How many of a machine's cores there are to each nix run at once:
@@ -44,55 +43,105 @@ const MOST: usize = 8;
 /// the rest.
 const CORES_TO_EACH: usize = 4;
 
-/// How many nix run at once here.
-pub fn at_once() -> usize {
-    at_once_on(std::thread::available_parallelism().map_or(1, std::num::NonZero::get))
+/// How many bytes of free memory there are to each nix run at once:
+/// 4 GB. Eight held 16.8 GB together at their most over the 389
+/// checks above when cut in eight, and 14.6 GB in parts of 24, so
+/// about 2 GB each, and what they build wants as much again. On 7
+/// December a changed-checks run that went eight at once beside two
+/// gates took a room to its memory limit.
+const MEMORY_TO_EACH: u64 = 4 << 30;
+
+/// How many parts `checks` checks are cut in.
+pub fn count(checks: usize) -> usize {
+    checks.div_ceil(EACH)
 }
 
-/// How many nix run at once on a machine of `cores` cores: two at the
-/// least, as two halve a wide change's wait on any machine.
-fn at_once_on(cores: usize) -> usize {
-    (cores / CORES_TO_EACH).clamp(2, MOST)
+/// How many nix run at once here.
+pub fn at_once() -> usize {
+    let cores = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
+    at_once_on(cores, available())
+}
+
+/// How many nix run at once on a machine of `cores` cores with
+/// `available` bytes of memory free, where it says: two at the least
+/// by its cores, as two halve a wide change's wait on any machine, and
+/// no more than its free memory has room for, though one at the least.
+fn at_once_on(cores: usize, available: Option<u64>) -> usize {
+    let by_cores = (cores / CORES_TO_EACH).clamp(2, MOST);
+    let Some(available) = available else {
+        return by_cores;
+    };
+    let by_memory = usize::try_from(available / MEMORY_TO_EACH).unwrap_or(usize::MAX);
+    by_cores.min(by_memory).max(1)
+}
+
+/// The bytes of memory free for new work here, as Linux says them.
+/// Another `ready` weighing beside this one is seen only by what it
+/// holds already, and a bound a room puts on its seats isn't read.
+fn available() -> Option<u64> {
+    // A machine with no such file, as a Mac, says nothing of its
+    // memory: the count goes by its cores.
+    let said = std::fs::read_to_string("/proc/meminfo").ok()?;
+    available_in(&said)
+}
+
+/// The bytes `meminfo`, the text of Linux's `/proc/meminfo`, says are
+/// available: none where it doesn't say.
+fn available_in(meminfo: &str) -> Option<u64> {
+    let said = meminfo
+        .lines()
+        .find_map(|line| line.strip_prefix("MemAvailable:"))?;
+    let kilobytes: u64 = said.trim().strip_suffix("kB")?.trim().parse().ok()?;
+    Some(kilobytes.saturating_mul(1024))
 }
 
 /// Build `checks` by `build`, a part at a time to each of `at_once`
-/// threads, or of as many as there are parts: what the first part that
-/// failed, in the checks' order, came to. A build of one part is made
-/// here, by the thread that asked.
+/// threads, or of as many as there are parts: what each part that
+/// failed came to, in the checks' order, and nothing where every part
+/// was built. A build of one part is made here, by the thread that
+/// asked, as is whatever no thread took: where the machine starts
+/// none, or `at_once` is nought, every part is still built.
+#[must_use]
 pub fn each<E: Send>(
     checks: &[&str],
     at_once: usize,
     build: &(dyn Fn(&[&str]) -> Result<(), E> + Sync),
-) -> Result<(), E> {
+) -> Vec<E> {
     let parts: Vec<&[&str]> = checks.chunks(EACH).collect();
-    if parts.len() < 2 {
-        return build(checks);
-    }
     let (next, failed) = (AtomicUsize::new(0), AtomicBool::new(false));
     let came: Mutex<Vec<(usize, E)>> = Mutex::new(Vec::new());
-    std::thread::scope(|scope| {
-        for _ in 0..parts.len().min(at_once.max(1)) {
-            scope.spawn(|| {
-                while !failed.load(Ordering::Relaxed) {
-                    let at = next.fetch_add(1, Ordering::Relaxed);
-                    let Some(part) = parts.get(at) else {
-                        break;
-                    };
-                    if let Err(error) = build(part) {
-                        failed.store(true, Ordering::Relaxed);
-                        came.lock()
-                            .unwrap_or_else(PoisonError::into_inner)
-                            .push((at, error));
-                    }
-                }
-            });
+    // Builds the next part no thread has taken, until none is left or
+    // one failed.
+    let work = || {
+        while !failed.load(Ordering::Relaxed) {
+            let at = next.fetch_add(1, Ordering::Relaxed);
+            let Some(part) = parts.get(at) else {
+                break;
+            };
+            if let Err(error) = build(part) {
+                failed.store(true, Ordering::Relaxed);
+                came.lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .push((at, error));
+            }
         }
-    });
+    };
+    if parts.len() > 1 {
+        std::thread::scope(|scope| {
+            for _ in 0..parts.len().min(at_once) {
+                // A thread the machine won't start builds nothing:
+                // those begun build the parts, or the one that asked.
+                let begun = std::thread::Builder::new().spawn_scoped(scope, work);
+                if begun.is_err() {
+                    break;
+                }
+            }
+        });
+    }
+    work();
     let mut came = came.into_inner().unwrap_or_else(PoisonError::into_inner);
     came.sort_by_key(|(at, _)| *at);
-    came.into_iter()
-        .next()
-        .map_or(Ok(()), |(_, error)| Err(error))
+    came.into_iter().map(|(_, error)| error).collect()
 }
 
 #[cfg(test)]
@@ -116,25 +165,37 @@ mod tests {
         first / EACH
     }
 
-    /// What `each` came to over `count` checks, each part answered by
-    /// `build`, which is told which part it is, and the parts built,
-    /// in the checks' order.
+    /// What failed where `each` built `count` checks, each part
+    /// answered by `build`, which is told which part it is, and the
+    /// parts built, in the checks' order.
     fn built(
         count: usize,
         build: &(dyn Fn(usize) -> Result<(), String> + Sync),
-    ) -> (Result<(), String>, Vec<Vec<String>>) {
+    ) -> (Vec<String>, Vec<Vec<String>>) {
+        built_by(count, AT_ONCE, build)
+    }
+
+    /// As [`built`], by `at_once` threads.
+    fn built_by(
+        count: usize,
+        at_once: usize,
+        build: &(dyn Fn(usize) -> Result<(), String> + Sync),
+    ) -> (Vec<String>, Vec<Vec<String>>) {
         let checks = named(count);
         let checks: Vec<&str> = checks.iter().map(String::as_str).collect();
         let parts = Mutex::new(Vec::new());
-        let came = each(&checks, AT_ONCE, &|part| {
+        let failed = each(&checks, at_once, &|part| {
             let named: Vec<String> = part.iter().map(|check| (*check).to_owned()).collect();
             parts.lock().unwrap().push((place(part), named));
             build(place(part))
         });
         let mut parts = parts.into_inner().unwrap();
         parts.sort();
-        (came, parts.into_iter().map(|(_, named)| named).collect())
+        (failed, parts.into_iter().map(|(_, named)| named).collect())
     }
+
+    /// No part failed.
+    const NONE: Vec<String> = Vec::new();
 
     /// Whether `came` within ten seconds, asked every five
     /// milliseconds; once it didn't, for `gave_up`, no later wait is
@@ -155,12 +216,44 @@ mod tests {
     fn a_machine_runs_a_nix_to_every_four_cores_two_at_the_least_and_eight_at_the_most() {
         let on: Vec<usize> = [1, 8, 11, 12, 16, 31, 32, 96]
             .into_iter()
-            .map(at_once_on)
+            .map(|cores| at_once_on(cores, None))
             .collect();
         assert_eq!(
             on,
             [2, 2, 2, 3, 4, 7, 8, 8],
             "how many nix run at once isn't a machine's cores by four, held to two and eight"
+        );
+    }
+
+    #[test]
+    fn no_more_nix_run_at_once_than_free_memory_has_room_for() {
+        let gb = |count: u64| Some(count << 30);
+        let on = [
+            at_once_on(96, gb(64)),
+            at_once_on(96, gb(32)),
+            at_once_on(96, Some((32 << 30) - 1)),
+            at_once_on(96, gb(12)),
+            at_once_on(96, gb(3)),
+            at_once_on(8, gb(3)),
+            at_once_on(8, gb(64)),
+        ];
+        assert_eq!(
+            on,
+            [8, 8, 7, 3, 1, 1, 2],
+            "how many nix run at once isn't held to one for each 4 GB free, and one at \
+             the least"
+        );
+        let said = [
+            available_in("MemTotal:  415000000 kB\nMemAvailable:   12345678 kB\nCached: 1 kB\n"),
+            available_in("MemTotal:  415000000 kB\nMemFree: 12 kB\n"),
+            available_in("MemAvailable: lots kB\n"),
+            available_in("MemAvailable: 12\n"),
+        ];
+        assert_eq!(
+            said,
+            [Some(12_345_678 * 1024), None, None, None],
+            "the memory Linux says is available isn't read in bytes, or words that say \
+             none were read as some"
         );
     }
 
@@ -174,7 +267,7 @@ mod tests {
         });
         assert_eq!(
             (came, parts, by.into_inner().unwrap()),
-            (Ok(()), vec![named(EACH)], vec![asked]),
+            (NONE, vec![named(EACH)], vec![asked]),
             "a build of as many checks as one nix is given was cut in parts, or handed \
              to another thread"
         );
@@ -182,8 +275,26 @@ mod tests {
         let sizes: Vec<usize> = parts.iter().map(Vec::len).collect();
         assert_eq!(
             (came, sizes),
-            (Ok(()), vec![EACH, 1]),
+            (NONE, vec![EACH, 1]),
             "a build of one check more than a nix is given wasn't cut in two"
+        );
+    }
+
+    #[test]
+    fn a_build_given_no_thread_is_built_whole_by_who_asked() {
+        // Nothing asks for none, and a machine may start none: a
+        // build that built nothing would read as one that passed.
+        let asked = std::thread::current().id();
+        let by = Mutex::new(Vec::new());
+        let count = EACH * 2 + 1;
+        let (came, parts) = built_by(count, 0, &|_| {
+            by.lock().unwrap().push(std::thread::current().id());
+            Ok(())
+        });
+        assert_eq!(
+            (came, parts.concat(), by.into_inner().unwrap()),
+            (NONE, named(count), vec![asked; 3]),
+            "a build given no thread left a part unbuilt, or built one elsewhere"
         );
     }
 
@@ -194,7 +305,7 @@ mod tests {
         let sizes: Vec<usize> = parts.iter().map(Vec::len).collect();
         assert_eq!(
             (came, sizes, parts.concat()),
-            (Ok(()), vec![EACH, EACH, EACH, 1], named(count)),
+            (NONE, vec![EACH, EACH, EACH, 1], named(count)),
             "a build's parts aren't of as many checks as a nix is given and the rest, \
              or a check was built twice or never"
         );
@@ -218,7 +329,7 @@ mod tests {
         });
         assert_eq!(
             (came, parts.len(), most.into_inner()),
-            (Ok(()), AT_ONCE + 2, AT_ONCE),
+            (NONE, AT_ONCE + 2, AT_ONCE),
             "a build's parts weren't all built, or not as many at once as asked"
         );
     }
@@ -238,7 +349,7 @@ mod tests {
     }
 
     #[test]
-    fn a_build_fails_as_its_first_part_that_failed_and_begins_no_part_after() {
+    fn a_build_says_each_part_that_failed_in_the_checks_order_and_begins_none_after() {
         // The fourth part fails at once, and every other waits for the
         // thread that built it to end, so for the failure to be kept.
         // The second fails then: later in time, earlier in the checks.
@@ -259,9 +370,9 @@ mod tests {
         // so fewer than go at once may have begun.
         assert_eq!(
             (came, parts.len() <= AT_ONCE),
-            (Err("part 1".to_owned()), true),
-            "a build with two parts failed didn't fail as the first of them in the \
-             checks' order, or began a part after one had failed: {} begun",
+            (vec!["part 1".to_owned(), "part 3".to_owned()], true),
+            "a build with two parts failed didn't say both in the checks' order, or \
+             began a part after one had failed: {} begun",
             parts.len()
         );
     }

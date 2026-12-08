@@ -45,7 +45,7 @@ fn a_pass_carries_where_the_merge_builds_each_test_as_the_head_does() {
             (&repo, &top),
             (commit, &main),
             &named,
-            (u64::MAX, u64::MAX),
+            (&repo.join(".git").join("weighed"), u64::MAX),
         )
     };
     let same = "echo '[\"/nix/store/a.drv\"]'";
@@ -280,13 +280,15 @@ fn only_the_pace_tests_pass_stands_and_only_while_its_head_is_known_to_be_close(
         "[\"/nix/store/a.drv\",\"/nix/store/c.drv\"]",
         "[\"/nix/store/b.drv\",\"/nix/store/d.drv\"]",
     ]);
-    let weighed = |tests: &[&str], script: &str, first: u64, now: u64| {
+    // Each head's first weighing is kept under a folder of `kept`'s
+    // name, so one case's doesn't count for the next.
+    let weighed = |tests: &[&str], script: &str, kept: &str, now: u64| {
         let (nix, named) = (stand_in(script), named(tests, &[]));
-        at_the_merge_by(&nix, (&repo, &top), (&head, &main), &named, (first, now))
+        let root = repo.join(".git").join(kept);
+        at_the_merge_by(&nix, (&repo, &top), (&head, &main), &named, (&root, now))
     };
-    let asked = |tests: &[&str], script: &str, now: u64| weighed(tests, script, now, now);
     let pace = ["vm-desktop-keeps-pace"];
-    let half = asked(&pace, &one, PARTED + 30 * 60);
+    let half = weighed(&pace, &one, "half", PARTED + 30 * 60);
     assert!(
         matches!(&half, Ok(Some(said)) if said.contains("is 30 minutes behind origin's main")),
         "the pace test's pass at a head half an hour behind main didn't stand, or the \
@@ -294,31 +296,57 @@ fn only_the_pace_tests_pass_stands_and_only_while_its_head_is_known_to_be_close(
     );
     // 8 December: 63 minutes behind at the first weighing, 93 at the
     // third, half an hour on.
-    let (first, third) = (PARTED + 63 * 60, PARTED + 93 * 60);
-    let again = weighed(&pace, &one, first, third);
+    let first = weighed(&pace, &one, "third", PARTED + 63 * 60);
+    let third = weighed(&pace, &one, "third", PARTED + 93 * 60);
+    let lapsed = weighed(&pace, &one, "third", PARTED + 63 * 60 + STANDS_FOR + 60);
+    let unkept = weighed(&pace, &one, "unkept", PARTED + 93 * 60);
+    let kept = repo.join(".git").join("third").join("first-weighed");
+    let kept = std::fs::read_to_string(kept.join(&head)).ok();
     assert!(
-        matches!(&again, Ok(Some(said)) if said.contains("was 63 minutes behind")),
+        matches!(&first, Ok(Some(said)) if said.contains("is 63 minutes behind"))
+            && matches!(&third, Ok(Some(said)) if said.contains(
+                "was 63 minutes behind origin's main, counted from the first merge it lacks, \
+                 when ready first weighed it, 30 minutes ago"
+            ))
+            && kept == Some(format!("{}\n", PARTED + 63 * 60)),
         "a head inside ninety minutes at its first weighing was held to how far behind \
-         main a later one found it: {again:?}"
+         main a later one found it, or that weighing wasn't kept by the head's name: \
+         {first:?} {third:?} {kept:?}"
     );
-    let early = asked(&["vm-a", "vm-desktop-keeps-pace"], &two, PARTED);
+    assert!(
+        lapsed.as_ref().is_err_and(|said| !said.again
+            && said
+                .why
+                .contains("91 minutes ago, past the 90 that weighing holds for"))
+            && unkept
+                .as_ref()
+                .is_err_and(|said| !said.again && said.why.contains("is 93 minutes behind")),
+        "a first weighing held past its ninety minutes, or a head first weighed 93 \
+         minutes behind main stood: {lapsed:?} {unkept:?}"
+    );
+    let early = weighed(&["vm-a", "vm-desktop-keeps-pace"], &two, "early", PARTED);
     assert!(
         early.as_ref().is_err_and(
             |said| !said.again && said.why.contains("a revert comes too late for vm-a, ")
         ),
         "a test a revert comes too late for stood on its pass behind main: {early:?}"
     );
-    let drifted = asked(&pace, &one, PARTED - AHEAD);
-    let ahead = asked(&pace, &one, PARTED - AHEAD - 1);
+    let drifted = weighed(&pace, &one, "drifted", PARTED - AHEAD);
+    let ahead = weighed(&pace, &one, "ahead", PARTED - AHEAD - 1);
+    // The clock set right a minute on: what it kept while wrong is
+    // no weighing.
+    let righted = weighed(&pace, &one, "ahead", PARTED + 60);
     assert!(
         matches!(&drifted, Ok(Some(said)) if said.contains("is 0 minutes behind"))
             && ahead
                 .as_ref()
-                .is_err_and(|said| !said.again && said.why.contains("isn't known")),
-        "a merge dated minutes ahead of the clock wasn't read as made now, or one dated \
-         further ahead let a pass stand: {drifted:?} {ahead:?}"
+                .is_err_and(|said| !said.again && said.why.contains("isn't known"))
+            && matches!(&righted, Ok(Some(said)) if said.contains("is 1 minutes behind")),
+        "a merge dated minutes ahead of the clock wasn't read as made now, one dated \
+         further ahead let a pass stand, or what was kept then held the head for good: \
+         {drifted:?} {ahead:?} {righted:?}"
     );
-    let stopped = asked(&pace, "exit 124", PARTED);
+    let stopped = weighed(&pace, "exit 124", "stopped", PARTED);
     assert!(
         stopped.as_ref().is_err_and(|said| said.again),
         "a nix that was stopped let a pass stand, or sent its head to take main in: \
@@ -421,14 +449,14 @@ fn a_heads_first_weighing_is_kept_and_read_by_those_after() {
     let _ = std::fs::remove_dir_all(&root);
     let head = "0123abcd";
     let times = [
-        first_weighed(&root, head, 1000),
-        first_weighed(&root, head, 4000),
+        first_weighed(&root, head, 0, 1000),
+        first_weighed(&root, head, 0, 4000),
         // A clock set back since reads no weighing ahead of it.
-        first_weighed(&root, head, 400),
-        first_weighed(&root, "4567cdef", 4000),
+        first_weighed(&root, head, 0, 400),
+        first_weighed(&root, "4567cdef", 0, 4000),
         // No commit's name: nothing is kept under it.
-        first_weighed(&root, "../elsewhere", 5000),
-        first_weighed(&root, "../elsewhere", 6000),
+        first_weighed(&root, "../elsewhere", 0, 5000),
+        first_weighed(&root, "../elsewhere", 0, 6000),
     ];
     let kept = std::fs::read_to_string(root.join("first-weighed").join(head));
     let beside = root.join("elsewhere").exists();
@@ -438,6 +466,56 @@ fn a_heads_first_weighing_is_kept_and_read_by_those_after() {
         ([1000, 1000, 400, 4000, 5000, 6000], Some("1000\n"), false),
         "a head's first weighing wasn't kept for the next, was read as later than now, \
          was another head's, or a name that is no commit's was written under"
+    );
+}
+
+#[test]
+fn a_first_weighing_that_says_nothing_is_made_again_and_one_long_past_goes() {
+    let root = std::env::temp_dir().join(format!("merge-net-reweighed-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let folder = root.join("first-weighed");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("89ab"), "soon\n").unwrap();
+    std::fs::write(root.join("a-file"), "").unwrap();
+    let times = [
+        // A file that holds no time, as one half written.
+        first_weighed(&root, "89ab", 0, 7000),
+        first_weighed(&root, "89ab", 0, 7500),
+        // A time kept before the merge the head lacks was made, by
+        // more than clocks drift, was kept by a clock that was wrong.
+        first_weighed(&root, "0123", 0, 1000),
+        first_weighed(&root, "0123", 1000 + AHEAD, 8000),
+        first_weighed(&root, "0123", 1000 + AHEAD + 1, 8000),
+        // A state folder that is no folder keeps nothing.
+        first_weighed(&root.join("a-file"), "0123", 0, 9000),
+    ];
+    let read = |head: &str| std::fs::read_to_string(folder.join(head)).ok();
+    let rewritten = (read("89ab"), read("0123"));
+    // Twice ninety minutes past the newer of them, and a second: both
+    // are past any ask's use, and go as the next head's is kept.
+    first_weighed(&root, "4567", 0, 8000 + 2 * STANDS_FOR);
+    let stay = (read("89ab").is_some(), read("0123").is_some());
+    first_weighed(&root, "cdef", 0, 8000 + 2 * STANDS_FOR + 1);
+    let mut left: Vec<String> = std::fs::read_dir(&folder)
+        .unwrap()
+        .map(|file| file.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    left.sort();
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(
+        (times, rewritten),
+        (
+            [7000, 7000, 1000, 1000, 8000, 9000],
+            (Some("7000\n".to_owned()), Some("8000\n".to_owned()))
+        ),
+        "a file that held no time, or a time from before the merge its head lacks, \
+         wasn't taken as no weighing and written anew, or a folder that keeps nothing \
+         didn't count from now"
+    );
+    assert_eq!(
+        (stay, left),
+        ((false, true), vec!["4567".to_owned(), "cdef".to_owned()]),
+        "a first weighing twice ninety minutes old went, or one a second older stayed"
     );
 }
 

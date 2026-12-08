@@ -45,7 +45,9 @@
 //! on 7 December a change to a crate nearly every other reads had 387
 //! checks named, the fifteen minutes a handful needs stopped it three
 //! times in an hour, and each stop cost its writer a gate at a head
-//! that took main in, while main moved again. A build stopped at its
+//! that took main in, while main moved again. The limit is the whole
+//! build's, however many nix build it in parts (`merged/parts.rs`): a
+//! part begun late has what is left of it. A build stopped at its
 //! limit keeps each check it finished, and asking again goes on from
 //! there while main stands; one check that alone outlasts the limit
 //! never ends here, and its refusal says the other way: a head that
@@ -53,6 +55,7 @@
 
 use std::path::Path;
 use std::process::{Command, Output};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::state::short;
 use crate::{SYSTEM, git, git_at};
@@ -442,36 +445,120 @@ pub(super) type Nix<'a> = &'a dyn Fn() -> Command;
 /// the build may take; by several threads where a build goes in parts.
 type Bounded<'a> = &'a (dyn Fn(u64) -> Command + Sync);
 
-/// Build `checks` at `lands` with `nix`, in parts built at once where
-/// they are many (`parts.rs`), giving what the first part that failed
-/// said.
-fn built(nix: Bounded, top: &str, lands: &str, checks: &[&str]) -> Result<(), Unbuilt> {
-    let at_once = parts::at_once();
-    if checks.len() > parts::EACH {
-        eprintln!(
-            "merge-net: the {} of them are built {} to a nix, {at_once} nix at once",
-            checks.len(),
-            parts::EACH
-        );
-    }
-    parts::each(checks, at_once, &|part| built_by_one(nix, top, lands, part))
+/// How long a build has in all, however many nix build it, and how
+/// much of that is spent. Until 8 December each nix had a limit of its
+/// own, by its count of checks; cut in parts, each would have had the
+/// fifteen minutes a handful needs, eight at once behind one crate
+/// they all wait for.
+struct Limit<'a> {
+    /// The seconds the whole build may take.
+    whole: u64,
+    /// The seconds since it began.
+    spent: &'a (dyn Fn() -> u64 + Sync),
 }
 
-/// Build `checks` at `lands` with one `nix`, giving the last lines of
-/// what it said where it fails, each run allowed what its count of
-/// checks needs. A check the flake at `lands` doesn't have is said and
-/// left out, and the rest built again.
-fn built_by_one(nix: Bounded, top: &str, lands: &str, checks: &[&str]) -> Result<(), Unbuilt> {
+impl Limit<'_> {
+    /// The seconds of it left.
+    fn left(&self) -> u64 {
+        self.whole.saturating_sub((self.spent)())
+    }
+}
+
+/// Build `checks` at `lands` with `nix`, in parts built at once where
+/// they are many (`parts.rs`), within what their count is allowed.
+fn built(nix: Bounded, top: &str, lands: &str, checks: &[&str]) -> Result<(), Unbuilt> {
+    let began = std::time::Instant::now();
+    let spent = || began.elapsed().as_secs();
+    built_in(nix, (top, lands), checks, parts::at_once(), &spent)
+}
+
+/// As [`built`], at the commit `at.1` of the checkout at `at.0`, by
+/// `at_once` nix at the most, `spent` saying the seconds since the
+/// build began: what the part that says most of the checks failed as
+/// (`most_said`).
+fn built_in(
+    nix: Bounded,
+    at: (&str, &str),
+    checks: &[&str],
+    at_once: usize,
+    spent: &(dyn Fn() -> u64 + Sync),
+) -> Result<(), Unbuilt> {
+    let limit = Limit {
+        whole: within(checks.len()),
+        spent,
+    };
+    let nixes = parts::count(checks.len()).min(at_once);
+    // Said here, where the limit is set, so the line and a stop can't
+    // name two limits.
+    if nixes > 1 {
+        eprintln!(
+            "merge-net: nix builds the {} of them {} to a nix, {nixes} nix at once, stopped \
+             where they aren't done within {} seconds",
+            checks.len(),
+            parts::EACH,
+            limit.whole
+        );
+    } else {
+        eprintln!(
+            "merge-net: nix builds {} of them, stopped where it isn't done within {} seconds",
+            checks.len(),
+            limit.whole
+        );
+    }
+    let told = AtomicBool::new(false);
+    let failed = parts::each(checks, at_once, &|part| {
+        let built = built_by_one(nix, at, part, &limit);
+        if built.is_err() && nixes > 1 && !told.swap(true, Ordering::Relaxed) {
+            eprintln!(
+                "merge-net: a nix of them failed, so no further part begins, and those \
+                 under way run to their end"
+            );
+        }
+        built
+    });
+    most_said(failed).map_or(Ok(()), Err)
+}
+
+/// Which of a build's parts that `failed`, in the checks' order, the
+/// build fails as: the first where a builder failed, else the first
+/// that ended by itself, else the first. A part stopped while it
+/// waited beside the others says nothing of the checks: a refusal
+/// that named it would hide a check that failed in a part after it,
+/// and keep main from being asked whether the check fails there too.
+fn most_said(failed: Vec<Unbuilt>) -> Option<Unbuilt> {
+    failed
+        .into_iter()
+        .min_by_key(|unbuilt| match unbuilt.ended {
+            Ended::Builder(_) => 0,
+            Ended::Itself => 1,
+            Ended::Stopped | Ended::Killed | Ended::Unrun => 2,
+        })
+}
+
+/// Build `checks` at the commit `at.1` of the checkout at `at.0` with
+/// one `nix`, allowed what is left of `limit`, giving the last lines
+/// of what it said where it fails. A check the flake there doesn't
+/// have is said and left out, and the rest built again.
+fn built_by_one(
+    nix: Bounded,
+    at: (&str, &str),
+    checks: &[&str],
+    limit: &Limit,
+) -> Result<(), Unbuilt> {
+    let (top, lands) = at;
     let mut checks = checks.to_vec();
     while !checks.is_empty() {
-        // Said here, where the limit is handed over, so the line and
-        // the stop can't name two limits.
-        let seconds = within(checks.len());
-        eprintln!(
-            "merge-net: nix builds {} of them, stopped where it isn't done within {seconds} \
-             seconds",
-            checks.len()
-        );
+        let seconds = limit.left();
+        // A `timeout` given nought stops nothing.
+        if seconds == 0 {
+            return Err(Unbuilt {
+                said: format!(
+                    "stopped, not begun within the {} seconds the build had",
+                    limit.whole
+                ),
+                ended: Ended::Stopped,
+            });
+        }
         let mut nix = nix(seconds);
         let ran = nix
             .args(build_args(top, lands, &checks))
@@ -499,7 +586,7 @@ fn built_by_one(nix: Bounded, top: &str, lands: &str, checks: &[&str]) -> Result
             !lacked
         });
         if checks.len() == had {
-            return Err(failed(&ran, &said, seconds));
+            return Err(failed(&ran, &said, limit.whole));
         }
     }
     Ok(())
@@ -548,3 +635,5 @@ mod parts;
 mod red;
 #[cfg(test)]
 pub(super) mod tests;
+#[cfg(test)]
+mod wide;
