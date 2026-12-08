@@ -342,35 +342,116 @@ fn a_head_that_meets_main_at_two_commits_and_clashes_takes_main_in() {
     );
 }
 
-// A round over a range from a later commit of main's than the head
-// left it at was shown the head's whole change, with main's moves
-// since turned about: it counts though main moved the pin between.
-// One whose base is a name says what the name points at now.
+// A round over a range from a commit of main's was shown what the
+// head lands of a file where that commit held the file as main had
+// it where the head left it, or as main has it now. From a later
+// commit that held the head's own pin, which main has since put back,
+// it was shown no change, and merged the pin lands unread.
 #[test]
-fn a_range_round_from_a_later_commit_of_mains_counts_and_one_from_a_name_doesnt() {
+fn a_range_round_from_a_commit_of_mains_counts_where_it_showed_each_pin() {
     let repo = scratch("crossed-later");
-    fs::write(repo.join("module.nix"), "{ url = \"https://old\"; }\n").unwrap();
-    committed(&repo, "base");
-    let left = git_in(&repo, &["rev-parse", "main"]);
+    let pin = |url: &str| format!("{{ url = \"https://{url}\"; }}\n");
+    fs::write(repo.join("module.nix"), pin("old")).unwrap();
+    let earlier = committed(&repo, "base");
     git_in(&repo, &["checkout", "-q", "-b", "pin"]);
-    fs::write(repo.join("module.nix"), "{ url = \"https://mine\"; }\n").unwrap();
+    main_moves(&repo, "other.txt", "main's\n");
+    git_in(&repo, &["merge", "-q", "--ff-only", "main"]);
+    let left = git_in(&repo, &["rev-parse", "main"]);
+    fs::write(repo.join("module.nix"), pin("mine")).unwrap();
+    // A second pin, in a file main never moves, is shown from anywhere.
+    fs::write(repo.join("beside.nix"), pin("beside")).unwrap();
     let head = committed(&repo, "a pin");
-    main_moves(&repo, "module.nix", "{ url = \"https://new\"; }\n");
+    main_moves(&repo, "module.nix", &pin("new"));
     let later = git_in(&repo, &["rev-parse", "main"]);
-    let ranged = |from: &str| taken_past(&repo, &head, &[round(&head, Some(from))], &[], false);
-    let (at, after, named) = (ranged(&left), ranged(&later), ranged("main"));
+    let ranged = |at: &str, from: &str| taken_past(&repo, at, &[round(at, Some(from))], &[], false);
+    let counted = [&earlier, &left, &later].map(|from| ranged(&head, from));
+    let named = ranged(&head, "main");
+    // Main takes the head's own pin, and then puts its first back.
+    main_moves(&repo, "module.nix", &pin("mine"));
+    let same = git_in(&repo, &["rev-parse", "main"]);
+    main_moves(&repo, "module.nix", &pin("old"));
+    let hidden = ranged(&head, &same);
+    // A pin in a file git names in quotes can't be looked for.
+    fs::write(repo.join("q\"x.nix"), pin("x")).unwrap();
+    let quoted = committed(&repo, "a quoted name");
+    let unsure = ranged(&quoted, &earlier);
     fs::remove_dir_all(&repo).unwrap();
     assert_eq!(
-        (at, after),
-        (Ok(None), Ok(None)),
-        "a round from where the head left main, or from a later commit of main's, \
-         didn't count for a head that pins"
+        counted,
+        [Ok(None), Ok(None), Ok(None)],
+        "a round from an earlier commit of main's that held the pin's file as main did \
+         where the head left it, from where it left it, or from a later one that holds \
+         it as main does now, didn't count for a head that pins"
+    );
+    for (taken, from) in [
+        (
+            named,
+            "a name, which says nothing of the commit it read from",
+        ),
+        (
+            hidden,
+            "a commit that held the head's own pin, which main has since put back",
+        ),
+        (
+            unsure,
+            "an earlier commit, where what the head pins can't be read",
+        ),
+    ] {
+        assert!(
+            taken
+                .as_ref()
+                .is_err_and(|why| why.contains("ask ready again")),
+            "a round from {from} counted for a head that pins: {taken:?}"
+        );
+    }
+}
+
+// The head was read while it met main at two commits, and has taken
+// main in since, as it was told to. Git names main's own commit as
+// where the earlier one met main, from which its change is the pin
+// put back, the same patch as the head's now: but the round may have
+// read it from the lower change's commit, where that shows nothing.
+#[test]
+fn a_round_of_a_commit_that_crossed_main_doesnt_stand_in_for_the_head_that_took_main_in() {
+    let repo = scratch("crossed-stood-in");
+    // Git names the newer of two commits by the time each was made,
+    // which only its environment sets: the lower change is the older.
+    let made = |when: &str, subject: &str| {
+        let mut git = crate::gits::git();
+        let git = git.arg("-C").arg(&repo).args(["-c", "user.name=t"]);
+        let git = git.args(["-c", "user.email=t@t", "commit", "-qam", subject]);
+        let git = git.env("GIT_CONFIG_GLOBAL", "/dev/null");
+        let ran = git.env("GIT_COMMITTER_DATE", when).output().unwrap();
+        assert!(ran.status.success(), "git commit {subject}: {ran:?}");
+    };
+    fs::write(repo.join("pin.nix"), "{ url = \"https://old\"; }\n").unwrap();
+    fs::write(repo.join("tests.rs"), "// none\n").unwrap();
+    git_in(&repo, &["add", "."]);
+    made("2000-01-01T00:00:00 +0000", "base");
+    git_in(&repo, &["checkout", "-q", "-b", "pin"]);
+    fs::write(repo.join("tests.rs"), "// a case\n").unwrap();
+    made("2000-01-02T00:00:00 +0000", "the lower");
+    let lower = git_in(&repo, &["rev-parse", "HEAD"]);
+    main_moves(&repo, "pin.nix", "{ url = \"https://new\"; }\n");
+    takes_main_in(&repo);
+    fs::write(repo.join("pin.nix"), "{ url = \"https://old\"; }\n").unwrap();
+    let head = committed(&repo, "the pin put back");
+    lands(&repo, &lower);
+    let named = git_in(&repo, &["merge-base", "main", &head]);
+    takes_main_in(&repo);
+    let again = git_in(&repo, &["rev-parse", "HEAD"]);
+    let stood = taken_past(&repo, &again, &[round(&head, None)], &[], false);
+    fs::remove_dir_all(&repo).unwrap();
+    assert_ne!(
+        named, lower,
+        "git names the lower change as where the earlier commit met main, so the case \
+         shows nothing"
     );
     assert!(
-        named
+        stood
             .as_ref()
             .is_err_and(|why| why.contains("ask ready again")),
-        "a round from a name, which says nothing of the commit it read from, counted \
-         for a head that pins: {named:?}"
+        "a round of the commit that crossed main stood in for the head that took main \
+         in, its pin put back over main's: {stood:?}"
     );
 }
