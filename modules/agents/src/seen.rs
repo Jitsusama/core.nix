@@ -13,7 +13,10 @@
 //! one, with its session's id, address, quest and machine. One a presence
 //! takes back is let go: it's no longer among what the presence says
 //! while an older one still is, which neither the five nor the presence's
-//! day explains. A session started again says none at first, and then
+//! day explains. Only a session running or parked takes one back, since
+//! the node may hold a closed record of the same session beside it, whose
+//! presence says what it landed before and none of what came after. A
+//! session started again says none at first, and then
 //! only what it lands after, so what it said before is kept. Those a week
 //! old go as a new one is kept, which is often enough to bound the file
 //! and spares weighing every one's age each time a presence is written.
@@ -23,15 +26,15 @@
 //! its week; and one landed while the daemon heard no presence of its
 //! session, more than five landings ago, was never seen.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
 use crate::clock;
-use crate::session::Session;
+use crate::session::{Lives, Session};
 
 /// The file they're kept in, beside what Joel has read of the landings.
 pub const FILE: &str = "landings-seen.json";
@@ -39,6 +42,11 @@ pub const FILE: &str = "landings-seen.json";
 /// How long a landing seen is kept, from when it landed, in ms: a week,
 /// which Landed's days reach back past.
 const KEPT_FOR_MS: i64 = 7 * 24 * 60 * 60 * 1000;
+
+/// How far ahead of now a landing may be dated and still be kept, in ms:
+/// a day, which a lander's clock is never off by, so one dated wrongly
+/// waits in To Try no more than a day longer than a true one.
+const AHEAD_MS: i64 = 24 * 60 * 60 * 1000;
 
 /// How many are kept at the most, the newest, so the file stays bounded
 /// whatever the presences say.
@@ -54,10 +62,11 @@ pub struct Seen {
 }
 
 /// Whether a landing dated `at` is one to keep at `now`, both in ms:
-/// within a week of it either way, so one a clock dated far ahead never
-/// outstays the true ones.
+/// landed within the week before it, or dated no more than a day ahead,
+/// so one a clock dated far ahead never outstays the true ones.
 fn within_its_week(at: i64, now: i64) -> bool {
-    now.saturating_sub(at).unsigned_abs() < KEPT_FOR_MS.unsigned_abs()
+    let ago = now.saturating_sub(at);
+    ago < KEPT_FOR_MS && ago > -AHEAD_MS
 }
 
 fn text(one: &Value, field: &str) -> String {
@@ -109,8 +118,9 @@ impl Seen {
         }
     }
 
-    /// Writes what's seen to `path` whole, renamed into place, so a daemon
-    /// started again reads it as it was.
+    /// Writes what's seen to `path` whole, on disk before it's renamed
+    /// into place, so a daemon started again reads it as it was, and a
+    /// machine that lost its power reads this one or the one before.
     ///
     /// # Errors
     ///
@@ -120,7 +130,9 @@ impl Seen {
             fs::create_dir_all(folder)?;
         }
         let writing = path.with_extension("json.new");
-        fs::write(&writing, json!({"seen": self.by}).to_string())?;
+        let mut file = fs::File::create(&writing)?;
+        file.write_all(json!({"seen": self.by}).to_string().as_bytes())?;
+        file.sync_all()?;
         fs::rename(&writing, path)
     }
 
@@ -139,7 +151,8 @@ impl Seen {
     /// landing of its not yet kept, lets go of one it took back, and says
     /// whether anything kept moved. A landing that says no time, as one
     /// that isn't a record can't, or isn't within its week is never kept,
-    /// so a presence saying one moves nothing however often it's heard.
+    /// so a presence saying one moves nothing however often it's heard,
+    /// and neither does one the most kept leaves no room for.
     pub fn take(&mut self, session: Session, now: i64) -> bool {
         let by = if session.id().is_empty() {
             session.address()
@@ -157,7 +170,15 @@ impl Seen {
             .iter()
             .map(|one| (key_of(by, one), one, clock::ms_of(&one["at"])))
             .collect();
-        let oldest = said.iter().filter_map(|(_, _, at)| *at).min();
+        // A closed record's presence says what its session landed before
+        // it closed, so beside the same session running again it would
+        // take back all that one landed since.
+        let alive = matches!(session.lives(), Lives::Running | Lives::Parked);
+        let oldest = said
+            .iter()
+            .filter_map(|(_, _, at)| *at)
+            .min()
+            .filter(|_| alive);
         let theirs = format!("{by} ");
         let taken_back: Vec<String> = self
             .by
@@ -174,13 +195,13 @@ impl Seen {
         for key in &taken_back {
             self.by.remove(key);
         }
-        let mut kept_anew = false;
+        let mut anew = Vec::new();
         for (key, one, at) in said {
             if !at.is_some_and(|at| within_its_week(at, now)) {
                 continue;
             }
-            self.by.entry(key).or_insert_with(|| {
-                kept_anew = true;
+            self.by.entry(key.clone()).or_insert_with(|| {
+                anew.push(key);
                 let mut kept = one.clone();
                 kept["session"] = json!(session.id());
                 kept["address"] = json!(session.address());
@@ -193,10 +214,17 @@ impl Seen {
                 kept
             });
         }
-        if kept_anew {
+        // One kept and let go again in the same breath, as the most kept
+        // leaves no room for it, moved nothing: told as moving, a presence
+        // saying it rewrote the file and remade Landed each time it was
+        // written.
+        let held = self.by.len();
+        if !anew.is_empty() {
             self.bound(now);
         }
-        let changed = kept_anew || !taken_back.is_empty();
+        let stayed = anew.iter().filter(|key| self.by.contains_key(*key)).count();
+        let made_room = held - self.by.len() > anew.len() - stayed;
+        let changed = stayed > 0 || made_room || !taken_back.is_empty();
         if changed {
             self.moved += 1;
         }
@@ -204,20 +232,24 @@ impl Seen {
     }
 
     /// Lets go of those not within their week at `now`, and of the oldest
-    /// past the most kept.
+    /// past the most kept, by name where two landed at once, so the most
+    /// is never passed.
     fn bound(&mut self, now: i64) {
         self.by
             .retain(|_, kept| clock::ms_of(&kept["at"]).is_some_and(|at| within_its_week(at, now)));
         if self.by.len() > MOST {
-            let mut ages: Vec<i64> = self
+            let mut newest: Vec<(i64, &String)> = self
                 .by
-                .values()
-                .filter_map(|kept| clock::ms_of(&kept["at"]))
+                .iter()
+                .filter_map(|(key, kept)| Some((clock::ms_of(&kept["at"])?, key)))
                 .collect();
-            ages.sort_unstable_by(|one, other| other.cmp(one));
-            let newest_kept = ages[MOST - 1];
-            self.by
-                .retain(|_, kept| clock::ms_of(&kept["at"]).is_some_and(|at| at >= newest_kept));
+            newest.sort_unstable_by(|one, other| other.cmp(one));
+            let stay: BTreeSet<String> = newest
+                .into_iter()
+                .take(MOST)
+                .map(|(_, key)| key.clone())
+                .collect();
+            self.by.retain(|key, _| stay.contains(key));
         }
     }
 }
@@ -348,7 +380,7 @@ mod tests {
         let mut old = landing(1);
         old["at"] = json!(now - KEPT_FOR_MS);
         let mut ahead = landing(2);
-        ahead["at"] = json!(now + KEPT_FOR_MS);
+        ahead["at"] = json!(now + AHEAD_MS);
         let mut undated = landing(3);
         undated["at"] = json!("soon");
         let says = session(&[old, ahead, undated, json!("o#4"), json!(5)]);
@@ -359,17 +391,55 @@ mod tests {
         assert_eq!(
             (moved, seen.records().count()),
             ([false, false], 0),
-            "one a week old, one a week ahead, one undated or one that's no record was kept"
+            "one a week old, one a day ahead, one undated or one that's no record was kept"
+        );
+    }
+
+    // The node may hold a session's closed record beside the same session
+    // running again, and another session's id may begin as this one's does.
+    #[test]
+    fn only_a_session_alive_takes_back_and_only_its_own() {
+        let mut seen = Seen::default();
+        let now = NOON + 600_000;
+        let other = |id: &str, landings: &[Value]| {
+            let mut other = session(landings);
+            other["presence"]["session"] = json!(id);
+            other
+        };
+        seen.take(Session(&other("s-p2", &[landing(12), landing(11)])), now);
+        seen.take(Session(&other("s", &[landing(22), landing(21)])), now);
+        seen.take(
+            Session(&session(&[landing(3), landing(2), landing(1)])),
+            now,
+        );
+        let mut closed = session(&[landing(1)]);
+        closed["standing"] = json!("closed");
+        let moved = [
+            seen.take(Session(&closed), now),
+            seen.take(Session(&session(&[landing(3), landing(1)])), now),
+            seen.take(Session(&session(&[landing(3), landing(1)])), now),
+        ];
+        assert_eq!(
+            (moved, refs(&seen)),
+            (
+                [false, true, false],
+                ["o#1", "o#11", "o#12", "o#21", "o#22", "o#3"]
+                    .map(str::to_owned)
+                    .to_vec()
+            ),
+            "a closed record took back what its session landed since, or a session took back \
+             another's, or one taken back was told twice"
         );
     }
 
     #[test]
     fn the_oldest_past_the_most_kept_go() {
         let mut seen = Seen::default();
-        let past: Vec<Value> = (0..=i64::try_from(MOST).expect("a count"))
-            .map(landing)
-            .collect();
-        seen.take(Session(&session(&past)), NOON + 600_000);
+        let most = i64::try_from(MOST).expect("a count");
+        let past: Vec<Value> = (0..=most).map(landing).collect();
+        // As the newest of them lands, a minute after the one before it.
+        let now = NOON + most * 60_000;
+        seen.take(Session(&session(&past)), now);
         assert_eq!(
             (
                 seen.records().count(),
@@ -377,6 +447,22 @@ mod tests {
             ),
             (MOST, false),
             "more than the most were kept, or the oldest stayed"
+        );
+        // The one there was no room for is still said, at every writing
+        // of its presence, and with it one that landed when the oldest
+        // kept did.
+        let mut twin = landing(1);
+        twin["ref"] = json!("o#0b");
+        let mut again = past;
+        again.push(twin);
+        let moved = [
+            seen.take(Session(&session(&again)), now),
+            seen.take(Session(&session(&again)), now),
+        ];
+        assert_eq!(
+            (moved, seen.records().count()),
+            ([false, false], MOST),
+            "one the most kept had no room for moved what's kept, or the most was passed"
         );
     }
 }
