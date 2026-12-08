@@ -120,10 +120,9 @@ in
   # each key asked for against the one freed, which took the shell down
   # from Pacing.js's rows (2026-11-11) and would have from a Slack notice's
   # record (2026-12-08). Read over every module's QML and JavaScript but
-  # the tests', which hold the keys they give one, and a browser's
-  # (tests/no-weak-keys.sh), its cases shown refused first
-  # (tests/no-weak-keys-cases.sh). It goes with the patch that mends the
-  # engine's tables.
+  # the tests', which hold the keys they give one (tests/no-weak-keys.sh),
+  # its cases shown refused first (tests/no-weak-keys-cases.sh). It goes
+  # with the patch that mends the engine's tables.
   the-shell-keeps-nothing-by-a-weak-key =
     let
       sources = lib.fileset.toSource {

@@ -461,6 +461,9 @@ QtObject {
             + "held, and one with nothing of Slack's unread does too",
             [filled[0] >= 100, filled[1] >= 100, fewer, ReadThere.kept()],
             [true, true, [20, 20], [0, 10]]);
+        check("a reading with no history and no messages to read answers none",
+            [ReadThere.readInSlack(null, null), ReadThere.readInSlack(undefined, builds)],
+            [[], []]);
         // A message is worded once a record: its text is read at the first
         // reading that comes to it, not again while its record is held,
         // and anew once the daemon says it anew.
