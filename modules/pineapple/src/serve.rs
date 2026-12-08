@@ -779,40 +779,39 @@ mod tests {
             hold_paused(&plan, &root, "here", at, &mut tending, &mut machine, tell);
             told
         };
-        let failed = |told: Vec<String>| {
+        let failed = |told: &[String]| {
             told.len() == 1 && told[0].starts_with("<4>couldn't tend what a stop paused: ")
         };
         fs::write(root.join("paused"), "").expect("a file where the pause folder goes");
+        let told = [looked(8), looked(9), looked(8 + HOUR)];
         assert!(
-            failed(looked(8)) && looked(9).is_empty() && failed(looked(8 + HOUR)),
+            failed(&told[0]) && told[1].is_empty() && failed(&told[2]),
             "a look that fails whole tells why where it is told to, and the tending it was \
-             given holds that back until the time it was given is an hour on"
+             given holds that back until the time it was given is an hour on: {told:?}"
         );
         fs::remove_file(root.join("paused")).expect("the file in the way goes");
-        fs::create_dir_all(root.join("paused")).expect("the pause folder");
+        let said = json!({"scope": "all"});
+        let made = pause_all(&root, &said, Some(&plan), "here", 8 + HOUR, &mut Idle);
+        assert!(made["error"].is_null(), "a stop is made: {made}");
+        // Taken once the stop has let its own go, a child another case started holding
+        // a copy of that among them, and let go by name below, so no copy keeps it held
+        // when the last look is made.
         let lock = fs::File::create(root.join("paused/.lock")).expect("its lock");
         lock.lock().expect("held, as by a stop that hangs");
-        let passed: Vec<String> = (1..=11)
-            .flat_map(|half| looked(8 + HOUR + half * 30_000))
+        let mut passed: Vec<Vec<String>> = (1..=11)
+            .map(|half| looked(8 + HOUR + half * 30_000))
             .collect();
+        let last = passed.pop().expect("eleven looks");
         assert!(
-            passed.len() == 1 && passed[0].starts_with("<4>what a stop paused has gone unlooked"),
-            "looks passed over are told once five minutes of the time given have gone: \
-             {passed:?}"
+            passed.iter().all(Vec::is_empty)
+                && last.len() == 1
+                && last[0].starts_with("<4>what a stop paused has gone unlooked"),
+            "looks passed over are told at the first made five minutes of the time given \
+             after the first of them, and at none before: {passed:?} {last:?}"
         );
-        drop(lock);
-        let at = 8 + HOUR + 360_000;
-        let made = pause_all(
-            &root,
-            &json!({"scope": "all"}),
-            Some(&plan),
-            "here",
-            at,
-            &mut Idle,
-        );
-        assert!(made["error"].is_null(), "a stop is made: {made}");
+        lock.unlock().expect("let go");
         assert_eq!(
-            looked(at),
+            looked(8 + HOUR + 360_000),
             [
                 "what a stop paused is no longer passed over",
                 "what a stop paused is tended again"
@@ -824,8 +823,8 @@ mod tests {
         };
         assert!(
             machine.0.len() == 1 && listed(&machine.0[0]),
-            "of those looks only the one while a stop stands asks anything, and it asks \
-             the machine it was given what runs: {:?}",
+            "of those looks only the last, which found a stop standing and wasn't passed \
+             over, asks anything, and it asks the machine it was given what runs: {:?}",
             machine.0
         );
         let _ = fs::remove_dir_all(&root);
