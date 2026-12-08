@@ -9,4 +9,5 @@ module of its `tests` that shares its helpers:
 - `kernel.rs`: what the kernel answers when asked which address this
   machine would send from, what stands when it can't be asked, and
   what a watch says as it starts.
-- `unjudged.rs`: how often a link left unjudged says so in the log.
+- `unjudged.rs`: what a link left unjudged says in the log and how
+  often, and how long an ask never said written is waited on.
