@@ -38,6 +38,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import "launcher" as Launcher
+import "launcher/RowsTold.js" as RowsTold
 import "launcher/Thrown.js" as Thrown
 
 ShellRoot {
@@ -162,6 +163,20 @@ ShellRoot {
             root.read();
             if (root.waiting === "the quest made since" && theQuests.all.length > 3)
                 Qt.callLater(root.since);
+        }
+    }
+
+    // Each time Quests tells the launcher its rows changed, counted for
+    // the cases that hold a row told is said and one untold isn't, and how
+    // many rows' lines it had worked out before a case's step.
+    property int changes: 0
+    property int changesBefore: 0
+    property int linesBefore: 0
+    Connections {
+        target: theQuests
+
+        function onChanged() {
+            root.changes += 1;
         }
     }
 
@@ -556,6 +571,8 @@ ShellRoot {
                 presence: { owns: ["mesh"], quest: "QEST-20261003-PROMPT" }
             }];
             root.waiting = "its session heard";
+            root.changesBefore = root.changes;
+            root.linesBefore = theQuests.saidKept.worked;
             tell("session", { changed: [{ key: "session:WCJQSG", standing: "running",
                 presence: { addresses: ["WCJQSG"], quest: "QEST-20261003-PROMPT" } }] });
         } catch (error) {
@@ -570,6 +587,11 @@ ShellRoot {
             return;
         root.waiting = "the session's cases";
         try {
+            const lines = theQuests.saidKept.worked - root.linesBefore;
+            expect("a row told among as many has its line worked out, not every row's, and the"
+                + " launcher is told", root.changes > root.changesBefore && lines > 0
+                && lines < theQuests.all.length,
+                `${root.changes - root.changesBefore} told, ${lines} lines`);
             const held = theQuests.everything()[1];
             expect("a loaded one names its session",
                 held.side === "subquest \u00b7 queued \u00b7 WCJQSG" && held.verb === "go to", held.side);
@@ -579,6 +601,30 @@ ShellRoot {
                 JSON.stringify(Niri.acted));
             expect("its step says so", held.verbs()[0].name === "Go To Its Session" && held.verbs()[0].verb === "go to",
                 held.verbs()[0].name);
+            // What a row is isn't kept with its line: its session in
+            // another window, slept and woken with no row told, the launcher
+            // is told its rows changed, and no line is worked out again.
+            const toldBy = root.changes;
+            const linesBy = theQuests.saidKept.worked;
+            Sessions.running = [Object.assign({}, Sessions.running[0], { window: { id: 8 } })];
+            theLauncher.wanting = false;
+            theLauncher.wanting = true;
+            expect("its session in another window, the launcher is told, its line alone worked"
+                + " out", root.changes === toldBy + 1 && theQuests.saidKept.worked === linesBy + 1
+                && held.is === "window:8", JSON.stringify([root.changes - toldBy,
+                    theQuests.saidKept.worked - linesBy, held.is]));
+            // A line kept is the line its row would say now, for every row
+            // Quests tells, after a row's telling and a session's move
+            // (Y2YBTS, 2026-12-08), so a kept line hides no change from
+            // what compares them.
+            const dishonest = theQuests.all.filter((row, at) => theQuests.saidKept.told.lines[at]
+                !== RowsTold.own(row));
+            expect("each row's line as Quests keeps it is the line it would say now",
+                theQuests.saidKept.told.lines.length === theQuests.all.length
+                && dishonest.length === 0, names(dishonest));
+            Sessions.running = [Object.assign({}, Sessions.running[0], { window: { id: 7 } })];
+            theLauncher.wanting = false;
+            theLauncher.wanting = true;
 
             // Open at home as a kept opening fills in, Quests isn't wanted
             // before its turn to wake, and its session parks, as the node
@@ -918,6 +964,35 @@ ShellRoot {
                 `${prompt.verb} ${prompt.side}`);
             expect("the step back makes no row", theQuests.tally.rows === before,
                 `${theQuests.tally.rows - before} rows: ${theQuests.tally.lately.join(", ")}`);
+            // Slept and woken with nothing told, the rows are a new list of
+            // the very rows: no line is worked out and the launcher isn't
+            // told. Stepped below one, they're said whole from what was
+            // told last, so a step with nothing moved tells nothing; let
+            // go, they're said whole once more, then told again, every
+            // line worked out once and none after.
+            const steady = theQuests.all[0];
+            const wake = () => {
+                theLauncher.wanting = false;
+                theLauncher.wanting = true;
+                return [theQuests.saidKept.worked, root.changes, theQuests.saidKept.told === null];
+            };
+            const rested = [theQuests.saidKept.worked, root.changes, false];
+            expect("slept and woken with nothing told, no line is worked out and nothing told",
+                JSON.stringify(wake()) === JSON.stringify(rested)
+                && theQuests.all[0] === steady, JSON.stringify(rested));
+            theLauncher.held = [{ row: { from: theQuests } },
+                { row: { key: steady.key }, rows: steady.verbs() }];
+            const stepped = wake();
+            theLauncher.held = [];
+            const letGo = wake();
+            const toldAgain = wake();
+            const after = wake();
+            const every = [rested[0] + theQuests.all.length, rested[1], false];
+            expect("stepped below a row and let go with nothing moved, said whole and nothing told,"
+                + " then every line worked out once", JSON.stringify([stepped, letGo, toldAgain,
+                    after]) === JSON.stringify([[rested[0], rested[1], true],
+                    [rested[0], rested[1], true], every, every]),
+                JSON.stringify([rested, stepped, letGo, toldAgain, after]));
             heardShutNext();
         } catch (error) {
             fail(error.message);

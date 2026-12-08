@@ -703,7 +703,7 @@ fn start(manager: &Manager, door: &Door, run: &Run) -> Result<(), Failed> {
 
 /// What git says in `folder`, or nothing when it fails.
 fn git_in(folder: &Path, arguments: &[&str]) -> Option<String> {
-    let ran = Command::new("git")
+    let ran = crate::gits::git()
         .arg("-C")
         .arg(folder)
         .args(arguments)

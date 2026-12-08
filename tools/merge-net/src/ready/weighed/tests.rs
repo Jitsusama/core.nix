@@ -102,7 +102,7 @@ fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_and_what_no_cr
     let (repo, main, head) = reaching("reached");
     // What main moves after the weighing's, and what of it reaches
     // the change.
-    let moves: [(&[&str], &[&str]); 15] = [
+    let moves: [(&[&str], &[&str]); 16] = [
         (&["c/src/lib.rs"], &[]),
         (&["docs/a.md"], &[]),
         (&["notes.txt"], &["notes.txt"]),
@@ -110,6 +110,11 @@ fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_and_what_no_cr
         (&["c/checks.nix"], &["c/checks.nix"]),
         (&["c/home.NIX"], &["c/home.NIX"]),
         (&["c/Cargo.lock"], &["c/Cargo.lock"]),
+        // A list file of main's own is in no crate.
+        (
+            &["tools/merge-net/quarantine/vm-y.json"],
+            &["tools/merge-net/quarantine/vm-y.json"],
+        ),
         (&["a/src/lib.rs"], &["a/src/lib.rs"]),
         (&["docs/both.md"], &["docs/both.md"]),
         (&["a/src/other.rs"], &["a/src/other.rs"]),

@@ -168,11 +168,16 @@ command -v merge-net >/dev/null || kept "merge-net isn't on its PATH, so it merg
 git checkout --quiet --force -B "$branch" "$head" >&2 ||
   kept "its branch couldn't be checked out at $short"
 
+# Ready is asked to leave a draft one: asked by a writer it marks a
+# draft ready, as the ask is their word that the change is finished,
+# and this is a timer, which a person stops by turning its pull request
+# to a draft.
+#
 # Ready has passed only once it says so. Said before the ask and taken
 # back on a refusal, the word stood through whatever ended the ask
 # without its refusal being heard.
 passed=false
-if said=$(merge-net ready "$head" 2>&1); then
+if said=$(MERGE_NET_LEAVES_DRAFTS=1 merge-net ready "$head" 2>&1); then
   passed=true
 fi
 if [ "$passed" = false ]; then
@@ -243,7 +248,7 @@ if [ "$passed" = false ]; then
     # Its pass ends its count, and no other test's.
     rm -f -- "$count"
   done <<<"$tests"
-  if said=$(merge-net ready "$head" 2>&1); then
+  if said=$(MERGE_NET_LEAVES_DRAFTS=1 merge-net ready "$head" 2>&1); then
     passed=true
   fi
   if [ "$passed" = false ]; then

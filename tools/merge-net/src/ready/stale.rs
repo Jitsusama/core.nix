@@ -13,8 +13,9 @@
 //! the run's line to start nothing in its tree, so where one was said
 //! the writer is told where each is done, between the two: the run's
 //! line stays the last, which lock-follows keeps as why its pull
-//! request waits. A draft is marked ready and run nowhere, so one
-//! alone has no such line; a VM test main's quarantine excuses holds
+//! request waits. A draft left one is marked ready and run nowhere,
+//! so one alone has no such line, and one the ask marks ready at its
+//! yes stands in nothing's way (`draft.rs`); a VM test main's quarantine excuses holds
 //! nothing and is asked for all the same, so it has. A line saying it
 //! was sent to run again is kept only where this ask sent it
 //! (`rerun::Offered`).

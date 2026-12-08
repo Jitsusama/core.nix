@@ -48,7 +48,7 @@ fn answer(base: &str) -> Result<ExitCode, String> {
     let owning = owning(&root, &files);
     let clean = git(&["status", "--porcelain"]).is_ok_and(|status| status.is_empty());
     let came_before = |commit: &str| {
-        Command::new("git")
+        crate::gits::git()
             .args(["merge-base", "--is-ancestor", commit, &merge_base])
             .status()
             .is_ok_and(|status| status.success())
