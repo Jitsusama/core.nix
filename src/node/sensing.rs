@@ -2170,6 +2170,122 @@ mod tests {
         );
     }
 
+    /// Has a receptor say at `now` that the change `unit` holds
+    /// `draft`; how many changes that moved.
+    fn said_draft(sensing: &Sensing, unit: &str, draft: &str, now: i64) -> usize {
+        let line = json!({"unit": unit, "fields": {"draft": draft}});
+        let found = sensing.tray.found("changes", &[line], now);
+        found.map_or(0, |found| found.moved)
+    }
+
+    /// A node of skiff's whose cells AAAAAA and BBBBBB each sense the
+    /// change `unit`, open to an unfenced cell alone, and what a
+    /// gathering judges where the look shows the fences of `shown`.
+    fn two_sensing(unit: &str) -> (Sensing, impl Fn(&[&str]) -> BTreeMap<String, Cell>) {
+        let sessions = [
+            cell("AAAAAA", "skiff", "idle", &[unit]),
+            cell("BBBBBB", "skiff", "idle", &[unit]),
+        ];
+        let unfenced = |sessions: &[&str]| -> BTreeMap<String, Kind> {
+            let fenced = |session: &&str| ((*session).to_owned(), Kind::None);
+            sessions.iter().map(fenced).collect()
+        };
+        let judged = move |shown: &[&str]| {
+            let seen = unfenced(&["aaaaaa", "bbbbbb"]);
+            gathered(&sessions, "skiff", &open(), &unfenced(shown), &seen)
+        };
+        let sensing = Sensing::at(None);
+        sensing.opened(&open());
+        (sensing, judged)
+    }
+
+    // Pins of what stands. A move a receptor says while the look
+    // leaves a cell out is kept from that cell by nothing: where
+    // only its own sense held the unit the line is kept by none, and
+    // is told as the receptor next says it; where another cell's
+    // sense held it, the sense is newly taken and told how the unit
+    // stands now. And a sense refused at the half minute is newly
+    // taken when a look tells after.
+    #[test]
+    fn a_move_said_while_a_look_leaves_its_cell_out_is_told_as_it_is_next_said() {
+        let three = format!("{SKIFF}/3");
+        let (sensing, judged) = two_sensing(&three);
+        sensing.keep(judged(&["aaaaaa"]), 1_000);
+        assert_eq!(said_draft(&sensing, &three, "no", 2_000), 1);
+        let read = || sensing.tray.of("aaaaaa", "AAAAAA", 0, Proof::Alone);
+        let count = sensing.tray.seq();
+        sensing.keep(judged(&[]), 3_000);
+        assert_eq!(
+            said_draft(&sensing, &three, "yes", 4_000),
+            0,
+            "no sense holds the unit meanwhile, so the line is kept by none"
+        );
+        sensing.keep(judged(&["aaaaaa"]), 15_000);
+        assert_eq!(said_draft(&sensing, &three, "yes", 16_000), 1);
+        let told = &read()[0]["told"][0];
+        assert_eq!(
+            (&told["fields"]["draft"], &told["changed"]),
+            (&json!("yes"), &json!(["draft"])),
+            "said again once the look told, the move is told with the field that moved"
+        );
+        assert!(
+            sensing.tray.seq() > count,
+            "at a count past what its cell read"
+        );
+    }
+
+    #[test]
+    fn a_sense_lowered_by_a_look_is_newly_taken_where_its_unit_moved_meanwhile() {
+        let three = format!("{SKIFF}/3");
+        let (sensing, judged) = two_sensing(&three);
+        sensing.keep(judged(&["aaaaaa", "bbbbbb"]), 1_000);
+        assert_eq!(said_draft(&sensing, &three, "no", 2_000), 1);
+        let read = || sensing.tray.of("aaaaaa", "AAAAAA", 0, Proof::Alone);
+        let stood = read()[0]["seq"].as_u64();
+        sensing.keep(judged(&["bbbbbb"]), 3_000);
+        assert_eq!(
+            said_draft(&sensing, &three, "yes", 4_000),
+            1,
+            "the other cell's sense holds the unit, so its move is kept"
+        );
+        sensing.keep(judged(&["aaaaaa", "bbbbbb"]), 15_000);
+        let record = &read()[0];
+        let told = &record["told"][0];
+        assert_eq!(
+            (&told["fields"]["draft"], &told["changed"]),
+            (&json!("yes"), &json!([])),
+            "it is told how the unit stands now, with nothing marked as moved"
+        );
+        assert!(
+            record["seq"].as_u64() > stood,
+            "in a record newly taken, at a count past what its cell read: {record}"
+        );
+    }
+
+    #[test]
+    fn a_sense_refused_at_the_half_minute_is_newly_taken_when_a_look_tells_after() {
+        let three = format!("{SKIFF}/3");
+        let (sensing, judged) = two_sensing(&three);
+        sensing.keep(judged(&["aaaaaa"]), 1_000);
+        assert_eq!(said_draft(&sensing, &three, "no", 2_000), 1);
+        let read = || sensing.tray.of("aaaaaa", "AAAAAA", 0, Proof::Alone);
+        let stood = read()[0]["seq"].as_u64();
+        sensing.keep(judged(&[]), 3_000);
+        sensing.keep(judged(&[]), 33_000);
+        assert_eq!(
+            read()[0]["state"],
+            json!("refused"),
+            "left out for half a minute, the sense is refused"
+        );
+        sensing.keep(judged(&["aaaaaa"]), 40_000);
+        let record = &read()[0];
+        assert_eq!(record["state"], json!("taken"));
+        assert!(
+            record["seq"].as_u64() > stood,
+            "taken after it was refused, its record is a new one: {record}"
+        );
+    }
+
     // A sense its source can never answer waits on a look as any
     // other the look alone shuts does. Refused at once, when it is
     // refused would tell a cell the look left out what a source it
