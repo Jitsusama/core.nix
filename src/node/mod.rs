@@ -4856,6 +4856,49 @@ fn told_with(
         .collect()
 }
 
+/// How long a session whose carry failed is waited for, each time: to
+/// have ended here, as its pi does within seconds of writing its done
+/// file, and then to run here again or be named by no hold here
+/// ([`Shared::back_here`]), the harness's join looking for the word
+/// that ends it every quarter minute at most.
+#[cfg(not(test))]
+const BACK_WITHIN: Duration = Duration::from_secs(60);
+
+/// [`BACK_WITHIN`] in tests, long enough for a test to act on what it
+/// sees and short enough to wait out.
+#[cfg(test)]
+const BACK_WITHIN: Duration = Duration::from_secs(5);
+
+/// What a node did here of a carry it carried on that failed
+/// ([`Shared::carry_failed`]).
+#[derive(Debug, Default)]
+struct FailedHere {
+    /// The address of each session that runs here again, asked to go
+    /// on.
+    again: Vec<String>,
+    /// The address of each that doesn't run here again, and why.
+    not: Vec<(String, String)>,
+    /// Whether it started none because a start may have been asked
+    /// where the carry went.
+    asked: bool,
+}
+
+impl FailedHere {
+    /// Whether the session at `address` runs here again and was asked
+    /// to go on, so it is told no more.
+    fn told(&self, address: &str) -> bool {
+        self.again
+            .iter()
+            .any(|one| one.eq_ignore_ascii_case(address))
+    }
+
+    /// What follows the words of how the carry to `to` ended, for
+    /// whoever ordered it ([`crate::carry::failed_here_said`]).
+    fn said(&self, here: &str, to: &str) -> String {
+        crate::carry::failed_here_said((here, to), (&self.again, &self.not), self.asked)
+    }
+}
+
 /// Who asked a carry of itself, as the node judged them while they ran,
 /// which the node's own asks carrying it on are judged as, since by then
 /// the session and the command below it have ended; or who asked a
@@ -5826,7 +5869,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             (receptors, vec!["state", "read_at", "counts", "wanted"]),
             (builders, vec!["state", "said", "heard_at"]),
             // What was kept of a carry never changes; how it stands does.
-            (carries, vec!["state", "refused", "stuck"]),
+            (carries, vec!["state", "refused", "stuck", "failed"]),
             (
                 forages,
                 vec![
@@ -8537,6 +8580,22 @@ impl<S: Store> Shared<S> {
                 address.escape_debug()
             );
         }
+    }
+
+    /// Sends `asked` to the session at `address` as a question from
+    /// this node, which starts its turn where a finding starts none. An
+    /// answer to it goes to this node's name, which reads none.
+    fn tell_asked(&self, address: &str, asked: String) -> Result<(), String> {
+        let draft = Draft {
+            from: self.speaker(),
+            groups: vec![peer(address)?],
+            intent: Some(Intent::Question),
+            text: asked,
+            re: None,
+            realm: None,
+            proposes: false,
+        };
+        self.say(&draft).map(drop)
     }
 
     /// Sends `told` to the session at `address` as a finding from this
@@ -15543,6 +15602,9 @@ impl<S: Store> Shared<S> {
         let timings = self.timings.clone();
         let telling = self.clone();
         let runtime = tokio::runtime::Handle::current();
+        // What a failed carry starts again here it asks as the carry's
+        // own asks are answered: as who asked it.
+        let (starting, again) = (node.clone(), runtime.clone());
         let asking: through::Asking = Box::new(move |request| {
             if node.stopped.load(std::sync::atomic::Ordering::Relaxed) {
                 return Err("this machine's node stopped".to_owned());
@@ -15581,24 +15643,15 @@ impl<S: Store> Shared<S> {
             if carried.is_err() {
                 said!("{names} carried by {by} to {to} failed");
             }
-            // Its orderer hears how it ended from this node, since the
-            // command that told it is long done and no session reads
-            // this log; one carried itself knows it arrived.
-            let asked_as = asker.and_then(|asker| telling.asked_as(&asker, &by));
-            for address in std::iter::once(&by).chain(&asked_as) {
-                let among = sessions
-                    .iter()
-                    .any(|one| one.address.eq_ignore_ascii_case(address));
-                let ended = match &carried {
-                    Ok(carried) if !among => Some(Ok(carried)),
-                    Ok(_) => None,
-                    Err(_) => Some(Err(failed.as_ref())),
-                };
-                if let Some(ended) = ended {
-                    let told = crate::carry::ended_said((&quest, &names, &to), ended);
-                    telling.tell_carried(address, told);
-                }
-            }
+            let ended = carried.as_ref().map_err(|_| failed.as_ref());
+            again.block_on(starting.carried_on_ended(
+                &telling,
+                &sessions,
+                (&quest, &to),
+                (&by, asker.as_deref()),
+                began,
+                ended,
+            ));
             // Timed from when it was told, as the command that told it
             // keeps none of a carry it handed here; on this blocking
             // task, never the node's own thread.
@@ -15610,6 +15663,358 @@ impl<S: Store> Shared<S> {
                 (now, took),
             ));
         });
+    }
+
+    /// Tells how the carry of `sessions` to `to`, of `quest`, which this
+    /// node carried on from `began`, `ended`, to `by`, who ordered it,
+    /// and to the address `asker`, the session that asked, goes by now
+    /// where the node may speak there ([`Self::asked_as`]), as `telling`
+    /// tells; where it failed, after doing here what
+    /// [`Self::carry_failed`] does, and saying what that came to. Its
+    /// orderer hears how it ended from this node, since the command
+    /// that told it is long done and no session reads this log; one
+    /// carried itself knows it arrived, and one started again here was
+    /// asked to go on, once, and is told nothing more.
+    async fn carried_on_ended(
+        &self,
+        telling: &Self,
+        sessions: &[Session],
+        (quest, to): (&str, &str),
+        (by, asker): (&str, Option<&str>),
+        began: jiff::Timestamp,
+        ended: Result<&crate::carry::Carried, Option<&(String, String)>>,
+    ) {
+        let here_again = match ended {
+            Ok(_) => FailedHere::default(),
+            Err(failed) => {
+                self.carry_failed(sessions, (quest, to), began, failed)
+                    .await
+            }
+        };
+        let names = sessions
+            .iter()
+            .map(|one| one.address.as_str())
+            .collect::<Vec<_>>()
+            .join(", ");
+        let asked_as = asker.and_then(|asker| telling.asked_as(asker, by));
+        for address in std::iter::once(by).chain(asked_as.as_deref()) {
+            let among = sessions
+                .iter()
+                .any(|one| one.address.eq_ignore_ascii_case(address));
+            let ended = match ended {
+                Ok(carried) if !among => Some(Ok(carried)),
+                Ok(_) => None,
+                Err(_) if here_again.told(address) => None,
+                Err(failed) => Some(Err(failed)),
+            };
+            if let Some(ended) = ended {
+                let mut told = crate::carry::ended_said((quest, &names, to), ended);
+                told.push_str(&here_again.said(&self.machine, to));
+                telling.tell_carried(address, told);
+            }
+        }
+    }
+
+    /// What this node does once the carry of `sessions` to `to`, which
+    /// it carried on from `began`, failed as `failed` says
+    /// ([`crate::carry::failed_at`]), asked as who asked the carry.
+    ///
+    /// It keeps the failure beside each carry's line, so the carry
+    /// stands failed and its session is no longer read as on its way
+    /// ([`Self::keep_failed`]). At a step by which a start may have
+    /// been asked on `to` it does no more, and the log says so with
+    /// the step. Where the step asked none
+    /// ([`crate::carry::asked_no_start`]), it waits for each session
+    /// it was told that left for this carry, by its done file, to have
+    /// ended here; says in the handover, for every session whose done
+    /// file it pushed, those at rest from an earlier carry among them
+    /// ([`through::unstarted_in`]), that the carry failed
+    /// ([`through::mark_failed`]), which the harness needs before it
+    /// opens such a session's log again; and brings each told session
+    /// back ([`Self::back_here`]), then asks it to go on, as a
+    /// question, so its turn starts. Until 8 December 2026 it stayed
+    /// closed, its carry's end said to nobody that reads. One that
+    /// never left runs here still, or refused, and is left as it is.
+    /// The question is said only here, as the carry fails, so a node
+    /// started again says none.
+    async fn carry_failed(
+        &self,
+        sessions: &[Session],
+        (quest, to): (&str, &str),
+        began: jiff::Timestamp,
+        failed: Option<&(String, String)>,
+    ) -> FailedHere {
+        let (step, why) =
+            failed.map_or(("unsaid", ""), |(step, why)| (step.as_str(), why.as_str()));
+        let kept = self.keep_failed(sessions, to, began, step);
+        let mut here = FailedHere::default();
+        if !crate::carry::asked_no_start(step) {
+            said!(
+                "a carry to {to} failed at its {step} step, by which a start may have been \
+                 asked there, so this node starts nothing again here"
+            );
+            here.asked = true;
+            return here;
+        }
+        let Some(handover) = self
+            .scratch
+            .as_ref()
+            .map(|scratch| through::handover(scratch, quest, &self.hostname))
+        else {
+            return here;
+        };
+        let left = through::left_since(&handover, began);
+        let mut back = Vec::new();
+        for session in sessions {
+            let id = easing::id(session);
+            if !left.iter().any(|one| one == id) {
+                continue;
+            }
+            // One that just wrote its done file may still be closing.
+            if self.waits_here(id, |runs, _| !runs).await.0 {
+                said!(
+                    "{}, whose carry to {to} failed at its {step} step, left for it and \
+                     still runs here, so it is left as it is",
+                    session.address.escape_debug()
+                );
+            } else {
+                back.push(session);
+            }
+        }
+        // Before any start is asked, so the log it opens isn't refused.
+        for id in &through::unstarted_in(&handover) {
+            let carry = kept
+                .iter()
+                .find(|(session, _)| session == id)
+                .or(kept.first())
+                .map_or("", |(_, carry)| carry.as_str());
+            match through::mark_failed(&handover, id, (carry, to, step)) {
+                Ok(()) => said!(
+                    "said in {} that the carry of {} to {to} failed at its {step} step with \
+                     nothing started there",
+                    handover.display(),
+                    id.escape_debug()
+                ),
+                Err(error) => said!(
+                    "that the carry of {} to {to} failed couldn't be said in its handover, \
+                     so its log here may be refused as carried away: {}",
+                    id.escape_debug(),
+                    error.escape_debug()
+                ),
+            }
+        }
+        for session in back {
+            let address = session.address.clone();
+            let shown = address.escape_debug();
+            match self.back_here(easing::id(session)).await {
+                Ok(started) => {
+                    match started {
+                        Some(started) => said!(
+                            "{shown}, whose carry to {to} failed at its {step} step with \
+                             nothing started there, is started again here, held {}",
+                            started.held
+                        ),
+                        None => said!(
+                            "{shown}, whose carry to {to} failed at its {step} step with \
+                             nothing started there, runs here again, taken back by its own \
+                             holder"
+                        ),
+                    }
+                    let places = (quest, self.machine.as_str(), to);
+                    let asked = crate::carry::back_here_said(places, step, why);
+                    if let Err(error) = self.tell_asked(&address, asked) {
+                        said!("{shown} can't be asked to go on here: {error}");
+                    }
+                    here.again.push(address);
+                }
+                Err(why) => {
+                    said!(
+                        "{shown}, whose carry to {to} failed at its {step} step with \
+                         nothing started there, doesn't run again here: {why}"
+                    );
+                    here.not.push((address, why));
+                }
+            }
+        }
+        here
+    }
+
+    /// Keeps beside the line of each carry of `sessions` to `to` ordered
+    /// from here since `began`, the newest of each, that it failed at
+    /// `step` ([`kept::failure`]), and answers each session with the id
+    /// of its carry; where one can't be kept, the log says so, and that
+    /// carry stands as it did before.
+    fn keep_failed(
+        &self,
+        sessions: &[Session],
+        to: &str,
+        began: jiff::Timestamp,
+        step: &str,
+    ) -> Vec<(String, String)> {
+        let carries = kept::read(&self.carries, began).unwrap_or_default();
+        let now = jiff::Timestamp::now();
+        let mut failed = Vec::new();
+        for session in sessions {
+            let id = easing::id(session);
+            let kept = carries
+                .iter()
+                .find(|carry| {
+                    carry.said("session") == id
+                        && carry.said("to") == to
+                        && carry.said("from") == self.machine
+                })
+                .ok_or_else(|| "no line of it is kept".to_owned())
+                .and_then(|carry| {
+                    ordered::keep(&self.carries, &kept::failure(&carry.id, step, now))
+                        .map(|()| carry.id.clone())
+                        .map_err(|error| error.to_string())
+                });
+            match kept {
+                Ok(carry) => failed.push((id.to_owned(), carry)),
+                Err(error) => said!(
+                    "that {}'s carry to {to} failed couldn't be kept, so it reads as on its \
+                     way: {error}",
+                    session.address.escape_debug()
+                ),
+            }
+        }
+        self.said.sessions_said();
+        failed
+    }
+
+    /// Whether the session `id` runs here, or waits parked to run
+    /// again, as the sessions judged anew say, and the hold here whose
+    /// command names it, where one does ([`hold::turn::resumes`]).
+    async fn stands_here(&self, id: &str) -> (bool, Option<String>) {
+        self.judged_anew(JUDGED_WITHIN).await;
+        let runs = self
+            .lock()
+            .state
+            .sessions()
+            .iter()
+            .any(|one| one.machine == self.machine && easing::id(one) == id && stands(one));
+        let held = hold::held(&self.held)
+            .into_iter()
+            .find(|held| hold::turn::resumes(&held.command, id))
+            .map(|held| held.id);
+        (runs, held)
+    }
+
+    /// How the session `id` stands here ([`Self::stands_here`]) once
+    /// `until` holds of whether it runs and whether a hold names it,
+    /// looked at every half second, or once [`BACK_WITHIN`] has passed.
+    async fn waits_here(
+        &self,
+        id: &str,
+        until: impl Fn(bool, bool) -> bool,
+    ) -> (bool, Option<String>) {
+        let ends = tokio::time::Instant::now() + BACK_WITHIN;
+        loop {
+            let (runs, held) = self.stands_here(id).await;
+            if until(runs, held.is_some()) || tokio::time::Instant::now() >= ends {
+                return (runs, held);
+            }
+            tokio::time::sleep(Duration::from_millis(500)).await;
+        }
+    }
+
+    /// Brings the session `id`, ended here for a carry that failed with
+    /// nothing started where it went, back here, and answers the start
+    /// it made, or none where the session's own holder took it back.
+    ///
+    /// The window it ran in may be held yet by the harness's join of
+    /// it, whose hold names it: on the word left in its handover that
+    /// join gives the window back to the session, or ends. So it waits
+    /// up to [`BACK_WITHIN`] for the session to run here again or for
+    /// no hold here to name it. Running, it is started by nobody.
+    /// Named by no hold, it is started from its log as who asked its
+    /// carry may ([`Self::back_start`]), judged, counted and placed as
+    /// that start is from any asker. Named by a hold yet, nothing is
+    /// started and nothing tried again, since a second pi on it would
+    /// write over the first: why says that hold.
+    async fn back_here(&self, id: &str) -> Result<Option<Started>, String> {
+        match self.waits_here(id, |runs, held| runs || !held).await {
+            (true, _) => return Ok(None),
+            (false, Some(hold)) => {
+                return Err(format!(
+                    "the hold {hold} here still names it {} s on, so nothing is started; \
+                     `mycelium holds {hold} end` ends that hold",
+                    BACK_WITHIN.as_secs()
+                ));
+            }
+            (false, None) => {}
+        }
+        let start = self.back_start(id);
+        let asking = self.asking_in(start.work.fence);
+        match answered(&asking, Ok(Request::Start(start))).await {
+            Answer::Ok(Response::Started(started)) => Ok(Some(started)),
+            Answer::Ok(other) => Err(format!("its start was answered {other:?}")),
+            Answer::Err(why) => Err(why),
+            Answer::Refused(refused) => Err(refused.why),
+        }
+    }
+
+    /// The start that brings the session `id` back here after its
+    /// carry failed with nothing started where it went: the agent this
+    /// machine declares for the realm, `pi` where it declares none,
+    /// given `--session` and the id and nothing more, as pi's bare
+    /// resume is ([`starts::reopens`]), here alone. The harness's join
+    /// of a carried session starts none, since the holder of a window
+    /// would start it outside the fence it ran in, so this is its only
+    /// start: it declares at least the fence the start of its arrival
+    /// where it went would have declared ([`Self::arrives_in`]), the
+    /// one its carry was told in raised by what it was seen in or
+    /// claimed since, strict where none can be read. A machine that
+    /// can't run that fence starts nothing, never one looser
+    /// ([`Self::asking_in`]).
+    fn back_start(&self, id: &str) -> Start {
+        let agent = crate::declared::read(&self.declared)
+            .and_then(|declared| declared.agents.get(&self.realm).cloned())
+            .unwrap_or_else(|| "pi".to_owned());
+        Start {
+            title: None,
+            owner: None,
+            work: Work {
+                needs: vec![Need::Machine(self.machine.clone())],
+                prefers: Vec::new(),
+                tolerates: Vec::new(),
+                may_wait: false,
+                lasts: None,
+                fence: declaring_at_least(None, Some(self.arrives_in(id, false))),
+            },
+            folder: None,
+            strict: false,
+            command: vec![agent, "--session".to_owned(), id.to_owned()],
+            may_cost: false,
+            carries: false,
+            once: None,
+            zone: None,
+            made_by: None,
+        }
+    }
+
+    /// This node as it asks the start that brings a session back in
+    /// `fence` ([`Self::back_start`]): as who asked its carry, but as
+    /// an agent in that fence where that was the person and the
+    /// session ran in one. The person's own starts are fenced nowhere
+    /// by the node, their fence being theirs to choose, and a
+    /// declaration only raises an agent's ([`asker::declaring`]); this
+    /// start is the node's choice, not theirs, so judged as theirs it
+    /// would bring a fenced session back unfenced. As an agent's it
+    /// starts in that fence as this machine runs one, or not at all.
+    fn asking_in(&self, fence: Option<DeclaredFence>) -> Self {
+        let mut asking = self.clone();
+        if let (Some(vouched), Some(said)) = (&self.vouched, fence)
+            && vouched.by == By::Person
+        {
+            asking.vouched = Some(Arc::new(Vouched {
+                by: By::Agent(said.kind.into()),
+                charged: vouched.charged.clone(),
+                unfenced: None,
+                sprouted_from: None,
+            }));
+        }
+        asking
     }
 
     /// The one session among `sessions` standing by `address`, in capitals,

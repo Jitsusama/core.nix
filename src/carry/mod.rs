@@ -667,6 +667,76 @@ pub fn failed_at(line: &Value) -> Option<(String, String)> {
     })
 }
 
+/// Whether a carry this machine's node carried on that failed at
+/// `step`, as a line names it ([`failed_at`]), had asked no start on
+/// the machine it went to by then: the push and the share come before
+/// any start is asked ([`carry_told`]), so nothing of it runs there.
+/// At its start step a start was asked whose answer may be lost, and
+/// past it something started, so neither says that.
+#[must_use]
+pub fn asked_no_start(step: &str) -> bool {
+    [Step::Push, Step::Share]
+        .iter()
+        .any(|before| before.name() == step)
+}
+
+/// What a session is told, as a question so that its turn starts, once
+/// it runs again on `here`: the carry of it to `to` failed at `step`,
+/// which said `said`, with nothing started there. It is told to go on
+/// here, and to carry again only once what the step says is mended,
+/// since a carry asked again at once fails the same way; and that no
+/// answer is needed, as the node reads none. The step's words are
+/// escaped and cut as [`ended_said`] cuts them.
+#[must_use]
+pub fn back_here_said((quest, here, to): (&str, &str, &str), step: &str, said: &str) -> String {
+    format!(
+        "Your carry to {to} ({quest}) failed at its {step} step, with nothing started on \
+         {to}: {}. You run again here, on {here}, from your log, so go on with your work \
+         here. Carry again only once what that step says is mended, since a carry asked \
+         again as things stand fails the same way. No answer is needed, and none is read.",
+        through::escaped_and_cut_between(said, FAILED_SAID)
+    )
+}
+
+/// What follows [`ended_said`]'s words of a carry that failed, for
+/// whoever ordered it: of `again`, the sessions that run again on
+/// `here`, that they do; of `not`, each that doesn't, with why; and
+/// where this machine's node started none because the carry failed at
+/// a step by which a start may have been asked on `to` (`asked`),
+/// that, and where to look. Nothing where it has nothing to add.
+#[must_use]
+pub fn failed_here_said(
+    (here, to): (&str, &str),
+    (again, not): (&[String], &[(String, String)]),
+    asked: bool,
+) -> String {
+    let mut said = String::new();
+    if !again.is_empty() {
+        let _ = write!(
+            said,
+            " Nothing was started on {to}, so {} runs again here, on {here}, and was asked \
+             to go on.",
+            again.join(", ")
+        );
+    }
+    for (address, why) in not {
+        let _ = write!(
+            said,
+            " Nothing was started on {to}, and {address} doesn't run again here, on \
+             {here}: {}.",
+            through::escaped_and_cut_between(why, FAILED_SAID)
+        );
+    }
+    if asked {
+        let _ = write!(
+            said,
+            " A start may have been asked on {to} by that step, so this machine's node \
+             starts nothing again here: `mycelium sessions` shows where each runs."
+        );
+    }
+    said
+}
+
 /// The most of a failed step's words whoever ordered its carry is told,
 /// in characters, cut from the middle, since a step most often says
 /// what it was doing first and the cause last.

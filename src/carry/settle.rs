@@ -355,7 +355,10 @@ impl Settler {
                     back.remove(&carry.id);
                     (State::Arrived, false)
                 }
-                State::Carrying
+                // One its node kept as failed at a step past its start
+                // may have arrived all the same, and stands as carrying
+                // did before failures were kept (8 December 2026).
+                State::Carrying | State::Failed(_)
                     if arrived.contains(&carry.id)
                         || (said.is_some() && !back.contains(&carry.id)) =>
                 {

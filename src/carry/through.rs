@@ -2449,6 +2449,108 @@ pub fn forget_failed(handover: &Path) -> Result<Vec<String>, String> {
     Ok(gone)
 }
 
+/// Says in `handover`, beside `session`'s done file, that the carry
+/// that pushed that file, `carry` as this node keeps it, failed at
+/// `step` before any start was asked on `to`, so nothing of it runs
+/// there: whole, written aside under a name no session's file has and
+/// renamed into place, replacing what an earlier failure left. It
+/// names the done file it answers by `done`, that file's `at` as the
+/// file writes it. The harness reads it where it would refuse the
+/// session's log as carried away, and takes it only where `done` is
+/// the `at` of the done file beside it, so one left for a file since
+/// written afresh opens nothing; a carry takes each away before it
+/// pushes ([`forget_failed`]). Until 8 December 2026 nothing told the
+/// harness a carry had failed, so a session whose carry failed was
+/// refused its own log for good.
+///
+/// # Errors
+///
+/// Where `session` is no name a file beside its done file could have,
+/// its done file says no `at` to name, or the word can't be written.
+pub fn mark_failed(
+    handover: &Path,
+    session: &str,
+    (carry, to, step): (&str, &str, &str),
+) -> Result<(), String> {
+    if !names_a_mark(session) {
+        return Err(format!(
+            "{} is no name a file beside its done file could have",
+            escaped_and_cut(session, STRAY_NAMED)
+        ));
+    }
+    let done = done_said_at(handover, session)?;
+    let said = serde_json::json!({
+        "session": session, "carry": carry, "to": to, "step": step,
+        "done": done, "at": jiff::Timestamp::now().to_string(),
+    })
+    .to_string();
+    let aside = handover.join(format!(".{session}{CARRY_FAILED}.part"));
+    // The handover is the sessions' to write too, so whatever stands at
+    // the aside name, a link planted there included, is taken away and
+    // the file made new rather than written through it.
+    let _ = fs::remove_file(&aside);
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&aside)
+        .and_then(|mut file| io::Write::write_all(&mut file, said.as_bytes()))
+        .and_then(|()| fs::rename(&aside, handover.join(format!("{session}{CARRY_FAILED}"))))
+        .map_err(|error| {
+            let _ = fs::remove_file(&aside);
+            format!("{}: {error}", handover.display())
+        })
+}
+
+/// When `session`'s done file in `handover` says it was written, its
+/// `at` as the file writes it, never read as a time: the harness holds
+/// a word of a failed carry to that very string ([`mark_failed`]).
+fn done_said_at(handover: &Path, session: &str) -> Result<String, String> {
+    let path = handover.join(format!("{session}{DONE}"));
+    let read = done_read(&path).map_err(|why| format!("{}: {why}", path.display()))?;
+    let done = serde_json::from_str::<Value>(&read).unwrap_or(Value::Null);
+    match done["at"].as_str() {
+        Some(at) if done["session"] == session => Ok(at.to_owned()),
+        _ => Err(format!(
+            "{} says no time it was written for that session, so no word could answer it",
+            path.display()
+        )),
+    }
+}
+
+/// Each session with a done file in `handover` that nothing has
+/// started from ([`Handed`]), by id, in order: what a carry from here
+/// pushes, the sessions it was told and those at rest alike, whenever
+/// each file was written. None where the handover can't be read.
+#[must_use]
+pub fn unstarted_in(handover: &Path) -> Vec<String> {
+    handed(handover)
+        .map(|handed| handed.unstarted)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(one, _)| one.session)
+        .collect()
+}
+
+/// Each session a done file in `handover` says left since `since`
+/// ([`left`]), by id, in order: those a carry begun then wrote, the
+/// sessions it was told and what its push carried at rest alike. None
+/// where the handover can't be listed.
+#[must_use]
+pub fn left_since(handover: &Path, since: jiff::Timestamp) -> Vec<String> {
+    let mut gone: Vec<String> = fs::read_dir(handover)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| {
+            let named = entry.file_name();
+            let session = named.to_str()?.strip_suffix(DONE)?;
+            (names_a_mark(session) && left(handover, session, since)).then(|| session.to_owned())
+        })
+        .collect();
+    gone.sort();
+    gone
+}
+
 /// Whether a mark can be named for `session` and hold it as its first
 /// line: one name in a folder, with no control character.
 fn names_a_mark(session: &str) -> bool {

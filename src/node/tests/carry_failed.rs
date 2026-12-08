@@ -48,16 +48,24 @@ async fn carry_fails(
     by: &str,
     (step, why): (&str, &str),
 ) {
-    // Tells nothing yet: a carry that failed is only said in the log.
-    let _ = (skiff, session, began, by, step, why);
+    let failed = (step.to_owned(), why.to_owned());
+    let sessions = std::slice::from_ref(session);
+    skiff
+        .carried_on_ended(
+            skiff,
+            sessions,
+            (QUEST, "tern"),
+            (by, None),
+            began,
+            Err(Some(&failed)),
+        )
+        .await;
 }
 
 /// The fence the start that brings `session` back to skiff declares,
 /// where it declares one.
 fn back_fence(skiff: &Shared<Memory>, session: &str) -> Option<FenceKind> {
-    // Tells nothing yet: nothing brings a session back.
-    let _ = (skiff, session);
-    None
+    skiff.back_start(session).work.fence.map(|said| said.kind)
 }
 
 /// Each message skiff's node said to `address`, as its store holds
