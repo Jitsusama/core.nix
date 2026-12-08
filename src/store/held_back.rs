@@ -46,7 +46,8 @@
 //! beside it what its link holds ([`Hour::naming`]), which needs no
 //! listing, and what it held then rides each keep after
 //! ([`Keeps::late`]) until a link reads the record whole and holds
-//! it itself. A keep whose own listing fails names each it holds.
+//! it itself. A keep whose own listing fails names each it holds,
+//! and says so once until a keep lists again.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -195,8 +196,8 @@ fn sent_after(id: &str, at: i64) -> bool {
 }
 
 /// What became of a record that no link read whole, a read of it
-/// having found the messages of its hour unlisted or its file
-/// shut.
+/// having found the messages of its hour unlisted, its file shut
+/// or the file of what is older beside it shut.
 #[derive(Debug, Clone)]
 pub(super) enum Late {
     /// No keep has read it whole either, so it stands: its hour as
@@ -224,6 +225,13 @@ struct Shared {
     /// read of it found the messages of its hour unlisted or its
     /// file shut.
     late: HashMap<String, Late>,
+    /// Whether the last keep that listed the hour found a folder of
+    /// it unlisted, which is said once until one lists.
+    faulted: bool,
+    /// How many keeps have found each machine's file of what is
+    /// older shut, since a link last read its record whole or a
+    /// keep read it late.
+    shut: HashMap<String, usize>,
 }
 
 impl Keeps {
@@ -271,16 +279,46 @@ impl Keeps {
         self.shared().older.insert(machine.to_owned(), older);
     }
 
+    /// Forgets what was written of `machine`'s from before its
+    /// hour, so the next keep writes it whatever it is: over a file
+    /// given up as one that won't open.
+    pub(super) fn unwrote(&self, machine: &str) {
+        self.shared().older.remove(machine);
+    }
+
+    /// Notes that one more keep found `machine`'s file of what is
+    /// older shut, and answers how many have.
+    pub(super) fn shut_again(&self, machine: &str) -> usize {
+        let mut shared = self.shared();
+        let keeps = shared.shut.entry(machine.to_owned()).or_default();
+        *keeps += 1;
+        *keeps
+    }
+
+    /// Notes whether a keep's listing of the hour `failed`, and
+    /// answers whether that is new: it failed, and the listing
+    /// before it didn't.
+    pub(super) fn faulted(&self, failed: bool) -> bool {
+        let was = std::mem::replace(&mut self.shared().faulted, failed);
+        failed && !was
+    }
+
     /// Notes that `machine`'s record was read whole by a link, which
     /// holds all of it itself from here.
     pub(super) fn read_whole(&self, machine: &str) {
-        self.shared().late.remove(machine);
+        let mut shared = self.shared();
+        shared.late.remove(machine);
+        shared.shut.remove(machine);
     }
 
     /// Notes what became of `machine`'s record that no link read
     /// whole.
     pub(super) fn read_late(&self, machine: &str, late: Late) {
-        self.shared().late.insert(machine.to_owned(), late);
+        let mut shared = self.shared();
+        if matches!(late, Late::Held(_)) {
+            shared.shut.remove(machine);
+        }
+        shared.late.insert(machine.to_owned(), late);
     }
 
     /// What became of `machine`'s record, where a read of it found
