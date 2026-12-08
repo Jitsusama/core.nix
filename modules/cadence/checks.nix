@@ -347,7 +347,7 @@ onLinux {
   # can't read is refused as such: systemd drops it, so a readable other
   # one then bounds the start, and when both are readable TimeoutStartSec
   # does. A timer's runs and each one's timeout are read by timed.nix, as
-  # the base module reads them, so the two never disagree. The six known
+  # the base module reads them, so the two never disagree. The seven known
   # runs must each be among those found, and no cadence run may be named
   # unwritten, which would leave it unchecked. Stand-in units, each wrong
   # one way, must each be refused, so a check that stopped refusing fails
@@ -363,6 +363,7 @@ onLinux {
         "cadence-hour"
         "cadence-path"
         "cadence-site"
+        "cadence-fan-out"
       ];
       cadence = name: name == "cadence" || lib.hasPrefix "cadence-" name;
       problemsOf =

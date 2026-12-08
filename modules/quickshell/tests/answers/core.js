@@ -134,6 +134,31 @@ function run(failures) {
     }
     machine("Return alone stays", Standing.keysFitted([["\u21b5", "open"]], keysWide, 0)
         .length, 1);
+    // A tell too wide for its room is cut at whole words behind an
+    // ellipsis: its name first, down to its first word, then its words,
+    // no dot or space left before the ellipsis; one that fits, and what
+    // follows it, stay as told, as does its colour.
+    const tell = [["Listening Quest Two", "not opened \u00b7 it runs far away", "alert"]];
+    for (const [room, said] of [
+        [60, "Listening Quest Two|not opened \u00b7 it runs far away"],
+        [49, "Listening Quest Two|not opened \u00b7 it runs far away"],
+        [48, "Listening Quest\u2026|not opened \u00b7 it runs far away"],
+        [42, "Listening\u2026|not opened \u00b7 it runs far away"],
+        [38, "Listening\u2026|not opened \u00b7 it runs far\u2026"],
+        [32, "Listening\u2026|not opened \u00b7 it runs\u2026"],
+        [24, "Listening\u2026|not opened\u2026"],
+        [3, "Listening\u2026|not\u2026"]
+    ]) {
+        machine(`a tell in ${room}`, Standing.toldCut(tell, keysWide, room)
+            .map(key => `${key[0]}|${key[1]}`).join(" "), said);
+    }
+    machine("a tell cut keeps its colour and what follows it",
+        Standing.toldCut(tell.concat([["d", "close"]]), keysWide, 56),
+        [["Listening Quest\u2026", "not opened \u00b7 it runs far away", "alert"], ["d", "close"]]);
+    machine("a key beside a tell is never cut, with no room at all for either",
+        Standing.toldCut(tell.concat([["d", "close"]]), keysWide, 3),
+        [["Listening\u2026", "not\u2026", "alert"], ["d", "close"]]);
+    machine("nothing told is nothing cut", Standing.toldCut([], keysWide, 0), []);
     // On the find they give way by need instead, the words named first
     // going first, in their order, wherever they're drawn: the
     // completion, whose ghost the line shows, then next time, and
@@ -150,6 +175,50 @@ function run(failures) {
         machine(`the find's keys in ${room}`, Standing.keysFitted(findKeys, keysWide, room,
             ["complete", "next time"]).map(key => key[0]).join(" "), kept);
     }
+    // At rest Tab in gives way first, then d and y, so - up and the colon
+    // outlast them; a d that lasts, as For You's Clear It does, gives way
+    // after the colon instead, and still before - up.
+    const restKeys = verb => [["\u21b5", "open"], ["Tab", "in"], ["-", "up"], ["d", verb],
+        ["y", "copy"], [":", "commands"], ["Space ?", "keys"]];
+    const dAndY = (verb, ending) => [Standing.endingKey("d", verb, ending), ["y", "copy"]];
+    const resting = (verb, ending, room) => Standing.keysFitted(restKeys(verb), keysWide, room,
+        Standing.restYielding("in", dAndY(verb, ending), "commands"))
+        .map(key => key[0]).join(" ");
+    for (const [room, closing, clearing] of [
+        [63, "\u21b5 Tab - d y : Space ?", "\u21b5 Tab - d y : Space ?"],
+        [55, "\u21b5 - d y : Space ?", "\u21b5 - d y : Space ?"],
+        [47, "\u21b5 - y : Space ?", "\u21b5 - d : Space ?"],
+        [38, "\u21b5 - : Space ?", "\u21b5 - d Space ?"],
+        [32, "\u21b5 : Space ?", "\u21b5 - Space ?"],
+        [20, "\u21b5 Space ?", "\u21b5 Space ?"]
+    ]) {
+        machine(`a row's keys at rest in ${room}`, resting("close", { ends: "close" }, room),
+            closing);
+        machine(`and with a d that lasts in ${room}`,
+            resting("clear", { ends: "clear", lasts: true }, room), clearing);
+    }
+    // The mark rides on d's own key, so nothing matches an ending to its
+    // key by its word: two rows whose d says the same word differ by it.
+    machine("d's key is marked only where its ending says it lasts",
+        [Standing.endingKey("d", "clear", { lasts: true }),
+            Standing.endingKey("d", "clear", { ends: "clear" }),
+            Standing.endingKey("d", "clear", { lasts: "yes" })],
+        [["d", "clear", undefined, undefined, true], ["d", "clear"], ["d", "clear"]]);
+    // The mark stands past a key's colours, which KeyHints.qml reads third
+    // and fourth: stood third, it was taken for the key's colour and the d
+    // drawn in none (2026-12-07).
+    machine("and a d that lasts names no colour for its key or its word",
+        Standing.endingKey("d", "clear", { lasts: true }).slice(2, 4)
+            .map(hue => hue === undefined), [true, true]);
+    machine("a d that lasts gives way after y and the colon",
+        Standing.restYielding("in", dAndY("clear", { lasts: true }), "commands"),
+        ["in", "copy", "commands", "clear"]);
+    machine("one that doesn't leaves the colon out of what gives way",
+        Standing.restYielding("in", dAndY("clear", {}), "commands"), ["in", "clear", "copy"]);
+    machine("and so does a row with no d at all",
+        Standing.restYielding("in", [["y", "copy"]], "commands"), ["in", "copy"]);
+    machine("and words a place leaves unsaid are left out",
+        Standing.restYielding(undefined, [["d", "close"]], undefined), ["close"]);
     // The foot is told the selected row's d and y again only where
     // they'd say something new.
     const notes = { name: "Notes" };

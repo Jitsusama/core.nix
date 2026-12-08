@@ -14,7 +14,8 @@ onLinux {
   # gives way by whole items, help opens with the line to type and lists
   # commands ahead of options, a group typed bare answers its help, a wrong
   # word is refused with the line put right, a failure reads in three
-  # parts and exits with its code, a panic is a bug, and a local time
+  # parts and exits with its code, a word quoted for a try line reads
+  # back whole in bash, dash, zsh and fish, a panic is a bug, and a local time
   # is read and written back as Eastern time's clocks say it, summer's hour
   # included, in a run of the tests again under its zone.
   terminal-kit-gives-every-command-one-shape = pkgs.callPackage ./package.nix { };

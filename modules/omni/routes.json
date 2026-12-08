@@ -3,6 +3,7 @@
     "runs": ["system", "status"],
     "about": "how the whole system stands"
   },
+  "completes": ["portal"],
   "parts": [
     {
       "name": "mycelium",
@@ -63,6 +64,11 @@
               "name": "list",
               "runs": ["mycelium", "cells"],
               "about": "every session, or what one is"
+            },
+            {
+              "name": "go",
+              "runs": ["portal"],
+              "about": "goes to a session here: one named, the first needing Joel, or the finder"
             },
             {
               "name": "new",

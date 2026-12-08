@@ -16,15 +16,15 @@
 
 use std::collections::HashMap;
 use std::io;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
 use alacritty_terminal::event::{Event, EventListener, WindowSize};
 use alacritty_terminal::event_loop::{EventLoop, EventLoopSender, Msg};
 use alacritty_terminal::grid::{Dimensions, Scroll};
 use alacritty_terminal::index::{Boundary, Column, Line, Point};
-use alacritty_terminal::sync::FairMutex;
-use alacritty_terminal::term::cell::{Cell, Flags};
+use alacritty_terminal::term::cell::{Cell, Flags, LineLength};
 use alacritty_terminal::term::color::Colors;
 use alacritty_terminal::term::{Config, Term, TermMode};
 use alacritty_terminal::tty::{self, Options, Shell};
@@ -33,9 +33,11 @@ use alacritty_terminal::vte::ansi::{Color as Said, CursorShape, NamedColor, Rgb}
 use crossterm::style::Color;
 
 use crate::frame::{Caret, Frame, Held, Looks, Shape, Square, Style, Under};
-use crate::modes::{Motion, Move, Seek};
+use crate::modes::{Motion, Move, Seek, Span};
 use crate::pty::Patient;
 use crate::seek::{Found, Place, Seeking};
+use crate::select::{self, Picked};
+use crate::watched::Watched;
 use crate::words::{self, Word};
 
 /// The lines a cell's screen keeps once they've scrolled off its top.
@@ -86,6 +88,9 @@ pub struct Listener(Arc<dyn Fn(Event) + Send + Sync>);
 pub struct Lit {
     pub found: Style,
     pub current: Style,
+    /// The ground under what's selected, each square keeping its own
+    /// ink; where the theme names none, the square is turned about.
+    pub selected: Color,
 }
 
 impl EventListener for Listener {
@@ -95,7 +100,7 @@ impl EventListener for Listener {
 }
 
 pub struct Joined {
-    screen: Arc<FairMutex<Term<Listener>>>,
+    screen: Watched<Listener>,
     /// What the screen's thread hears: bytes for the cell, a new size,
     /// and the end.
     told: EventLoopSender,
@@ -104,9 +109,138 @@ pub struct Joined {
     /// became the window's: until one has, it goes where the cell's
     /// own goes.
     moved: AtomicBool,
+    /// The column a run of j and k keeps going back to over lines too
+    /// short to hold it, as Vim's cursor does: `NOWHERE` once any
+    /// other key has moved the cursor.
+    wanted: AtomicUsize,
     /// The search of this screen: its pattern, and what's lit of it.
     seeking: Mutex<Seeking>,
+    /// Where the window's own cursor and what's shown were last seen
+    /// among the screen's lines, once a key has moved them.
+    stood: Mutex<Option<Stood>>,
 }
+
+/// Where the window's own cursor and what's shown stand among the
+/// screen's lines. A cell that goes on talking takes its newest
+/// screen out from under a cursor that's on it, and one that clears
+/// what scrolled off and draws it all again, as a session does when
+/// a line above what it shows has changed, leaves the screen showing
+/// its newest with the cursor at the top: by this the lines he was
+/// reading are found again.
+#[derive(Clone, Copy, Debug)]
+struct Stood {
+    /// How many lines have scrolled off the top.
+    off: usize,
+    /// How many of those what's shown is back.
+    back: usize,
+    /// The cursor's line, counted from the screen's first row.
+    line: i32,
+    /// Whether that's the screen's last line, on whichever of the
+    /// rows the screen wrapped it across.
+    last: bool,
+    /// Whether the screen is the one a full-screen program takes in
+    /// place of the cell's own, which keeps nothing that scrolls off.
+    other: bool,
+    /// When the cell was first seen to have cleared what scrolled
+    /// off, while it hasn't drawn as many lines again.
+    cleared: Option<Instant>,
+}
+
+impl Stood {
+    fn on(screen: &Term<Listener>) -> Self {
+        let line = screen.vi_mode_cursor.point.line;
+        let wraps = |row: i32| {
+            screen.grid()[Line(row)][screen.last_column()]
+                .flags
+                .contains(Flags::WRAPLINE)
+        };
+        // A cursor the screen left on no line it holds is read as on
+        // the nearest that it does.
+        let (top, bottom) = (screen.topmost_line(), screen.bottommost_line());
+        Self {
+            off: screen.history_size(),
+            back: screen.grid().display_offset(),
+            line: line.0,
+            last: (line.clamp(top, bottom).0..bottom.0).all(wraps),
+            other: screen.mode().contains(TermMode::ALT_SCREEN),
+            cleared: None,
+        }
+    }
+
+    /// Puts what's shown and the cursor on the lines they were on,
+    /// on a screen that now has as many lines scrolled off as `off`:
+    /// as far down the cell's talk as they were, counted from its
+    /// top, since counted from its newest he'd be moved by every
+    /// line the cell has added.
+    fn put(self, screen: &mut Term<Listener>, off: usize) {
+        let count = |lines: usize| i32::try_from(lines).unwrap_or(i32::MAX);
+        // Once all the screen keeps has scrolled off, nothing here
+        // counts the lines a cell draws under its newest, as one
+        // drawing its talk again does: that's shown, the cursor on
+        // the row it was on.
+        let counted = self.back > 0 || off < HISTORY;
+        let grown = if counted {
+            count(off) - count(self.off)
+        } else {
+            0
+        };
+        // The cursor first: the screen keeps it in what's shown as
+        // the view moves, and takes a selection's end to it. Uncounted
+        // lines leave a selection's end where the screen took it, and
+        // the cursor with it.
+        if counted || screen.selection.is_none() {
+            screen.vi_mode_cursor.point.line = Line(self.line - grown);
+            seat(screen);
+        }
+        // The view is asked to move only where it has to: the screen
+        // says so to the window each time, which looks again.
+        let by = count(self.back) + grown - count(screen.grid().display_offset());
+        if by != 0 {
+            screen.scroll_display(Scroll::Delta(by));
+        }
+    }
+
+    /// Where a search given up from here began: `lines` under the
+    /// cursor, what's shown `back` lines further back. Whether that's
+    /// the last line isn't known of lines a cell still owes, so he's
+    /// held on it.
+    fn began(self, (lines, back): (i32, i32)) -> Self {
+        let view = i32::try_from(self.back)
+            .unwrap_or(i32::MAX)
+            .saturating_add(back);
+        Self {
+            line: self.line.saturating_add(lines),
+            back: usize::try_from(view).unwrap_or(0),
+            last: false,
+            ..self
+        }
+    }
+
+    /// Whether he follows what the cell adds: with the cursor on the
+    /// last line of its newest, as his editor's Normal over a
+    /// terminal follows it from the last line. A selection is of
+    /// lines being read, and holds them.
+    fn follows(&self, screen: &Term<Listener>) -> bool {
+        self.back == 0 && self.last && screen.selection.is_none()
+    }
+
+    /// Keeps the cursor on the last row of the cell's newest. The
+    /// screen takes it up with the line it was on; one it hasn't
+    /// moved is left on its row, the last line's first where the
+    /// screen wrapped that.
+    fn follow(self, screen: &mut Term<Listener>) {
+        if screen.vi_mode_cursor.point.line.0 != self.line {
+            screen.vi_mode_cursor.point.line = screen.bottommost_line();
+        }
+    }
+}
+
+/// How long a cell that cleared what scrolled off is given to draw
+/// the lines he was reading again. A session draws its talk again at
+/// once; a cell that has begun anew may hold as many lines only much
+/// later, and going back then would take him from its newest to
+/// nothing he was reading.
+const REDRAWN: Duration = Duration::from_secs(3);
 
 impl Joined {
     /// Joins a cell by running `words` on a pseudo-terminal of `size`,
@@ -130,7 +264,7 @@ impl Joined {
             kitty_keyboard: true,
             ..Config::default()
         };
-        let screen = Arc::new(FairMutex::new(Term::new(config, &size, listener.clone())));
+        let screen = Watched::new(Term::new(config, &size, listener.clone()));
         let options = Options {
             shell: Some(Shell::new(program.clone(), arguments.to_vec())),
             working_directory: None,
@@ -143,7 +277,7 @@ impl Joined {
             env: HashMap::from([("TERM".to_owned(), "xterm-256color".to_owned())]),
         };
         let pty = Patient::new(tty::new(&options, size.window(), 0)?)?;
-        let reading = EventLoop::new(Arc::clone(&screen), listener, pty, true, false)?;
+        let reading = EventLoop::new(screen.written(), listener, pty, true, false)?;
         let told = reading.channel();
         // The thread is left to itself: it ends when it's told to, or
         // with the process.
@@ -153,7 +287,9 @@ impl Joined {
             told,
             size,
             moved: AtomicBool::new(false),
+            wanted: AtomicUsize::new(NOWHERE),
             seeking: Mutex::new(Seeking::default()),
+            stood: Mutex::new(None),
         })
     }
 
@@ -172,6 +308,10 @@ impl Joined {
         }
         self.size = size;
         self.screen.lock().resize(size);
+        // Lines wrap anew at another width, and the screen itself
+        // keeps the view by them: where he stood is read afresh.
+        *self.stood() = None;
+
         let _ = self.told.send(Msg::Resize(size.window()));
     }
 
@@ -199,6 +339,9 @@ impl Joined {
         if screen.mode().contains(TermMode::VI) != on {
             screen.toggle_vi_mode();
             self.moved.store(false, Ordering::Relaxed);
+            self.wanted.store(NOWHERE, Ordering::Relaxed);
+            // A selection is made with this cursor and goes with it.
+            screen.selection = None;
         }
         if on && !self.moved.load(Ordering::Relaxed) {
             screen.vi_mode_cursor.point = screen.grid().cursor.point;
@@ -212,6 +355,7 @@ impl Joined {
     /// this cursor only while they're the window's.
     pub fn go(&self, motion: Motion, times: u32) {
         let mut screen = self.screen.lock();
+        let owed = self.hold(&mut screen, Instant::now());
         seat(&mut screen);
         self.moved.store(true, Ordering::Relaxed);
         // A line has one start and one end, however many are asked.
@@ -219,6 +363,15 @@ impl Joined {
             Motion::LineStart | Motion::LineEnd => 1,
             _ => times,
         };
+        // Up or down a line the cursor goes back to the column a run
+        // of the two began in, wherever a shorter line left it.
+        let upright = matches!(motion, Motion::Up | Motion::Down);
+        let wanted = match self.wanted.load(Ordering::Relaxed) {
+            _ if !upright => NOWHERE,
+            NOWHERE => screen.vi_mode_cursor.point.column.0,
+            wanted => wanted,
+        };
+        self.wanted.store(wanted, Ordering::Relaxed);
         for _ in 0..times {
             let was = screen.vi_mode_cursor.point;
             step(&mut screen, motion);
@@ -226,11 +379,226 @@ impl Joined {
                 break;
             }
         }
+        if upright {
+            settle(&mut screen, wanted);
+        }
         // The screen's own motions bring the view to where they end,
         // and a word or a line's end found here may be on a row the
         // view doesn't show.
         let stands = screen.vi_mode_cursor.point;
         screen.scroll_to_point(stands);
+        select::follow(&mut screen);
+        self.left(&screen, owed);
+    }
+
+    /// Where he was last seen to stand.
+    fn stood(&self) -> MutexGuard<'_, Option<Stood>> {
+        self.stood.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Keeps what's shown and the window's own cursor on the lines a
+    /// key of his left them on, whatever the cell has drawn since:
+    /// asked whenever the screen may have changed. The screen itself
+    /// holds a view that's back still as lines scroll off, and one
+    /// on its newest that a key of his left to it (`watched`). One
+    /// that wasn't, nothing having scrolled off yet to leave it back
+    /// by or no key pressed since the cell drew its lines again, is
+    /// held here: what's shown goes as many lines back as the cell
+    /// has added. A view found nearer the
+    /// newest than it was left says the cell cleared what scrolled
+    /// off, and it's put back once the lines above it are there
+    /// again.
+    pub fn keep(&self, now: Instant) {
+        self.hold(&mut self.screen.lock(), now);
+    }
+
+    /// Takes where a key of his has left him for where he stands,
+    /// unless a cell that cleared the lines he was on still owes
+    /// them: the key moved over what the cell has drawn so far, and
+    /// he's put back on his lines all the same once they're there.
+    fn left(&self, screen: &Term<Listener>, owed: bool) {
+        let on = Stood::on(screen);
+        let mut stood = self.stood();
+        *stood = Some(match *stood {
+            // Past what the screen keeps no lines are owed that he
+            // could be put back on: the key left him where he is,
+            // and the wait for the cell's talk goes on.
+            Some(was) if owed && was.off >= HISTORY => Stood {
+                off: was.off,
+                cleared: was.cleared,
+                ..on
+            },
+            Some(was) if owed => was,
+            _ => on,
+        });
+        drop(stood);
+        self.screen.ward(self.kept(screen));
+    }
+
+    /// Whether a view of the screen's newest is one he's to be kept
+    /// on once this look at it ends: where he stands on lines he
+    /// doesn't follow the cell from. Lines a cell cleared and still
+    /// owes are counted from the first it draws again, which a view
+    /// left back among them would miscount.
+    fn kept(&self, screen: &Term<Listener>) -> bool {
+        let stood = *self.stood();
+        stood.is_some_and(|stood| {
+            let follows = stood.follows(screen) && !self.seeking().typed();
+            stood.cleared.is_none() && !follows
+        })
+    }
+
+    /// Lets the screen's newest go with the cell again where he's no
+    /// longer kept on it. Only a key of his says that he is: a look
+    /// of the window's own that found a talk half drawn again and
+    /// said so would have the rest of it counted as lines added.
+    fn lets_go(&self, screen: &Term<Listener>) {
+        if !self.kept(screen) {
+            self.screen.ward(false);
+        }
+    }
+
+    /// Puts him back where he stood if the cell has added lines under
+    /// a view of its newest, or cleared the lines and drawn them
+    /// again, and says whether it still owes them.
+    fn hold(&self, screen: &mut Term<Listener>, now: Instant) -> bool {
+        let owed = self.puts_back(screen, now);
+        self.lets_go(screen);
+        owed
+    }
+
+    /// What `hold` does to the screen, before it's said how the
+    /// screen is to be left.
+    fn puts_back(&self, screen: &mut Term<Listener>, now: Instant) -> bool {
+        let his = screen.mode().contains(TermMode::VI) && self.moved.load(Ordering::Relaxed);
+        let seen = Stood::on(screen);
+        let emptied = self.screen.found_cleared();
+        let mut stood = self.stood();
+        // Where he stood isn't known of a window made another size,
+        // whose lines wrap anew: a search being typed is counted in
+        // lines as they wrapped before, and begins where he is.
+        let Some(was) = stood.filter(|_| his) else {
+            *stood = his.then_some(seen);
+            self.seeking().loses();
+            return false;
+        };
+        // A view that's back, which the screen itself has held still;
+        // one on the cell's newest it holds no more than the cursor.
+        // And a screen taken in place of the cell's own is drawn over
+        // where it stands: nothing counted on it finds a line on it
+        // again, or on the cell's own once that's given back.
+        if was.other || was.cleared.is_none() && seen.back >= was.back.max(1) {
+            *stood = Some(seen);
+            return false;
+        }
+        // Following asks no count of lines: whatever the cell cleared
+        // and however little it drew again, its newest is what's
+        // wanted. A search being typed is of lines being read, as a
+        // selection is, and counts where it began from where he's
+        // kept: what's shown is held from its first key, from the
+        // last line too.
+        if was.follows(screen) && !self.seeking().typed() {
+            was.follow(screen);
+            *stood = Some(Stood::on(screen));
+            return false;
+        }
+        // A cell that has taken too long has begun anew, whenever the
+        // window next looks.
+        let cleared = was.cleared.unwrap_or(now);
+        if now.saturating_duration_since(cleared) >= REDRAWN {
+            *stood = Some(seen);
+            self.seeking().loses();
+            return false;
+        }
+        // No count finds his lines in a cell that had filled all the
+        // screen keeps, whose first line kept isn't the first of its
+        // talk, before or after. Nor does any say when a talk that
+        // long is whole again: the screen is full well before its
+        // end, and lines still being drawn would be counted as added
+        // under a view held on them. He's left as near its newest as
+        // the last key left him, the cursor on its row, until the
+        // wait has run out: a view that was back, on the newest.
+        if was.off >= HISTORY && (was.back > 0 || was.cleared.is_some() || emptied) {
+            let at = if was.cleared.is_none() && was.back > 0 {
+                Stood {
+                    off: was.off,
+                    ..seen
+                }
+            } else {
+                was
+            };
+            at.put(screen, at.off);
+            *stood = Some(Stood {
+                cleared: Some(cleared),
+                ..at
+            });
+            return true;
+        }
+        // As many lines as were above what was shown: all the cell
+        // has to have drawn for the view to be on them again.
+        if seen.off >= was.off - was.back {
+            was.put(screen, seen.off);
+            *stood = Some(Stood::on(screen));
+            return false;
+        }
+        *stood = Some(Stood {
+            cleared: Some(cleared),
+            ..was
+        });
+        true
+    }
+
+    /// Begins a selection of a kind on the square the window's own
+    /// cursor stands on, or makes the one standing that kind. The
+    /// cursor is his from then, as after a key that moved it: one that
+    /// went on following the cell's would leave the selection's end
+    /// behind it.
+    pub fn select(&self, span: Span) {
+        let mut screen = self.screen.lock();
+        let owed = self.hold(&mut screen, Instant::now());
+        seat(&mut screen);
+        self.moved.store(true, Ordering::Relaxed);
+        select::begin(&mut screen, span);
+        self.left(&screen, owed);
+    }
+
+    /// Puts out the selection, where the screen holds one.
+    pub fn unselect(&self) {
+        let mut screen = self.screen.lock();
+        screen.selection = None;
+        // From the last line the cell is followed again.
+        self.lets_go(&screen);
+    }
+
+    /// How much the screen's selection holds, while it holds one: the
+    /// cell takes it away by drawing over what was selected.
+    pub fn picked(&self) -> Option<Picked> {
+        select::picked(&self.screen.lock())
+    }
+
+    /// Whether the screen holds a selection.
+    pub fn selects(&self) -> bool {
+        select::held(&self.screen.lock())
+    }
+
+    /// What's selected, as his clipboard takes it, a line the screen
+    /// wrapped as one and whole lines each with their end, with how
+    /// much that is; nothing where the screen holds no selection. The
+    /// cursor goes to the selection's start, where his editor leaves
+    /// one once it has copied, and what was selected stays held for
+    /// the window to leave lit a moment.
+    pub fn yanked(&self) -> Option<(String, Picked)> {
+        let mut screen = self.screen.lock();
+        let owed = self.hold(&mut screen, Instant::now());
+        let picked = select::picked(&screen)?;
+        let text = screen.selection_to_string()?;
+        let start = select::start(&screen)?;
+        screen.vi_mode_cursor.point.line = start.line;
+        settle(&mut screen, start.column.0);
+        screen.scroll_to_point(start);
+        self.wanted.store(NOWHERE, Ordering::Relaxed);
+        self.left(&screen, owed);
+        Some((text, picked))
     }
 
     /// Moves what's shown through the lines scrolled off the top. By
@@ -240,11 +608,15 @@ impl Joined {
     /// it.
     pub fn scroll(&self, by: Move) {
         let mut screen = self.screen.lock();
+        let owed = self.hold(&mut screen, Instant::now());
         self.moved.store(true, Ordering::Relaxed);
+        self.wanted.store(NOWHERE, Ordering::Relaxed);
         let rows = i32::try_from(screen.screen_lines()).unwrap_or(i32::MAX);
         let paged = |screen: &mut Term<Listener>, lines: i32| {
             screen.vi_mode_cursor = screen.vi_mode_cursor.scroll(screen, lines);
             screen.scroll_display(Scroll::Delta(lines));
+            let stands = screen.vi_mode_cursor.point.column.0;
+            settle(screen, stands);
         };
         let half = (rows / 2).max(1);
         match by {
@@ -269,6 +641,8 @@ impl Joined {
                 rest(&mut screen);
             }
         }
+        select::follow(&mut screen);
+        self.left(&screen, owed);
     }
 
     /// The screen's search as it stands, whatever became of the last
@@ -283,21 +657,44 @@ impl Joined {
     /// that was to go somewhere came out.
     pub fn seek(&self, seek: &Seek) -> Option<Found> {
         let mut screen = self.screen.lock();
+        let owed = self.hold(&mut screen, Instant::now());
         seat(&mut screen);
         let mut seeking = self.seeking();
         if *seek != Seek::Unlights {
             self.moved.store(true, Ordering::Relaxed);
+            self.wanted.store(NOWHERE, Ordering::Relaxed);
         }
-        match seek {
-            Seek::Tries { said, back } => seeking.tries(&mut screen, said, *back),
-            Seek::Drops => seeking.drops(&mut screen),
-            Seek::Unlights => seeking.unlights(),
-            Seek::Keeps { said, back } => return Some(seeking.keeps(&mut screen, said, *back)),
-            Seek::Again { turned, times } => {
-                return Some(seeking.again(&mut screen, *turned, *times));
+        let found = match seek {
+            Seek::Tries { said, back } => {
+                seeking.tries(&mut screen, said, *back, owed);
+                None
             }
-        }
-        None
+            Seek::Drops => {
+                let began = seeking.drops(&mut screen);
+                // A cell that still owes his lines puts him back, once
+                // they're drawn, where the key before this left him:
+                // on the match given up, were that not moved to where
+                // the search began.
+                if owed {
+                    let mut stood = self.stood();
+                    *stood = stood.map(|was| was.began(began));
+                }
+                None
+            }
+            Seek::Unlights => {
+                seeking.unlights();
+                None
+            }
+            Seek::Keeps { said, back } => Some(seeking.keeps(&mut screen, said, *back)),
+            Seek::Again { turned, times } => Some(seeking.again(&mut screen, *turned, *times)),
+        };
+        // Where he's left is said to the screen with the search read
+        // anew, which this hold of it would keep waiting.
+        drop(seeking);
+        // A search over a selection takes its end to what's found.
+        select::follow(&mut screen);
+        self.left(&screen, owed);
+        found
     }
 
     /// Takes up the pattern another cell's screen was last searched
@@ -324,6 +721,7 @@ impl Joined {
         let back = i32::try_from(screen.grid().display_offset()).unwrap_or(i32::MAX);
         let stands = screen.mode().contains(TermMode::VI);
         let cursor = screen.vi_mode_cursor.point;
+        self.light_selected(&screen, frame, lit.selected, back);
         for matched in found {
             let on_it = stands && matched.contains(&cursor);
             let style = if on_it { lit.current } else { lit.found };
@@ -342,6 +740,44 @@ impl Joined {
                     break;
                 }
                 point = point.add(&*screen, Boundary::None, 1);
+            }
+        }
+    }
+
+    /// Gives each square selected on the rows shown the selection's
+    /// ground, under the ink and the looks the cell drew it in, as his
+    /// editor's selection keeps a buffer's colours. A match lit there
+    /// is drawn over it after, so a search made over a selection
+    /// still shows what it found. A row is lit as far as its letters
+    /// go and one square on, for the line's end, as his editor lights
+    /// one: the screen would hold every blank square to the window's
+    /// edge selected.
+    fn light_selected(&self, screen: &Term<Listener>, frame: &mut Frame, ground: Color, back: i32) {
+        let Some(range) = screen
+            .selection
+            .as_ref()
+            .and_then(|held| held.to_range(screen))
+        else {
+            return;
+        };
+        for row in 0..self.size.rows {
+            let line = Line(i32::from(row).saturating_sub(back));
+            let ends = screen.grid()[line].line_length().0;
+            for column in 0..self
+                .size
+                .columns
+                .min(u16::try_from(ends + 1).unwrap_or(u16::MAX))
+            {
+                if !range.contains(Point::new(line, Column(usize::from(column)))) {
+                    continue;
+                }
+                let mut square = frame.get(column, row).clone();
+                if ground == Color::Reset {
+                    square.style = square.style.looking(Looks::INVERSE);
+                } else {
+                    square.style.ground = ground;
+                }
+                frame.set(column, row, square);
             }
         }
     }
@@ -427,6 +863,9 @@ impl Joined {
     /// its cursor stands, where it shows one.
     pub fn draw(&self, frame: &mut Frame) -> Option<Caret> {
         let mut screen = self.screen.lock();
+        // Whatever the cell drew since the window last looked is in
+        // what's drawn now, so he's kept on his lines in it too.
+        self.hold(&mut screen, Instant::now());
         seat(&mut screen);
         let content = screen.renderable_content();
         let back = i32::try_from(content.display_offset).unwrap_or(i32::MAX);
@@ -453,6 +892,23 @@ impl Joined {
             blinks: !stands && screen.cursor_style().blinking,
         })
     }
+}
+
+/// What the wanted column is while no run of j and k has one.
+const NOWHERE: usize = usize::MAX;
+
+/// Brings the window's own cursor, gone to another line, to the column
+/// wanted for it, or to the line's last letter where the line is
+/// shorter, as Vim's j and k do: the screen's own keys keep the column
+/// over squares that hold nothing, where no cursor of his ever stands.
+fn settle(screen: &mut Term<Listener>, wanted: usize) {
+    let line = screen.vi_mode_cursor.point.line;
+    let last = screen.grid()[line].line_length().0.saturating_sub(1);
+    let mut point = Point::new(line, Column(wanted.min(last)));
+    if point.column.0 > 0 && words::spilt(screen, point) {
+        point.column -= 1;
+    }
+    screen.vi_mode_cursor.point = point;
 }
 
 /// Keeps the window's own cursor on a line the screen holds. A cell
@@ -485,7 +941,16 @@ fn step(screen: &mut Term<Listener>, motion: Motion) {
         Motion::Left => return screen.vi_motion(ViMotion::Left),
         Motion::Down => return screen.vi_motion(ViMotion::Down),
         Motion::Up => return screen.vi_motion(ViMotion::Up),
-        Motion::Right => return screen.vi_motion(ViMotion::Right),
+        Motion::Right => {
+            screen.vi_motion(ViMotion::Right);
+            // Vim's l stops on a line's last letter, where the
+            // screen's own key goes on over squares that hold nothing.
+            let now = screen.vi_mode_cursor.point;
+            if now.line == stands.line && now.column >= screen.grid()[now.line].line_length() {
+                screen.vi_mode_cursor.point = stands;
+            }
+            return;
+        }
         Motion::WordOn => words::on(screen, stands, Word::Small),
         Motion::WordBack => words::back(screen, stands, Word::Small),
         Motion::WordEnd => words::end(screen, stands, Word::Small),
@@ -879,16 +1344,18 @@ mod tests {
             // A line's end is its last letter, and stays so.
             (Motion::LineEnd, 1, (4, 3)),
             (Motion::LineEnd, 1, (4, 3)),
-            (Motion::Up, 1, (4, 2)),
-            // A line with nothing on it ends where it starts.
+            // A line with nothing on it holds the cursor on its first
+            // square, ends where it starts, and has nowhere to go by l.
+            (Motion::Up, 1, (0, 2)),
             (Motion::LineEnd, 1, (0, 2)),
             (Motion::Left, 99, (0, 2)),
-            (Motion::Right, 3, (3, 2)),
+            (Motion::Right, 3, (0, 2)),
             // However many are asked, it stops at an end.
-            (Motion::Down, 99, (3, 5)),
-            (Motion::Up, 99, (3, 0)),
+            (Motion::Down, 99, (0, 5)),
+            (Motion::Up, 99, (0, 0)),
             (Motion::LineEnd, 1, (12, 0)),
-            (Motion::Right, 99, (39, 0)),
+            // And l stops on a line's last letter, as Vim's does.
+            (Motion::Right, 99, (12, 0)),
         ];
         for (nth, (motion, times, wanted)) in goes.into_iter().enumerate() {
             joined.go(motion, times);
@@ -1034,6 +1501,663 @@ mod tests {
         assert_eq!((stood(&joined), joined.back()), (((0, 5), "end".into()), 0));
     }
 
+    /// A cell that draws thirty lines and, told to, clears its screen
+    /// and what scrolled off and draws again, as a session does when
+    /// a line above what it shows has changed: first as many lines as
+    /// `$1` says, and told again forty more.
+    const REDRAWS: &str = "stty -echo; lines() { i=1; while [ $i -le $1 ]; do echo line $i; \
+                           i=$((i+1)); done; }; redraws() { lines 30; printf end; read -r go; \
+                           printf '\\033[2J\\033[H\\033[3J'; lines $1; printf again; \
+                           read -r go; lines 40; printf grown; sleep 30; }; redraws";
+
+    /// Tells the cell to go on, and waits until its newest reads
+    /// `word` on some row, wherever the view is.
+    fn told_until(joined: &Joined, word: &str) {
+        joined.write(b"\n".to_vec());
+        awaits(joined, "the cell never drew again", |joined| {
+            joined.lines(1).iter().any(|line| line.trim_end() == word)
+        });
+    }
+
+    #[test]
+    fn a_view_back_is_on_its_lines_again_once_a_cell_that_cleared_them_has_drawn_them() {
+        let (joined, _, _) = shown(&format!("{REDRAWS} 30"), "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 8);
+        let was = (stood(&joined), joined.back());
+        assert_eq!(was, (((3, 0), "line 23".into()), 3));
+        told_until(&joined, "again");
+        joined.keep(Instant::now());
+        assert_eq!((stood(&joined), joined.back()), was);
+        // Back once more, the screen itself holds the view still
+        // through every line the cell goes on to draw.
+        joined.go(Motion::Up, 2);
+        told_until(&joined, "grown");
+        joined.go(Motion::Down, 1);
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((3, 1), "line 22".into()), 5 + 40)
+        );
+    }
+
+    #[test]
+    fn a_key_pressed_before_the_window_has_looked_goes_from_the_lines_he_was_on() {
+        let (joined, _, _) = shown(&format!("{REDRAWS} 30"), "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 8);
+        told_until(&joined, "again");
+        joined.go(Motion::Up, 2);
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((3, 0), "line 21".into()), 5)
+        );
+        // And so does a key that moves the view alone.
+        let (joined, _, _) = shown(&format!("{REDRAWS} 30"), "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 8);
+        told_until(&joined, "again");
+        joined.scroll(Move::Lines(1));
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((3, 1), "line 23".into()), 4)
+        );
+        // And one that selects, one that searches on, and one that
+        // yanks what the cell's clearing has put out.
+        let firsts: [fn(&Joined); 3] = [
+            |joined| joined.select(Span::Letters),
+            |joined| drop(joined.seek(&Seek::Unlights)),
+            |joined| drop(joined.yanked()),
+        ];
+        for first in firsts {
+            let (joined, _, _) = shown(&format!("{REDRAWS} 30"), "end");
+            joined.stand(true);
+            joined.go(Motion::Up, 8);
+            told_until(&joined, "again");
+            first(&joined);
+            assert_eq!(
+                (stood(&joined), joined.back()),
+                (((3, 0), "line 23".into()), 3)
+            );
+        }
+    }
+
+    #[test]
+    fn a_window_made_wider_leaves_the_view_where_the_screen_wrapped_it_to() {
+        // Lines that took two rows each take one in a window twice as
+        // wide, so half as many have scrolled off: no cell cleared
+        // them, and the view isn't counted back to where it was.
+        let script = "i=1; while [ $i -le 30 ]; do \
+                      echo line $i is as long as a row and half of another, to wrap; \
+                      i=$((i+1)); done; printf end; sleep 30";
+        let (mut joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 40);
+        // What a row forty squares wide shows of a line.
+        let row = |words: &str| {
+            let line = format!("{words} is as long as a row and half of another");
+            line[..40].trim_end().to_owned()
+        };
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((3, 0), row("line 11")), 35)
+        );
+        joined.resize(Size {
+            columns: 80,
+            ..SIZE
+        });
+        joined.keep(Instant::now());
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((3, 0), row("line 8")), 18)
+        );
+    }
+
+    #[test]
+    fn a_cell_that_cleared_its_lines_and_drew_fewer_is_left_at_its_newest() {
+        let (joined, _, _) = shown(&format!("{REDRAWS} 20"), "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 8);
+        told_until(&joined, "again");
+        let cleared = Instant::now();
+        joined.keep(cleared);
+        // It has begun anew: as many lines much later aren't the ones
+        // he was reading, though the window hasn't looked between.
+        told_until(&joined, "grown");
+        joined.keep(cleared + REDRAWN);
+        assert_eq!(joined.back(), 0, "the view left the cell's newest");
+    }
+
+    #[test]
+    fn a_key_long_after_a_cell_cleared_its_lines_goes_from_its_newest() {
+        let (joined, _, _) = shown(&format!("{REDRAWS} 2"), "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 8);
+        told_until(&joined, "again");
+        let long_since = Instant::now()
+            .checked_sub(REDRAWN)
+            .expect("the clock is older than the wait");
+        joined.keep(long_since);
+        told_until(&joined, "grown");
+        joined.go(Motion::Down, 1);
+        assert_eq!(joined.back(), 0, "the view left the cell's newest");
+    }
+
+    #[test]
+    fn a_cell_that_cleared_more_lines_than_the_screen_keeps_is_left_at_its_newest() {
+        // The first line kept isn't the first of the cell's talk once
+        // more has scrolled off than the screen keeps, so a count
+        // from it would put him on other lines.
+        let script = "stty -echo; lines() { i=1; while [ $i -le 10010 ]; do echo line $i; \
+                      i=$((i+1)); done; }; lines; printf end; read -r go; \
+                      printf '\\033[2J\\033[H\\033[3J'; lines; printf again; sleep 30";
+        let (joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 8);
+        assert_eq!(joined.back(), 3, "the view isn't back");
+        told_until(&joined, "again");
+        joined.keep(Instant::now());
+        assert_eq!(joined.back(), 0, "the view left the cell's newest");
+    }
+
+    #[test]
+    fn a_view_back_is_where_it_was_once_a_cell_gives_up_the_screen_it_took() {
+        // The screen a full-screen program takes holds nothing that
+        // scrolled off, which reads as the cell having cleared it.
+        let script = "stty -echo; i=1; while [ $i -le 30 ]; do echo line $i; i=$((i+1)); done; \
+                      printf end; read -r go; printf '\\033[?1049h\\033[Hother'; read -r go; \
+                      printf '\\033[?1049l'; read -r go; printf '\\033[?1049h\\033[Hother'; \
+                      read -r go; printf '\\033[?1049l'; sleep 30";
+        let (joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 8);
+        let was = (stood(&joined), joined.back());
+        // Given up at once, and given up long after it was taken: the
+        // view is where it was both times, and the cursor the second
+        // time is the one the other screen was left with.
+        let after = [
+            (Duration::ZERO, was),
+            (REDRAWN, (((3, 3), "line 26".into()), 3)),
+        ];
+        for (long, wanted) in after {
+            joined.write(b"\n".to_vec());
+            awaits(&joined, "the cell's other screen", |joined| {
+                row(joined, 0) == "other"
+            });
+            let taken = Instant::now();
+            joined.keep(taken);
+            joined.keep(taken + long);
+            joined.write(b"\n".to_vec());
+            awaits(&joined, "the cell's own screen", |joined| {
+                !joined.mode().contains(TermMode::ALT_SCREEN)
+            });
+            joined.keep(taken + long);
+            assert_eq!((stood(&joined), joined.back()), wanted);
+        }
+    }
+
+    #[test]
+    fn a_view_back_is_on_its_lines_again_though_the_cell_drew_them_in_two_goes() {
+        // The first go draws a line fewer than the line he was
+        // reading had above it.
+        let (joined, _, _) = shown(&format!("{REDRAWS} 26"), "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 8);
+        told_until(&joined, "again");
+        let cleared = Instant::now();
+        joined.keep(cleared);
+        assert_eq!(joined.back(), 0, "lines that aren't drawn yet were shown");
+        told_until(&joined, "grown");
+        joined.keep(cleared + REDRAWN / 2);
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((3, 0), "line 23".into()), 39)
+        );
+    }
+
+    #[test]
+    fn a_key_pressed_while_a_cell_draws_its_lines_again_doesn_t_lose_him_his_place() {
+        // Whatever key lands between the cell's two goes: one that
+        // moves the cursor, one that takes the view back over the
+        // little that's drawn, or one that selects.
+        let firsts: [fn(&Joined); 3] = [
+            |joined| joined.go(Motion::Right, 1),
+            |joined| joined.scroll(Move::Half { back: true }),
+            |joined| joined.select(Span::Letters),
+        ];
+        // The column each leaves the cursor in.
+        for (first, column) in firsts.into_iter().zip([4, 0, 3]) {
+            let (joined, _, _) = shown(&format!("{REDRAWS} 26"), "end");
+            joined.stand(true);
+            joined.go(Motion::Up, 8);
+            told_until(&joined, "again");
+            first(&joined);
+            told_until(&joined, "grown");
+            joined.keep(Instant::now());
+            assert_eq!(
+                (stood(&joined), joined.back()),
+                (((column, 0), "line 23".into()), 39)
+            );
+        }
+    }
+
+    /// A cell that draws thirty lines and goes on each time it's told
+    /// to: with five lines more, then three, then two.
+    const TALKS: &str = "stty -echo; lines() { i=$1; while [ $i -le $2 ]; do echo line $i; \
+                         i=$((i+1)); done; }; lines 1 30; printf end; read -r go; echo; \
+                         lines 31 34; printf more; read -r go; echo; lines 35 36; \
+                         printf most; read -r go; echo; echo line 37; printf last; sleep 30";
+
+    #[test]
+    fn lines_he_reads_on_the_cell_s_newest_stay_shown_while_the_cell_goes_on() {
+        let (joined, _, _) = shown(TALKS, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        let was = stood(&joined);
+        assert_eq!((&was, joined.back()), (&((3, 3), "line 29".into()), 0));
+        told_until(&joined, "more");
+        assert_eq!((stood(&joined), joined.back()), (was.clone(), 5));
+        told_until(&joined, "most");
+        assert_eq!((stood(&joined), joined.back()), (was, 8));
+        // The cell's newest is followed from its last line, as his
+        // editor's Normal follows a terminal from its last.
+        joined.scroll(Move::Bottom);
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((0, 5), "most".into()), 0)
+        );
+        told_until(&joined, "last");
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((0, 5), "last".into()), 0)
+        );
+    }
+
+    #[test]
+    fn the_cell_s_newest_is_followed_from_its_last_line_and_held_from_any_other() {
+        let (joined, _, _) = shown(TALKS, "end");
+        joined.stand(true);
+        joined.go(Motion::Left, 1);
+        assert_eq!((stood(&joined), joined.back()), (((2, 5), "end".into()), 0));
+        told_until(&joined, "more");
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((2, 5), "more".into()), 0)
+        );
+        joined.go(Motion::Up, 1);
+        told_until(&joined, "most");
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((2, 4), "line 34".into()), 3)
+        );
+    }
+
+    #[test]
+    fn a_last_line_the_screen_wrapped_is_followed_from_any_of_its_rows() {
+        // G goes to the start of the cell's last line, which is a row
+        // above the screen's last where the line is wider than it.
+        let script = "stty -echo; i=1; while [ $i -le 30 ]; do echo line $i; i=$((i+1)); done; \
+                      printf '%050d' 7; read -r go; printf '\\nlater\\n%050d' 8; sleep 30";
+        let (joined, _, _) = shown(script, "0007");
+        joined.stand(true);
+        joined.scroll(Move::Bottom);
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((0, 4), "0".repeat(40)), 0)
+        );
+        joined.write(b"\n".to_vec());
+        awaits(&joined, "the cell's next lines", |joined| {
+            row(joined, 5) == "0000000008"
+        });
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((0, 5), "0000000008".into()), 0)
+        );
+    }
+
+    #[test]
+    fn a_selection_on_the_cell_s_last_line_stays_on_its_lines_while_the_cell_goes_on() {
+        let (joined, _, _) = shown(TALKS, "end");
+        joined.stand(true);
+        joined.select(Span::Lines);
+        told_until(&joined, "more");
+        assert_eq!(
+            (stood(&joined), joined.back(), joined.picked()),
+            (((3, 5), "end".into()), 5, Some(Picked::Lines(1)))
+        );
+        // From a row the cell's lines take the cursor off the top of,
+        // where the screen stops it: the selection's end stays on its
+        // line, and isn't brought to where the cursor was stopped.
+        let (joined, _, _) = shown(TALKS, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        joined.select(Span::Lines);
+        told_until(&joined, "more");
+        assert_eq!(
+            (stood(&joined), joined.back(), joined.picked()),
+            (((3, 3), "line 29".into()), 5, Some(Picked::Lines(1)))
+        );
+        assert_eq!(copies(&joined).as_deref(), Some("line 29\n"));
+    }
+
+    #[test]
+    fn lines_he_reads_on_the_cell_s_newest_are_under_him_still_once_it_has_drawn_them_again() {
+        // As many lines again, and he's on the row he was on, with
+        // the cursor on it and not at the top.
+        let (joined, _, _) = shown(&format!("{REDRAWS} 30"), "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        let was = stood(&joined);
+        assert_eq!(was, ((3, 3), "line 29".into()));
+        told_until(&joined, "again");
+        assert_eq!((stood(&joined), joined.back()), (was.clone(), 0));
+        // A line more than there was, and what's shown is a line back.
+        let (joined, _, _) = shown(&format!("{REDRAWS} 31"), "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        told_until(&joined, "again");
+        assert_eq!((stood(&joined), joined.back()), (was, 1));
+        // From the last line it's the cell's newest he's shown.
+        let (joined, _, _) = shown(&format!("{REDRAWS} 31"), "end");
+        joined.stand(true);
+        joined.go(Motion::Left, 1);
+        told_until(&joined, "again");
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((2, 5), "again".into()), 0)
+        );
+    }
+
+    /// A cell that draws more lines than the screen keeps and, told
+    /// to, clears them all and draws them again, and told again goes
+    /// on with two lines more.
+    const FILLS_AGAIN: &str = "stty -echo; lines() { i=1; while [ $i -le 10010 ]; do \
+                               echo line $i; i=$((i+1)); done; }; lines; printf end; \
+                               read -r go; printf '\\033[2J\\033[H\\033[3J'; lines; \
+                               printf again; read -r go; echo; echo more; printf last; \
+                               sleep 30";
+
+    #[test]
+    fn past_what_the_screen_keeps_a_talk_the_window_sees_half_drawn_again_is_shown_to_its_end() {
+        // The window looks whenever the cell has written, and so at a
+        // talk partly drawn again: what's drawn after that look isn't
+        // lines added under lines he reads.
+        let (joined, _, _) = shown(FILLS_AGAIN, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        told_until(&joined, "again");
+        joined.keep(Instant::now());
+        told_until(&joined, "last");
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((3, 3), "again".into()), 0)
+        );
+    }
+
+    #[test]
+    fn past_what_the_screen_keeps_a_key_pressed_as_a_talk_is_drawn_again_isn_t_held_there() {
+        // Full again, the screen may yet be part-way through the
+        // talk: a key pressed then moves him, and leaves him on its
+        // newest as the rest is drawn.
+        let (joined, _, _) = shown(FILLS_AGAIN, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        told_until(&joined, "again");
+        joined.go(Motion::Up, 1);
+        // And another once the window has looked, as it does between
+        // any two.
+        joined.keep(Instant::now());
+        joined.go(Motion::Up, 1);
+        told_until(&joined, "last");
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((3, 1), "line 10009".into()), 0)
+        );
+    }
+
+    #[test]
+    fn past_what_the_screen_keeps_a_view_that_s_back_stays_so_over_a_full_screen_program() {
+        // Its screen isn't a talk drawn again: his lines are under
+        // it, and held with what the cell wrote on leaving it.
+        let script = "stty -echo; i=1; while [ $i -le 10010 ]; do echo line $i; i=$((i+1)); \
+                      done; printf end; read -r go; printf '\\033[?1049h\\033[Hother'; \
+                      read -r go; printf '\\033[?1049l'; echo; echo more; printf last; \
+                      sleep 30";
+        let (joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 8);
+        assert_eq!(joined.back(), 3, "the view isn't back");
+        told_until(&joined, "other");
+        joined.keep(Instant::now());
+        told_until(&joined, "last");
+        joined.keep(Instant::now());
+        assert_eq!(joined.back(), 5, "the view left his lines");
+    }
+
+    #[test]
+    fn past_what_the_screen_keeps_a_view_that_was_back_is_on_the_newest_of_a_talk_drawn_again() {
+        // Seen part-way by the window, as a talk that long is: the
+        // rest of it isn't counted as lines added under where the
+        // first look found him.
+        let script = "stty -echo; lines() { i=1; while [ $i -le $1 ]; do echo line $i; \
+                      i=$((i+1)); done; }; lines 10010; printf end; read -r go; \
+                      printf '\\033[2J\\033[H\\033[3J'; lines 100; printf part; read -r go; \
+                      echo; lines 200; printf more; read -r go; echo; lines 10010; \
+                      printf again; sleep 30";
+        let (joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 8);
+        assert_eq!(joined.back(), 3, "the view isn't back");
+        told_until(&joined, "part");
+        let cleared = Instant::now();
+        joined.keep(cleared);
+        assert_eq!(joined.back(), 0, "the view left the cell's newest");
+        // A key pressed meanwhile moves him over it, and he's left
+        // as near its newest as the rest is drawn.
+        joined.scroll(Move::Lines(2));
+        told_until(&joined, "more");
+        joined.keep(cleared);
+        assert_eq!(joined.back(), 2, "the view was held on lines drawn again");
+        told_until(&joined, "again");
+        joined.keep(cleared);
+        assert_eq!(joined.back(), 2, "the view was held on lines drawn again");
+    }
+
+    #[test]
+    fn a_cell_followed_again_once_a_selection_on_its_last_line_is_put_out() {
+        let (joined, _, _) = shown(TALKS, "end");
+        joined.stand(true);
+        joined.select(Span::Lines);
+        joined.unselect();
+        told_until(&joined, "more");
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((3, 5), "more".into()), 0)
+        );
+    }
+
+    #[test]
+    fn a_cell_followed_again_once_it_draws_over_a_selection_on_its_last_line() {
+        let script = "stty -echo; i=1; while [ $i -le 30 ]; do echo line $i; i=$((i+1)); done; \
+                      printf end; read -r go; printf '\\r\\033[Kanew'; read -r go; echo; \
+                      echo more; printf last; sleep 30";
+        let (joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        joined.select(Span::Lines);
+        joined.write(b"\n".to_vec());
+        awaits(&joined, "the selection stayed", |joined| {
+            joined.picked().is_none()
+        });
+        // The window's look finds it gone, and no key says so.
+        joined.keep(Instant::now());
+        told_until(&joined, "last");
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((3, 5), "last".into()), 0)
+        );
+    }
+
+    #[test]
+    fn a_screen_nothing_has_scrolled_off_holds_his_lines_from_the_first_that_does() {
+        let script = "stty -echo; echo one; echo two; printf end; read -r go; echo; i=1; \
+                      while [ $i -le 30 ]; do echo line $i; i=$((i+1)); done; printf more; \
+                      sleep 30";
+        let (joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 1);
+        told_until(&joined, "more");
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((2, 1), "two".into()), 28)
+        );
+    }
+
+    #[test]
+    fn past_what_the_screen_keeps_the_cursor_keeps_its_row_and_the_last_line_is_followed() {
+        // No count says where his lines are in a talk drawn again
+        // past what the screen keeps, so what's shown can't be put
+        // back: the cursor at least isn't taken to the top.
+        let (joined, _, _) = shown(FILLS_AGAIN, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        let was = stood(&joined);
+        assert_eq!(was, ((3, 3), "line 10009".into()));
+        told_until(&joined, "again");
+        assert_eq!((stood(&joined), joined.back()), (was, 0));
+        joined.scroll(Move::Bottom);
+        told_until(&joined, "last");
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((0, 5), "last".into()), 0)
+        );
+    }
+
+    #[test]
+    fn the_cell_s_newest_is_followed_through_a_cell_that_draws_fewer_lines_again() {
+        // Following asks no count of lines, so nothing is waited for:
+        // he's on the last row of what the cell has drawn at once,
+        // and still once the wait for a view's lines has run out.
+        let (joined, _, _) = shown(&format!("{REDRAWS} 20"), "end");
+        joined.stand(true);
+        joined.go(Motion::Left, 1);
+        told_until(&joined, "again");
+        let cleared = Instant::now();
+        joined.keep(cleared);
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((2, 5), "again".into()), 0)
+        );
+        joined.keep(cleared + REDRAWN);
+        told_until(&joined, "grown");
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((2, 5), "grown".into()), 0)
+        );
+        // And a key pressed meanwhile goes from the cell's newest.
+        let (joined, _, _) = shown(&format!("{REDRAWS} 20"), "end");
+        joined.stand(true);
+        joined.go(Motion::Left, 1);
+        told_until(&joined, "again");
+        joined.scroll(Move::Half { back: true });
+        let was = stood(&joined);
+        assert_eq!((&was, joined.back()), (&((0, 5), "line 18".into()), 3));
+        told_until(&joined, "grown");
+        assert_eq!((stood(&joined), joined.back()), (was, 43));
+    }
+
+    #[test]
+    fn a_cell_that_fills_what_the_screen_keeps_while_he_reads_leaves_him_on_his_lines() {
+        // The screen says of no line past that that it scrolled off,
+        // and counts each all the same for a view it holds.
+        let script = "stty -echo; i=1; while [ $i -le 10000 ]; do echo line $i; i=$((i+1)); done; \
+                      printf end; read -r go; echo; i=1; while [ $i -le 30 ]; do echo more $i; \
+                      i=$((i+1)); done; printf last; sleep 30";
+        let (joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        assert_eq!(stood(&joined), ((3, 3), "line 9999".into()));
+        told_until(&joined, "last");
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((3, 3), "line 9999".into()), 31)
+        );
+    }
+
+    #[test]
+    fn past_what_the_screen_keeps_a_selection_s_end_and_the_cursor_go_with_its_lines() {
+        let script = "stty -echo; i=1; while [ $i -le 10010 ]; do echo line $i; i=$((i+1)); done; \
+                      printf end; read -r go; echo; echo more; printf last; sleep 30";
+        let (joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        joined.select(Span::Lines);
+        told_until(&joined, "last");
+        assert_eq!(
+            (stood(&joined), joined.back(), joined.picked()),
+            (((3, 3), "line 10009".into()), 2, Some(Picked::Lines(1)))
+        );
+        assert_eq!(copies(&joined).as_deref(), Some("line 10009\n"));
+    }
+
+    #[test]
+    fn a_cell_that_gives_back_the_screen_it_took_is_shown_at_its_newest() {
+        // Where he stood on a full-screen program's screen says
+        // nothing of the lines the cell's own holds.
+        let script = "stty -echo; i=1; while [ $i -le 30 ]; do echo line $i; i=$((i+1)); done; \
+                      printf 'end\\033[?1049h\\033[Hother'; read -r go; \
+                      printf '\\033[?1049l'; sleep 30";
+        let (joined, _, _) = shown(script, "other");
+        joined.stand(true);
+        joined.go(Motion::Left, 1);
+        assert_eq!(stood(&joined), ((4, 0), "other".into()));
+        joined.write(b"\n".to_vec());
+        awaits(&joined, "the cell's own screen", |joined| {
+            !joined.mode().contains(TermMode::ALT_SCREEN)
+        });
+        assert_eq!((row(&joined, 5), joined.back()), ("end".into(), 0));
+    }
+
+    #[test]
+    fn a_view_that_s_where_it_was_is_asked_nothing_more_of_the_screen() {
+        // The screen tells the window each time its view is asked to
+        // move, and the window looks again at every word of the
+        // screen's: asked at each look, it would never rest.
+        let (tell, told) = mpsc::channel();
+        let words = ["sh".to_owned(), "-c".to_owned(), TALKS.to_owned()];
+        let joined = Joined::start(&words, SIZE, move |event| {
+            let _ = tell.send(event);
+        })
+        .expect("a shell joins");
+        awaits(&joined, "the cell's talk", |joined| row(joined, 5) == "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        let asked = || {
+            told.try_iter()
+                .filter(|event| matches!(event, Event::MouseCursorDirty))
+                .count()
+        };
+        asked();
+        // On the cell's newest, which it's held on at every look.
+        stood(&joined);
+        joined.keep(Instant::now());
+        assert_eq!(asked(), 0, "a view on the cell's newest was asked to move");
+        // The screen held it on its lines itself, and what's shown
+        // is as it was.
+        told_until(&joined, "more");
+        stood(&joined);
+        assert_eq!(joined.back(), 5, "the view wasn't held");
+        assert_eq!(asked(), 0, "a view the screen held was asked to move");
+        stood(&joined);
+        joined.keep(Instant::now());
+        assert_eq!(asked(), 0, "the view was asked to move from where it is");
+        // And none following the cell's newest from its last line.
+        joined.scroll(Move::Bottom);
+        assert_ne!(asked(), 0, "the view moved and the screen didn't say so");
+        told_until(&joined, "most");
+        stood(&joined);
+        joined.keep(Instant::now());
+        assert_eq!(asked(), 0, "a view that follows was asked to move");
+    }
+
     /// What a row of the cell's screen reads now.
     fn row(joined: &Joined, row: u16) -> String {
         let mut frame = Frame::new(SIZE.columns, SIZE.rows);
@@ -1067,7 +2191,7 @@ mod tests {
             row(joined, 3) == "three"
         });
         joined.stand(true);
-        assert_eq!(stood(&joined), ((3, 1), "one".into()));
+        assert_eq!(stood(&joined), ((2, 1), "one".into()));
         // And the cell's again once the keys have been the cell's.
         joined.stand(false);
         joined.stand(true);
@@ -1212,6 +2336,7 @@ mod tests {
         Lit {
             found: Style::inked(Color::Black).on(Color::DarkYellow),
             current: Style::inked(Color::Black).on(Color::DarkRed),
+            selected: Color::DarkBlue,
         }
     }
 
@@ -1305,6 +2430,405 @@ mod tests {
         };
         assert_eq!(other.seek(&on), Some(Found::At(None)));
         assert_eq!(stood(&other).0, (0, 0));
+    }
+
+    #[test]
+    fn a_search_typed_while_the_cell_goes_on_begins_and_is_given_up_on_the_line_it_began_on() {
+        let (joined, _, _) = shown(TALKS, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        let was = stood(&joined);
+        assert_eq!(was, ((3, 3), "line 29".into()));
+        let tries = |said: &str| Seek::Tries {
+            said: said.to_owned(),
+            back: false,
+        };
+        joined.seek(&tries(""));
+        told_until(&joined, "more");
+        // The next from line 29, on the rows that were shown: not the
+        // next from the row it was on, among the cell's newest.
+        joined.seek(&tries("line"));
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((0, 4), "line 30".into()), 5)
+        );
+        told_until(&joined, "most");
+        joined.seek(&Seek::Drops);
+        assert_eq!((stood(&joined), joined.back()), (was, 8));
+        // And kept, it's sought from there.
+        joined.seek(&tries(""));
+        told_until(&joined, "last");
+        let kept = Seek::Keeps {
+            said: "line".to_owned(),
+            back: false,
+        };
+        assert_eq!(joined.seek(&kept), Some(Found::At(None)));
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((0, 4), "line 30".into()), 10)
+        );
+    }
+
+    #[test]
+    fn a_search_typed_holds_what_s_shown_from_the_cell_s_last_line_too() {
+        let tries = |said: &str| Seek::Tries {
+            said: said.to_owned(),
+            back: false,
+        };
+        // Begun on the last line, where he'd follow the cell's newest.
+        let (joined, _, _) = shown(TALKS, "end");
+        joined.stand(true);
+        joined.go(Motion::Left, 1);
+        let was = stood(&joined);
+        assert_eq!(was, ((2, 5), "end".into()));
+        joined.seek(&tries(""));
+        told_until(&joined, "more");
+        assert_eq!((stood(&joined), joined.back()), (was.clone(), 5));
+        joined.seek(&Seek::Drops);
+        assert_eq!((stood(&joined), joined.back()), (was, 5));
+        // And with its match on the last line: a cursor that followed
+        // from there would take where the search began with it.
+        let (joined, _, _) = shown(TALKS, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        let was = stood(&joined);
+        joined.seek(&tries("end"));
+        assert_eq!(stood(&joined), ((0, 5), "end".into()));
+        told_until(&joined, "more");
+        assert_eq!((stood(&joined), joined.back()), (((0, 5), "end".into()), 5));
+        joined.seek(&Seek::Drops);
+        assert_eq!((stood(&joined), joined.back()), (was, 5));
+    }
+
+    #[test]
+    fn a_search_typed_while_a_cell_draws_its_lines_again_is_given_up_where_it_began() {
+        let (joined, _, _) = shown(&format!("{REDRAWS} 20"), "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        assert_eq!(stood(&joined), ((3, 3), "line 29".into()));
+        let tries = |said: &str| Seek::Tries {
+            said: said.to_owned(),
+            back: false,
+        };
+        joined.seek(&tries("line 30"));
+        assert_eq!(stood(&joined), ((0, 4), "line 30".into()));
+        // A letter typed over the twenty lines the cell has drawn so
+        // far goes where it goes among them.
+        told_until(&joined, "again");
+        joined.seek(&tries("line 3"));
+        told_until(&joined, "grown");
+        // Drawn again, the lines he was on are other lines here: as
+        // far down the cell's talk as line 30 and line 29 were.
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((0, 4), "line 10".into()), 30)
+        );
+        joined.seek(&Seek::Drops);
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((3, 3), "line 9".into()), 30)
+        );
+    }
+
+    #[test]
+    fn a_search_typed_over_a_screen_the_cell_gives_back_is_given_up_on_the_cell_s_newest() {
+        // No count of lines on a full-screen program's screen finds
+        // one on the cell's own.
+        let script = "stty -echo; i=1; while [ $i -le 30 ]; do echo line $i; i=$((i+1)); done; \
+                      printf 'end\\033[?1049h\\033[Hother'; read -r go; \
+                      printf '\\033[?1049l'; sleep 30";
+        let (joined, _, _) = shown(script, "other");
+        joined.stand(true);
+        joined.seek(&Seek::Tries {
+            said: String::new(),
+            back: false,
+        });
+        joined.write(b"\n".to_vec());
+        awaits(&joined, "the cell's own screen", |joined| {
+            !joined.mode().contains(TermMode::ALT_SCREEN)
+        });
+        joined.seek(&Seek::Drops);
+        assert_eq!((row(&joined, 5), joined.back()), ("end".into(), 0));
+    }
+
+    #[test]
+    fn a_search_typed_in_a_window_made_wider_is_given_up_where_the_screen_wrapped_it_to() {
+        // Half as many lines have scrolled off, and the cell wrote
+        // none of them.
+        let script = "i=1; while [ $i -le 30 ]; do \
+                      echo line $i is as long as a row and half of another, to wrap; \
+                      i=$((i+1)); done; printf end; sleep 30";
+        let (mut joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 40);
+        assert_eq!(joined.back(), 35, "the view isn't back");
+        // Found on the cell's newest, thirty-five rows of the old
+        // width from where it began.
+        joined.seek(&Seek::Tries {
+            said: "end".to_owned(),
+            back: false,
+        });
+        assert_eq!(joined.back(), 0, "the view isn't on the match");
+        joined.resize(Size {
+            columns: 80,
+            ..SIZE
+        });
+        joined.keep(Instant::now());
+        assert_eq!((stood(&joined), joined.back()), (((0, 5), "end".into()), 0));
+        // Only the column is where it began: a line's squares are
+        // the same ones however it wraps.
+        joined.seek(&Seek::Drops);
+        assert_eq!((stood(&joined), joined.back()), (((3, 5), "end".into()), 0));
+    }
+
+    #[test]
+    fn a_search_given_up_while_a_cell_still_owes_its_lines_ends_where_it_began() {
+        // Given up before the cell clears its lines, and while it has
+        // drawn only some of them again: the same lines both times.
+        let gives_up = |up: u32, owed: bool| {
+            let (joined, _, _) = shown(&format!("{REDRAWS} 20"), "end");
+            joined.stand(true);
+            joined.go(Motion::Up, up);
+            joined.seek(&Seek::Tries {
+                said: "end".to_owned(),
+                back: false,
+            });
+            assert_eq!((stood(&joined), joined.back()), (((0, 5), "end".into()), 0));
+            if !owed {
+                joined.seek(&Seek::Drops);
+            }
+            told_until(&joined, "again");
+            if owed {
+                joined.seek(&Seek::Drops);
+            }
+            told_until(&joined, "grown");
+            (stood(&joined), joined.back())
+        };
+        let began = gives_up(8, false);
+        assert_eq!(began.1, 33, "the view isn't back where it began");
+        assert_eq!(gives_up(8, true), began);
+        // Begun with the cell's newest shown, and found on its last
+        // line: he isn't taken for following it from there.
+        let began = gives_up(2, false);
+        assert_eq!(began, (((3, 3), "line 9".into()), 30));
+        assert_eq!(gives_up(2, true), began);
+    }
+
+    #[test]
+    fn a_search_typed_over_a_cell_begun_anew_is_given_up_on_the_cell_s_newest() {
+        // Three lines back in a talk he never read is nowhere he was.
+        let (joined, _, _) = shown(&format!("{REDRAWS} 20"), "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 8);
+        assert_eq!(joined.back(), 3, "the view isn't back");
+        joined.seek(&Seek::Tries {
+            said: "end".to_owned(),
+            back: false,
+        });
+        told_until(&joined, "again");
+        let cleared = Instant::now();
+        joined.keep(cleared);
+        joined.keep(cleared + REDRAWN);
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((0, 0), "line 16".into()), 0)
+        );
+        joined.seek(&Seek::Drops);
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((3, 0), "line 16".into()), 0)
+        );
+    }
+
+    #[test]
+    fn past_what_the_screen_keeps_a_search_typed_on_the_newest_begins_on_its_line() {
+        let script = "stty -echo; i=1; while [ $i -le 10010 ]; do echo line $i; i=$((i+1)); done; \
+                      printf end; read -r go; echo; echo more; printf last; sleep 30";
+        let (joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        let was = stood(&joined);
+        assert_eq!((&was, joined.back()), (&((3, 3), "line 10009".into()), 0));
+        let tries = |said: &str| Seek::Tries {
+            said: said.to_owned(),
+            back: false,
+        };
+        joined.seek(&tries(""));
+        told_until(&joined, "last");
+        joined.seek(&tries("end"));
+        assert_eq!((stood(&joined), joined.back()), (((0, 5), "end".into()), 2));
+        joined.seek(&Seek::Drops);
+        assert_eq!((stood(&joined), joined.back()), (was, 2));
+    }
+
+    #[test]
+    fn past_what_the_screen_keeps_a_search_typed_on_the_last_line_holds_what_s_shown() {
+        let script = "stty -echo; i=1; while [ $i -le 10010 ]; do echo line $i; i=$((i+1)); done; \
+                      printf end; read -r go; echo; echo more; printf last; sleep 30";
+        let (joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        joined.go(Motion::Left, 1);
+        let was = stood(&joined);
+        assert_eq!((&was, joined.back()), (&((2, 5), "end".into()), 0));
+        joined.seek(&Seek::Tries {
+            said: String::new(),
+            back: false,
+        });
+        told_until(&joined, "last");
+        assert_eq!((stood(&joined), joined.back()), (was, 2));
+    }
+
+    #[test]
+    fn past_what_the_screen_keeps_a_search_typed_on_a_view_that_s_back_begins_on_its_line() {
+        // The screen holds such a view on its lines itself, and says
+        // of no line more that it has scrolled off.
+        let script = "stty -echo; i=1; while [ $i -le 10010 ]; do echo line $i; i=$((i+1)); done; \
+                      printf end; read -r go; echo; echo more; printf last; sleep 30";
+        let (joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 8);
+        let was = stood(&joined);
+        assert_eq!((&was, joined.back()), (&((3, 0), "line 10003".into()), 3));
+        let tries = |said: &str| Seek::Tries {
+            said: said.to_owned(),
+            back: false,
+        };
+        joined.seek(&tries(""));
+        told_until(&joined, "last");
+        joined.seek(&tries("line 10004"));
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((0, 1), "line 10004".into()), 5)
+        );
+        joined.seek(&Seek::Drops);
+        assert_eq!((stood(&joined), joined.back()), (was, 5));
+    }
+
+    /// The squares given the selection's ground.
+    fn selected(joined: &Joined) -> Squares {
+        let mut frame = Frame::new(SIZE.columns, SIZE.rows);
+        joined.draw(&mut frame);
+        joined.light(&mut frame, &lights());
+        let squares = (0..SIZE.rows).flat_map(|row| (0..SIZE.columns).map(move |col| (col, row)));
+        squares
+            .filter(|(column, row)| frame.get(*column, *row).style.ground == Color::DarkBlue)
+            .collect()
+    }
+
+    #[test]
+    fn the_cursor_keeps_to_a_line_s_letters_as_vim_s_and_a_copy_leaves_it_at_the_start() {
+        let script = "printf 'one two\\n\\nthree four\\nfive'; sleep 30";
+        let (joined, _, _) = shown(script, "five");
+        joined.stand(true);
+        // It starts where the cell's own rests, a square past "five".
+        assert_eq!(stood(&joined).0, (4, 3));
+        // A line with nothing on it holds it on its first square, and
+        // the next gives it back the column it went up in.
+        for wanted in [(4, 2), (0, 1), (4, 0)] {
+            joined.go(Motion::Up, 1);
+            assert_eq!(stood(&joined).0, wanted, "k went elsewhere");
+        }
+        // l stops on a line's last letter, and from there j keeps to
+        // each line's last where the line is shorter.
+        joined.go(Motion::LineEnd, 1);
+        joined.go(Motion::Right, 3);
+        assert_eq!(stood(&joined).0, (6, 0), "l went past the line's end");
+        joined.go(Motion::Down, 3);
+        assert_eq!(stood(&joined).0, (3, 3), "j kept a column the line hasn't");
+        // A copy by lines leaves it on the first of them.
+        joined.select(Span::Lines);
+        joined.go(Motion::Up, 2);
+        let lines = ("\nthree four\nfive\n".to_owned(), Picked::Lines(3));
+        assert_eq!(joined.yanked(), Some(lines));
+        assert_eq!(stood(&joined).0, (0, 1));
+        assert!(joined.selects(), "what was copied is held no more");
+        // And one by letters on the first of those.
+        joined.unselect();
+        joined.go(Motion::Down, 1);
+        joined.select(Span::Letters);
+        joined.go(Motion::WordEnd, 1);
+        let letters = ("three".to_owned(), Picked::Characters(5));
+        assert_eq!(joined.yanked(), Some(letters));
+        assert_eq!(stood(&joined).0, (0, 2));
+    }
+
+    /// What the screen's selection would copy, the cursor left be.
+    fn copies(joined: &Joined) -> Option<String> {
+        joined.screen.lock().selection_to_string()
+    }
+
+    #[test]
+    fn a_selection_follows_the_cursor_and_lights_each_row_to_its_line_s_end() {
+        let script = "printf 'one two\\n\\nthree \\033[4mfour\\033[0m\\nfive'; sleep 30";
+        let (joined, _, _) = shown(script, "five");
+        joined.stand(true);
+        assert_eq!((joined.picked(), joined.selects()), (None, false));
+        assert_eq!(joined.yanked(), None);
+        joined.go(Motion::Up, 3);
+        joined.go(Motion::LineStart, 1);
+        joined.select(Span::Letters);
+        assert_eq!(joined.picked(), Some(Picked::Characters(1)));
+        assert_eq!(selected(&joined), [(0, 0)]);
+        joined.go(Motion::WordEnd, 1);
+        assert_eq!(joined.picked(), Some(Picked::Characters(3)));
+        assert_eq!(copies(&joined).as_deref(), Some("one"));
+        assert_eq!(selected(&joined), [(0, 0), (1, 0), (2, 0)]);
+        // Onto the third row: the first is lit a square past its last
+        // letter, an empty one in its one square, and no further.
+        joined.go(Motion::Down, 2);
+        assert_eq!(joined.picked(), Some(Picked::Lines(3)));
+        assert_eq!(copies(&joined).as_deref(), Some("one two\n\nthr"));
+        let lit = selected(&joined);
+        let on = |row: u16| lit.iter().filter(|square| square.1 == row).count();
+        assert_eq!((on(0), on(1), on(2), lit.len()), (8, 1, 3, 12), "{lit:?}");
+        // By lines each row is its whole line, and a square selected
+        // keeps the line the cell drew under it.
+        joined.select(Span::Lines);
+        assert_eq!(joined.picked(), Some(Picked::Lines(3)));
+        assert_eq!(copies(&joined).as_deref(), Some("one two\n\nthree four\n"));
+        assert_eq!(selected(&joined).len(), 8 + 1 + 11);
+        let mut frame = Frame::new(SIZE.columns, SIZE.rows);
+        joined.draw(&mut frame);
+        joined.light(&mut frame, &lights());
+        assert_eq!(frame.get(7, 2).style.under, Under::Single);
+        // A search takes its end to what's found, lit over it.
+        let kept = Seek::Keeps {
+            said: "five".to_owned(),
+            back: false,
+        };
+        assert_eq!(joined.seek(&kept), Some(Found::At(None)));
+        assert_eq!(joined.picked(), Some(Picked::Lines(4)));
+        assert_eq!(selected(&joined).len(), 8 + 1 + 11 + 1);
+        // A key that scrolls takes the cursor, and so the end, with it.
+        joined.scroll(Move::Top);
+        assert_eq!(joined.picked(), Some(Picked::Lines(1)), "g g left its end");
+        // Put out, nothing is held; and the keys given back to the
+        // cell take one with them.
+        joined.unselect();
+        assert_eq!((joined.picked(), selected(&joined)), (None, vec![]));
+        joined.select(Span::Letters);
+        joined.stand(false);
+        assert_eq!(joined.picked(), None, "it outlived the cursor it's made by");
+    }
+
+    #[test]
+    fn a_selection_goes_when_the_cell_draws_over_what_was_selected() {
+        let script = "printf 'one two\\nthree'; read -r go; printf '\\033[2J\\033[Hnew'; sleep 30";
+        let (joined, _, _) = shown(script, "three");
+        joined.stand(true);
+        joined.select(Span::Lines);
+        assert_eq!(joined.picked(), Some(Picked::Lines(1)));
+        joined.write(b"\n".to_vec());
+        let started = Timed::start();
+        while joined.picked().is_some() {
+            assert!(
+                started.within(PATIENCE),
+                "the screen cleared and the selection stayed: it {}",
+                started.said(PATIENCE)
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!((joined.selects(), selected(&joined)), (false, vec![]));
     }
 
     #[test]

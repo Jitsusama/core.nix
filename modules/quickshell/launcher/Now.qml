@@ -30,7 +30,9 @@ import "ForYou.js" as ForYou
 import "ForYouCells.js" as Cells
 import "ForYouDrawers.js" as ForYouDrawers
 import "ForYouFilter.js" as Filter
+import "ForYouAsks.js" as ForYouAsks
 import "ForYouGone.js" as ForYouGone
+import "ForYouKeys.js" as ForYouKeys
 import "Lately.js" as Lately
 import "LookForm.js" as LookForm
 import "Looks.js" as Looks
@@ -345,6 +347,9 @@ Provider {
         Qt.callLater(looksHeard);
         Qt.callLater(armLift);
         replaceLately();
+        // The window that has the keys as this is made, which niri tells
+        // no change of until they move.
+        keysFollowed();
     }
     onLauncherChanged: Qt.callLater(retime)
 
@@ -1171,6 +1176,16 @@ Provider {
         looksTold(lookStream?.held ?? {});
         lookJudged();
     }
+    // Whether the looks the stream holds are a whole answer of the watch
+    // now running, from a daemon that has read its looks' folder, so a
+    // look they lack has ended rather than not been read (heldListed).
+    // The daemon says a source by its word alone (docs/daemons.md), and
+    // one just started answers the watch before it has read, its looks'
+    // source not yet answering. Read as the stream stands, so it falls
+    // the moment the daemon goes: what's held through a gap is the watch
+    // before's.
+    readonly property bool looksWhole: lookStream?.answeredThisWatch === true
+        && lookStream?.sources?.looks === "answering"
     // A whole answer holding no looks changes no revision, so its being
     // answered judges a waiting link too: queued after the revision's
     // looksHeard where both come, so the looks are taken first.
@@ -2387,8 +2402,18 @@ Provider {
     }
     // Clear It on a row For You takes out itself, a given row or one that
     // holds rows: `taking` gives those taken out with it (ForYouGone.js),
-    // and u puts it back.
-    function clearIt(key, taking) {
+    // and u puts back what that d took out and no more, so what an
+    // earlier d took out of a kind's row stays out, and a session he has
+    // been to since stays been to (ForYouGone.js's heldUntaken).
+    // `moved`, where given, is told once it's out (true) or back (false),
+    // as one of Lately's rows changes where it stands at once, and what
+    // the row's record said before that d and after it.
+    // Its d lasts on a foot short of room, the colon giving way before it
+    // (Standing.restYielding), since taking a row out is what For You's
+    // rows are for beside opening them: its words say so, as the words of
+    // each ending a row here brings of its own do (Words.ending).
+    function clearIt(key, taking, moved) {
+        const before = { said: undefined, took: undefined };
         return thing(Object.assign({
             key: `verb:on:look:clear:given:${key}`,
             verb: Words.verb("verb:on:look:clear"),
@@ -2396,8 +2421,18 @@ Provider {
             glyph: Words.glyph("verb:on:look:clear"),
             hue: "action",
             stays: true,
-            run: () => provider.givenLeaves(taking(provider.givenGone)),
-            undo: () => provider.givenLeaves(ForYouGone.putBack(provider.givenGone, { key }))
+            run: () => {
+                before.said = provider.givenGone[key];
+                const taken = taking(provider.givenGone);
+                before.took = taken[key];
+                provider.givenLeaves(taken);
+                moved?.(true, before);
+            },
+            undo: () => {
+                provider.givenLeaves(ForYouGone.heldUntaken(provider.givenGone, key,
+                    before.said, before.took));
+                moved?.(false, before);
+            }
         }, Words.ending("verb:on:look:clear")));
     }
     // What the sources give, as Now reads them, counted with the rest where
@@ -2435,18 +2470,78 @@ Provider {
     // (ForYouHolds.qml; latelyInForYou).
     readonly property int waitsNow: ForYouHolds.count
     readonly property var criticalNotices: ForYouHolds.holds.notices
+    // Those of them For You still asks him for: not the ones in a row of
+    // Lately's he took out of For You (latelyOut), which its counts and
+    // home's row leave out as the tray does (takenOut). The same list
+    // while he took none out.
+    readonly property var criticalShown: {
+        const gone = givenGone;
+        if (!ForYouGone.anyLately(gone))
+            return criticalNotices;
+        const whole = latelyCriticalWhole;
+        const hidden = {};
+        for (const source of Lately.SOURCES.filter(each => latelyOut(gone, whole, each))) {
+            for (const name of latelyNames(whole, source))
+                hidden[name] = true;
+        }
+        return criticalNotices.filter(
+            notice => hidden[ForYouGone.noticeNamed(notice)] !== true);
+    }
     // The sessions there are to reopen, Agents' own row, drawn the same as
     // there, which For You lists as a thing to do while any are left (Joel
     // said yes to For You as the one place for what wants him, 2026-11-08),
     // and the tray counts as one (ForYouHolds.qml's reopen).
     readonly property var toReopen: source("agents")?.toReopen ?? null
+    // The sessions it holds, each by its id and the offer it came in
+    // (ForYouGone.js's reopenNamed), which it's kept out of For You by.
+    function reopenNames() {
+        const boot = Sessions.restoring.boot;
+        return Sessions.toReopen.map(one => ForYouGone.reopenNamed(one, boot));
+    }
+    // Whether he took it out of For You and it holds no session that
+    // wasn't there then. Read from the sessions themselves, so it holds
+    // while Agents hasn't made its row, as in a shell not yet opened.
+    readonly property bool reopenOut: ForYouGone.holdsOnly(givenGone, ForYouGone.reopenKey(),
+        reopenNames())
+    // Sessions to Reopen as For You lists it. Its own ending, Not Now,
+    // puts off the last boot's alone, and one another machine carried
+    // here, or pi's host gave back, is never put off with them, so with
+    // any of those the row stood at For You's top whatever d did, until
+    // each was reopened or forgotten (Joel, 2026-12-06: rows "that are
+    // not removable"). Holding one, d takes the row out of For You and
+    // its counts until a session comes that wasn't there. With the last
+    // boot's in it too, d is still Not Now and still puts those off, as
+    // it did before the row could leave, and has no way back, as Not Now
+    // never had: the daemon's put-off has none, so a u here would say
+    // the row was back while those sessions were offered nowhere. With
+    // none of the last boot's it's Clear It, which puts nothing off or
+    // forgotten, and u puts the row back. Agents lists what is left.
+    function reopenRow(row) {
+        return keptAlike(itemsKept, ForYouGone.reopenKey(), [row], () => Object.assign({}, row,
+            { operands: () => provider.reopenOperands(row) }));
+    }
+    function reopenOperands(row) {
+        const own = typeof row.verbs === "function" ? row.verbs() ?? [] : [];
+        if (Sessions.apart.length === 0)
+            return own;
+        const key = ForYouGone.reopenKey();
+        const taking = gone => ForYouGone.heldTaken(gone, key, provider.reopenNames());
+        if (!own.some(one => one?.act === "ending"))
+            return own.concat([clearIt(key, taking)]);
+        return own.map(one => one?.act !== "ending" ? one : Object.assign({}, one, {
+            run: () => {
+                provider.givenLeaves(taking(provider.givenGone));
+                one.run();
+            }
+        }));
+    }
     readonly property string first: toReopen !== null ? toReopen.name
         : sessions.length > 0
         ? `${sessions[0].title} ${Sessions.wanted(sessions[0].presence?.wants?.kind)}`
         : WaitingOnYou.foremost ? WaitingOnYou.titled(WaitingOnYou.foremost)
         : looks.waiting.length > 0 ? looks.waiting[0].title
         : given.waiting.length > 0 ? given.waiting[0].row.name
-        : criticalNotices.length > 0 ? String(criticalNotices[0].summary ?? "") : ""
+        : criticalShown.length > 0 ? String(criticalShown[0].summary ?? "") : ""
     // What's inside, made and weighed as it's stepped into, so the order
     // is the one it had then; Steady.js keeps the rows still while it's
     // open. A session wanting him blocks one, itself.
@@ -2546,14 +2641,15 @@ Provider {
             .concat([putOffWant(address, key, known)]);
     }
 
-    // Put It Off, on what a session asks Joel, until it asks anew: it
-    // leaves For You and rings for nothing while the ask it names stands
-    // (Sessions.putOffWant), and comes back only on a new one, since
-    // every row that stands in what needs him must be one he can take
-    // out, and stay out until the thing itself changes (Joel,
+    // Put It Off, on what a session asks Joel, until it asks something
+    // new: it leaves For You and rings for nothing while the ask it names
+    // stands or is raised again (Sessions.putOffWant), and comes back on
+    // an ask of another kind, or the next one after he has been to the
+    // session, since every row that stands in what needs him must be one
+    // he can take out, and stay out until the thing itself changes (Joel,
     // 2026-12-06); before, it came back after an hour if it still stood.
-    // It names the ask the row showed (`known`), so one the session asks
-    // meanwhile still needs him. It's the row's ending, so d on the row
+    // It names the ask the row showed (`known`), so one of another kind
+    // asked meanwhile still needs him. It's the row's ending, so d on the row
     // does it (Operators.js's endingOf). It stays open, as a to-do's Put
     // It Off does, as its row leaves.
     function putOffWant(address, key, known) {
@@ -2566,8 +2662,19 @@ Provider {
             side: (Words.of("on:waiting").said ?? {}).untilAnew ?? "",
             gap: true,
             stays: true,
-            run: () => Sessions.putOffWant(address, known)
+            run: () => provider.wantPutOff(address, known)
         }, Words.ending("verb:on:waiting:notNow")));
+    }
+    // Joel puts off what the session at `address` asks. Where the keys
+    // are in that session's own window, the stay there begins again, as
+    // it does at a d on Agents (keysRestart): the window he put it off
+    // from counts as being there only if he stays on after.
+    function wantPutOff(address, known) {
+        Sessions.putOffWant(address, known);
+        const there = ForYouKeys.windowsOwner(Sessions.running.concat(Sessions.parked),
+            keysAt.window);
+        if (there !== "" && there === String(address).toUpperCase())
+            keysAt = ForYouKeys.keysCleared(keysAt, keysClock());
     }
 
     // A session asking Joel one question with its answers given, answered
@@ -2725,17 +2832,18 @@ Provider {
             // blocks as many as there are, and he can do it now: after a
             // boot it's the first thing to do.
             kind: "do",
-            is: "agents:to-reopen",
+            is: ForYouGone.reopenItem(),
             thing: { kind: "todo", ready: true, blocks: Sessions.toReopen.length },
             cell: () => null,
-            make: () => provider.toReopen
+            make: () => provider.reopenRow(provider.toReopen)
         }]).concat((provider.source("agents") ? sessions : [])
         .map(session => ({
             // Gathered in Agents once two ask (ForYou.js).
             kind: "agent",
-            // Its session and the ask itself, so a new ask is another (heldIn).
-            is: ["want", String(session.address).toUpperCase(), session.presence?.wants?.kind ?? "",
-                session.presence?.wants?.since ?? ""].join(":"),
+            // Its session and the ask itself (heldIn); which is the same
+            // ask once he took Agents out is ForYouAsks.js's to say.
+            is: ForYouAsks.wantNamed(session.address, session.presence?.wants?.kind,
+                session.presence?.wants?.since),
             thing: { kind: "todo", blocks: 1, since: session.presence?.wants?.since ?? null },
             cell: () => session,
             make: () => {
@@ -2746,7 +2854,10 @@ Provider {
             }
         })).concat(WaitingOnYou.now.map(each => ({
             kind: "do",
-            is: `item:${WaitingOnYou.identity(each)}`,
+            // Named with what it says, as each look and notice below: one
+            // he took out with its row is back once that changes
+            // (ForYouAsks.js's named).
+            is: provider.itemNamed(each),
             // Home's Now row names it by its title where it leads.
             toDo: each,
             thing: provider.itemThing(each),
@@ -2754,7 +2865,7 @@ Provider {
             make: now => provider.item(each, now)
         })), looks.waiting.map(one => ({
             kind: "look",
-            is: `look:${one.id}`,
+            is: ForYouAsks.lookNamed(one),
             // Its id, so a link finds where it stands (lookPlace).
             look: one.id,
             thing: provider.lookThing(one),
@@ -2765,7 +2876,7 @@ Provider {
         })), looks.reading.map(one => ({
             // A look that asks nothing, To Read's, its row a look's as any.
             kind: "read",
-            is: `look:${one.id}`,
+            is: ForYouAsks.lookNamed(one),
             look: one.id,
             thing: provider.lookThing(one),
             cell: () => provider.lookCell(one),
@@ -2779,7 +2890,7 @@ Provider {
             make: () => provider.givenRow(one.row)
         })), cellNotices.map(notice => ({
             kind: "notice",
-            is: `notice:${notice.id}`,
+            is: ForYouAsks.noticeNamed(notice),
             thing: Cells.noticeThing(notice),
             cell: raised => raised(notice),
             make: () => noticeRow(notice)
@@ -2887,9 +2998,9 @@ Provider {
     // The names of what each row that holds rows holds, by its key, as
     // `bands` stand: To Look At, To Try and To Read their bands, and Agents
     // every item with a cell behind it (cellRows). Agents' is read only
-    // while it's out, or for taking it out (`gone` null), since it asks
-    // the session behind every item, which move far oftener than the
-    // items.
+    // while he keeps anything out of it, or for taking it out (`gone`
+    // null), since it asks the session behind every item, which move far
+    // oftener than the items.
     function heldIn(bands, gone) {
         const names = items => items.map(item => item.is);
         const held = {};
@@ -2899,28 +3010,198 @@ Provider {
             held["on:waitingOnYou:kind:agent"] = cellsOf(bands.all)
                 .filter(group => group.cell !== null)
                 .reduce((all, group) => all.concat(names(group.items)), []);
+        // Sessions to Reopen holds its sessions, read only while it's out.
+        if (gone !== null && ForYouGone.reopenKey() in gone)
+            held[ForYouGone.reopenKey()] = reopenNames();
         return held;
     }
-    // A row taken out is let go once it holds something that wasn't there
-    // (ForYouGone.js's heldStanding), so it can't go out again as that
-    // leaves; it's back whole before then, the bands leaving nothing of
-    // it out. Asked after the bands change, never inside it, since what's
-    // let go is what they're read from, and as For You's rows are asked.
+    // A row that is one thing, Sessions to Reopen or one of Lately's, is
+    // let go once it holds something that wasn't there (ForYouGone.js's
+    // heldStanding), so it can't go out again as that leaves; it's back
+    // whole before then, the bands leaving nothing of it out. A kind's row
+    // is never let go here: what he took out of it stays out as other
+    // things arrive, and it's back holding those alone. Asked after the
+    // bands change, never inside it, since what's let go is what they're
+    // read from, and as For You's rows are asked.
     onForYouBandsChanged: Qt.callLater(provider.heldLetGo)
     function heldLetGo() {
-        if (ForYouGone.anyHeld(givenGone))
-            givenLeaves(ForYouGone.heldStanding(givenGone,
-                heldIn(bandsWhole(Math.max(liftedAt, Date.now())), givenGone)));
+        // A thing that ended is kept no more, so the same id listed again
+        // is one that wasn't there (heldListed): one unlisted from one
+        // asking to another half a minute on, so this is asked again by
+        // then, nothing else needing to change meanwhile.
+        const ended = ForYouGone.anyHeld(givenGone) ? ForYouGone.heldEnded(givenGone,
+            heldListed(), heldAbsent, keysClock()) : { gone: givenGone, absent: {} };
+        heldAbsent = ended.absent;
+        if (Object.keys(ended.absent).length > 0 && !heldEndedSoon.running)
+            heldEndedSoon.start();
+        const gone = ended.gone;
+        const lately = ForYouGone.anyLately(gone);
+        const reopen = ForYouGone.reopenKey() in gone;
+        if (!lately && !reopen) {
+            // Nothing is written, or compared, where nothing ended.
+            if (gone !== givenGone)
+                givenLeaves(gone);
+            return;
+        }
+        // What a kind's row holds is never read here, and nothing of it is
+        // let go for what arrives: Agents' asks the session behind every
+        // item, and its record stands while he keeps anything out of it.
+        const held = reopen ? { [ForYouGone.reopenKey()]: reopenNames() } : {};
+        // One of Lately's rows holds its source's critical notices unread.
+        for (const source of lately ? Lately.SOURCES : [])
+            held[ForYouGone.latelyKey(source)] = latelyNames(latelyCriticalWhole, source);
+        givenLeaves(ForYouGone.heldStanding(gone, held));
+    }
+    // As a notice comes or goes too, since the bands hold none of it: the
+    // one let-go that runs with the launcher shut, where the tray alone
+    // says the count.
+    onLatelyCriticalWholeChanged: Qt.callLater(provider.heldLetGo)
+    // The names found unlisted and since when (ForYouGone.js's
+    // heldEnded), by the keys' clock. Kept in memory alone: a shell
+    // started again waits its half minute anew.
+    property var heldAbsent: ({})
+    Timer {
+        id: heldEndedSoon
+
+        interval: ForYouGone.endedAfter()
+        onTriggered: provider.heldLetGo()
+    }
+    // The names each source lists now, by what its names start with, for
+    // those that say when their read was whole: every to-do the node
+    // serves, wherever it's weighed, and the looks in the daemon's folder
+    // that wait or are to read. A source whose last read wasn't whole
+    // isn't listed, and one not listed ends nothing. The node says no
+    // word of having read, so its to-dos are listed only while it serves
+    // one: serving none, it may not have read yet. The daemon does say
+    // so, and its looks listing none is every look he took out ended.
+    // They are its files alone, never a session's ask shown as a look,
+    // which the sessions' presence lists. A row another source gives and
+    // a notice say no such thing, so their names are kept as they were,
+    // the newest two hundred a row holds no more.
+    function heldListed() {
+        const listed = {};
+        if (WaitingOnYou.heardNow === true && WaitingOnYou.asked.length > 0)
+            listed["item:"] = WaitingOnYou.asked.map(itemNamed);
+        if (looksWhole)
+            listed["look:"] = looksSplit.waiting.concat(looksSplit.reading ?? [])
+                .map(ForYouAsks.lookNamed);
+        return listed;
+    }
+    // The name a to-do is kept by: who it is and the stamp of what it
+    // says, whether it's ready apart: For You weighs a copy saying what
+    // the daemon found, its source lists the record its owner wrote, and
+    // the two must name it alike or one kept before names were stamped
+    // would come back at its first whole read.
+    function itemSaid(each) {
+        return WaitingOnYou.said(Object.assign({}, each, { ready: null }));
+    }
+    function itemNamed(each) {
+        return ForYouAsks.named(`item:${WaitingOnYou.identity(each)}`, each, itemSaid);
+    }
+    // A thing he took out may end with For You's rows as they were, out
+    // as it is, so the let-go is asked as each of those sources changes
+    // too, or the same id listed again would find its name still kept.
+    // And as a source's read turns whole: a whole answer the same as
+    // what was held, or holding none, changes nothing else, and a thing
+    // that ended while its source wasn't heard would wait on some other
+    // change for its half minute to begin.
+    onLooksChanged: Qt.callLater(provider.heldLetGo)
+    onLooksWholeChanged: Qt.callLater(provider.heldLetGo)
+    Connections {
+        target: WaitingOnYou
+        function onAskedChanged() {
+            Qt.callLater(provider.heldLetGo);
+        }
+        function onHeardNowChanged() {
+            Qt.callLater(provider.heldLetGo);
+        }
+    }
+    // A session whose ask Agents held as he took it out stays out however
+    // often it asks again, until he has been to it (ForYouGone.js's
+    // visited): by Go To, Deal With It, an answer or a line told it from
+    // here, or the keys having stayed in its own window. Where he was
+    // there until `at`, what it has asked since is none he saw. Nothing
+    // is read while Agents isn't out.
+    function cellVisited(address, at) {
+        const gone = givenGone;
+        const key = ForYouGone.agentsKey();
+        if (!(key in gone))
+            return;
+        const held = heldIn(bandsWhole(Math.max(liftedAt, Date.now())), gone)[key] ?? [];
+        givenLeaves(ForYouGone.visited(gone, key, address,
+            at === undefined ? held : ForYouAsks.stoodBy(held, at)));
+    }
+    Connections {
+        target: Sessions
+        function onVisited(address) {
+            provider.cellVisited(address);
+        }
+    }
+    // The keys in a window count only where it's one session's own, the
+    // one Go To would raise, running or parked: a session with no window
+    // here, or one of several the shell places in the same window, is
+    // not known to be where he is. And only as they leave it for another
+    // having stayed (ForYouKeys.js's keysMoved): while they're in it he
+    // sees all it asks, so nothing it asks then is new to him, and the
+    // pointer crossing a window is no being there. A stay begins again
+    // as his d on Agents clears an ask of that window's session
+    // (keysRestart), so the window he pressed d from counts only if he
+    // stays on after; another row's d, or Agents' holding only another
+    // session's ask, clears none of it and leaves a stay as it stood.
+    // Only the sessions he cleared and hasn't been to are looked for, and
+    // those whose ask he put off (Sessions.wantsUnvisited), which are told
+    // the same way.
+    property var keysAt: ForYouKeys.keysNowhere()
+    // The time the keys are followed by: now, but for a case that says
+    // its own times.
+    property var keysClock: () => Date.now()
+    function keysFollowed() {
+        const moved = ForYouKeys.keysMoved(keysAt, Niri.focused ?? null, keysClock());
+        keysAt = moved.keys;
+        return moved;
+    }
+    // `taken` says Agents' record before his d and after it: the stay
+    // begins again only where that d cleared the session whose window has
+    // the keys. Holding another's ask alone, it clears none of that
+    // window's, and a real stay there mustn't be thrown away.
+    function keysRestart(out, taken) {
+        const key = ForYouGone.agentsKey();
+        const there = ForYouKeys.windowsOwner(Sessions.running.concat(Sessions.parked),
+            keysAt.window);
+        if (out && there !== "" && ForYouGone.clearedAnew(key, taken?.said, taken?.took, there))
+            keysAt = ForYouKeys.keysCleared(keysAt, keysClock());
+    }
+    Connections {
+        target: Niri
+        function onFocusedChanged() {
+            const moved = provider.keysFollowed();
+            const cells = moved.left === null ? []
+                : ForYouGone.unvisited(provider.givenGone, ForYouGone.agentsKey());
+            const putOff = moved.left === null ? [] : Sessions.wantsUnvisited;
+            if (cells.length === 0 && putOff.length === 0)
+                return;
+            const there = ForYouKeys.windowsOwner(
+                Sessions.running.concat(Sessions.parked), moved.left);
+            if (cells.includes(there))
+                provider.cellVisited(there, moved.at);
+            if (putOff.includes(there))
+                Sessions.wantSeen(there, moved.at);
+        }
     }
     // How many things the tray counts sit inside rows he took out, which
     // it takes off its count (ForYouHolds.qml's out), so the tray, For
     // You's row and its rows say one number. What To Read holds is never
-    // counted.
+    // counted. The critical notices in a row of Lately's he took out are
+    // among them, and so is Sessions to Reopen while Agents hasn't made
+    // its row: the tray counts the sessions themselves, and no band holds
+    // the row then to be the fewer for it.
     readonly property int takenOut: {
         const shown = forYouBands;
         const whole = bandsWhole(Math.max(liftedAt, Date.now()));
         const fewer = band => whole[band].length - shown[band].length;
-        return shown === whole ? 0 : fewer("all") + fewer("look") + fewer("try");
+        return (shown === whole ? 0 : fewer("all") + fewer("look") + fewer("try"))
+            + criticalNotices.length - criticalShown.length
+            + (toReopen === null && reopenOut ? 1 : 0);
     }
     Binding {
         target: ForYouHolds
@@ -2933,7 +3214,7 @@ Provider {
     // counts as one too, and never again as critical (Holding.js's joined),
     // so every row in the band is counted, once, and the two never differ.
     readonly property int toDoCount: forYouBands.now.length + forYouBands.agent.length
-        + criticalNotices.length
+        + criticalShown.length
     // The notices standing under the cell that raised them, as For You
     // holds them while it's open (latelyNotices), so one read there stays
     // put; those of a cell wanting Joel, or whose want he put off, are its
@@ -3110,12 +3391,15 @@ Provider {
             }),
             // What d reads of it (Launcher's actionsOf): Clear It alone, so
             // d takes the row out and never reaches into what it holds,
-            // which stays as it is, found in Agents and by :filter. It's
-            // out, with what it holds off every count, until a row
-            // arrives inside that wasn't there, and u puts it back (Joel,
-            // 2026-12-06: every row at the top goes on one key).
+            // which stays as it is, found in Agents and by :filter. What
+            // it held is out, off every count, as other rows arrive
+            // inside, which it's back holding alone, and u puts back what
+            // that d took (Joel, 2026-12-06: every row at the top goes on
+            // one key).
             operands: () => [provider.clearIt(key, gone => ForYouGone.heldTaken(gone, key,
-                provider.heldIn(provider.bandsWhole(Date.now()), null)[key] ?? []))],
+                provider.heldIn(provider.bandsWhole(Date.now()), null)[key] ?? [],
+                provider.keysClock()),
+                kind === "agent" ? provider.keysRestart : undefined)],
             verbs: () => rows,
             targets: () => rows,
             run: () => provider.launcher?.enter(row)
@@ -3194,10 +3478,11 @@ Provider {
             : holds(bands.read) ? ["on:waitingOnYou:kind:read"]
             : looks.history.some(one => one.id === id)
                 || lookedRows().some(row => row.look === id) ? ["on:waiting:history"] : null;
-        // A link that leads through a row he took out puts it back, since
-        // he asked for what it holds.
-        if (through !== null && through.length > 0 && through[0] in givenGone)
-            givenLeaves(ForYouGone.putBack(givenGone, { key: through[0] }));
+        // A link that leads to a look he took out with its row puts that
+        // look back, since he asked for it; the rest of what he took out
+        // there stays out.
+        if (through !== null && through.length > 0)
+            givenLeaves(ForYouGone.heldBack(givenGone, through[0], `look:${id}`));
         return through === null ? null : {
             trail: ["collection:on", "on:waitingOnYou"].concat(through),
             spot: `on:look:${id}`
@@ -3266,8 +3551,66 @@ Provider {
         return up;
     }
     // Each source's critical notices unread, as latelyCritical asks them,
-    // so home names the one leading the row For You leads with.
-    readonly property var latelyCriticalHeld: Hearing.reader("Now's critical held after", () => {
+    // so home names the one leading the row For You leads with: none of a
+    // source whose row he took out of For You, until one comes that
+    // wasn't there (latelyOut), so its row stands in Now's own rows and
+    // nothing counts it.
+    readonly property var latelyCriticalHeld: {
+        const whole = latelyCriticalWhole;
+        const gone = givenGone;
+        if (!ForYouGone.anyLately(gone))
+            return whole;
+        const up = {};
+        for (const source of Lately.SOURCES)
+            up[source] = latelyOut(gone, whole, source) ? [] : whole[source] ?? [];
+        return up;
+    }
+    // The names a source's critical notices unread are kept by, each
+    // saying when it came and was last raised (ForYouGone.js's
+    // noticeNamed), so one raised again is one that wasn't there.
+    function latelyNames(whole, source) {
+        return (whole?.[source] ?? []).map(ForYouGone.noticeNamed);
+    }
+    // Whether he took a source's row out of For You and it holds no
+    // critical notice that wasn't there then (ForYouGone.js's holdsOnly).
+    function latelyOut(gone, whole, source) {
+        return ForYouGone.holdsOnly(gone, ForYouGone.latelyKey(source), latelyNames(whole, source));
+    }
+    // What d reads of one of Lately's rows (Launcher's actionsOf): its own
+    // acts where it isn't a row that holds rows, and Clear It while it
+    // stands in For You saying no ending of its own, so the one row at
+    // For You's top that took no d goes on it too (Joel, 2026-12-06).
+    // Clear It takes it out of For You at once, back among Now's own rows
+    // with nothing read, and u puts it back. It's kept by the critical
+    // notices the count holds as he presses, none whose card is up: one
+    // live and off its rest may never have been drawn, the line showing
+    // one at a time, so its card put away brings the row back rather
+    // than leave a notice he never saw out of every count.
+    function latelyOperands(source, row) {
+        const own = row.nested === true || typeof row.verbs !== "function" ? [] : row.verbs() ?? [];
+        if (latelyPlaced[source] !== true || ForYouGone.endsItself(row, own))
+            return own;
+        const key = ForYouGone.latelyKey(source);
+        const taking = gone => ForYouGone.heldTaken(gone, key,
+            provider.latelyNames(provider.latelyCriticalWhole, source));
+        return own.concat([clearIt(key, taking, out => provider.latelyMoved(source, out))]);
+    }
+    // Out, one of Lately's rows leaves For You now, not at the next opening
+    // as one whose notice was read does. Back, it stands where it stood
+    // when he pressed d, in For You, though its notice was read since and
+    // nothing would place it; standing under Now's own rows or inside the
+    // row he's left where he is, and his next step places it as any is
+    // (replaceLately). For You is told, since nothing it lists from moved.
+    function latelyMoved(source, out) {
+        const { inside, underNow } = latelySteps();
+        const back = !out && !underNow && !inside.includes(source);
+        if (out || back)
+            latelyPlaced = Object.assign({}, latelyPlaced, { [source]: back });
+        Qt.callLater(provider.forYouMoved);
+    }
+    // Each source's critical notices unread, whether or not he took its
+    // row out of For You.
+    readonly property var latelyCriticalWhole: Hearing.reader("Now's critical held after", () => {
         const onScreen = Object.keys(Notices.live).filter(id => !(id in Notices.resting));
         // Only the critical are weighed (Holding.js's held), a few of
         // the hundreds kept, so the rest are passed over first.
@@ -3490,8 +3833,11 @@ Provider {
                 return provider.keptNoticesRow(band.source, senders, forYou);
             latelyNow[fact.entry.mark] = fact.piece;
             return keptAlike(latelyKept, `piece:${band.source}`, [pieceSays(fact),
-                senders.join("\u241f")], () => made(fact, { forYou: forYou, count: "", note: "",
-                heldNames: senders }));
+                senders.join("\u241f")], () => {
+                const row = made(fact, { forYou: forYou, count: "", note: "", heldNames: senders,
+                    operands: () => provider.latelyOperands(band.source, row) });
+                return row;
+            });
         });
         // Desktop's row is asked for whatever it holds (leadsTo), so it's
         // kept with nothing to read too, where its band is left out: let
@@ -3569,6 +3915,8 @@ Provider {
             nested: true,
             thing: true,
             drawer: () => latelyDrawer(Words.name(`for-you:source:${from}`), senders),
+            // What d reads of it: Clear It alone, and only in For You.
+            operands: () => provider.latelyOperands(from, row),
             verbs: listed,
             targets: listed,
             stepped: () => Qt.callLater(() => Notices.seen()),
@@ -3983,7 +4331,7 @@ Provider {
     // at it (#7014's review, F2).
     function homeItems(clock = Date.now()) {
         const bands = bandsAt(clock);
-        const toDo = bands.now.length + bands.agent.length + criticalNotices.length;
+        const toDo = bands.now.length + bands.agent.length + criticalShown.length;
         if (toDo === 0) {
             return ForYou.bandsRun({ look: bands.look.length, try: bands.try.length },
                 Words.of("on:waiting").said ?? {});

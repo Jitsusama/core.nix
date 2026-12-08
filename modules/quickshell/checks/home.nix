@@ -44,8 +44,8 @@
   # Passwords' one to-do, weighed beside the rest or done, and has Later's
   # drawer say what each waits for and how long, and History's how many
   # each source keeps, as modules/quickshell/tests/for-you.qml holds
-  # ForYou.js, ForYouDrawers.js, ForYouGone.js, LookForm.js and Looks.js to
-  # it in Qt's own engine.
+  # ForYou.js, ForYouAsks.js, ForYouDrawers.js, ForYouGone.js, ForYouKeys.js,
+  # LookForm.js and Looks.js to it in Qt's own engine.
   for-you-weighs-what-needs-joel =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -55,8 +55,10 @@
     pkgs.runCommandLocal "for-you-weighs-what-needs-joel" { } ''
       cp ${../tests/for-you.qml} for-you.qml
       cp ${../launcher/ForYou.js} ForYou.js
+      cp ${../launcher/ForYouAsks.js} ForYouAsks.js
       cp ${../launcher/ForYouDrawers.js} ForYouDrawers.js
       cp ${../launcher/ForYouGone.js} ForYouGone.js
+      cp ${../launcher/ForYouKeys.js} ForYouKeys.js
       cp ${../launcher/LookForm.js} LookForm.js
       cp ${../launcher/Looks.js} Looks.js
       cp ${../launcher/Order.js} Order.js
@@ -301,7 +303,10 @@
     in
     pkgs.runCommandLocal "needs-you-is-true" { } ''
       cp ${../tests/waiting-on-you.qml} waiting-on-you.qml
-      ${copied [ "Waiting.js" ]}
+      ${copied [
+        "Waiting.js"
+        "WantsLeft.js"
+      ]}
       cp ${../launcher/NeedsYou.js} NeedsYou.js
       cp ${../launcher/Ago.js} Ago.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen

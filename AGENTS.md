@@ -114,8 +114,30 @@ nix flake check --keep-going           # every check at once; no merge needs it
 A check built as you go goes to a builder, with the working tree's changes,
 and builds here only while this machine is idle; never `nix build` it here,
 where each evaluates the flake beside Joel's work. `merge-net ready` is the
-one that does: it builds the few checks `tools/merge-net/at-the-merge.txt`
-names at what a head lands as, each reading only the tree's text, in seconds.
+one that does, on x86_64-linux alone: it builds the few checks
+`tools/merge-net/at-the-merge.txt` names at what a head lands as, each
+reading the tree's text or no more of the flake than its checks' names,
+in seconds where the store holds code-health and minutes where it
+doesn't. Each run of that build is stopped at fifteen minutes, or at nine seconds
+for each check it builds where that is longer, up to an hour, and a head whose
+checks fail has main built the same way. Where a builder fails at main too, each
+check is built alone there, fifteen minutes at most over all of them, and a head
+that fails only what main fails, and the same way, merges with main's red named:
+main's own red holds no head. On a Mac it builds none of them, says so,
+and the head passes unweighed. On any machine, a `merge-net` older than the one
+origin's main builds, asked of a head main doesn't hold yet, first builds main's and hands
+it the ask
+(`tools/merge-net/src/ready/handed.rs`): one crate, in seconds where the store
+holds it and minutes where it doesn't, stopped at fifteen, and only in a checkout
+whose origin is the repository merge-net watches. On a machine that builds its own checks it
+builds more for a head whose pass main's moves left stale: each check that
+pass named, VM tests apart, which takes minutes where main's moves reach them
+(`tools/merge-net/src/ready/overlap.rs`), and where main moved a nix file among
+them it evaluates the checks' names at the pass and at the merge, to build each
+check main has added (`tools/merge-net/src/ready/added.rs`). For such a head behind main whose
+`needs` named VM tests, and that nothing cheaper refuses, it evaluates those
+tests too, at the head and at the merge, to say whether each is the same build
+there (`tools/merge-net/src/ready/carried.rs`).
 
 Prove a change with the cheapest check that shows it while editing, and run
 everything once, before pushing, never after each edit:

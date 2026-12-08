@@ -59,6 +59,92 @@ function kept(shown, now, id) {
     return out;
 }
 
+// How long after a place's frame its source's catch-up is still the
+// place being made (making). No line in the owner's journal times a
+// watch's answer from an opening's frame, so it's half a second: long
+// past a daemon answering a socket on the same machine, and short of one
+// answering seconds late while he reads.
+const MAKING_WITHIN = 500;
+
+// A place just opened, for making: `keys` how many keys the prompt had
+// taken as it was asked for, the launcher's opening or a step into it,
+// and `place` the one source a step opened, or null for the launcher's
+// opening, which opens them all. `at` is when it opened where no frame
+// is awaited, and null where one is; `drawn` is when its frame was, null
+// until it is.
+function opened(keys, at, place, drawn) {
+    return { keys, at: at ?? null, place: place ?? null, drawn: drawn ?? null };
+}
+
+// The time an opening or a step has to go by as it's made: none while
+// the launcher awaits the frame of an opening asked for at `asked`, which
+// is below zero where none was, and `now` otherwise.
+function unawaited(asked, now) {
+    return asked >= 0 ? null : now;
+}
+
+// The opening once its frame is drawn at `frame`; one drawn already
+// keeps its own.
+function drawnAt(opening, frame) {
+    return opening === null || opening.drawn !== null ? opening
+        : Object.assign({}, opening, { drawn: frame });
+}
+
+// Whether a source's change is its catching up with the opening, the
+// place still being made, so its rows are said in its own order with
+// those gone left out, as a list shown afresh is, rather than held as
+// they were shown (kept). Shut, a source hears its daemon only once a
+// pace, so an opening draws what it held and watches again once its frame
+// is drawn: held still, sessions ended meanwhile stood dimmed above one
+// started meanwhile, which came last. The daemon tells what it held back
+// as it tells any change, so nothing on the wire says which this is, and
+// it's bounded instead: only a source that holds back while shut
+// (`heard.catches`, Provider.qml's catchesUp); with no key taken since
+// the place opened, a move or a letter alike (`heard.keys`, how many
+// have been); and soon after its frame (MAKING_WITHIN, or `heard.within`
+// where a check sets it, none switching it off). Past any of those he is
+// reading the rows, and they hold still.
+// Each change inside those is the place being made, not the first alone:
+// the catch-up comes in more than one. The daemon tells what the watch
+// held back, then what it makes on hearing the launcher open, which is
+// where a session that ended in the last second is; and a change of the
+// source's own, or another watch of its answering, can come before
+// either. Taken once, whichever came first spent it, and the ended
+// stood dimmed among the live as before.
+// An opening nobody asked for awaits no frame (one a walk from outside
+// leaves open at home), and with each change now taken, one with no
+// time to go by would be made afresh under him until he pressed a key:
+// its bound runs from when the place opened. One whose frame is awaited
+// makes until it's drawn, however long that is, and the bound runs from
+// the frame: his chord's frame has been half a second off and more, and
+// held to when it opened, a catch-up in that wait stood still for the
+// whole opening.
+function making(opening, name, heard) {
+    const within = makingBound(heard.within);
+    if (opening === null || heard.catches !== true || heard.keys !== opening.keys) {
+        return false;
+    }
+    if (opening.place !== null && opening.place !== name) {
+        return false;
+    }
+    const from = opening.drawn ?? opening.at;
+    return within > 0 && (from === null || heard.now - from <= within);
+}
+
+// The bound making goes by: `within` where a check set one, else its own.
+function makingBound(within) {
+    return within ?? MAKING_WITHIN;
+}
+
+// Whether `source`'s place is the one shown, under `steps`, those held:
+// the last step alone is its own. A place above the one shown holds
+// still, since a step below it is found by its row there, and so does a
+// list of many sources' rows, as home's is.
+function shownPlace(steps, source) {
+    return steps.length > 0
+        && steps.findIndex(step => step.row.from === source) === steps.length - 1;
+}
+
 // The rows shown, held still as kept holds them, with no new one among
 // them: while visual, a pending operator or the command line holds the
 // rows, what arrives waits, counted, and comes in at the end once it ends
@@ -266,7 +352,9 @@ function letGoTold(marks, way) {
 // "it goes up when i scroll down to it"). With fewer alike now it goes onto
 // the first; that one gone, it stays where it was, no lower than `lowest`
 // (-1 when an answer's headline stands above the rows) and no further than
-// the last row.
+// the last row; or, where the rows were said in their own order
+// (`was.first`, a place still being made), it goes to the first, since
+// the place it stood at is no row's any more.
 // How many rows alike in id to the one at `at` stand above it, the `nth`
 // selection takes: none where nothing is selected.
 function alikeAbove(rows, at, id) {
@@ -293,7 +381,8 @@ function selection(rows, was, id) {
     if (first >= 0) {
         return first;
     }
-    return Math.max(was.lowest, Math.min(was.at, rows.length - 1));
+    const stays = was.first === true && was.row !== "" ? 0 : was.at;
+    return Math.max(was.lowest, Math.min(stays, rows.length - 1));
 }
 
 // A landing asked for, as Super+N's on the notice in front (Launcher.qml's

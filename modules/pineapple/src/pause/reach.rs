@@ -121,7 +121,9 @@ pub(super) fn didnt_run(why: &str) -> bool {
         && !why.lines().any(|line| line.trim_start().starts_with(BEGUN))
 }
 
-/// `why` a run failed, without the script's word that it began.
+/// `why` a run failed, without the script's word that it began, or any
+/// line that says nothing: Joel is told the first line, and a blank one
+/// before the cause left him none.
 pub(super) fn without_begun(why: &str) -> String {
     why.lines()
         .map(|line| {
@@ -129,7 +131,7 @@ pub(super) fn without_begun(why: &str) -> String {
                 .strip_prefix(BEGUN)
                 .map_or(line, str::trim_start)
         })
-        .filter(|line| !line.is_empty())
+        .filter(|line| !line.trim().is_empty())
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -641,6 +643,15 @@ mod tests {
             without_begun(&quiet),
             "(exit status: 255)",
             "and its status is kept"
+        );
+        let blank = failed(&format!(
+            "echo '{BEGUN}' >&2; printf ' \\n\\t\\nmycelium: its node is gone\\n' >&2; exit 3"
+        ));
+        assert_eq!(
+            without_begun(&blank),
+            "mycelium: its node is gone (exit status: 3)",
+            "a line of blanks before the cause is passed over, so the first line Joel \
+             is told is the cause"
         );
         let refused = failed("echo 'refused' >&2; exit 1");
         assert!(

@@ -185,6 +185,16 @@ fn net(out: &mut String, s: &Snapshot, clock: &impl Fn(i64) -> String) {
             let _ = writeln!(out, "The net is caught up with main.");
         }
     }
+    // What the net said, at the time it said it, never what stands: a
+    // round may have ended since, and the line above says what it tests.
+    if let Some(unwatched) = &s.net_unwatched {
+        let _ = writeln!(
+            out,
+            "  at {} it said {}.",
+            clock(unwatched.at),
+            crate::net::unended(unwatched)
+        );
+    }
     // Each test held is a line: the net reverts nothing, so each stands
     // until its own break is mended.
     for hold in s.net_holds.known().unwrap_or_default() {
@@ -231,6 +241,25 @@ pub fn one_line(words: &str) -> String {
             if breaks { ' ' } else { c }
         })
         .collect()
+}
+
+/// Another's `words` as cadence says them between double quotes:
+/// cleaned as the hour's card is (`hour::measures::ruled::clean`),
+/// their ends trimmed, a double quote, a curly one or a backtick in
+/// them said as a single quote, so they can't close the quote they
+/// are told in, or open a span of code round it, and write the rest
+/// of the sentence as cadence's, and no more than `at_most`
+/// characters of them, with a mark where more followed.
+#[must_use]
+pub fn quoted(words: &str, at_most: usize) -> String {
+    let cleaned =
+        crate::hour::measures::ruled::clean(words).replace(['"', '`', '\u{201c}', '\u{201d}'], "'");
+    let whole = cleaned.trim();
+    let mut cut: String = whole.chars().take(at_most).collect();
+    if cut.len() < whole.len() {
+        cut.push('…');
+    }
+    cut
 }
 
 fn line(out: &mut String, what: &str, xs: &[f64]) {
@@ -319,6 +348,31 @@ mod tests {
         let text = card(&s, |t| format!("t{t}"));
         let want = "The net tests nothing now; it last saw 7ee4bf22c (40 merges behind main)";
         assert!(text.contains(want), "missing {want:?} in\n{text}");
+    }
+
+    #[test]
+    fn the_nets_word_that_no_round_watched_main_is_a_line_under_what_it_tests() {
+        let s = Snapshot {
+            now: 100_000,
+            net_unwatched: Some(crate::net::Unwatched {
+                since: 98_000,
+                rounds: 6,
+                at: 99_200,
+                past: Some("7ee4bf22c".into()),
+                why: "main couldn't be fetched\nThe net is caught up".into(),
+            }),
+            ..Snapshot::default()
+        };
+        let text = card(&s, |t| format!("t{t}"));
+        let want = "The net is caught up with main.\n  at t99200 it said 6 rounds of the net in \
+                    a row hadn't ended over 20 min, so no round watched main past 7ee4bf22c; \
+                    the last said \"main couldn't be fetched The net is caught up\".\n";
+        assert!(text.contains(want), "missing {want:?} in\n{text}");
+        let calm = card(&Snapshot::default(), |t| format!("t{t}"));
+        assert!(
+            !calm.contains("it said"),
+            "a net that said nothing was given words:\n{calm}"
+        );
     }
 
     /// Read as the first hold alone and by a revert's words, the card

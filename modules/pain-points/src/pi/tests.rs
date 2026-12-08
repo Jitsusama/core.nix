@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::pain::Signs;
+use std::collections::BTreeMap;
 use std::io::Cursor;
 
 /// 2026-11-11 16:00:00 UTC.
@@ -20,6 +21,15 @@ fn iso(at: i64) -> String {
         rest % 60,
         at.rem_euclid(1000)
     )
+}
+
+/// The line a session's log opens with, as pi writes it.
+fn begun(id: &str) -> String {
+    format!(
+        r#"{{"type":"session","version":3,"id":{},"timestamp":"{}","cwd":"/home/someone"}}"#,
+        serde_json::to_string(id).expect("a string serializes"),
+        iso(AT)
+    ) + "\n"
 }
 
 fn typed(enter: i64, delivered: i64, text: &str) -> String {
@@ -579,8 +589,89 @@ fn pruning_keeps_the_last_turn_to_compare_with() {
         compacting: None,
         errored: Errored::No,
         error: None,
+        session: None,
     };
     log.prune(AT);
     assert_eq!(log.turns.len(), 1, "the older is gone");
     assert_eq!(log.turns[0].enter, AT - 5);
+}
+
+#[test]
+fn a_logs_first_line_names_its_session() {
+    let go = typed(AT, AT + 20_000, "go") + &reply(AT + 21_000, 1000, "stop");
+    let log = read(&(begun("01a2445c-e994-790d") + &go));
+    assert_eq!(
+        (log.session.as_deref(), log.turns.len()),
+        (Some("01a2445c-e994-790d"), 1),
+        "the session is named and its message still read"
+    );
+    assert_eq!(
+        read(&go).session,
+        None,
+        "a log with no first line names none"
+    );
+    assert_eq!(
+        read(&(go.clone() + &begun("01a2445c-e994-790d"))).session,
+        None,
+        "only a log's first line names its session"
+    );
+    let too_long = "a".repeat(ID_AT_MOST + 1);
+    for words in ["", "use the token now", too_long.as_str()] {
+        assert_eq!(
+            read(&(begun(words) + &go)).session,
+            None,
+            "what doesn't read as an id is not kept as one: {words}"
+        );
+    }
+    assert_eq!(
+        read(&(begun(&"a".repeat(ID_AT_MOST)) + &go)).session,
+        Some("a".repeat(ID_AT_MOST)),
+        "an id as long as the longest taken is kept"
+    );
+}
+
+#[test]
+fn a_go_names_the_session_that_carries_it_on() {
+    // A log of one go begun at `at`, opening with `session`.
+    let held = |at: i64, session: Option<&str>| Log {
+        turns: vec![turn(at, &[(at + 21_000, 4000, Stop::Done)])],
+        session: session.map(str::to_owned),
+        ..Log::default()
+    };
+    let kept = |logs: &[(&str, i64, Option<&str>)]| -> BTreeMap<String, Log> {
+        logs.iter()
+            .map(|&(file, at, session)| (file.to_owned(), held(at, session)))
+            .collect()
+    };
+    // The sessions the goes of `logs` begun around AT name, in order.
+    let sessions = |logs: &[(&str, i64, Option<&str>)]| -> Vec<Option<String>> {
+        let named = painful_in(&kept(logs), AT - 1, AT + 10);
+        named.into_iter().map(|pain| pain.session).collect()
+    };
+    let name = |session: &str| Some(session.to_owned());
+    // A log is named by when it was begun, so the later sorts after
+    // whatever follows the time in its name.
+    let first = "2026-11-11T15-00-00-000Z_b.jsonl";
+    let later = "2026-11-11T16-00-00-000Z_a.jsonl";
+    assert_eq!(
+        sessions(&[(later, AT, Some("later")), (first, AT, Some("first"))]),
+        [name("later")],
+        "a go copied into a later log is one go, the session's that carries it on"
+    );
+    assert_eq!(
+        sessions(&[(first, AT, Some("first")), (later, AT, None)]),
+        [name("first")],
+        "a later log that names no session leaves a go it copied the earlier's"
+    );
+    assert_eq!(
+        sessions(&[(first, AT, Some("first")), (later, AT + 5, Some("later"))]),
+        [name("first"), name("later")],
+        "two sessions' goes begun in one second are each its own session's"
+    );
+    let unnamed = painful_in(&kept(&[(first, AT, None)]), AT - 1, AT + 1);
+    let said = serde_json::to_string(&unnamed).expect("the day serializes");
+    assert!(
+        unnamed.len() == 1 && !said.contains("\"session\":"),
+        "a log that names no session leaves the go's line as it was: {said}"
+    );
 }

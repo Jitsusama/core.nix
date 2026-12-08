@@ -29,11 +29,31 @@ use serde_json::{Value, json};
 
 use super::{
     Bad, Confirming, Marked, Outcome, SPLITS, World, ask_before_settling, attempt,
-    attempt_confirming, breaks_at, clear_hold_of, fixed_forward, last_failed,
+    attempt_confirming, breaks_at, clear_hold_of, failed_while_held, fixed_forward, last_failed,
     list_flaky_unless_mended, listed_on_main, lock, mark_failed_again, mark_of, pr_of, same_drv,
-    search, searches_in, settle, tell, unplaced,
+    search, searches_in, settle, stands_unplaced, tell,
 };
 use crate::state::{Owed, Ran, State, now, short};
+
+/// `job`, a test's run behind its round, from the base of `earlier`,
+/// another for its test that hasn't ended: nothing has judged the test
+/// since that base.
+fn since(earlier: &Job, job: &Job) -> Job {
+    match (earlier, job) {
+        (
+            Job::Trail { base, .. },
+            Job::Trail {
+                head, test, beside, ..
+            },
+        ) => Job::Trail {
+            base: base.clone(),
+            head: head.clone(),
+            test: test.clone(),
+            beside: beside.clone(),
+        },
+        _ => job.clone(),
+    }
+}
 
 /// What came of offering a failure owed to its hold.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,6 +90,17 @@ pub enum Job {
         newest: String,
         test: String,
     },
+    /// Run `test`, which runs long enough to go on behind its round
+    /// (`trailing.rs`), at the round's `head`, and settle
+    /// what it comes to as the round would. `base` is where the test
+    /// last stood judged, and `beside` the round's tests, by which a
+    /// flaky one's owner is read.
+    Trail {
+        base: String,
+        head: String,
+        test: String,
+        beside: Vec<String>,
+    },
     /// Compare a Mac's checks at `merge`, whose gate skipped it, as the
     /// `check` naming the merge's first parent (`macs.rs`), and tell its
     /// owner if it fails twice; handed at `since`, in seconds since the
@@ -84,23 +115,25 @@ pub enum Job {
 impl Job {
     fn test(&self) -> &str {
         match self {
-            Self::Search { test, .. } | Self::Flaky { test, .. } | Self::Forward { test, .. } => {
-                test
-            }
+            Self::Search { test, .. }
+            | Self::Flaky { test, .. }
+            | Self::Forward { test, .. }
+            | Self::Trail { test, .. } => test,
             Self::Mac { check, .. } => check,
         }
     }
 
     fn head(&self) -> &str {
         match self {
-            Self::Search { head, .. } | Self::Flaky { head, .. } | Self::Forward { head, .. } => {
-                head
-            }
+            Self::Search { head, .. }
+            | Self::Flaky { head, .. }
+            | Self::Forward { head, .. }
+            | Self::Trail { head, .. } => head,
             Self::Mac { merge, .. } => merge,
         }
     }
 
-    fn to_json(&self) -> Value {
+    pub(super) fn to_json(&self) -> Value {
         match self {
             Self::Search { base, head, test } => {
                 json!({ "kind": "search", "base": base, "head": head, "test": test })
@@ -111,6 +144,14 @@ impl Job {
             Self::Forward { head, newest, test } => {
                 json!({ "kind": "forward", "head": head, "newest": newest, "test": test })
             }
+            Self::Trail {
+                base,
+                head,
+                test,
+                beside,
+            } => json!({
+                "kind": "trail", "base": base, "head": head, "test": test, "beside": beside
+            }),
             Self::Mac {
                 merge,
                 check,
@@ -138,6 +179,17 @@ impl Job {
                 head: text("head")?,
                 newest: text("newest")?,
                 test: text("test")?,
+            }),
+            "trail" => Some(Self::Trail {
+                base: text("base")?,
+                head: text("head")?,
+                test: text("test")?,
+                beside: kept["beside"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|name| name.as_str().map(str::to_owned))
+                    .collect(),
             }),
             "mac" => Some(Self::Mac {
                 merge: text("merge")?,
@@ -224,6 +276,8 @@ enum Lane {
     /// Compare a Mac's checks a merge's gate skipped, one at a time, since
     /// one Mac takes them.
     Mac,
+    /// Run a test behind its round, `trailing::AT_ONCE` at a time.
+    Trail,
 }
 
 /// The jobs waiting and under way.
@@ -239,6 +293,13 @@ struct Queue {
     /// The lanes under way that take one job at a time: lists, held
     /// tests' runs and a Mac's comparisons.
     alone: Vec<Lane>,
+    /// The runs behind their rounds under way.
+    trails: Vec<Job>,
+    /// The job that takes the turn of each test whose run behind a
+    /// round is under way, once that ends: a run behind a later round,
+    /// or the search or list the run handed on. It is the job kept on
+    /// disk for the test meanwhile.
+    after: Vec<Job>,
     closing: bool,
 }
 
@@ -253,6 +314,9 @@ impl Queue {
                 Job::Flaky { .. } => self.free(Lane::List),
                 Job::Forward { .. } => self.free(Lane::Forward),
                 Job::Mac { .. } => self.free(Lane::Mac),
+                Job::Trail { .. } => {
+                    (self.trails.len() < super::trailing::AT_ONCE).then_some(Lane::Trail)
+                }
                 Job::Search { .. } if self.searching < searches => Some(Lane::Search),
                 Job::Search { test, .. } => (self.asking < ASKS
                     && !self.asked.iter().any(|asked| asked == test))
@@ -262,7 +326,16 @@ impl Queue {
         })?;
         let job = self.waiting.remove(index)?;
         self.turn(lane, true);
+        if lane == Lane::Trail {
+            self.trails.push(job.clone());
+        }
         Some((job, lane))
+    }
+
+    /// How many tests have a run behind a round that waits or goes.
+    fn behind(&self) -> usize {
+        let waits = |job: &&Job| matches!(job, Job::Trail { .. });
+        self.trails.len() + self.waiting.iter().filter(waits).count()
     }
 
     /// `lane`, if it takes one job at a time and has none under way.
@@ -276,6 +349,8 @@ impl Queue {
             (Lane::Search, false) => self.searching -= 1,
             (Lane::Ask, true) => self.asking += 1,
             (Lane::Ask, false) => self.asking -= 1,
+            // Counted by the runs kept in `trails`.
+            (Lane::Trail, _) => {}
             (Lane::List | Lane::Forward | Lane::Mac, true) => self.alone.push(lane),
             (Lane::List | Lane::Forward | Lane::Mac, false) => {
                 self.alone.retain(|under_way| *under_way != lane);
@@ -301,9 +376,13 @@ pub struct Settler<'a> {
     /// test and a head, so it is said once and not at every write.
     unplaced: Mutex<Vec<(String, String)>>,
     /// The line this build last said of each held test's run that came
-    /// to nothing (`forward`), so the same one isn't said each time its
-    /// head is handed again.
-    came_to_nothing: Mutex<BTreeMap<String, String>>,
+    /// to nothing (`forward`), with the hold it was said of, so the
+    /// same one isn't said each time its head is handed again. A line
+    /// that says a run begins forgets it (`announce`): the run's end
+    /// is then said whatever was said before.
+    came_to_nothing: Mutex<BTreeMap<String, (Value, String)>>,
+    /// Whether a test may run behind its round here (`trailing`).
+    trailing: bool,
 }
 
 impl<'a> Settler<'a> {
@@ -319,14 +398,25 @@ impl<'a> Settler<'a> {
             unwritten: Mutex::new(state.unwritten()),
             unplaced: Mutex::default(),
             came_to_nothing: Mutex::default(),
+            trailing: true,
         }
     }
 
+    /// This settler, taking a test to run behind its round only where
+    /// it `may`. A watch that runs one round and ends answers for that
+    /// round's tests by how it exits, so it leaves none behind.
+    #[must_use]
+    pub fn trailing(mut self, may: bool) -> Self {
+        self.trailing = may;
+        self
+    }
+
     /// Start the workers, one for each search and ask that may run, one for
-    /// lists, one for held tests' runs and one for a Mac's comparisons, in
-    /// `scope`, which ends once `close` lets them finish.
+    /// lists, one for held tests' runs, one for a Mac's comparisons and
+    /// one for each test that may run behind its round, in `scope`,
+    /// which ends once `close` lets them finish.
     pub fn start<'scope>(&'scope self, scope: &'scope Scope<'scope, '_>) {
-        for _ in 0..=self.searches() + ASKS + 2 {
+        for _ in 0..=self.searches() + ASKS + 2 + super::trailing::AT_ONCE {
             scope.spawn(|| self.work());
         }
     }
@@ -416,6 +506,16 @@ impl<'a> Settler<'a> {
         lock(&self.first_error).clone()
     }
 
+    /// Whether a test may run behind its round here.
+    pub fn leaves_behind(&self) -> bool {
+        self.trailing
+    }
+
+    /// How many tests have a run behind a round that waits or goes.
+    pub fn behind(&self) -> usize {
+        lock(&self.queue).behind()
+    }
+
     /// Whether a job for `test` is waiting or under way.
     pub fn holds(&self, test: &str) -> bool {
         lock(&self.queue).held.iter().any(|held| held == test)
@@ -443,20 +543,29 @@ impl<'a> Settler<'a> {
     /// a run handed earlier, and taken up late at a head between the two,
     /// clear the hold with its pass. It is kept on disk too, so a net
     /// that leaves before the next write hands it to the build after.
-    pub fn owe(&self, test: &str, head: &str) {
+    ///
+    /// Answers whether it is owed from now: one owed already stays as
+    /// it was, so what says it is kept says so once.
+    pub fn owe(&self, test: &str, head: &str) -> bool {
+        self.owe_since(test, head, now())
+    }
+
+    /// `owe`, for a failure first owed at `at`.
+    pub(super) fn owe_since(&self, test: &str, head: &str, at: u64) -> bool {
         let mut unwritten = lock(&self.unwritten);
         if unwritten
             .iter()
             .any(|owed| owed.test == test && owed.head == head)
         {
-            return;
+            return false;
         }
         unwritten.push(Owed {
             test: test.to_owned(),
             head: head.to_owned(),
-            at: now(),
+            at,
         });
         self.keep_owed(&unwritten);
+        true
     }
 
     /// Write down that `test`, held, failed again at `head`, as the
@@ -588,11 +697,17 @@ impl<'a> Settler<'a> {
         let Some(hold) = self.state.hold_of(test) else {
             return;
         };
+        // Each such line points its reader at a run to come, a round's
+        // or the job's in hand, so that run's end is said whatever was
+        // said of the test's run before. Until 7 December only the line
+        // for a job in hand forgot, and a round's run that ended as the
+        // one before did ended with no word.
         let unasked_until = |why: &str, then: &str| {
             self.state.say(&format!(
                 "the hold on {test} isn't asked of again now, though what was owed to it is \
                  given up, as {why}; {then}"
             ));
+            self.forget(test);
         };
         let unasked = |why: &str| unasked_until(why, ROUND_HANDS);
         // Main's head as it was last fetched. This runs inside the
@@ -606,7 +721,8 @@ impl<'a> Settler<'a> {
         if let Some(past) = self.owed_past(test, &newest) {
             return unasked_until(
                 &past.said(),
-                "it is asked of again once that failure is written or given up",
+                "it is asked of again once that failure is given up, and needs no ask once \
+                 it is written",
             );
         }
         // The run is let go where it builds what the test last failed
@@ -618,11 +734,14 @@ impl<'a> Settler<'a> {
         if self.holds(test) {
             return unasked("a job for the test is in hand already");
         }
-        self.state.say(&format!(
-            "{test} runs at main's newest head, {}, as what was owed to its hold and held \
-             back its clear is given up",
-            short(&newest)
-        ));
+        self.announce(
+            test,
+            &format!(
+                "{test} runs at main's newest head, {}, as what was owed to its hold and \
+                 held back its clear is given up",
+                short(&newest)
+            ),
+        );
         self.hand(Job::Forward {
             head: head.to_owned(),
             newest,
@@ -738,7 +857,10 @@ impl<'a> Settler<'a> {
         (self.state.at_once / lock(&self.queue).searching.max(1)).max(SPLITS)
     }
 
-    /// Settle `job` beside the rounds, unless one for its test is held.
+    /// Settle `job` beside the rounds, unless one for its test is held:
+    /// then it is dropped, but for a held test's run at a newer head
+    /// handed while the run before it still waits its turn
+    /// (`hand_in_place`).
     ///
     /// A failed test that finds no room to search asks whether main's
     /// newest head fixed it first, rather than waiting to. On 8 November six
@@ -750,6 +872,7 @@ impl<'a> Settler<'a> {
     /// at main's newest head one by one, and ended past 09:30.
     pub fn hand(&self, job: Job) {
         if self.holds(job.test()) {
+            self.hand_in_place(job);
             return;
         }
         if let Err(why) = self.state.keep_settling(job.test(), &job.to_json()) {
@@ -763,6 +886,217 @@ impl<'a> Settler<'a> {
         queue.waiting.push_back(job);
         drop(queue);
         self.moved.notify_all();
+    }
+
+    /// Put `job`, a held test's run, in the place of the run of its
+    /// test that still waits its turn, where it names a newer head, so
+    /// the turn runs at the newest head handed. One held test's run
+    /// goes at a time, and a pass waits on its hold's write, half an
+    /// hour or more behind a settle: until 7 December the run handed
+    /// for another held test meanwhile, at the head that fixed it, was
+    /// dropped behind the one that waited, which then ran at the older
+    /// head, and a round hands a head once. A run under way is left
+    /// be, as is any other job.
+    ///
+    /// Nothing orders the hands: a round, the quick look and a hold's
+    /// write each read main's head themselves and hand on a thread of
+    /// their own, so the run handed last can name the older head. Git
+    /// is asked which is newer, and a run at the same head, at an
+    /// older one, or at one git can't place leaves the one that waits.
+    ///
+    /// Git is asked with the queue let go, so no worker waits on it,
+    /// and another hand may take the run's place meanwhile. The run
+    /// found waiting then is asked of in its turn, so of hands that
+    /// cross the newest is the one left waiting, whichever came first.
+    fn hand_in_place(&self, job: Job) {
+        let Job::Forward { newest, test, .. } = &job else {
+            return;
+        };
+        let waits_at = |queue: &Queue| {
+            queue.waiting.iter().find_map(|waits| match waits {
+                Job::Forward {
+                    test: waiting,
+                    newest: at,
+                    ..
+                } if waiting == test => Some(at.clone()),
+                _ => None,
+            })
+        };
+        let mut found = waits_at(&lock(&self.queue));
+        while let Some(was) = found {
+            match self.world.before(&was, newest) {
+                Ok(true) => {}
+                Ok(false) => return,
+                Err(why) => {
+                    self.state.say(&format!(
+                        "{test}'s run that waits stays at {}, as git doesn't say whether {} \
+                         comes after it: {why}",
+                        short(&was),
+                        short(newest)
+                    ));
+                    return;
+                }
+            }
+            let mut queue = lock(&self.queue);
+            found = waits_at(&queue);
+            // Taken up meanwhile, or its place taken by another hand:
+            // only the run git was asked of goes, and one found in its
+            // place is asked of next.
+            if found.as_ref() != Some(&was) {
+                continue;
+            }
+            let waits = queue.waiting.iter_mut().find(
+                |waits| matches!(waits, Job::Forward { test: waiting, .. } if waiting == test),
+            );
+            let Some(waits) = waits else {
+                return;
+            };
+            // Kept while the queue is held, so no worker takes the run up,
+            // and lets its job go, between this and its place in the queue.
+            if let Err(why) = self.state.keep_settling(test, &job.to_json()) {
+                self.failed(why);
+            }
+            self.state.say(&format!(
+                "{test}'s run, which waits its turn, goes at {}, handed since",
+                short(newest)
+            ));
+            *waits = job;
+            return;
+        }
+    }
+
+    /// Hand `job`, a test's run behind its round (`trailing.rs`):
+    /// whether it was taken, so that the round leaves the test to it.
+    /// One job a test is kept. Where a run behind an earlier round
+    /// still waits its turn, this one takes its place, and where one is
+    /// under way, this one goes once it ends: either way from the
+    /// earlier one's base, since nothing has judged the test since, and
+    /// its job is the one kept on disk from now, so a net restarted
+    /// meanwhile runs the test at the newest head handed. Any other
+    /// job kept for the test refuses this one, and the round runs the
+    /// test itself, as it did before; so does a settler that takes no
+    /// test behind its round (`trailing`), and one that holds as many
+    /// tests' runs as go behind a round at once, for a test it holds
+    /// no run of: with no place, the test would end later behind its
+    /// round than in it.
+    pub fn trail(&self, job: Job) -> bool {
+        if !self.trailing {
+            return false;
+        }
+        let test = job.test().to_owned();
+        let same = |other: &Job| matches!(other, Job::Trail { .. }) && other.test() == test;
+        let mut queue = lock(&self.queue);
+        let waits = queue.waiting.iter().position(&same);
+        let behind = queue.after.iter().position(|next| next.test() == test);
+        let under_way = queue.trails.iter().find(|run| same(run)).cloned();
+        let job = match (waits, behind, under_way) {
+            (Some(at), ..) => {
+                let next = since(&queue.waiting[at], &job);
+                queue.waiting[at] = next.clone();
+                next
+            }
+            // The search or list a run handed on is another job kept
+            // for the test, as one a round handed is.
+            (None, Some(at), _) if !same(&queue.after[at]) => return false,
+            (None, Some(at), _) => {
+                let next = since(&queue.after[at], &job);
+                queue.after[at] = next.clone();
+                next
+            }
+            (None, None, Some(under_way)) => {
+                let next = since(&under_way, &job);
+                queue.after.push(next.clone());
+                next
+            }
+            (None, None, None) if queue.held.contains(&test) => return false,
+            (None, None, None) => {
+                // A run no builder took is kept though nothing holds
+                // its test until a round takes it up, and one that ends
+                // so between a round's taking up and its hand is this
+                // one's earlier run all the same.
+                let kept = self.kept_behind(&test);
+                if kept.is_none() && queue.behind() >= super::trailing::AT_ONCE {
+                    return false;
+                }
+                let job = match kept {
+                    Some(kept) => since(&kept, &job),
+                    None => job,
+                };
+                queue.held.push(test.clone());
+                queue.waiting.push_back(job.clone());
+                job
+            }
+        };
+        // Kept while the queue is held, so no worker takes the run up,
+        // and lets its job go, between this and its place in the queue.
+        if let Err(why) = self.state.keep_settling(&test, &job.to_json()) {
+            self.failed(why);
+        }
+        drop(queue);
+        self.moved.notify_all();
+        true
+    }
+
+    /// Let go of the job of `test`'s run behind its round, which ended,
+    /// unless a run behind a later round waits for it to: the job kept
+    /// on disk is that one's already. The queue is held meanwhile, so
+    /// no such run is handed between the look and the letting go.
+    pub(super) fn trailed(&self, test: &str) -> Result<(), String> {
+        let queue = lock(&self.queue);
+        if queue.after.iter().any(|next| next.test() == test) {
+            return Ok(());
+        }
+        self.state.settled(test)
+    }
+
+    /// Let go of the job of `test`'s run behind its round, which passed
+    /// at `head`. A run behind a later round that waits for it goes
+    /// from `head` and not from the earlier base: the test is judged
+    /// there, so a break after it is searched for no further back.
+    pub(super) fn passed_behind(&self, test: &str, head: &str) -> Result<(), String> {
+        let mut queue = lock(&self.queue);
+        let Some(next) = queue.after.iter_mut().find(|next| next.test() == test) else {
+            return self.state.settled(test);
+        };
+        if let Job::Trail { base, .. } = next {
+            head.clone_into(base);
+        }
+        self.state.keep_settling(test, &next.to_json())
+    }
+
+    /// Hand on `job`, the search or the list `test`'s run behind its
+    /// round came to, in that run's place: it takes its turn as the
+    /// run ends, on the lane for its kind, so a search goes within the
+    /// searches' bound and one list's PR lands at a time, as for a
+    /// round's own. Where a run behind a later round waits for this
+    /// one to end, nothing is handed on: that run goes from this one's
+    /// base, and what the test comes to at the newer head is settled.
+    pub(super) fn hand_on(&self, job: Job) -> Result<(), String> {
+        let mut queue = lock(&self.queue);
+        if queue.after.iter().any(|next| next.test() == job.test()) {
+            return Ok(());
+        }
+        self.state.keep_settling(job.test(), &job.to_json())?;
+        queue.after.push(job);
+        Ok(())
+    }
+
+    /// Whether a run of `test` behind a round waits, goes, or follows
+    /// one that goes.
+    pub fn trails(&self, test: &str) -> bool {
+        let same = |job: &Job| matches!(job, Job::Trail { .. }) && job.test() == test;
+        let queue = lock(&self.queue);
+        queue.waiting.iter().any(same)
+            || queue.trails.iter().any(same)
+            || queue.after.iter().any(same)
+    }
+
+    /// The run of `test` behind a round that is kept on disk, if one is.
+    fn kept_behind(&self, test: &str) -> Option<Job> {
+        let kept = self.state.settling();
+        kept.iter()
+            .filter_map(Job::from_json)
+            .find(|kept| matches!(kept, Job::Trail { .. }) && kept.test() == test)
     }
 
     /// Take up the jobs kept on disk that aren't held: those a restart cut
@@ -781,11 +1115,17 @@ impl<'a> Settler<'a> {
             {
                 continue;
             }
+            // A held net starts no run behind a round (`trailing.rs`),
+            // so its job waits on disk, and isn't said taken up at each
+            // round the hold outlasts.
+            if matches!(job, Job::Trail { .. }) && self.world.held().is_some() {
+                continue;
+            }
             let mut queue = lock(&self.queue);
             if queue.held.iter().any(|held| held == job.test()) {
                 continue;
             }
-            self.state.say(&format!("taking up {} again", job.test()));
+            self.announce(job.test(), &format!("taking up {} again", job.test()));
             queue.held.push(job.test().to_owned());
             queue.waiting.push_back(job);
         }
@@ -817,6 +1157,18 @@ impl<'a> Settler<'a> {
                 }
                 queue.held.retain(|held| held != job.test());
                 queue.asked.retain(|asked| asked != job.test());
+                queue.trails.retain(|run| run.test() != job.test());
+                // A run behind a later round, handed while this one
+                // went, or what this one handed on, takes its turn now.
+                if let Some(at) = queue
+                    .after
+                    .iter()
+                    .position(|next| next.test() == job.test())
+                {
+                    let next = queue.after.remove(at);
+                    queue.held.push(next.test().to_owned());
+                    queue.waiting.push_back(next);
+                }
                 if let Err(why) = done {
                     self.failed(why);
                 }
@@ -850,6 +1202,15 @@ impl<'a> Settler<'a> {
         {
             return self.mac(merge, check, *since);
         }
+        if let Job::Trail {
+            base,
+            head,
+            test,
+            beside,
+        } = job
+        {
+            return super::trailing::run(self, (world, state), (base, head), test, beside);
+        }
         if listed_on_main(world, job.head(), job.test()) || self.held_for(job.test()) {
             return self.let_go(job.test(), || Ok(()));
         }
@@ -864,7 +1225,7 @@ impl<'a> Settler<'a> {
                     None => Ok(()),
                 })
             }
-            Job::Forward { .. } | Job::Mac { .. } => Ok(()),
+            Job::Forward { .. } | Job::Mac { .. } | Job::Trail { .. } => Ok(()),
             Job::Flaky { head, test, owner } => {
                 let listed = if state.found("flaky", test, head)
                     || world.quarantined(head).iter().any(|kept| kept == test)
@@ -897,6 +1258,16 @@ impl<'a> Settler<'a> {
     /// at the round's for a hold that names none. One that fails there
     /// again has that written to its hold, so the next head that builds
     /// it the same isn't run.
+    ///
+    /// Only a pass lets its job go inside the hold's write (`let_go`),
+    /// which clears the hold. A run let go unrun, or one that came to
+    /// neither a pass nor a failure, has nothing to write, and lets its
+    /// job go at once: until 7 December each waited on the write, half
+    /// an hour or more behind a settle, and the run handed at a later
+    /// head meanwhile, a fix forward's among them, was dropped behind
+    /// its job, with nothing to hand it again that round. A net that
+    /// leaves before the job is let go takes it up again, and lets it
+    /// go as it did.
     fn forward(&self, head: &str, newest: &str, test: &str) -> Result<(), String> {
         let (world, state) = (self.world, self.state);
         // What is owed the holds is written before this one's is read,
@@ -905,7 +1276,14 @@ impl<'a> Settler<'a> {
         // writes, this run's own write at its end pays first instead.
         self.write_unless_busy(|| ());
         let Some(hold) = state.hold_of(test) else {
-            return self.let_go(test, || Ok(()));
+            // A round can clear the hold while its run waits, a job a
+            // restart cut short among them, which is said to be taken
+            // up again.
+            state.say(&format!(
+                "{test}'s run at {} is let go unrun, as no hold on it stands now",
+                short(newest)
+            ));
+            return self.state.settled(test);
         };
         // A run handed before a later round wrote where the test failed
         // since is taken up at a head from before that one, where a pass
@@ -915,27 +1293,56 @@ impl<'a> Settler<'a> {
         match breaks_at(world, &hold, newest) {
             Ok(true) => {}
             Ok(false) => {
-                state.say(&format!(
-                    "{test}'s run at {} is let go unrun, as its hold says it failed at {} since",
-                    short(newest),
-                    short(mark_of(&hold).unwrap_or_default())
-                ));
-                return self.let_go(test, || Ok(()));
+                self.say_came_to_nothing(
+                    &hold,
+                    format!(
+                        "{test}'s run at {} is let go unrun, as its hold says it failed at {} \
+                         since",
+                        short(newest),
+                        short(mark_of(&hold).unwrap_or_default())
+                    ),
+                );
+                return self.state.settled(test);
             }
             Err(why) => {
-                unplaced(state, &hold, newest, &why);
-                return self.let_go(test, || Ok(()));
+                self.say_came_to_nothing(&hold, stands_unplaced(&hold, newest, &why));
+                return self.state.settled(test);
             }
         }
         // What is owed the hold and couldn't be paid above, a settle
         // writing, is kept in memory all the same.
         if let Some(past) = self.owed_past(test, newest) {
-            state.say(&format!(
-                "{test}'s run at {} is let go unrun, as {}",
-                short(newest),
-                past.said()
-            ));
-            return self.let_go(test, || Ok(()));
+            self.say_came_to_nothing(
+                &hold,
+                format!(
+                    "{test}'s run at {} is let go unrun, as {}",
+                    short(newest),
+                    past.said()
+                ),
+            );
+            return self.state.settled(test);
+        }
+        // A failure owed to the hold is where its test last failed,
+        // though the hold doesn't say so until a write: a head that
+        // builds the test as that one does would run it, two VM runs a
+        // head for as long as a settle writes, to hear what the run
+        // before said.
+        let owed = self.owed_at(test);
+        if let Some(like) = owed
+            .iter()
+            .find(|owed| *owed == newest || same_drv(world, newest, owed, test))
+        {
+            self.say_came_to_nothing(
+                &hold,
+                format!(
+                    "{test}'s run at {} is let go unrun, as {} builds it as {} does, where \
+                     it failed and its hold is owed that",
+                    short(newest),
+                    short(newest),
+                    short(like)
+                ),
+            );
+            return self.state.settled(test);
         }
         // Each way the run ends without a pass or a failure is said: a
         // hold asked of again (`ask_again`) is said to run, and a run
@@ -947,28 +1354,25 @@ impl<'a> Settler<'a> {
         let at = short(newest);
         if newest == failed_at {
             self.say_came_to_nothing(
-                test,
+                &hold,
                 format!("{test}'s run at {at} is let go unrun, as {at} is where it last failed"),
             );
-            return self.let_go(test, || Ok(()));
+            return self.state.settled(test);
         }
         if same_drv(world, newest, failed_at, test) {
             self.say_came_to_nothing(
-                test,
+                &hold,
                 format!(
                     "{test}'s run at {at} is let go unrun, as {at} builds it as {} does, \
                      where it last failed",
                     short(failed_at)
                 ),
             );
-            return self.let_go(test, || Ok(()));
+            return self.state.settled(test);
         }
         let unsettled = match attempt(world, state, newest, test) {
-            Outcome::Passed => {
-                let passes = format!("passes at main's newest head {}", short(newest));
-                return self.let_go(test, || self.clear(test, newest, &passes));
-            }
-            Outcome::Failed => return self.let_go(test, || self.failed_again(test, newest)),
+            Outcome::Passed => return self.let_go(test, || self.passed(test, newest)),
+            Outcome::Failed => return self.failed_at_newest(test, newest),
             Outcome::Flaky => "it failed there and then passed",
             Outcome::Unsent => "no builder took it",
             Outcome::Stalled => "it was stopped twice before it ended",
@@ -978,24 +1382,102 @@ impl<'a> Settler<'a> {
         // speaks for this run alone: a round may have cleared the hold
         // while it waited.
         self.say_came_to_nothing(
-            test,
+            &hold,
             format!(
                 "{test}'s run at {at} came to neither a pass nor a failure, as {unsettled}, \
                  so it changes nothing of its hold; {ROUND_HANDS} again"
             ),
         );
-        self.let_go(test, || Ok(()))
+        self.state.settled(test)
     }
 
-    /// Say `line` of `test`'s run, unless it is what this build last
-    /// said of a run of that test that came to nothing.
-    fn say_came_to_nothing(&self, test: &str, line: String) {
+    /// Keep that `test`, held, failed at `newest`, and let its job go.
+    /// The failure is written to the hold, or owed where the write is
+    /// taken or the net leaves, as a round's is (`failed_while_held`).
+    /// Until 7 December the run waited for the write, half an hour or
+    /// more behind a settle, with its failure kept nowhere but its job:
+    /// a round's pass at an older head could take the write first and
+    /// clear the hold, and a net that left meanwhile owed nothing. One
+    /// whose write fails keeps its job, to be taken up again.
+    ///
+    /// The job is let go outside the hold's write, as each run that
+    /// ends without a pass is (`forward`): what it settled is written
+    /// by then or owed, which a net that leaves keeps on disk. A head
+    /// that builds the test as the one owed does is let go unrun by
+    /// what is owed.
+    ///
+    /// A round can clear the hold while the run goes: nothing is owed
+    /// then, which is said, since the run was said to begin.
+    fn failed_at_newest(&self, test: &str, newest: &str) -> Result<(), String> {
+        if self.state.hold_of(test).is_none() {
+            self.state.say(&format!(
+                "{test} failed at {}, which is written nowhere, as no hold on it stands now",
+                short(newest)
+            ));
+        }
+        failed_while_held(self.state, self, test, newest)?;
+        self.state.settled(test)
+    }
+
+    /// The heads `test`'s hold is owed a failure at, oldest owed first.
+    fn owed_at(&self, test: &str) -> Vec<String> {
+        lock(&self.unwritten)
+            .iter()
+            .filter(|owed| owed.test == test)
+            .map(|owed| owed.head.clone())
+            .collect()
+    }
+
+    /// Clear the hold on `test`, whose run at `newest` passed, as the
+    /// hold's writer. A pass that clears nothing says so: the hold as it
+    /// stands at the write may be gone, or say the test failed since, a
+    /// round having written it while the run went, and `clear` leaves
+    /// either with no word.
+    fn passed(&self, test: &str, newest: &str) -> Result<(), String> {
+        let at = short(newest);
+        match self.state.hold_of(test) {
+            None => self.state.say(&format!(
+                "{test} passed at {at}, which clears nothing, as no hold on it stands now"
+            )),
+            Some(hold) if matches!(breaks_at(self.world, &hold, newest), Ok(false)) => {
+                self.state.say(&format!(
+                    "{test} passed at {at}, which clears nothing, as its hold says it failed \
+                     at {} since",
+                    short(mark_of(&hold).unwrap_or_default())
+                ));
+            }
+            Some(_) => {}
+        }
+        let passes = format!("passes at main's newest head {at}");
+        self.clear(test, newest, &passes)
+    }
+
+    /// Say `line` of a run of `hold`'s test, unless it is what this
+    /// build last said of a run of that test that came to nothing, and
+    /// said of this same hold: one made after it is another break.
+    fn say_came_to_nothing(&self, hold: &Value, line: String) {
+        let test = hold["test"].as_str().unwrap_or_default();
+        let last = (hold.clone(), line);
         let mut said = lock(&self.came_to_nothing);
-        if said.get(test) == Some(&line) {
+        if said.get(test) == Some(&last) {
             return;
         }
-        self.state.say(&line);
-        said.insert(test.to_owned(), line);
+        self.state.say(&last.1);
+        said.insert(test.to_owned(), last);
+    }
+
+    /// Say `line`, which says a run of `test` begins, and forget what
+    /// was last said of one that came to nothing: said to begin and
+    /// then let go with no word, it sent its reader to look for a run.
+    fn announce(&self, test: &str, line: &str) {
+        self.state.say(line);
+        self.forget(test);
+    }
+
+    /// Forget what was last said of a run of `test` that came to
+    /// nothing, so the next such line is said.
+    fn forget(&self, test: &str) {
+        lock(&self.came_to_nothing).remove(test);
     }
 
     /// Compare a Mac's checks at `merge` as `check`, and tell the merge's
@@ -1129,7 +1611,7 @@ impl<'a> Settler<'a> {
     /// settle. A hold a build from before 7 December left mid-revert
     /// settles again: that build told the break only once its revert
     /// landed, so nothing was said of it yet.
-    fn held_for(&self, test: &str) -> bool {
+    pub(super) fn held_for(&self, test: &str) -> bool {
         self.state
             .hold_of(test)
             .is_some_and(|hold| hold["reverting"] != true)

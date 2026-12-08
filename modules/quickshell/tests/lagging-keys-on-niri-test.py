@@ -274,6 +274,19 @@ def test_a_shell_that_doesnt_report_refuses_to_say_every_arrows_move(shell: Shel
     assert answered == "refused", f"a shell with reports off took the ask: {answered}"
 
 
+def test_a_shell_that_doesnt_report_refuses_to_move_a_places_making(shell: Shell) -> None:
+    """Asked for another bound on a place still being made, a shell with reports off refuses.
+
+    The ask is a case's, so none hangs on how soon a builder heard a change
+    (launcher_on_niri.py's launch, agents-on-niri-test.py). Taken by a shell that doesn't
+    report, as Joel's, it would hold Agents' rows still, or reorder them late, until the shell
+    restarted.
+    """
+    assert shell.making_shipped == "refused", f"the harness was answered {shell.making_shipped}"
+    answered = shell.as_account(shell.ipc("makingWithin", "600000")).strip()
+    assert answered == "refused", f"a shell with reports off took the ask: {answered}"
+
+
 def test_a_shell_that_doesnt_report_refuses_to_hold_agents_wrapping_quiet(shell: Shell) -> None:
     """Asked to hold open the quiet Agents' wrapping gives a key, a shell with reports off refuses.
 

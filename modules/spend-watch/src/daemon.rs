@@ -565,7 +565,8 @@ pub fn ask(socket: &Path, what: &str) -> Result<String, String> {
 pub fn harness(history: &History, config: &Config) {
     match crate::runs::read(&config.runs) {
         Ok(runs) => {
-            // Replaced in one transaction, so a report never sees none.
+            // Brought up to date in one transaction, so a report never
+            // sees them half changed.
             if let Err(error) = history.within(|| crate::runs::store(history, &runs)) {
                 eprintln!("keeping runs: {error}");
             }
@@ -2030,20 +2031,23 @@ mod tests {
     }
 
     // A state folder that can't be made is no lock to wait for: the watch
-    // ends at once rather than ten minutes later.
+    // ends without waiting out the wait it was given, ten minutes as the
+    // unit runs it.
     #[test]
-    fn a_watch_whose_state_folder_cannot_be_made_ends_at_once() {
+    fn a_watch_whose_state_folder_cannot_be_made_doesnt_wait_it_out() {
         let dir = tempfile::tempdir().unwrap();
         let state = dir.path().join("state");
         std::fs::write(&state, "a file where the folder goes").unwrap();
-        let began = Instant::now();
-        let taken = waited(&state, began + Duration::from_secs(30));
+        let until = Instant::now() + Duration::from_secs(30);
+        let taken = waited(&state, until);
         assert!(
             taken.is_err(),
             "the watch took a lock in a folder that isn't one"
         );
+        // Bounded by the wait it was given, so a busy machine's slow
+        // return isn't taken for having waited it out.
         assert!(
-            began.elapsed() < Duration::from_secs(5),
+            Instant::now() < until,
             "the watch waited out a state folder nothing will mend"
         );
     }

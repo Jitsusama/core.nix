@@ -1672,10 +1672,15 @@ def test_an_ask_to_open_with_is_drawn_from_what_was_kept_asking_its_own(shell: S
     the screen, 32 to 37 of it settling (2026-11-17, 08:4x). Kept, the place's step holds the
     last ask's words, so the first frame must say the new file's. The second ask offers its
     apps the other way round, the last picked first, so rows kept from the first can't pass.
+
+    The file is asked as a link with a mark and a line's end past it. The ask names it by one
+    walk kept apart (modules/open-with/Asked.js), which cuts at the mark; the patterns the ask
+    once held itself read a mark only to its line's end, so, put back, they'd name what comes
+    last, and a program's run of slashes would again cost the square of its length.
     """
     with choosers_listening(shell) as listening:
         timed = open_with_kept(shell, listening)
-        asked_to_open_with(shell, listening[1], "/home/whimbrel/godwit.txt", FOOT_CLIENT_LAST)
+        asked_to_open_with(shell, listening[1], GODWIT_MARKED, FOOT_CLIENT_LAST)
         shell.launcher_until(lambda _: latest(openings(shell)) > timed)
         first = openings(shell)[-1]
         assert first.get("kept"), f"the ask opened Open With whole: {first}"
@@ -1729,6 +1734,9 @@ def test_an_ask_withdrawn_before_its_fill_shuts_what_was_drawn_for_it(shell: She
 # picked last time, which Open With lists first.
 FOOT_FIRST = ("foot;footclient", "")
 FOOT_CLIENT_LAST = ("footclient;foot", "footclient")
+
+# A file asked as a link, a mark after its name and a line's end (U+2028) after the mark.
+GODWIT_MARKED = "file:///home/whimbrel/godwit.txt#\u2028/whimbrel"
 
 
 @contextlib.contextmanager

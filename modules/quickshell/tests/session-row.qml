@@ -576,6 +576,16 @@ QtObject {
             if (owns(holder) !== want)
                 failures.push(`${what}: talked to "${owns(holder)}", not "${want}"`);
         }
+        // A cwd is read as its record says it, however many slashes run
+        // inside it: one deep in a tree past two million of them is found
+        // at once, where a pattern for the slashes it ends with, tried
+        // from each of the run, would outlast this check.
+        const deep = [{ address: "DEEP", changed: 1,
+            presence: { cwd: `/home/ada/trees/tidepool${"/".repeat(2000000)}deep` } }];
+        const found = Holders.owners(deep, { path: "/home/ada/trees/tidepool",
+            owner: { kind: "worktree", name: "tidepool" } }).map(one => one.address).join(" ");
+        if (found !== "DEEP")
+            failures.push(`a session past a long run of slashes: talked to "${found}"`);
 
         // Who a talk goes to outlasts how it stands, so a narrow row keeps
         // "Listening Quest" whole rather than cutting it to "Quest".
@@ -762,6 +772,16 @@ QtObject {
         if (JSON.stringify(toldBack) !== JSON.stringify(toldFoot.slice(0, 2))
             || toldBack === null || toldBack[1] === "")
             failures.push(`unsteered gives what it told: ${JSON.stringify([toldBack, toldFoot])}`);
+        // One asked from the void's line's thread is said on that thread's
+        // foot, so its words are given and the launcher is told nothing: told
+        // too, they'd wait for its next opening and be said a second time.
+        toldLauncher.length = 0;
+        const toldQuietly = SessionRow.unsteered(launcherStandIn, machineSaid, { act: "wake",
+            actName: "Wake", why: "", address: "PARKED", name: "Parked Quest",
+            called: "Parked Quest", held: false, quiet: true }, "alert");
+        if (JSON.stringify(toldQuietly) !== JSON.stringify(toldBack) || toldLauncher.length !== 0)
+            failures.push("unsteered from a thread gives its words and tells the launcher "
+                + `nothing: ${JSON.stringify([toldQuietly, toldLauncher])}`);
         const takenBack = SessionRow.unsteered(launcherStandIn, machineSaid, { act: "wake",
             actName: "Wake", why: "", address: "PARKED", name: "Parked Quest",
             called: "Parked Quest", held: true }, "alert");

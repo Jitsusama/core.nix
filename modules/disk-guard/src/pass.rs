@@ -108,6 +108,16 @@ pub enum Goal {
 /// a user daemon reads back from the system daemon it asked.
 pub const WAITING: &str = "waiting";
 
+/// How a collect that ran out short of room is answered while Nix's
+/// garbage is listed again or is to be: what it couldn't take may be
+/// garbage only that listing names, so the asker's disk isn't emptied.
+/// Every user daemon reads it as any end but waiting, as one from
+/// before read the running out, and one that knows it notes it too.
+/// A reach that ran out uncounted for it is journalled under it as
+/// well, and so told in the status, where the notices and the bar's
+/// disk piece each have words for it.
+pub const RELISTING: &str = "relisting";
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum End {
     Reached,

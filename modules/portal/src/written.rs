@@ -10,7 +10,12 @@ use alacritty_terminal::vte::ansi::{Processor, StdSyncHandler};
 /// `said`.
 pub fn screen(said: &str) -> Term<VoidListener> {
     let mut screen = Term::new(Config::default(), &TermSize::new(20, 6), VoidListener);
-    let mut reads: Processor<StdSyncHandler> = Processor::new();
-    reads.advance(&mut screen, said.as_bytes());
+    goes_on(&mut screen, said);
     screen
+}
+
+/// Writes `said` on a screen as its cell's program goes on writing.
+pub fn goes_on(screen: &mut Term<VoidListener>, said: &str) {
+    let mut reads: Processor<StdSyncHandler> = Processor::new();
+    reads.advance(screen, said.as_bytes());
 }

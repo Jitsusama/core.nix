@@ -385,7 +385,7 @@
         "answer": "needs your answer \u00b7 {count} choices",
         "answerOne": "needs your answer \u00b7 1 choice",
         "anHour": "for an hour",
-        "untilAnew": "until it asks again",
+        "untilAnew": "until it asks something new",
         "recommended": "recommended",
         "answered": "answered {label}",
         "nobody": "nobody's watching this",
@@ -807,7 +807,8 @@
       "verb": "clear",
       "glyph": "dismiss",
       "act": "ending",
-      "ends": "clear"
+      "ends": "clear",
+      "lasts": true
     },
     {
       "id": "on:waiting:later",
@@ -890,7 +891,8 @@
       "verb": "later",
       "glyph": "queued",
       "act": "ending",
-      "ends": "put off"
+      "ends": "put off",
+      "lasts": true
     },
     {
       "id": "verb:on:layer:release",

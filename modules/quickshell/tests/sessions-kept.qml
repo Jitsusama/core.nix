@@ -67,7 +67,8 @@ ShellRoot {
 
     function read() {
         expect("a shell starts with the asks the last one put off",
-            [Sessions.wantsLeft.KEPT01, Sessions.wantsLeft.KEPT02], [both.KEPT01, both.KEPT02]);
+            [Sessions.wantsLeft.KEPT01?.known, Sessions.wantsLeft.KEPT02?.known],
+            [both.KEPT01, both.KEPT02]);
         // Once the shell runs: asked before, a shell being made doesn't stop.
         Qt.callLater(() => Qt.exit(0));
     }

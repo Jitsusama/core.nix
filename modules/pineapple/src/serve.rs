@@ -233,17 +233,12 @@ pub fn serve(serving: Serving) -> std::io::Result<()> {
 /// While a stop on everything stands, freezes agents' work started since
 /// and refuses agents' starts found open; once it's resumed, undoes what
 /// it paused. Each is journalled, a failure that lasts as `tending`
-/// rations it.
+/// rations it, a tend that fails whole among them.
 fn hold_paused(plan: &pause::Plan, state: &Path, host: &str, tending: &mut pause::Tending) {
     let mut runs = pause::System { limit: STEP };
     let at = now_ms();
-    match pause::tend(plan, state, host, at, &mut runs) {
-        Ok(tended) => {
-            for line in tending.lines(&tended, at) {
-                eprintln!("{line}");
-            }
-        }
-        Err(error) => eprintln!("<4>couldn't tend what a stop paused: {error}"),
+    for line in tending.tend(plan, state, host, at, &mut runs) {
+        eprintln!("{line}");
     }
 }
 

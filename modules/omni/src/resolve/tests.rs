@@ -2,7 +2,7 @@ use std::ffi::OsString;
 
 use terminal_kit::{Environment, Exit, Failure, run};
 
-use super::{Plan, plan, plan_typed};
+use super::{Plan, plan, plan_typed, tab_handed_on};
 use crate::commands::help_for;
 use crate::testing::{core, words};
 
@@ -351,6 +351,23 @@ fn holding_a_machines_link_off_runs_myceliums_hold_off() {
 }
 
 #[test]
+fn going_to_a_session_runs_the_portal_with_no_word_of_omnis_own() {
+    // The portal is the one window into a session, and nothing omni
+    // routed reached it. The help test reads the table back, so only
+    // this pins the command itself, and that the route adds no word to
+    // it: no session named leaves the choice to the portal, which goes
+    // to the first that needs Joel or opens its finder. What the portal
+    // makes of the words after it is the portal's to say.
+    for (line, command) in [
+        ("session go", "portal"),
+        ("mycelium sessions go ABC", "portal ABC"),
+        ("cell go gate room", "portal gate room"),
+    ] {
+        assert_eq!(planned(line), runs(command, "go"), "{line}");
+    }
+}
+
+#[test]
 fn the_shared_flags_before_the_action_are_passed_on() {
     assert_eq!(
         planned("--json cell --color never list ABC"),
@@ -452,5 +469,72 @@ fn a_refusal_says_where_the_flag_goes() {
     assert_eq!(
         refused.then.as_deref(),
         Some("put -n after the action, where it's the command's")
+    );
+}
+
+/// What omni becomes on Tab after `typed`, the line's words with the
+/// one being typed last, which a space at the end leaves empty.
+fn handed(typed: &str) -> Option<String> {
+    let table = core();
+    let mut line = words(&format!("__complete -- {typed}"));
+    if typed.is_empty() || typed.ends_with(' ') {
+        line.push(String::new());
+    }
+    let asked: Vec<OsString> = line.iter().map(OsString::from).collect();
+    tab_handed_on(&table, &help_for(&table, &asked), &line).map(|words| words.join(" "))
+}
+
+#[test]
+fn tab_past_going_to_a_session_is_asked_of_the_portal() {
+    // The portal knows the sessions, so it is asked about the words a
+    // run would give it, the one being typed last: none of omni's own.
+    for (typed, asked) in [
+        ("mycelium session go ", "portal __complete -- "),
+        ("sessions go MIR", "portal __complete -- MIR"),
+        (
+            "cell go --socket /run/node.sock ",
+            "portal __complete -- --socket /run/node.sock ",
+        ),
+        // A word cut short goes where it would once the line is entered.
+        ("session g ", "portal __complete -- "),
+        // A shared flag before the action reaches the portal as a run
+        // hands it on.
+        (
+            "--color never session go ",
+            "portal __complete -- --color never ",
+        ),
+    ] {
+        assert_eq!(handed(typed).as_deref(), Some(asked), "{typed}");
+    }
+}
+
+#[test]
+fn tab_anywhere_but_past_a_command_that_completes_is_omni_s_to_answer() {
+    for typed in [
+        "",
+        "mycelium session ",
+        // The action is still being typed, and its words are omni's.
+        "session g",
+        // mycelium's cells answers no asking of the kit's script.
+        "session list ",
+        // Help after an action alone is omni's.
+        "session go --help ",
+        // A flag omni won't pass on is refused once the line is entered.
+        "-n session go ",
+        // Past the dashes the portal offers nothing, and the help a
+        // line ended there asks for is no word of a line going on.
+        "session go -- ",
+        "session go -- --help ",
+    ] {
+        assert_eq!(handed(typed), None, "{typed}");
+    }
+    // A line entered is no asking, though the words after its first
+    // route to the portal as an asking's do.
+    let table = core();
+    let line = words("mycelium session go MIRROR");
+    let asked: Vec<OsString> = line.iter().map(OsString::from).collect();
+    assert_eq!(
+        tab_handed_on(&table, &help_for(&table, &asked), &line),
+        None
     );
 }

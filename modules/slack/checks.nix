@@ -392,6 +392,7 @@ onLinux {
     pkgs.runCommandLocal "slack-says-only-whats-current" { } ''
       cp ${./tests/slack-unreads.qml} slack-unreads.qml
       cp ${./SlackUnreads.js} SlackUnreads.js
+      cp ${./SlackReadThere.js} SlackReadThere.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${pkgs.makeFontsConf { fontDirectories = [ ]; }}
       ${shellFolderLint}
@@ -411,6 +412,8 @@ onLinux {
         cd shell
         cp ${./SlackUnreads.qml} SlackUnreads.qml
         cp ${./SlackUnreads.js} SlackUnreads.js
+        cp ${./SlackReadThere.js} SlackReadThere.js
+        cp ${../quickshell/Hearing.js} Hearing.js
         cp ${./tests/stand-ins/Daemon.qml} Daemon.qml
         cp ${./tests/stand-ins/Notices.qml} Notices.qml
         cp ${./tests/stand-ins/SlackSays.qml} SlackSays.qml

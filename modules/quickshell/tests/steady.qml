@@ -269,6 +269,89 @@ QtObject {
         }
         if (Steady.selection([], { row: "a", at: 0, lowest: 0 }, id) !== 0)
             failures.push("an empty list leaves the selection at the top");
+        // Said in their own order, a place still being made: [what, the row
+        // it was on, where it was, the lowest it goes, where it goes]
+        const afresh = [
+            ["a place made afresh keeps the selection on its row", "c", 1, 0, 2],
+            ["its row gone, it goes to the first", "z", 2, 0, 0],
+            ["or to the headline above the rows, where one stands", "z", 2, -1, 0],
+            ["with none selected, it stays where it was", "", 1, 0, 1]
+        ];
+        for (const [what, was, at, lowest, want] of afresh) {
+            const got = Steady.selection(after,
+                { row: was, at: at, lowest: lowest, first: true }, id);
+            if (got !== want)
+                failures.push(`${what}: ${got}, not ${want}`);
+        }
+
+        // A source catching up with an opening makes its place, said in
+        // its own order, only as Steady.making has it. The launcher's
+        // opening, three keys taken before it, asked for at 980 and its
+        // frame at 1,000; and one nobody asked for, opened at 8,800.
+        const awaited = Steady.opened(3, Steady.unawaited(980, 990));
+        const whole = Steady.drawnAt(awaited, 1000);
+        const undrawn = Steady.opened(3, Steady.unawaited(-1, 8800));
+        const soon = { catches: true, now: 1200, keys: 3 };
+        const stepped = Steady.opened(4, 2000, "agents", 2000);
+        // [what, the opening, the source, what was heard, whether it makes]
+        const makings = [
+            ["a change soon after the frame makes the place", whole, "agents", soon, true],
+            ["a source that holds nothing back holds still", whole, "agents",
+                { catches: false, now: 1200, keys: 3 }, false],
+            ["a key taken since holds still", whole, "agents",
+                { catches: true, now: 1200, keys: 4 }, false],
+            ["a change late holds still", whole, "agents",
+                { catches: true, now: 1501, keys: 3 }, false],
+            ["one at the bound makes", whole, "agents",
+                { catches: true, now: 1500, keys: 3 }, true],
+            ["a check's own bound is the one read", whole, "agents",
+                { catches: true, now: 9000, keys: 3, within: 60000 }, true],
+            ["and none switches it off", whole, "agents",
+                { catches: true, now: 1000, keys: 3, within: 0 }, false],
+            ["soon after an opening nobody asked for, a change makes", undrawn, "agents",
+                { catches: true, now: 9000, keys: 3 }, true],
+            ["a frame that never comes holds it still from when it opened", undrawn, "agents",
+                { catches: true, now: 9301, keys: 3 }, false],
+            ["and the frame's time is the one gone by once it's drawn",
+                Steady.drawnAt(undrawn, 9200), "agents",
+                { catches: true, now: 9301, keys: 3 }, true],
+            ["one whose frame is awaited makes however long it's in coming", awaited, "agents",
+                { catches: true, now: 60000, keys: 3 }, true],
+            ["and holds still on a key all the same", awaited, "agents",
+                { catches: true, now: 60000, keys: 4 }, false],
+            ["and where it's switched off, though it has no time to go by", awaited, "agents",
+                { catches: true, now: 60000, keys: 3, within: 0 }, false],
+            ["with nothing opened, none makes", null, "agents", soon, false],
+            ["a step into a place makes that place", stepped, "agents",
+                { catches: true, now: 2100, keys: 4 }, true],
+            ["and no other", stepped, "people", { catches: true, now: 2100, keys: 4 }, false]
+        ];
+        for (const [what, opening, source, heard, want] of makings) {
+            const got = Steady.making(opening, source, heard);
+            if (got !== want)
+                failures.push(`${what}: ${got}, not ${want}`);
+        }
+        if (Steady.makingBound(undefined) !== 500 || Steady.makingBound(0) !== 0)
+            failures.push("the bound isn't half a second where none is set, or isn't the one set");
+        if (Steady.drawnAt(whole, 5000).drawn !== 1000 || Steady.drawnAt(null, 5000) !== null)
+            failures.push("a frame drawn already, or no opening, takes no later frame");
+        if (awaited.at !== null || undrawn.at !== 8800)
+            failures.push("an opening asked for has a time before its frame, or one unasked none");
+        // The place shown is a source's where the last step alone is its
+        // own: [what, whose each step is, whether]
+        const places = [
+            ["with nothing held, as at home, no source's place is shown", "", false],
+            ["in its own place", "agents", true],
+            ["a step below its own place", "agents agents", false],
+            ["another's place", "people", false],
+            ["its own under another's", "people agents", true]
+        ];
+        for (const [what, whose, want] of places) {
+            const steps = whose === "" ? [] : whose.split(" ").map(from => ({ row: { from } }));
+            const got = Steady.shownPlace(steps, "agents");
+            if (got !== want)
+                failures.push(`${what}: ${got}, not ${want}`);
+        }
         // Two rows alike in their id, as two windows titled alike or a key
         // listed twice: [what, the rows, how many alike stood above, where it goes]
         const alike = [

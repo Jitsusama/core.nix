@@ -4,8 +4,10 @@
 //! `needs` was asked of the change (`gated.rs`). A head behind main may
 //! merge as it stands, as a merge commit, when main moved none of its
 //! files since its base, as a rebased head's earlier run is judged
-//! ([`speakers`]). Before any of it, the merge-net asked is the one
-//! main builds (`built.rs`), and after it, each VM test `needs` named
+//! ([`speakers`]). Before any of it, a head main already holds is told
+//! so, and then the merge-net asked is the one
+//! main builds (`built.rs`), or builds that one and hands it the ask
+//! (`handed.rs`), and after it, each VM test `needs` named
 //! passed at the head (`passes.rs`) and the checks that judge the whole
 //! tree pass at what the head lands as (`merged.rs`).
 //!
@@ -17,11 +19,17 @@
 //! else `~/.local/state/nix-offload/passed/COMMIT`), which keeps a line
 //! for each changed-checks run sent that passed, with its arguments.
 
+pub mod added;
 pub mod built;
+pub mod carried;
+pub mod handed;
 pub mod merged;
+pub mod overlap;
 pub mod own;
 pub mod passes;
 pub mod stale;
+pub mod stands;
+pub mod unchanged;
 
 use std::env;
 use std::fs;
@@ -30,6 +38,30 @@ use std::path::{Path, PathBuf};
 use crate::apart::{
     LISTS, apart, cases_apart, checks_apart, is_cases, is_prose, lines_apart, prose_apart,
 };
+
+/// `text` as `ready` says it where the tree, nix or another program
+/// wrote it: each letter the terminal kit keeps from a terminal said as
+/// a space. Which those are is the kit's to say
+/// (`modules/terminal-kit/src/layout/words.rs`): what a terminal obeys
+/// and what a reader can't see, and not the joiners that shape a
+/// script or the tags that spell a flag. The kit drops most of them; a
+/// space here keeps the words either side apart, as these lines did
+/// before. A path is the tree's own text and a check's log is its own,
+/// and whoever asked `ready` keeps its last line: a newline in one
+/// would forge a line of what `ready` says, and a mark that turns text
+/// round would show a path as another.
+pub fn plainly(text: &str) -> String {
+    let plain = |letter: char| {
+        let mut bytes = [0; 4];
+        let alone: &str = letter.encode_utf8(&mut bytes);
+        if terminal_kit::layout::one_line(alone) == alone {
+            letter
+        } else {
+            ' '
+        }
+    };
+    text.chars().map(plain).collect()
+}
 
 /// Whether nix-offload's record for a commit holds a changed-checks run that
 /// passed there and built what it named, against a base `on_main` says
@@ -46,18 +78,31 @@ pub fn built_there(record: &str, on_main: &dyn Fn(&str) -> bool) -> bool {
         .filter_map(|line| line["run"].as_array().cloned())
         .any(|run| {
             let words: Vec<&str> = run.iter().filter_map(serde_json::Value::as_str).collect();
-            let built = !words
-                .iter()
-                .any(|word| matches!(*word, "--name-only" | "--keep-base"));
-            let given = |flag: &str| {
-                words
-                    .iter()
-                    .position(|word| *word == flag)
-                    .and_then(|at| words.get(at + 1))
-            };
-            let ours = given("--system").is_none_or(|system| *system == crate::SYSTEM);
-            built && ours && given("--base").is_none_or(|base| on_main(base))
+            counts(&words, on_main)
         })
+}
+
+/// Whether a run asked with `words` is one a pass stands on: it built
+/// what it named, for this system, against main or a base on it. What
+/// reads a pass's names (`overlap.rs`) asks it too, so a run that
+/// isn't the pass never names what the pass built.
+fn counts(words: &[&str], on_main: &dyn Fn(&str) -> bool) -> bool {
+    built_ours(words) && given(words, "--base").is_none_or(on_main)
+}
+
+/// The word after `flag` among a run's `words`.
+fn given<'a>(words: &[&'a str], flag: &str) -> Option<&'a str> {
+    let at = words.iter().position(|word| *word == flag)?;
+    words.get(at + 1).copied()
+}
+
+/// Whether a run asked with `words` built what it named, for this
+/// system.
+fn built_ours(words: &[&str]) -> bool {
+    let built = !words
+        .iter()
+        .any(|word| matches!(*word, "--name-only" | "--keep-base"));
+    built && given(words, "--system").is_none_or(|system| system == crate::SYSTEM)
 }
 
 /// What an earlier commit of the same change says of a head with no run of

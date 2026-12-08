@@ -1,6 +1,6 @@
 //! The window's side of a search of the cell's screen: what the line
 //! says of one that found nothing or went round an end, and the
-//! colours what it found is lit in.
+//! colours what it found, and what's selected, are lit in.
 
 use std::io::Write;
 
@@ -40,6 +40,7 @@ impl<Out: Write> Window<Out> {
         Lit {
             found: over("strong", "raised"),
             current: over("on_accent", "accent"),
+            selected: self.theme.ink("selection"),
         }
     }
 }

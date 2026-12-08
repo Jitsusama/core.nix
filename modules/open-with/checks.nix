@@ -87,25 +87,35 @@ onLinux {
   # save, and never GTK's dialog (src/files.rs), open-with's description
   # says it answers that, and GTK
   # 3's native chooser is told to ask the portal, its own dialogs asking
-  # through the native one (dialogs-ask-the-portal.c).
+  # through the native one (dialogs-ask-the-portal.c). The description is
+  # read as the check builds and never as it's evaluated: a built package
+  # read at evaluation is built there, and open-with with Quickshell under
+  # it, inside every evaluation of the tree's checks after either moved.
   the-launcher-chooses-files =
     let
       niri = graphical.config.xdg.portal.config.niri;
       portal = lib.findFirst (
         portal: portal.pname or "" == "open-with"
       ) null graphical.config.xdg.portal.extraPortals;
-      described = builtins.readFile "${portal}/share/xdg-desktop-portal/portals/launcher.portal";
-    in
-    holds "the-launcher-chooses-files"
-      "A graphical machine's file chooser isn't the launcher's, or open-with doesn't say it answers it."
-      (
+      message = "A graphical machine's file chooser isn't the launcher's, or open-with doesn't say it answers it.";
+      asked =
         niri."org.freedesktop.impl.portal.FileChooser" or null == "launcher"
         && graphical.config.environment.sessionVariables.GTK_USE_PORTAL or null == "1"
         && lib.hasInfix "/lib/libdialogs-ask-the-portal.so" (
           graphical.config.environment.sessionVariables.GTK3_MODULES or ""
-        )
-        && lib.hasInfix "org.freedesktop.impl.portal.FileChooser;" described
-      );
+        );
+    in
+    if asked && portal != null then
+      pkgs.runCommandLocal "the-launcher-chooses-files" { } ''
+        grep -qF 'org.freedesktop.impl.portal.FileChooser;' \
+          ${portal}/share/xdg-desktop-portal/portals/launcher.portal || {
+          echo ${lib.escapeShellArg message}
+          exit 1
+        }
+        touch $out
+      ''
+    else
+      holds "the-launcher-chooses-files" message false;
 
   # A graphical machine's document portal starts again a second after it
   # fails, as when another portal took its mount (nixos.nix), and its unit

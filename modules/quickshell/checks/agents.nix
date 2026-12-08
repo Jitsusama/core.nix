@@ -681,7 +681,8 @@
       sessions = singleton "Sessions.qml" ''
         readonly property string home: Quickshell.env("HOME")
         property var running: []
-        function tell(words, folder, program) {}
+        property var told: []
+        function tell(words, folder, program) { told = told.concat([[words, folder, program]]); }
         function talk(address, words) { return true; }
       '';
     in

@@ -1,0 +1,392 @@
+//! Whether a VM test's pass at a head behind main carries to the merge.
+//!
+//! A VM test passes only at the head merged, so a head behind main whose
+//! `needs` named one took main in and ran it again, and main had moved
+//! once more by the time the runs ended: on 7 December a change to the
+//! terminal kit spent 16 minutes on `needs` and 17 on its two VM tests
+//! at a head that held main, and was refused for being behind it again.
+//!
+//! Nix says exactly what a VM test is built from. Where a test's
+//! derivation at what the head lands as is the very one at the head,
+//! it is the same build: nothing main moved reaches it, and its pass at
+//! the head stands, which `ready` asks for as of any head (`own.rs`).
+//! Where they differ the test is named, and passes only at a head that
+//! holds main, as before, but for the desktop's pace test, the one
+//! `tools/merge-net/must-run.txt` says a revert mends: its pass at the
+//! head stands while the head is no more than ninety minutes behind
+//! main (`STANDS_FOR`). It takes 26 minutes, so it can't pass at the
+//! main of the minute while main moves every seven, and on 7 December
+//! a change nearly every crate reads was refused for it through two
+//! hours of runs. The net runs it after the merge and holds a merge it
+//! fails at. Every other test `needs` names is there because a revert
+//! comes too late for a machine that switched, so none stands this
+//! way.
+//!
+//! The derivations are asked of nix in one evaluation a commit, each
+//! stopped at five minutes as the builds at the merge are at theirs
+//! (`merged.rs`). Whatever nix doesn't say plainly carries nothing, and
+//! a nix that was stopped, killed or never ran says to ask again, since
+//! it says nothing of the tests.
+//!
+//! Only the tests `needs` named are asked of: those the change moved
+//! from its own base. One that main has since made read the change is
+//! not among them, and the net is the first to run it, after the merge,
+//! as it is for a head whose `needs` named none.
+
+use std::path::Path;
+use std::process::Output;
+
+use super::merged::{Nix, STOPPED, UNRUN, lands_as, stopped_within};
+use crate::SYSTEM;
+use crate::gated::{Heard, Named};
+use crate::state::short;
+
+/// Why a VM test's pass doesn't carry, or a head isn't weighed at the
+/// merge at all.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Uncarried {
+    /// What whoever asked is told.
+    pub why: String,
+    /// Whether nothing is known of the tests, as nix was stopped,
+    /// killed or never ran: the ask is made again, where otherwise the
+    /// head takes main in.
+    pub again: bool,
+}
+
+impl Uncarried {
+    /// A head that takes main in, for `why`.
+    pub fn owed(why: String) -> Self {
+        Self { why, again: false }
+    }
+
+    /// Say it to whoever asked, and whether that ends the ask: it does
+    /// where asking again is the cure, so that is the last thing said.
+    pub fn ends_the_ask(&self) -> bool {
+        if self.again {
+            eprintln!("merge-net: {}", self.why);
+        } else {
+            eprintln!(
+                "merge-net: what main moved isn't weighed at the merge, as {}",
+                self.why
+            );
+        }
+        self.again
+    }
+}
+
+/// Whether a VM test stands before the merge that no pass `ready`
+/// asks for speaks for, of a change whose `needs` was `heard` so: any
+/// at all where it wasn't heard or its line keeps no names this
+/// program can hold, and one it named where the head is `behind` main,
+/// whose pass there saw none of main's moves, unless each is `carried`:
+/// built at the merge as the head builds it (`carries`), which is
+/// asked only then. A head that holds main is what lands, and `ready`
+/// asks for each one's pass at the head either way (`own.rs`). Where
+/// `carried` couldn't say, nothing is known, and that is given on.
+pub fn owes_vm(
+    heard: Option<&Heard>,
+    behind: bool,
+    carried: &dyn Fn(&Named) -> Result<bool, Uncarried>,
+) -> Result<bool, Uncarried> {
+    let Some(named) = heard.and_then(|heard| heard.named.as_ref()) else {
+        return Ok(true);
+    };
+    let any = !named.whole.is_empty() || !named.subtests.is_empty();
+    if behind && any {
+        carried(named).map(|carried| !carried)
+    } else {
+        Ok(false)
+    }
+}
+
+/// Whether the pass at `commit` of each VM test `named` carries to what
+/// it lands on `main` as, saying which way it went, or why nothing is
+/// known of it.
+pub fn carries(commit: &str, main: &str, named: &Named) -> Result<bool, Uncarried> {
+    eprintln!(
+        "merge-net: asking nix whether each VM test merge-net needs named is built at the \
+         merge as it is at {}, here",
+        short(commit)
+    );
+    carried(commit, at_the_merge(commit, main, named))
+}
+
+/// What `carries` makes of what nix `said` of the tests at `commit`,
+/// saying which way it went: nothing where each is built the same, or
+/// the line for a pass that stands though one isn't. Only a nix that
+/// said nothing is given on as that: a test built otherwise at a head
+/// long behind main is owed, as it was.
+fn carried(commit: &str, said: Result<Option<String>, Uncarried>) -> Result<bool, Uncarried> {
+    match said {
+        Ok(None) => {
+            eprintln!(
+                "merge-net: each VM test merge-net needs named is built at the merge as it \
+                 is at {}, so its pass there stands",
+                short(commit)
+            );
+            Ok(true)
+        }
+        Ok(Some(stands)) => {
+            eprintln!("merge-net: {stands}");
+            Ok(true)
+        }
+        Err(unsaid) if unsaid.again => Err(unsaid),
+        Err(Uncarried { why, .. }) => {
+            eprintln!("merge-net: {why}");
+            Ok(false)
+        }
+    }
+}
+
+/// Whether each VM test `named` builds, at what `commit` lands on `main`
+/// as, as the derivation it is at `commit`, or its pass stands though
+/// one doesn't, with the line that says so: why not, where neither
+/// holds or nix didn't say.
+fn at_the_merge(commit: &str, main: &str, named: &Named) -> Result<Option<String>, Uncarried> {
+    let top = crate::git(&["rev-parse", "--show-toplevel"]).map_err(Uncarried::owed)?;
+    let nix = || stopped_within(WITHIN);
+    let now = crate::state::now();
+    at_the_merge_by(&nix, (Path::new("."), &top), (commit, main), named, now)
+}
+
+/// How long a VM test's pass at a head stands for though main has
+/// since moved what the test is built from, in seconds, from the first
+/// merge main made that the head lacks. On 7 December the desktop's
+/// pace test took 26 minutes and a merge's build is allowed an hour.
+const STANDS_FOR: u64 = 90 * 60;
+
+/// The VM tests whose pass at a head stands so: those
+/// `tools/merge-net/must-run.txt` runs before a merge though a revert
+/// mends what they find. Every other is there because a revert comes
+/// too late for a machine that switched to a main it fails at.
+const A_REVERT_MENDS: [&str; 1] = ["vm-desktop-keeps-pace"];
+
+/// How far ahead of this machine's clock main's merge may be dated and
+/// still be read as made now, in seconds: two clocks drift by seconds,
+/// and a date further ahead says nothing of when the merge was made.
+const AHEAD: u64 = 5 * 60;
+
+/// How long before `now` the time `at` was, in seconds: none where it
+/// is more than `AHEAD` after it.
+fn since(at: u64, now: u64) -> Option<u64> {
+    (at <= now.saturating_add(AHEAD)).then(|| now.saturating_sub(at))
+}
+
+/// When main made the first merge `commit` lacks, in seconds since the
+/// epoch, in the repository at `repo`: none where git didn't say.
+fn parted_at(repo: &Path, commit: &str, main: &str) -> Option<u64> {
+    let since = format!("{commit}..{main}");
+    let asked = ["log", "--first-parent", "--reverse", "--format=%ct", &since];
+    let said = crate::git_at(repo, &asked).ok()?;
+    said.lines().next()?.trim().parse().ok()
+}
+
+/// What comes of a head `commit` whose VM tests main's moves reach, as
+/// `moved` says, `behind` main by so many seconds: each pass stands,
+/// with the line that says so, while that is within `STANDS_FOR` by
+/// the minute, and is owed past it, or where the time isn't known.
+fn stands(commit: &str, moved: &str, behind: Option<u64>) -> Result<Option<String>, Uncarried> {
+    let (head, within) = (short(commit), STANDS_FOR / 60);
+    let by = |seconds: u64| {
+        format!(
+            "{moved}; {head} is {} minutes behind origin's main, counted from the first \
+             merge it lacks",
+            seconds / 60
+        )
+    };
+    match behind {
+        Some(seconds) if seconds / 60 <= within => Ok(Some(format!(
+            "{}, within the {within} a VM test's pass at the head stands for, so each one's \
+             pass there stands, and the net runs them after the merge",
+            by(seconds)
+        ))),
+        Some(seconds) => Err(Uncarried::owed(format!(
+            "{}, past the {within} a VM test's pass at the head stands for, so each passes \
+             only at a head that holds main",
+            by(seconds)
+        ))),
+        None => Err(Uncarried::owed(format!(
+            "{moved}, and how long {head} has been behind origin's main isn't known, as git \
+             didn't say when main made the first merge it lacks, or dated it ahead of this \
+             machine's clock, so each passes only at a head that holds main"
+        ))),
+    }
+}
+
+/// How long nix may take to say a commit's derivations, in seconds. On
+/// 7 December it took 8 for two VM tests, and the net's own evaluations
+/// take about 16, so one past five minutes waits on something that
+/// isn't coming.
+const WITHIN: &str = "300";
+
+/// As [`at_the_merge`], of the repository `at.0`, whose checkout `nix`
+/// reads at `at.1`, for the commit `of.0` and the main `of.1`, asked
+/// at `now`, in seconds since the epoch.
+fn at_the_merge_by(
+    nix: Nix,
+    at: (&Path, &str),
+    of: (&str, &str),
+    named: &Named,
+    now: u64,
+) -> Result<Option<String>, Uncarried> {
+    let ((repo, top), (commit, main)) = (at, of);
+    let lands = lands_as(repo, main, commit).map_err(Uncarried::owed)?;
+    let tests = tests(named);
+    let drvs_at = |rev: &str| drvs(nix, top, rev, &tests);
+    let moved = moved(&tests, &drvs_at(commit)?, &drvs_at(&lands)?);
+    if moved.is_empty() {
+        return Ok(None);
+    }
+    let said = format!(
+        "what main moved reaches what these VM tests are built from: {}",
+        moved.join(", ")
+    );
+    if let Some(early) = moved.iter().find(|test| !A_REVERT_MENDS.contains(*test)) {
+        return Err(Uncarried::owed(format!(
+            "{said}; a revert comes too late for {early}, so each passes only at a head \
+             that holds main"
+        )));
+    }
+    let behind = parted_at(repo, commit, main).and_then(|at| since(at, now));
+    stands(commit, &said, behind)
+}
+
+/// The VM tests `named` holds, whole or by subtests, each once.
+fn tests(named: &Named) -> Vec<&str> {
+    let mut tests: Vec<&str> = named
+        .whole
+        .iter()
+        .chain(&named.subtests)
+        .map(String::as_str)
+        .collect();
+    tests.sort_unstable();
+    tests.dedup();
+    tests
+}
+
+/// What nix is given to say the derivation of each of `tests`, in their
+/// order, at `rev`, a commit of the checkout at `top`.
+fn drv_args(top: &str, rev: &str, tests: &[&str]) -> Vec<String> {
+    let names: Vec<String> = tests.iter().map(|test| format!("\"{test}\"")).collect();
+    vec![
+        "eval".to_owned(),
+        "--json".to_owned(),
+        format!("git+file://{top}?rev={rev}#checks.{SYSTEM}"),
+        "--apply".to_owned(),
+        format!(
+            "checks: map (name: checks.${{name}}.drvPath) [ {} ]",
+            names.join(" ")
+        ),
+    ]
+}
+
+/// The derivation of each of `tests` at `rev`, in their order, as `nix`
+/// says them. A name nix wouldn't read as one is refused unasked, since
+/// each is written into what nix evaluates.
+fn drvs(nix: Nix, top: &str, rev: &str, tests: &[&str]) -> Result<Vec<String>, Uncarried> {
+    let plain = |name: &str| {
+        let letters = |letter: char| letter.is_ascii_alphanumeric() || "-_".contains(letter);
+        !name.is_empty() && name.chars().all(letters)
+    };
+    if let Some(odd) = tests.iter().find(|test| !plain(test)) {
+        return Err(Uncarried::owed(format!(
+            "merge-net needs named the VM test {odd:?}, which nix can't be handed as a name"
+        )));
+    }
+    let unsaid = |why: &str| {
+        format!(
+            "nix didn't say how {} builds the VM tests merge-net needs named: {why}",
+            short(rev)
+        )
+    };
+    let said = listed(nix, &drv_args(top, rev, tests), (WITHIN, OR), &unsaid)?;
+    let stored = |drv: &String| {
+        let path = Path::new(drv);
+        path.starts_with("/nix/store") && path.extension().is_some_and(|kind| kind == "drv")
+    };
+    if said.len() != tests.len() || !said.iter().all(stored) {
+        return Err(Uncarried::owed(unsaid(
+            "its answer isn't a derivation for each",
+        )));
+    }
+    Ok(said)
+}
+
+/// The list of words `nix` says, `given` what to evaluate under a
+/// limit of `bound.0` seconds, or why it said none, worded by
+/// `unsaid`. A nix that was stopped, killed or never ran says nothing,
+/// so the ask is made again, and `bound.1` names the other way out.
+pub(super) fn listed(
+    nix: Nix,
+    given: &[String],
+    bound: (&str, &str),
+    unsaid: &dyn Fn(&str) -> String,
+) -> Result<Vec<String>, Uncarried> {
+    let (within, or) = bound;
+    let ran = nix().args(given).output().map_err(|error| Uncarried {
+        why: unsaid(&format!(
+            "it didn't run here ({error}), {AGAIN} once nix runs{or}"
+        )),
+        again: true,
+    })?;
+    if !ran.status.success() {
+        let (why, again) = ended(&ran, within, or);
+        return Err(Uncarried {
+            why: unsaid(&why),
+            again,
+        });
+    }
+    serde_json::from_slice(&ran.stdout)
+        .map_err(|error| Uncarried::owed(unsaid(&format!("its answer doesn't read: {error}"))))
+}
+
+/// What a nix that said nothing of the tests leaves its writer to do.
+const AGAIN: &str = "which says nothing of them: ask merge-net ready again";
+
+/// The way out where asking again ends the same each time: a head
+/// that holds main is asked for its tests' passes there, and nix for
+/// nothing.
+const OR: &str = ", or take origin's main in and pass each VM test at that head, which asks \
+                  nix nothing";
+
+/// How a nix that `ran` under a limit of `within` seconds and failed
+/// ended, for whoever asked, and whether the ask is made again. One
+/// stopped at its limit, ended by a signal or never run says nothing
+/// of what it was asked, so each says to ask again rather than take
+/// main in, and names `or`, the other way out. One that ended by
+/// itself gives its last line, each mark a terminal obeys a space,
+/// since the tree's own text can write what nix says.
+fn ended(ran: &Output, within: &str, or: &str) -> (String, bool) {
+    match ran.status.code() {
+        Some(code) if STOPPED.contains(&code) => (
+            format!("it was stopped, not done within {within} seconds, {AGAIN}{or}"),
+            true,
+        ),
+        Some(code) if UNRUN.contains(&code) => (
+            format!("it didn't run here, {AGAIN} once nix runs{or}"),
+            true,
+        ),
+        None => (format!("it was ended by a signal, {AGAIN}{or}"), true),
+        Some(_) => {
+            let words = String::from_utf8_lossy(&ran.stderr);
+            // Said plainly before the last is chosen, so a line of marks
+            // no reader sees isn't taken as nix's word.
+            let plain = |line: &str| super::plainly(line).trim().to_owned();
+            let last = words.lines().rev().map(plain).find(|line| !line.is_empty());
+            let said = last.unwrap_or_else(|| "it failed with no word".to_owned());
+            (said, false)
+        }
+    }
+}
+
+/// Each of `tests` that is another derivation at the merge than at the
+/// head.
+fn moved<'a>(tests: &[&'a str], at_head: &[String], at_merge: &[String]) -> Vec<&'a str> {
+    let both = at_head.iter().zip(at_merge);
+    let moved = tests.iter().zip(both);
+    let moved = moved.filter(|(_, (head, merge))| head != merge);
+    moved.map(|(test, _)| *test).collect()
+}
+
+#[cfg(test)]
+mod tests;

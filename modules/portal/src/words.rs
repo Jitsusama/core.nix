@@ -46,7 +46,7 @@ impl Word {
 }
 
 /// Whether the screen wrapped a row's line onto the row below.
-fn wraps<T>(screen: &Term<T>, line: Line) -> bool {
+pub(crate) fn wraps<T>(screen: &Term<T>, line: Line) -> bool {
     screen.grid()[line][screen.last_column()]
         .flags
         .contains(Flags::WRAPLINE)
@@ -54,7 +54,7 @@ fn wraps<T>(screen: &Term<T>, line: Line) -> bool {
 
 /// Whether a square is one a wide letter only spills onto, which no
 /// cursor rests on.
-fn spilt<T>(screen: &Term<T>, point: Point) -> bool {
+pub(crate) fn spilt<T>(screen: &Term<T>, point: Point) -> bool {
     let spills = Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER;
     screen.grid()[point].flags.intersects(spills)
 }

@@ -67,13 +67,7 @@ Scope {
     readonly property var talks: Said.gathered(
         saidHere.filter(one => Thread.threadKeyOf(one.sent) === ""),
         servedLines.filter(one => Thread.threadKeyOf(one.sent) === ""), listed,
-        { seen: seen, keep: [root.heldAs(openedSince, openedSent),
-            root.heldAs(pickedSince, pickedSent)] })
-    // A line held by when he said it and its words, which is all the list needs to keep it,
-    // or the one the void keeps in its place; null for none.
-    function heldAs(since, sent) {
-        return since === 0 ? null : { since, sent };
-    }
+        { seen: seen, keep: [Thread.heldOf(openedHeld), Thread.heldOf(pickedHeld)] })
     readonly property var servedLines: heard.filter(one => !Said.unanswered(one))
         .map(one => Said.fromServed(hears.to, one))
     // The replies said here and those the void keeps, which their threads show.
@@ -182,8 +176,7 @@ Scope {
         window = null;
         commanding = false;
         picked = -1;
-        openedSince = 0;
-        openedSent = "";
+        openedHeld = "";
         nerdy = false;
         const kept = launcher.drafts.kept(key);
         prompt.text = kept.text;
@@ -306,6 +299,7 @@ Scope {
     }
 
     function putAway() {
+        refused = "";
         if (up)
             sawShown();
         launcher.drafts.flush();
@@ -392,11 +386,12 @@ Scope {
     // by value and read only while the line's up, so a session starting or parking remakes
     // the lines only when a cell begun goes (TalkThread.js's goneSaid and listedOf). A cell
     // is here by any address its session goes by, as the thread's key reaches one and never
-    // the void (reachedBy), and none reads as gone until the sessions have been heard once,
-    // since "ended" is then said on no evidence (council 000005 over #8517).
-    readonly property string goneSaid: root.up && Sessions.relived ? Thread.goneSaid(root.events,
-        address => Thread.reachedBy(root.agents() ?? null, address) === null ? null : address)
-        : ""
+    // the void (reachedBy), and none reads as gone until the node's sessions have been heard
+    // once (Sessions' heard), since "ended" is then said on no evidence (council 000005 over
+    // #8517).
+    readonly property string goneSaid: root.up ? Thread.goneSaid(root.events,
+        address => Thread.reachedBy(root.agents() ?? null, address) === null ? null : address,
+        Sessions.heard) : ""
     readonly property var listed: Thread.listedOf(root.events, root.goneSaid)
     // Each line as it shows.
     readonly property var exchanges: talks.map(one => Said.exchange(one, listed, said,
@@ -412,28 +407,31 @@ Scope {
     // #8517), and to a line just said as the void's kept one takes its place (council
     // 000004). The list keeps a picked line while it's picked, as it keeps an open thread's
     // (gathered's keep), so it never leaves under a Return on its way, which would then
-    // send what's typed (council 000005). Held by value, so holding it remakes no list.
-    property real pickedSince: 0
-    property string pickedSent: ""
-    function holdPicked() {
-        pickedSince = talks[picked]?.since ?? 0;
-        pickedSent = String(talks[picked]?.sent ?? "");
-    }
-    onPickedChanged: holdPicked()
-    onTalksChanged: {
+    // send what's typed (council 000005). Held as one text (TalkThread.js's heldSaid), so
+    // holding the same line again remakes no list. The list is made from what's held, so
+    // what's held is written only once the list has been made (rehold), never while it's
+    // being told of: written there it told the list again while it was still being made,
+    // which Qt says as a binding loop and answers by leaving the list as it was (council
+    // 000006).
+    property string pickedHeld: ""
+    // The line whose thread is open, held as the picked one is; "" for none.
+    property string openedHeld: ""
+    function rehold() {
+        pickedHeld = Thread.heldSaid(picked < 0 ? null : talks[picked]);
         // An open thread goes with its line to the one the void keeps in its place.
-        const still = Thread.openedOf(talks, heldAs(openedSince, openedSent));
-        if (still !== null && still.since !== openedSince)
-            openedSince = still.since;
-        if (picked < 0)
-            return;
-        picked = Thread.comingBack(picked, talks, pickedSince, heldAs(pickedSince, pickedSent));
-        holdPicked();
+        const still = Thread.openedOf(talks, Thread.heldOf(openedHeld));
+        if (still !== null)
+            openedHeld = Thread.heldSaid(still);
     }
-    property real openedSince: 0
-    property string openedSent: ""
+    onPickedChanged: Qt.callLater(root.rehold)
+    onTalksChanged: {
+        const held = Thread.heldOf(pickedHeld);
+        if (picked >= 0 && held !== null)
+            picked = Thread.comingBack(picked, talks, held.since, held);
+        Qt.callLater(root.rehold);
+    }
     property bool nerdy: false
-    readonly property var opened: Thread.openedOf(talks, heldAs(openedSince, openedSent))
+    readonly property var opened: Thread.openedOf(talks, Thread.heldOf(openedHeld))
     readonly property var thread: opened === null ? null
         : Thread.threadOf(opened, events, said, { dayOf: since => root.dayOf(since), replies })
 
@@ -443,10 +441,10 @@ Scope {
     // first (Joel, 2026-11-14 22:2x, on #4344: "i is not super intuitive"); Escape gives j, k,
     // za and - back.
     function returned() {
+        refused = "";
         const since = Thread.opening(picked, talks, opened);
         if (since !== 0) {
-            openedSent = String(talks.find(one => one.since === since)?.sent ?? "");
-            openedSince = since;
+            openedHeld = Thread.heldSaid(talks.find(one => one.since === since));
             nerdy = false;
             prompt.typing();
         } else {
@@ -458,6 +456,7 @@ Scope {
     // and folds the thread's nerdy bits.
     function stepped(act, count) {
         const by = (act === "next" ? 1 : -1) * Math.max(1, count);
+        refused = "";
         if (act === "follow" && follows !== null)
             goFollowed();
         else if (act === "fold" && opened !== null)
@@ -486,8 +485,10 @@ Scope {
             ? Thread.followed(root.thread.key, root.events,
                 address => Thread.reachedBy(root.agents() ?? null, address))
             : null;
-        return Thread.goingSaid(going,
-            going !== null && Sessions.parkedAs(going.address) !== null,
+        // Parked as the session Go To would go to is, the one whose own address it is
+        // before one that only goes by it (Agents' heldAt).
+        const session = going === null ? null : root.agents()?.heldAt(going.address) ?? null;
+        return Thread.goingSaid(going, session !== null && Sessions.parked.includes(session),
             going !== null && Thread.finished(root.thread.key, root.listed));
     }
     readonly property var follows: Thread.goingOf(root.followsSaid)
@@ -500,20 +501,32 @@ Scope {
     property int drawnMade: 0
     onDrawnChanged: drawnMade += 1
 
-    // Ctrl+] in the thread: the line is put away, its words kept, and Agents goes to the cell
-    // as its Go To does (goToFor), raising its window or opening one on it, woken first where
-    // it's parked; one gone since would be said as a Go To's is (Launcher.qml's toldGone),
-    // a guard, since the key is offered over the sessions Go To asks (wentFor). Asked
-    // of Agents rather than goToCell, whose journal line counts asks from outside. The line
-    // goes first, since every Go To's telling waits while it's up (Launcher.qml's inUse).
+    // Why the last Ctrl+] from this thread went nowhere, said on the thread's foot in the
+    // alert colour where who hears it stands, until the next key that does anything; ""
+    // while there's none. The why alone: the pinned step above already names the session.
+    property string refused: ""
+    onOpenedHeldChanged: refused = ""
+
+    // Ctrl+] in the thread: Agents goes to the cell as its Go To does (goToFor), raising its
+    // window or opening one on it, woken first where it's parked, and only then is the line
+    // put away, its words kept. A press Go To refuses stays in the thread and says why on
+    // its foot (`refused`): the line used to go first and the launcher open on Agents to say
+    // it, which took Joel out of the thread he pressed in to be told it went nowhere. One
+    // gone since is said the same way, in a notice's Go To's words; a guard, since the key
+    // is offered over the sessions Go To asks (wentFor). Asked of Agents rather than
+    // goToCell, whose journal line counts asks from outside. A refusal that comes later, as
+    // a join's that failed on the other machine, finds the line down and is told as any
+    // Go To's is.
     function goFollowed() {
         const address = follows.address;
-        putAway();
+        const going = root.agents()?.goToFor(address, true) ?? null;
         // Said once Go To answers, as TalkThread.js's wentFor words it.
-        const went = Thread.wentFor(root.agents()?.goToFor(address) ?? null, address);
+        const went = Thread.wentFor(going, address, Words.of("verb:notice:goTo").said);
         console.info(went.said);
-        if (went.gone)
-            root.launcher.toldGone();
+        if (went.went)
+            putAway();
+        else
+            refused = went.refused;
     }
 
     // :take, while the void can undo what it did with the line.
@@ -715,12 +728,14 @@ Scope {
                         onAccepted: root.returned()
                         // - back to the list from a thread, its line still picked.
                         onBackward: {
-                            const left = root.openedSince;
-                            root.openedSince = 0;
-                            root.picked = Thread.comingBack(root.picked, root.talks, left);
+                            const left = Thread.heldOf(root.openedHeld);
+                            root.openedHeld = "";
+                            root.picked = Thread.comingBack(root.picked, root.talks,
+                                left?.since ?? 0, left);
                         }
                         // Typing lets a picked line go but in its thread (afterTyping).
                         onTextChanged: {
+                            root.refused = "";
                             root.picked = Thread.afterTyping(root.picked, root.opened !== null);
                             root.typed();
                         }
@@ -828,6 +843,9 @@ Scope {
                 // did, :take at its right. Who hears it shows whole or not at all, giving way
                 // to the keys where they leave it too little, as in a thread with Ctrl+] and
                 // :take offered (docs/design.md: a run gives way whole, never to an ellipsis).
+                // A Ctrl+] refused says why here instead, in the alert colour, and then it's
+                // the keys that give way to it (`offer`); wider than the card's own room it
+                // ends in an ellipsis, never over the keys or past the card.
                 Text {
                     id: foot
                     x: body.textAt
@@ -836,11 +854,13 @@ Scope {
                     y: Math.max((body.talking ? body.talksEnd : body.talksFrom) + body.pitch
                         + body.beat, body.framed) - baselineOffset
                     width: (offer.visible ? offer.x - Theme.space.rung.groups : parent.width) - x
-                    visible: implicitWidth <= width
+                    visible: root.refused !== "" || implicitWidth <= width
                     // Who hears it alone: what goes with it is its own rows above.
-                    text: root.hears === null ? "" : root.said.hearer ?? ""
+                    text: root.refused !== "" ? root.refused
+                        : root.hears === null ? "" : root.said.hearer ?? ""
                     textFormat: Text.PlainText
-                    color: Theme.muted
+                    elide: Text.ElideRight
+                    color: root.refused !== "" ? Theme.alert : Theme.muted
                     font.family: Theme.level.note.family
                     font.pointSize: Theme.level.note.pointSize
                 }
@@ -858,7 +878,9 @@ Scope {
                         threadOpen: root.thread !== null, typing: prompt.mode === "insert",
                         follows: root.follows !== null,
                         takes: (root.talk?.undo ?? "") !== "" ? root.takes : "" }, root.said),
-                        parent.width, (key, word) => offer.advance(key, word), offer.spacing)
+                        root.refused === "" ? parent.width : Math.max(0, parent.width - foot.x
+                            - foot.implicitWidth - Theme.space.rung.groups),
+                        (key, word) => offer.advance(key, word), offer.spacing)
                 }
             }
         }
@@ -886,8 +908,13 @@ Scope {
         return { up, keys: up && prompt.Window.active, typed: prompt.text, mode: prompt.mode,
             caret: prompt.caret, quietDropped: prompt.quietDropped,
             hears: root.hears === null ? "" : root.said.hearer ?? "",
-            about: foot.text, attached: root.shownRows.map(row => ({ kind: row.kind,
-                text: row.text, note: row.note })), lines: prompt.typedLines, talk: root.talk?.said ?? "",
+            about: foot.text, refused: root.refused,
+            // Where the foot's words end as they're painted, and whether they were cut
+            // to fit, so a case sees a why said whole rather than one that only fits.
+            footEnds: foot.visible ? foot.x + foot.contentWidth : 0, footCut: foot.truncated,
+            footKeysAt: offer.visible ? offer.x : foot.parent.width,
+            attached: root.shownRows.map(row => ({ kind: row.kind, text: row.text,
+                note: row.note })), lines: prompt.typedLines, talk: root.talk?.said ?? "",
             standing: root.standingOf(root.exchanges[0] ?? null), talks: root.exchanges,
             takes: (root.talk?.undo ?? "") !== "", footKeys: offer.keys, commanding,
             command: commandLine.text,

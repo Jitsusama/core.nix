@@ -31,7 +31,8 @@
 //!
 //! `merge-net ready COMMIT`, asked before a branch's head merges, exits 0
 //! only when the head sits on origin's main as it is now and changed-checks
-//! built what it named there (`ready/`), and otherwise says what to run.
+//! built what it named there (`ready/`), and otherwise says what to run,
+//! or that main already holds the head.
 //! It is a command its writer runs alone: nothing queues a head, nothing
 //! holds it for another's gate, and nothing merges it but its writer.
 //! Until 7 December it held a head while a gate that started before its
@@ -125,7 +126,7 @@ fn main() -> ExitCode {
             follow,
         } => watching(from, branch, once, follow),
         Asked::Needs { base } => needs::needs(&base),
-        Asked::Ready { commit } => ready(&commit),
+        Asked::Ready { commit } => ready::stands::asked(&commit, &ready),
         Asked::Status => Ok(status()),
         Asked::RunAgain { commit } => rerun::again(&commit),
     };
@@ -180,7 +181,7 @@ fn watching(
     // What a round found settles beside the rounds after it, so a merge
     // waits behind the round's tests alone. The net ends only once the
     // settler has finished what it was handed.
-    let settler = watch::Settler::new(&world, &state);
+    let settler = watch::Settler::new(&world, &state).trailing(!once);
     let done = AtomicBool::new(false);
     let ended = std::thread::scope(|scope| {
         settler.start(scope);
@@ -211,6 +212,7 @@ fn rounds(
     once: bool,
 ) -> Result<ExitCode, String> {
     loop {
+        let began = state::now();
         let round = watch::round_beside(world, state, start, settler);
         // A round another build replaced runs to its end, and what it
         // settles is the new build's, taken up from what was recorded.
@@ -224,21 +226,9 @@ fn rounds(
             // kit's, so the code is the table's 0 as any other end is.
             return Ok(settler.leave(|| terminal_kit::Exit::Done.end_now()));
         }
-        let rest = match &round {
-            Ok(Round::Passed(_) | Round::Failed(_)) => 0,
-            Ok(Round::Idle) => 60,
-            Ok(Round::Unfinished(head)) => {
-                state.say(&format!(
-                    "{} isn't done: a test wasn't sent, so it runs again",
-                    short(head)
-                ));
-                60
-            }
-            Err(why) => {
-                state.say(why);
-                120
-            }
-        };
+        // A round that didn't end is said, and rounds that go on not
+        // ending are told as main unwatched (`watch/unwatched.rs`).
+        let rest = watch::unended(state, &round, (began, state::now()));
         if once {
             return Ok(if matches!(round, Ok(Round::Passed(_) | Round::Idle)) {
                 ExitCode::SUCCESS
@@ -284,24 +274,33 @@ fn candidates_at(
     ))
 }
 
-/// Say whether `commit` may merge: on origin's main as it is now, with what
-/// changed-checks named there built.
-fn ready(commit: &str) -> Result<ExitCode, String> {
-    let commit = git(&["rev-parse", "--verify", &format!("{commit}^{{commit}}")])?;
-    git(&["fetch", "--quiet", "origin", "main"])?;
-    let main = git(&["rev-parse", "refs/remotes/origin/main"])?;
-    if let Some(said) = ready::built::older_than(&main) {
-        eprintln!("merge-net: {said}");
-        return Ok(ExitCode::FAILURE);
-    }
+/// Say whether `commit`, by its whole name, may merge: on origin's main as
+/// `main` has it, with what changed-checks named there built
+/// (`ready/stands.rs` names the commit and reads main).
+fn ready(commit: &str, main: &str) -> Result<ExitCode, String> {
     let holds = |older: &str, newer: &str| {
         Command::new("git")
             .args(["merge-base", "--is-ancestor", older, newer])
             .status()
             .is_ok_and(|status| status.success())
     };
-    let on_main = |base: &str| holds(base, &main);
-    if !holds(&main, &commit) {
+    if holds(commit, main) {
+        // Asked of a head main already held, `ready` said no run had
+        // passed there, and how to bring one from another machine. Git
+        // says this and no rule of main's, so an older merge-net says
+        // it too, with nothing built.
+        let (main, commit) = (short(main), short(commit));
+        eprintln!(
+            "merge-net: origin's main ({main}) already holds {commit}, so nothing of it is \
+             left to merge"
+        );
+        return Ok(ExitCode::FAILURE);
+    }
+    if let Some(said) = ready::built::older_than(main) {
+        return Ok(ready::handed::on(commit, main, &said));
+    }
+    let on_main = |base: &str| holds(base, main);
+    if !holds(main, commit) {
         // On 15 November #4791 rebased four times in 20 minutes as main
         // moved eight times, none of them in its files, and no rebase ran
         // anything again. A head behind main is judged as a rebased one
@@ -313,20 +312,20 @@ fn ready(commit: &str) -> Result<ExitCode, String> {
         // rules was refused here outright, and five open changes whose
         // files the new area didn't name each took main in and ran their
         // gate again.
-        return by_change(&commit, &main, &on_main);
+        return by_change(commit, main, &on_main);
     }
-    if !ready::built_there(&ready::record(&commit), &on_main) {
-        return by_change(&commit, &main, &on_main);
+    if !ready::built_there(&ready::record(commit), &on_main) {
+        return by_change(commit, main, &on_main);
     }
-    let files = touched_in(Path::new("."), &main, &commit)?;
+    let files = touched_in(Path::new("."), main, commit)?;
     Ok(may_merge(
-        &commit,
-        &main,
-        &[&commit],
+        commit,
+        main,
+        &[commit],
         &files,
         &format!(
             "ready: {} sits on origin's main and changed-checks built what it named there",
-            short(&commit)
+            short(commit)
         ),
     ))
 }
@@ -355,6 +354,20 @@ fn round_beside(commit: &str, main: &str, files: &[String]) -> Result<(), String
 /// checks that judge the whole tree pass at what it lands as
 /// (`ready/merged.rs`).
 fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: &str) -> ExitCode {
+    may_merge_with(commit, main, passes, files, &[], said)
+}
+
+/// [`may_merge`], with the checks of `also` built at what `commit`
+/// lands as too: those an earlier pass named, where main has since
+/// moved what it read (`ready/overlap.rs`).
+fn may_merge_with(
+    commit: &str,
+    main: &str,
+    passes: &[&str],
+    files: &[String],
+    also: &[String],
+    said: &str,
+) -> ExitCode {
     let own = ready::own::At {
         commit,
         main,
@@ -367,12 +380,12 @@ fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: 
     if let Err(said) = round_beside(commit, main, files).and_then(|()| {
         // Last, as the one step that builds: a head refused above is
         // refused without it.
-        ready::merged::weighed(commit, main)
+        ready::merged::weighed(commit, main, also)
     }) {
         eprintln!("merge-net: {said}");
         return ExitCode::FAILURE;
     }
-    ready::passes::merges(commit, files, said)
+    ready::stands::yes(&|| ready::passes::merges(commit, files, said))
 }
 
 /// Whether `needs` was asked of `commit`'s change, at it, at one of
@@ -456,7 +469,7 @@ impl ready::stale::Asks for Stale<'_> {
         let said = format!(
             "the same change passed at {}, but main has since moved {}; {said}",
             short(self.checked),
-            self.shared.join(", ")
+            ready::plainly(&self.shared.join(", "))
         );
         (sent, said)
     }
@@ -512,6 +525,30 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
             if let Some(said) = lists::say(commit, &shared, &quarantine, &passes) {
                 return Ok(said);
             }
+            // What main moved is weighed here, at the merge, where that
+            // weighs what a run at a head that took main in would
+            // (`ready/overlap.rs`); else the head takes main in, as it
+            // did, and is told why.
+            let passes = [commit, checked.as_str()];
+            let heard = needs_heard(commit, main, &passes, &files);
+            let here = ready::overlap::Here {
+                commit,
+                checked: &checked,
+                main,
+                shared: &shared,
+                heard: heard.as_ref(),
+                behind,
+                on_main,
+            };
+            match ready::overlap::weighs_here(&here) {
+                Ok((named, added)) => {
+                    let built = (named.len(), added);
+                    let said = ready::overlap::said(&stands, &checked, &shared, built);
+                    return Ok(may_merge_with(commit, main, &passes, &files, &named, &said));
+                }
+                Err(why) if why.ends_the_ask() => return Ok(ExitCode::FAILURE),
+                Err(_) => {}
+            }
             ready::stale::settle(
                 behind,
                 &Stale {
@@ -523,10 +560,12 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
                 },
             );
         }
-        ready::Before::Unchecked => eprintln!(
-            "merge-net: {}",
-            ready::passes::ungated(&State::from_env().root, commit)
-        ),
+        ready::Before::Unchecked => {
+            let passes = |said: &str| may_merge(commit, main, &[commit], &files, said);
+            return Ok(ready::unchanged::or_ungated(
+                commit, main, &stands, &files, on_main, &passes,
+            ));
+        }
     }
     Ok(ExitCode::FAILURE)
 }

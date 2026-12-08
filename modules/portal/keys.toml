@@ -61,21 +61,21 @@ group = "cells"
 [[key]]
 chord = "Space b"
 does = "Open the cell shown before"
-group = "cells"
+group = "cells/going"
 verb = "back"
 says = "the cell shown before"
 
 [[key]]
 chord = "Space f"
 does = "Find any cell by name"
-group = "cells"
+group = "cells/going"
 verb = "find"
 says = "any cell, by name"
 
 [[key]]
 chord = "Space n"
 does = "Open the next cell that needs you"
-group = "cells"
+group = "cells/going"
 verb = "next"
 says = "the next cell that needs you"
 
@@ -83,8 +83,21 @@ says = "the next cell that needs you"
 [[key]]
 chord = "Alt+n"
 does = "Open the next cell that needs you"
-group = "cells"
+group = "cells/going"
 goes = "next"
+
+# His own keys for `:bn` and `:bp`, the cells being the portal's buffers.
+[[key]]
+chord = "] b"
+does = "Open the next cell by name, as :bn does"
+act = "next-file"
+group = "cells/going"
+
+[[key]]
+chord = "[ b"
+does = "Open the cell before by name, as :bp does"
+act = "previous-file"
+group = "cells/going"
 
 [[key]]
 chord = "Space w"
@@ -281,6 +294,48 @@ does = "To the next match, the other way"
 act = "previous"
 group = "searching"
 
+# Selecting on the cell's screen, as Vim's visual mode selects in a
+# buffer: every key that moves Normal's cursor, a search among them, then
+# moves the selection's end. The key that began it ends it, and the other
+# makes it the other kind. What's copied stays lit a moment, as his
+# editor lights what it yanked, and goes to his clipboard through the
+# window's terminal. The keys that give the cell the keys, i, a and
+# Return, are refused while one stands: `viw` is in his hand, and its i
+# must not hand the w to the cell.
+
+[[key]]
+chord = "v"
+does = "Select from the cursor, by letters"
+act = "select"
+group = "selecting"
+
+[[key]]
+chord = "V"
+does = "Select whole lines, from the cursor's"
+act = "select-lines"
+group = "selecting"
+
+[[key]]
+chord = "y"
+does = "Copy what's selected"
+when = "while selecting"
+act = "copy-selection"
+group = "selecting"
+
+[[key]]
+chord = "Ctrl+C"
+does = "Copy what's selected"
+when = "while selecting"
+act = "copy-selection"
+group = "selecting"
+
+[[key]]
+chord = "Escape"
+does = "End the selection"
+when = "while selecting"
+act = "back"
+group = "selecting"
+
 # The finder's keys are the ones his own finder takes: Ctrl+J and Ctrl+K
 # move the choice there too, which the key language has no act for.
 # Escape stops the typing as it does in his editor, and the list is then
@@ -466,7 +521,7 @@ group = "finder/leaving"
 
 [[key]]
 chord = ":"
-does = "Name a command over the list: q closes the finder"
+does = "Name a command over the list: q closes the finder, b, bn and bp leave it for a cell"
 when = "in the finder's list"
 act = "command-line"
 group = "finder/leaving"
@@ -487,7 +542,7 @@ group = "finder/list"
 
 [[key]]
 chord = ":"
-does = "Name a command: q closes the window, noh puts out what a search lit"
+does = "Name a command: q closes, ls lists the cells, b, bn and bp open one, noh unlights"
 act = "command-line"
 group = "commands"
 
@@ -532,3 +587,51 @@ does = "Leave the line, as Escape does"
 when = "typing in the finder, or on the command or search line"
 act = "leave"
 group = "commands"
+
+# The menu his editor's command line has: what could finish the line,
+# a command's name or after `:b` a cell, each written on the line in
+# its turn. Where nothing could finish the line the keys do nothing,
+# and on an empty line all but Tab and Shift+Tab do nothing: there his
+# editor's Ctrl+N and Ctrl+P recall what he typed before, which this
+# line doesn't keep. Up and Down recall there too, and aren't listed.
+[[key]]
+chord = "Tab"
+does = "Write the next thing that could finish the line"
+when = "in the command line's menu"
+act = "next-row"
+group = "commands/menu"
+
+[[key]]
+chord = "Ctrl+N"
+does = "Write the next thing that could finish the line"
+when = "in the command line's menu"
+act = "next-row"
+group = "commands/menu"
+
+[[key]]
+chord = "Shift+Tab"
+does = "Write the thing before that could finish the line"
+when = "in the command line's menu"
+act = "previous-row"
+group = "commands/menu"
+
+[[key]]
+chord = "Ctrl+P"
+does = "Write the thing before that could finish the line"
+when = "in the command line's menu"
+act = "previous-row"
+group = "commands/menu"
+
+[[key]]
+chord = "Ctrl+Y"
+does = "Keep what the menu wrote, or its first where it wrote nothing yet"
+when = "in the command line's menu"
+act = "take-name"
+group = "commands/menu"
+
+[[key]]
+chord = "Ctrl+E"
+does = "Put the line back as typed before the menu wrote on it"
+when = "in the command line's menu"
+act = "menu-away"
+group = "commands/menu"

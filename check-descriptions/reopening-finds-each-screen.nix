@@ -21,5 +21,11 @@
   session line from outside words held whole and every address left off said, twenty to a
   line; and a record's fence comes back as the harness ran it, trimmed of each white space it
   trims and no other, in one walk, off only as it is, never looser, an env that's no object or
-  a fence that's no text strict and named; and a viewer's name is taken from outside only whole
+  a fence that's no text strict and named; and a viewer's name is taken from outside only whole;
+  and only the slashes a folder's path ends in are taken off, walked from its end, a run of
+  two million inside it or ending it read at once; and the word a login shell starts a
+  session's pi by is its name where none is named, else the path named as one word, a start
+  kept by its realm's holder or run as it is where there's none, a pi named tried as a file
+  the account may run and never a folder, and the journal's line says which pi the sessions
+  start, and that one named can't be run
 ''

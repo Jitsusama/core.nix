@@ -122,11 +122,13 @@ in
       tests = ../tests/opening-on-niri-test.py;
       inherit given;
       # The portal's ask what to open a file with, as the account's shell
-      # holds it (../../open-with/home.nix), asked by a case.
+      # holds it (../../open-with/home.nix), asked by a case, with what it
+      # imports beside it.
       shell.launcher.providers.openWith = {
         order = 5;
         source = ../../open-with/OpenWith.qml;
       };
+      beside."quickshell/launcher/Asked.js" = ../../open-with/Asked.js;
       parts = [
         "test_a_first_letter_after_a_restart_is_drawn_on_the_rows_it_lets_go"
         "test_home_kept_with_a_word_typed_fills_in_where_it_stood"
@@ -260,8 +262,9 @@ in
   # modules/quickshell/tests/fuzzy.qml the right thing comes first, few rows are
   # left, or nothing answers, and a query keeps within its budget in at least
   # one of five processes, all in Qt's own JavaScript engine, the one the shell
-  # runs the matcher in; and every case of fuzzy.json, which the daemons'
-  # matcher is held to too, scores and marks as it says.
+  # runs the matcher in; every case of fuzzy.json, which the daemons'
+  # matcher is held to too, scores and marks as it says; and a row shows after
+  # its name the word that found it only when its name doesn't say it.
   the-launcher-finds-what-is-meant = pkgs.runCommandLocal "the-launcher-finds-what-is-meant" { } ''
     cp ${../tests/fuzzy.qml} fuzzy.qml
     ${copied [ "Fuzzy.js" ]}

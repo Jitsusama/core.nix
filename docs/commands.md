@@ -442,9 +442,10 @@ $ omni so ma li
 "tab completion is vital." Every command with words under it has a
 `completion` leaf that takes the shell's name, as kubectl's does:
 `omni completion zsh` prints its zsh completion, which its module installs.
-A command that is its own leaf gains no word: its completion is written as
-it's built, and installed the same way. Either is written from the
-declaration its help is, so the two can't differ.
+A command that is its own leaf gains no word
+(`Help::completes_itself_with`): its completion is written as it's built,
+as the portal's is, and installed the same way. Either is written from
+the declaration its help is, so the two can't differ.
 
 - **Words and options come from the declaration**, each with its meaning.
   They read no state, so they're offered within 100 ms. An option's value
@@ -473,6 +474,14 @@ declaration its help is, so the two can't differ.
 - **A word cut short before the cursor is read** as it will be when the
   line is entered, since a person typed it, wherever the script runs:
   `omni so <Tab>` offers what `omni solum <Tab>` does.
+- **A line that is another command's is that command's to answer.**
+  Past an action omni's words are the command's it runs, so Tab there
+  is asked of that command where omni's table says it completes
+  (`completes`), by the same asking, about the words a run would give
+  it: `omni mycelium session go <Tab>` offers what `portal <Tab>` does.
+  Where the table doesn't say so, or the command isn't on the machine,
+  Tab offers no word of the command's there: only omni's shared
+  options, once a dash is typed.
 - **The leaf prints a script and no record.** Asked for a machine's form,
   as `omni completion zsh --json`, it's refused with 64, as a group typed
   bare is, so a program that reads a record never takes a script for one.
@@ -571,13 +580,13 @@ each put right in the change that makes its rule true:
   [the waiting list][waiting] names under `wrong` do, where the kit reads
   a cut only at a level whose subcommands are declared to it;
 - [Tab][tab]: the kit completes a command whose help asks it to, in zsh
-  alone, and only passwords, omni and eero do yet: every other command's
-  completion is still written by hand, or it has none. A value is asked
-  only where a line takes a name, of a command that says it knows its
-  names, which only eero does; an option's value is never asked for, so
-  Tab offers there only the words the declaration spells out. A command
-  that is its own leaf gets none from the kit, and each module still
-  installs its command's script itself;
+  alone, and only passwords, omni, eero and the portal do yet: every
+  other command's completion is still written by hand, or it has none. A
+  value is asked only where a line takes a name, of a command that says
+  it knows its names, which only eero and the portal do; an option's
+  value is never asked for, so Tab offers there only the words the
+  declaration spells out. Each module still installs its command's
+  script itself;
 - [Subcommands](#subcommands): a thing spelt as a plural that lists when
   typed bare, by [Groups][groups] and [Only a Leaf Acts][leaf];
 - [One Command](#one-command): a noun that is a tool's whole command
@@ -1102,7 +1111,7 @@ only an action, `status`, or a noun that is a tool's whole command acts.
   few things a command acts on, not every word a part's contexts hold,
   and two parts never hold one noun: the table is refused when it's
   built, as it is for a part or noun taking `status`, `help` or
-  `completion`.
+  `completion`, and for a program it says completes that no route runs.
 - **A renamed noun or action answers by its old word**, unlisted, which
   the table keeps as `was`: `omni cell list` is `omni mycelium session
   list`, and `omni vita call` is `omni vita call-load`. A part answers
@@ -1176,7 +1185,12 @@ three parts, as [A Wrong Word][wrong] shows.
   could name another thing than the one meant, and keeping it could pad
   it to where a terminal's own wrap starts a row reading as a try. A
   word in it from outside goes through the kit's `shell_word`, in single
-  quotes unless it's plain, so pasting the line runs only what it says.
+  quotes unless it's plain, a quote or a backslash of its own escaped
+  outside them, so that word pasted into bash, zsh, dash or fish reads
+  back whole and runs nothing. A name the disk guard writes as bytes,
+  in its `$'…'` form, is one bash and zsh read and not every
+  shell: fish refuses the line and a shell without that form reads
+  another word, so neither runs anything of the name.
 
 No stack, no `anyhow` chain and no source path by default; `--verbose`
 adds the chain. Errors of one kind are grouped under one line saying how

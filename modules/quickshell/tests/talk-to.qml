@@ -58,5 +58,24 @@ QtObject {
         Expect.same("an address no session has goes nowhere",
             TalkTo.goesTo("GONE42", known), "");
         Expect.same("nothing said goes nowhere", TalkTo.goesTo("", known), "");
+
+        // Which session an address is, as Agents' heldAt asks it for Go To, Talk To and
+        // Super+S's line: a session goes by every address its presence lists, and its own
+        // is the first. The void names a cell by any of them.
+        const session = (title, addresses) => ({ title, address: addresses[0],
+            presence: { addresses } });
+        const here = [session("Borrows", ["LATEST", "listen"]), session("Listens", ["LISTEN"]),
+            session("Twice named", ["first1", "LATER2"])];
+        const at = address => TalkTo.sessionAt(here, address)?.title ?? "";
+        Expect.same("a session is found by an address after its first, in any case",
+            [at("LATER2"), at("FIRST1")], ["Twice named", "Twice named"]);
+        Expect.same("a session's own address is its own, though one met first lists it too",
+            at("LISTEN"), "Listens");
+        Expect.same("an address nobody goes by is nobody's",
+            [at("GONE42"), at("")], ["", ""]);
+        Expect.same("no address is nobody's, though a session has none yet",
+            TalkTo.sessionAt([{ title: "Unnamed" }, { title: "Blank", address: "" }], ""), null);
+        Expect.same("a session with no presence is found by its own address alone",
+            TalkTo.sessionAt([{ title: "Bare", address: "BARE01" }], "BARE01")?.title, "Bare");
     }
 }

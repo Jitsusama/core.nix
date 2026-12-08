@@ -3,8 +3,6 @@
 // Its Session row says them (Machine.qml), so Joel can tell the session
 // working there what to do about it.
 
-// A slash or several closing a path, which a cwd may or may not end with.
-const TRAILING_SLASHES = /\/+$/;
 // What the broker's worktrees' names open with, which says nothing to Joel.
 const WORKTREE_PREFIX = /^worktree-/;
 
@@ -14,7 +12,11 @@ const WORKTREE_PREFIX = /^worktree-/;
 // quest's workspace is for, or else those whose record's cwd is the holder
 // or inside it, as a tree a session works in, since a session's `folder`
 // is only its last part; the one that worked last first (VKCF3Z,
-// 2026-11-08). None where none is.
+// 2026-11-08). None where none is. A cwd is read as its record says it,
+// the slashes it may end with left on: one that is the holder's path and
+// a slash or several is inside it either way, and a pattern taking them
+// off took a time that grew with the square of a run of slashes inside
+// the path (Viewers.js's unslashed says more).
 function owners(sessions, holder) {
     const owner = holder.owner ?? {};
     const path = holder.path ?? "";
@@ -22,7 +24,7 @@ function owners(sessions, holder) {
     const inside = folder => typeof folder === "string" && path !== ""
         && (folder === path || folder.startsWith(`${path}/`));
     const owns = owner.kind === "quest" ? one => questOf(one) === owner.name
-        : one => inside(String(one.presence?.cwd ?? "").replace(TRAILING_SLASHES, ""));
+        : one => inside(String(one.presence?.cwd ?? ""));
     return sessions.filter(owns).sort((one, other) => (other.changed ?? 0) - (one.changed ?? 0));
 }
 

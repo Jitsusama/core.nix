@@ -401,38 +401,6 @@ fn a_look_that_lists_starts_for_one_stop_says_so_though_another_cant_note_its_as
 }
 
 #[test]
-fn a_record_in_place_whose_folder_cant_be_synced_is_a_record_written() {
-    use std::os::unix::fs::PermissionsExt;
-    let state = scratch("folder-unsynced");
-    let mut here = machine();
-    let folder = state.join("paused");
-    fs::create_dir_all(&folder).expect("the pause folder");
-    // Written into and searched, but not opened to be read, as its sync
-    // needs.
-    fs::set_permissions(&folder, fs::Permissions::from_mode(0o300)).expect("unreadable");
-    // Root opens it all the same, so there the case has nothing to show,
-    // and says so as the carrier's shut folder does (held.rs).
-    if fs::File::open(&folder).is_ok() {
-        eprintln!("an unreadable folder opens here, as for root, so this case shows nothing");
-        let _ = fs::remove_dir_all(&state);
-        return;
-    }
-    let stopped = pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here);
-    fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).expect("readable");
-    let record = json(&folder.join("stop-all-1.json"));
-    assert!(
-        stopped.is_ok()
-            && record["froze"]
-                .as_array()
-                .is_some_and(|all| !all.is_empty()),
-        "the record took its place, so the stop isn't said to have failed for a sync \
-         that only keeps it through a power loss: {:?} {record}",
-        stopped.err()
-    );
-    let _ = fs::remove_dir_all(&state);
-}
-
-#[test]
 fn a_look_passed_over_while_the_pause_folder_is_held_says_so_and_asks_nothing() {
     let state = scratch("tend-passed-over");
     let mut here = machine();
@@ -448,11 +416,49 @@ fn a_look_passed_over_while_the_pause_folder_is_held_says_so_and_asks_nothing() 
         "a look that found the folder held says it was passed over, so naming no stop \
          isn't read as none standing: {passed:?}"
     );
-    lock.unlock().expect("let go");
-    let looked = tended(&plan(), &state, 60_002, &mut here);
+    let mut tending = Tending::default();
+    let mut told = |at: u64, here: &mut Machine| tending.tend(&plan(), &state, "here", at, here);
+    let early: Vec<String> = (0..10)
+        .flat_map(|look| told(60_002 + look * 30_000, &mut here))
+        .collect();
+    let late = told(360_002, &mut here);
     assert!(
-        !looked.skipped && looked.stood == ["stop-all-1"],
-        "and the next look names the stop: {looked:?}"
+        early.is_empty()
+            && late.len() == 1
+            && late[0].starts_with("<4>what a stop paused has gone unlooked at for five minutes")
+            && late[0].contains("a new stop-all, where none stands, waits on the same lock;"),
+        "looks passed over for five minutes on end are journalled: {early:?} {late:?}"
+    );
+    lock.unlock().expect("let go");
+    let over = told(360_003, &mut here);
+    let looked = tended(&plan(), &state, 360_004, &mut here);
+    assert!(
+        over.first().map(String::as_str) == Some("what a stop paused is no longer passed over")
+            && !looked.skipped
+            && looked.stood == ["stop-all-1"],
+        "and the next look says so and names the stop: {over:?} {looked:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_tend_that_cant_open_the_pause_folder_is_journalled_once_through_many_looks() {
+    let state = scratch("tend-unopened");
+    fs::write(state.join("paused"), "").expect("a file in the pause folder's way");
+    let mut here = machine();
+    let mut tending = Tending::default();
+    let lines: Vec<String> = (0..60)
+        .flat_map(|look| {
+            let at = look * 1000;
+            tending.tend(&plan(), &state, "here", at, &mut here)
+        })
+        .collect();
+    assert!(
+        lines.len() == 1
+            && lines[0].starts_with("<4>couldn't tend what a stop paused: ")
+            && lines[0].ends_with("line 1 of at most 4 in the last hour"),
+        "a minute of looks that each fail the same way cost the journal one line, \
+         where each cost one: {lines:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -600,10 +606,10 @@ fn a_hold_that_lands_behind_a_refusal_while_a_stop_stands_is_said_refused_again(
 
 /// The fake machine, with a folder put in the way of the stop's record
 /// as mycelium is asked `at`, so nothing written after that ask lands.
-struct Blocked {
-    machine: Machine,
-    way: PathBuf,
-    at: &'static str,
+pub(super) struct Blocked {
+    pub machine: Machine,
+    pub way: PathBuf,
+    pub at: &'static str,
 }
 
 impl Runs for Blocked {

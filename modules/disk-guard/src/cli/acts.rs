@@ -23,6 +23,12 @@ fn now() -> f64 {
 /// which bash and zsh read, each byte that isn't plain ASCII as its
 /// `\xNN`. Said by its text, a folder named in another encoding read
 /// back as the folder beside it, a replacement character for the byte.
+/// A UTF-8 name holding a backslash keeps the kit's word, which
+/// closes its quotes around each one so fish reads it back as bash
+/// does: in `$'…'`, which fish refuses, the line let go of nothing
+/// there. A UTF-8 name goes in `$'…'` only when the kit won't draw
+/// its word, as for two blanks together, a tab or a line break, so
+/// a refused clear on such a folder said nothing to try.
 /// A quote and a backslash go as their `\xNN` too: a shell with no
 /// `$'…'` reads a `$` and a quoted word, and a quote written `\'`
 /// closed that word there, so the rest of the folder's name ran as
@@ -33,7 +39,10 @@ fn now() -> f64 {
 fn shell_path(path: &Path) -> String {
     use std::os::unix::ffi::OsStrExt;
     if let Some(text) = path.to_str() {
-        return terminal_kit::failure::shell_word(text).into_owned();
+        let word = terminal_kit::failure::shell_word(text);
+        if terminal_kit::layout::typed(&word).is_some() {
+            return word.into_owned();
+        }
     }
     let digit = |nibble: u8| char::from_digit(u32::from(nibble), 16).unwrap_or('0');
     let mut word = String::from("$'");

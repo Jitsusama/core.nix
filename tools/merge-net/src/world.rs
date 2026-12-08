@@ -1374,6 +1374,28 @@ impl World for Real {
             .is_ok_and(|head| crate::macs::skipped_at(&self.state, &head))
     }
 
+    fn mac_reads(&self, base: &str, head: &str) -> Result<Vec<String>, String> {
+        // Names as git holds them, a NUL after each: printed a line
+        // each, one with a byte past ASCII is quoted, ends in the quote
+        // and reads as no file of a Mac's checks. The `--` keeps a
+        // commit read as one where the checkout holds a file of its
+        // name.
+        let moved = self.git(&[
+            "diff",
+            "--name-only",
+            "--no-renames",
+            "-z",
+            base,
+            head,
+            "--",
+        ])?;
+        Ok(moved
+            .split('\0')
+            .filter(|path| crate::macs::reads(path))
+            .map(str::to_owned)
+            .collect())
+    }
+
     fn changed(&self, base: &str, head: &str) -> Result<Changed, String> {
         // What two commits' checks differ in never changes, so it's kept.
         let kept = self
@@ -2439,6 +2461,55 @@ mod tests {
     }
 
     #[test]
+    fn what_a_macs_checks_read_is_listed_from_what_two_commits_differ_in() {
+        let (net, root) = a_net("mac-reads", &json!([]));
+        let main = root.join("main");
+        let put = |path: &str, text: &str| {
+            let file = main.join(path);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, text).unwrap();
+        };
+        put("modules/a/darwin.nix", "{ }\n");
+        put("modules/a/home.nix", "{ }\n");
+        git_in(&main, &["add", "-A"]);
+        git_in(&main, &["commit", "-qm", "older"]);
+        let older = git_in(&main, &["rev-parse", "HEAD"]);
+        // A read file made, one edited, one moved to a name that isn't
+        // read, one unread, and one under a folder git would quote.
+        put("flake.lock", "{ }\n");
+        put("modules/a/home.nix", "{ a = 1; }\n");
+        put("README.md", "read by no Mac's check\n");
+        put("modules/caf\u{e9}/home.nix", "{ }\n");
+        git_in(
+            &main,
+            &["mv", "modules/a/darwin.nix", "modules/a/darwin.txt"],
+        );
+        git_in(&main, &["add", "-A"]);
+        git_in(&main, &["commit", "-qm", "newer"]);
+        let newer = git_in(&main, &["rev-parse", "HEAD"]);
+        git_in(&main, &["push", "-q", "origin", "HEAD:main"]);
+        assert_eq!(net.head().as_deref(), Ok(newer.as_str()));
+        let mut read = net.mac_reads(&older, &newer).unwrap();
+        read.sort();
+        let lost = net.mac_reads(&"0".repeat(40), &newer);
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(
+            read,
+            [
+                "flake.lock",
+                "modules/a/darwin.nix",
+                "modules/a/home.nix",
+                "modules/caf\u{e9}/home.nix",
+            ],
+            "the files a Mac's checks read weren't listed from what two commits differ in"
+        );
+        assert!(
+            lost.is_err(),
+            "a base the checkout lacks listed files: {lost:?}"
+        );
+    }
+
+    #[test]
     fn a_mac_comparison_that_cannot_start_compared_nothing() {
         // Read as a stall, it would be told to the merge's owner, though
         // the cause, here a commit the checkout lacks, is the net's.
@@ -3358,12 +3429,22 @@ error: Cannot build '/nix/store/lvq948h202w1y515cz4g89fjgynya8d5-system-0.1.0.dr
         let child = Command::new("sh")
             .args([
                 "-c",
-                &format!("sleep 30 & echo $! > {}; wait", pid.display()),
+                // Longer than the waits below, so only being stopped
+                // ends it within them, and holding none of the test's
+                // output open should it be left running.
+                &format!(
+                    "sleep 600 > /dev/null 2>&1 & echo $! > {}; wait",
+                    pid.display()
+                ),
             ])
             .process_group(0)
             .spawn()
             .unwrap();
-        let written = (0..100).any(|_| {
+        // Each wait below is for what takes a moment on an idle host, and
+        // is given thirty seconds, waited out only by a failure: on 7
+        // December changed-checks' twin of this case, which looked at
+        // once, failed a gate's whole run on a loaded room.
+        let written = (0..1500).any(|_| {
             let there = fs::read_to_string(&pid).is_ok_and(|said| !said.trim().is_empty());
             if !there {
                 std::thread::sleep(Duration::from_millis(20));
@@ -3375,7 +3456,7 @@ error: Cannot build '/nix/store/lvq948h202w1y515cz4g89fjgynya8d5-system-0.1.0.dr
         assert_eq!(ended(child, &mut clock, "c", &log, &|| true), None);
         let sleep = fs::read_to_string(&pid).unwrap();
         let state = || fs::read_to_string(format!("/proc/{}/stat", sleep.trim())).ok();
-        let stopped = (0..100).any(|_| {
+        let stopped = (0..1500).any(|_| {
             let dead = state().is_none_or(|stat| stat.contains(") Z "));
             if !dead {
                 std::thread::sleep(Duration::from_millis(20));

@@ -10,7 +10,29 @@
   then in History, and gathers what other sources give it, as Passwords' one to-do, into what
   waits, weighed beside the rest, and what's done, keeps one of those he took out out while
   it says what it did and lets it back once it says something new, keeps a row that holds
-  rows out by the names of what it held, what it holds left out of the bands, until it holds
-  one that wasn't there, and has Later's drawer say
+  rows out by the names of what it held, what it holds left out of the bands, a kind's back
+  holding only what wasn't there, the rest out still, taken out again beside what it kept,
+  u putting back only what its d took, a session been to since staying been to, and a link
+  one thing alone, of what it holds no more the newest two hundred names kept however much
+  it holds, a name its source lists no more for half a minute of whole reads kept no more
+  and one whose source isn't listed or says nothing of its read kept, a look, a to-do and a
+  notice each named by its id and a stamp of what it says so one said anew is one that
+  wasn't there and takes the place of what was kept of it, a name kept unstamped standing
+  for its thing whatever it says until a whole read stamps it, a moment that is no
+  number none,
+  a session's ask he was never seen at out twelve hours from his d, one back after
+  them left in as he's at its session, a d clearing a session's ask where it keeps one of
+  its it didn't keep, u after links leaving no record that keeps nothing, and one that is a
+  single thing back whole, a session's ask the same ask whenever it was raised until he has been
+  to that session and from then only the one that stood as he went, a window with the keys
+  being a session's only where no other is placed in it, and he having been at one only as
+  the keys leave it for another after staying, a layer taking them no leaving and its time
+  none in the window, the stay beginning again as he takes a row out, and an ask raised
+  after the keys left none he saw, one of Lately's rows by its
+  critical notices the same way, each
+  named by its id, when it came and when it was last raised, never its words, Sessions
+  to Reopen by its sessions, each named by its id and the offer it came in, and left out as
+  the one item it is, and has
+  Later's drawer say
   what each waits for and how long, and History's how many each source keeps
 ''

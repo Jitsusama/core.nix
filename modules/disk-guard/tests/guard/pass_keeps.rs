@@ -1,9 +1,13 @@
 //! The keeps judged again as a pass takes each thing: what a keep made
-//! while the pass works holds of the folders it deletes, and what the
-//! guard remembers of a command held so.
+//! while the pass works holds of the folders it deletes, what the
+//! guard remembers of a command held so, and what a keep holds of a
+//! link.
 
-use crate::daemon::{CALM, Home, nearly_full, wall};
+use crate::daemon::{CALM, Home, nearly_full, tick, wall};
+use crate::discover::dir;
 use crate::producers::{band_run, held_by, runs, stepped_with_two_that_each_then};
+use crate::store_roots::tree_linking;
+use crate::survey::DAY;
 use crate::surveying::after;
 use disk_guard::band::Band;
 use disk_guard::config::Source;
@@ -99,5 +103,82 @@ fn a_command_a_keep_held_as_its_pass_reached_it_runs_once_the_keep_is_let_go() {
          guard remembers these as run: {}",
         runs(&root.join("ran")),
         memory["ran"]
+    );
+}
+
+/// A keep promises that nothing on, around or inside its folder is
+/// cleared. A tool's link was judged only where it points, in the
+/// store, where no keep on its tree reaches, so a kept tree lost the
+/// link and its shell's environment went at the next collection.
+#[test]
+fn a_keep_on_a_tree_holds_the_link_its_tool_keeps_there() {
+    let home = Home::new();
+    let gcroots = dir(&home.root.join("gcroots"));
+    dir(&gcroots.join("auto"));
+    let trees = dir(&home.root.join("trees"));
+    // The environment is there in the store, as a live link's is.
+    let store = dir(&home.root.join("store"));
+    let env = dir(&store.join("abc-env"));
+    let linked = |name| tree_linking(&gcroots, &trees, name, 3.0 * DAY, env.to_str().unwrap());
+    let (kept, left) = (linked("kept"), linked("left"));
+    let state = home.root.join("state");
+    keep(&state, &trees.join("kept"), "back next week", wall()).unwrap();
+    let mut config = nearly_full(&home);
+    config.nix.roots = gcroots;
+    config.nix.store = store;
+    config.sources.insert(
+        "envs".to_owned(),
+        Source::StoreRoots {
+            roots: vec![trees],
+            pattern: r"^(?P<place>.*/\.dev)/shell-envs/[^/]+$".to_owned(),
+            unused: disk_guard::units::Span::parse("1d").unwrap(),
+        },
+    );
+    home.guard(config).step(&tick(), &CALM).unwrap();
+    let there = |link: &std::path::Path| link.symlink_metadata().is_ok();
+    assert!(
+        there(&kept) && !there(&left),
+        "a kept tree's link went ({}), or an unkept tree's link stayed ({}), so nothing \
+         shows the pass took links at all",
+        !there(&kept),
+        there(&left)
+    );
+}
+
+/// A command named through a link is judged by that name where the
+/// link points and nowhere else: it clears there and leaves the link,
+/// so a keep around the link alone, as on the tree a cache is linked
+/// out of, holds nothing of it. Judged where the link lies as well, as
+/// a link that is offered is, the pass held the command its survey
+/// had just offered, at every pass, and no word said why it never ran.
+#[test]
+fn a_keep_around_a_commands_link_alone_doesnt_hold_the_command() {
+    let home = Home::new();
+    let root = home.root.canonicalize().unwrap();
+    let (tree, cache) = (root.join("tree"), root.join("cache"));
+    for folder in [&tree, &cache] {
+        fs::create_dir_all(folder).unwrap();
+    }
+    let link = tree.join("cache");
+    std::os::unix::fs::symlink(&cache, &link).unwrap();
+    let start = wall().floor();
+    keep(&root.join("state"), &tree, "back next week", start).unwrap();
+    let marker = root.join("ran");
+    let mut config = nearly_full(&home);
+    config
+        .sources
+        .insert("gc".to_owned(), band_run(&marker, &link, false));
+    home.guard(config).step(&after(start, 0.0), &CALM).unwrap();
+    let kept: Vec<_> = home
+        .journal()
+        .into_iter()
+        .filter(|line| line["outcome"] == "kept")
+        .map(|line| line["reason"].clone())
+        .collect();
+    assert!(
+        runs(&marker) == 1 && kept.is_empty(),
+        "a command whose folder lies outside a keep ran {} times, held at its pass by the \
+         keep around the link it is named through: {kept:?}",
+        runs(&marker)
     );
 }
