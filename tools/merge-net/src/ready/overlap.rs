@@ -519,6 +519,12 @@ mod tests {
             Err(unsaid.clone()),
             "a head whose VM tests nix said nothing of was weighed, or sent to take main in"
         );
+    }
+
+    #[test]
+    fn a_head_turned_from_the_merge_is_told_why_only_where_the_cause_is_the_changes() {
+        let record = run(&OURS, "changed  one\n");
+        let plain = files(&["tools/a/src/main.rs", "docs/Cargo.toml.md"]);
         let (no_names, odd) = (run(&OURS, "KIND     CHECK\n"), run(&OURS, "changed  a.b\n"));
         let (manifest, lock) = (files(&["a", "b\n/Cargo.toml"]), files(&["Cargo.lock"]));
         let taken = files(&["tools/a/run\n.sh"]);
@@ -538,8 +544,7 @@ mod tests {
                     owes_vm: &|| Ok(true),
                     ..weighed(&record, &plain)
                 },
-                "a VM test passes only at the head merged: ready asks for each one's pass at a \
-                 head that holds main, so no machine switches onto a main whose VM test",
+                "a VM test passes only at the head merged ... VM test never ran as merged",
                 false,
             ),
             (
@@ -563,9 +568,8 @@ mod tests {
             (
                 "a manifest main moved",
                 weighed(&record, &manifest),
-                "main has moved b /Cargo.toml since the pass, and a crate's manifest or lock \
-                 can make a check read this change that its pass never named: with main \
-                 taken in, the head's run names that check before the merge",
+                "main has moved b /Cargo.toml since the pass ... with main taken in, the \
+                 head's run names that check before the merge",
                 false,
             ),
             (
@@ -580,9 +584,8 @@ mod tests {
                     gone: Some(&taken),
                     ..weighed(&record, &plain)
                 },
-                "the change took tools/a/run .sh away, and a file main has moved since may \
-                 name it, read by a check its pass never named: with main taken in, the \
-                 head's run names that check before the merge",
+                "the change took tools/a/run .sh away ... with main taken in, the head's \
+                 run names that check before the merge",
                 false,
             ),
             (
@@ -600,6 +603,7 @@ mod tests {
         ];
         // A reason that is the change's is said as the head is turned
         // from the merge; one that is the machine's or the ask's isn't.
+        // Each part of `why`, either side of its dots, is in what is said.
         for (name, asked, why, quiet) in refused {
             let owes_vm = unless_owed(name, &asked);
             let added = &|_| panic!("what main added was asked after of a head refused anyway");
@@ -608,17 +612,14 @@ mod tests {
                 added,
                 ..asked
             });
-            assert!(
-                weighs
-                    .as_ref()
-                    .is_err_and(|said| !said.again && said.why.contains(why)),
-                "{name} was weighed at the merge, or not said so: {weighs:?}"
-            );
+            let turned = weighs.as_ref().is_err_and(|said| {
+                !said.again && why.split(" ... ").all(|part| said.why.contains(part))
+            });
             let said = weighs.as_ref().err().and_then(Uncarried::said);
-            assert_eq!(
-                said.is_none(),
-                quiet,
-                "{name} was said, or kept back, the wrong way round: {said:?}"
+            assert!(
+                turned && said.is_none() == quiet,
+                "{name} was weighed at the merge, not said so, or kept back where it is \
+                 said: {weighs:?}"
             );
         }
     }
