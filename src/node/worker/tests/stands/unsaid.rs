@@ -55,7 +55,7 @@ pub(super) fn hangs_up(shared: &Shared<Memory>, holdings: &Holdings, lead: Optio
 
 /// Has the book of `shared` say OAR001 started what is held here as
 /// 5e551011, for the owner OWN001.
-fn booked(shared: &Shared<Memory>) {
+pub(super) fn booked(shared: &Shared<Memory>) {
     let at = jiff::Timestamp::now().as_millisecond();
     let line = json!({"at": at, "by": {"Agent": "fence"}, "started_by": "OAR001",
                       "owner": "OWN001"});

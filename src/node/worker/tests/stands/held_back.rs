@@ -1,8 +1,8 @@
 //! What a hold's pace held back of a seat nothing said again: the
 //! last finding held back of a hold is told as that hold's pace
 //! ends, at the node's look or as the next finding of the hold
-//! comes, the older first, saying that it was held back and how many
-//! before it the log alone holds.
+//! comes, the older first, saying from when it was held back and how
+//! many before it were told to nobody.
 
 use std::fs;
 use std::time::Duration;
@@ -43,7 +43,8 @@ async fn what_a_pace_held_back_is_told_as_the_pace_ends() {
     for part in [
         "2WRKR6 on skiff",
         "another session, 07b8, has presented in its hold",
-        "This node held this back: of one hold it tells one finding in 5 min.",
+        "\nThis node held this back from 20",
+        "Z: of one hold it tells one finding in 5 min.",
     ] {
         assert!(text.contains(part), "it says {part:?}: {text}");
     }
@@ -59,7 +60,7 @@ async fn what_a_pace_held_back_is_told_as_the_pace_ends() {
 
 // Of the findings a pace holds back of one hold the last is kept,
 // since it says what the hold has come to, and it says how many
-// before it are in the log alone. The log says the first held back
+// before it were told to nobody. The log says the first held back
 // and counts the rest of a minute, as it does the closes a held
 // program makes as often as it connects (council 000050).
 #[tokio::test(start_paused = true)]
@@ -101,8 +102,11 @@ async fn of_findings_held_back_the_last_is_told_and_the_rest_counted() {
     );
     let text = &told(&shared)[1].1;
     assert!(
-        text.contains("1 more of that hold, held back before it, are in its log alone."),
-        "it counts what the log alone holds: {text}"
+        text.contains(
+            "Held back before it and told to nobody: 1 more of that hold, which this \
+             node counts in its log."
+        ),
+        "it counts what nobody was told: {text}"
     );
 }
 
@@ -275,4 +279,71 @@ async fn a_five_minute_telling_waits_its_holds_pace_out() {
         text.contains("for the last 9 min"),
         "it says how long its hold has lived so: {text}"
     );
+}
+
+// The notice of a finding held back said the ones before it were in
+// the log alone, and the log names the first held back of a minute
+// and counts the rest, so one displaced between could be named
+// nowhere (council 000052). The notice says what is so: they were
+// told to nobody, and the log counts them.
+#[tokio::test(start_paused = true)]
+async fn each_finding_held_back_before_the_last_is_counted_as_told_to_nobody() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    hangs_up(&shared, &holdings, Some("LEAD01"));
+    let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
+    second.leave();
+    let third = presents(&shared, &holdings, ("07b8", "3WRKR7", "LEAD03"));
+    third.leave();
+    let fourth = presents(&shared, &holdings, ("08c9", "4WRKR8", "LEAD04"));
+    fourth.leave();
+    let _fifth = presents(&shared, &holdings, ("09da", "5WRKR9", "LEAD05"));
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    assert_eq!(
+        told_to(&shared),
+        ["peer.lead01", "peer.lead04"],
+        "the last of three held back is told"
+    );
+    let text = &told(&shared)[1].1;
+    assert!(
+        text.contains(
+            "Held back before it and told to nobody: 2 more of that hold, which this \
+             node counts in its log."
+        ),
+        "it counts each held back before it: {text}"
+    );
+    assert!(
+        !text.contains("log alone"),
+        "and sends nobody to a log that names them not: {text}"
+    );
+}
+
+// A finding held back is told as it was written, up to five minutes
+// before, and its words said nothing of when that was (council
+// 000052). It says from when the node held it back, by the clock.
+#[tokio::test(start_paused = true)]
+async fn a_finding_held_back_says_from_when_it_was_held() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    hangs_up(&shared, &holdings, Some("LEAD01"));
+    let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
+    second.leave();
+    let before = jiff::Timestamp::now();
+    let _third = presents(&shared, &holdings, ("07b8", "3WRKR7", "LEAD03"));
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    assert_eq!(said.len(), 2, "the one held back is told: {said:?}");
+    let text = &said[1].1;
+    let from = text.split_once("This node held this back from ");
+    let at = from.and_then(|(_, rest)| rest.get(..20));
+    let at = at.and_then(|at| at.parse::<jiff::Timestamp>().ok());
+    let Some(at) = at else {
+        panic!("it says from when, to the second: {text}");
+    };
+    let late = at.as_second() - before.as_second();
+    assert!((-1..=60).contains(&late), "when it was held back: {text}");
 }

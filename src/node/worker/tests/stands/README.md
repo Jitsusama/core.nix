@@ -14,12 +14,18 @@ helpers:
   the store whole, wakes no seat and is held by the node.
 - `held_back.rs`: what a hold's pace held back of a seat nothing
   said again, told as the pace ends, the last of a hold and the
-  older first.
+  older first, saying from when and how many before it nobody was
+  told.
 - `kept.rs`: a session kept while the hold it ran in is parked.
   Where its last word was that it parked, its presence stands and
   its leases go, until the program its hold wakes takes it over or
   the hold ends; the node marks which it kept beside the hold, and
   one started after it takes the presence up by that mark alone.
+- `left_unsaid.rs`: what the telling of a seat nothing said again
+  said untruly or to the seat itself: the reason the log gives
+  where a seat this node can not read is told to nobody, and a seat
+  that names its own session as its orchestrator or is unread
+  and named by the book as the starter of its own hold.
 - `raced.rs`: what that node owes a seat where a judgement of the
   sessions meets a look at what is owed, where a line its store
   held as it started meets a seat that ran across the start or a
