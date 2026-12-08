@@ -671,3 +671,59 @@ async fn a_keepers_word_that_a_quest_is_kept_home_is_no_copy_of_it() {
         )}),
     );
 }
+
+// The machine a room hangs from holds the quest whole, so whatever
+// it says of a view stands, a word to ask again among them: the
+// machine that keeps copies is asked nothing then, as no machine
+// beside was before one kept copies.
+#[tokio::test]
+async fn a_lenders_word_on_a_view_stands_though_a_machine_beside_says_it_keeps_copies() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = hanging(dir.path(), "\"fence\"");
+    let mut osprey = dialled(&room, &carry("osprey")).await;
+    let keeping = json!({"Carry": {
+        "machine": "tern", "reopens": true, "hyphae": true, "copies": true,
+    }});
+    let mut tern = dialled(&room, &keeping).await;
+    let asked_of = "a quest's open view is asked of osprey, the machine this node hangs from, \
+                    which holds the quest whole and knows who works on it";
+
+    for cant in [
+        "osprey's node gave no answer for the quest; ask again",
+        "osprey answers skiff for a quest it was given",
+        "osprey's node answers no quest over this link",
+    ] {
+        let mut read = asking(&room, view_of(SKIFF));
+        let asked = handed(&mut osprey.0, &mut read).await;
+        let reply = json!({"ask": asked["ask"], "reply": {"Err": cant}});
+        said(&mut osprey.1, &reply).await;
+        let refused = tokio::select! {
+            refused = &mut read => refused.expect("the reader's run"),
+            asked = heard(&mut tern.0) => panic!("tern is asked for no view: {asked}"),
+        };
+        assert_eq!(refused, json!({"Err": format!("{asked_of}: {cant}")}));
+    }
+
+    let mut read = asking(&room, view_of(SKIFF));
+    let asked = handed(&mut osprey.0, &mut read).await;
+    let open = json!({
+        "summary": null, "documents": [], "holders": [], "home": false, "more": false,
+    });
+    let answer = json!({"Ok": {"Hypha": {
+        "record": record_of(SKIFF), "document": {"Open": open},
+    }}});
+    said(
+        &mut osprey.1,
+        &json!({"ask": asked["ask"], "reply": answer}),
+    )
+    .await;
+    let read = tokio::select! {
+        read = &mut read => read.expect("the reader's run"),
+        asked = heard(&mut tern.0) => panic!("tern is asked for no view: {asked}"),
+    };
+    assert_eq!(
+        read,
+        read_of("osprey", &answer),
+        "osprey's view as it said it, and as no copy's"
+    );
+}
