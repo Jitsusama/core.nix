@@ -17136,7 +17136,9 @@ impl<S: Store> Shared<S> {
     /// proved the seat's own to show a fence. That word is the node's
     /// alone and only ever tightens. A stricter fence its presence
     /// says, or one it was seen in, still holds; a looser one loosens
-    /// nothing.
+    /// nothing; and one it says that this build can't read is taken
+    /// as strict, as the node says of the hold of a presence that
+    /// says one ([`worker`]), never as no claim.
     async fn fence_carried_in(
         &self,
         target: &Session,
@@ -17150,7 +17152,14 @@ impl<S: Store> Shared<S> {
             .and_then(|kind| serde_json::from_value::<crate::declared::Kind>(kind.clone()).ok());
         let seen = self.fences.strictest(session)?;
         if let ForWhom::ASeat(_, started) = for_whom {
-            return Ok(Some(started.max(seen).max(claimed.unwrap_or(started))));
+            let says = target.presence.get("fence");
+            let unread = says.is_some_and(|said| !said.is_null()) && claimed.is_none();
+            let claimed = if unread {
+                crate::declared::Kind::Strict
+            } else {
+                claimed.unwrap_or(started)
+            };
+            return Ok(Some(started.max(seen).max(claimed)));
         }
         let shown = self.shown_fence(session).await?.max(seen);
         ground::as_shown(claimed, shown, address)

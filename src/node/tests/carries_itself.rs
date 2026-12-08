@@ -409,6 +409,141 @@ async fn a_session_its_node_never_took_from_a_hold_isnt_carried_as_its_seat() {
     );
 }
 
+/// The session `id` as skiff's node lists it.
+fn listed(room: &Shared<Memory>, id: &str) -> Session {
+    let mut sessions = room.lock().state.sessions().into_iter();
+    sessions
+        .find(|one| one.id == id)
+        .expect("its node lists it")
+}
+
+/// The fence skiff's node carries `id`, standing as `address`, in as
+/// the seat of a hold started in the agent fence, its presence saying
+/// `fence` where it says one.
+async fn seats_fence(
+    (room, store): (&Shared<Memory>, &Memory),
+    (id, address): (&str, &str),
+    fence: Option<Value>,
+) -> Option<crate::declared::Kind> {
+    let mut says = presence(id, address);
+    if let Some(fence) = fence {
+        says["fence"] = fence;
+    }
+    store.start_here(id, says, true);
+    room.read_sessions();
+    let seat = ForWhom::ASeat(None, crate::declared::Kind::Fence);
+    room.fence_carried_in(&listed(room, id), seat, address)
+        .await
+        .expect("its fence is judged")
+}
+
+// Our round on the change that proved a seat by its hold (000102):
+// the judging of a seat's fence took one it says that this build
+// can't read as no claim, the fence its hold started in. The worker
+// socket says such a hold strict before; this holds the judging.
+#[tokio::test]
+async fn a_seat_saying_a_fence_this_build_cant_read_is_carried_strict() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_room(dir.path(), &store);
+    for unread in [json!("tighter"), json!(3), json!({"kind": "strict"})] {
+        assert_eq!(
+            seats_fence((&room, &store), ("01b2", "7WRKR1"), Some(unread.clone())).await,
+            Some(crate::declared::Kind::Strict),
+            "{unread} is read as strict"
+        );
+    }
+}
+
+// The same round: the proof compared two things that may each be
+// nothing said, the wake of the hold a connection presented the
+// session from and the wake of the hold asked for, which has no
+// name to compare where the folder of holds is named in no UTF-8.
+// So a session its node never took was proved such a hold's seat.
+#[cfg(target_os = "linux")] // A Mac's disk refuses such a name.
+#[tokio::test]
+async fn a_hold_whose_wake_cant_be_said_proves_no_seat() {
+    use std::os::unix::ffi::OsStrExt as _;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let mut room = skiff_room(dir.path(), &store);
+    let odd = dir.path().join(std::ffi::OsStr::from_bytes(b"held\xff"));
+    fs::rename(&room.held, &odd).expect("its folder of holds is named in no UTF-8");
+    room.held = odd;
+    let mut forged = presence("01b2", "7WRKR1");
+    // When this process started, as its stand-in for `/proc` says.
+    forged["owner"] = json!({"pid": std::process::id(), "startTicks": 500});
+    forged["wake"] = json!("/nowhere/held/5e551011.wake");
+    forged["fence"] = json!("none");
+    store.start_here("01b2", forged, true);
+    room.read_sessions();
+    let said = asks_among(&room, &Holdings::default(), carry_to("tern")).await;
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert_eq!(
+        said,
+        json!({"Err": "the folder this node keeps its holds in has a name that is no UTF-8, \
+                       so no seat here can be proved by its hold and 01b2 isn't carried"}),
+        "refused, as nothing proves it that hold's seat"
+    );
+    assert_eq!(
+        (
+            told_its_seat(dir.path()),
+            dir.path().join("carries.jsonl").exists()
+        ),
+        (Vec::<Value>::new(), false),
+        "it is told nothing, and no carry is kept"
+    );
+}
+
+// The same round: the node's word of a hold's fence is read as the carry
+// is asked and again once its turn comes. That second reading took any
+// fence, so a hold said strict meanwhile was carried on; it said nothing
+// of why it failed; and it told a hold with no word left that its fence
+// can't be read. Asked of that reading itself, so nothing waits its turn.
+#[tokio::test]
+async fn a_hold_said_strict_or_no_longer_said_or_unread_at_its_carrys_turn_is_refused() {
+    use super::super::worker::carry::seated_at_its_turn as seated;
+    use crate::declared::Kind;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let seat = ("5e551011", "01b2");
+    let fenced = seated(&room.room, &room.holdings, seat);
+    hold::say_fenced(&room.held, "5e551011", Kind::Strict).expect("said strict");
+    let strict = seated(&room.room, &room.holdings, seat);
+    fs::remove_file(hold::fenced(&room.held, "5e551011")).expect("its word is gone");
+    let unsaid = seated(&room.room, &room.holdings, seat);
+    let before = crate::lines::said().len();
+    fs::set_permissions(&room.held, fs::Permissions::from_mode(0o777))
+        .expect("opened to every account");
+    let unread = seated(&room.room, &room.holdings, seat);
+    let why = "the fence this node started 5e551011 in can't be read as its seat's carry is \
+               asked: ";
+    let lines = crate::lines::said();
+    let logged = lines[before..].iter().any(|line| line.contains(why));
+    let asks_none = |why: &str| -> Result<Kind, String> {
+        Err(format!(
+            "{why}, so 5e551011's seat asks no carry of itself here: only a hold its node \
+             says it started looser than strict asks one of the worker socket"
+        ))
+    };
+    let unread_said = "the fence this node started 5e551011 in can't be read now, as this \
+                       node's log says why, so its seat isn't carried";
+    assert_eq!(
+        (fenced, strict, unsaid, unread, logged),
+        (
+            Ok(Kind::Fence),
+            asks_none("this node says 5e551011 runs strictly fenced"),
+            asks_none("this node says no fence of 5e551011 by now"),
+            Err(unread_said.to_owned()),
+            true
+        ),
+        "a hold still said fenced is proved; said strict, no longer said or unread, it \
+         is refused in words true of each, and the log says why it was unread: {lines:?}"
+    );
+}
+
 // A seat's start on the room beside is let by that room's own end, on
 // the word of the machine that made it. A carry that room would
 // refuse is refused here, before the seat is told and ends: it would

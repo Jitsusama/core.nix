@@ -171,9 +171,10 @@ impl Holdings {
     /// in as it last did ([`super::stands`]), by the connection that
     /// holds its presence, living or standing: this node's own record
     /// of where the session came from, made as it took the presence
-    /// from a process the kernel named, whatever that presence says.
-    /// None where no connection holds it, or that process ran in no
-    /// hold.
+    /// from a process the kernel named, whatever that presence says,
+    /// or as it took up again, by its own mark, a presence it kept
+    /// for a hold while that was parked (`stands.rs`). None where no
+    /// connection holds it, or that process ran in no hold.
     fn presented_in(&self, session: &str) -> Option<String> {
         let held = self.lock();
         let mut holds = held
@@ -190,30 +191,69 @@ impl Holdings {
 /// session's presence through the worker socket from a process that
 /// ran in that hold ([`Holdings::presented_in`]). A session that
 /// stands here and was never taken so is none of the hold's,
-/// whatever hold its presence names.
+/// whatever hold its presence names. The word is read here once
+/// more, after the wait for the carry's turn, and held to what let
+/// the ask in ([`sprout::said_looser`]): the node says strict of a
+/// hold whose presence says so meanwhile, and the fence read here
+/// is the one the seat is carried in.
 ///
 /// # Errors
 ///
-/// Where the node took no presence of `session` from a process in
-/// `hold`, and where its word of the fence can't be read now.
+/// Where the folder of holds is named in no UTF-8, so a hold's
+/// wake has no name to compare, which it says; where the node took
+/// no presence of `session` from a process in `hold`; where it
+/// says strict of the hold now, or says no fence of it by now, as
+/// a hold that asks no carry is refused; and where that word can't
+/// be read now, which the log says why.
 fn seated<S>(
     shared: &Shared<S>,
     holdings: &Holdings,
     (hold, session): (&str, &str),
 ) -> Result<Kind, String> {
     let wake = crate::hold::wake(&shared.held, hold);
-    if holdings.presented_in(session).as_deref() != wake.to_str() {
+    // Each side may be nothing said, and nothing proves nothing.
+    let Some(named) = wake.to_str() else {
+        return Err(format!(
+            "the folder this node keeps its holds in has a name that is no UTF-8, so no \
+             seat here can be proved by its hold and {session} isn't carried"
+        ));
+    };
+    if holdings.presented_in(session).as_deref() != Some(named) {
         return Err(format!(
             "who owns {session} can't be proved here, so the fence it runs in can't be told"
         ));
     }
-    let Ok(Some(started)) = reads::nodes_word(shared, hold) else {
-        return Err(format!(
-            "the fence this node started {hold} in can't be read now, so its seat isn't \
-             carried"
-        ));
-    };
-    Ok(started)
+    match reads::nodes_word(shared, hold) {
+        Ok(Some(started @ (Kind::None | Kind::Fence))) => Ok(started),
+        Ok(Some(Kind::Strict)) => {
+            let why = format!("this node says {hold} runs strictly fenced");
+            Err(asks_none(hold, &why))
+        }
+        Ok(None) => {
+            let why = format!("this node says no fence of {hold} by now");
+            Err(asks_none(hold, &why))
+        }
+        Err(why) => {
+            said!(
+                "the fence this node started {hold} in can't be read as its seat's carry \
+                 is asked: {why}"
+            );
+            Err(format!(
+                "the fence this node started {hold} in can't be read now, as this node's \
+                 log says why, so its seat isn't carried"
+            ))
+        }
+    }
+}
+
+/// The refusal of a carry the seat of `hold` asks of itself, where
+/// `why` says that hold is none this node says it started looser
+/// than strict.
+fn asks_none(hold: &str, why: &str) -> String {
+    format!(
+        "{why}, so {hold}'s seat asks no carry of itself here: only a hold its node says \
+         it started looser than strict asks one of the worker socket"
+    )
 }
 
 /// What a connection whose first ask is the carry `asked` of its own
@@ -237,8 +277,9 @@ fn seated<S>(
 /// here; where this machine keeps none as having made it, so is no
 /// room; where the node lists no one session in the hold, or that
 /// session doesn't stand here alone by its address; where the node
-/// took that session's presence from no process in that hold
-/// ([`seated`]); where the quest
+/// took that session's presence from no process in that hold, or
+/// says that hold strict, or can't read its word of it, once the
+/// carry's turn has come ([`seated`]); where the quest
 /// named isn't the one the node holds it in; where the machine that
 /// made this one didn't say the room named was given that quest, or
 /// that word can't be read, which the log says why; where the node
@@ -262,12 +303,7 @@ async fn answer<S: Store>(
     let hold = own::asker_hold(&shared.held, client, &shared.processes)?;
     // Judged before any machine is named, so a hold that asks none is
     // told nothing of the machines here.
-    sprout::said_looser(shared, &hold).map_err(|why| {
-        format!(
-            "{why}, so {hold}'s seat asks no carry of itself here: only a hold its node \
-             says it started looser than strict asks one of the worker socket"
-        )
-    })?;
+    sprout::said_looser(shared, &hold).map_err(|why| asks_none(&hold, &why))?;
     let places = match shared.shares.as_ref() {
         Some(places) if matches!(places.maker(), Ok(Some(_))) => places,
         _ => {
@@ -365,6 +401,17 @@ fn given<S>(
             ))
         }
     }
+}
+
+/// [`seated`], for the tests of a seat's own carry: what the carry's
+/// turn judges, asked with no socket and no wait before it.
+#[cfg(test)]
+pub(in crate::node) fn seated_at_its_turn<S>(
+    shared: &Shared<S>,
+    holdings: &Holdings,
+    seat: (&str, &str),
+) -> Result<Kind, String> {
+    seated(shared, holdings, seat)
 }
 
 #[cfg(test)]
