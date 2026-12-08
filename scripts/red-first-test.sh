@@ -3415,6 +3415,19 @@ commit 'fix(src): make it hold'
 kept_run "${work}/tree" note-unread-base note-unread-edited
 kept 0 "red: holds" built-for "every target" \
   "a README.md is passed by only where every file Rust names could be read"
+# Only a note of that one name is passed by: another such file under
+# `src` or `tests`, which a test may take in whole in a way this
+# doesn't read, has every target built.
+git checkout -q -b notes-edited older
+add_test holds '#[test]'
+mkdir -p src/deep
+echo 'What was found here.' > src/deep/NOTES.md
+commit 'test(src): hold it, and note what was found'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+kept_run "${work}/tree" older notes-edited
+kept 0 "red: holds" built-for "every target" \
+  "a note of another name under src, edited by a test commit, has every target built"
 
 # A build folder named from a folder under the top is the one cargo
 # itself would read those words as, asked there.
