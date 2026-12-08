@@ -177,6 +177,22 @@ ShellRoot {
             Expect.expect("a line's rows placed and its readers told are noted in its hearing",
                 noted === `parsing ${by}, comparing ${by}, placing ${by}, telling ${by},`
                     + ` hearing ${by}`, noted);
+
+            // A group's row says whether what's typed in it waits on the
+            // history, so the launcher holds a key there for its answer.
+            // Blank letters list the group's own rows and ask nothing; the
+            // history gone, nothing waits and nothing is asked.
+            const row = theEmoji.made({ kind: "emoji-group", acts: [] }, root.group);
+            const asked = link.asked;
+            Expect.expect("blank letters typed in a group wait on nothing and ask nothing",
+                row.awaits("") === false && row.awaits("  ") === false && link.asked === asked,
+                link.asked - asked);
+            Expect.expect("letters typed in a group wait on the history, asked as they're weighed",
+                row.awaits("gr") === true && link.asked === asked + 1
+                    && served.typedAsking === `${root.group}\ngr`, root.said());
+            link.wire = null;
+            Expect.expect("the history gone, letters typed in a group wait on nothing, unasked",
+                row.awaits("gri") === false && link.asked === asked + 1, root.said());
         });
     }
 }

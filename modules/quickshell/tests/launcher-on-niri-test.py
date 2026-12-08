@@ -3061,6 +3061,13 @@ def test_a_late_answer_inside_an_emoji_group_takes_the_place_of_what_stood_for_i
     step held whether its rows stand for an answer, so inside a group a late answer was still
     taken in place. What stood for it stayed above it, and not even dimmed, since the group
     still offers each of those emoji: gr kept Goblin first and selected, over Grinning face.
+
+    A key in a group is held a moment for that answer too, as one in Emoji is (Launcher.qml's
+    answersWaitedFor), and this case holds it as well: typed with the history stopped, the
+    hold runs out and the shell says the key was listed without its answer, which only a key
+    that was held says. Before, none in a group was, a group's row having no source to ask,
+    so each listed twice. Who a key there waits on, and that the answer ends the wait, are
+    held where no clock is needed (tests/awaited.qml, tests/emoji.qml).
     """
     answer = emoji_found(shell, "gr", FIRST_GROUP)
     emoji_opened(shell, FIRST_GROUP)
@@ -3077,29 +3084,6 @@ def test_a_late_answer_inside_an_emoji_group_takes_the_place_of_what_stood_for_i
     assert (shown["rows"], shown["went"], on) == (answer, 0, answer[0]), (
         f"gr's answer in {FIRST_GROUP} came in with {shown['went']} gone rows held and"
         f" {on!r} selected: stood {stood['rows']}, then {shown['rows']}"
-    )
-
-
-def test_a_key_inside_an_emoji_group_is_held_for_the_historys_answer(shell: Shell) -> None:
-    """A letter typed inside a group of Emoji waits a moment for the history's answer, as in Emoji.
-
-    A key in Emoji is held for its answer up to half a frame (Launcher.qml's answersWaitedFor),
-    so its rows land at once rather than what stood for them and then, a frame on, the answer.
-    Inside a group none was: the launcher asked a place's source whether its search waits, and
-    a group's row has none, so every key there listed twice. With the history held stopped the
-    hold runs out, and the shell says the key was listed without its answer, which only a key
-    that was held says; the answer come late is then listed whole.
-    """
-    answer = emoji_found(shell, "g", FIRST_GROUP)
-    emoji_opened(shell, FIRST_GROUP)
-    with emoji_asked_late(shell, "g"):
-        pass
-    shown = emoji_answered(shell, "g")
-    shell.close_launcher()
-    assert answer, f"the history found no emoji for g in {FIRST_GROUP}"
-    assert (shown["rows"], shown["went"]) == (answer, 0), (
-        f"g's answer in {FIRST_GROUP} came in with {shown['went']} gone rows held:"
-        f" {shown['rows']}, not {answer}"
     )
 
 

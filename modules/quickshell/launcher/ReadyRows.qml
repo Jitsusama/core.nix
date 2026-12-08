@@ -784,8 +784,14 @@ Scope {
 
     // Whether `words` typed inside `within`'s row wait on the daemon's answer, asked now if they
     // aren't yet, as typedIn asks them, so a place can have the launcher hold a key's list for
-    // it a moment (Provider.qml's awaits). None waits once answered, or with no daemon to ask.
+    // it a moment (Provider.qml's awaits). None waits once answered, or with no daemon to ask:
+    // its wire gone, nothing is asked here, since the link answers such an ask at once, with
+    // nothing, and that answer tells the launcher its rows changed (`searched`) from inside the
+    // very weighing of whether to hold the key (a council, 2026-12-08). The search asks it then,
+    // as it did before any key here was held.
     function typedAwaits(within, words) {
+        if (!link || link.wire === null)
+            return false;
         typedIn(within, words);
         return typedAsking === `${within}\n${words}`;
     }
