@@ -52248,6 +52248,45 @@ exec sleep 30 >/dev/null 2>&1
         }
     }
 
+    // Our council 000136, 8 December 2026: a sprout below a worker's
+    // hold names its model as the last two words of pi's command, a
+    // flag this let through nowhere. So where pi fences itself a lane
+    // naming a model left that road for the strict launcher, which
+    // begins nothing at home, or was refused where none is declared,
+    // though the same lane naming no model began.
+    #[test]
+    fn pi_fences_itself_told_last_the_model_a_sprout_names() {
+        use crate::declared::Kind;
+        let launch = |kind: Kind| Ok(vec!["fence".to_owned(), format!("{kind}"), "--".to_owned()]);
+        let words = |said: &[&str]| said.iter().map(|&word| word.to_owned()).collect::<Vec<_>>();
+        let model = "anthropic/claude-fable-5-2";
+        let fencing = words(&["pi", "mend the harbour", "--model", model]);
+        assert_eq!(
+            held_within(false, Some(Kind::Strict), (&fencing, "pi"), launch),
+            Ok(words(&["/usr/bin/env", "PI_SANDBOX=strict"])),
+            "its first words, then the model it names: {fencing:?}"
+        );
+        for other in [
+            words(&["pi", "--model", model]),
+            words(&["pi", "mend", "--model"]),
+            words(&["pi", "mend", "--model", "-e"]),
+            words(&["pi", "mend", "--model", "/tmp/x.ts"]),
+            words(&["pi", "mend", "--model", "../x"]),
+            words(&["pi", "--model", model, "mend"]),
+            words(&["pi", "-e", "--model", model]),
+            words(&["pi", "mend", "--model", model, "--model", model]),
+            words(&["pi", "mend", "--model", model, "-e", "x.ts"]),
+            words(&["pi", "mend", "--provider", model]),
+        ] {
+            assert_eq!(
+                held_within(false, Some(Kind::Strict), (&other, "pi"), launch),
+                Ok(words(&["fence", "strictly fenced", "--"])),
+                "a model named anywhere else, or what is no model, goes through its launcher: \
+                 {other:?}"
+            );
+        }
+    }
+
     #[test]
     fn a_held_spawns_first_text_is_never_read_by_a_shell() {
         // The start as the node runs it, through the script its login
