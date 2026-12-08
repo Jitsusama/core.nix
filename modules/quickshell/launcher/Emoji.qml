@@ -79,7 +79,8 @@ Provider {
     function made(served, key) {
         if (served.kind === "emoji-group")
             return ready.thing(served, key,
-                { hue: "text", nested: true, finds: provider.findsIn(key) });
+                { hue: "text", nested: true, finds: provider.findsIn(key),
+                    awaits: provider.awaitsIn(key) });
         const held = served.held ?? {};
         // Keyed by ready.thing's keyMade, its thing as every served row's,
         // so one claiming the launcher's own kind is kept under `row:`.
@@ -113,6 +114,9 @@ Provider {
     function findsIn(key) {
         return letters => provider.typedInGroup(key, letters);
     }
+    function awaitsIn(key) {
+        return letters => provider.awaitsInGroup(key, letters);
+    }
 
     // What's typed in a group, as the history answers it. While the answer
     // to these letters is asked, the last answer's emoji stand only where
@@ -120,6 +124,14 @@ Provider {
     function typedInGroup(key, letters) {
         const rows = ready.typedIn(key, letters) ?? [];
         return ready.typing.words === letters ? rows : Search.holding(rows, letters);
+    }
+
+    // Whether letters typed in a group wait on the history's answer,
+    // asked now if they aren't yet, so the launcher holds the key's list
+    // for it a moment there too (Launcher.qml's awaitedFor), as it does in
+    // Emoji itself (`awaits`).
+    function awaitsInGroup(key, letters) {
+        return letters.trim() !== "" && ready.typedAwaits(key, letters);
     }
 
     // The emoji the history finds for what's typed, best first, and how

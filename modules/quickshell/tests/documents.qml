@@ -309,6 +309,22 @@ ShellRoot {
             Expect.expect("ended, an answer to what was typed inside a row is let go",
                 borrower.typing.words === null && borrower.typedAsking === "",
                 JSON.stringify([borrower.typing.words, borrower.typedAsking]));
+            // What's typed inside a row says whether it waits on the daemon,
+            // asking it as typedIn does, so a place can have the launcher
+            // hold a key's list for the answer, as Emoji does in a group.
+            const awaitedFrom = link.asked;
+            Expect.expect("words typed inside a row wait on the daemon, asked as they're weighed",
+                borrower.typedAwaits(move, "dinner") && link.asked === awaitedFrom + 1,
+                link.asked - awaitedFrom);
+            Expect.expect("and weighed again, wait still and aren't asked twice",
+                borrower.typedAwaits(move, "dinner") && link.asked === awaitedFrom + 1,
+                link.asked - awaitedFrom);
+            const dinner = `find-${link.asked}`;
+            link.awaited[dinner]({ id: dinner, keys: [], rows: {} });
+            Expect.expect("answered, they wait on nothing and aren't asked again",
+                !borrower.typedAwaits(move, "dinner") && link.asked === awaitedFrom + 1,
+                JSON.stringify([borrower.typedAsking, link.asked - awaitedFrom]));
+            borrower.ended();
             link.wire = null;
             // One the daemon couldn't answer, gone or not yet there, is
             // asked again once it says hello, since nothing else asks it

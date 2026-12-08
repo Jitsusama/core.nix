@@ -7344,8 +7344,13 @@ Scope {
     // under what stood for it, each still listed as found, since the
     // group offers it, so gr led with Goblin (2026-12-08).
     function standsForItsAnswer() {
+        return sourceHeld()?.standsForItsAnswer === true;
+    }
+    // The source of the place held: the deepest step's that has one, or
+    // null at home.
+    function sourceHeld() {
         const sources = held.map(step => step.row.from ?? null).filter(from => from !== null);
-        return sources[sources.length - 1]?.standsForItsAnswer === true;
+        return sources[sources.length - 1] ?? null;
     }
 
     // Given `ordered`, a place's rows take its own order rather than the
@@ -9161,15 +9166,23 @@ Scope {
     }
     // The sources whose search of `text` awaits an answer, each asked now:
     // every source at home, as a search there gathers each collection, or
-    // inside a place, the place's own.
+    // inside a place, the place's own. Inside a row of a place that finds
+    // what's typed itself (`finds`), as a group of Emoji does, the row
+    // says whether that waits (`awaits`) and its place's source says when
+    // it's answered (foundMore): asked of a source alone, no key in a
+    // group was held, so each listed what stood for its answer and then,
+    // a frame on, the answer.
     function awaitedFor(text) {
         if (held.length === 0) {
             if (text.replace(/\s+/g, "").length < 2)
                 return [];
             return sources.filter(source => source.awaits?.(text) === true);
         }
-        const from = held[held.length - 1].row.from;
-        return from && from.awaits?.(text) === true ? [from] : [];
+        const row = held[held.length - 1].row;
+        if (row.from)
+            return row.from.awaits?.(text) === true ? [row.from] : [];
+        const place = sourceHeld();
+        return place !== null && row.awaits?.(text) === true ? [place] : [];
     }
     // How many searches of what's typed have run, refreshes aside, for the
     // check that a burst is searched once.
