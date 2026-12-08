@@ -381,7 +381,12 @@ pub(in crate::node::worker) fn said_looser<S>(
 /// ([`is_a_room`]) and its agent fence opens nothing of the person's
 /// ([`Shared::opens_nothing`]). Only a hold this node itself says it
 /// started looser than strict sprouts so ([`said_looser`]), so no
-/// lane is looser than its asker's: any other sprouts strict here.
+/// lane is looser than its asker's: any other sprouts strict here,
+/// and the log says which of the three held it so. Until
+/// 8 December 2026 it said none, and where the strict fence holds
+/// no session of the agent's the refusal that follows names the
+/// strict fence alone, so nobody could tell a hold whose fence was
+/// never said from an agent fence that had gained a secret.
 ///
 /// # Errors
 ///
@@ -403,12 +408,23 @@ pub(super) fn fenced_as<S: Store>(
             )
         });
     }
-    let a_room = looser.is_ok() && shared.opens_nothing() && is_a_room(shared);
-    Ok(if a_room {
-        FenceKind::Fence
-    } else {
+    let strict = match looser {
+        Err(why) => Some(why),
+        Ok(()) if !shared.opens_nothing() => Some(format!(
+            "the agent fence {} declares opens something of the person's, or no \
+             launcher it declares starts it",
+            shared.machine
+        )),
+        Ok(()) if !is_a_room(shared) => Some(format!(
+            "no word of {} or its node tells a room",
+            shared.machine
+        )),
+        Ok(()) => None,
+    };
+    Ok(strict.map_or(FenceKind::Fence, |why| {
+        said!("a lane sprouted below {hold} is declared strict: {why}");
         FenceKind::Strict
-    })
+    }))
 }
 
 /// Whether this machine is a room, for the fence a lane sprouted
@@ -419,18 +435,26 @@ pub(super) fn fenced_as<S: Store>(
 /// maker's relay on, never the stricter one that only denies: no
 /// node runs unattended yet, so by the first alone a seat's lane
 /// below itself was declared strict on every room, whose image
-/// starts none so, and never stood. Or the machine declares that its
-/// strict fence holds no session of the agent's
+/// starts none so, and never stood. That reading wants a record
+/// with no mark of having been kept on an end's first word and a
+/// worker's declaration, and holds the record's name against no
+/// link: a worker so made is taken as holding no person's things,
+/// whoever its node was started for. Or the machine declares itself
+/// a worker whose strict fence holds no session of the agent's
 /// ([`crate::declared::Declared::holds_no_agent`]), as a room's image
 /// does: a strict lane there is refused every time, so the choice is
-/// that or the level of its asker's hold, which the node already
-/// says is no stricter. A declaration that can't be read says no
-/// such thing.
+/// that or the agent fence, no looser than its asker's hold. The
+/// word alone tells no room: any machine whose strict sandbox is too
+/// tight for an agent may say it, a person's own among them, and
+/// as first written on 8 December 2026 the word alone told one, so
+/// a lane below a fenced hold there began in the agent fence among
+/// that person's things (our council 000132).
+/// A declaration that can't be read says no such thing.
 fn is_a_room<S: Store>(shared: &Shared<S>) -> bool {
     shared.processes.is_unattended()
         || shared.reads_its_maker().is_ok()
         || crate::declared::read(&shared.declared)
-            .is_some_and(|said| said.holds_no_agent(Kind::Strict))
+            .is_some_and(|said| said.is_worker() && said.holds_no_agent(Kind::Strict))
 }
 
 /// What `room` lacks to be a room beside this one that what `asks`

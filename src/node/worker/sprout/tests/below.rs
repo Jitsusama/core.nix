@@ -2,10 +2,11 @@
 //! whose node was started as a machine's a person may work at, as
 //! every room's is while none runs unattended: the room's agent
 //! fence where the node reads for itself the machine that made it,
-//! or where the machine declares that its strict fence holds no
-//! session of the agent's; and strict, or refused in words, wherever
-//! neither holds, the agent fence opens something of the person's,
-//! or the hold wasn't started looser than strict by the node's word.
+//! or where the machine declares itself a worker whose strict fence
+//! holds no session of the agent's; and strict, or refused in words,
+//! wherever neither holds, the agent fence opens something of the
+//! person's, or the hold wasn't started looser than strict by the
+//! node's word, with the log saying which.
 
 use super::super::super::super::Shared;
 use super::beside::{a_room, fenced_by, sprouts};
@@ -110,6 +111,59 @@ async fn a_sprout_below_its_hold_begins_at_its_fence_level_where_strict_holds_no
     );
 }
 
+// Our council 000132, 8 December 2026: that a strict fence holds no
+// agent's session is any machine's to say whose strict sandbox is too
+// tight for one, a person's own among them, and as first written the
+// word alone told a room. On a machine declaring itself no worker a
+// lane below a fenced hold began in the agent fence, among that
+// person's things. It tells a room only beside a worker's
+// declaration: anywhere else the lane is refused in words, as it was.
+#[tokio::test]
+async fn a_sprout_below_its_hold_is_refused_where_no_worker_says_strict_holds_no_agent() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given) = skiff(dir.path());
+    declares(&room, |said| said.costs_money = false);
+    strict_holds_no_agent(&room);
+    let refused = sprouts_below(&room, &given)
+        .await
+        .expect_err("on a machine that declares itself no worker");
+    assert!(refused.contains(HOLDS_NONE), "{refused}");
+    assert!(!given.exists(), "and nothing began there");
+}
+
+// The same council: a lane held strict said nowhere which bar held
+// it, and where the strict fence holds none the refusal that follows
+// names that fence alone and sends its asker to another machine. So
+// a hold whose fence was never said, an agent fence that gained a
+// secret and a machine no word tells a room read alike to the seat
+// and to whoever read the room's log. The log says which.
+#[tokio::test]
+async fn the_log_says_which_bar_held_a_lane_below_its_hold_strict() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given) = skiff(dir.path());
+    strict_holds_no_agent(&room);
+    opens_a_secret(&room, true);
+    let _ = sprouts_below(&room, &given).await;
+    opens_a_secret(&room, false);
+    let said = room.held.join("5e551011.fenced");
+    fs::remove_file(&said).expect("its fence is said no more");
+    let _ = sprouts_below(&room, &given).await;
+    crate::hold::say_fenced(&room.held, "5e551011", Kind::Fence).expect("said fenced");
+    declares(&room, |said| said.costs_money = false);
+    let _ = sprouts_below(&room, &given).await;
+    let logged = crate::lines::said();
+    for why in [
+        "a lane sprouted below 5e551011 is declared strict: the agent fence skiff declares opens",
+        "a lane sprouted below 5e551011 is declared strict: this node said no fence it started",
+        "a lane sprouted below 5e551011 is declared strict: no word of skiff or its node tells",
+    ] {
+        assert!(
+            logged.iter().any(|line| line.contains(why)),
+            "the log says {why:?}: {logged:?}"
+        );
+    }
+}
+
 /// Has `room`'s agent fence open a secret of the person's, or none
 /// once more.
 fn opens_a_secret(room: &Shared<Memory>, opens: bool) {
@@ -187,6 +241,11 @@ async fn a_sprout_below_its_hold_on_a_room_its_maker_made_is_no_looser_than_its_
         "where the agent fence opens a secret"
     );
     opens_a_secret(&room, false);
+    assert_eq!(
+        sprouts_below(&room, &given).await,
+        Ok("FENCED=fence"),
+        "and in the agent fence once it opens none, so what follows holds it"
+    );
     fs::remove_file(room.held.join("5e551011.fenced")).expect("its fence is said no more");
     assert_eq!(
         sprouts_below(&room, &given).await,
@@ -216,22 +275,84 @@ async fn a_sprout_below_its_hold_is_refused_where_strict_holds_none_and_it_may_b
         .await
         .expect_err("where the agent fence opens a secret");
     assert!(refused.contains(HOLDS_NONE), "{refused}");
+    assert!(!given.exists(), "and nothing began");
     opens_a_secret(&room, false);
+    assert_eq!(
+        sprouts_below(&room, &given).await,
+        Ok("FENCED=fence"),
+        "and in the agent fence once it opens none, so what follows holds it"
+    );
     fs::remove_file(room.held.join("5e551011.fenced")).expect("its fence is said no more");
     let refused = sprouts_below(&room, &given)
         .await
         .expect_err("from a hold whose fence was never said");
     assert!(refused.contains(HOLDS_NONE), "{refused}");
+    assert!(!given.exists(), "and nothing began");
     crate::hold::say_fenced(&room.held, "5e551011", Kind::Strict).expect("said strict");
     let refused = sprouts_below(&room, &given)
         .await
         .expect_err("from a hold started strict");
     assert!(refused.contains(HOLDS_NONE), "{refused}");
+    assert!(!given.exists(), "and nothing began");
+}
+
+// Both words of a room stand behind the same bars, so neither lets a
+// lane below past one: a hold whose fence another account may say,
+// sessions that run as the node's own account, and an agent fence
+// that opens a forge each leave the lane strict where the node reads
+// its maker, and refused where the strict fence holds none.
+#[tokio::test]
+async fn neither_word_of_a_room_lets_a_lane_below_past_a_bar_on_its_hold_or_its_fence() {
+    use std::os::unix::fs::PermissionsExt as _;
+    for by_its_maker in [true, false] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut room, given) = skiff(dir.path());
+        if by_its_maker {
+            kestrel_made(&mut room, dir.path());
+        } else {
+            strict_holds_no_agent(&room);
+        }
+        let held = |began: Result<&'static str, String>, why: &str| match began {
+            Ok(fence) if by_its_maker => assert_eq!(fence, "FENCED=strict", "{why}"),
+            Err(said) if !by_its_maker => assert!(said.contains(HOLDS_NONE), "{why}: {said}"),
+            other => panic!("{why}, by its maker {by_its_maker}: {other:?}"),
+        };
+        let agents = Ok("FENCED=fence");
+        assert_eq!(sprouts_below(&room, &given).await, agents, "a room");
+        let said = room.held.join("5e551011.fenced");
+        fs::set_permissions(&said, fs::Permissions::from_mode(0o666)).expect("open to all");
+        held(
+            sprouts_below(&room, &given).await,
+            "from a hold whose fence anyone may say",
+        );
+        fs::remove_file(&said).expect("it goes");
+        crate::hold::say_fenced(&room.held, "5e551011", Kind::Fence).expect("said fenced");
+        assert_eq!(sprouts_below(&room, &given).await, agents, "said anew");
+        room.starts_apart = false;
+        held(
+            sprouts_below(&room, &given).await,
+            "where sessions run as the node's own account",
+        );
+        room.starts_apart = true;
+        assert_eq!(sprouts_below(&room, &given).await, agents, "apart again");
+        declares(&room, |said| {
+            let fences = said.fence.as_mut().expect("its fences");
+            let doors = fences.get_mut(&Kind::Fence).expect("an agent fence");
+            doors.forges.insert("github".to_owned());
+        });
+        held(
+            sprouts_below(&room, &given).await,
+            "where the agent fence opens a forge",
+        );
+    }
 }
 
 // It is the strict fence's own word that is read. A machine saying
-// it of its agent fence alone, or declaring what can't be read, says
-// nothing of its strict one, so its lane is no looser than it was.
+// it of its agent fence alone says nothing of its strict one, so its
+// lane is no looser than it was. One declaring what can't be read
+// starts no lane at all: an agent fence nobody can read opens what
+// it may, so the lane is held strict before any word of a room is
+// asked for, and no launcher is read to start it.
 #[tokio::test]
 async fn a_sprout_below_its_hold_is_strict_where_the_strict_fence_says_no_such_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -254,6 +375,12 @@ async fn a_sprout_below_its_hold_is_strict_where_the_strict_fence_says_no_such_w
         "on a machine that says it of its agent fence alone"
     );
     fs::write(&room.declared, "{").expect("a declaration past reading");
-    let began = sprouts_below(&room, &given).await;
-    assert_ne!(began, Ok("FENCED=fence"), "past reading: {began:?}");
+    let refused = sprouts_below(&room, &given)
+        .await
+        .expect_err("a declaration past reading");
+    assert!(
+        refused.contains("declares no way to run a command as its strictly fenced sessions run"),
+        "{refused}"
+    );
+    assert!(!given.exists(), "and nothing began");
 }
