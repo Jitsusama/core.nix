@@ -15955,8 +15955,15 @@ answered, and `ending` as it said, `gently` or `killed`; or
 hold it is refused so, in this node's words, naming the hold asked
 alone, since that one may still run; the node's log names the
 hold answered, and a name the machine gave that isn't the one it
-was asked as. Every hold that is no such start is refused in the same
-words, naming the hold as asked, the asker's address and its hold,
+was asked as. Where that machine refuses, the asker is told
+`<machine> refused the end of <held>, in its own words:` and then
+why as that machine said it, each character a log line would
+escape said as a space and what is past 600 characters left off,
+saying `(cut short)`: those words are that machine's choosing,
+never this node's.
+
+A hold that is no such start is refused in one set of words,
+whichever it is, naming the hold as asked, the asker's address and its hold,
 so an asker learns nothing of another cell's starts. Of an asker
 whose hold and session it could tell, the node's log says who
 asked, in which hold, and what came of it. An `EndStarted`
