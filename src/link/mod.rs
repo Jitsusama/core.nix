@@ -51404,6 +51404,309 @@ mod tests {
                "to": "skiff", "left": false, "maker": true})
     }
 
+    /// How skiff's end hears tern where tern asks it the start of a
+    /// session carried back ([`start_asked_back`]).
+    #[derive(Debug, Clone, Copy)]
+    struct Back<'a> {
+        /// Whether tern is a worker of skiff's by its way in: one
+        /// skiff's node dials, as it dials a machine it made, by a way
+        /// that releases it and pins its name, and that proves none.
+        /// Any other came in by a key pinned to its name.
+        worker: bool,
+        /// Whether a make of skiff's booked that name, where it dials.
+        booked: bool,
+        /// The workers whose gates skiff answers, as its list names
+        /// each on a line, where it answers any.
+        gates: Option<&'a str>,
+        /// The carry skiff's node asks tern first, if any: its quest,
+        /// the machine it goes to, and whether skiff's node says it
+        /// saw the person's own login ask.
+        carry: Option<(&'a str, &'a str, bool)>,
+        /// Whether tern answers that carry before it asks the start.
+        answered: bool,
+    }
+
+    impl Back<'_> {
+        /// Tern a room skiff made and dials, asked to carry
+        /// [`CARRIED`] back to skiff for the person, that carry not
+        /// yet answered, and skiff answering no gates.
+        const ASKED: Self = Self {
+            worker: true,
+            booked: true,
+            gates: None,
+            carry: Some((CARRIED, "skiff", true)),
+            answered: false,
+        };
+    }
+
+    /// Skiff's end of a link with tern, heard as a [`Back`] says, and
+    /// tern's end of it in hand.
+    struct BackLink {
+        /// What asks tern for skiff's node.
+        asks: starts::Asks,
+        /// What skiff's end says to tern.
+        lines: FarLines,
+        /// Where tern says to skiff.
+        far: WriteHalf<DuplexStream>,
+        /// Each ask skiff's node was handed.
+        handed: mpsc::UnboundedReceiver<crate::wire::Request>,
+        /// Skiff's folder, kept while the link is.
+        _dir: tempfile::TempDir,
+    }
+
+    /// Skiff linked with tern as `back` says, its node answering each
+    /// start relayed to it ([`relays_node`]), once skiff's end has
+    /// heard tern's hello and takes its node's asks of tern.
+    async fn skiff_linked_back(back: Back<'_>) -> BackLink {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let asks = starts::Asks::default();
+        let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let gates = back.gates.map(|listed| {
+            let file = dir.path().join("answers-for");
+            std::fs::write(&file, listed).expect("the list written");
+            Arc::new(Gates::new(PathBuf::from("/bin/sh"), file).expect("the gates"))
+        });
+        let starting = Starting {
+            asking: Some(Asking::Kept(asks.clone(), there)),
+            gates,
+            ..steering(dir.path())
+        };
+        let handed = relays_node(&starting.node);
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let (worker, booked) = (back.worker, back.booked);
+        tokio::spawn(async move {
+            let end = connection(reading, writing);
+            let (store, starting) = (Memory::default(), Some(starting));
+            if worker {
+                let named = Arc::new(OnceLock::from("tern".to_owned()));
+                let end = Connection {
+                    worker: true,
+                    releases: true,
+                    named: Some(named),
+                    booked: booked.then(|| "tern".to_owned()),
+                    ..end
+                };
+                run(store, &realm("skiff"), end, None, starting).await
+            } else {
+                let keyed = Proven {
+                    by: realm("skiff"),
+                    far: "tern".to_owned(),
+                };
+                run(store, &keyed, end, None, starting).await
+            }
+        });
+        let (far_reading, mut far) = tokio::io::split(far);
+        let mut lines = BufReader::new(far_reading).lines();
+        let have = Frame::Have {
+            messages: Vec::new(),
+            living: Some(Vec::new()),
+        };
+        // A steer first, whose answer says skiff's end has heard
+        // tern's hello and takes its node's asks of tern.
+        let steer = Frame::Steer {
+            ask: 7,
+            address: "16V6F4".to_owned(),
+            steer: json!({"text": "carry on"}),
+            checked: false,
+        };
+        says(
+            &mut far,
+            &[Frame::Hello(realm("tern").hello()), have, steer],
+        )
+        .await;
+        started_for(&mut lines, &[7]).await;
+        BackLink {
+            asks,
+            lines,
+            far,
+            handed,
+            _dir: dir,
+        }
+    }
+
+    /// What skiff answers `start` as tern asks it over a link heard
+    /// as `back` says, and each start its node was handed: the machine
+    /// it was said relayed from, the start, and whether it was said
+    /// proven.
+    async fn start_asked_back(back: Back<'_>, start: Start) -> (Reply, Vec<(String, Start, bool)>) {
+        let mut link = skiff_linked_back(back).await;
+        // In hand to the end where tern leaves it unanswered.
+        let mut _carrying = None;
+        if let Some((quest, to, checked)) = back.carry {
+            let (asks, quest, to) = (link.asks.clone(), quest.to_owned(), to.to_owned());
+            let carrying =
+                tokio::spawn(async move { asks.carry("tern", &quest, &to, checked).await });
+            let a_carry = |frame: &Frame| matches!(frame, Frame::Carry { .. });
+            let heard = heard_until(&mut link.lines, a_carry).await;
+            let Some(Frame::Carry { ask, .. }) = heard.last() else {
+                panic!("skiff asked tern no carry: {heard:?}");
+            };
+            if back.answered {
+                let carried = Frame::Started {
+                    ask: *ask,
+                    reply: Ok(Response::Carried(json!({}))),
+                };
+                says(&mut link.far, &[carried]).await;
+                // Its asker is answered once skiff's end has heard it.
+                let answered = carrying.await.expect("the ask ends");
+                assert!(
+                    matches!(answered, Ok(Ok(Response::Carried(_)))),
+                    "the carry is answered: {answered:?}"
+                );
+            } else {
+                _carrying = Some(carrying);
+            }
+        }
+        let asked = Frame::Start {
+            ask: 9,
+            start: Box::new(start),
+        };
+        says(&mut link.far, &[asked]).await;
+        let reply = started_for(&mut link.lines, &[9]).await.remove(&9);
+        let handed = std::iter::from_fn(|| link.handed.try_recv().ok())
+            .map(|request| match request {
+                crate::wire::Request::Relayed {
+                    from,
+                    start,
+                    proven,
+                    ..
+                } => (from, start, proven),
+                other => panic!("skiff's node was asked {other:?}"),
+            })
+            .collect();
+        (reply.expect("answered"), handed)
+    }
+
+    // KP0L6A's 517e9fc5 and 57512a5d, 8 December 2026: an agent on a
+    // room starts nothing on the machine that made it. A session that
+    // room carries back arrives as a start its end asks, and that is
+    // refused as each a worker asks is but a gate, in the same words,
+    // whatever else stands: here where this end asked that room no
+    // carry, or another quest's, or one bound elsewhere, or one its
+    // node didn't say the person's own login asked, or one the room
+    // has answered already; and where the start is anything but that
+    // room's own carry's arrival here, nobody having ordered it, word
+    // for word.
+    #[tokio::test]
+    async fn a_workers_start_of_a_carried_session_stays_refused_but_for_a_carry_asked_back() {
+        let home = || arrival("tern", "skiff", "01b2");
+        let asked = |carry| Back {
+            carry,
+            ..Back::ASKED
+        };
+        let answered = Back {
+            answered: true,
+            ..Back::ASKED
+        };
+        let ordered = crate::carry::Ordered {
+            by: "16V6F4".to_owned(),
+            why: "it needs the camera".to_owned(),
+        };
+        let one = crate::carry::Done {
+            session: "01b2".to_owned(),
+            started_before: None,
+        };
+        let mut bidden = crate::carry::arriving(CARRIED, "tern", "skiff", &one, Some(&ordered));
+        bidden.once = home().once;
+        let titled = Start {
+            title: Some("a title".to_owned()),
+            ..home()
+        };
+        let mut elsewhere = home();
+        let wren = crate::placement::Need::Machine("wren".to_owned());
+        elsewhere.work.needs.push(wren);
+        let mut longer = home();
+        longer.command.push("more".to_owned());
+        let cases = [
+            ("no carry asked of tern", asked(None), home()),
+            (
+                "another quest's carry asked",
+                asked(Some(("QEST-20261124-SKIFF2", "skiff", true))),
+                home(),
+            ),
+            (
+                "a carry bound for another machine",
+                asked(Some((CARRIED, "wren", true))),
+                home(),
+            ),
+            (
+                "a carry the person's login wasn't seen to ask",
+                asked(Some((CARRIED, "skiff", false))),
+                home(),
+            ),
+            ("a carry tern answered already", answered, home()),
+            ("one an orchestrator ordered", Back::ASKED, bidden),
+            ("a start that says a title", Back::ASKED, titled),
+            ("one bound for another machine too", Back::ASKED, elsewhere),
+            ("one whose command says more", Back::ASKED, longer),
+            (
+                "one that left another machine",
+                Back::ASKED,
+                arrival("wren", "skiff", "01b2"),
+            ),
+            (
+                "one whose session is no id",
+                Back::ASKED,
+                arrival("tern", "skiff", "../01b2"),
+            ),
+        ];
+        for (what, back, start) in cases {
+            let (reply, handed) = start_asked_back(back, start).await;
+            assert_eq!(
+                reply,
+                Err("skiff starts nothing for a worker".to_owned()),
+                "{what} is refused as every start of a worker's"
+            );
+            assert!(
+                handed.is_empty(),
+                "{what}: skiff's node is handed nothing: {handed:?}"
+            );
+        }
+        let gated = Back {
+            gates: Some("tern\n"),
+            ..asked(None)
+        };
+        let (reply, handed) = start_asked_back(gated, home()).await;
+        assert_eq!(
+            reply,
+            Err(
+                "skiff starts nothing for a worker but a gate or lend it answers: it may ask \
+                 only `nix-offload answer` or `nix-offload lend` (program)"
+                    .to_owned()
+            ),
+            "and where skiff answers tern's gates it is refused as no gate"
+        );
+        assert!(handed.is_empty(), "its node handed nothing: {handed:?}");
+    }
+
+    // The same start from a machine that is no worker of skiff's by
+    // its way in, as one of the person's own is, was always handed to
+    // skiff's node whole, in no fence this end adds, whether or not
+    // skiff asked it a carry.
+    #[tokio::test]
+    async fn a_carried_sessions_start_from_no_worker_is_handed_on_whole_in_no_fence_added() {
+        let home = arrival("tern", "skiff", "01b2");
+        for carry in [None, Back::ASKED.carry] {
+            let peer = Back {
+                worker: false,
+                carry,
+                ..Back::ASKED
+            };
+            let (reply, handed) = start_asked_back(peer, home.clone()).await;
+            assert!(
+                matches!(&reply, Ok(Response::Started(started)) if started.held == "arrived"),
+                "skiff's node started it: {reply:?}"
+            );
+            let [(from, start, proven)] = handed.as_slice() else {
+                panic!("skiff's node was handed one start: {handed:?}");
+            };
+            assert_eq!((from.as_str(), *proven), ("tern", true), "tern's, proven");
+            assert_eq!(start.command, home.command, "as it was asked");
+            assert_eq!(start.work.fence, None, "declaring no fence it didn't");
+        }
+    }
+
     /// A node at `socket` that answers each start relayed to it as
     /// started on skiff, telling of it, and refuses all else.
     fn relays_node(socket: &std::path::Path) -> mpsc::UnboundedReceiver<crate::wire::Request> {
