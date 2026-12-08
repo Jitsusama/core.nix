@@ -139,17 +139,19 @@ SPOKEN = "occupied"
 # What the list a level out says of its search across what every cell says
 # once the choice is on it; the row of the newest thing one of the stand-in
 # node's cells says it did; a word two of its cells say they
-# do now and no cell is named by; and the end of what one of them does, with
-# how the title counts those two cells and their two lines. Before the
-# word, a word of the fourth thing that cell did, which is older than the
-# latest it lists, and how the title counts the rows shown of those held.
+# do now and no cell is named by; the end of what one of them does; what he
+# said to the other, which holds the word too; and how the title counts
+# those two cells and their three rows. Before the word, a word of the
+# fourth thing that cell did, which is older than the latest it lists, and
+# how the title counts the rows shown of those held.
 SEARCH = "what every cell says it landed"
 LATELY = "merged    Link the Rooms a Pair at a Time  core.nix"
 OLDER = "feat(rooms)"
-LISTED = "32 of 33"
+LISTED = "35 of 36"
 AGAIN = "again"
 SAYS_IT = "the first pair again"
-FOUR = "4 of 33"
+HEARD = "you said  Cut the keys again"
+FIVE = "5 of 36"
 # What the outline's row says of the stand-in cell's two boxes, which is
 # how his editor says a closed fold: how many rows, and the first's words.
 # Then a word of the second box's first line, how the finder's title counts
@@ -626,8 +628,8 @@ def across_what_cells_say(desk: Desk, pictures: Path) -> None:
     held(lambda: shows(SEARCH), "- and j twice hadn't gone on to the search across the cells")
     press("-k", "Return")
     held(
-        lambda: shows(ASKS) and shows(SAYS_IT) and shows(LATELY),
-        "Return hadn't gone in to what every cell says and did, under each cell",
+        lambda: shows(ASKS) and shows(SAYS_IT) and shows(LATELY) and shows(HEARD),
+        "Return hadn't gone in to what every cell says, did and was told, under each cell",
     )
     held(
         lambda: shows(LISTED) and not shows(OLDER),
@@ -636,8 +638,8 @@ def across_what_cells_say(desk: Desk, pictures: Path) -> None:
     shot(pictures, "17a-minus-j-j-return")
     press(f"/{AGAIN}")
     held(
-        lambda: shows(SAYS_IT) and shows(FOUR),
-        "a word typed hadn't kept the two cells that say it, each with its line",
+        lambda: shows(SAYS_IT) and shows(HEARD) and shows(FIVE),
+        "a word typed hadn't kept the two cells that say it or were told it, each with those rows",
     )
     shot(pictures, "17b-slash-a-word")
     press("-k", "Escape")
