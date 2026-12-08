@@ -8,11 +8,16 @@
 //!
 //! The kernel refuses that to an account whose pipes together are past
 //! `fs.pipe-user-pages-soft`, and makes each new pipe of such an account
-//! two pages, an eighth of a second. On 8 December that lost both sides of
-//! a call, and the one line said, "stays small", gave no size. So what's
-//! said here is the size read back, never the one asked for, and the ask
-//! is made again as the sound is read: the account's other pipes close as
-//! their programs end, and the next ask is then granted.
+//! two pages, an eighth of a second where a page is 4 KiB. On 8 December
+//! that lost both sides of a call, and the one line said, "stays small",
+//! gave no size. So what's said here is the size read back, never the one
+//! asked for; an ask refused is made for half as much, and half again,
+//! since an account near its limit may be let a smaller pipe; and the
+//! whole ask is made again as the sound is read: the account's other
+//! pipes close as their programs end, and a later ask is then granted.
+//! That day they were a node's and its tunnels', 1,298 in all, which end
+//! as their links do; the machine's limit is raised beside this
+//! (modules/memory), and this is for the account that passes that too.
 
 use std::io::{self, Read};
 use std::os::fd::{AsFd, AsRawFd};
@@ -24,13 +29,17 @@ use dictation::mel::RATE;
 /// sound, the most an account may ask for.
 const WANTED: usize = 1 << 20;
 
-/// How long after a refused ask the next is made: often enough that a
-/// call doesn't go far on a small pipe once there's room, and one system
-/// call each time.
+/// How long after a refused ask the next is made, while the recorder's
+/// sound is read: often enough that a call doesn't go far on a small
+/// pipe once there's room, and a few system calls each time.
 const ASK_AGAIN: Duration = Duration::from_secs(5);
 
+/// What an ask came to: why the kernel refused all that was asked for,
+/// if it did, and what the pipe holds after it, if that can be read.
+type Answer = (Option<io::Error>, io::Result<usize>);
+
 /// Asks the kernel to let a pipe hold `bytes`, giving what it then holds,
-/// which is `bytes` rounded up to whole pages.
+/// which is `bytes` rounded up to a power of two of pages.
 fn ask(pipe: &impl AsFd, bytes: usize) -> io::Result<usize> {
     let bytes = libc::c_int::try_from(bytes).map_err(io::Error::other)?;
     // SAFETY: the descriptor is open while `pipe` is borrowed, and
@@ -45,6 +54,37 @@ fn holds(pipe: &impl AsFd) -> io::Result<usize> {
     // F_GETPIPE_SZ takes nothing more.
     let held = unsafe { libc::fcntl(pipe.as_fd().as_raw_fd(), libc::F_GETPIPE_SZ) };
     usize::try_from(held).map_err(|_| io::Error::last_os_error())
+}
+
+/// Asks for `wanted`, and for half as much each time that's refused,
+/// for as long as it's more than the `held` a pipe has, so nothing asked
+/// can shrink it. Gives why the first was refused, if it was.
+fn ask_down(
+    wanted: usize,
+    held: usize,
+    mut ask: impl FnMut(usize) -> io::Result<usize>,
+) -> Option<io::Error> {
+    let mut why = None;
+    let mut bytes = wanted;
+    while bytes > held {
+        match ask(bytes) {
+            Ok(_) => break,
+            Err(refused) => {
+                why.get_or_insert(refused);
+            }
+        }
+        bytes /= 2;
+    }
+    why
+}
+
+/// Asks the kernel for `wanted` of a pipe, or the most under it that it
+/// grants, and reads back what the pipe then holds.
+fn grow<P: AsFd>(pipe: &P, wanted: usize) -> Answer {
+    let why = holds(pipe)
+        .ok()
+        .and_then(|held| ask_down(wanted, held, |bytes| ask(pipe, bytes)));
+    (why, holds(pipe))
 }
 
 /// How long a recorder's sound takes to fill `bytes`, in milliseconds: it
@@ -91,7 +131,7 @@ impl Room {
         Some(format!(
             "call-transcripts: the pipe of {whose} holds {held} bytes, about {} ms of its \
              sound, not the {} asked for ({why}): a reader kept waiting longer than that \
-             loses sound. Asking again every {} s",
+             loses sound. It's asked again every {} s while its sound is read",
             lasts(held),
             self.wanted,
             ASK_AGAIN.as_secs()
@@ -111,21 +151,33 @@ pub struct Roomy<P> {
     whose: String,
     room: Room,
     asked: Instant,
+    /// How long after an ask the next is made.
+    again: Duration,
+    /// What asks the kernel, [`grow`] but in a test.
+    grow: fn(&P, usize) -> Answer,
 }
 
 impl<P: AsFd> Roomy<P> {
     /// Asks for `WANTED` at once, saying what the pipe holds if that's
     /// refused. `whose` names the recorder in what's said.
     pub fn over(pipe: P, whose: &str) -> Self {
-        Self::wanting(pipe, whose, WANTED)
+        Self::asking(pipe, whose, WANTED, ASK_AGAIN, grow::<P>)
     }
 
-    fn wanting(pipe: P, whose: &str, wanted: usize) -> Self {
+    fn asking(
+        pipe: P,
+        whose: &str,
+        wanted: usize,
+        again: Duration,
+        grow: fn(&P, usize) -> Answer,
+    ) -> Self {
         let mut roomy = Self {
             pipe,
             whose: whose.to_owned(),
             room: Room::of(wanted),
             asked: Instant::now(),
+            again,
+            grow,
         };
         roomy.ask();
         roomy
@@ -135,8 +187,8 @@ impl<P: AsFd> Roomy<P> {
     /// size can't be read is said so and not asked about again.
     fn ask(&mut self) {
         self.asked = Instant::now();
-        let why = ask(&self.pipe, self.room.wanted).err();
-        match holds(&self.pipe) {
+        let (why, held) = (self.grow)(&self.pipe, self.room.wanted);
+        match held {
             Ok(held) => {
                 if let Some(line) = self.room.heard(&self.whose, held, why.as_ref()) {
                     eprintln!("{line}");
@@ -155,7 +207,7 @@ impl<P: AsFd> Roomy<P> {
 
 impl<P: AsFd + Read> Read for Roomy<P> {
     fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
-        if self.room.small() && self.asked.elapsed() >= ASK_AGAIN {
+        if self.room.small() && self.asked.elapsed() >= self.again {
             self.ask();
         }
         self.pipe.read(into)
@@ -164,7 +216,9 @@ impl<P: AsFd + Read> Read for Roomy<P> {
 
 #[cfg(test)]
 mod tests {
-    use std::io::Write;
+    use std::fs::{self, File};
+    use std::io::{PipeReader, Write};
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::*;
 
@@ -187,29 +241,168 @@ mod tests {
         );
         assert!(
             1 < held && held < made,
-            "asked for 1 byte of a pipe made at {made}, it holds {held}: a page was expected"
+            "asked for 1 byte of a pipe made at {made}, it holds {held}: less than it was \
+             made with, and no less than a page, was expected"
         );
     }
 
     #[test]
-    fn whichever_way_an_ask_goes_the_size_read_is_the_kernel_s() {
+    fn an_ask_past_what_an_account_may_have_is_refused_with_the_kernel_s_reason() {
         let (out, _into) = io::pipe().expect("a pipe is made");
         let made = holds(&out).expect("a new pipe says what it holds");
-        // More than any account without privilege may ask for; with it,
-        // the kernel may grant it.
-        let most = usize::try_from(libc::c_int::MAX).expect("an int's most fits a usize");
-        match ask(&out, most) {
+        let most: usize = fs::read_to_string("/proc/sys/fs/pipe-max-size")
+            .expect("the kernel says the most a pipe may be asked to hold")
+            .trim()
+            .parse()
+            .expect("the most a pipe may hold is a number");
+        // Twice the most an account without privilege may ask for, which
+        // one with it is granted; a machine whose most is past 512 MiB
+        // grants it to either.
+        match ask(&out, (most * 2).min(1 << 30)) {
             Ok(set) => assert_eq!(
                 holds(&out).expect("a grown pipe says what it holds"),
                 set,
                 "a granted ask answered {set}, and the pipe reads otherwise"
             ),
-            Err(why) => assert_eq!(
-                holds(&out).expect("a refused pipe says what it holds"),
-                made,
-                "an ask refused ({why}) moved a pipe made at {made}"
-            ),
+            Err(why) => {
+                assert_eq!(
+                    why.kind(),
+                    io::ErrorKind::PermissionDenied,
+                    "an ask past the most of {most} was refused as {why}"
+                );
+                assert_eq!(
+                    holds(&out).expect("a refused pipe says what it holds"),
+                    made,
+                    "an ask refused ({why}) moved a pipe made at {made}"
+                );
+            }
         }
+    }
+
+    #[test]
+    fn an_ask_no_int_holds_and_a_file_that_s_no_pipe_are_errors_not_sizes() {
+        let (out, _into) = io::pipe().expect("a pipe is made");
+        let made = holds(&out).expect("a new pipe says what it holds");
+        let asked = ask(&out, usize::MAX);
+        assert!(asked.is_err(), "an ask of usize::MAX answered {asked:?}");
+        assert_eq!(
+            holds(&out).expect("the pipe still says what it holds"),
+            made,
+            "an ask never made moved a pipe made at {made}"
+        );
+        let null = File::open("/dev/null").expect("/dev/null opens");
+        let held = holds(&null);
+        assert!(held.is_err(), "/dev/null was read to hold {held:?}");
+        let roomy = Roomy::over(null, MINE);
+        assert!(
+            !roomy.room.small(),
+            "what's no pipe is asked about again: {:?}",
+            roomy.room
+        );
+    }
+
+    #[test]
+    fn a_refused_ask_is_made_for_half_as_much_and_never_for_less_than_is_held() {
+        let mut asked = Vec::new();
+        let why = ask_down(WANTED, 8192, |bytes| {
+            asked.push(bytes);
+            if bytes > 262_144 {
+                Err(refused())
+            } else {
+                Ok(bytes)
+            }
+        });
+        assert_eq!(
+            asked,
+            [1_048_576, 524_288, 262_144],
+            "an account let 256 KiB wasn't asked for it after two refusals"
+        );
+        assert_eq!(
+            why.map(|why| why.kind()),
+            Some(io::ErrorKind::PermissionDenied),
+            "why the whole ask was refused wasn't kept"
+        );
+        let mut asked = Vec::new();
+        let why = ask_down(WANTED, 65536, |bytes| {
+            asked.push(bytes);
+            Err(refused())
+        });
+        assert_eq!(
+            asked,
+            [1_048_576, 524_288, 262_144, 131_072],
+            "a pipe holding 64 KiB was asked to hold that or less, which would shrink it"
+        );
+        assert!(why.is_some(), "every ask refused gave no reason");
+        let granted = ask_down(WANTED, 65536, Ok);
+        assert!(
+            granted.is_none(),
+            "an ask granted gave a reason: {granted:?}"
+        );
+    }
+
+    // On 8 December a pipe refused as its call began stayed small for the
+    // whole call, asked once.
+    #[test]
+    fn a_small_pipe_is_asked_again_as_it_s_read_until_it_grows() {
+        static ASKS: AtomicUsize = AtomicUsize::new(0);
+        // Refused once and then granted, whatever this account's kernel
+        // would say of it.
+        fn refused_once(_: &PipeReader, wanted: usize) -> Answer {
+            if ASKS.fetch_add(1, Ordering::SeqCst) == 0 {
+                (Some(refused()), Ok(8192))
+            } else {
+                (None, Ok(wanted))
+            }
+        }
+        let (out, mut into) = io::pipe().expect("a pipe is made");
+        let mut roomy = Roomy::asking(out, MINE, WANTED, Duration::ZERO, refused_once);
+        assert!(
+            roomy.room.small(),
+            "a pipe refused as it's made isn't asked about again: {:?}",
+            roomy.room
+        );
+        into.write_all(b"sound").expect("a pipe takes five bytes");
+        let mut heard = [0; 5];
+        roomy
+            .read_exact(&mut heard)
+            .expect("a pipe gives what it holds");
+        assert_eq!(&heard, b"sound", "the pipe gave {heard:?}");
+        let asks = ASKS.load(Ordering::SeqCst);
+        assert_eq!(asks, 2, "a read of a small pipe left it asked {asks} times");
+        assert!(
+            !roomy.room.small(),
+            "a pipe that grew is asked about again: {:?}",
+            roomy.room
+        );
+        into.write_all(b"more").expect("a pipe takes four bytes");
+        drop(into);
+        let mut rest = Vec::new();
+        roomy
+            .read_to_end(&mut rest)
+            .expect("a pipe gives what it holds");
+        assert_eq!(rest, b"more", "the pipe gave {rest:?}");
+        let asks = ASKS.load(Ordering::SeqCst);
+        assert_eq!(asks, 2, "a pipe that grew was asked {asks} times");
+    }
+
+    #[test]
+    fn a_small_pipe_isn_t_asked_again_before_its_time() {
+        static ASKS: AtomicUsize = AtomicUsize::new(0);
+        fn refused_each_time(_: &PipeReader, _: usize) -> Answer {
+            ASKS.fetch_add(1, Ordering::SeqCst);
+            (Some(refused()), Ok(8192))
+        }
+        let (out, mut into) = io::pipe().expect("a pipe is made");
+        let hour = Duration::from_secs(3600);
+        let mut roomy = Roomy::asking(out, MINE, WANTED, hour, refused_each_time);
+        into.write_all(b"sound").expect("a pipe takes five bytes");
+        drop(into);
+        let mut heard = Vec::new();
+        roomy
+            .read_to_end(&mut heard)
+            .expect("a pipe gives what it holds");
+        let asks = ASKS.load(Ordering::SeqCst);
+        assert_eq!(asks, 1, "a pipe asked an hour apart was asked {asks} times");
     }
 
     #[test]
@@ -231,7 +424,7 @@ mod tests {
             "about 128 ms",
             "not the 1048576 asked for",
             "Operation not permitted",
-            "every 5 s",
+            "every 5 s while its sound is read",
         ] {
             assert!(line.contains(part), "{part:?} isn't in {line:?}");
         }
@@ -281,7 +474,7 @@ mod tests {
         let page = ask(&out, 1).expect("a pipe may always be shrunk");
         // Wanting no more than it holds, so the ask can't be refused
         // wherever this runs.
-        let mut roomy = Roomy::wanting(out, MINE, page);
+        let mut roomy = Roomy::asking(out, MINE, page, ASK_AGAIN, grow::<PipeReader>);
         assert!(
             !roomy.room.small(),
             "a pipe holding the {page} wanted is asked about again: {:?}",
