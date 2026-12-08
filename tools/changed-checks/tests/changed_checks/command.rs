@@ -291,6 +291,35 @@ fn a_run_a_machine_that_builds_for_itself_turned_away_isnt_told_to_run_here() {
 }
 
 #[test]
+fn a_run_on_a_machine_that_builds_for_itself_asks_to_wait_unless_told_otherwise() {
+    // A writer turned away with the four turns held asked again by hand
+    // until one was free, where no other machine took the run: the same
+    // wait, with a refusal to read each time.
+    let stand_in = StandIn::elsewhere("session-waits");
+    fs::create_dir_all(stand_in.path("repo")).expect("the repository");
+    fs::write(stand_in.path("clean"), "").expect("written");
+    fs::write(stand_in.path("takes-builds-itself"), "").expect("written");
+    let waits = || fs::read_to_string(stand_in.path("changed-waits")).expect("it was sent");
+    let ran = stand_in.run(&["--system", "x86_64-linux"]);
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    assert_eq!(
+        waits(),
+        "1\n",
+        "a run on a machine that builds for itself didn't ask to wait for its turn"
+    );
+    let ran = stand_in.run_told(
+        &["--system", "x86_64-linux"],
+        &[("NIX_OFFLOAD_WAITS_HERE", "0")],
+    );
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    assert_eq!(
+        waits(),
+        "0\n",
+        "a run whose asker said not to wait was made to wait all the same"
+    );
+}
+
+#[test]
 fn only_a_base_kept_ahead_asks_to_wait_for_its_turn_where_it_runs() {
     // #8091's second round, F64: main's keeper has no session to take its
     // run elsewhere, so with four runs held on a machine that builds for
@@ -306,7 +335,11 @@ fn only_a_base_kept_ahead_asks_to_wait_for_its_turn_where_it_runs() {
     assert_eq!(waits(), "1\n", "a base kept ahead didn't ask to wait");
     let ran = stand_in.run(&["--system", "x86_64-linux"]);
     assert!(ran.status.success(), "{}", text(&ran.stderr));
-    assert_eq!(waits(), "\n", "a session's run asked to wait for its turn");
+    assert_eq!(
+        waits(),
+        "\n",
+        "a session's run sent to a lent builder asked to wait for a turn here"
+    );
 }
 
 #[test]

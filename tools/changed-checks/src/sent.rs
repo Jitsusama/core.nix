@@ -9,6 +9,13 @@
 //! their turns. So what nix-offload says of the machine is read
 //! (`there --takes`), and such a run is told to go where nix-offload
 //! said.
+//!
+//! Since 8 December a run on such a machine asks to wait for its turn
+//! rather than be turned away at once: a writer turned away asked again
+//! by hand until a turn was free, where no other machine took the run,
+//! which is the waiting done worse. It is still turned away once it has
+//! waited nix-offload's longest, and at once where whoever asked set
+//! `NIX_OFFLOAD_WAITS_HERE` to something else, to be told where to go.
 
 use std::env;
 use std::process::Command;
@@ -25,11 +32,21 @@ const NOT_TAKEN: i32 = 75;
 const BUILDS_ITSELF: &str = "builds-itself";
 
 /// The variable, with its value, that has a run wait for its turn on a
-/// machine that builds for itself, as nix-offload reads it. Only a base
-/// kept ahead of time sets it: main's keeper asks for it, and no session
+/// machine that builds for itself, as nix-offload reads it. A base kept
+/// ahead of time sets it: main's keeper asks for it, and no session
 /// reads its words to take the run elsewhere, so turned away with the
 /// four turns held it left main's base unkept each minute it was asked.
+/// So does any run on a machine that builds for itself ([`waits`]).
 const WAITS_HERE: (&str, &str) = ("NIX_OFFLOAD_WAITS_HERE", "1");
+
+/// Whether a run asks to wait for its turn: one that keeps a base
+/// (`keep_base`), or one on a machine that builds for `itself` whose
+/// asker `set` nothing of its own for the variable. What an asker set
+/// is left as it is, so a session that would rather be told at once
+/// where to take its run says so with any value but the one that waits.
+fn waits(keep_base: bool, itself: bool, set: bool) -> bool {
+    keep_base || (itself && !set)
+}
 
 /// Where a run offered to another machine went.
 pub enum Went {
@@ -38,7 +55,8 @@ pub enum Went {
     /// It wasn't sent, or nowhere took it, so it runs here if asked to.
     Nowhere,
     /// This machine builds for itself and turned it away, saying where
-    /// to take it: it isn't run here outside the turns it was kept from.
+    /// to take it, having waited its longest for a turn or been asked
+    /// not to wait: it isn't run here outside the turns it was kept from.
     TurnedAway,
 }
 
@@ -88,6 +106,7 @@ pub fn elsewhere(options: &Options, root: &str, base: &str, system: &str) -> Res
         }
     };
     let itself = said_builds_itself(&takes);
+    let asked_of_waiting = env::var_os(WAITS_HERE.0).is_some();
     if itself {
         eprintln!(
             "changed-checks: this machine builds for itself, so nix-offload runs it here in \
@@ -102,7 +121,7 @@ pub fn elsewhere(options: &Options, root: &str, base: &str, system: &str) -> Res
         .args(first.then_some("--first"))
         .arg("--changed")
         .args(given(options, base, system))
-        .envs(options.keep_base.then_some(WAITS_HERE))
+        .envs(waits(options.keep_base, itself, asked_of_waiting).then_some(WAITS_HERE))
         .current_dir(root)
         .status()
         .map_err(|error| format!("running nix-offload: {error}"))?;

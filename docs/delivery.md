@@ -133,7 +133,11 @@ filled them was runs that told nobody anything new.
   than queued. One run with `NIX_OFFLOAD_WAITS_HERE=1` waits its turn
   instead, as the merge train's candidate, `merge-net ready`'s run
   again and main's keeper are: no session reads their words to take
-  them elsewhere. While it waits a session's run is turned away though
+  them elsewhere. A gate asked through changed-checks waits so too,
+  since 8 December: a writer turned away asked again by hand until a
+  turn was free, where no other machine took the gate. One that would
+  rather be told at once where to go sets `NIX_OFFLOAD_WAITS_HERE=0`.
+  While it waits a run that doesn't wait is turned away though
   a turn is free, so the next turn let go is the waiting run's. It
   says which runs hold the turns, by pid and for how long, as it
   starts to wait and each minute after, and past an hour
@@ -142,9 +146,9 @@ filled them was runs that told nobody anything new.
   `--lent-only` alone doesn't wait, as it did until 5 December: a
   fenced session's gate carries it too, and is told where to go.
   `there --takes` ends with `builds-itself` on such a machine, so
-  changed-checks, turned away there, says nothing was run and leaves
-  nix-offload's word on where to take it standing, where it once said
-  to run it here. What changed-checks
+  changed-checks, turned away there in the end, says nothing was run
+  and leaves nix-offload's word on where to take it standing, where it
+  once said to run it here. What changed-checks
   keeps of each run's time joins the runs brought home from builders,
   for the daily read. A run it starts ends with it, however it ends,
   and takes its checkout with it.
