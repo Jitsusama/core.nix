@@ -15483,9 +15483,9 @@ Scope {
         const spans = feltSpans.concat(Hearing.listen(false));
         const ranInto = stalled > 0
             ? Pacing.stallSpent(spans, stallAt, stallAt + feltTicks.stall) : "";
-        // What ran in the stall it was usable only after, which the line
-        // says where its head names another (Felt.said).
-        const held = feltWatch.held;
+        // What ran in the stall it was usable only after, worked out only
+        // where the line says that stall apart from its head's (Felt.said).
+        const held = Felt.heldApart(feltWatch, feltFrom);
         const heldBy = held === null ? ""
             : Pacing.stallSpent(spans, held.stallAt, held.stallAt + held.stall);
         const tail = Collector.collectorSaid(feltTicks.stallCollected,

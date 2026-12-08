@@ -301,7 +301,8 @@ fn a_journal_read_in_part_keeps_its_openings_beside_why() {
 #[test]
 fn each_opening_s_time_until_it_could_be_used_is_read_beside_its_time_on_screen() {
     // The first two as the shell's journal held an opening's lines on
-    // 5 December 2026, the second's cut short past its colon.
+    // 5 December 2026, the second's cut short past its colon and ending
+    // as one does that names the stall it was usable only after.
     let stdout = "1796512362.1 main quickshell-hands-over[799048]:   INFO qml: launcher: \
                   opening presented 32 ms from the chord; 2 frames at 120 Hz from its \
                   swap to the screen (swapped 516943817.5, shown 516943834.1 monotonic \
@@ -312,7 +313,9 @@ fn each_opening_s_time_until_it_could_be_used_is_read_beside_its_time_on_screen(
                   1796512604.2 main quickshell-hands-over[799048]: launcher: opening \
                   presented 28 ms from the ask\n\
                   1796512604.4 main quickshell-hands-over[799048]: launcher: opening \
-                  usable 190 ms from the ask, its longest stall 48 ms, 142 ms in: x\n\
+                  usable 190 ms from the ask, its longest stall 48 ms, 142 ms in: x; \
+                  usable only after a stall of 40 ms begun 60 ms in, he having acted 75 \
+                  ms in: searching 30\n\
                   1796512700.0 main quickshell-hands-over[799048]: launcher: opening \
                   usable soon\n\
                   1796512701.0 main quickshell-hands-over[799048]: launcher: opening \
