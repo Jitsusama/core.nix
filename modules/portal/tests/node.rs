@@ -511,7 +511,7 @@ fn what_every_cell_keeps_above_its_prompt_is_read_from_the_node_s_sessions() {
     );
     // What it lists is what each cell says, under the cell.
     let held = node::cells(&node, |_| {}).expect("the stand-in answers");
-    let under = lines::among(&cells::sessions(&held), &listed, &cells::wants(&held));
+    let under = lines::among(&cells::sessions(&held), &listed, &cells::wants(&held), &[]);
     let said: Vec<(&str, &str)> = under
         .iter()
         .flat_map(|(cell, lines)| {
