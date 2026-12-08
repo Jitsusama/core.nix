@@ -108,7 +108,7 @@ let
   ];
   # The area whose For You lets a to-do go by itself, so its machine runs
   # the to-do daemon, as a workstation does (modules/to-do).
-  clearsToDos = area == "launcher-waits-on-joel";
+  clearsToDos = area == "launcher-waits-on-joel" || area == "ways-in";
   # The same area's For You holds the safe word's stops, so its machine runs
   # pineapple's daemon, which serves a stop the test writes as live. Not its
   # Slack reader: with no sign-in to read it would rightly tell For You it
@@ -134,6 +134,7 @@ let
       "launcher-keeps-up"
       "looks-machine"
       "moves-keep-their-window"
+      "ways-in"
     ];
   # The areas whose launcher has WARP, as a machine whose system installs
   # warp-cli does: where its looks are shot, and where a terminal is shown
@@ -1056,6 +1057,12 @@ import ../lib/pytest-vm-test.nix { inherit pkgs; } {
           ++ lib.optional listsMachines self.homeModules.libvirt
           ++ lib.optional clearsToDos self.homeModules.to-do
           ++ lib.optional servesTheSafeWord self.homeModules.pineapple
+          # The pictures of the ways in: the portal's row, and a place the
+          # reviews a receptor keeps open at.
+          ++ lib.optionals (area == "ways-in") [
+            self.homeModules.portal
+            { jitsusama.to-do.reviewsAt = "https://changes.example"; }
+          ]
           ++ lib.optionals runsTheNode [
             self.homeModules.mycelium
             { jitsusama.mycelium.realm = "harbour"; }

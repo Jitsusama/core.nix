@@ -229,6 +229,14 @@ let
       inherit self pkgs;
       area = "moves-keep-their-window";
     };
+    vm-desktop-ways-in = import ./tests/desktop/desktop.nix {
+      inherit self pkgs;
+      area = "ways-in";
+      screen = {
+        width = 1440;
+        height = 900;
+      };
+    };
     vm-desktop-reopens-under-orchestrators = import ./tests/desktop/desktop.nix {
       inherit self pkgs;
       area = "reopens-under-orchestrators";
