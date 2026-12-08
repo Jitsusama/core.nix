@@ -601,6 +601,190 @@ mod tests {
         );
     }
 
+    /// What a session's harness says of the code it runs, with why
+    /// it waits, in the follower's own words.
+    fn code() -> Value {
+        json!({
+            "runs": "0a1b2c3", "follow": "waiting", "since": "2026-12-07T00:00:00Z",
+            "loaded": "2026-12-06T23:00:00Z", "why": "a turn is mid-run",
+        })
+    }
+
+    // What tells which build of its harness a session runs (`code`)
+    // went only with a whole body, so a watch on a room could count
+    // the builds of none but the sessions its own worked with (XL4N3E
+    // 0223d4c8, UCG59E 64f0699d, 8 December 2026). A stub says the
+    // build, whether the session follows its install, and the two
+    // times: a word, a word of three and two times. Why a session
+    // waits is the follower's own words and goes with no stub, and a
+    // key no build of this node knows goes with none. A stub of a
+    // session on a quest kept home still keeps only what it is named
+    // to.
+    #[test]
+    fn a_stub_says_the_code_its_session_runs_and_not_why() {
+        let mut said = body();
+        said["code"] = code();
+        said["code"]["later"] = json!("a key no build of this node knows");
+        let mut told = code();
+        told.as_object_mut().expect("an object").remove("why");
+        let mut stub = cut(&body(), Reads::Stub);
+        stub["code"] = told.clone();
+        assert_eq!(cut(&said, Reads::Stub), stub);
+        let mut beside = cut(&body(), Reads::StubBeside);
+        beside["code"] = told;
+        assert_eq!(cut(&said, Reads::StubBeside), beside);
+        assert_eq!(
+            cut(&said, Reads::Home),
+            cut(&body(), Reads::Home),
+            "a quest kept home says only what it is named to"
+        );
+        // Council 000118 (F20 and F24): and a whole body says it as
+        // written, its `why` and a later key with it.
+        for whole in [Reads::Whole, Reads::Beside] {
+            assert_eq!(
+                cut(&said, whole)["code"],
+                said["code"],
+                "a whole body said other than its code as written"
+            );
+        }
+    }
+
+    // Council 000116 (F6, F10 and F16), the same day: a stub goes to
+    // machines the session's own never chose, and what a presence
+    // holds under `code` is its harness's to write, so each key is
+    // held to its shape and one out of it goes with no stub: a build
+    // of one line and no longer than the harness cuts it to, a word
+    // of the three a follower says, and a time. Council 000118 and
+    // HBZALA effabf4e, the same day: a time goes as the instant it
+    // names, said one way, so nothing a parser lets ride with one
+    // goes and a time spelled anew moves no stub; a build is of
+    // letters a reader sees, as a commit and a folder's name are,
+    // since a watch on another machine shows it; and a `code` that
+    // says no build of that shape says none, since a build is what
+    // the watch counts.
+    #[test]
+    fn a_stub_says_of_its_sessions_code_only_what_is_of_its_shape() {
+        let told = |code: Value| {
+            let mut said = body();
+            said["code"] = code;
+            cut(&said, Reads::Stub).get("code").cloned()
+        };
+        let runs = json!({"runs": "0a1b2c3"});
+        for (name, out) in [
+            ("follow", json!("its own word")),
+            ("follow", json!(3)),
+            ("since", json!("yesterday")),
+            ("since", json!("2026-12-07T00:00:00Z and its own words")),
+            ("loaded", json!("yesterday")),
+            ("loaded", json!({"at": "2026-12-07T00:00:00Z"})),
+        ] {
+            let mut said = runs.clone();
+            said[name] = out;
+            assert_eq!(
+                told(said),
+                Some(runs.clone()),
+                "{name} out of its shape went"
+            );
+        }
+        let cut_long = format!("{}...", "x".repeat(200));
+        assert_eq!(
+            told(json!({"runs": cut_long})),
+            Some(json!({"runs": cut_long})),
+            "a build as long as the harness cuts one to goes"
+        );
+        for (name, spelled) in [
+            ("since", "2026-12-07T05:00:00+05:00"),
+            ("since", "2026-12-07 00:00:00z"),
+            ("loaded", "2026-12-07T00:00:00.000Z"),
+            (
+                "loaded",
+                "2026-12-07T00:00:00Z[Its_own/words][x=and-more-of-them]",
+            ),
+        ] {
+            let mut said = runs.clone();
+            said[name] = json!(spelled);
+            let mut one_way = runs.clone();
+            one_way[name] = json!("2026-12-07T00:00:00Z");
+            let told = told(said);
+            assert!(
+                told == Some(one_way) || told == Some(runs.clone()),
+                "{name} spelled {spelled} went as {told:?}"
+            );
+        }
+        let mut offset = runs.clone();
+        offset["since"] = json!("2026-12-07T05:00:00+05:00");
+        assert_eq!(
+            told(offset),
+            Some(json!({"runs": "0a1b2c3", "since": "2026-12-07T00:00:00Z"})),
+            "a time went other than as the instant it names"
+        );
+        for out in [
+            json!({"runs": "x".repeat(204)}),
+            json!({"runs": "two\nlines"}),
+            json!({"runs": "two\u{2028}lines"}),
+            json!({"runs": "turned\u{202e}about"}),
+            json!({"runs": "hid\u{200b}den"}),
+            json!({"runs": "caf\u{e9}"}),
+            json!({"runs": "a\ttab"}),
+            json!({"runs": ""}),
+            json!({"runs": 7, "follow": "waiting"}),
+            json!({"follow": "waiting", "since": "2026-12-07T00:00:00Z"}),
+            json!({"why": "its own words"}),
+            json!("0a1b2c3"),
+            json!({}),
+        ] {
+            assert_eq!(told(out.clone()), None, "{out} said a code");
+        }
+        for follow in ["following", "waiting", "cannot"] {
+            let said = json!({"runs": "0a1b2c3", "follow": follow});
+            assert_eq!(
+                told(said.clone()),
+                Some(said),
+                "{follow} is a follower's word"
+            );
+        }
+    }
+
+    // The same council (F7 and F15): a stub goes again whenever its
+    // cut moves, to every link told it, so what moves under `code`
+    // and is cut away moves nothing, and a build said again as it
+    // was gives the cut before.
+    #[test]
+    fn a_sessions_code_moves_its_stub_only_where_what_a_stub_says_of_it_moved() {
+        let mut cuts = Cuts::default();
+        let saying = |code: Value| Arc::new(json!({"session": "s", "code": code}));
+        let first = cuts.of("s", &saying(code()), Reads::Stub);
+        let again = cuts.of("s", &saying(code()), Reads::Stub);
+        assert!(
+            Arc::ptr_eq(&first, &again),
+            "a code said again made a new cut"
+        );
+        let mut why = code();
+        why["why"] = json!("another turn is mid-run");
+        let reworded = cuts.of("s", &saying(why), Reads::Stub);
+        assert!(
+            Arc::ptr_eq(&first, &reworded),
+            "why it waits moving alone made a new cut"
+        );
+        // Council 000118 (F18 and F27): nor does a key no build of
+        // this node knows, nor a time spelled another way.
+        let mut later = code();
+        later["later"] = json!("a key no build of this node knows");
+        later["since"] = json!("2026-12-07T00:00:00.000+00:00");
+        let respelled = cuts.of("s", &saying(later), Reads::Stub);
+        assert!(
+            Arc::ptr_eq(&first, &respelled),
+            "a later key and a time spelled anew made a new cut"
+        );
+        let mut follows = code();
+        follows["follow"] = json!("following");
+        let moved = cuts.of("s", &saying(follows), Reads::Stub);
+        assert!(
+            !Arc::ptr_eq(&first, &moved),
+            "a session come to follow its install made no new cut"
+        );
+    }
+
     #[test]
     fn a_body_moved_only_in_what_is_cut_away_gives_the_cut_before() {
         let mut cuts = Cuts::default();

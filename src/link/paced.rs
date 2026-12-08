@@ -483,6 +483,21 @@ mod tests {
         let stepping = json!({"session": "16V6F4", "busy": true, "step": "a"});
         assert_eq!(read(&one, true), read(&two, true));
         assert_ne!(read(&one, false), read(&two, false));
+        // Council 000118 (F21 and F34), 8 December 2026: an install
+        // landing moves what every session of a machine says of the
+        // code it runs, twice, and a stub says it now. Nothing on a
+        // worker acts on it, a watch there counts builds by it, so
+        // it is unread there as a step is: said or not is read.
+        let running = |runs: &str| json!({"session": "16V6F4", "code": {"runs": runs}});
+        assert_eq!(
+            read(&running("0a1b2c3"), true),
+            read(&running("4d5e6f7"), true)
+        );
+        assert_ne!(
+            read(&running("0a1b2c3"), false),
+            read(&running("4d5e6f7"), false)
+        );
+        assert_ne!(read(&running("0a1b2c3"), true), read(&unsaid, true));
         assert_ne!(read(&one, true), read(&none, true));
         assert_ne!(read(&unsaid, true), read(&stepping, true));
         assert_eq!(
