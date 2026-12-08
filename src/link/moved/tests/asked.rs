@@ -116,3 +116,42 @@ async fn an_ask_whose_link_lets_go_its_signal_and_then_its_answer_is_put_once_mo
         said_unjudged()
     );
 }
+
+// Two hand mutants of the change before these lived with every test
+// green: an ask answered though its signal was let go was put again,
+// and every ask of a machine went over the link the node keeps.
+#[tokio::test(start_paused = true)]
+async fn an_ask_answered_though_never_said_written_keeps_its_link_and_is_put_once() {
+    let link = minded(true);
+    let (mut asked, _reaching) = link.asks.reach("wren", there());
+    link.moves(Duration::from_secs(2)).await;
+    let Ask {
+        answer, written, ..
+    } = asked.try_recv().expect("wren is asked for a word");
+    let _ = answer.send(Ok(crate::wire::Response::Sessions(Vec::new())));
+    drop(written);
+    tokio::time::sleep(Duration::from_secs(30)).await;
+    assert!(
+        asked.try_recv().is_err() && said_unjudged().is_empty(),
+        "an answer is a word however it came, so wren is asked no more: {:?}",
+        said_unjudged()
+    );
+    assert!(!link.ended().await, "and the link stands");
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_ask_that_is_no_word_goes_by_the_link_that_took_its_machines_asks() {
+    let link = minded(true);
+    let (mut kept, _kept_link) = kept_link(&link.asks);
+    let (mut carried, _carrying) = link.asks.reach("wren", there());
+    let person = crate::hold::end::Asker::Person;
+    let mut ending = std::pin::pin!(link.asks.end("wren", "h-1", person));
+    let asked = tokio::select! {
+        _ = &mut ending => None,
+        asked = carried.recv() => asked,
+    };
+    assert!(
+        asked.is_some() && kept.try_recv().is_err(),
+        "an end is asked of wren over the link that took its asks, not the one skiff keeps"
+    );
+}
