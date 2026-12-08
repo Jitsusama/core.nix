@@ -50,6 +50,14 @@ VOICE = TINS.index("voice")
 # The class on an IFB agents' downloads are held to their cap in, beside Joel's CAKE, as
 # src/qdisc/'s AGENTS_DOWN_CLASS has it.
 AGENTS_DOWN_CLASS = "1:30"
+# The index of the policer every IFB's agents' class shares, which only a stop takes away.
+AGENTS_POLICER = 1300
+# What an IFB's CAKE takes in its bulk tin, past agents' cap, and the most of it a send may
+# leave there: a few stray packets, where a hundredth of a 10 MB download is 100 kB.
+PAST_CAP = "bulk past the cap"
+PAST_CAP_MOST = 15_000
+# The most bursts, a second or so each, a call may take to read as one inside a typed hold.
+CALL_TRIES = 5
 # The machines' own programs, for units systemd-run makes: a system unit's
 # PATH has no coreutils, where an account's does.
 BIN = "/run/current-system/sw/bin"
@@ -137,8 +145,9 @@ class Connection:
         """Give what CAKE on a device sent from each tin.
 
         On a link that's Joel's CAKE, handle 2:, with agents' own CAKE's one tin as its bulk.
-        On an IFB holding agents' class, bulk is what its fq_codel sent, and the CAKE's own bulk
-        tin comes fifth: what it took missed the cap, so a send landing in bulk leaves it a stray.
+        On an IFB, bulk is what agents' class's fq_codel sent, and the CAKE's own bulk tin comes
+        fifth: a node's tunnel and the switch file send bulk there by design, so for the sends
+        here what lands in it missed the cap, and an IFB without agents' class fails.
         """
         queues = self.qdiscs(dev)
         cakes = [q for q in queues if q["kind"] == "cake"]
@@ -148,6 +157,7 @@ class Connection:
             if other is not main:
                 counts[0] += int(other["tins"][0][what])
         capped = [q for q in queues if q.get("parent") == AGENTS_DOWN_CLASS]
+        assert capped or not dev.startswith("shaper"), f"{dev} has no agents' class: {queues}"
         if capped:
             counts.append(counts[0])
             counts[0] = sum(int(agents[what.removeprefix("sent_")]) for agents in capped)
@@ -214,7 +224,7 @@ class Connection:
         send()
         self.still(dev)
         after = self.counts(dev)
-        names = [*TINS, "bulk past the cap"][: len(after)]
+        names = [*TINS, PAST_CAP][: len(after)]
         moved = dict(zip(names, (a - b for a, b in zip(after, before, strict=True)), strict=True))
         print(f"{where} on {dev}: {moved}")
         return moved
@@ -227,6 +237,7 @@ class Connection:
             # The shaper's own pings go on into voice meanwhile.
             if other not in {tin, "voice"}:
                 assert moved[other] < moved[tin] // STRAY_SHARE, f"{where} on {dev}: {moved}"
+        assert moved.get(PAST_CAP, 0) <= PAST_CAP_MOST, f"{where} on {dev} passed the cap: {moved}"
 
     def lands(self, tin: str, where: str, script: str, dev: str = "eth1") -> None:
         """Check that what a script sends from a slice reaches one tin, and no other."""
@@ -642,9 +653,11 @@ def test_real_time(connection: Connection) -> None:
     client = connection.client
     flows = "real-time traffic flows: a call or a screen share"
     since = client.succeed("date +%s").strip()
+    tries: list[bool] = []
 
     def said(last_try: bool) -> bool:
         """Send a second's burst, and say whether the status names a call."""
+        tries.append(last_try)
         connection.run("app.slice", connection.datagrams(9000, n=150))
         status, printed = client.execute("shaper status")
         if last_try:
@@ -652,6 +665,7 @@ def test_real_time(connection: Connection) -> None:
         return flows in printed
 
     retry(said, timeout=SHAPING)
+    assert len(tries) <= CALL_TRIES, f"a call read as one only at burst {len(tries)}"
     client.succeed(f"journalctl -u shaper --since @{since} | grep -q '{flows}'")
 
 
@@ -979,6 +993,14 @@ def test_stopping(on_eth2: Connection) -> None:
     """
     restart_keeps_the_queues(on_eth2)
     client = on_eth2.client
+
+    def policers() -> list[int]:
+        """Give the policers' indices, as tc's JSON says them; tc's plain listing has none."""
+        listed: list[Json] = json.loads(client.succeed("tc -j actions show action police"))
+        return [action.get("index") for entry in listed for action in entry.get("actions", [])]
+
+    kept = policers()
+    assert AGENTS_POLICER in kept, f"the restart left no policer for agents among {kept}"
     eth2_ifb = on_eth2.ifb("eth2")
     wg0_ifb = on_eth2.ifb("wg0")
     status, said = client.execute("runuser -u alice -- systemctl stop shaper.service 2>&1")
@@ -992,6 +1014,8 @@ def test_stopping(on_eth2: Connection) -> None:
     client.succeed("! tc -j qdisc show dev wg0 | grep -q cake")
     client.succeed("! tc -j qdisc show dev wg0 | grep -q ingress")
     client.succeed(f"! ip link show {wg0_ifb}")
+    left = policers()
+    assert AGENTS_POLICER not in left, f"the stop left agents' policer among {left}"
     client.succeed("runuser -u bob -- systemctl start shaper.service")
     client.succeed("systemctl is-active shaper.service")
     client.wait_until_succeeds(f"ip link show {eth2_ifb}", timeout=SHAPING)
