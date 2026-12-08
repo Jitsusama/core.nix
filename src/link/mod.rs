@@ -53537,6 +53537,44 @@ mod tests {
         );
     }
 
+    // Council 000124 (F1, F8, F13 and F18), 8 December 2026: with
+    // no mark kept the reading's start moved with the link's reach,
+    // so a first reading whose link fell before any of it was
+    // marked wasn't read again whole: the next link's hour began
+    // later, and the oldest of the first went by no link. A link to
+    // a machine linked ten minutes ago reaches twenty back, and its
+    // hour eighty; the one after it, to a machine heard just now,
+    // reaches ten back and its hour seventy.
+    #[tokio::test(start_paused = true)]
+    async fn a_first_reading_cut_short_is_read_again_from_where_it_began() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        made_by_tern(&room);
+        let skiff = skiff_among_rooms();
+        skiff
+            .mark_linked("tern", now() - 10 * MINUTE)
+            .expect("a memory store marks");
+        let old = own_said_ago(&skiff, 75 * MINUTE, 0);
+        let (end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let went = |heard: &[Frame]| times(heard, &old) > 0;
+        let heard = keeps_until(&mut lines, went).await;
+        assert_eq!(times(&heard, &old), 1, "it was read back: {heard:?}");
+
+        end.abort();
+        let _ = end.await;
+        skiff
+            .mark_linked("tern", now())
+            .expect("a memory store marks");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let heard = keeps_until(&mut lines, went).await;
+        assert_eq!(
+            times(&heard, &old),
+            1,
+            "the oldest of a first reading its home was never heard after went by no link: \
+             {heard:?}"
+        );
+    }
+
     /// `count` lines skiff's own session said to wren's, a second
     /// apart and the oldest `ms_ago`, the oldest first.
     fn own_said_since(skiff: &Memory, ms_ago: i64, count: usize) -> Vec<String> {
