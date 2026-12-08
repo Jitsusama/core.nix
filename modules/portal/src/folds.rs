@@ -40,6 +40,12 @@ impl Folds {
         part.folded && self.all != self.but.contains(&part.key)
     }
 
+    /// The lines the closed folds among a screen's parts hide.
+    pub fn hides(&self, parts: &[Part]) -> Hidden {
+        let closed = parts.iter().filter(|part| self.closed(part));
+        Hidden::of(closed.map(|part| (part.down, part.rows)))
+    }
+
     /// Does what a key asks of the folds, with the part the cursor is
     /// in, and says whether there was a fold to do it to: the keys
     /// for one fold find none on what a session answered.
@@ -63,6 +69,48 @@ impl Folds {
             self.but.insert(part.key.clone());
         }
         true
+    }
+}
+
+/// The lines of a screen its closed folds hide, by which a window
+/// counts its rows as his editor's does: a closed fold is one line
+/// to it, wherever the view is put, brought or turned. Lines are
+/// counted from 1 at the first the screen keeps, as Vim counts a
+/// buffer's, and so are the rows they'd be shown on were every
+/// line over them shown too.
+#[derive(Debug, Default)]
+pub struct Hidden(Vec<(i32, i32)>);
+
+impl Hidden {
+    /// What the closed folds hide, each given by how many lines are
+    /// over it and how many it holds, in their order down the screen.
+    pub fn of(closed: impl Iterator<Item = (usize, usize)>) -> Self {
+        let count = |lines: usize| i32::try_from(lines).unwrap_or(i32::MAX);
+        Self(
+            closed
+                .map(|(down, rows)| (count(down) + 1, count(down + rows)))
+                .collect(),
+        )
+    }
+
+    /// The row a line is shown on: its own number less the lines
+    /// folds hide over it, every line of a closed fold on the one.
+    pub fn row(&self, line: i32) -> i32 {
+        let over = |&(from, to): &(i32, i32)| (line - from).clamp(0, to - from);
+        line - self.0.iter().map(over).sum::<i32>()
+    }
+
+    /// The first line shown on a row: a closed fold's first, for
+    /// its row.
+    pub fn line(&self, row: i32) -> i32 {
+        let mut line = row;
+        for (from, to) in &self.0 {
+            if line <= *from {
+                break;
+            }
+            line += to - from;
+        }
+        line
     }
 }
 
@@ -261,6 +309,18 @@ mod tests {
             "no fold to turn about"
         );
         assert_eq!(read(&shown(&parts, &folds, window)), one);
+    }
+
+    #[test]
+    fn a_closed_fold_is_one_line_to_a_window_that_counts_its_rows() {
+        // Lines 5 to 7 are one fold and 10 to 11 another.
+        let hidden = Hidden::of([(4, 3), (9, 2)].into_iter());
+        let rows: Vec<i32> = (1..=12).map(|line| hidden.row(line)).collect();
+        assert_eq!(rows, [1, 2, 3, 4, 5, 5, 5, 6, 7, 8, 8, 9]);
+        let lines: Vec<i32> = (1..=9).map(|row| hidden.line(row)).collect();
+        assert_eq!(lines, [1, 2, 3, 4, 5, 8, 9, 10, 12]);
+        let open = Hidden::default();
+        assert_eq!((open.row(7), open.line(7)), (7, 7), "with none closed");
     }
 
     #[test]

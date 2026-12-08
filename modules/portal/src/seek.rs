@@ -16,6 +16,7 @@ use alacritty_terminal::index::{Boundary, Column, Direction, Line, Point, Side};
 use alacritty_terminal::term::Term;
 use alacritty_terminal::term::search::{Match, RegexIter, RegexSearch};
 
+use crate::folds::Hidden;
 use crate::view;
 
 /// The most matches the place among them is counted to, as his status
@@ -130,12 +131,13 @@ pub fn placed<T>(screen: &Term<T>, sought: &mut Sought, at: &Match) -> Place {
 
 /// The matches on the rows the screen shows, each whole where a row
 /// shown holds only a part of it, in the order they're read, and
-/// those on `more` lines under them: a window that draws a closed
-/// fold as one row shows that many lines from under the view.
+/// those on `more` lines over and under them: a window that draws a
+/// closed fold as one row shows as many lines from past the view.
 pub fn shown<T>(screen: &Term<T>, sought: &mut Sought, more: i32) -> Vec<Match> {
     let offset = i32::try_from(screen.grid().display_offset()).unwrap_or(i32::MAX);
     let rows = i32::try_from(screen.screen_lines()).unwrap_or(i32::MAX);
-    let first = Point::new(Line(-offset), Column(0));
+    let over = (-offset).saturating_sub(more).max(screen.topmost_line().0);
+    let first = Point::new(Line(over), Column(0));
     let under = (rows - 1 - offset).saturating_add(more);
     let under = Line(under.min(screen.bottommost_line().0));
     let last = Point::new(under, screen.last_column());
@@ -262,7 +264,7 @@ impl Seeking {
             .and_then(|sought| next(screen, sought, from, false, 1));
         if let Some((matched, _)) = found {
             screen.vi_mode_cursor.point = *matched.start();
-            view::bring(screen);
+            view::bring(screen, &Hidden::default());
         }
         if !owed {
             typing.counts(screen, began);
@@ -339,7 +341,7 @@ impl Seeking {
         };
         let at = *matched.start();
         screen.vi_mode_cursor.point = at;
-        view::bring(screen);
+        view::bring(screen, &Hidden::default());
         self.place = Some((at, placed(screen, kept, &matched)));
         // Whichever step went round, the end it went round is said, as
         // Vim says it of a counted `n`.
@@ -372,8 +374,8 @@ impl Seeking {
     }
 
     /// The matches to light on the rows shown and on `more` lines
-    /// under them: those of what's being typed, or of the pattern
-    /// kept while it's lit.
+    /// over and under them: those of what's being typed, or of the
+    /// pattern kept while it's lit.
     pub fn lights<T>(&mut self, screen: &Term<T>, more: i32) -> Vec<Match> {
         let lit = self.lit;
         let sought = match &mut self.typing {
@@ -708,11 +710,12 @@ mod tests {
         assert_eq!(rows(shown(&screen, &mut sought, 0)), [0, 1, 2, 3, 4, 5]);
         screen.scroll_display(Scroll::Delta(2));
         assert_eq!(rows(shown(&screen, &mut sought, 0)), [-2, -1, 0, 1, 2, 3]);
-        // A window that shows a line more from under the view, as one
+        // A window that shows a line more from past the view, as one
         // with a fold closed does, has that line's match lit too, and
-        // none from under the last line the screen holds.
-        let under = [-2, -1, 0, 1, 2, 3, 4];
-        assert_eq!(rows(shown(&screen, &mut sought, 1)), under);
-        assert_eq!(rows(shown(&screen, &mut sought, 9)).last(), Some(&5));
+        // none from past the lines the screen holds.
+        let past = [-3, -2, -1, 0, 1, 2, 3, 4];
+        assert_eq!(rows(shown(&screen, &mut sought, 1)), past);
+        let all: Vec<i32> = (-4..=5).collect();
+        assert_eq!(rows(shown(&screen, &mut sought, 9)), all);
     }
 }
