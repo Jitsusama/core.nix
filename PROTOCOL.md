@@ -2165,10 +2165,10 @@ The lines are:
    it is written the far machine is asked nothing. An ask the link
    lets go unwritten or unanswered is put once more and no third
    time; one its end refuses, or keeps behind an ask said before
-   it, is put no second time. What the link's own end refuses, it
-   refuses at once: a refusal that comes in the ten seconds to an
-   ask never said to be written is the far machine's, and a word
-   as any answer is. A link whose ask is never said to be
+   it, is put no second time. A refusal of an ask never said to be
+   written leaves the link unjudged whenever it comes: over a link
+   the other machine dialled, this end's own refusal comes after
+   the ask is handed on. A link whose ask is never said to be
    written is judged by none of this, and ends as above: one held
    in a write as the move comes, and one whose ask waits behind an
    ask said before it. A far node held more than ten seconds behind

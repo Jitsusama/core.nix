@@ -5,8 +5,6 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use tokio::sync::oneshot::error::TryRecvError;
-
 use super::Moved;
 use super::path::{Heard, Path, Said};
 use crate::link::dial::Connection;
@@ -50,10 +48,12 @@ impl Moved {
     /// [`WORD_WITHIN`] after its signal was let go is kept where
     /// nothing says when it is written, so neither is put again;
     /// the wait tells such an ask from one a link lets go as it
-    /// ends, its signal first. What this end's own link refuses is
-    /// refused as the signal is let go; an answer that comes in the
-    /// wait after is the far machine's, a refusal among them, and a
-    /// word as any is. A link whose ask is never said to be
+    /// ends, its signal first. A refusal of such an ask leaves the
+    /// link unjudged whenever it comes and whichever end gave it:
+    /// over a link the other machine dialled, this end's own comes
+    /// after the signal, the ask being handed to that link's
+    /// process. Any other answer in the wait is a word, as it is
+    /// of an ask said written. A link whose ask is never said to be
     /// written is not judged here at all, and ends by its silence or
     /// by a write as it did: one held in a write the far end takes
     /// none of when the move comes, and one whose ask waits behind
@@ -150,26 +150,18 @@ impl Moved {
 /// came within [`WORD_WITHIN`] of the ask being written; or why
 /// nothing can be told of its link by this ask. An ask its link lets
 /// go, written or not, is put once more; one whose signal alone was
-/// let go is given that long to be answered or let go too, unless
-/// its own link refused it by then, and any answer in that time is a
-/// word.
+/// let go is given that long to be answered or let go too, and a
+/// refusal of it tells nothing of its link, whichever end gave it.
 async fn answers(asks: &Asks, machine: &str) -> Result<bool, String> {
     for _ in 0..2 {
-        let (written, mut answered) = asks.word(machine).map_err(|unsent| unsent.why)?;
+        let (written, answered) = asks.word(machine).map_err(|unsent| unsent.why)?;
         // Until the link has written the ask, the far machine is
         // asked nothing: no silence of its own.
         let told = written.await.is_ok();
-        if !told {
-            // What this end's own link refuses is there as the
-            // signal is let go; what comes after is the far end's.
-            match answered.try_recv() {
-                Ok(Err(refused)) => return Err(refused),
-                Ok(Ok(_)) => return Ok(true),
-                Err(TryRecvError::Closed) => continue,
-                Err(TryRecvError::Empty) => {}
-            }
-        }
         match tokio::time::timeout(WORD_WITHIN, answered).await {
+            // Its own end's refusal may come after the signal, as
+            // over a link the other machine dialled.
+            Ok(Ok(Err(refused))) if !told => return Err(refused),
             Ok(Ok(_)) => return Ok(true),
             Ok(Err(_)) => {}
             Err(_) if told => return Ok(false),
