@@ -5050,7 +5050,11 @@ answer reads it and by its reading: in this machine's README as it
 stands on the disk, and in the worker's or the merge as it would land
 there, the home folder it crosses marked with written back, since a
 line may read as the mark while it crosses and as none once it
-lands. One said another way is a mark kept. Only a mark said counts,
+lands. What would land is read as written, and never with what
+can't be seen taken off it or with a line ended as only some readers
+end one, as this machine's is ([One Document of a
+Quest](#one-document-of-a-quest)): it crosses on to machines that
+may read no such mark. One said another way is a mark kept. Only a mark said counts,
 on either side, and the two are read apart where a README is cut
 short. This machine's says the mark wherever a whole line read after
 its front matter opens says it, as one cut short after its mark
@@ -18079,8 +18083,31 @@ one is asked for:
   record asked alone is answered as any quest's is. Over a link
   such a quest is answered only to an end it was given ([A
   Link](#a-link)). The
-  front matter is found where the index finds it, and the mark is
-  looked for in each of its lines as written, through no reader of
+  front matter is found where a person reading the README sees one:
+  it opens at the first line that isn't blank where that line is
+  `---`, each read with what can't be seen taken off it: a control
+  other than a tab, a mark of which way the text runs, and what
+  draws as nothing (a mark of byte order, a space or joiner of no
+  width, a soft hyphen, an invisible operator, a filler, a variation
+  selector, a tag). A line of any spaces is blank. A line ends where
+  any reader of text may end one: at a line or page fed, a file,
+  group or record set apart (U+001C to U+001E), a next line
+  (U+0085), or a line or paragraph set apart (U+2028, U+2029), as at
+  a line fed or a return. The README is read with lines ended as
+  written and again with lines ended at each of those, and a front
+  matter or a mark under either reading stands. So a letter nobody
+  sees above or on the opening hides no front matter, and a mark
+  laid in it after is a mark. A reader may keep some of those line
+  ends and not others, so where a README holds one and neither
+  reading finds a mark, a whole line that says one keeps the
+  documents home all the same. The line that closes a front matter
+  is read as written. What a worker's README would land as is read
+  as written throughout ([A Shared Quest](#a-shared-quest)): a mark
+  only this wider reading sees is none to a machine on another
+  build.
+  The mark is
+  looked for in each of its lines, as written and with what can't be
+  seen taken off, through no reader of
   YAML, which would pass over a key written another way than it
   expects. A mark misspelt, quoted, set in, in any case or said on
   the line below its key is a mark still, so any word said for
