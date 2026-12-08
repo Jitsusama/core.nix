@@ -2369,7 +2369,10 @@ The lines are:
     the asking machine. Its `proven` is dropped as it is heard:
     only the end that hands a run to its node says it, and only of
     a sibling room's run it let (see what a worker is asked,
-    below). Its `made` is dropped as it is heard too: the end that
+    below). Its `made_alike` is dropped as it is heard as well:
+    only that end says it, of a sibling room's run it let on which
+    machine made both rooms, and of none it says `proven`. Its
+    `made` is dropped as it is heard too: the end that
     hands a run to its node says it only of one the machine kept as
     having made this one asked over a link a key proved, by the
     record and the test a start it relays is said `made` by (frame
@@ -4297,23 +4300,47 @@ Three seams shape a link:
   machine kept as having made this one said that sibling was
   given, the record `siblings/<machine>/<quest>/given` (see A
   Shared Quest): its maker's word, never the asking room's, and
-  not the wider word that the sibling reaches the quest. Where no
-  such record is kept, or the link shares no quests, none is
-  taken. Such a run is handed to this machine's node as a strictly
+  not the wider word that the sibling reaches the quest. Where
+  the link shares no quests, none is taken. Such a run is handed
+  to this machine's node as a strictly
   fenced agent's whatever fence it said, declaring none, pinned to
   this machine, its `from` the sibling and its quest as said, and
   marked `proven`, by which a node can tell it from any other run
   asked from another machine; the log names the room, the quest
   and how the command begins as the run is handed on, whatever
-  the node then answers. One that misses any of these is
+  the node then answers. The machine that makes rooms gives a
+  seat's quest to that seat's room alone, so by that word a room
+  ran nothing for the room beside it. So a run is taken on a
+  second word as well, the sibling's own: where its maker gave the
+  sibling no part in the quest it names, or gave it one in a quest
+  this machine doesn't share itself, as its node reads that
+  (below), the run is taken all the same where one machine made
+  both rooms. This machine keeps a record of the machine that made
+  it, laid as it was made and not kept on the first word of an end
+  that said it did; that machine isn't the sibling, whose run
+  would be its maker's; and the sibling's node last said over this
+  link, as `made_by` of its machine, the very name that record
+  reads. Which machine made it is the sibling's own word, where
+  what it was given is its maker's, so it buys less: a run taken
+  on it is handed on as the other is but marked `made_alike` and
+  never `proven`, and runs for no quest (below). A node from
+  before the second mark reads such a run as one no end marked.
+  The log says which word let a run, and of one let on the second
+  names no quest. A sibling given a quest this machine doesn't
+  share, which the second word doesn't let, is handed on as given,
+  as before there was a second. One that misses any of these is
   refused saying which, a record that can't be read said only as
-  that with the fault in the log, and none is run narrower. A
-  node that keeps which machine made it takes the mark only of a
-  link's end. Where a person works that is an asker it judges the
+  that with the fault in the log, and none is run narrower; a
+  sibling given no part in the quest is told that alone, and why
+  the second word didn't let it is in the log alone, since said
+  to that room it would tell which machine this one keeps as its
+  maker. A
+  node that keeps which machine made it takes either mark only of
+  a link's end. Where a person works that is an asker it judges the
   person's. Where none does, as a node started `--unattended`
   says, it runs nothing asked from another machine but the one
-  that made it (frame 15) and a run so marked, and believes the
-  mark only of an asker that speaks for a link, where sessions
+  that made it (frame 15) and a run so marked, and believes
+  either mark only of an asker that speaks for a link, where sessions
   run as an account of their own, as it believes that its maker
   asked, and on no looser reading of which machine made it,
   saying which of these held where one did. Either holds the
@@ -4333,7 +4360,20 @@ Three seams shape a link:
   folder above it is shared (see what an agent's run is told as
   its `TMPDIR`, under The Socket), so on a machine whose launcher
   runs a command as another account, which keeps its scratch for
-  the two, that account enters it. A room beside's run starts no
+  the two, that account enters it. A run marked `made_alike`
+  runs for no quest, this machine's or another's: the quest it
+  names is its asking session's own word, kept in the run's
+  record as `names` and counted for nothing. It begins in a
+  scratch this machine keeps for the asking room alone,
+  `<scratch>/beside.<room>/tmp`, a name no quest's id is, made
+  and told as a quest's is, and nowhere where this machine keeps
+  no scratch or the folder the run entered proves another than
+  that one. A node takes that mark only where it reads for
+  itself which machine made it, by the reading it says `made_by`
+  by, where a person works too, and a run marked both ways is no
+  link's end's and runs nothing. It is a room beside's run in
+  all else, held to every bound here and counted with those let
+  as given. A room beside's run starts no
   session: a session on a room
   starts by a start or an arrival alone, and a launcher that would
   make one of a run's command is that machine's to mend. It asks
@@ -8397,7 +8437,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there (A Held Session) |
 | `{"EndOrphan": {"held", "from", "orphaned"}}` | as `EndStart`, for the orchestrator `orphaned` names of a starter that has ended, barred by what this node sees of the hold (A Held Session) |
-| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made"}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
+| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made", "made_alike"}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
 | `{"Lend": {"budget", "method", "path", "headers", "body"}}` | a `Lent` a line, no reply first (Borrowing a Lend) |
 | `{"LendBeside": {"from", "lend"}}` | a `Lent` a line, no reply first, lent of what this machine was handed to `from`, a room beside it a link proved, asked by that link's end alone (A Room Lends a Room Beside It) |
 | `{"Hands": {"from", "hands"}}` | `"Handed"`, from a link the node keeps to the machine this one borrows from, asked by the node's own process alone, taking its lend as this machine's own (Borrowing a Lend) |
@@ -15684,15 +15724,14 @@ is no room; where the node lists no session or more than one in that
 hold; where that session's presence names no quest, or what is no
 quest's id; where `on` names this machine, the machine kept as having
 made it, or any other that is no room beside this one as a sprout may
-name one, above, by the first two of its three words; or where that
+name one, above, by any of its three words; or where that
 hold has four runs going on rooms
 beside this one, the most a hold has at once, which the refusal names.
 A run counts toward the four until it ends or its asker lets go, and
 nothing bounds how often a hold asks one. A machine that only its own
-node's word of which machine made it tells of is named for a lane and
-for no run: the room named lets a run only where its maker said the
-asking room was given the quest, as below, so a run asked on that word
-was counted and answered as running, then refused a hop away. Otherwise
+node's word of which machine made it tells of is named for a run as
+for a lane: the room named lets a run on that same word, held against
+its own record of its maker, as below. Otherwise
 the node asks
 itself the run, as `"Run"` on its own socket asks one: needing that
 machine and nothing else, in no folder, for the quest that session's
@@ -15702,12 +15741,18 @@ that session alone, and handed to the link reaching that room, and
 nothing runs on this machine or on the one that made it. The quest is
 the session's own word, as a lend's is, never the ask's nor pi's
 record of the session, and what binds is the room asked: its link's
-end runs it, strictly fenced, only where the machine that made that
-room said the asking room was given the quest, and refuses it
-otherwise in its own words, as a `Failed` after this node said it
-runs. So the bound is a room's: a seat on one room runs, strictly
-fenced on a room beside it, under any quest its own room was given
-that its presence names. It answers as the node's own socket answers a
+end runs it, strictly fenced, where the machine that made that room
+said the asking room was given the quest and that room shares it, for
+that quest, or where that room's own record names as its maker the
+machine the asking room's node says made it, for no quest ([A
+Link](#a-link)), and refuses it otherwise in its own words, as a
+`Failed` after this node said it runs: a room of a build from before
+the second, or one whose record of its maker was kept on an end's
+first word, refuses so. So the bound is a room's: a seat on one room
+runs, strictly fenced on a room beside it, under a quest both were
+given that its presence names, or, where one machine made both, for
+no quest of that room's, in a scratch that room keeps for the asking
+room alone. It answers as the node's own socket answers a
 run: `{"Ok": {"Running": {"machine"}}}`, then each `Ran` a line, the
 last ending it, or `{"Err": "why"}`, one line. An asker that hangs up,
 or says anything more, stops the run. The node's log says who asked,

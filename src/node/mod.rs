@@ -731,27 +731,44 @@ fn counts_here(
                 format!("{quest} isn't shared with {far:?}")
             }
         };
-        let ledger = match shares.map(|places| places.ledgers().read(quest)) {
-            Some(Ok(ledger)) => ledger,
-            None => return Err(unshared()),
-            Some(Err(error)) if error.kind() == io::ErrorKind::NotFound => {
-                return Err(unshared());
-            }
+        let ledger = match shares.map(|places| shared_here(places, quest)) {
+            Some(Ok(Some(ledger))) => ledger,
+            None | Some(Ok(None)) => return Err(unshared()),
             Some(Err(error)) => {
                 return Err(format!("{quest}'s ledger couldn't be read: {error}"));
             }
         };
-        let theirs = beside || ledger.theirs.contains_key(far);
-        if ledger.aside || ledger.above || !theirs {
+        if !beside && !ledger.theirs.contains_key(far) {
             return Err(unshared());
         }
     }
     Ok(())
 }
 
+/// The ledger of `quest` where this machine shares it itself, not
+/// aside and not only as one above another, and `None` where it
+/// doesn't; an error where its ledger is there and can't be read, so
+/// can't show it shared. A run asked from another machine counts for
+/// a quest only by this ([`counts_here`]), and a link's end reads
+/// the very same before it hands one on as a room beside's for that
+/// quest ([`crate::link`]), so the end never says for a quest what
+/// this node then refuses as not shared.
+pub(crate) fn shared_here(
+    places: &Places,
+    quest: &str,
+) -> io::Result<Option<Arc<crate::share::ledger::Ledger>>> {
+    match places.ledgers().read(quest) {
+        Ok(ledger) if ledger.aside || ledger.above => Ok(None),
+        Ok(ledger) => Ok(Some(ledger)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
 /// Refuses a room beside's run, asked `from` it, that would begin
-/// anywhere but the scratch of its quest, never in the node's home
-/// nor anywhere it names, saying `why`.
+/// anywhere but the scratch of its quest, or the one kept for that
+/// room where it runs for no quest ([`Run::made_alike`]), never in
+/// the node's home nor anywhere it names, saying `why`.
 fn begins_nowhere(from: &str, why: Option<&str>) -> String {
     let why = format!(
         "a run handed on as {from:?}'s, a room beside, begins nowhere: {}",
@@ -975,6 +992,15 @@ fn holds_nothing(folder: &impl std::os::fd::AsFd) -> bool {
         entry.is_ok_and(|entry| matches!(entry.file_name().to_bytes(), b"." | b".."))
     };
     rustix::fs::Dir::read_from(folder).is_ok_and(|mut held| held.all(unheld))
+}
+
+/// The folder, in the quests' scratch, of the scratch kept for
+/// `room`, a room beside this machine, alone: `beside.` and its
+/// name, which no quest's id is ([`plain_quest`] holds no dot), so
+/// no quest's scratch is a room's nor a room's a quest's. None for a
+/// name no folder may be named by.
+fn rooms_scratch(room: &str) -> Option<String> {
+    plain_quest(room).then(|| format!("beside.{room}"))
 }
 
 /// Whether `quest` is an id a folder may be named by: letters, digits,
@@ -12640,8 +12666,52 @@ impl<S: Store> Shared<S> {
                 None
             });
         }
+        // One let by the word of which machine made both rooms runs
+        // for no quest: the one it names is its asking session's own
+        // word, kept as that and no more.
+        if asked.made_alike {
+            if let Some(named) = asked.quest.take() {
+                started["names"] = serde_json::json!(named);
+            }
+            return;
+        }
         if let Some(quest) = &asked.quest {
             started["quest"] = serde_json::json!(quest);
+        }
+    }
+
+    /// The temporary folder a run let by the word of which machine
+    /// made both rooms ([`Run::made_alike`]) is told and begins in,
+    /// kept in its record `started`: the `tmp` of a scratch this node
+    /// keeps for the room that asked alone ([`rooms_scratch`]), made
+    /// as a quest's is ([`temporary_of`]). The quest such a run names
+    /// is its asking session's own word, which the machine that made
+    /// this one gave that room no part in, so it is never begun in
+    /// that quest's scratch, shared here or not.
+    async fn temporary_beside(
+        &self,
+        asked: &Run,
+        started: &mut serde_json::Value,
+    ) -> Option<PathBuf> {
+        let (scratch, room) = (self.scratch.clone(), asked.from.clone()?);
+        let told = tokio::task::spawn_blocking(move || {
+            let unkept = || format!("this machine keeps no scratch for {room:?}");
+            let scratch = scratch.ok_or_else(unkept)?;
+            let unnamed = || format!("{room:?} is no name a folder may be named by");
+            let folder = rooms_scratch(&room).ok_or_else(unnamed)?;
+            temporary_of(&scratch, &folder)
+        })
+        .await
+        .unwrap_or_else(|error| Err(format!("its room's scratch couldn't be made: {error}")));
+        match told {
+            Ok(temporary) => {
+                started["temporary"] = serde_json::json!(temporary);
+                Some(temporary)
+            }
+            Err(why) => {
+                self.untemporary(started, why, true);
+                None
+            }
         }
     }
 
@@ -12662,6 +12732,9 @@ impl<S: Store> Shared<S> {
         beside: bool,
         started: &mut serde_json::Value,
     ) -> Option<PathBuf> {
+        if beside && asked.made_alike {
+            return self.temporary_beside(asked, started).await;
+        }
         let quest = asked.quest.clone()?;
         let agent = matches!(by, By::Agent(_));
         let (scratch, shares, far) = (
@@ -19247,6 +19320,9 @@ impl<S: Store> Shared<S> {
         let beside = (self.room_besides(&asked, (judged, kept), &sessions))
             .inspect_err(|why| refused(why))?;
         let bounds = beside.is_some();
+        // The word a room beside's run was let by is a link's end's,
+        // and counts for nothing of a run taken as any other.
+        asked.made_alike &= bounds;
         // Only this node's link to another machine says a run came from
         // there, and it asks as no agent, so an agent here saying so is refused:
         // a run from elsewhere may stand in a tree shared with that machine.
@@ -19332,7 +19408,13 @@ impl<S: Store> Shared<S> {
             let folder = start::begins_in(begins, &home);
             let (folder, ground) = self.ground(folder, by, asked.from.as_deref()).await?;
             if bounds && !run_beside::stands_in(ground.as_ref(), temporary.as_deref()) {
-                let other = "the folder it would enter isn't the scratch of its quest itself";
+                // One let on which machine made both rooms has no
+                // quest's scratch, so it is told of its room's.
+                let other = if asked.made_alike {
+                    "the folder it would enter isn't the scratch kept for that room itself"
+                } else {
+                    "the folder it would enter isn't the scratch of its quest itself"
+                };
                 return Err(begins_nowhere(&from, Some(other)));
             }
             let launcher = self.launcher(by, ground.as_ref(), &from, bounds, &mut started)?;
@@ -19423,7 +19505,7 @@ impl<S: Store> Shared<S> {
         (judged, kept): (By, bool),
         claims: &[String],
     ) -> Result<Option<GoingBeside>, String> {
-        let marked = asked.proven && !asked.made && kept;
+        let marked = (asked.proven || asked.made_alike) && !asked.made && kept;
         let Some(room) = asked.from.clone().filter(|_| marked) else {
             return Ok(None);
         };
@@ -19443,12 +19525,40 @@ impl<S: Store> Shared<S> {
         if let Some(missed) = run_beside::misses(asked, &self.machine) {
             return Err(format!("{handed_on} {missed}"));
         }
+        if asked.made_alike
+            && let Some(unread) = self.takes_no_word_because(asked.proven)
+        {
+            return Err(format!("{handed_on} {unread}"));
+        }
         (self.lock().beside.takes(&room))
             .map_err(|full| format!("{handed_on} isn't taken: {full}"))?;
         Ok(Some(GoingBeside {
             inner: self.inner.clone(),
             room,
         }))
+    }
+
+    /// Why a run marked as let by the word of which machine made both
+    /// rooms ([`Run::made_alike`]) isn't taken, or nothing where it
+    /// is. A link's end says that mark of no run it says `proven`,
+    /// which a node from before the word would begin in the scratch
+    /// of the quest named, so one marked both is no link's end's.
+    /// And the word is this machine's own maker held against the
+    /// asking room's, so it is taken only where this node reads its
+    /// maker for itself ([`Self::reads_its_maker`]), where a person
+    /// works too.
+    fn takes_no_word_because(&self, proven: bool) -> Option<String> {
+        if proven {
+            let both = "came marked both as let by what the machine that made this one gave \
+                        that room and as let by its word of which machine made it, which a \
+                        link's end says of no one run";
+            return Some(both.to_owned());
+        }
+        let unread = self.reads_its_maker().err()?;
+        Some(format!(
+            "isn't taken on its word of which machine made it, which this node holds \
+             against none it reads for itself: {unread}"
+        ))
     }
 
     /// Why the mark of a room beside's run isn't believed of this
@@ -21973,6 +22083,8 @@ mod tests {
     mod seated;
     // And a run a room beside asks of a room no person works on.
     mod runs_beside;
+    // And one let on the word of which machine made both rooms.
+    mod runs_made_alike;
     // And a start that names a zone where the cut of a tree fails.
     mod treeless;
     // And whom a node tells how a carry it carried on ended.
@@ -40329,6 +40441,7 @@ exec sleep 30 >/dev/null 2>&1
             quest: None,
             proven: false,
             made: false,
+            made_alike: false,
         }
     }
 

@@ -1276,6 +1276,7 @@ mod tests {
             quest: None,
             proven: false,
             made: false,
+            made_alike: false,
         };
         let started = asked_of_kestrel(async |asks: Asks| {
             let _ = asks.ask("kestrel", start).await;

@@ -972,6 +972,25 @@ pub struct Run {
     /// ([`Self::proven`]).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub made: bool,
+    /// Whether a link's end, handing this run to its own node, let it
+    /// as one a room beside this machine asked on no word of the
+    /// quest it names: that room was proved as a sibling is, by a
+    /// pinned key or by this node's dial of its line, the machine
+    /// that made this one gave the room no part in that quest, or
+    /// one in a quest this machine doesn't share itself, and the
+    /// room said on that link that the same machine made it too.
+    /// Never said with [`Self::proven`]: a node from before it reads
+    /// a run so marked as one no end marked, and where no person
+    /// works refuses it, where one it read as `proven` would begin in
+    /// the scratch of the quest named, which the asking room was
+    /// given no part in. Left out where false. Only a link's end says
+    /// it: what a far end says of it is dropped as the run is heard.
+    /// A node believes it as it believes [`Self::proven`], and only
+    /// where it reads for itself which machine made it; what is so
+    /// marked runs strictly fenced in a scratch kept for the asking
+    /// room alone, for no quest, counted apart and bounded.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub made_alike: bool,
 }
 
 /// What is asked of a node's book of starts.
