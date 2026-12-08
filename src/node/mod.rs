@@ -228,6 +228,14 @@ const NOT_REOPENED: &str = ", so it isn't reopened";
 /// here, where it was tried instead ([`Shared::started_where_placed`]).
 const AND_HERE: &str = ", and here: ";
 
+/// How a refusal goes on, and how it ends, where its start first waited
+/// beside the one a machine linked for and that room's time ran out
+/// ([`Shared::waits_beside`]): the machine, the time its room was given
+/// and what it lacked between them, said after whatever refused the
+/// start ([`Shared::placed`]), which [`before_its_wait`] reads alone.
+const WAITED_BESIDE: &str = "; it waited beside the start ";
+const UNFED_BESIDE: &str = " and wasn't seen to be";
+
 /// How a machine, named before it, ends its refusal of a reopening of a
 /// session that never ended there, which began nothing and leaves no log
 /// there to open twice ([`began_nothing_here`]).
@@ -1884,11 +1892,16 @@ fn began_nothing_here(why: &str, machine: &str, folder: Option<&Path>) -> bool {
 /// placed elsewhere was tried here, its word one unbroken token or one
 /// of the start's own `named` words (a log's path may hold a space), so
 /// a peer's or a starter's refusal only ending in those words never
-/// escapes the limits. It isn't one [`began_nothing_here`] takes, since
-/// a start past room so refused stands rather than going elsewhere with
-/// a second log of the session.
+/// escapes the limits. They are read in what stands before the words
+/// of a wait beside that ran out ([`before_its_wait`]), which a start
+/// so refused after such a wait carries last (our council, 8 Dec: read
+/// by how the whole ended, such a hold was no hold, and a start that
+/// began nothing spent the limits). It isn't one
+/// [`began_nothing_here`] takes, since a start past room so refused
+/// stands rather than going elsewhere with a second log of the session.
 fn held_here_already(why: &str, machine: &str, named: &[String]) -> bool {
-    let own = why.rsplit_once(AND_HERE).map_or(why, |(_, here)| here);
+    let refused = before_its_wait(why);
+    let own = (refused.rsplit_once(AND_HERE)).map_or(refused, |(_, here)| here);
     own.strip_suffix(&format!("{BEING_REOPENED}{machine} already"))
         .is_some_and(|word| {
             !word.is_empty()
@@ -1897,6 +1910,18 @@ fn held_here_already(why: &str, machine: &str, named: &[String]) -> bool {
                         .iter()
                         .any(|name| name.escape_debug().eq(word.chars())))
         })
+}
+
+/// What refused a start, `why` without the words that follow it where
+/// the start first waited beside another and that room's time ran out
+/// ([`WAITED_BESIDE`]): they say nothing of whether anything began, and
+/// are taken off only where they end `why` whole, and before anything
+/// else of it is read, since the room names what it lacks in its own
+/// words.
+fn before_its_wait(why: &str) -> &str {
+    why.rsplit_once(WAITED_BESIDE)
+        .filter(|(_, waited)| waited.ends_with(UNFED_BESIDE))
+        .map_or(why, |(refused, _)| refused)
 }
 
 /// Whether `why`, `machine`'s refusal of a start naming `named`, is its
@@ -2533,7 +2558,8 @@ enum WaitedBeside {
     /// The place another machine gave it, counted as its wait ended,
     /// and when it was weighed.
     Taken((placement::Decision, jiff::Timestamp)),
-    /// What a refusal after says of a wait that ran out.
+    /// What a refusal goes on to say of a wait that ran out, from
+    /// [`WAITED_BESIDE`] to [`UNFED_BESIDE`].
     RanOut(String),
 }
 
@@ -17914,7 +17940,7 @@ impl<S: Store> Shared<S> {
             .placed_as_it_stands((asked, at), fence, screen, (reopens, taken))
             .await;
         match waited {
-            Some(waited) => answered.map_err(|why| format!("{why}; {waited}")),
+            Some(waited) => answered.map_err(|why| format!("{why}{waited}")),
             None => answered,
         }
     }
@@ -19175,8 +19201,8 @@ impl<S: Store> Shared<S> {
                      one it linked for goes on as it stands"
                 );
                 WaitedBeside::RanOut(format!(
-                    "it waited beside the start {machine} linked for, whose room was \
-                     given {given}s to be handed {lacked} and wasn't seen to be"
+                    "{WAITED_BESIDE}{machine} linked for, whose room was given {given}s \
+                     to be handed {lacked}{UNFED_BESIDE}"
                 ))
             }
         }
