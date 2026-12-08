@@ -154,8 +154,8 @@ pub struct Window {
 /// The rows a window shows of a screen with its closed folds each a
 /// row: from the window's first line down, as his editor's window
 /// shows from its top line, until the rows are filled or the screen
-/// has no more lines. A window on the screen's newest so shows rows
-/// of nothing under it, as his editor does at a page's end.
+/// has no more lines, which a window shown from the last line that
+/// fills it never comes to.
 pub fn shown(parts: &[Part], folds: &Folds, window: Window) -> Vec<Row> {
     let line = |down: usize| {
         window
@@ -321,6 +321,12 @@ mod tests {
         assert_eq!(lines, [1, 2, 3, 4, 5, 8, 9, 10, 12]);
         let open = Hidden::default();
         assert_eq!((open.row(7), open.line(7)), (7, 7), "with none closed");
+        // And of five lines, the first two and the last two.
+        let ends = Hidden::of([(0, 2), (3, 2)].into_iter());
+        let rows: Vec<i32> = (1..=5).map(|line| ends.row(line)).collect();
+        assert_eq!(rows, [1, 1, 2, 3, 3], "folds at a screen's ends");
+        let lines: Vec<i32> = (1..=3).map(|row| ends.line(row)).collect();
+        assert_eq!(lines, [1, 3, 4], "folds at a screen's ends");
     }
 
     #[test]

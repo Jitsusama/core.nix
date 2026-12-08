@@ -204,11 +204,14 @@ impl Typing {
         let view = count(screen.grid().display_offset()) + self.back;
         // A window that changed size since holds other squares, as
         // does a cell that cleared its lines, and a cursor on none of
-        // them breaks whatever reads the one under it: the column is
-        // kept to those the screen has, and the screen keeps the line
-        // to those shown each time the view is moved, by nothing too.
-        screen.vi_mode_cursor.point = Point::new(Line(line), self.column.min(screen.last_column()));
-        screen.scroll_display(Scroll::Delta(self.back));
+        // them breaks whatever reads the one under it: the column and
+        // the line are kept to those the screen has. The grid is
+        // moved and not the screen asked to, which would take the
+        // cursor to a line of its own view: a window with a fold
+        // closed shows it on rows drawn up from under that.
+        let kept = Line(line).clamp(screen.topmost_line(), screen.bottommost_line());
+        screen.vi_mode_cursor.point = Point::new(kept, self.column.min(screen.last_column()));
+        screen.grid_mut().scroll_display(Scroll::Delta(self.back));
         (line, view)
     }
 
@@ -274,6 +277,14 @@ impl Seeking {
     /// Whether a search is being typed.
     pub fn typed(&self) -> bool {
         self.typing.is_some()
+    }
+
+    /// How many lines back the view was where the search being typed
+    /// began, or is now where none is: where a window looks from
+    /// once the search has gone to what it found.
+    pub fn from<T>(&self, screen: &Term<T>) -> usize {
+        let back = self.typing.as_ref().map_or(0, |typing| typing.back);
+        usize::try_from(count(screen.grid().display_offset()) + back).unwrap_or(0)
     }
 
     /// Forgets how far from here the search being typed began: asked

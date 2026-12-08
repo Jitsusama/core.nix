@@ -302,6 +302,31 @@ pub fn first<T>(screen: &Term<T>, hidden: &Hidden) -> i32 {
     hidden.line(Window::of(screen, hidden).0.first)
 }
 
+/// How many rows back from the cell's newest the window shows, as
+/// it counts them: none where its last row is the screen's last
+/// line, however many lines closed folds hide between.
+pub fn back<T>(screen: &Term<T>, hidden: &Hidden) -> usize {
+    let (window, _) = Window::of(screen, hidden);
+    usize::try_from(window.last() - window.first).unwrap_or(0)
+}
+
+/// Leaves the grid as the window it shows is to be kept once a key
+/// of his has ended: on its newest where he `follows` the cell from
+/// the window's last line, and else showing from the window's first
+/// line, which the screen itself holds still as the cell goes on. A
+/// window filled from over the screen's own view is the screen on
+/// its newest, and left so would go on with the cell a row for each
+/// line the cell adds, out from over the lines he's reading.
+pub fn rests<T>(screen: &mut Term<T>, hidden: &Hidden, follows: bool) {
+    let (window, _) = Window::of(screen, hidden);
+    let scroll = if follows && window.first >= window.last() {
+        Scroll::Bottom
+    } else {
+        Scroll::Delta(top(screen) - hidden.line(window.first))
+    };
+    screen.grid_mut().scroll_display(scroll);
+}
+
 /// Puts the line the window's own cursor is on at a row of the view,
 /// the cursor left where it is on it: first or last but for the
 /// margin, or in the middle.
@@ -385,10 +410,15 @@ pub fn half<T>(screen: &mut Term<T>, hidden: &Hidden, back: bool) {
 /// Shows the screen as a window that a key moved shows it, the
 /// window's own cursor gone to a line of it, or to the nearest that
 /// keeps the margin from its edges: a closed fold's first, where
-/// that's one.
+/// that's one. A cursor kept on its row stays on its own line,
+/// which may be the last of a closed fold that ends the screen,
+/// from where the cell is followed.
 fn turn<T>(screen: &mut Term<T>, hidden: &Hidden, window: Window, to: i32) {
-    let kept = hidden.line(window.keeps(to));
-    screen.vi_mode_cursor.point.line = Line(kept - gone(screen) - 1);
+    let (_, line) = Window::of(screen, hidden);
+    let kept = window.keeps(to);
+    if kept != line {
+        screen.vi_mode_cursor.point.line = Line(hidden.line(kept) - gone(screen) - 1);
+    }
     show(screen, hidden, window.first);
 }
 
@@ -825,6 +855,13 @@ mod tests {
                     stand(&mut bare, row);
                     key(&mut bare, &Hidden::default());
                     from(&mut folded, line(first));
+                    // A window on the last line that fills it is on
+                    // its newest as often as it shows from that
+                    // line, the rows the folds leave filled from
+                    // over the screen's own.
+                    if first == last && row % 2 == 0 {
+                        folded.grid_mut().scroll_display(Scroll::Bottom);
+                    }
                     stand(&mut folded, line(row));
                     key(&mut folded, &hidden);
                     let stands = folded.vi_mode_cursor.point.line.0 + gone(&folded) + 1;
@@ -837,6 +874,39 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_window_at_rest_is_held_on_its_lines_or_left_on_the_newest_to_follow_from() {
+        // Rows 20 to 27 of thirty are one closed fold: a window of
+        // ten rows on the newest shows from row 13, seven over the
+        // screen's own view.
+        let hidden = Hidden::of([(20, 8)].into_iter());
+        let mut screen = long(10);
+        let shows = |screen: &Screen| (super::first(screen, &hidden), back(screen, &hidden));
+        assert_eq!(shows(&screen), (14, 0), "on the newest");
+        // Followed, the screen stays on its newest; held, it shows
+        // from the window's first line, and the window shows the
+        // same rows, none of them back.
+        rests(&mut screen, &hidden, true);
+        assert_eq!(screen.grid().display_offset(), 0, "followed");
+        rests(&mut screen, &hidden, false);
+        assert_eq!(screen.grid().display_offset(), 7, "held");
+        assert_eq!(shows(&screen), (14, 0), "held on the newest");
+        // From there it's followed again, and from no row further
+        // back, which counts the rows it's back and not the lines.
+        rests(&mut screen, &hidden, true);
+        assert_eq!(screen.grid().display_offset(), 0, "followed again");
+        from(&mut screen, 3);
+        rests(&mut screen, &hidden, true);
+        assert_eq!(shows(&screen), (4, 10), "ten rows back");
+        // A cursor that a line on leaves on its row keeps its line,
+        // the last of the fold.
+        from(&mut screen, 12);
+        stand(&mut screen, 27);
+        lines(&mut screen, &hidden, -1);
+        let stands = screen.vi_mode_cursor.point.line.0 + gone(&screen);
+        assert_eq!((stands, back(&screen, &hidden)), (27, 0), "a line on");
     }
 
     #[test]
