@@ -6905,9 +6905,9 @@ fn prompts(text: &str) -> bool {
 /// variables a harness sets ([`set_by_a_harness`]) and its first words
 /// ([`first_text`]). That program may be run as a harness's held spawn
 /// runs it, through `sh -c` and a script that is the program alone or
-/// the program resuming a session by a plain id, word for word. Anything
-/// else, a shell, a script, pi by a path, or pi told to load code or
-/// approve its own asks, isn't.
+/// the program resuming a session by its id ([`names_a_session`]),
+/// word for word. Anything else, a shell, a script, pi by a path, or
+/// pi told to load code or approve its own asks, isn't.
 fn fences_itself(command: &[String], agent: &str) -> bool {
     if crate::carry::ordered_arrival(command).is_some()
         || crate::carry::unordered_arrival(command).is_some()
@@ -7010,13 +7010,15 @@ fn starts_the_agent(command: &[String], agent: &str) -> bool {
 
 /// Whether `script`, as a harness's held spawn gives `sh -c` it, is the
 /// realm's `agent` program or `pi` alone, or either resuming a session
-/// by a plain id, word for word: nothing a shell would read as more
-/// than those words.
+/// by its id ([`names_a_session`]), word for word: nothing a shell
+/// would read as more than those words.
 fn resumes(script: &str, agent: &str) -> bool {
     let words: Vec<&str> = script.split(' ').collect();
     match words.as_slice() {
         [program] => *program == agent || *program == "pi",
-        [program, "--session", id] => (*program == agent || *program == "pi") && plain(id),
+        [program, "--session", id] => {
+            (*program == agent || *program == "pi") && names_a_session(id)
+        }
         _ => false,
     }
 }
@@ -7030,15 +7032,35 @@ fn plain(word: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
 }
 
+/// Whether `word`, after `--session`, names a session to resume:
+/// letters, digits, `-` and `_` alone, opening with no dash, as a
+/// reopening is read elsewhere ([`starts::reopens`]). Until 8
+/// December 2026 any plain word passed. So `-e` did, and `pi --session
+/// -e x.ts` read as a resume and a prompt: only pi's own parser, which
+/// takes the word after `--session` whole, kept that from loading code
+/// before its fence held. And `x.jsonl` did, which pi takes for the
+/// path of a log in its folder and reads, a file an agent chose. What
+/// pi may fence itself on rests on neither now.
+fn names_a_session(word: &str) -> bool {
+    !word.is_empty()
+        && !word.starts_with('-')
+        && word
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"_-".contains(&byte))
+}
+
 /// Whether `words` run the realm's `agent` program, or `pi`, named bare,
 /// with only arguments that resume or continue a session (`-c`,
-/// `--continue`, `--session` and a plain id) and a prompt last that reads
-/// as one ([`prompts`]), or that fork a copy the node made, as
-/// [`forks_pi`] says; and, last of all after a prompt or a session's
-/// id, the model a sprout names ([`sprout::less_its_model`]), which
-/// chooses nothing pi loads, reads or opens: until 8 December 2026 a
-/// lane below a worker's hold that named one left this road for the
-/// strict launcher, or was refused where none is declared. An extension
+/// `--continue`, `--session` and an id, [`names_a_session`]) and a
+/// prompt last that reads as one ([`prompts`]), or that fork a copy
+/// the node made, as [`forks_pi`] says; and, last of all after a
+/// prompt or a session's id, the model a sprout names
+/// ([`sprout::less_its_model`]), which chooses nothing pi loads, reads
+/// or opens: until 8 December 2026 a lane below a worker's hold that
+/// named one left this road for the strict launcher, or was refused
+/// where none is declared. After those two alone, the words a node
+/// gives a lane and a reopened session: a model after `-c` and no
+/// more is worded by neither, and goes through the launcher. An extension
 /// (`-e`), approving its own asks (`-a`) or a flag this doesn't know
 /// goes through the launcher, since each loads code or loosens pi
 /// before its fence holds.
@@ -7061,7 +7083,7 @@ fn runs_pi(words: &[String], agent: &str) -> bool {
         let last = arguments.peek().is_none();
         let kept = match argument.as_str() {
             "-c" | "--continue" => true,
-            "--session" => arguments.next().is_some_and(|id| plain(id)),
+            "--session" => arguments.next().is_some_and(|id| names_a_session(id)),
             prompt => last && prompts(prompt),
         };
         if !kept {
@@ -52956,6 +52978,99 @@ exec sleep 30 >/dev/null 2>&1
                 Ok(words(&["fence", "strictly fenced", "--"])),
                 "a model named anywhere else, or what is no model, goes through its launcher: \
                  {other:?}"
+            );
+        }
+    }
+
+    // The reviewer of risk, 8 December 2026: a dash is a plain letter,
+    // so a flag after `--session` passed for the id to resume, and the
+    // word after it for a prompt. Pi's own parser takes the word after
+    // `--session` whole, which alone kept each from loading code or
+    // approving its own asks before pi's fence held. Our council
+    // 000139 found the same door let a model be named twice, and let
+    // by a word ending `.jsonl`, which pi reads as the path of a log
+    // in its folder: a file an agent chose.
+    #[test]
+    fn pi_fences_itself_resumed_by_no_id_that_opens_with_a_dash() {
+        use crate::declared::Kind;
+        let launch = |kind: Kind| Ok(vec!["fence".to_owned(), format!("{kind}"), "--".to_owned()]);
+        let words = |said: &[&str]| said.iter().map(|&word| word.to_owned()).collect::<Vec<_>>();
+        let spawned = |script: &str| words(&["env", "PI_SANDBOX=strict", "sh", "-c", script]);
+        let model = "anthropic/claude-fable-5-2";
+        for other in [
+            words(&["pi", "--session", "-e", "x.ts"]),
+            words(&["pi", "--session", "--extension", "x.ts"]),
+            words(&["pi", "--session", "-a"]),
+            words(&["pi", "--session", "--model", model]),
+            words(&["pi", "-c", "--session", "-e", "mend", "--model", model]),
+            words(&["pi", "--session", "--model", model, "--model", model]),
+            words(&["pi", "--session", "x.jsonl"]),
+            words(&["pi", "--session", "x.jsonl", "go on", "--model", model]),
+            spawned("pi --session -e"),
+            spawned("pi-claude --session --approve"),
+            spawned("pi --session x.jsonl"),
+        ] {
+            assert_eq!(
+                held_within(false, Some(Kind::Strict), (&other, "pi-claude"), launch),
+                Ok(words(&["fence", "strictly fenced", "--"])),
+                "a flag or a log's path where a session's id belongs goes through its \
+                 launcher: {other:?}"
+            );
+        }
+    }
+
+    // Our council 000136's rider: the case of a model named last stood
+    // a prompt before it and never a session's id, which is let through
+    // too, nor a continuing with neither, which is not.
+    #[test]
+    fn pi_fences_itself_told_a_model_after_a_sessions_id_too() {
+        use crate::declared::Kind;
+        let launch = |kind: Kind| Ok(vec!["fence".to_owned(), format!("{kind}"), "--".to_owned()]);
+        let words = |said: &[&str]| said.iter().map(|&word| word.to_owned()).collect::<Vec<_>>();
+        let model = "anthropic/claude-fable-5-2";
+        for fencing in [
+            words(&["pi", "--session", "s-harbour", "--model", model]),
+            words(&["pi", "-c", "--session", "01a1fa83-84a3", "--model", model]),
+            words(&["pi", "--session", "s-1", "go on", "--model", model]),
+            words(&["pi-claude", "--session", "s_1", "--model", model]),
+            words(&[
+                "env",
+                "PI_SANDBOX=strict",
+                "pi",
+                "--session",
+                "s-1",
+                "go on",
+                "--model",
+                model,
+            ]),
+        ] {
+            assert_eq!(
+                held_within(false, Some(Kind::Strict), (&fencing, "pi-claude"), launch),
+                Ok(words(&["/usr/bin/env", "PI_SANDBOX=strict"])),
+                "a session's id, then the model it runs on: {fencing:?}"
+            );
+            // The harm the model's road named: such a start no longer
+            // begins away from home alone.
+            assert_eq!(
+                needs_its_folder(false, false, Some(Kind::Strict), (&fencing, "pi-claude")),
+                start::Needs::Nothing,
+                "and so needs no folder away from home: {fencing:?}"
+            );
+        }
+        for other in [
+            words(&["pi", "-c", "--model", model]),
+            words(&["pi", "--continue", "--model", model]),
+            words(&["pi", "--session", "$(sh)", "--model", model]),
+        ] {
+            assert_eq!(
+                held_within(false, Some(Kind::Strict), (&other, "pi"), launch),
+                Ok(words(&["fence", "strictly fenced", "--"])),
+                "a model after neither a prompt nor an id goes through its launcher: {other:?}"
+            );
+            assert_eq!(
+                needs_its_folder(false, false, Some(Kind::Strict), (&other, "pi")),
+                start::Needs::AwayFromHome,
+                "and so begins away from home alone: {other:?}"
             );
         }
     }

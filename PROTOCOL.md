@@ -9108,14 +9108,18 @@ an agent's held start in a fence that runs the realm's agent program, or
 `QUEST_WORKFLOW_FIRST_WORDS` (each a plain word), and
 `QUEST_WORKFLOW_FIRST_TEXT` (any text but one starting with `!` or
 `/`, which pi would take for a command). It runs either directly, with
-only `-c`, `--continue`, `--session` and a plain id and a prompt last
-starting with none of `-`, `@`, `!` or `/`, and last of all, after a
-prompt or an id, at most `--model` and a model's name as a sprout
-names one (letters, digits, `-`, `_`, `.`, `/` and `:`, never a flag
-or a path), or through `sh -c` and a
-script that is the program alone or the program, `--session` and a
-plain id, word for word. That start, or a carried session's arrival
-word for word, starts with
+only `-c`, `--continue`, `--session` and a session's id and a prompt
+last starting with none of `-`, `@`, `!` or `/`, and last of all,
+after a prompt or an id, at most `--model` and a model's name as a
+sprout names one (letters, digits, `-`, `_`, `.`, `/` and `:`, opening
+with none of `-`, `/` and `.` and holding no `..`), or through `sh -c`
+and a script that is the program alone or the program, `--session` and
+a session's id, word for word. An id, by either way, is letters,
+digits, `-` and `_`, opening with no dash, so neither a flag nor the
+path of a log stands where one belongs. A model after anything else,
+as after `-c` alone, goes through the launcher: a lane's first words
+and a reopened session's id are the two things a node words one after.
+That start, or a carried session's arrival word for word, starts with
 `PI_SANDBOX` set to its fence, beside the fence `PI_FENCE_DECLARED=1`,
 so pi fences its commands so. Where the node's sessions run as an
 account of its own (`--worker-uid`, The Worker Socket), as a room's
@@ -11535,8 +11539,9 @@ it must meet; `model`, the model its session runs on
 model is a provider's and its own name,
 such as `"anthropic/claude-fable-5-2"`: letters, digits, `-`, `_`,
 `.`, `/` and `:`, opening with none of `-`, `/` and `.` and holding
-no `..`, so it is never a flag or a path, and any other word in its
-place is an error saying it names no model. Pi is told it as the last
+no `..`, so it is never a flag, a path from the root or one that
+climbs, and any other word in its place is an error saying it names
+no model. Pi is told it as the last
 two words of the sprout's command, `--model` and the name, and that
 command is a sprout's own still; where a sprout names none, the
 machine it starts on chooses. A node from before `model` refuses a
