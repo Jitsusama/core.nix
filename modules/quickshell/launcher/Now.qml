@@ -2641,14 +2641,15 @@ Provider {
             .concat([putOffWant(address, key, known)]);
     }
 
-    // Put It Off, on what a session asks Joel, until it asks anew: it
-    // leaves For You and rings for nothing while the ask it names stands
-    // (Sessions.putOffWant), and comes back only on a new one, since
-    // every row that stands in what needs him must be one he can take
-    // out, and stay out until the thing itself changes (Joel,
+    // Put It Off, on what a session asks Joel, until it asks something
+    // new: it leaves For You and rings for nothing while the ask it names
+    // stands or is raised again (Sessions.putOffWant), and comes back on
+    // an ask of another kind, or the next one after he has been to the
+    // session, since every row that stands in what needs him must be one
+    // he can take out, and stay out until the thing itself changes (Joel,
     // 2026-12-06); before, it came back after an hour if it still stood.
-    // It names the ask the row showed (`known`), so one the session asks
-    // meanwhile still needs him. It's the row's ending, so d on the row
+    // It names the ask the row showed (`known`), so one of another kind
+    // asked meanwhile still needs him. It's the row's ending, so d on the row
     // does it (Operators.js's endingOf). It stays open, as a to-do's Put
     // It Off does, as its row leaves.
     function putOffWant(address, key, known) {

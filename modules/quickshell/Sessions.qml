@@ -901,8 +901,11 @@ Singleton {
         reopenKind.ask({ ask: "not-now", address: String(address), known: String(known ?? "") });
         const stands = wantRecords[String(address).toUpperCase()];
         wantsLeave(WantsLeft.left(wantsLeft, address, { known: known,
-            wants: String(stands?.known ?? "") === String(known ?? "") ? stands?.wants : "" }));
+            wants: String(stands?.known ?? "") === String(known ?? "") ? stands?.wants : "" },
+            wantsClock()));
     }
+    // The time an ask is put off at: now, but for a case that says its own.
+    property var wantsClock: () => Date.now()
     // The asks Joel put off, each by its session's address in capitals
     // (WantsLeft.js says what one holds), kept through the shell's
     // restarts and let go as a session asks something else.

@@ -124,13 +124,27 @@ QtObject {
         const other = ask("SKIFF question 2026-12-06T22:00:00Z", "question",
             "2026-12-06T22:00:00Z");
         const unnamed = ask("", "approval", "");
-        const leftOff = WantsLeft.left({}, "skiff", first);
-        expect("an ask put off is held by its session's address in capitals, with its kind",
-            leftOff, { SKIFF: { known: first.known, kind: "approval", visited: false } });
-        expect("the same ask stays put off, and one of its kind raised anew, however often",
+        const putAt = Date.parse("2026-12-06T21:10:00Z");
+        const leftOff = WantsLeft.left({}, "skiff", first, putAt);
+        expect("an ask put off is held by its session's address in capitals, with its kind "
+            + "and when he put it off",
+            leftOff,
+            { SKIFF: { known: first.known, kind: "approval", visited: false, at: putAt } });
+        const raisedAt = since => ask(`SKIFF approval ${since}`, "approval", since);
+        expect("the same ask stays put off, and one of its kind raised anew, however often, "
+            + "within twelve hours of his putting it off; one raised after needs him, as one "
+            + "saying no time does, and is let go",
             [WantsLeft.isLeft(leftOff, "Skiff", first), WantsLeft.isLeft(leftOff, "SKIFF", again),
-                WantsLeft.isLeft(leftOff, "SKIFF", ask("SKIFF approval 3", "approval", ""))],
-            [true, true, true]);
+                WantsLeft.isLeft(leftOff, "SKIFF", raisedAt("2026-12-07T09:09:59Z")),
+                WantsLeft.isLeft(leftOff, "SKIFF", raisedAt("2026-12-07T09:10:00Z")),
+                WantsLeft.isLeft(leftOff, "SKIFF", raisedAt("")),
+                WantsLeft.standing(leftOff, { SKIFF: raisedAt("2026-12-07T09:10:00Z") })],
+            [true, true, true, false, false, {}]);
+        const kindless = WantsLeft.left({}, "REEF", ask("REEF 1", "", first.since), putAt);
+        expect("an ask of no kind is held to its name alone",
+            [WantsLeft.isLeft(kindless, "REEF", ask("REEF 1", "", first.since)),
+                WantsLeft.isLeft(kindless, "REEF", ask("REEF 2", "", first.since))],
+            [true, false]);
         expect("an ask of another kind there is not, nor another session's, nor an unnamed one",
             [WantsLeft.isLeft(leftOff, "SKIFF", other), WantsLeft.isLeft(leftOff, "BUOY", first),
                 WantsLeft.isLeft(leftOff, "SKIFF", unnamed),
@@ -144,7 +158,8 @@ QtObject {
             WantsLeft.standing(leftOff, { SKIFF: other }), {});
         const been = WantsLeft.visited(leftOff, "skiff", again);
         expect("once he has been to its session, the ask standing then is the one put off",
-            been, { SKIFF: { known: again.known, kind: "approval", visited: true } });
+            been,
+            { SKIFF: { known: again.known, kind: "approval", visited: true, at: putAt } });
         expect("so what stood stays out, and the next it raises needs him, of its kind or not",
             [WantsLeft.isLeft(been, "SKIFF", again), WantsLeft.isLeft(been, "SKIFF", first),
                 WantsLeft.isLeft(been, "SKIFF", other), WantsLeft.standing(been, { SKIFF: first })],
@@ -152,7 +167,7 @@ QtObject {
         expect("been to with nothing standing, or with another kind, it keeps the name put off",
             [WantsLeft.visited(leftOff, "SKIFF", undefined).SKIFF,
                 WantsLeft.visited(leftOff, "SKIFF", other).SKIFF.known],
-            [{ known: first.known, kind: "approval", visited: true }, first.known]);
+            [{ known: first.known, kind: "approval", visited: true, at: putAt }, first.known]);
         const until = Date.parse("2026-12-06T21:30:00Z");
         expect("where he was there until a time, an ask begun after is none he saw",
             [WantsLeft.visited(leftOff, "SKIFF", again, until).SKIFF.known,
@@ -164,8 +179,8 @@ QtObject {
                 WantsLeft.visited(leftOff, "BUOY", first) === leftOff], [true, true]);
         expect("only those not been to are looked for",
             [WantsLeft.unvisited(leftOff), WantsLeft.unvisited(been)], [["SKIFF"], []]);
-        const twice = WantsLeft.left(WantsLeft.left(been, "BUOY", ask("b", "x", "")), "SKIFF",
-            first);
+        const twice = WantsLeft.left(WantsLeft.left(been, "BUOY", ask("b", "x", ""), putAt),
+            "SKIFF", first, putAt);
         expect("put off again, a session's ask takes its last place and is not been to",
             [Object.keys(twice), twice.SKIFF.visited], [["BUOY", "SKIFF"], false]);
         // One kept before kinds were: a name alone.
@@ -181,6 +196,17 @@ QtObject {
             [WantsLeft.read("{"), WantsLeft.read("[1]"), WantsLeft.read("null"),
                 WantsLeft.read("{\"SKIFF\":7,\"BUOY\":\"\",\"REEF\":{\"kind\":\"x\"}}")],
             [{}, {}, {}, {}]);
+        // What the file holds is anyone's to write: one saying no plain
+        // "not been to" is held to its name alone, and one saying no time
+        // was put off too long ago to stand for another.
+        const loose = WantsLeft.read(JSON.stringify({ SKIFF: { known: "x", kind: "approval" },
+            BUOY: { known: "y", kind: "approval", visited: false } }));
+        expect("an entry saying less than a whole one is read the way that hides least",
+            [loose, WantsLeft.isLeft(loose, "SKIFF", first), WantsLeft.isLeft(loose, "BUOY", first),
+                WantsLeft.isLeft(loose, "BUOY", ask("y", "approval", ""))],
+            [{ SKIFF: { known: "x", kind: "approval", visited: true, at: 0 },
+                BUOY: { known: "y", kind: "approval", visited: false, at: 0 } },
+            false, false, true]);
     }
 
     function run() {

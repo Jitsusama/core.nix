@@ -4,7 +4,8 @@
 // the shell's restarts: one for each session, by its address in capitals.
 // Each says the name of the ask he put off, as the agents daemon names one
 // (who asks, and its own id or its kind and when it began: its `known`),
-// its kind, and whether he has been to that session since.
+// its kind, when he put it off, and whether he has been to that session
+// since.
 //
 // pi's harness stamps a new beginning each time a session takes a turn
 // and ends wanting him again, so held to the name alone an ask he put off
@@ -14,24 +15,38 @@
 // ask. Once he has, the name standing then is the one put off, and what
 // the session asks after needs him: the same rule a session's ask under
 // For You's Agents keeps once that row is taken out
-// (launcher/ForYouGone.js).
+// (launcher/ForYouGone.js), with the same end (launcher/ForYouAsks.js's
+// OUT_FOR): he may have been to it by a way the shell can't see, so an
+// ask raised twelve hours or more after he put one off needs him.
 //
-// One kept before kinds were is a bare name, held to that name alone.
+// One kept before kinds were is a bare name, held to that name alone, and
+// so is whatever else says no plain "not been to" or no time: what the
+// file holds is anyone's to write, and the narrow reading hides least. A
+// shell from before this reads none of the new shape, so a switch back
+// shows each ask put off again, and its next put-off writes the file
+// without them.
 
 // How many are remembered at most, the newest kept, so the file they are
 // kept in never grows without end as sessions come and go.
 const KEPT = 500;
 
+// How long after he put an ask off one of its kind raised anew is still
+// that ask, in milliseconds: twelve hours, judged by when the ask was
+// raised and never by the clock, so nothing comes back with no turn of
+// its session behind it.
+const OUT_FOR = 43_200_000;
+
 // One as it's kept, read: null where it's none.
 function entryOf(kept) {
     if (typeof kept === "string") {
-        return kept === "" ? null : { known: kept, kind: "", visited: true };
+        return kept === "" ? null : { known: kept, kind: "", visited: true, at: 0 };
     }
     const known = typeof kept?.known === "string" ? kept.known : "";
     if (known === "") {
         return null;
     }
-    return { known, kind: String(kept.kind ?? ""), visited: kept.visited === true };
+    const at = Number.isFinite(kept.at) ? kept.at : 0;
+    return { known, kind: String(kept.kind ?? ""), visited: kept.visited !== false, at };
 }
 
 // Whether `ask` there, the daemon's want record (its `known` and, as
@@ -44,7 +59,8 @@ function same(entry, ask) {
     if (entry.known === known) {
         return true;
     }
-    return !entry.visited && entry.kind !== "" && entry.kind === String(ask?.wants ?? "");
+    return !entry.visited && entry.kind !== "" && entry.kind === String(ask?.wants ?? "")
+        && Date.parse(String(ask?.since ?? "")) < entry.at + OUT_FOR;
 }
 
 // Whether Joel put off the ask the session at `address` stands on.
@@ -52,20 +68,20 @@ function isLeft(was, address, ask) {
     return same(entryOf(was?.[String(address).toUpperCase()]), ask);
 }
 
-// The asks put off with one more, the last put off kept last; one with no
-// name leaves them as they were.
-function left(was, address, ask) {
+// The asks put off with one more, put off at `at`, in milliseconds, the
+// last put off kept last; one with no name leaves them as they were.
+function left(was, address, ask, at) {
     const known = String(ask?.known ?? "");
-    const at = String(address).toUpperCase();
+    const where = String(address).toUpperCase();
     if (known === "") {
         return was ?? {};
     }
     const next = {};
-    const others = Object.keys(was ?? {}).filter(each => each !== at);
+    const others = Object.keys(was ?? {}).filter(each => each !== where);
     for (const each of others.slice(-KEPT)) {
         next[each] = was[each];
     }
-    next[at] = { known, kind: String(ask?.wants ?? ""), visited: false };
+    next[where] = { known, kind: String(ask?.wants ?? ""), visited: false, at };
     return next;
 }
 
@@ -99,7 +115,7 @@ function visited(was, address, ask, at) {
     const seen = same(entry, ask) && !(Date.parse(String(ask?.since ?? "")) > at);
     const next = Object.assign({}, was);
     const known = seen ? String(ask.known) : entry.known;
-    next[where] = { known, kind: entry.kind, visited: true };
+    next[where] = { known, kind: entry.kind, visited: true, at: entry.at };
     return next;
 }
 

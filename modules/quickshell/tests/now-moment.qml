@@ -3756,7 +3756,8 @@ ShellRoot {
                 === JSON.stringify([["Yes, push it", "recommended", false],
                     ["Not yet", "", false], ["Deal With It", "", true],
                     ["In Your Own Words", "", false],
-                    ["Go To", "Session E", false], ["Put It Off", "until it asks again", true]]),
+                    ["Go To", "Session E", false],
+                    ["Put It Off", "until it asks something new", true]]),
             JSON.stringify(inside.map(one => [one.name, one.side, one.gap])));
         expect("an answer copies its words and its drawer leads with what it means",
             inside[0].copies === "Yes, push it"

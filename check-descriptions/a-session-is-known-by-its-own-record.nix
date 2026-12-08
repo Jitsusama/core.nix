@@ -6,7 +6,8 @@
   Them All's lists given before niri says its screens count what they find gone as one walk;
   and a session's folder is named at once past a long run of slashes inside its path;
   and an ask Joel put off stays among those put off, rung for no more, while its session stands
-  on that ask, though the daemon no longer says so, and a new ask there never is, one of
+  on that ask, though the daemon no longer says so, kept with the kind the daemon says it
+  is, and a new ask there never is, nor one begun after he left its window, one of
   its kind raised anew staying out through his going there and the next after it needing
   him; and two
   asks put off a moment apart are written one at a time, the second following the first

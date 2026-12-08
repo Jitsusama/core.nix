@@ -240,7 +240,14 @@ ShellRoot {
         // which what waits on him leaves out, and rung for no more. An ask
         // of another name there is held by nothing, and each comes back as
         // it's let go.
+        const clockWas = Sessions.wantsClock;
+        const putAt = Date.now();
+        Sessions.wantsClock = () => putAt;
         Sessions.putOffWant("live01", Sessions.wantKnown("LIVE01"));
+        expect("an ask put off is kept with the kind the daemon says it is and when",
+            JSON.stringify(Sessions.wantsLeft.LIVE01) === JSON.stringify({
+                known: "LIVE01 question-1", kind: "question", visited: false, at: putAt }),
+            JSON.stringify(Sessions.wantsLeft.LIVE01));
         const leftOff = [Sessions.putOff.LIVE01 === true,
             Sessions.stopped.some(session => session.address === "LIVE01")];
         Sessions.wantsLeave({ LIVE01: "LIVE01 question-0" });
@@ -256,7 +263,7 @@ ShellRoot {
         // session: by a going there the one standing becomes the one put
         // off, staying out, and what it raises after needs him.
         const earlier = been => ({ LIVE01: { known: "LIVE01 question-0", kind: "question",
-            visited: been } });
+            visited: been, at: putAt } });
         Sessions.wantsLeave(earlier(false));
         const raisedAnew = [Sessions.putOff.LIVE01 === true, Sessions.rang(live) === null,
             Sessions.wantsUnvisited];
@@ -265,6 +272,11 @@ ShellRoot {
             Sessions.wantsUnvisited];
         Sessions.wantsLeave(earlier(true));
         const raisedAfter = [Sessions.putOff.LIVE01 === true, Sessions.rang(live) === null];
+        // Where he was there only until before the ask standing began,
+        // it is none he saw: the name he put off is kept, and it needs him.
+        Sessions.wantsLeave(earlier(false));
+        Sessions.wantSeen("live01", 1);
+        const leftBefore = [Sessions.wantsLeft.LIVE01.known, Sessions.putOff.LIVE01 === true];
         Sessions.wantsLeave({});
         // Put off by the name of an ask its row showed, which the session
         // has since left for another: held to that name alone, the kind
@@ -272,18 +284,20 @@ ShellRoot {
         Sessions.putOffWant("live01", "LIVE01 question-0");
         const namedEarlier = [Sessions.wantsLeft.LIVE01, Sessions.putOff.LIVE01 === true];
         Sessions.wantsLeave({});
+        Sessions.wantsClock = clockWas;
         expect("an ask put off by a name its session no longer stands on keeps no kind, "
             + "and the one standing needs him",
             JSON.stringify(namedEarlier) === JSON.stringify([
-                { known: "LIVE01 question-0", kind: "", visited: false }, false]),
+                { known: "LIVE01 question-0", kind: "", visited: false, at: putAt }, false]),
             JSON.stringify(namedEarlier));
         expect("an ask put off stays out as its session raises it anew, and through his going "
             + "there, and the next it raises after that needs him",
-            JSON.stringify([raisedAnew, beenTo, raisedAfter]) === JSON.stringify([
+            JSON.stringify([raisedAnew, beenTo, raisedAfter, leftBefore]) === JSON.stringify([
                 [true, true, ["LIVE01"]],
-                [true, { known: "LIVE01 question-1", kind: "question", visited: true }, []],
-                [false, false]]),
-            JSON.stringify([raisedAnew, beenTo, raisedAfter]));
+                [true, { known: "LIVE01 question-1", kind: "question", visited: true,
+                    at: putAt }, []],
+                [false, false], ["LIVE01 question-0", false]]),
+            JSON.stringify([raisedAnew, beenTo, raisedAfter, leftBefore]));
         expect("its label shown, cut at its folder",
             live.title === "Live One" && live.folder === "core.nix", `${live.title} ${live.folder}`);
         expect("its quest's title and its folder as its record says them, not its label",
