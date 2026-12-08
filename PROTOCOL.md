@@ -7257,6 +7257,23 @@ in order and says each step:
    gone from the node's machines since the find is shared as one of the
    person's own, unscreened, but given nothing; a worker's link serves
    only the quests given to it, so a worker there is served none of it.
+   Shared, the step waits until the machine says it holds the done
+   file of each session, and of the quest's own work, as it stands
+   here, and fails where it never does, with nothing started: its
+   line names each done file owed, says the sessions wait in the
+   handover here, and how a person takes one up here again. The
+   wait is five minutes, begun again while the quest's files are
+   seen to cross, four hours at most. A machine that has said
+   nothing of the quest holds none of it, and a done file written
+   again since this machine's ledger last looked at it is owed. A
+   worker beside this one isn't waited for: where each declares
+   itself a worker, this machine's record names the other as no
+   maker of it and no provider's link reaches it, that machine's
+   link takes a handover only once it has let an arrival. Its
+   starts are asked first, and where the last step's wait fails,
+   its failure names each done file the machine never said it
+   holds, and so does a log line of the process that carries, the
+   node's where the node does.
 4. `start`: each carried session starts again on the machine, held:
    those told to carry first, then the quest's own, then those the find
    couldn't ask of, so a refusal the ask couldn't foresee meets no

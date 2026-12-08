@@ -1039,6 +1039,32 @@ impl Hands for Through {
             .flatten()
     }
 
+    /// As [`Hands::share`] takes it: both declare themselves workers,
+    /// this machine's record names no such maker, and no provider's
+    /// link reaches `to`. Where the node can't say, it is taken as
+    /// none, so its done files are waited for and nothing starts
+    /// unheld.
+    fn beside(&mut self, to: &str) -> bool {
+        self.here_and(to).is_ok_and(|(here, linked)| {
+            workers_beside(here.as_ref(), linked.as_ref()) && !linked.is_some_and(|one| one.worker)
+        })
+    }
+
+    /// Read from the quest's ledger as last kept, as [`Self::owed`]
+    /// is, and each done file from this disk. One that can't be read
+    /// tells nothing.
+    fn done_owed(&mut self, quest: &str, to: &str, done: &[Done]) -> Option<Vec<String>> {
+        let here = self.handover.file_name()?.to_str()?.to_owned();
+        let sessions: Vec<&str> = done.iter().map(|one| one.session.as_str()).collect();
+        crate::share::crossing::done_owed(&self.shares, quest, (&here, to), &sessions)
+            .ok()
+            .flatten()
+    }
+
+    fn note(&mut self, line: &str) {
+        said!("mycelium: {line}");
+    }
+
     fn clock(&self) -> crate::timings::Clock {
         crate::timings::clock()
     }
