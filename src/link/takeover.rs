@@ -707,7 +707,11 @@ mod tests {
         );
         tokio::spawn(async move {
             tokio::time::sleep(LOOK_EVERY / 2).await;
-            drop(looked);
+            // Let go by its unlock, never by its close alone: the hold
+            // is the open file's, which a child another test forks
+            // holds a copy of until it runs its program, and under a
+            // paused clock the tries left can all pass in that moment.
+            rustix::fs::flock(&looked, rustix::fs::FlockOperation::Unlock).expect("let go");
         });
         let (newer, said) = asked_while_held(&skiff, UNKEPT).await;
         assert!(newer.is_ok(), "it takes the claim: {:?}", newer.err());
