@@ -3569,6 +3569,88 @@ mod tests {
         assert!(!places.given("tern", quest), "and nothing is given");
     }
 
+    // The council on the gift to a room beside (000106): the gift
+    // fell wherever both machines declare themselves a worker, so a
+    // room carrying to the paid-for machine that made it was refused
+    // on a login it had carried, and each carry that gave already
+    // said the new words of the machine it gave to. Two workers are
+    // beside each other only where neither says the other made it.
+    #[test]
+    fn a_room_and_the_machine_that_made_it_share_as_before_the_gift_to_a_room_beside() {
+        use super::{Hands, Places, Through};
+        use crate::declared::Declared;
+        use crate::facts;
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let quest = "QEST-20261115-HARBOR";
+        fs::create_dir_all(places.record(quest)).expect("its record");
+        let notes = places.scratch.join(quest).join("handover").join("skiff");
+        fs::create_dir_all(notes.join("cells")).expect("a handover");
+        fs::write(notes.join("s-busy01.done.json"), "{}").expect("a done file");
+        let login = notes.join("cells").join("auth.json");
+        fs::write(&login, "{}").expect("a login");
+        // Paid for, as a room says it is, and as one of the person's
+        // own in the cloud is; made by the machine named, by its own
+        // word.
+        let paid = |name: &str, made_by: Option<&str>| facts::Machine {
+            declared: Some(Declared {
+                costs_money: true,
+                ..Declared::default()
+            }),
+            made_by: made_by.map(str::to_owned),
+            ..facts::measure(name, &facts::Sources::nowhere())
+        };
+        // The carry's hands on a machine whose node answers
+        // `machines`, this machine first.
+        let sharing = |machines: Vec<facts::Machine>| {
+            Through::new(
+                dir.path().join("work.sock"),
+                places.clone(),
+                quest,
+                Duration::from_secs(1),
+            )
+            .asking(Box::new(move |request| match request {
+                Request::Machines => Ok(Response::Machines(machines.clone())),
+                other => Err(format!("asked {other:?}")),
+            }))
+        };
+        let mut room = sharing(vec![paid("skiff", Some("kestrel")), paid("kestrel", None)]);
+        room.share(quest, "kestrel")
+            .expect("shared with the machine that made this one, login and all");
+        assert!(
+            !places.given("kestrel", quest),
+            "a room's link with the machine that made it serves every quest shared, so \
+             that machine is offered the quest and given nothing, as it was"
+        );
+        let mut maker = sharing(vec![paid("kestrel", None), paid("tern", Some("kestrel"))]);
+        maker
+            .share(quest, "tern")
+            .expect("shared with a machine this one made, login and all");
+        assert!(
+            !places.given("tern", quest),
+            "and so is a machine this one made that no provider's link reaches"
+        );
+        // Lent by a provider's link for agents, as a room is.
+        let worker = facts::Machine {
+            worker: true,
+            held_for: facts::HeldFor::Agents,
+            ..paid("wren", None)
+        };
+        let mut beside = sharing(vec![paid("skiff", None), worker]);
+        let refused = beside
+            .share(quest, "wren")
+            .expect_err("a login is refused a worker");
+        assert!(
+            refused.contains(" isn't given to wren, a room lent for agents; "),
+            "a machine reached as a provider's worker is named as it was: {refused}"
+        );
+    }
+
     // A session carried from one room to another writes its quest's
     // record where it lands, and the node that asked the carry takes
     // nothing a worker says of a quest it wasn't given.
