@@ -226,8 +226,8 @@ A change merges once the checks `changed-checks` builds pass and
 before the merge run after it, by the net that follows main. What stands
 before a merge, how `ready` judges a head, what the net runs for each merge
 and how a round times, trails and settles its tests are in the net's own
-page, [tools/merge-net/README.md][9], beside its code: a change to the net
-then moves no page every other change moves too.
+page, [net.md][9]: a change to the net then moves no page every other
+change moves too.
 
 ## The Pyramid
 
@@ -845,4 +845,4 @@ isn't restored by accident.
 [6]: ../AGENTS.md#commands
 [7]: decisions/0012-no-ci.md
 [8]: ../check-descriptions/README.md
-[9]: ../tools/merge-net/README.md
+[9]: net.md

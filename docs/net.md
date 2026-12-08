@@ -2,9 +2,9 @@
 
 What stands before a change merges, how `merge-net ready` judges a head, and
 what the net that follows main runs after each merge. It was a section of
-[docs/testing.md][1], which says the rest of how core.nix is tested, and
-sits here beside the net's code so a change to the net moves this page and
-no other.
+[testing.md][1], which says the rest of how core.nix is tested, and has a
+page to itself so a change to the net moves this one and no page other
+changes move.
 
 A change merges once the checks `changed-checks` builds pass, VM tests
 aside, and the subtests that reach what it touched, in each VM test that
@@ -536,4 +536,4 @@ The net starts nothing while a hold on the whole machine stands, or while
 `~/.local/state/net/pause` is there, and `merge-net status` says where it
 is.
 
-[1]: ../../docs/testing.md
+[1]: testing.md

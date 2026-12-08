@@ -16,7 +16,7 @@ release. So core.nix takes every input to its newest each weekend, and at
 once when a fix for something its machines run is announced. A bump moves
 inputs every check reads, so `changed-checks` and `merge-net needs` name
 nearly every check and VM test, and step 6 builds them all on the builders
-before it merges ([docs/testing.md][testing]). Only a lock moving just the
+before it merges ([docs/net.md][net]). Only a lock moving just the
 inputs `tools/merge-net/lock-after.txt` names runs its VM tests after the
 merge, and a weekly bump moves nixpkgs, which that list leaves out. The
 machine repositories take it afterwards with `nix flake update core`
@@ -192,4 +192,5 @@ test ([docs/delivery.md][delivery]).
 [delivery]: ../../../docs/delivery.md
 [kernel]: ../../../docs/kernel.md
 [machines]: ../../../docs/machines.md
+[net]: ../../../docs/net.md
 [testing]: ../../../docs/testing.md

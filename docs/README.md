@@ -21,10 +21,10 @@ each is read for; the ones it leaves out are found here.
 | [commands.md][13]    | the shape every command takes                              |
 | [testing.md][14]     | what each kind of check proves, and where a case goes      |
 | [delivery.md][15]    | how a change reaches Joel's screen, and spending builders  |
+| [net.md][17]         | what stands before a merge, and the net that follows main  |
 
 [`decisions/`][16] holds the decision records, one a file, with an index of
-its own. The net that follows main keeps its account beside its code, in
-[tools/merge-net/README.md][17].
+its own.
 
 [agents]: ../AGENTS.md
 [1]: architecture.md
@@ -43,4 +43,4 @@ its own. The net that follows main keeps its account beside its code, in
 [14]: testing.md
 [15]: delivery.md
 [16]: decisions/README.md
-[17]: ../tools/merge-net/README.md
+[17]: net.md
