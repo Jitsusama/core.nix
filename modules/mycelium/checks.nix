@@ -9090,8 +9090,10 @@ onLinux {
     # the item, as it does naming the saying on one that refuses an
     # address's item, keeps another state or another of the three counts
     # than the table's, or keeps no file, a source's second saying
-    # among them. Its work goes under the folder it was given and none
-    # of it is left there, however the run ends.
+    # among them. Each saying's home, state and runtime go under the
+    # folder the script was given, empty of what a saying before it
+    # left, and none of the script's work is left there once it
+    # passed, failed, was asked nothing or was given no table.
     mycelium-fails-a-saying-kept-wrong =
       pkgs.runCommandLocal "mycelium-fails-a-saying-kept-wrong" { }
         ''
