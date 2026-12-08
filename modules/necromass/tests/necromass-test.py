@@ -357,7 +357,7 @@ def a_landed_cell_leaves_everything(machine: Machine) -> None:
     assert counted["ended"] == counted["written"] == counted["wrote"] == 1, counted
     [line] = machine.humus()
     assert line == {
-        "v": 2,
+        "v": 3,
         "cell": "SJ9KW9",
         "session": session,
         "machine": "a-machine",
@@ -829,6 +829,76 @@ def a_trees_path_is_said_only_where_the_answer_says_it(machine: Machine) -> None
     assert line["tip"] == {"tree": "cut", "branch": "of-the-cut", "commit": "5"}, line
 
 
+def only_a_cut_or_a_tree_named_by_a_path_says_where_it_is(machine: Machine) -> None:
+    world = "/world/trees/quest"
+    machine.log(
+        "said",
+        # A branch answer with no commit names its tree too, and a key that is one part of
+        # the path asked by, once, still cuts no path from it: the key may name a folder
+        # above the tree or inside it.
+        assistant(
+            "2026-11-29T20:00:00.000Z",
+            0.1,
+            call("w1", "work", action="branch", tree="/trees/once/inner", name="of-once"),
+        ),
+        result("2026-11-29T20:00:01.000Z", "w1", "■ once is on of-once."),
+        # A cut's key and path, together beside its words, name the tree and say where it
+        # is, whatever its first line reads.
+        assistant(
+            "2026-11-29T20:01:00.000Z",
+            0.1,
+            call("w2", "work", action="tree", repo="a:late", branch="of-late"),
+        ),
+        result(
+            "2026-11-29T20:01:01.000Z",
+            "w2",
+            "■ Cut for a:late.\n   ~/trees/late",
+            ok=True,
+            path="/trees/late",
+            key="late",
+        ),
+        # Another action's path, with no key beside it, is no tree's,
+        assistant("2026-11-29T20:02:00.000Z", 0.1, call("w3", "work", action="carry", tree="late")),
+        result(
+            "2026-11-29T20:02:01.000Z",
+            "w3",
+            "▫ Carried what late holds to a bundle.",
+            ok=True,
+            path="/handover/late.bundle",
+        ),
+        # and a key with no path beside it renames none.
+        assistant(
+            "2026-11-29T20:03:00.000Z", 0.1, call("w4", "work", action="release", tree="late")
+        ),
+        result("2026-11-29T20:03:01.000Z", "w4", "▫ Released elsewhere.", ok=True, key="elsewhere"),
+        # A tree the answer names by a path is at that path, not at the one asked by.
+        assistant(
+            "2026-11-29T20:04:00.000Z",
+            0.1,
+            call("w5", "work", action="record", tree=f"{world}/src"),
+        ),
+        result(
+            "2026-11-29T20:04:01.000Z",
+            "w5",
+            f"▫ Recorded 2 paths in {world} at 6666666.",
+            commit="6",
+        ),
+    )
+    machine.keep("mesh-workflow/presence", "said", {"session": "said", "trees": []})
+    machine.keep("quest-workflow/sessions", "said", {})
+    assert machine.sweep()["wrote"] == 1, "an ended cell left no line"
+    [line] = machine.humus()
+    here = {"machine": "a-machine"}
+    assert line["trees"] == [
+        here | {"tree": "once", "branch": "of-once", "commit": None} | {"path": None, "repo": None},
+        here
+        | {"tree": "late", "branch": "of-late", "commit": None}
+        | {"path": "/trees/late", "repo": "a:late"},
+        here | {"tree": world, "branch": None, "commit": "6"} | {"path": world, "repo": None},
+    ], line
+    assert line["tip"] == {"tree": world, "branch": None, "commit": "6"}, line
+
+
 def a_forked_cell_counts_only_its_own(machine: Machine) -> None:
     machine.log(
         "fork",
@@ -1068,7 +1138,7 @@ def it_answers_as_a_command_does(machine: Machine) -> None:
     assert (helped.returncode, helped.stderr) == (0, ""), helped
     assert helped.stdout.startswith("necromass  "), helped.stdout
     assert all(len(line) <= WIDEST for line in helped.stdout.splitlines()), helped.stdout
-    assert machine.run("--version").stdout == "necromass 2\n"
+    assert machine.run("--version").stdout == "necromass 3\n"
     wrong = machine.run("--sideways")
     assert wrong.returncode == USAGE, wrong
     assert wrong.stderr.startswith("x necromass was asked wrongly\n"), wrong.stderr
@@ -1097,7 +1167,7 @@ def a_line_an_older_version_wrote_is_written_anew(machine: Machine) -> None:
     assert (counted["wrote"], counted["ended"], counted["written"]) == (1, 1, 1), counted
     newest = machine.humus()[-1]
     # It is of the same end, so it names no line before it.
-    assert (newest["v"], newest["how"], newest["earlier"]) == (2, "ended by tending", None), newest
+    assert (newest["v"], newest["how"], newest["earlier"]) == (3, "ended by tending", None), newest
     # An address the older line only worked out gives way to the hypha's.
     assert newest["cell"] == "SJ9KW9", newest
     assert machine.sweep()["wrote"] == 0, "a line this version wrote is written again"
@@ -1127,10 +1197,13 @@ def a_line_written_anew_keeps_what_the_older_held(machine: Machine) -> None:
     assert machine.sweep()["wrote"] == 1
     # Filed under the day the older was, it is the newest of the two.
     newest = machine.humus()[-1]
-    assert {name: newest[name] for name in held} == held, newest
+    # All of it but where its tree was: a version before the third may have guessed that,
+    # so it is left unsaid rather than carried on.
+    unsaid = [tree | {"machine": "a-room", "path": None, "repo": "a:repo"}]
+    assert {name: newest[name] for name in held} == held | {"trees": unsaid}, newest
     # What it landed says how it ended, and the end before this one is named, in this
     # version's words: the first's word for what it couldn't tell is left unsaid.
-    assert (newest["v"], newest["how"]) == (2, "landed"), newest
+    assert (newest["v"], newest["how"]) == (3, "landed"), newest
     assert newest["earlier"] == {"ended": "2026-11-28T09:00:00+00:00", "how": None}, newest
 
 
@@ -1385,6 +1458,7 @@ def main() -> None:
         every_tree_a_cell_worked_in_or_held_is_named,
         a_tree_asked_for_by_a_path_is_one_tree_and_says_where_it_is,
         a_trees_path_is_said_only_where_the_answer_says_it,
+        only_a_cut_or_a_tree_named_by_a_path_says_where_it_is,
         a_forked_cell_counts_only_its_own,
         only_an_ended_cell_leaves_one,
         a_torn_roster_ends_nothing_a_host_owns,
