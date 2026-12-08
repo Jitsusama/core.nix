@@ -50,6 +50,8 @@ VOICE = TINS.index("voice")
 # The class on an IFB agents' downloads are held to their cap in, beside Joel's CAKE, as
 # src/qdisc/'s AGENTS_DOWN_CLASS has it.
 AGENTS_DOWN_CLASS = "1:30"
+# The index of the policer every IFB's agents' class shares, which only a stop takes away.
+AGENTS_POLICER = 1300
 # What an IFB's CAKE takes in its bulk tin, past agents' cap, and the most of it a send may
 # leave there: a few stray packets, where a hundredth of a 10 MB download is 100 kB.
 PAST_CAP = "bulk past the cap"
@@ -991,6 +993,14 @@ def test_stopping(on_eth2: Connection) -> None:
     """
     restart_keeps_the_queues(on_eth2)
     client = on_eth2.client
+
+    def policers() -> list[int]:
+        """Give the policers' indices, as tc's JSON says them; tc's plain listing has none."""
+        listed: list[Json] = json.loads(client.succeed("tc -j actions show action police"))
+        return [action.get("index") for entry in listed for action in entry.get("actions", [])]
+
+    kept = policers()
+    assert AGENTS_POLICER in kept, f"the restart left no policer for agents among {kept}"
     eth2_ifb = on_eth2.ifb("eth2")
     wg0_ifb = on_eth2.ifb("wg0")
     status, said = client.execute("runuser -u alice -- systemctl stop shaper.service 2>&1")
@@ -1004,7 +1014,8 @@ def test_stopping(on_eth2: Connection) -> None:
     client.succeed("! tc -j qdisc show dev wg0 | grep -q cake")
     client.succeed("! tc -j qdisc show dev wg0 | grep -q ingress")
     client.succeed(f"! ip link show {wg0_ifb}")
-    client.succeed("! tc actions show action police | grep -q 'index 1300 '")
+    left = policers()
+    assert AGENTS_POLICER not in left, f"the stop left agents' policer among {left}"
     client.succeed("runuser -u bob -- systemctl start shaper.service")
     client.succeed("systemctl is-active shaper.service")
     client.wait_until_succeeds(f"ip link show {eth2_ifb}", timeout=SHAPING)

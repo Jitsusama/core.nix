@@ -3267,12 +3267,17 @@ fn stop() {
     sweep(&BTreeSet::new());
     // A filter lets go of the policer after its IFB goes, not with it, so
     // the policer is asked for a few times; a stop before the cap was ever
-    // on finds none, and is the half second longer for it.
+    // on finds none, and is the half second longer for it, saying so.
+    let mut last = Ok(String::new());
     for _ in 0..5 {
-        if sh(&qdisc::unpolice()).is_ok() {
-            break;
+        last = sh(&qdisc::unpolice());
+        if last.is_ok() {
+            return;
         }
         thread::sleep(Duration::from_millis(100));
+    }
+    if let Err(e) = last {
+        eprintln!("{e}: agents' policer is left, or was never made");
     }
 }
 
