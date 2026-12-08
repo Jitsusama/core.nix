@@ -941,7 +941,9 @@ Singleton {
         const due = WantsLeft.again(wantsLeft, wantRecords, wantsAgain);
         wantsAgain = due.asked;
         for (const one of due.ask) {
-            console.info(`sessions: ${one.address}'s ask, put off, is put off again in Agents`);
+            // Said as it's asked: whether the daemon heard isn't known yet.
+            console.info(`sessions: asking the agents daemon to put off again the ask he `
+                + `put off of ${Viewers.idSaid(one.address, wordsShown)}`);
             wantsAsk(one.address, one.known);
         }
     }

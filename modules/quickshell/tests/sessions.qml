@@ -1412,8 +1412,11 @@ ShellRoot {
     function forgetting() {
         const asked = agentsAsked;
         const ids = Sessions.toReopen.map(one => one.id).join(" ");
-        if (asked.length === 1 && ids === "s-before s-fresh s-given-back s-hosted s-far "
-            + "s-ferry s-freed") {
+        if (asked.length === 1 && !lastBootAsked && ids === "s-before s-fresh s-given-back "
+            + "s-hosted s-far s-ferry s-freed") {
+            // Once: a check that comes before the daemon has read the ask
+            // below, as one does at each not-now it reads, asks no second.
+            lastBootAsked = true;
             expect("forgetting asks the daemon, naming the session",
                 asked[0].session === "s-ferried" && asked[0].id.startsWith("ask-"),
                 JSON.stringify(asked[0]));
@@ -3726,6 +3729,8 @@ ShellRoot {
     // the ask's name.
     property var notNowAsked: []
     onNotNowAskedChanged: Qt.callLater(check)
+    // Whether forgetting has asked for the last boot's to be put off.
+    property bool lastBootAsked: false
     // What the shell told the daemon of the places kept, apart from what
     // Joel says of the sessions to reopen.
     property var placesAsked: []
