@@ -7638,9 +7638,11 @@ mod tests {
     // go holds it, a word refused after it leaving it so, and a mark
     // of out of reach writes it. It is read over that machine's word
     // alone, and a store opened over the folders again reads what
-    // was written.
-    #[test]
-    fn a_far_stamp_left_unwritten_is_read_as_it_was_said() {
+    // was written. It runs under a runtime though it waits on
+    // nothing: off Linux the store's watch judges its sessions from a
+    // task on one, and is refused where there is none.
+    #[tokio::test]
+    async fn a_far_stamp_left_unwritten_is_read_as_it_was_said() {
         let (dir, store) = store();
         let put = |session: &str, at: &str| {
             let says = json!({"session": session, "at": at});
