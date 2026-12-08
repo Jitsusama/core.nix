@@ -812,3 +812,27 @@ async fn a_hosts_cell_is_fed_nothing_where_no_host_keeps_a_record_here() {
     assert_eq!(woken_for(&wake), None, "and no wake is written");
     assert_eq!(logged(), [""; 0], "nor is the log told it was");
 }
+
+#[tokio::test]
+async fn where_a_machines_processes_cant_be_read_a_hosts_file_is_taken_by_its_shape() {
+    let mut stood = machine(
+        &[(DESK, "work", &[], &["s-desk"])],
+        vec![parked("s-desk", "DESK01", DESK)],
+    );
+    // As a Mac tells them: what `ps` lists says no process's start,
+    // so whether a host runs can't be asked there.
+    stood.shared.processes = Processes::Listed.into();
+    // Its mark names a host's file for it, and no host keeps a record.
+    let wake = stood.hosted("background", "s-desk", "DESK01");
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+
+    stood.feeds(&table, now).await;
+
+    assert_eq!(
+        woken_for(&wake),
+        Some(("s-desk".to_owned(), stood.asked_of("@DESK01"))),
+        "the cell is woken by the file its mark names, no host looked for"
+    );
+}
