@@ -13,7 +13,7 @@ use tokio::sync::mpsc;
 
 use super::super::super::tests::{P4242, alone_with, listed_as};
 use super::super::sprout::tests::beside::skiff_beside_rooms;
-use super::super::sprout::tests::named::{declares_a_worker, says, says_made_by};
+use super::super::sprout::tests::named::{declares_a_worker, maker_said, says, says_made_by};
 use super::super::tests::{Client, presence, worker_within};
 use super::*;
 use crate::facts::Attended;
@@ -287,6 +287,18 @@ async fn a_run_names_a_room_on_that_rooms_own_word_of_its_maker() {
     );
     assert_eq!(asking.next().await, Some(json!({"Exited": 0})));
     assert_eq!(asked_of(&tern).len(), 1, "tern is asked the one run");
+    // And on the word of the machine that made skiff, as it was
+    // before, its node saying nothing of its maker.
+    says_made_by(&room, "tern", &json!(null));
+    maker_said(dir.path(), "tern", "given");
+    let mut asking = asks(&room, on("tern"));
+    assert_eq!(
+        asking.next().await,
+        Some(json!({"Ok": {"Running": {"machine": "tern"}}})),
+        "the word of the machine that made skiff names it for a run"
+    );
+    assert_eq!(asking.next().await, Some(json!({"Exited": 0})));
+    assert_eq!(asked_of(&tern).len(), 2, "tern is asked that run too");
 }
 
 // KP0L6A fa3b38f7: the quest is the one the node's own listing of the
@@ -311,8 +323,8 @@ async fn a_run_is_asked_only_by_the_one_session_in_its_hold_that_says_a_quest() 
     room.read_sessions();
     assert_eq!(
         refused(&room, on("tern")).await,
-        "4UHC5Q in 5e551011 says no quest it works on, and a room beside skiff runs only \
-         for a quest the room asking was given, so it asks no run"
+        "4UHC5Q in 5e551011 says no quest it works on, and a run asked of a room beside \
+         skiff names the quest its session works on, so it asks no run"
     );
     let mut unfit = owned("01a1", "4UHC5Q");
     unfit["quest"] = json!("../QEST-20261106-KP0L6A");
