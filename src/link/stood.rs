@@ -40,7 +40,10 @@ use crate::store::Store;
 
 /// How many asks of how this machine's take went an end has with its
 /// node at once: whoever judges a build asks one at a time, and a
-/// second leaves room for another program on the same machine.
+/// second leaves room for another program on the same machine, or
+/// for the node at the far end, which asks one each time its own
+/// machine's addresses move ([`super::moved`]). One refused for
+/// want of room is answered, which is all that node asks for.
 pub(super) const AT_ONCE: usize = 2;
 
 /// What an end keeps of the asks of how its machine's take went.
