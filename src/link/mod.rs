@@ -58520,6 +58520,54 @@ mod tests {
         );
     }
 
+    // The signal a link sends once a word's ask is written
+    // ([`starts::Asks::word`]) was held by stand-ins alone, so a link
+    // that never sent it passed every test.
+    #[tokio::test]
+    async fn a_word_asked_over_a_link_is_told_written_and_its_frame_crosses() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let placed = |connection| Connection {
+            way: Some("lender tern".to_owned()),
+            ..dialled_by_a_program(connection)
+        };
+        let (mut lines, _far, asks) =
+            skiff_a_room_asking_tern(&dir.path().join("room"), placed).await;
+        let (written, _answered) = asks.word("tern").expect("a link reaches tern");
+        let told = tokio::time::timeout(PATIENCE, written).await;
+        assert_eq!(told, Ok(Ok(())), "its link says the ask is written");
+        let crossed = tokio::time::timeout(PATIENCE, async {
+            loop {
+                let line = lines.next_line().await.expect("the pipe reads");
+                let frame: Value =
+                    serde_json::from_str(&line.expect("skiff says on")).expect("a frame");
+                if frame.pointer("/Stood/ask").is_some() {
+                    return;
+                }
+            }
+        })
+        .await;
+        assert_eq!(crossed, Ok(()), "and tern is asked");
+    }
+
+    #[tokio::test]
+    async fn a_word_a_link_refuses_is_answered_and_never_told_written() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (_lines, _far, asks) =
+            skiff_a_room_asking_tern(&dir.path().join("room"), as_it_came).await;
+        let (written, mut answered) = asks.word("tern").expect("a link reaches tern");
+        let told = tokio::time::timeout(PATIENCE, written)
+            .await
+            .expect("the link lets the signal go");
+        assert!(
+            told.is_err(),
+            "an ask that is framed nowhere is never told written"
+        );
+        assert!(
+            matches!(answered.try_recv(), Ok(Err(_))),
+            "and its refusal is there by then"
+        );
+    }
+
     /// Skiff's node asking tern over a line's dial, as
     /// [`skiff_a_room_asking_tern`] has it, tern opening with the
     /// words `hello` says and then with what its `machine` is, where

@@ -615,6 +615,21 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn an_ask_let_go_twice_is_put_no_third_time() {
+        let link = minded(true);
+        let (mut asked, _reaching) = link.asks.reach("wren", there());
+        link.moves(Duration::from_secs(2)).await;
+        drop(asked.try_recv().expect("wren is asked for a word"));
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        drop(asked.try_recv().expect("wren is asked once more"));
+        tokio::time::sleep(Duration::from_secs(30)).await;
+        assert!(
+            asked.try_recv().is_err() && !link.ended().await,
+            "an ask let go twice is put no third time, and judges nothing of its link"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn a_move_to_no_address_asks_no_link_for_a_word() {
         let link = minded(true);
         let (mut asked, _reaching) = link.asks.reach("wren", there());
