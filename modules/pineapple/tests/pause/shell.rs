@@ -147,7 +147,9 @@ pub(super) const FAKE: &str = "#!/bin/sh\necho \"$@\" >> \"$HOME/asked\"\n\
 
 /// Runs the script a machine runs for `act` of `said` in `realm`, with
 /// `fake` as the mycelium on its path, answering what it asked of it, how
-/// it ended and what it said on its error output.
+/// it ended and what it said on its error output. A sync that does
+/// nothing stands first on that path, so no case syncs the disks of the
+/// machine it runs on.
 pub(super) fn script_against(
     home: &Path,
     said: &Value,
@@ -172,6 +174,7 @@ pub(super) fn script_against(
     }
     let mycelium = bin.join("mycelium");
     crate::shell_written::program(&mycelium, FAKE);
+    crate::shell_written::program(&bin.join("sync"), "#!/bin/sh\n");
     let began = test_pace::Timed::start();
     let ran = std::process::Command::new(shell())
         .arg("-c")

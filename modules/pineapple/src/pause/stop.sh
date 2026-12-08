@@ -15,9 +15,10 @@
 #   told    how many bytes of an answer are told
 #
 # It needs sh, mkdir, mv, tr and rm, and mycelium for what it asks; a
-# sync it uses where there is one. It asks id for the login's name, to
-# look in that login's profile, and goes on without where id fails or
-# isn't there, saying so only where it then finds no mycelium.
+# sync it uses where there is one, found on its path as they are and
+# trusted no more. It asks id for the login's name, to look in that
+# login's profile, and goes on without where id fails or isn't there,
+# saying so only where it then finds no mycelium.
 set -e
 echo "${begun:?}" >&2
 d="${XDG_STATE_HOME:-$HOME/.local/state}/pineapple/stops"
@@ -38,16 +39,20 @@ case ${act:?} in
 resume) [ -e "$d/$file.json" ] || exit 0 ;;
 *) : >"$noted" ;;
 esac
-# The record is synced before it takes its place and its folder after,
-# so a power loss just after leaves the record that was there or this
-# one whole, never an empty one in a later stop's way. Where there is
-# no sync, or it fails, the stop is kept all the same and nothing is
-# said: one that may not outlast a power loss holds, and none holds
-# nothing. A sync that takes no file's name syncs every disk.
+# The record takes its place at once, so a stop holds however slow the
+# disk is, which is slowest when agents write hardest. As the script
+# ends, however it ends, the record, then its folder and so the marks
+# made in it since, are synced behind it: a power loss once that is
+# done leaves them whole, where one in the moment before may still
+# leave the record empty. The sync is waited for by nothing and holds
+# nothing of the script's open, so what is asked here is answered as
+# soon as it is done. Where there is no sync, or it fails or is ended
+# with the run, the stop is kept all the same and nothing is said: one
+# that may not outlast a power loss holds, and none holds nothing. A
+# sync that takes no file's name syncs every disk.
 printf '%s\n' "${record:?}" >"$d/$file.new"
-sync "$d/$file.new" 2>/dev/null || :
 mv "$d/$file.new" "$d/$file.json"
-sync "$d" 2>/dev/null || :
+trap 'sync "$d/$file.json" "$d" >/dev/null 2>&1 </dev/null &' EXIT
 
 # The login's name only where id ends well: GNU's and busybox's, where
 # it can't name the login, says its number in the name's place and
