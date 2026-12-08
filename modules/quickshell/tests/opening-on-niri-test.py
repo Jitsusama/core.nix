@@ -74,6 +74,10 @@ WAKES_HELD = 3
 WAKE_ROUNDED_MS = 2
 # What the shell says once a kept opening is filled in, before its sources wake.
 FILLED_SAID = b"launcher: filled the opening in "
+# What the launcher says as sources still waiting to wake follow its open for something that
+# wants their rows at once, and what it warns where one's rows were wanted before it followed.
+FOLLOWED_EARLY = b"followed its open before their turn to wake"
+WANTED_UNFOLLOWED = b"rows were wanted before it followed the launcher's open"
 # How an opening's line says its first frame's drawing, apart by its render thread's times
 # (Thread.drawingApart), each part rounded apart, so the three may miss the whole by two: Joel's
 # opening at 10:28 spent 121 ms drawing, which nothing told apart (2026-11-26).
@@ -2212,6 +2216,36 @@ def test_keys_typed_as_it_opens_land_and_are_found(shell: Shell) -> None:
     opening = each[-1]
     assert opening.get("kept"), f"the opening wasn't drawn from what was kept: {opening}"
     assert opening.get("filledBy") in FILLERS, f"none of {sorted(FILLERS)} filled it in: {opening}"
+
+
+def test_a_word_typed_as_a_kept_openings_sources_wake_has_each_follow_first(shell: Shell) -> None:
+    """A word typed while a kept opening's sources still wait has each follow its open first.
+
+    A source waiting its turn to wake follows the launcher's open as it wakes, not in the turn
+    the launcher opened in (Provider.qml's followsOpen), and a word typed wants every source's
+    rows at once. Each source charges its slice the whole budget (wakeEachAlone), so most still
+    wait as the word lands: each follows before its rows are wanted, and the word is found.
+    """
+    shell.as_account(shell.ipc("wakeEachAlone", "true"))
+    try:
+        shell.launcher_until(lambda shown: shown.get("kept"))
+        since = shell.mark()
+        shell.as_account(shell.ipc("toggle"))
+        shell.launcher_until(lambda shown: shown["keys"])
+        shell.send_chars("agents")
+        shell.launcher_until(
+            lambda shown: (
+                shown["typed"] == "agents" and (shown["selected"] or {}).get("name") == "Agents"
+            )
+        )
+    finally:
+        shell.as_account(shell.ipc("wakeEachAlone", "false"))
+    said = shell.log.read_bytes()[since:]
+    assert FOLLOWED_EARLY in said, "no source still waited to wake as the word was typed"
+    assert WANTED_UNFOLLOWED not in said, (
+        "a source's rows were wanted before it followed the launcher's open:"
+        f" {said.decode(errors='replace').splitlines()[-40:]}"
+    )
 
 
 def test_a_kept_opening_fills_in_on_its_first_frame(shell: Shell) -> None:

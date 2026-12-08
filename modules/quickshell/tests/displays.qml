@@ -338,7 +338,7 @@ ShellRoot {
         }
 
         function wants(source) {
-            return open;
+            return open && !source.asleep;
         }
     }
 
@@ -609,6 +609,36 @@ ShellRoot {
             second === "wanted true, direct true, drawn true, wanted false, "
                 + "direct false, drawn false",
             second);
+        // One waiting its turn to wake in a kept opening follows the open
+        // only as the launcher wakes it, before its rows are wanted, and
+        // shuts at once as ever; shut before its turn, it hears nothing.
+        const woken = shape => {
+            const told = [];
+            const made = shape.createObject(root, { settings: { name: "made" },
+                launcher: openWants, followsOpen: false, asleep: true });
+            made.drawnChanged.connect(() => told.push(`drawn ${made.drawn}`));
+            made.wantedChanged.connect(() => told.push(`wanted ${made.wanted}`));
+            const turn = waits => {
+                told.push(waits ? "waits" : "woken");
+                made.followsOpen = !waits;
+                made.asleep = waits;
+            };
+            openWants.open = true;
+            turn(false);
+            openWants.open = false;
+            turn(true);
+            openWants.open = true;
+            openWants.open = false;
+            turn(false);
+            made.destroy();
+            return told.join(", ");
+        };
+        const late = [woken(drawnFirst), woken(wantedFirst)];
+        const follows = "woken, drawn true, wanted true";
+        Expect.expect("a source waiting its turn follows the open as it's woken, before wanted",
+            late[0] === `${follows}, drawn false, wanted false, waits, woken`
+                && late[1] === `${follows}, wanted false, drawn false, waits, woken`,
+            late.join("; "));
         // A binding that needs more than the open to hold says shut as the
         // launcher does, though the launcher's own handler moved its row
         // first: it never draws the row moved to, as it would reading
@@ -738,6 +768,18 @@ ShellRoot {
                 && theLauncher.spans[shutFrom].name === "Screens shutting"
                 && openedHeard.length === 2 && openedHeard[1].noted === shutFrom,
             `${JSON.stringify(openedHeard)} ${JSON.stringify(theLauncher.spans)}`);
+        // Waiting its turn, its following is felt by its name as it's woken,
+        // not in the open's turn, where only its own handler's work still is.
+        displays.followsOpen = false;
+        theLauncher.open = true;
+        const inTurn = theLauncher.spans.length;
+        const unfollowed = displays.launcherOpen;
+        displays.followsOpen = true;
+        const asWoken = theLauncher.spans.slice(inTurn).map(span => span.name);
+        theLauncher.open = false;
+        Expect.expect("one waiting its turn is felt following as it's woken, not as it opens",
+            !unfollowed && JSON.stringify(asWoken) === '["Screens opening"]',
+            `following in the open's turn ${unfollowed}, then ${JSON.stringify(asWoken)}`);
         Expect.expect("work felt while it's shut is shutting, and gives what the work gives",
             displays.feltOpening(() => 7) === 7
                 && theLauncher.spans[theLauncher.spans.length - 1].name === "Screens shutting",

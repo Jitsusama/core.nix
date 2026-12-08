@@ -13078,6 +13078,7 @@ Scope {
         wakingEach = false;
         for (const source of sources) {
             const began = KeyTimes.now();
+            source.followsOpen = true;
             source.asleep = false;
             took[source.settings?.name ?? ""] = KeyTimes.now() - began;
         }
@@ -13736,8 +13737,14 @@ Scope {
         const joinedBefore = choicesJoined;
         const ordering = KeyTimes.now();
         wakeQueue = wakingOrder();
-        for (const source of wakeQueue)
+        // Each follows the open as it wakes, not in the turn the launcher
+        // opens in (Provider.qml's followsOpen), unless its rows are wanted
+        // before then.
+        const late = !wantedEarly;
+        for (const source of wakeQueue) {
+            source.followsOpen = !late;
             source.asleep = true;
+        }
         feltSpan("ordering waking", ordering);
         wakeSlices = [];
         waking = true;
@@ -13906,6 +13913,7 @@ Scope {
             const source = wakeQueue[0];
             wakeQueue = wakeQueue.slice(1);
             const at = KeyTimes.now();
+            source.followsOpen = true;
             source.asleep = false;
             slice.push({ name: source.settings.name, took: KeyTimes.now() - at });
         }
@@ -14007,10 +14015,34 @@ Scope {
     // waking line say so where they're read, not only the warning.
     property bool fillFoundThrew: false
 
+    // Whether something wants a source's rows before its turn to wake: a
+    // word typed, a step held, a place entered, an act waiting to be
+    // agreed or a walk from outside (launcher/Wanted.js). Each source
+    // still waiting follows the open then, at once, so none makes rows
+    // for a find or a step while it still reads as shut. This is told of
+    // each before any source's `wanted` is, as the launcher's own bindings
+    // are, which a source says if it ever isn't (Provider.qml's wanted).
+    readonly property bool wantedEarly: typing || held.length > 0 || entering !== null
+        || cataloguing || Object.keys(becoming).length > 0
+    onWantedEarlyChanged: {
+        if (wantedEarly)
+            followRest();
+    }
+    function followRest() {
+        const late = wakeQueue.filter(source => !source.followsOpen);
+        for (const source of late)
+            source.followsOpen = true;
+        if (late.length > 0)
+            console.info(`launcher: ${late.length} sources followed its open before their`
+                + " turn to wake");
+    }
+
     // Every source still asleep woken at once, as a closing wants none.
     function wakeRest() {
-        for (const source of wakeQueue)
+        for (const source of wakeQueue) {
+            source.followsOpen = true;
             source.asleep = false;
+        }
         wakeQueue = [];
         waking = false;
         wakeTurn += 1;
