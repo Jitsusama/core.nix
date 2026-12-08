@@ -134,6 +134,29 @@ fn lowered(text: &str) -> String {
     text.chars().flat_map(char::to_lowercase).collect()
 }
 
+/// The ASCII hyphen or apostrophe a code unit past ASCII stands for, as
+/// Fuzzy.js's `twinOf` says: U+2010, Unicode's own hyphen, U+2011, the
+/// one that never breaks a line, and U+2019, the curled apostrophe. Each is read as the
+/// one a keyboard types, in a text made ready and in the words typed,
+/// so "wifi" finds a Wi-Fi written with either hyphen and "what's" a
+/// What's written curled.
+fn twin_of(unit: u16) -> Option<u16> {
+    match unit {
+        0x2010 | 0x2011 => Some(HYPHEN),
+        RIGHT_QUOTE => Some(APOSTROPHE),
+        _ => None,
+    }
+}
+
+/// A text's code units in lower case, each hyphen or apostrophe past
+/// ASCII as its twin.
+fn twinned(text: &str) -> Vec<u16> {
+    lowered(text)
+        .encode_utf16()
+        .map(|unit| twin_of(unit).unwrap_or(unit))
+        .collect()
+}
+
 /// A code unit in lower case, where its lower case is one code unit.
 fn lower_of(unit: u16) -> u16 {
     if unit < 0x80 {
@@ -173,10 +196,12 @@ fn joined(unit: u16) -> bool {
 }
 
 /// The words of a text in lower case, split where JavaScript's `\s+`
-/// splits, as Fuzzy.js's `words` gives them.
+/// splits, a hyphen or an apostrophe past ASCII as a keyboard's, as
+/// Fuzzy.js's `words` gives them.
 #[must_use]
 pub fn words(text: &str) -> Vec<String> {
-    lowered(text)
+    // Nothing is lost: the units are a string's own, but for a twin.
+    String::from_utf16_lossy(&twinned(text))
         .split(spacing)
         .filter(|word| !word.is_empty())
         .map(str::to_owned)
@@ -248,7 +273,7 @@ impl Item {
             let kind = kind_of(unit);
             let worth = bonus_for(before, kind);
             before = kind;
-            let code = lower_of(unit);
+            let code = twin_of(unit).unwrap_or_else(|| lower_of(unit));
             mask |= bit_of(code);
             if worth > 0 {
                 starts |= bit_of(code);
@@ -258,7 +283,7 @@ impl Item {
         }
         // The whole text's own lower case, wherever it is one for one, as
         // it is but for a letter whose lower case is two.
-        let lower: Vec<u16> = lowered(text).encode_utf16().collect();
+        let lower = twinned(text);
         let folded = if lower.len() == source.len() {
             lower
         } else {
@@ -352,11 +377,11 @@ fn worth(bonus: &[i32], at: usize, m: usize, whole: bool) -> i32 {
 }
 
 /// Whether the letter at `at` follows an apostrophe inside a word, as
-/// the s of "what's" does, so it's never a word typed whole.
+/// the s of "what's" does, so it's never a word typed whole. The text
+/// is an item's made ready, where a curled apostrophe is the straight
+/// one already.
 fn broken(text: &[u16], at: usize) -> bool {
-    at > 1
-        && (text[at - 1] == APOSTROPHE || text[at - 1] == RIGHT_QUOTE)
-        && kind_of(text[at - 2]) > Kind::Delimiter
+    at > 1 && text[at - 1] == APOSTROPHE && kind_of(text[at - 2]) > Kind::Delimiter
 }
 
 /// Every place `word` stands in `text`, first to last.
