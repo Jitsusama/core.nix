@@ -17643,7 +17643,8 @@ list. `--after N` leaves out the records that haven't moved since the
 count N, a `seq` read before. A count past the node's own is one read
 before its node began the count again, so the cell is then answered
 every record, and one that reads a `seq` below the one it holds reads
-on from that.
+on from that. One that is to miss no move reads on by no count, as
+is said with the counts below.
 What a record holds of a unit is its source's words, and in the names
 a stranger's, never the node's own: a cell takes it as outside data.
 On a node whose worker socket was ever said what a reader found, each
@@ -17771,7 +17772,67 @@ with it. A count lasts only as the rest that wrote it does: a node
 stopped before it rests counts on from the count that last rested, so
 it may count other moves by counts it gave before, and one that reads
 by count past a node's own run reads from nought once that node began
-again. A wait is woken only by a record that moved or was newly
+again. What a count doesn't cover past a node's start is the
+reader's to know, as it is a room's once its link opens anew (a
+link's `Senses`). No answer says which run of a node gave a count,
+and a reader between two asks as its node stops is told of no
+start. So one that is to miss no move reads on by no count. It
+keeps a count only to wait after: each time a wait of its ends,
+answered or not, and each time it reads without waiting, it reads
+after nought, holds each record whole, as it is shown, against what
+it last read of it, and waits next after the highest count that
+read showed it, or after nought where it showed no record. An ask
+no node answered, and one it was refused, it makes again after a
+pause of its own, reading the same way first, and is late then by
+that pause at worst: the rule has no reader ask on and on. Whole,
+since a move may come at a
+count read before and within the second read before, and a record
+that tells no unit, as a refusal does, shows no time. Held whole,
+a record may differ with no move its sense is on. Taken up at a
+start, it shows what each unit holds now and none let go while no
+node ran; and from a lane's first saying into the tray, every
+record and each unit it tells carries `by`. Each may be a word to
+such a reader, which is what missing none costs it. Its wait then
+tells it late at worst. One begun once its node began
+again and gathered its senses, after a count still past the
+node's, is answered every record at once. Any other is answered
+at the next record that moves or is newly held past its count, or
+as its own time ends, so the reader knows of a move within the
+longest it waits. The rule is whole only of a sense told of no
+more than fifty units, those ended that its node still holds
+among them, since a record tells of fifty at most: newly taken,
+the first fifty its sense takes as units sort, and from then the
+fifty told at the highest counts. So where more than fifty units of one sense move
+between two reads, in one saying or in many and whoever moved
+them, those told at the lowest counts are shown by no read until
+they next move; and a sense newly taken over more than fifty shows
+a unit past the fiftieth only once it moves. One that is to miss
+no move senses no wider than that, which is not always its own to
+keep: how wide a sense is told is how many units are said beneath
+it, by whoever may say them. No answer says how many that is, and
+a record that shows fifty units is the one sign it may be more.
+Nor is the rule whole of a unit its node had no room for: one
+first said to a node that holds as many changes as it may is
+refused, and no record tells of it until it is said again with
+room. One that reads on by `--after`
+alone may miss three things. One is a record newly held at a count
+it read before: where it is a refusal it tells no unit, so no
+later move tells of it. The other two are moves, missed until
+their unit next moves. One is a later move given a count it read to
+before, where the file rested further behind what it read than the
+node had counted on as that move came. A start counts on by one
+for each sense said to it, as each is said and not as the node
+begins, and a move told to several records took a count for each:
+so one move unrested is enough where it was told more senses than
+are said again before the next move. The other is a move
+it read that the file its node next starts from doesn't hold,
+the node stopped between telling and resting it, the rest failing
+or an older file left in its place, and that its unit took back
+before the node began again: that file
+never held it, so its record is taken up at its rested count,
+holding what the unit rests as, past no count the reader waits
+after, and tells of it only as the unit next moves. A wait is woken
+only by a record that moved or was newly
 held. Those
 counts rest in the same file under `moved`, by unit and apart from the
 units' lines, which a node built before them reads as a receptor's
