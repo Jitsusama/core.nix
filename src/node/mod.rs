@@ -64805,6 +64805,73 @@ esac
         );
     }
 
+    /// Skiff holding, sharing places under `dir`: its node, its store
+    /// and tern's handover of the quest [`carried_from_tern`] is of.
+    fn skiff_with_terns_handover(dir: &Path) -> (Shared<Memory>, Memory, PathBuf) {
+        let places = dir.join("places");
+        let sharing = Places {
+            quests: places.join("quests"),
+            scratch: places.join("scratch"),
+            home: places.join("home"),
+            state: places.join("state"),
+        };
+        let handover = sharing.scratch.join(HARBOURS).join("handover").join("tern");
+        fs::create_dir_all(&handover).expect("its handover");
+        let store = Memory::default();
+        let processes = Processes::Folder("/nowhere/proc".into());
+        let shared = holding_skiff(dir, store.clone(), Some(sharing), processes);
+        (shared, store, handover)
+    }
+
+    /// The quest `s-harbour` is carried in.
+    const HARBOURS: &str = "QEST-20261112-HARBOR";
+
+    /// Leaves in `handover` the cell `s-harbour` left tern as, with
+    /// the tie to `other` it brought where one is named.
+    fn leaves_harbours_cell(handover: &Path, cell: &str, other: Option<&str>) {
+        let heard = jiff::Timestamp::now().as_millisecond() - 60_000;
+        let ties: Vec<_> = other
+            .map(|other| {
+                json!({"key": format!("tie:{cell}~{other}"), "kind": "tie", "heard": heard,
+                       "strength": 2.0})
+            })
+            .into_iter()
+            .collect();
+        let left = json!({"session": "s-harbour", "cell": cell, "ties": ties});
+        fs::write(handover.join("s-harbour.cell.json"), left.to_string()).expect("its cell left");
+    }
+
+    /// Has `s-harbour` say in `store` that it stands on skiff in
+    /// `state` as `STAND1`, its process living or gone.
+    fn harbour_presents(store: &Memory, state: &str, lives: bool) {
+        let body = json!({"session": "s-harbour", "addresses": ["STAND1"], "groups": [],
+                          "busy": lives, "state": state, "quest": HARBOURS,
+                          "subjects": ["mycelium:hubs"],
+                          "at": jiff::Timestamp::now().to_string()});
+        store.start_here("s-harbour", body, lives);
+    }
+
+    // What already held, pinned beside the change to a carry over a
+    // link no key proved: over one a key proved, the person's carry
+    // is noted though its session runs here as it is asked.
+    #[tokio::test]
+    async fn a_carry_over_a_proven_link_is_noted_though_its_session_runs_here() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shared, store, handover) = skiff_with_terns_handover(dir.path());
+        leaves_harbours_cell(&handover, "HARBOR", None);
+        harbour_presents(&store, "working", true);
+        shared.read_sessions();
+        assert_eq!(stands(&shared), "STAND1", "a file alone proves no carry");
+        let mut asker = shared.clone();
+        asker.client = i32::try_from(std::process::id()).ok();
+        asker
+            .relayed_over("tern", carried_from_tern(HARBOURS), true)
+            .await
+            .expect("the person's carry starts");
+        shared.read_sessions();
+        assert_eq!(stands(&shared), "HARBOR", "as the cell it left as");
+    }
+
     #[tokio::test]
     async fn each_minute_lets_go_of_a_machine_made_whose_time_is_up() {
         let dir = tempfile::tempdir().expect("a temporary folder");
