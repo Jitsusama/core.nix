@@ -37,6 +37,8 @@ UNCOUNTED = 2
 # plans of them: a name sought afresh in what stands before each place took a minute a plan.
 GIVEN_LINES = 2400
 GIVEN_PLANS = 5
+# The places a line may give a value at before the one that gives a secret.
+PLACES = 200
 # The seconds a pass may take here; the timer gives it five minutes.
 LONGEST = 120
 # Each word a token is told by, where it opens one.
@@ -332,12 +334,12 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         'PASS\\_WORD: " ' + "hunter8v" * 2 + ' "',
         "PASS\\_WORD: ' " + "hunter8x" * 2 + " '",
         # A name only the page shows: its colon or equals escaped, quoted with each kind of
-        # quote, and standing past a place that gives no secret.
+        # quote, and standing past many places that give no secret.
         "Password\\: " + "hunter8w" * 2,
         "export SECRET\\_" + "KEY\\=" + "9f8e7d80" * 3,
         '"SECRET\\_' + 'KEY": "' + "9f8e7d81" * 3 + '"',
         "'SECRET\\_" + "KEY': " + "9f8e7d84" * 3,
-        "set HOST=db.internal PASS\\_WORD=" + "hunter8y" * 2,
+        "set " + "A=b " * PLACES + "PASS\\_WORD=" + "hunter8y" * 2,
         # What only the written reading withholds: a name the page joins to the word before
         # it, and a token the page shortens by an underscore on a word's edge.
         "db*pass: " + "hunter8z" * 2,
@@ -473,9 +475,11 @@ def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
     assert ran.returncode == 0
     quest = kept.listed()[OPEN]
     said, strays, most, some, fence, *dense = quest["documents"]
-    # None of them is a secret: those a part has room for go out with their words.
-    withheld = [item for document in dense for item in document["items"] if "text" not in item]
-    assert (bool(dense), withheld) == (True, [])
+    # Every one of them is counted as open, in a part or past its room, and none is a
+    # secret: the index counts each line withheld, listed or not.
+    listed = sum(len(document["items"]) for document in dense)
+    assert (listed > 0, listed + quest["unlisted"]) == (True, len(given) * GIVEN_PLANS)
+    assert kept.index()["withheld"] == 0
     assert [item["text"] for item in some["items"]] == ["1. Under a few"]
     assert [item["text"] for item in fence["items"]] == ["1. After it"]
     assert (
