@@ -91,9 +91,15 @@ pub(in crate::pause) fn note_parted(
 /// `found` agents' work, or couldn't list it, as [`note_parted`] does.
 /// Where it couldn't, only a one show asked at this look that got no
 /// answer is noted, though no part was shown either, so the looks of
-/// the hour after wait on one part, and not on the one show too; any
-/// other failure says nothing of the one show, and what the record
-/// keeps stands.
+/// the hour after wait on one part, and not on the one show too. Any
+/// other failure leaves what the record keeps as it was: one that
+/// didn't ask the one show says nothing of it, and one whose one show
+/// was refused finds a word whose hour is up, or that another stop's
+/// record keeps the look from taking. So it does where the look took
+/// the record's word, `kept`, and had to ask the one show all the
+/// same, so few running that a part would be that show, or each part
+/// refused: noting it anew would spare no look that wait, and cost a
+/// write at each.
 pub(super) fn note_shown(
     noted: &mut Value,
     found: &Result<units::Work, units::Unlisted>,
@@ -107,7 +113,7 @@ pub(super) fn note_shown(
         }
         Err(why) => why
             .waited()
-            .is_some_and(|why| note_parted(noted, Some(why), false, at)),
+            .is_some_and(|why| note_parted(noted, Some(why), kept, at)),
     }
 }
 

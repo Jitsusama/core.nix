@@ -328,6 +328,12 @@ fn where_the_record_keeps_it_and_each_part_is_refused_the_one_show_is_asked_once
         !asked[0].contains(ALL) && asked[2].contains(ALL),
         "the parts come first, as the look took the record's word: {asked:?}"
     );
+    assert_eq!(
+        (look(&state, HOUR + 1, &mut here).0, kept(&state)),
+        (3, unanswered_at(1)),
+        "its hour up, the one show is asked first and refused as each part is; a look \
+         that listed nothing leaves the record's word, which no look takes by then"
+    );
     let _ = fs::remove_dir_all(&state);
 }
 
@@ -431,11 +437,46 @@ fn where_the_record_keeps_it_and_one_part_would_hold_them_all_the_one_show_is_as
     let ended = ["kitty-a.scope", "kitty-z.scope"];
     here.units.retain(|unit| !ended.contains(&unit.id));
     here.refusing = Some("--user show");
+    for at in [2, 3] {
+        assert_eq!(
+            (look(&state, at, &mut here), kept(&state)),
+            ((1, vec![NONE_SHOWN.to_owned()]), unanswered_at(1)),
+            "and where it gets no answer, that is told as of the show of them all, \
+             once asked; it is waited on at each look, no part standing in for it, \
+             so the record isn't written anew to keep what it keeps already"
+        );
+    }
     assert_eq!(
-        (look(&state, 2, &mut here), kept(&state)),
-        ((1, vec![NONE_SHOWN.to_owned()]), unanswered_at(2)),
-        "and where it gets no answer, that is told as of the show of them all, once \
-         asked, and the record keeps that it was asked at this look"
+        (look(&state, HOUR + 1, &mut here), kept(&state)),
+        ((1, vec![NONE_SHOWN.to_owned()]), unanswered_at(HOUR + 1)),
+        "its hour up, the record keeps when the one show was last asked"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_look_that_couldnt_name_the_running_units_leaves_what_the_record_keeps() {
+    const NAMES: &str = "list-units --type=service,scope";
+    let state = scratch("parted-unnamed-kept");
+    let mut here = slow();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    here.refusing = Some(NAMES);
+    assert_eq!(
+        (look(&state, HOUR + 1, &mut here).0, kept(&state)),
+        (0, unanswered_at(1)),
+        "the names got no answer, so no show was asked: the record's word, its hour \
+         up, isn't kept anew for a one show that wasn't asked"
+    );
+    let _ = fs::remove_dir_all(&state);
+    let state = scratch("parted-unnamed");
+    let mut here = crowded();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    here.refusing = Some(NAMES);
+    here.refusal = Some(UNANSWERED);
+    assert_eq!(
+        (look(&state, 2, &mut here).0, kept(&state)),
+        (0, Value::Null),
+        "nor does a record that kept nothing come to keep it"
     );
     let _ = fs::remove_dir_all(&state);
 }

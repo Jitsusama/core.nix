@@ -436,7 +436,8 @@ pub fn tend(
             // look after it, and a resume waiting on the pause folder,
             // by up to three asks' wait once a minute, as it does a stop;
             // and a systemd that gives one show of the running units no
-            // answer, by each part's wait at every look and its own hourly.
+            // answer, by each part's wait at every look and its own hourly,
+            // or at every look where no part can be asked in its place.
             let again = standing::hold(plan, state, paused, beside, (at, kept.as_deref()), runs);
             for unit in again.paused {
                 if !tended.froze.contains(&unit) {
