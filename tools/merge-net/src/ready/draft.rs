@@ -185,8 +185,9 @@ fn of(pull: &Pull, asks: &Asks) -> Draft {
     let elsewhere = |head: &str| {
         Draft::Held(format!(
             "#{number} is a draft whose head on GitHub is {head}, not {asked}, the commit \
-             asked of, so merge-net leaves it one; if it was pushed to since, ask merge-net \
-             ready of {head}, and if {asked} is yet to be pushed, push it and {again}",
+             asked of, so merge-net leaves it one; if {head} is a later push, ask \
+             merge-net ready of it from a tree that holds it, and if {asked} is yet to be \
+             pushed, push it and {again}",
             head = short(head)
         ))
     };

@@ -112,6 +112,16 @@ fn a_draft_asked_to_merge_is_marked_ready_unless_its_description_says_not_to_mer
             "title",
         ),
         ("Not to land: a spike\nwhat it does", "not to land", "title"),
+        (
+            "Do Not Merge: a spike\nDo not merge it.",
+            "do not merge",
+            "title",
+        ),
+        (
+            "A Title That Says Do Not\nmerge it yet",
+            "do not merge",
+            "description",
+        ),
     ];
     for (described, words, place) in marked {
         let held = asked_of(Some(true), "abc1234", false, &Ok(says(described)));
@@ -151,9 +161,9 @@ fn a_draft_is_left_one_where_github_shows_another_head_gives_no_description_or_n
             ),
             held(
                 "#7 is a draft whose head on GitHub is def5678, not abc1234, the commit \
-                 asked of, so merge-net leaves it one; if it was pushed to since, ask \
-                 merge-net ready of def5678, and if abc1234 is yet to be pushed, push \
-                 it and ask merge-net ready again",
+                 asked of, so merge-net leaves it one; if def5678 is a later push, ask \
+                 merge-net ready of it from a tree that holds it, and if abc1234 is yet \
+                 to be pushed, push it and ask merge-net ready again",
                 0
             ),
             held(
@@ -211,9 +221,9 @@ fn a_draft_turned_back_or_moved_since_it_was_listed_is_left_one_and_one_made_rea
             ),
             held(
                 "#7 is a draft whose head on GitHub is def5678, not abc1234, the commit \
-                 asked of, so merge-net leaves it one; if it was pushed to since, ask \
-                 merge-net ready of def5678, and if abc1234 is yet to be pushed, push \
-                 it and ask merge-net ready again"
+                 asked of, so merge-net leaves it one; if def5678 is a later push, ask \
+                 merge-net ready of it from a tree that holds it, and if abc1234 is yet \
+                 to be pushed, push it and ask merge-net ready again"
             ),
             (Ok(Draft::Ready(7)), 1),
             (Ok(Draft::Ready(7)), 1),
