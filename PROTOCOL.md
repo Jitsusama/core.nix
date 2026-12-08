@@ -17777,10 +17777,14 @@ looked at, nor whether its program is parked, since one that runs
 reads the file when its program next parks. Or one of the shape a
 host of the harness's own keeps for a session it holds parked: a
 file named `wake` in a folder named letter for letter for the
-marker's own session. The node takes that one by its shape alone:
-whether its host still runs isn't seen, so a cell whose host is
-gone is asked a question no turn starts for, and stands in the way
-of the desk's next. A marker naming any other file, or a holder's
+marker's own session. The node takes that one by its shape alone.
+Those two names are all it reads of where the file lies, so any
+folder so named fits, and a link so named is written through to
+the folder it leads to, the one then held to this account's alone.
+Whether its host still runs isn't looked at, so a cell whose host
+is gone is asked a question no turn starts for, and stands in the
+way of the desk's next. A marker naming any other file, or a
+holder's
 whose holder is gone, is none: its cell is passed over, nothing is
 said to it or of it, and the desk's next stands in. Of a
 desk's several the one whose presence was written last is taken,
@@ -17802,8 +17806,8 @@ start: the log says `desk cell CELL, parked, was fed CHANGE and
 couldn't be woken: WHY`. A cell at
 another address that takes a desk's stand-in's place is fed what
 stands that its own address hasn't been said, and started for it
-unless a turn was started at that address in the ten minutes
-before. A desk with a
+unless the same source started a turn at that address in the ten
+minutes before. A desk with a
 cell running on this machine wakes none; a cell of its quest running
 elsewhere is fed nothing and holds no parked cell here back. A
 parked cell on a quest no desk names is fed nothing, and so is every

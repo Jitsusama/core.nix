@@ -580,3 +580,86 @@ async fn a_file_that_is_no_hosts_for_the_marks_own_session_is_passed_over_for_th
         "no file of another shape is written"
     );
 }
+
+#[tokio::test]
+async fn a_hosts_file_is_held_to_its_names_whole_and_to_a_folder_this_accounts_alone() {
+    let ats = ["12:00", "11:00", "10:00", "09:00", "08:00"];
+    let ids = ["s-shared", "s-gone", "s-cased", "s-near", "s-good"];
+    let cells = (ids.iter().zip(ats).enumerate())
+        .map(|(nth, (id, at))| {
+            let (address, at) = (format!("DESK0{nth}"), format!("2026-11-18T{at}:00Z"));
+            parked_at(id, &address, &at, DESK)
+        })
+        .collect();
+    let stood = machine(&[(DESK, "work", &[], &ids)], cells);
+    // The one parked last names a host's file in a folder its group
+    // may write too.
+    let shared = stood.hosts("s-shared", "DESK00", "s-shared", "wake");
+    let folder = shared.parent().expect("its folder");
+    fs::set_permissions(folder, fs::Permissions::from_mode(0o770)).expect("shared");
+    // The next names one whose folder is gone.
+    let gone = stood.hosts("s-gone", "DESK01", "s-gone", "wake");
+    fs::remove_dir(gone.parent().expect("its folder")).expect("gone");
+    // The next two miss a name by a letter's case and by a letter.
+    let cased = stood.hosts("s-cased", "DESK02", "s-cased", "Wake");
+    let near = stood.hosts("s-near", "DESK03", "s-nea", "wake");
+    // The one parked first names a host's file as a host keeps it.
+    let wake = stood.hosts("s-good", "DESK04", "s-good", "wake");
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+
+    for _ in 0..2 {
+        stood.feeds(&table, now).await;
+    }
+
+    assert_eq!(
+        stood.lines(),
+        [line(
+            "mycelium@skiff",
+            "@DESK04",
+            "question",
+            unclaimed("jsama/tern#12")
+        )],
+        "the one cell whose mark fits whole is asked, and none parked after it"
+    );
+    assert_eq!(
+        woken_for(&wake),
+        Some(("s-good".to_owned(), stood.asked_of("@DESK04"))),
+        "and it is woken"
+    );
+    let unfit = [&shared, &gone, &cased, &near];
+    assert_eq!(
+        unfit.map(|file| woken_for(file)),
+        [None, None, None, None],
+        "no file that misses a name or lies in a folder not this account's alone is written"
+    );
+}
+
+#[tokio::test]
+async fn a_hosts_folder_that_is_a_link_of_this_accounts_is_written_through() {
+    let stood = machine(
+        &[(DESK, "work", &[], &["s-desk"])],
+        vec![parked("s-desk", "DESK01", DESK)],
+    );
+    // The folder named for the session is a link to another folder
+    // of this account's alone: the two names are all that is read of
+    // where a host's file lies.
+    let led_to = stood.folder("elsewhere");
+    let host = stood.folder("host/background");
+    std::os::unix::fs::symlink(&led_to, host.join("s-desk")).expect("a link");
+    let wake = host.join("s-desk/wake");
+    let said = json!({"session": "s-desk", "addresses": ["DESK01"], "wake": wake});
+    fs::write(stood.folder("parked").join("s-desk.json"), said.to_string()).expect("its marker");
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+
+    stood.feeds(&table, now).await;
+
+    assert_eq!(
+        woken_for(&led_to.join("wake")),
+        Some(("s-desk".to_owned(), stood.asked_of("@DESK01"))),
+        "the wake is written in the folder the link leads to"
+    );
+}
