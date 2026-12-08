@@ -30897,6 +30897,42 @@ esac
         stand_ins
     }
 
+    /// A node at `socket`, a room where `unattended`, whose session
+    /// HARBOR says it is parked in a host and names the conversation
+    /// `c7`, which another session's hold here, parked as `0c7c7c70`,
+    /// joins. Its stand-ins go to `stand_ins`.
+    async fn joining_by_its_own_word(
+        dir: &Path,
+        socket: &Path,
+        unattended: bool,
+        stand_ins: &mut LetGo,
+    ) -> Shared<Memory> {
+        let held = held_of(socket);
+        fs::create_dir_all(&held).expect("its folders");
+        if unattended {
+            fs::write(socket.with_file_name("unattended"), "").expect("no person works here");
+        }
+        let (holder, program) = joins_for_real(&held, "0c7c7c70", "c7");
+        stand_ins.0.extend([holder, program]);
+        records(&held, "0c7c7c70", None);
+        let (sharing, _) = shares_harbours_handover(dir);
+        let presence = json!({
+            "state": "parked",
+            "hosted": {"host": "x-background", "conversation": "c7"},
+        });
+        let quests = harbour_quests();
+        let shared =
+            easing_skiff_sharing(socket, &["remote"], &presence, &quests, Some(sharing)).await;
+        let sessions = shared.lock().state.sessions();
+        let joined = sessions.iter().find(|one| one.id == "s-harbour");
+        assert_eq!(
+            joined.and_then(|one| one.held.as_deref()),
+            Some("0c7c7c70"),
+            "the node sees the join it names hold it, as a window shows it"
+        );
+        shared
+    }
+
     // Our council on #1744 (8 December; KP0L6A chose the mover's side):
     // a hosted session is held by no holder's word, so what the node
     // sees hold one is a join its own presence names, there for a
@@ -30910,27 +30946,7 @@ esac
         let mut stand_ins = LetGo::default();
         let socket = dir.path().join("skiff").join("work.sock");
         let held = held_of(&socket);
-        fs::create_dir_all(&held).expect("its folders");
-        fs::write(socket.with_file_name("unattended"), "").expect("no person works here");
-        // Another session's hold, parked, whose words join `c7`.
-        let (holder, program) = joins_for_real(&held, "0c7c7c70", "c7");
-        stand_ins.0.extend([holder, program]);
-        records(&held, "0c7c7c70", None);
-        let (sharing, _) = shares_harbours_handover(dir.path());
-        let presence = json!({
-            "state": "parked",
-            "hosted": {"host": "x-background", "conversation": "c7"},
-        });
-        let quests = harbour_quests();
-        let shared =
-            easing_skiff_sharing(&socket, &["remote"], &presence, &quests, Some(sharing)).await;
-        let sessions = shared.lock().state.sessions();
-        let joined = sessions.iter().find(|one| one.id == "s-harbour");
-        assert_eq!(
-            joined.and_then(|one| one.held.as_deref()),
-            Some("0c7c7c70"),
-            "the node sees the join it names hold it, as a window shows it"
-        );
+        let shared = joining_by_its_own_word(dir.path(), &socket, true, &mut stand_ins).await;
         let carried = shared
             .carry_to_ease(&chose("s-harbour", "tern"), None)
             .await;
@@ -30948,6 +30964,59 @@ esac
         assert!(
             !hold::wake(&held, "0c7c7c70").exists(),
             "and the holder its word names is never woken for it"
+        );
+    }
+
+    // Our council on #1764 (8 December): the wake was asserted behind
+    // the line's `held`, so only the line was ever seen to fail, and
+    // only on a room. At a desk, where every session in a tab is joined
+    // by its window's holder, a carry's line names no hold at all, so
+    // the wake is all that a join it names is spared there.
+    #[tokio::test]
+    async fn a_desks_carry_wakes_no_hold_a_hosted_session_says_joins_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut stand_ins = LetGo::default();
+        let socket = dir.path().join("desk").join("work.sock");
+        let shared = joining_by_its_own_word(dir.path(), &socket, false, &mut stand_ins).await;
+        let carried = shared
+            .carry_to_ease(&chose("s-harbour", "tern"), None)
+            .await;
+        assert_eq!(carried, Ok(()), "it is told to go, as its host wakes it");
+        assert_eq!(
+            carry_kept(&socket).get("held"),
+            None,
+            "a desk's carry names no hold in its line"
+        );
+        assert!(
+            !hold::wake(&held_of(&socket), "0c7c7c70").exists(),
+            "and the holder its word names is never woken for it"
+        );
+    }
+
+    // Pinned with it, as what that change left on purpose: the carry
+    // alone was chosen, and our security reader keeps the rest as an
+    // open row. Words told to the same session by any other road still
+    // wake the hold its presence says joins it, as a window that truly
+    // joins a hosted session is woken. A change to that is a change to
+    // every steer, and fails here first.
+    #[tokio::test]
+    async fn words_told_to_a_hosted_session_still_wake_the_hold_it_says_joins_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut stand_ins = LetGo::default();
+        let socket = dir.path().join("desk").join("work.sock");
+        let mut shared = joining_by_its_own_word(dir.path(), &socket, false, &mut stand_ins).await;
+        // The person's own words, from a shell in their terminal.
+        shared.client = i32::try_from(std::process::id()).ok();
+        asks_as_person(&socket);
+        let words = json!({"text": "how goes it?", "from": "joel", "id": "t1"});
+        let told = shared.steer("HARBOR", &words, false).await;
+        assert!(
+            matches!(told, Ok(Response::Steered { .. })),
+            "it is told: {told:?}"
+        );
+        assert!(
+            hold::wake(&held_of(&socket), "0c7c7c70").exists(),
+            "the hold its word names is woken for words, as before"
         );
     }
 
@@ -39509,6 +39578,47 @@ exec sleep 30 >/dev/null 2>&1
             unparked(&session, &held).is_some(),
             "its own holder runs on, whatever the join it names has done"
         );
+    }
+
+    // Our council on #1764 (8 December): nothing tested what a carry
+    // drops but one walk through a room's node, and two changes to it
+    // passed: reading the host's name for `hosted`, and reading any
+    // `hosted` word as hosted. A carry drops the hold of a presence
+    // that says `hosted` as an object, host named or not, since no
+    // holder's word holds one ([`mesh::held_by`]); with any other word
+    // there the hold is its wake file's holder's, and is kept.
+    #[test]
+    fn a_carry_drops_only_the_hold_a_presence_saying_hosted_names() {
+        let held = [
+            holder_running("685a586d", 0, &["pi"], true),
+            holder_running("5b992038", 7003, &["pi", "--session", "c7"], true),
+        ];
+        let told = |hosted: &Value| {
+            let mut presence =
+                parked_saying_hosted(Some("/run/user/1000/mycelium/work.held/685a586d.wake"));
+            let mut body = (*presence.body).clone();
+            body["hosted"] = hosted.clone();
+            presence.body = body.into();
+            let seen = session_held(&presence, "skiff", &held).expect("a session here");
+            (seen.held.clone(), unjoined(&seen).held)
+        };
+        for hosted in [
+            json!({"conversation": "c7"}),
+            json!({"host": "x-background", "conversation": "c7"}),
+        ] {
+            assert_eq!(
+                told(&hosted),
+                (Some("5b992038".to_owned()), None),
+                "hosted as {hosted}: the join it names is seen, and dropped for a carry"
+            );
+        }
+        for hosted in [json!(true), json!("c7"), Value::Null] {
+            assert_eq!(
+                told(&hosted),
+                (Some("685a586d".to_owned()), Some("685a586d".to_owned())),
+                "a `hosted` of {hosted} says no host: its wake file's holder holds it still"
+            );
+        }
     }
 
     #[test]
