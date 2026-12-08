@@ -887,11 +887,15 @@ as one link a hand's pin let in hands over to a newer, the claim goes
 to the newer, and an end no such pin let in that waited for it, or
 dialled just then, is refused as above. Where that lock can't be
 taken, or looked for, the link asks or takes as if none kept it. A
-link heeds an ask from before it writes what opens it, so one whose
-far end reads that slowly lets its claim go as one that carries
-does; a link the other machine dialled waits first for this
-machine's node, no longer than five seconds of the ten a newer link
-asks for. One thing stays as it was: a link that couldn't read the
+link a hand's pin let in that asks having taken no such lock says so
+once, its ask written, a line the machine that dialled it says on in
+its own log where the way in carries the link's lines back. A link
+heeds an ask from before it
+writes what opens it, so one whose far end reads that slowly lets
+its claim go as one that carries does; a link the other machine
+dialled waits first for this machine's node, no longer than five
+seconds of the ten a newer link asks for. One thing stays as it was:
+a link that couldn't read the
 asks as it took the claim takes the first ask it reads after for the
 one that stood, which costs the link that asked one refusal. A
 claim that no such link asks for is free to whichever link looks

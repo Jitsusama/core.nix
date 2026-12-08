@@ -88,7 +88,8 @@ pub(super) struct Asks {
 /// claim a proved link let go for its newer one, which was refused
 /// when its ten seconds passed. Where the store can't keep it, or
 /// can't say whether it is kept, the link asks or takes as if none
-/// did. A link heeds an ask from before it writes what opens it
+/// did, and a proved link that asks with nothing kept says so once,
+/// its ask written. A link heeds an ask from before it writes what opens it
 /// ([`superseded_as`]), having waited no longer than five seconds
 /// for its node first, so one whose far end reads slowly lets its
 /// claim go as one that carries does. One thing stays as it was: a
@@ -108,13 +109,25 @@ pub(super) async fn claimed_as(
     }
     // Kept from before the ask, so no unproved link that reads this
     // ask as the one that stood finds the claim free to it.
-    let _kept = match name {
-        Name::Proved => kept_for_proved(store, machine).await,
+    let kept = match name {
+        Name::Proved => Some(keeps_for_proved(store, machine).await),
         Name::Unproved => None,
     };
     match name {
         Name::Proved => store.supersede(machine)?,
         Name::Unproved => store.supersede_unproved(machine)?,
+    }
+    // Said once the ask is written with nothing kept, so never of an
+    // ask the store refused. A proved link is one the other machine
+    // dialled, so the line is this end's, which that machine's dial
+    // says on in its own log where the way in carries this end's
+    // lines back (PROTOCOL.md, A Link): the machine whose handover
+    // had no hold reads why.
+    if let Some(Err(why)) = &kept {
+        said!(
+            "{machine}'s claim couldn't be kept for proved links as this link asks for it, \
+             so it asks with no hold on the claim: {why}"
+        );
     }
     let waited = tokio::time::timeout(TAKEN_OVER_WITHIN, async {
         loop {
@@ -134,20 +147,25 @@ pub(super) async fn claimed_as(
 
 /// `machine`'s claim kept for the proved links, for one of them that
 /// is about to ask: tried again while an unproved link's look is in
-/// its way, for no longer than one [`LOOK_EVERY`], and `None` where
-/// the store can't keep it, so the link asks as it did before there
+/// its way, for no longer than one [`LOOK_EVERY`], and why it isn't
+/// kept where the store can't keep it or its file was held whole at
+/// each try of that long, so the link asks as it did before there
 /// was such a hold.
-async fn kept_for_proved(store: &impl Store, machine: &str) -> Option<Claim> {
+async fn keeps_for_proved(store: &impl Store, machine: &str) -> Result<Claim, String> {
     let kept = tokio::time::timeout(LOOK_EVERY, async {
         loop {
             match store.keep_for_proved(machine) {
-                Ok(Some(kept)) => return Some(kept),
+                Ok(Some(kept)) => return Ok(kept),
                 Ok(None) => tokio::time::sleep(LOOK_EVERY / 40).await,
-                Err(_) => return None,
+                Err(error) => return Err(error.to_string()),
             }
         }
     });
-    kept.await.unwrap_or(None)
+    kept.await.unwrap_or_else(|_| {
+        Err(format!(
+            "its file was held whole at each try for {LOOK_EVERY:?}"
+        ))
+    })
 }
 
 /// `machine`'s claim, where no link holds it, with the newest asks for
