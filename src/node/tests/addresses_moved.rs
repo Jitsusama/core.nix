@@ -599,3 +599,48 @@ async fn a_way_never_reached_is_dialled_thrice_in_ten_minutes_however_its_addres
         "a move each three seconds for ten minutes has it dialled three times, each once"
     );
 }
+
+// A way never reached kept its whole wait after a hurry: a node
+// started off the network, its waits grown to ten minutes, dialled
+// each such way once as its network came and then left it ten
+// minutes more.
+#[tokio::test(start_paused = true)]
+async fn a_way_never_reached_waits_a_minute_after_a_hurry_and_doubles_from_there() {
+    let began = tokio::time::Instant::now();
+    let mut way = kept(Fails::Unheard);
+    moves_at(&way, began, 1_100_500).await;
+    tokio::time::sleep_until(began + Duration::from_secs(1530)).await;
+    assert_eq!(
+        dialled_at(&mut way, began),
+        [
+            0, 2, 6, 14, 30, 62, 126, 254, 510, 1022, 1101, 1161, 1281, 1521
+        ],
+        "its wait had grown to ten minutes: the move has it dialled as it is seen, and again \
+         a minute, three and seven after"
+    );
+}
+
+// The line was said as each third hurry was spent, and under a flap
+// that goes on a hurry comes back and is spent every few minutes: a
+// failed way said it three times in each ten minutes.
+#[tokio::test(start_paused = true)]
+async fn a_way_out_of_hurries_says_so_once_in_ten_minutes() {
+    let began = tokio::time::Instant::now();
+    let way = undialled().await;
+    for millis in [250_500, 267_500, 284_500, 852_500, 870_500] {
+        moves_at(&way, began, millis).await;
+    }
+    tokio::time::sleep_until(began + Duration::from_secs(872)).await;
+    assert_eq!(
+        said_out_of_hurries().len(),
+        1,
+        "the first two of its three came back and were spent, with the line said 587 seconds ago"
+    );
+    moves_at(&way, began, 888_500).await;
+    tokio::time::sleep_until(began + Duration::from_secs(890)).await;
+    assert_eq!(
+        said_out_of_hurries().len(),
+        2,
+        "and it is said again as the third is, ten minutes past its first saying"
+    );
+}
