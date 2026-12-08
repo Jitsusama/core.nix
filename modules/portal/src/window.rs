@@ -1951,10 +1951,20 @@ mod tests {
         opened.returns(went + Duration::from_secs(4));
         opened.type_in("j");
         opened.returns(went + Duration::from_secs(6));
+        // A quest is called what its cells are, as the node now says
+        // them: over its cells and on its row a level out.
+        let retitled = json!({"key": "cell:GATE01", "title": "π - Gate Rebuilt - core.nix"});
+        let heard = Told::Node(Heard::Answer(json!({"changed": [retitled]})));
+        opened.window.hear(heard).expect("it hears");
+        let titled = opened.starting("Gate Rebuilt  ");
+        assert!(
+            titled.ends_with("  1 of 1"),
+            "titled by the name it had: {titled}"
+        );
         opened.type_in("-");
         let left = opened.rested_on();
         assert!(
-            left.starts_with("Gate on a Room  "),
+            left.starts_with("Gate Rebuilt  "),
             "the choice isn't on the quest he came out of: {left}"
         );
         let titled = opened.starting("Quests  ");
@@ -1977,8 +1987,8 @@ mod tests {
         assert!(titled.ends_with("  1 of 1"), "one quest is left: {titled}");
         let both = opened.rested_on();
         assert!(
-            both.starts_with("W Gate on a Room  ") && both.ends_with("  2"),
-            "the choice left the list, or the quest lacks a cell: {both}"
+            both.starts_with("W The Mirror Builds  ") && both.ends_with("  2"),
+            "the quest lacks a cell, or isn't called what its worst is: {both}"
         );
     }
 

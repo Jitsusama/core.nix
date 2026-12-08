@@ -689,11 +689,17 @@ pub fn draw(frame: &mut Frame, rows: u16, shows: &Shows, theme: &Theme) -> Optio
     let first = laid.float.left + STEP.0;
     let title = laid.float.top + STEP.1;
     let (across, listed) = laid.list;
-    let named = shows.quest.filter(|_| shows.lists == Lists::Quest);
-    let named = cut(named.unwrap_or(shows.lists.title()), usize::from(across));
-    let titled = frame.write(first, title, &named, inks.strong, across);
     let count = format!("{} of {}", counted(shows.found.len()), counted(shows.all));
     let counted = u16::try_from(width(&count)).unwrap_or(u16::MAX);
+    // A quest's name is as long as its cells make it, so it's cut to
+    // leave the count after it its squares; a list's own title is short.
+    let quest = shows.quest.filter(|_| shows.lists == Lists::Quest);
+    let room = across.saturating_sub(counted + 2);
+    let named = quest.map_or_else(
+        || cut(shows.lists.title(), usize::from(across)),
+        |name| cut(name, usize::from(room)),
+    );
+    let titled = frame.write(first, title, &named, inks.strong, across);
     if counted + titled + 2 <= across {
         frame.write(first + across - counted, title, &count, inks.muted, counted);
     }
@@ -1939,6 +1945,7 @@ mod tests {
                 "~ Gate on a Room",
             ]
         );
+        assert_eq!(rows[20].trim(), "", "a fourth cell under the preview");
         // A level in, its cells are titled by its name.
         let within: Vec<Found> = cells.iter().cloned().map(Found::Cell).collect();
         let shows = Shows {
@@ -1955,6 +1962,18 @@ mod tests {
         assert_eq!(
             rows[6].trim(),
             format!("W The Mirror Builds{}MIRROR", " ".repeat(35))
+        );
+        // A name longer than the row is cut for the count after it.
+        let long = "A Quest Whose Cells Go by a Name Longer Than the Row It Is Titled In";
+        let wordy = Shows {
+            quest: Some(long),
+            ..shows
+        };
+        let (rows, _) = drawn(80, 24, &wordy);
+        let titled = rows[3].trim();
+        assert!(
+            titled.starts_with("A Quest Whose Cells Go by a Name") && titled.ends_with("  4 of 4"),
+            "a long name took the count's squares: {titled}"
         );
         let none = Shows {
             found: &[],

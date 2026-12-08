@@ -47,8 +47,18 @@ impl<Out: Write> Window<Out> {
             }
             Lists::Quest => cells().filter(works).map(Found::Cell).collect(),
         };
+        // A quest's name follows its cells, so the title over them
+        // does; one whose last cell has gone keeps the name it had.
+        let named = |held: &Quest| Some(&held.id) == quest;
+        let renamed = match lists {
+            Lists::Quest => grouped().into_iter().find(named),
+            _ => None,
+        };
         self.finding.all = holds(lists);
         self.finding.found = found;
+        if let (Some(now), Some((_, name))) = (renamed, self.finding.quest.as_mut()) {
+            *name = now.name;
+        }
     }
 
     /// Goes out a level from the finder's list, as `-` goes up to the

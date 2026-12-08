@@ -12,7 +12,8 @@ use crate::cells::{Cell, Standing};
 pub struct Quest {
     /// Its id, as its cells' sessions say it.
     pub id: String,
-    /// What it's called: the name most of its cells go by.
+    /// What it's called: the name most of its cells go by, and of
+    /// names as many go by, the one its worst cell does.
     pub name: String,
     /// Its cells, in the order the finder lists cells in, so the first
     /// is the one that stands worst.
@@ -27,17 +28,19 @@ impl Quest {
     }
 }
 
-/// The name most of `cells` go by, and of two gone by alike the first
-/// by its letters, so a quest keeps its name as its cells take turns.
+/// The name most of `cells` go by, and of names as many go by, the
+/// one the first of them does. The cells come worst first, so a quest
+/// whose cells each have a name of their own is called what the cell
+/// its mark stands for is, and typing what that row says finds it.
 fn called(cells: &[Cell]) -> String {
     let mut times: HashMap<&str, usize> = HashMap::new();
     for cell in cells {
         *times.entry(&cell.name).or_default() += 1;
     }
-    let most = times
-        .into_iter()
-        .max_by(|(one, held), (other, had)| held.cmp(had).then_with(|| other.cmp(one)));
-    most.map(|(name, _)| name.to_owned()).unwrap_or_default()
+    let most = times.values().copied().max();
+    let goes_by = |cell: &&Cell| times.get(cell.name.as_str()).copied() == most;
+    let first = cells.iter().find(goes_by);
+    first.map(|cell| cell.name.clone()).unwrap_or_default()
 }
 
 /// The quests `cells` work on. The cells come in the order the finder
@@ -63,10 +66,17 @@ pub fn among(cells: &[Cell]) -> Vec<Quest> {
     quests
 }
 
-/// Whether a quest answers what's typed: its name or its id holds
-/// every word of it, whatever the case.
+/// Whether a quest answers what's typed: every word of it is held by
+/// its name, its id, or the name or address of a cell of its,
+/// whatever the case, so a cell he knows finds the quest it works on.
 pub fn answers(quest: &Quest, typed: &str) -> bool {
-    let said = format!("{} {}", quest.name, quest.id).to_lowercase();
+    let cells = quest.cells.iter();
+    let cells = cells.flat_map(|cell| [cell.name.as_str(), cell.address.as_str()]);
+    let said: Vec<&str> = [quest.name.as_str(), quest.id.as_str()]
+        .into_iter()
+        .chain(cells)
+        .collect();
+    let said = said.join(" ").to_lowercase();
     let mut words = typed.split_whitespace();
     words.all(|word| said.contains(&word.to_lowercase()))
 }
@@ -124,12 +134,14 @@ mod tests {
         ];
         let quests = among(&cells);
         assert_eq!(quests[0].name, "Aquifer Flows");
-        // Of two names gone by alike, the first by its letters.
-        assert_eq!(among(&cells[..2])[0].name, "Aquifer Flows");
+        // Of names as many go by, the one its first cell does, which
+        // is the one its mark stands for.
+        assert_eq!(among(&cells[..2])[0].name, "Steward");
         let quest = &quests[0];
         assert!(answers(quest, "  "), "nothing typed is answered by all");
         assert!(answers(quest, "FLOWS aqui"), "words of its name, any case");
         assert!(answers(quest, "qest-c"), "its id");
-        assert!(!answers(quest, "aquifer steward"), "a word it doesn't hold");
+        assert!(answers(quest, "steward work02"), "a cell's name or address");
+        assert!(!answers(quest, "aquifer mirror"), "a word it doesn't hold");
     }
 }
