@@ -61422,6 +61422,10 @@ esac
     /// where no link reaches it, as in these tests.
     const ASKED_OF_OSPREY: &str = "no link reaches osprey now";
 
+    /// What the log is told as a start begins to wait beside the
+    /// start a room linked for.
+    const WAITS_BESIDE: &str = "so it waits beside the start it linked for";
+
     /// What the log is told as a start begins to wait for osprey's
     /// room to be handed Delta's token, and that and GitHub's sign-in.
     const WAITS_FOR_DELTA: &str =
@@ -61867,6 +61871,96 @@ esac
             second.contains("its room was given 1s to be handed what it lacks")
                 && second.contains("so no machine is made for it"),
             "the start that waited beside it is refused as it is, and no machine made: {second}"
+        );
+    }
+
+    // Our council on the wait beside (2026-12-08): nothing held when a
+    // room's time is said no longer, nor that a reopening waits beside
+    // nothing. A start asked once the start the room linked for was
+    // answered, or was dropped, waits beside none, though the room
+    // lacks the same; and a reopening, which goes nowhere but the
+    // machine it names, is refused at once. All three held; these pin
+    // them.
+    #[tokio::test]
+    async fn a_start_asked_once_the_start_a_room_linked_for_was_answered_waits_beside_none() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut first =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut first, &mut dials).await;
+        osprey_links_lacking(&skiff, &["delta"]);
+        assert!(
+            turn(&mut first).await.is_none(),
+            "the start osprey linked for waits for its room to be fed"
+        );
+        osprey_links_lacking(&skiff, &[]);
+        let asked = tokio::time::timeout(PATIENCE, &mut first)
+            .await
+            .expect("its room fed, it waits no longer")
+            .expect_err("no link reaches osprey in this test");
+        assert!(
+            asked.contains(ASKED_OF_OSPREY),
+            "fed, it was asked there: {asked}"
+        );
+        osprey_links_lacking(&skiff, &["delta"]);
+        let second = skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false);
+        let refused = tokio::time::timeout(PATIENCE, second)
+            .await
+            .expect("no start waits for osprey's room to be fed, so it waits beside none")
+            .expect_err("a room that lacks what it minds takes no start");
+        assert!(
+            refused.contains("would lack delta") && !told(WAITS_BESIDE),
+            "it is judged as the room stands, with no wait: {refused}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_start_asked_once_the_start_a_room_linked_for_was_dropped_waits_beside_none() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut first =
+            Box::pin(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut first.as_mut(), &mut dials).await;
+        osprey_links_lacking(&skiff, &["delta"]);
+        assert!(
+            turn(&mut first.as_mut()).await.is_none(),
+            "the start osprey linked for waits for its room to be fed"
+        );
+        drop(first);
+        let second = skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false);
+        let refused = tokio::time::timeout(PATIENCE, second)
+            .await
+            .expect("no start waits for osprey's room to be fed, so it waits beside none")
+            .expect_err("a room that lacks what it minds takes no start");
+        assert!(
+            refused.contains("would lack delta") && !told(WAITS_BESIDE),
+            "it is judged as the room stands, with no wait: {refused}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_reopening_waits_beside_no_start() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut first =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut first, &mut dials).await;
+        osprey_links_lacking(&skiff, &["delta"]);
+        assert!(
+            turn(&mut first).await.is_none(),
+            "the start osprey linked for waits for its room to be fed"
+        );
+        let reopening = skiff.placed((start_of_osprey(true), at), None, Screen::Ground, true);
+        let refused = tokio::time::timeout(PATIENCE, reopening)
+            .await
+            .expect("a reopening waits for no feed")
+            .expect_err("a room that lacks what it minds takes no reopening");
+        assert!(
+            refused.contains("would lack delta") && !told(WAITS_BESIDE),
+            "it is refused as the room stands, with no wait: {refused}"
         );
     }
 
