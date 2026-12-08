@@ -32,8 +32,9 @@
 //! later. The record then takes an end, a park and a return only of
 //! a session in its own seat, and what else a presence says moves
 //! nothing, but for what it holds back: a hold's end is the end of
-//! no seat the node itself sees in a hold that lives here, and one
-//! kept as ended that it sees so is forgotten. A seat started again
+//! no seat the node itself sees in a hold that lives here, or
+//! running here in no hold, and one kept as ended that it sees so is
+//! forgotten. A seat started again
 //! by a command that doesn't name it (`pi --continue`) keeps its old
 //! seat, and runs. Nor is a hold's end the end of a conversation a
 //! host ran in it, which the record never took it as: its host is

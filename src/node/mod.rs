@@ -8390,8 +8390,9 @@ impl<S: Store> Shared<S> {
     /// end ([`ended::seats`]); where so, having taken in which hold
     /// each session here is seen in at `now`, of those living and
     /// those `over`, the sessions it sees out of their seat in a
-    /// hold that lives here. Seats that can't be written are kept
-    /// for this node's life, which the log says once.
+    /// hold that lives here, and those it sees running here in no
+    /// hold at all. Seats that can't be written are kept for this
+    /// node's life, which the log says once.
     fn seated(
         &self,
         sessions: &[Session],
@@ -8430,20 +8431,29 @@ impl<S: Store> Shared<S> {
                 said!("{why}");
             }
         }
-        let living = (sat.iter())
+        let astray = (sat.iter())
             .filter(|one| live.iter().any(|hold| hold.id == one.hold))
             .filter(|one| !self.seats.sits(one.session, one.hold))
             .map(|one| one.session.to_owned());
-        Some(living.collect())
+        let unheld = (sessions.iter())
+            .filter(|one| one.machine == self.machine && Self::seat_of(one).is_none())
+            .filter(|one| matches!(one.state, SessionState::Busy | SessionState::Idle))
+            .map(|one| one.id.clone());
+        Some(astray.chain(unheld).collect())
     }
 
     /// Of `living`, the sessions seen out of their seat in a hold
-    /// that lives here, each that stands for the record of every end:
-    /// all but one kept as having left. One kept as ended that runs
-    /// here again, in whatever hold, is forgotten, since a line that
-    /// says it ended would be told the moment its presence went; a
-    /// line that says it left stays, since it keeps what is held in
-    /// that session's name whatever a program here says of it.
+    /// that lives here or running here in no hold, each that stands
+    /// for the record of every end: all but one kept as having left.
+    /// One that runs here again, in whatever hold or in none, is not
+    /// ended by the hold that was its seat, and one kept as ended is
+    /// forgotten, since a line that says it ended would be told the
+    /// moment its presence went. The hold a presence is in is this
+    /// node's own word, so a held program that says another session
+    /// keeps that one's end back no longer than its own hold lives.
+    /// A line that says a session left stays, since it keeps what is
+    /// held in that session's name whatever a program here says of
+    /// it: such a one is seen gone still, and judged as having left.
     fn lives_on(&self, living: Option<&HashSet<String>>, now: jiff::Timestamp) -> Vec<String> {
         let left = |session: &str| {
             let kept = self.ends.kept_of(session, now, ENDS_SETTLE, &|_, _| false);
@@ -8460,18 +8470,12 @@ impl<S: Store> Shared<S> {
 
     /// The sessions the holds `over` ran, each with when the latest
     /// of them ended: where sessions have seats, each session whose
-    /// seat the hold is, and else the one last seen running in it. A
-    /// seat among `living`, those seen out of their seat in a hold
-    /// that lives here ([`Self::seated`]), ran
-    /// on: one started again by a command that doesn't name it keeps
-    /// its old seat, and the hold it is seen in is this node's own
-    /// word, so a held program that says another session keeps that
-    /// one's end back no longer than its own hold lives.
+    /// seat the hold is, and else the one last seen running in it.
     fn ran_in(
         &self,
         sessions: &[Session],
         over: &[hold::outcome::Outcome],
-        living: Option<&HashSet<String>>,
+        seated: bool,
     ) -> BTreeMap<String, String> {
         let mut ran: BTreeMap<String, String> = BTreeMap::new();
         let mut note = |session: String, at: &String| {
@@ -8480,10 +8484,9 @@ impl<S: Store> Shared<S> {
                 latest.clone_from(at);
             }
         };
-        if let Some(living) = living {
+        if seated {
             for outcome in over {
-                let seats = self.seats.of(&outcome.id);
-                for session in seats.into_iter().filter(|one| !living.contains(one)) {
+                for session in self.seats.of(&outcome.id) {
                     note(session, &outcome.at);
                 }
             }
@@ -8509,8 +8512,9 @@ impl<S: Store> Shared<S> {
     /// node, all of that is taken only of a session in its own seat
     /// ([`Self::seated`]), and a hold's end is the end of each whose
     /// seat it was, unless the node sees that one in a hold that
-    /// lives here, which forgets it unless it is kept as having left
-    /// ([`Self::lives_on`]). Nothing is noted while the carries or the park
+    /// lives here or running in none, which forgets it unless it is
+    /// kept as having left ([`Self::lives_on`]). Nothing is noted
+    /// while the carries or the park
     /// markers can't be read, since which session is away on a carry,
     /// or parked to be woken, can't be told then; the log says which,
     /// once.
@@ -8526,17 +8530,18 @@ impl<S: Store> Shared<S> {
                 said!("{why}");
             }
         };
-        // Which hold each session is for is taken in at every look,
-        // whatever can't be read: a session is seen as it begins
-        // only for so long.
-        let over = hold::outcome::kept(&self.held);
-        let seated = self.seated(sessions, &over, now);
         // A reading that came up short, or left a presence file
         // out, says nothing of the sessions it missed: each may
         // stand as it did.
         if self.ends.short() {
             return unread("not every presence here could be read".to_owned());
         }
+        // Which hold each session is for is taken in at every look
+        // that read every presence, whatever else can't be read: a
+        // session is seen as it begins only for so long, and the
+        // first look of all takes what it finds, once.
+        let over = hold::outcome::kept(&self.held);
+        let seated = self.seated(sessions, &over, now);
         let parked = match every::parked(&self.parked, &self.held) {
             Ok(parked) => parked,
             Err(error) => {
@@ -8588,7 +8593,7 @@ impl<S: Store> Shared<S> {
         // what its holder kept of the end names the session there.
         // Where two holds that are over ran one session, the later
         // says when it last ran.
-        for (session, at) in self.ran_in(sessions, &over, seated.as_ref()) {
+        for (session, at) in self.ran_in(sessions, &over, seated.is_some()) {
             if !stand.contains(&session) && !gone.iter().any(|one| one.session == session) {
                 gone.push(every::Gone {
                     session,
