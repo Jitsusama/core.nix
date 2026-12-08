@@ -4213,22 +4213,327 @@ mod tests {
         );
     }
 
+    /// How the stand-in `ps` lists pi 58, and when its presence says
+    /// it started: that second, in milliseconds.
+    const LISTED_58: &str = "   58 Tue Dec  8 10:18:12 2026 pi";
+    const STARTED_58: i64 = 1_796_725_092_000;
+
+    /// A stand-in for the folder a Mac's tools are found under. Its
+    /// `ps` lists `listed`, a line a process, where it is asked for
+    /// each one's id, start and name in UTC and the C locale, and
+    /// nothing otherwise. Its `lsof` names each file of `held`, a
+    /// process and a path, as one that process holds open, and ends
+    /// as `ended` says.
+    fn tools(listed: &[&str], held: &[(i32, &Path)], ended: i32) -> tempfile::TempDir {
+        let root = tempfile::tempdir().expect("a root");
+        for folder in ["bin", "usr/sbin"] {
+            fs::create_dir_all(root.path().join(folder)).expect("its folder");
+        }
+        let lines: String = (listed.iter())
+            .map(|line| format!("echo '{line}'\n"))
+            .collect();
+        crate::stand_in::program(
+            &root.path().join("bin/ps"),
+            &format!(
+                "#!/bin/sh\n[ \"$TZ\" = UTC ] && [ \"$LC_ALL\" = C ] || exit 0\n\
+                 [ \"$*\" = '-axo pid=,lstart=,comm=' ] || exit 0\n{lines}"
+            ),
+        );
+        let files: String = (held.iter())
+            .map(|(pid, log)| format!("[ \"$2\" = {pid} ] && echo 'n{}'\n", log.display()))
+            .collect();
+        crate::stand_in::program(
+            &root.path().join("usr/sbin/lsof"),
+            &format!(
+                "#!/bin/sh\n[ \"$1\" = -p ] && [ \"$3\" = -Fn ] || exit 64\n\
+                 echo \"p$2\"\n{files}exit {ended}\n"
+            ),
+        );
+        root
+    }
+
+    /// The log pi keeps of `session` in `logs`, written, by the path
+    /// the kernel knows it by.
+    fn log_of(logs: &Path, session: &str) -> PathBuf {
+        let log = fs::canonicalize(logs)
+            .expect("pi's logs")
+            .join("--work--")
+            .join(format!("2026-12-08T10-18-12-000Z_{session}.jsonl"));
+        fs::create_dir_all(log.parent().expect("its folder")).expect("made");
+        fs::write(&log, "{}\n").expect("written");
+        log
+    }
+
+    /// The claim a Mac's presence makes of `session`: its owner's
+    /// process and when that started, in milliseconds, and no ticks.
+    fn macs_claim(session: &str, pid: i32, started_at: i64) -> Claim {
+        let owner = json!({ "pid": pid, "startedAt": started_at, "bootId": "b" });
+        Claim::of(session, &json!({ "session": session, "owner": owner })).expect("a claim")
+    }
+
+    /// What `claims` prove on a Mac whose `ps` lists `listed` and whose
+    /// pi 58 holds the logs of `held`'s sessions open.
+    fn proved_on_a_mac(
+        claims: &[Claim],
+        listed: &[&str],
+        held: &[&str],
+    ) -> Result<Vec<(String, i32)>, String> {
+        let (logs, hosts) = (
+            tempfile::tempdir().expect("pi's logs"),
+            tempfile::tempdir().expect("no hosts"),
+        );
+        let held: Vec<PathBuf> = (held.iter())
+            .map(|session| log_of(logs.path(), session))
+            .collect();
+        let held: Vec<(i32, &Path)> = held.iter().map(|log| (58, log.as_path())).collect();
+        let root = tools(listed, &held, 0);
+        proved(
+            claims,
+            &Processes::Listed(root.path().into()),
+            hosts.path(),
+            logs.path(),
+        )
+    }
+
     #[test]
-    fn where_the_kernel_cant_say_when_a_process_started_nothing_is_proved() {
-        let hosts = tempfile::tempdir().expect("no hosts");
+    fn a_macs_claim_is_proved_by_what_its_tools_list() {
+        let beside = [
+            "    1 Sun Nov 15 12:00:00 2026 /sbin/launchd",
+            LISTED_58,
+            "   70 Tue Dec  8 10:18:13 2026 /nix/store/x-pi-spawner/bin/pi-spawner",
+        ];
+        assert_eq!(
+            proved_on_a_mac(&[macs_claim("s-own", 58, STARTED_58)], &beside, &["s-own"]),
+            Ok(owned(&[("s-own", 58)])),
+            "pi 58 started the second its presence says, and holds its log open"
+        );
+        assert_eq!(
+            proved_on_a_mac(
+                &[macs_claim("s-own", 58, 1_796_893_687_000)],
+                &["   58 Thu Dec 10 09:08:07 2026 pi"],
+                &["s-own"]
+            ),
+            Ok(owned(&[("s-own", 58)])),
+            "a day of two digits is read as one of one is"
+        );
+        assert_eq!(
+            proved_on_a_mac(
+                &[macs_claim("s-own", 58, STARTED_58 + 999)],
+                &[LISTED_58],
+                &["s-own"]
+            ),
+            Ok(owned(&[("s-own", 58)])),
+            "a start told to the millisecond is held to its second, all `ps` tells"
+        );
+    }
+
+    #[test]
+    fn a_macs_claim_its_tools_dont_back_proves_nothing() {
+        let own = [macs_claim("s-own", 58, STARTED_58)];
+        let nothing = Ok(Vec::new());
+        for (listed, why) in [
+            (
+                "   58 Tue Dec  8 10:18:13 2026 pi",
+                "started a second later",
+            ),
+            ("   58 Wed Dec  9 10:18:12 2026 pi", "started a day later"),
+            (
+                "   58 Tue Dec  8 10:18:12 2026 /opt/bin/pi",
+                "a program at a path",
+            ),
+            (
+                "   58 Tue Dec  8 10:18:12 2026 pi host",
+                "named more than pi",
+            ),
+            ("   58 Tue Dec  8 10:18:12 2026 node", "another program"),
+            ("   58 Tue Dec  8 10:18:12 2026", "named nothing"),
+            ("   58 Tue Dec  8 10:18 2026 pi", "a start of no second"),
+            (
+                "   58 Tue Dec  8 10:18:60 2026 pi",
+                "a start no clock shows",
+            ),
+            (
+                "   58 Tue Dez  8 10:18:12 2026 pi",
+                "a month in another tongue",
+            ),
+            ("   59 Tue Dec  8 10:18:12 2026 pi", "another process"),
+        ] {
+            assert_eq!(
+                proved_on_a_mac(&own, &[listed], &["s-own"]),
+                nothing,
+                "one listed as {why}"
+            );
+        }
+        assert_eq!(
+            proved_on_a_mac(&own, &[LISTED_58], &[]),
+            nothing,
+            "a pi that holds no log open"
+        );
+        assert_eq!(
+            proved_on_a_mac(&own, &[LISTED_58], &["s-other"]),
+            nothing,
+            "a pi that holds another session's log open"
+        );
+        let owner = json!({ "pid": 58, "startedAt": STARTED_58, "host": "k" });
+        let hosted = Claim::of("s-own", &json!({ "session": "s-own", "owner": owner }));
+        assert_eq!(
+            proved_on_a_mac(&[hosted.expect("a claim")], &[LISTED_58], &["s-own"]),
+            nothing,
+            "a claim that names a host, which no Mac's record backs"
+        );
+        assert_eq!(
+            proved_on_a_mac(
+                &[claim("s-own", 58, Some(500), None)],
+                &[LISTED_58],
+                &["s-own"]
+            ),
+            nothing,
+            "a claim that says its start in ticks alone"
+        );
+        assert_eq!(
+            proved_on_a_mac(
+                &[
+                    macs_claim("s-own", 58, STARTED_58),
+                    macs_claim("s-two", 58, STARTED_58)
+                ],
+                &[LISTED_58],
+                &["s-own", "s-two"]
+            ),
+            nothing,
+            "two sessions that claim one pi, which owns one alone"
+        );
+    }
+
+    #[test]
+    fn a_macs_log_is_held_only_where_lsof_says_so_and_ends_well() {
+        let (logs, hosts, elsewhere) = (
+            tempfile::tempdir().expect("pi's logs"),
+            tempfile::tempdir().expect("no hosts"),
+            tempfile::tempdir().expect("another folder"),
+        );
+        let own = [macs_claim("s-own", 58, STARTED_58)];
+        let log = log_of(logs.path(), "s-own");
+        let failing = tools(&[LISTED_58], &[(58, &log)], 1);
         assert_eq!(
             proved(
-                &[claim("s-own", 58, Some(500), None)],
-                &Processes::Listed("/".into()),
+                &own,
+                &Processes::Listed(failing.path().into()),
+                hosts.path(),
+                logs.path()
+            ),
+            Ok(Vec::new()),
+            "an `lsof` that ends badly tells of no log held"
+        );
+        let outside = log_of(elsewhere.path(), "s-own");
+        let strayed = tools(&[LISTED_58], &[(58, &outside)], 0);
+        assert_eq!(
+            proved(
+                &own,
+                &Processes::Listed(strayed.path().into()),
+                hosts.path(),
+                logs.path()
+            ),
+            Ok(Vec::new()),
+            "a log of the session's name outside pi's logs is no log of its"
+        );
+        let anothers = tools(&[LISTED_58], &[(59, &log)], 0);
+        assert_eq!(
+            proved(
+                &own,
+                &Processes::Listed(anothers.path().into()),
+                hosts.path(),
+                logs.path()
+            ),
+            Ok(Vec::new()),
+            "a log another process holds open is none of pi 58's"
+        );
+    }
+
+    #[test]
+    fn a_mac_whose_processes_cant_be_listed_proves_nothing_and_says_so() {
+        let (root, hosts) = (
+            tempfile::tempdir().expect("a root of no tools"),
+            tempfile::tempdir().expect("no hosts"),
+        );
+        assert_eq!(
+            proved(
+                &[macs_claim("s-own", 58, STARTED_58)],
+                &Processes::Listed(root.path().into()),
                 hosts.path(),
                 hosts.path()
             ),
             Err(
-                "this machine can't say when a process started, so who owns a session can't \
-                 be proved and no carry is ordered"
+                "this machine's processes can't be listed, so who owns a session can't be \
+                 proved and no carry is ordered"
                     .to_owned()
             ),
-            "as on a Mac"
+            "where no `ps` can be run"
+        );
+    }
+
+    #[test]
+    fn a_session_claimed_twice_on_a_mac_is_refused_as_anywhere() {
+        let twice = [
+            macs_claim("s-own", 58, STARTED_58),
+            macs_claim("s-own", 59, STARTED_58),
+        ];
+        assert!(
+            proved_on_a_mac(&twice, &[LISTED_58], &["s-own"])
+                .is_err_and(|why| why.contains("two presences here claim the session s-own")),
+            "whatever its tools list"
+        );
+    }
+
+    /// `root`, said from where this process stands rather than from
+    /// `/`.
+    fn from_here(root: &Path) -> PathBuf {
+        let here = std::env::current_dir().expect("where this stands");
+        let up: PathBuf = here.components().skip(1).map(|_| "..").collect();
+        up.join(root.strip_prefix("/").expect("a whole path"))
+    }
+
+    #[test]
+    fn a_macs_tools_are_run_only_from_a_folder_said_from_its_root() {
+        let (logs, hosts) = (
+            tempfile::tempdir().expect("pi's logs"),
+            tempfile::tempdir().expect("no hosts"),
+        );
+        let own = [macs_claim("s-own", 58, STARTED_58)];
+        let log = log_of(logs.path(), "s-own");
+        let root = tools(&[LISTED_58], &[(58, &log)], 0);
+        assert_eq!(
+            proved(
+                &own,
+                &Processes::Listed(root.path().into()),
+                hosts.path(),
+                logs.path()
+            ),
+            Ok(owned(&[("s-own", 58)])),
+            "said from `/`, the tools under it are run"
+        );
+        assert!(
+            proved(
+                &own,
+                &Processes::Listed(from_here(root.path())),
+                hosts.path(),
+                logs.path()
+            )
+            .is_err_and(|why| why.contains("this machine's processes can't be listed")),
+            "said from where the node stands, the same tools are not"
+        );
+        let lineage = tempfile::tempdir().expect("a root");
+        fs::create_dir_all(lineage.path().join("bin")).expect("its folder");
+        crate::stand_in::program(
+            &lineage.path().join("bin/ps"),
+            "#!/bin/sh\necho '   70    58 pi-spawner'\necho '   58     1 pi'\n",
+        );
+        assert!(
+            Processes::Listed(lineage.path().into()).runs_below(70, 58),
+            "a listing under a folder said from `/` tells a process's forebears"
+        );
+        assert!(
+            !Processes::Listed(from_here(lineage.path())).runs_below(70, 58),
+            "and one said from where the node stands tells none"
         );
     }
 
