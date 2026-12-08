@@ -8,6 +8,7 @@ mod flags;
 
 use std::fmt::Write as _;
 
+use super::moves::{Unfit, place};
 use super::{
     HELD_FROM, IMBALANCE, Lacks, Load, Pack, Paid, Reading, Unsaid, Verdict, VerdictHeld, WINDOW,
     WouldMove, why_kept,
@@ -244,9 +245,11 @@ fn sentences(reading: &Reading) -> Vec<(&'static str, String)> {
     sentences.extend(refusing(reading));
     // What a machine over would move is said beside why it is over,
     // with that nothing carries it, or the row reads as an act.
+    let passed = passed_over(&reading.machines);
     sentences.extend(reading.machines.iter().filter_map(|one| {
         let would = one.would_move.as_ref()?;
-        Some(("would move", would_move(&one.machine, would)))
+        let said = would_move(&one.machine, would, passed.as_deref());
+        Some(("would move", said))
     }));
     if let Some(held) = reading.held.as_ref().filter(|held| !held.is_empty()) {
         sentences.push((
@@ -267,23 +270,63 @@ fn sentences(reading: &Reading) -> Vec<(&'static str, String)> {
 /// reads it: the session by its address and the machine it would go
 /// to, each named as a machine is ([`named`]), since an address is a
 /// session's own word; that nothing carries it, where it names both;
-/// and which of the two is wanting where it doesn't.
-fn would_move(from: &str, would: &WouldMove) -> String {
+/// and which of the two is wanting where it doesn't. Where it names
+/// no machine and `passed` says which with room were passed over
+/// ([`passed_over`]), it says those and not that none has room.
+fn would_move(from: &str, would: &WouldMove, passed: Option<&str>) -> String {
     let off = named(from);
     let none = "none of its sessions is idle and leads no other";
-    match (would.session.as_deref(), would.to.as_deref()) {
-        (Some(session), Some(to)) => format!(
+    match (would.session.as_deref(), would.to.as_deref(), passed) {
+        (Some(session), Some(to), _) => format!(
             "{}, idle on {off}, to {}, which has room; said only, nothing carries it",
             named(session),
             named(to)
         ),
-        (Some(session), None) => format!(
+        (Some(session), None, None) => format!(
             "{}, idle on {off}, but no machine has room to take it",
             named(session)
         ),
-        (None, Some(to)) => format!("nothing off {off}, though {} has room: {none}", named(to)),
-        (None, None) => format!("nothing off {off}: {none}, and no machine has room"),
+        (Some(session), None, Some(passed)) => format!(
+            "{}, idle on {off}, but it would go to no machine with room: {passed}",
+            named(session)
+        ),
+        (None, Some(to), _) => format!("nothing off {off}, though {} has room: {none}", named(to)),
+        (None, None, None) => format!("nothing off {off}: {none}, and no machine has room"),
+        (None, None, Some(passed)) => format!(
+            "nothing off {off}: {none}, and a session would go to no machine with room: {passed}"
+        ),
     }
+}
+
+/// The machines of `loads` that take work and have room and yet are
+/// no place a session would move to ([`place`]), with why, as a
+/// sentence says them: those whose facts aren't fresh, then those
+/// that refuse, each listed as machines are ([`listed`]). Of one
+/// that refuses it says only what holds of a session, since runs may
+/// go to it still. None where there is none, as where no machine has
+/// room.
+fn passed_over(loads: &[Load]) -> Option<String> {
+    let of = |why: Unfit| -> Vec<&str> {
+        (loads.iter())
+            .filter(|one| place(one) == Some(Err(why)))
+            .map(|one| one.machine.as_str())
+            .collect()
+    };
+    let (stale, refusing) = (of(Unfit::Stale), of(Unfit::Refuses));
+    let mut said = Vec::new();
+    if !stale.is_empty() {
+        let say = if stale.len() == 1 { "says" } else { "say" };
+        said.push(format!("{} {say} no fresh facts", listed(&stale)));
+    }
+    if !refusing.is_empty() {
+        let take = if refusing.len() == 1 {
+            "takes only sessions that tolerate what it refuses by"
+        } else {
+            "take only sessions that tolerate what they refuse by"
+        };
+        said.push(format!("{} {take}", listed(&refusing)));
+    }
+    (!said.is_empty()).then(|| said.join("; "))
 }
 
 /// Whether the machines that cost money and take work pack, as a
@@ -608,13 +651,23 @@ fn figures(one: &Load) -> [String; 8] {
         one.idle.to_string(),
         one.busy_per_core
             .map_or_else(|| "-".to_owned(), |each| format!("{each:.2}")),
-        one.age.map_or_else(|| "-".to_owned(), aged),
+        one.age.map_or_else(|| "-".to_owned(), dated),
     ]
 }
 
 /// A share from 0 to 1 as a whole percent, or a dash where unknown.
 fn percent(share: Option<f64>) -> String {
     share.map_or_else(|| "-".to_owned(), |share| format!("{:.0}%", share * 100.0))
+}
+
+/// How facts stand to now, said shortly: how old they are, or how
+/// far ahead they are dated, since an age below nothing says nothing.
+fn dated(age: i64) -> String {
+    if age < 0 {
+        format!("{} ahead", aged(age.saturating_neg()))
+    } else {
+        aged(age)
+    }
 }
 
 /// How old facts `seconds` old are, said shortly.

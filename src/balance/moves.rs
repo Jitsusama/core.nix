@@ -67,12 +67,40 @@ pub(super) fn say(loads: &mut [Load], sessions: &[Session]) {
     }
 }
 
+/// Why a machine that takes work and has room is no place a session
+/// would move to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Unfit {
+    /// It refuses work by a taint.
+    Refuses,
+    /// Its facts say no time, or one too far from now to place by.
+    Stale,
+}
+
+/// How `one` stands as a place a session would move to: nothing
+/// where it takes no work or has no room, which is no place at all;
+/// else that it is one, or why it isn't, a refusal before old facts,
+/// as its row stands. The target and the sentence of a move with
+/// nowhere to go both read this, so they can't part.
+pub(super) fn place(one: &Load) -> Option<Result<(), Unfit>> {
+    if !(one.ready && one.room) {
+        return None;
+    }
+    Some(if one.refuses.is_some() {
+        Err(Unfit::Refuses)
+    } else if one.fresh() {
+        Ok(())
+    } else {
+        Err(Unfit::Stale)
+    })
+}
+
 /// The machines of `loads` a session could go to, best first: those
 /// new work is kept off only where there is no other.
 fn roomy(loads: &[Load]) -> Vec<String> {
     let mut roomy: Vec<&Load> = loads
         .iter()
-        .filter(|one| one.ready && one.room && one.refuses.is_none() && one.fresh())
+        .filter(|one| place(one) == Some(Ok(())))
         .collect();
     roomy.sort_by(|one, other| {
         (one.cordoned.is_some().cmp(&other.cordoned.is_some()))
