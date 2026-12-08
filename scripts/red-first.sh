@@ -44,13 +44,21 @@
 # cargo doesn't say it compiled the tree laid here is not judged (exit
 # 2), since its results may be another build's.
 #
-# Only the targets that hold the tests added are built: the library's
-# tests for one added under `src`, `tests/NAME.rs` for one added there.
-# For a test added anywhere else, as in `src/main.rs` or a folder under
-# `tests`, and where the targets built name no result for a test, every
-# target is built, as all were for every run until that change; so a
-# test of the same name in a target the change adds none to is no
-# longer run, and can't disagree.
+# Only the targets its `test` commits touch are built: the library's
+# tests for a file under `src`, `tests/NAME.rs` for that file, whether
+# a test was added there or an old one changed, since an old test
+# changed to ask what only the change adds doesn't build on main's
+# code. For a file anywhere else, as `src/main.rs`, a folder under
+# `tests` or `Cargo.toml`, and where the targets built name no result
+# for a test, every target is built, as all were for every run until
+# that change; so a test of the same name in a target the change
+# touches nothing of is no longer run, and can't disagree.
+#
+# Main's code is judged by a compiler run as no build that ships is:
+# its checking on threads, which the compiler takes only where told
+# it may. One that built main's code wrongly so would say a test red
+# that the compiler as it comes says green, and a change is never
+# landed on this build: the suite at HEAD is the plain compiler's.
 #
 # A test that pins what already held passes on main's code by its
 # nature, and is wanted: it goes in a `test` commit of its own whose
@@ -730,6 +738,12 @@ trap 'rm -rf "${red}" "${tree}"' EXIT
 # shell holds open, which cargo and what it runs hold open too.
 flock=${RED_FIRST_FLOCK:-flock}
 place=""
+# A build folder named from where the run was asked is named whole,
+# from the top of the tree: cargo runs in the clone, where the same
+# words name another folder, one the compiler's program isn't in.
+if [[ -n ${CARGO_TARGET_DIR:-} && ${CARGO_TARGET_DIR} != /* ]]; then
+  export CARGO_TARGET_DIR="${top}/${CARGO_TARGET_DIR}"
+fi
 if [[ -n ${CARGO_TARGET_DIR:-} ]]; then
   if command -v "${flock}" > /dev/null 2>&1; then
     for number in 1 2 3 4; do
@@ -841,7 +855,7 @@ clone_at=$(CDPATH="" cd -- "${tree%/tree}" && pwd -P)
 elsewhere="set TMPDIR to a folder of your own"
 [[ -z ${place} ]] || elsewhere="name a build folder by CARGO_TARGET_DIR"
 anothers() {
-  local above=${clone_at} file
+  local above=${clone_at}/tree file
   while [[ -n ${above} ]]; do
     above=${above%/*}
     [[ "${top}/" != "${above}/"* ]] || continue
@@ -1206,10 +1220,39 @@ while IFS= read -r file; do
 done <<< "${holders}"
 held_names=$(sort -u <<< "${held_names}" | sed '/^$/d')
 [[ ${held_names} == "${names}" ]] || every=1
+# And the targets of what else main's code here holds over BASE,
+# which is what the `test` commits touch: an old test one of them
+# changed to ask what only the change adds doesn't build here, and
+# until the change after 8 December 2026's second its target went
+# unbuilt and the run ended well. What the crate is built by, and
+# what tests share in a folder of their own, has every target built.
+touched=$(git -c core.quotePath=false diff --no-color --no-ext-diff --no-renames \
+  --name-only "${base}" "${main_code}") || every=1
+while IFS= read -r file; do
+  [[ -n ${file} && -z ${every} ]] || continue
+  case ${file} in
+    Cargo.toml | Cargo.lock | build.rs | .cargo/* | rust-toolchain*) every=1 ;;
+    *.rs)
+      case ${file} in
+        src/main.rs | src/bin/* | tests/*/*) every=1 ;;
+        src/*) library=1 ;;
+        tests/*)
+          program=${file#tests/}
+          programs+=("${program%.rs}")
+          ;;
+        *) every=1 ;;
+      esac
+      ;;
+    *) ;;
+  esac
+done <<< "${touched}"
 if [[ -z ${every} ]]; then
   [[ -z ${library} ]] || targets+=(--lib)
   if ((${#programs[@]})); then
+    asked_for=" "
     for program in "${programs[@]}"; do
+      [[ ${asked_for} != *" ${program} "* ]] || continue
+      asked_for+="${program} "
       targets+=(--test "${program}")
     done
   fi
@@ -1224,19 +1267,22 @@ broke+='|^ *error: (the option .Z. is only accepted|unknown (unstable|debugging)
 broke+='|^ *process didn.t exit successfully: .*\(signal: '
 run() {
   anothers
-  ran=$(CARGO_TERM_QUIET=false "${cargo}" test --no-fail-fast "$@" -- "${asked[@]}" 2>&1) ||
-    true
+  ran=$(CARGO_TERM_QUIET=false CARGO_TERM_COLOR=never "${cargo}" test --no-fail-fast "$@" \
+    -- "${asked[@]}" 2>&1) || true
   # A compiler that broke on its threads, or wouldn't take them, has
   # said nothing of the code: it is run once more as it comes. What
-  # it says of code it can't compile never opens as these lines do.
-  if [[ -n ${through} ]] && grep -qE "${broke}" <<< "${ran}"; then
+  # it says of code it can't compile never opens as these lines do,
+  # and a test that dies by a signal, which cargo says in the same
+  # words, is no build cargo says it couldn't compile.
+  if [[ -n ${through} && ${ran} == *"error: could not compile"* ]] &&
+    grep -qE "${broke}" <<< "${ran}"; then
     echo "red-first: the compiler broke building main's code on ${threads} threads, saying:" >&2
     grep -E "${broke}" <<< "${ran}" | sed -n '1,3p' >&2
     echo "red-first: so it is built once more on one, which takes some minutes longer." >&2
     through=""
     unset RUSTC_WORKSPACE_WRAPPER
-    ran=$(CARGO_TERM_QUIET=false "${cargo}" test --no-fail-fast "$@" -- "${asked[@]}" 2>&1) ||
-      true
+    ran=$(CARGO_TERM_QUIET=false CARGO_TERM_COLOR=never "${cargo}" test --no-fail-fast "$@" \
+      -- "${asked[@]}" 2>&1) || true
   fi
   if [[ ${ran} == *"error: could not compile"* || ${ran} == *$'\nerror['* ]]; then
     echo "Can't judge: main's code with HEAD's tests doesn't compile:"

@@ -190,10 +190,16 @@ Programs run beside the repository rather than built into the command:
   trees share never holds main's code as a tree's build, and a run
   in which cargo doesn't say it compiled the tree laid there isn't
   judged. With no `CARGO_TARGET_DIR` the build goes with the run, so
-  name one. It builds only the targets that hold the tests added:
-  the library's tests for a test under `src`, `tests/NAME.rs` for
-  one there, and every target for one anywhere else or one those
-  targets never name. A test added by a commit that is no `test`
+  name one. It builds only the targets the `test` commits touch,
+  whether a test is added there or an old one changed: the library's
+  tests for a file under `src`, `tests/NAME.rs` for that file, and
+  every target for a file anywhere else, for `Cargo.toml`, or for a
+  test those targets never name. Main's code is so judged by a
+  compiler run as no shipped build is, on threads; what lands is
+  built by the suite at HEAD, with the compiler as it comes. A kept
+  place holds several gigabytes and may be removed whenever no run
+  holds its `lock`, as may the `red-first-SUM` folders that runs
+  left until 8 December 2026. A test added by a commit that is no `test`
   commit goes with that commit, so where every test did, nothing is
   built. Where it can't judge for a tree that doesn't compile or a
   run that names no test, its last line says what to do next.
