@@ -19083,14 +19083,19 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_room_that_says_it_made_a_lasting_machine_reads_no_name_of_a_quest_kept_home() {
         let said = a_room_saying_it_made_skiff();
-        let heard =
-            heard_by_an_end_let_in_as_no_worker(&declares(false), (None, false), &said).await;
-        let crossed = crossed(&heard);
-        assert!(
-            !crossed.contains("Title Kept Home"),
-            "a room that says it made a lasting machine was told the name of a quest kept \
-             home: {crossed}"
-        );
+        // Over a key pinned to tern's name, where its word stands to
+        // be weighed by this rule, and over none, where it is taken as
+        // unsaid before the rule sees it (council 000015, F14).
+        for keyed in [true, false] {
+            let heard =
+                heard_by_an_end_let_in_as_no_worker(&declares(false), (None, keyed), &said).await;
+            let crossed = crossed(&heard);
+            assert!(
+                !crossed.contains("Title Kept Home"),
+                "a room that says it made a lasting machine was told the name of a quest \
+                 kept home, keyed {keyed}: {crossed}"
+            );
+        }
     }
 
     // An end whose hello takes no facts can say nothing of its
@@ -28768,6 +28773,57 @@ mod tests {
         // link to an end that can release it has read presence, and with
         // no presence written since, still counts as work running there:
         // the minute's keeps say skiff's machine, never that it handed over.
+        let said = kept_by_a_leaving_skiff(true, true).await;
+        let machine = |frame: &&Frame| matches!(frame, Frame::Machine(_));
+        assert!(
+            said.iter().filter(machine).count() >= 2,
+            "skiff's end kept twice, saying its machine each time: {said:?}"
+        );
+        assert!(
+            !said.iter().any(|frame| matches!(frame, Frame::HandedOver)),
+            "two keeps on, skiff hasn't handed over while the build runs: {said:?}"
+        );
+    }
+
+    // Council 000015 (F2 and F10), 8 December 2026: the test above ran
+    // over a link no key let in, so once such an end's word that it
+    // releases a machine was taken as unsaid it passed whatever the
+    // hold did. Its link is keyed now, and this is the other half:
+    // with no hold taken, that same end is told skiff handed over.
+    #[tokio::test(start_paused = true)]
+    async fn a_leaving_machine_with_no_hold_taken_hands_over_to_the_end_that_releases_it() {
+        let said = kept_by_a_leaving_skiff(false, true).await;
+        assert!(
+            said.iter().any(|frame| matches!(frame, Frame::HandedOver)),
+            "with nothing held, skiff hands over at a keep: {said:?}"
+        );
+    }
+
+    // The same council (F3, F11 and F25): what an end no key proved is
+    // told as a machine leaves stood on no test. Its word that it
+    // releases skiff is taken as unsaid, so with nothing held it is
+    // kept to twice and told of no handover: a provider whose far end
+    // is started as plain `mycelium link` has a machine that stands.
+    #[tokio::test(start_paused = true)]
+    async fn a_leaving_machine_tells_an_end_no_key_proved_of_no_handover() {
+        let said = kept_by_a_leaving_skiff(false, false).await;
+        let machine = |frame: &&Frame| matches!(frame, Frame::Machine(_));
+        assert!(
+            said.iter().filter(machine).count() >= 2,
+            "skiff's end kept twice, saying its machine each time: {said:?}"
+        );
+        assert!(
+            !said.iter().any(|frame| matches!(frame, Frame::HandedOver)),
+            "an end no key proved that says it releases skiff is told of no handover: {said:?}"
+        );
+    }
+
+    /// What skiff, a machine about to leave, says through two keeps to
+    /// lent, an end that says it releases skiff, let in by a key
+    /// pinned to its name where `by_a_key`: after skiff's first
+    /// reading of presence, with a build held there since and no
+    /// presence written where `holds`.
+    async fn kept_by_a_leaving_skiff(holds: bool, by_a_key: bool) -> Vec<Frame> {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff =
             store::folders::Folders::open(&dir.path().join("mesh"), &dir.path().join("claims"))
@@ -28800,14 +28856,12 @@ mod tests {
         let (near, far) = tokio::io::duplex(1 << 16);
         let (reading, writing) = tokio::io::split(near);
         let _skiff_end = tokio::spawn(async move {
-            run(
-                skiff,
-                &realm("skiff"),
-                connection(reading, writing),
-                None,
-                Some(starting),
-            )
-            .await
+            let (lent, starting) = (connection(reading, writing), Some(starting));
+            if by_a_key {
+                run(skiff, &keyed(realm("skiff"), "lent"), lent, None, starting).await
+            } else {
+                run(skiff, &realm("skiff"), lent, None, starting).await
+            }
         });
         let (far_reading, mut far_writing) = tokio::io::split(far);
         says(
@@ -28828,6 +28882,9 @@ mod tests {
         let machine = |frame: &Frame| matches!(frame, Frame::Machine(_));
         // Skiff's Have, from its reading of presence, then its machine.
         heard_until(&mut lines, machine).await;
+        if !holds {
+            return said_through_two_keeps(&mut lines).await;
+        }
 
         let build = hold::Held {
             id: "b0117d".to_owned(),
@@ -28845,8 +28902,15 @@ mod tests {
         )
         .expect("the hold is kept");
         std::fs::write(held.join("b0117d.sock"), "").expect("its socket stands");
-        // Two keeps, each of which hands over if nothing runs; the far end
-        // stays open, so the wait ends only as its time runs out.
+        said_through_two_keeps(&mut lines).await
+    }
+
+    /// The frames `lines` gives through two keeps, each of which hands
+    /// over if nothing runs; the far end stays open, so the wait ends
+    /// as its time runs out or as the end that says them goes.
+    async fn said_through_two_keeps(
+        lines: &mut tokio::io::Lines<BufReader<impl AsyncRead + Unpin>>,
+    ) -> Vec<Frame> {
         let mut said = Vec::new();
         let _ = tokio::time::timeout(2 * KEEP_EVERY + PATIENCE, async {
             while let Some(line) = lines.next_line().await.expect("the pipe reads") {
@@ -28854,14 +28918,7 @@ mod tests {
             }
         })
         .await;
-        assert!(
-            said.iter().filter(|frame| machine(frame)).count() >= 2,
-            "skiff's end kept twice, saying its machine each time: {said:?}"
-        );
-        assert!(
-            !said.iter().any(|frame| matches!(frame, Frame::HandedOver)),
-            "two keeps on, skiff hasn't handed over while the build runs: {said:?}"
-        );
+        said
     }
 
     /// An hour from now.
@@ -50275,7 +50332,7 @@ mod tests {
         assert_eq!(
             skiff.told_carries().get("kestrel"),
             Some(&vec![makers]),
-            "what the name tells by no pinned key is kept as no maker's: {:?}",
+            "what the name tells by no pinned key takes the place of nothing kestrel told: {:?}",
             skiff.told_carries()
         );
     }
@@ -52621,10 +52678,6 @@ mod tests {
         attended: Some(true),
     };
 
-    /// Tern as the key its link came in by proved it, as a room's
-    /// link with its home does.
-    const MAKER: Far = HOME;
-
     /// Tern saying all its home says over a link no key pinned to
     /// its name let in.
     const BY_NO_KEY: Far = Far {
@@ -53165,7 +53218,7 @@ mod tests {
         let body = json!({"id": overheard, "from": "GU11ED", "to": ["@WREN09"], "text": "a line"});
         skiff.send_here(&overheard, said_on_worker(body, "gull"));
         let before = crate::lines::said().len();
-        let (end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let (end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), HOME).await;
         // A machine is said apart from a keep too, so no count of
         // them says the keep that reads back has run: the log does.
         let read = |_: &[Frame]| !said_read_back(before).is_empty();
@@ -53218,7 +53271,7 @@ mod tests {
 
         end.abort();
         let _ = end.await;
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
         let heard = through_keeps(&mut lines, 4).await;
         assert_eq!(
             times(&heard, &old),
@@ -53251,7 +53304,7 @@ mod tests {
         let within = own_said_ago(&skiff, HALF, 0);
         let older = own_said_ago(&skiff, 2 * HOUR, 1);
         let before = crate::lines::said().len();
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
         let read = |_: &[Frame]| !said_read_back(before).is_empty();
         let mut heard = keeps_until(&mut lines, read).await;
         // The log says the reading as it is written: a keep more
@@ -53288,7 +53341,7 @@ mod tests {
         let old = own_said_ago(&skiff, 2 * HOUR, 0);
         let older = own_said_ago(&skiff, 25 * HOUR, 1);
         let before = crate::lines::said().len();
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
         let read = |_: &[Frame]| !said_read_back(before).is_empty();
         let mut heard = keeps_until(&mut lines, read).await;
         // The log says the reading as it is written: a keep more
@@ -53322,14 +53375,14 @@ mod tests {
         made_by_tern(&room);
         let skiff = skiff_among_rooms();
         let old = own_said_ago(&skiff, HALF, 0);
-        let (end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let (end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
         let went = |heard: &[Frame]| times(heard, &old) > 0;
         let heard = keeps_until(&mut lines, went).await;
         assert_eq!(times(&heard, &old), 1, "it was read back: {heard:?}");
 
         end.abort();
         let _ = end.await;
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
         let heard = keeps_until(&mut lines, went).await;
         assert_eq!(
             times(&heard, &old),
@@ -53371,7 +53424,7 @@ mod tests {
         let skiff = skiff_among_rooms();
         let own = own_said_since(&skiff, HALF, 450);
         let before = crate::lines::said().len();
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
         // The link's opening catches up as each keep after it does,
         // and a machine is said apart from a keep too: so a minute
         // of the link's clock sees a keep at most, and the opening
@@ -53445,7 +53498,7 @@ mod tests {
             own_said_ago(&skiff, HALF - 5_000, 5),
         ];
         let before = crate::lines::said().len();
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
         // The oldest goes first, so each has gone that goes at all
         // once the newest has.
         let read = |heard: &[Frame]| times(heard, &said[5]) > 0;
@@ -53503,7 +53556,7 @@ mod tests {
             own_said_ago(&skiff, HALF - 5_000, 5),
         ];
         let before = crate::lines::said().len();
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
         let read = |heard: &[Frame]| times(heard, &said[5]) > 0;
         let heard = keeps_until(&mut lines, read).await;
         assert!(
@@ -53556,7 +53609,7 @@ mod tests {
             own_said_ago(&skiff, HALF - 4_000, 4),
         ];
         let before = crate::lines::said().len();
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
         let read = |heard: &[Frame]| times(heard, &said[4]) > 0;
         let heard = keeps_until(&mut lines, read).await;
         assert_eq!(
@@ -53597,7 +53650,7 @@ mod tests {
                 skiff.give_up_presences(&["lane-7"]);
             }
             let before = crate::lines::said().len();
-            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
             let read = |heard: &[Frame]| times(heard, &said[1]) > 0;
             let heard = keeps_until(&mut lines, read).await;
             assert_eq!(
@@ -53646,7 +53699,7 @@ mod tests {
         let skiff = skiff_among_rooms();
         let own = own_said_since(&skiff, HALF, 450);
         let before = crate::lines::said().len();
-        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), HOME).await;
 
         // What skiff says through a catch-up `started` begins, to
         // the second of two lines said behind it.
@@ -53790,7 +53843,7 @@ mod tests {
         made_by_tern(&room);
         let skiff = skiff_among_rooms();
         let own = own_said_since(&skiff, HALF, 850);
-        let (end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let (end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), HOME).await;
         heard_until(&mut lines, |frame| message_of(frame, &own[199])).await;
 
         // A word of its home's, taken, and then one keep, read to
@@ -53821,7 +53874,7 @@ mod tests {
         end.abort();
         let _ = end.await;
 
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
         let mut went = Vec::new();
         for _ in 0..60 {
             if went.len() >= own.len() - 199 {
@@ -53851,7 +53904,7 @@ mod tests {
         made_by_tern(&room);
         let skiff = skiff_among_rooms();
         let old = own_said_ago(&skiff, HALF, 0);
-        let (end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let (end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
         let heard = through_keeps(&mut lines, 8).await;
         assert_eq!(times(&heard, &old), 1, "it was read back: {heard:?}");
         assert_eq!(
@@ -53862,7 +53915,7 @@ mod tests {
 
         end.abort();
         let _ = end.await;
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
         let went = |heard: &[Frame]| times(heard, &old) > 0;
         let heard = keeps_until(&mut lines, went).await;
         assert_eq!(
@@ -53886,8 +53939,8 @@ mod tests {
     async fn a_room_reads_nothing_back_for_one_never_linked_nor_read_as_its_maker() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         for (name, skiff, far, laid) in [
-            ("never", skiff_never_linked(), MAKER, true),
-            ("its word alone", skiff_among_rooms(), MAKER, false),
+            ("never", skiff_never_linked(), HOME, true),
+            ("its word alone", skiff_among_rooms(), HOME, false),
             ("no key proved it", skiff_among_rooms(), BY_NO_KEY, true),
             ("a desk", skiff_among_rooms(), DESK, true),
         ] {

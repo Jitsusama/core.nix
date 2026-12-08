@@ -154,7 +154,7 @@ fn provider(root: &Path, lent: &Path, until: jiff::Timestamp, hourly: &str) -> P
          make) echo \"$@\" > {asked}; echo '{made}' ;;\n\
          link) echo $PPID >> {linked}; export HOME={home} XDG_RUNTIME_DIR={r} XDG_CONFIG_HOME={c} \
          XDG_STATE_HOME={s} XDG_DATA_HOME={d} XDG_CACHE_HOME={k} PATH={bin}:$PATH \
-         SSH_ORIGINAL_COMMAND=\"mycelium link --realm $3\"; \
+         SSH_ORIGINAL_COMMAND=\"mycelium link --realm $3\"; unset MYCELIUM_FROM_A_WAY; \
          exec {mycelium} --realm \"$3\" ssh --machine lent --from skiff ;;\n\
          release) echo \"$2\" > {released} ;;\n\
          esac\n",
