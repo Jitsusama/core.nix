@@ -2,7 +2,7 @@
 
 Two screens from one run of the kept check
 `portal-takes-keys-in-kitty-on-niri`, the portal built from the
-branch `jitsusama/portal-lane-sources` at `652b280ac9d9`, in the
+branch `jitsusama/portal-lane-sources` at `925f06bd5b25`, in the
 account's kitty under niri at scale 1.5, each taken after the
 keys named beside it. The window is opened by
 `portal --realm check --hold` with no cell named, on the cell
@@ -39,12 +39,14 @@ more, the newest first:
 Each says what the cell did, its title and the repository by its
 name alone. The cell's fourth thing, a commit, is older than the
 latest three and is not listed while nothing is typed. The title
-counts 32 rows: seven cells, their 22 lines and these three. The
-check holds on the `merged` row before it takes the picture.
+says `32 of 33`: seven cells, their 22 lines and these three are
+shown, and the commit is the one row more a word could find. The
+check holds on the `merged` row, on that count and on the commit
+not being shown before it takes the picture.
 
 `/` then `again` types a word (picture 17b). The two cells that
 say it in what they do now are kept, each with that one line, and
-the title says `4 of 32`. Nothing the cell did holds the word, so
+the title says `4 of 33`. Nothing the cell did holds the word, so
 none of those rows is kept.
 
 After the picture Escape gives the keys back to the list, and

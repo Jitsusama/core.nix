@@ -379,7 +379,7 @@ README has the table, the keys and what the run doesn't show.
 
 ## search-did-1
 
-Core's branch `jitsusama/portal-lane-sources` at 652b280ac9d9:
+Core's branch `jitsusama/portal-lane-sources` at 925f06bd5b25:
 the finder's Search list goes on, under each cell, with what its
 session says it did: a change merged, proposed and pushed, the
 latest three while nothing is typed. From the kept check as it
