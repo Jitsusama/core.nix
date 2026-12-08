@@ -370,6 +370,9 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         disk-guard-merged-on-github =
           script "disk-guard-merged-on-github" ../../modules/disk-guard/merged-on-github.sh
             { };
+        drive-dirtiers-as-root =
+          script "drive-dirtiers-as-root" ../../modules/drive-dirtiers/dirtiers-as-root.sh
+            { };
         disk-order = script "disk-order" ../../modules/slices/disk-order.sh { };
         du = script "du" ../../modules/du/du.sh {
           words = "/usr/bin/du ${../../modules/ripgrep/ignore} /System/Volumes/Data /Users/someone";
