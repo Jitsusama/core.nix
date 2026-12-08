@@ -6890,9 +6890,9 @@ fn prompts(text: &str) -> bool {
 /// variables a harness sets ([`set_by_a_harness`]) and its first words
 /// ([`first_text`]). That program may be run as a harness's held spawn
 /// runs it, through `sh -c` and a script that is the program alone or
-/// the program resuming a session by a plain id, word for word. Anything
-/// else, a shell, a script, pi by a path, or pi told to load code or
-/// approve its own asks, isn't.
+/// the program resuming a session by its id ([`names_a_session`]),
+/// word for word. Anything else, a shell, a script, pi by a path, or
+/// pi told to load code or approve its own asks, isn't.
 fn fences_itself(command: &[String], agent: &str) -> bool {
     if crate::carry::ordered_arrival(command).is_some()
         || crate::carry::unordered_arrival(command).is_some()
@@ -6995,13 +6995,15 @@ fn starts_the_agent(command: &[String], agent: &str) -> bool {
 
 /// Whether `script`, as a harness's held spawn gives `sh -c` it, is the
 /// realm's `agent` program or `pi` alone, or either resuming a session
-/// by a plain id, word for word: nothing a shell would read as more
-/// than those words.
+/// by its id ([`names_a_session`]), word for word: nothing a shell
+/// would read as more than those words.
 fn resumes(script: &str, agent: &str) -> bool {
     let words: Vec<&str> = script.split(' ').collect();
     match words.as_slice() {
         [program] => *program == agent || *program == "pi",
-        [program, "--session", id] => (*program == agent || *program == "pi") && plain(id),
+        [program, "--session", id] => {
+            (*program == agent || *program == "pi") && names_a_session(id)
+        }
         _ => false,
     }
 }
@@ -7015,15 +7017,35 @@ fn plain(word: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
 }
 
+/// Whether `word`, after `--session`, names a session to resume:
+/// letters, digits, `-` and `_` alone, opening with no dash, as a
+/// reopening is read elsewhere ([`starts::reopens`]). Until 8
+/// December 2026 any plain word passed. So `-e` did, and `pi --session
+/// -e x.ts` read as a resume and a prompt: only pi's own parser, which
+/// takes the word after `--session` whole, kept that from loading code
+/// before its fence held. And `x.jsonl` did, which pi takes for the
+/// path of a log in its folder and reads, a file an agent chose. What
+/// pi may fence itself on rests on neither now.
+fn names_a_session(word: &str) -> bool {
+    !word.is_empty()
+        && !word.starts_with('-')
+        && word
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"_-".contains(&byte))
+}
+
 /// Whether `words` run the realm's `agent` program, or `pi`, named bare,
 /// with only arguments that resume or continue a session (`-c`,
-/// `--continue`, `--session` and a plain id) and a prompt last that reads
-/// as one ([`prompts`]), or that fork a copy the node made, as
-/// [`forks_pi`] says; and, last of all after a prompt or a session's
-/// id, the model a sprout names ([`sprout::less_its_model`]), which
-/// chooses nothing pi loads, reads or opens: until 8 December 2026 a
-/// lane below a worker's hold that named one left this road for the
-/// strict launcher, or was refused where none is declared. An extension
+/// `--continue`, `--session` and an id, [`names_a_session`]) and a
+/// prompt last that reads as one ([`prompts`]), or that fork a copy
+/// the node made, as [`forks_pi`] says; and, last of all after a
+/// prompt or a session's id, the model a sprout names
+/// ([`sprout::less_its_model`]), which chooses nothing pi loads, reads
+/// or opens: until 8 December 2026 a lane below a worker's hold that
+/// named one left this road for the strict launcher, or was refused
+/// where none is declared. After those two alone, the words a node
+/// gives a lane and a reopened session: a model after `-c` and no
+/// more is worded by neither, and goes through the launcher. An extension
 /// (`-e`), approving its own asks (`-a`) or a flag this doesn't know
 /// goes through the launcher, since each loads code or loosens pi
 /// before its fence holds.
@@ -7046,7 +7068,7 @@ fn runs_pi(words: &[String], agent: &str) -> bool {
         let last = arguments.peek().is_none();
         let kept = match argument.as_str() {
             "-c" | "--continue" => true,
-            "--session" => arguments.next().is_some_and(|id| plain(id)),
+            "--session" => arguments.next().is_some_and(|id| names_a_session(id)),
             prompt => last && prompts(prompt),
         };
         if !kept {
