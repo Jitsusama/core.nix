@@ -305,6 +305,70 @@ it("a cell's maker is the starter its node's book names, never one read from its
   assert.equal(now.started.length, 3, "each still names its starter, for its drawer");
 });
 
+// Joel, 5 December 2026: the map shows which cells create which. The
+// node's book named a starter for 5 of 467 cells on 8 December, and no
+// room's cell among them, while a cell's record also says who asked for
+// it (`made_by`), which the map never read: a seat a hub asked for hung
+// by talk alone.
+it("a cell hangs from the cell its record says asked for it, said as that cell's word", () => {
+  const cells = [
+    record("TERN01", "kestrel", { made_by: { cell: "OSPREY" } }),
+    record("GULL01", "kestrel", {
+      made_by: { cell: "OSPREY" },
+      started_by: "SKIFF1",
+      started_by_from: "book",
+    }),
+    record("KITE01", "kestrel", { started_by: "SKIFF1", started_by_from: "book" }),
+    record("OSPREY", "osprey"),
+    record("SKIFF1", "skiff"),
+  ];
+  assert.deepEqual(nowOf(told(undefined, cells), AT).made, [
+    { cell: "TERN01", by: "OSPREY", asked: true },
+    { cell: "GULL01", by: "OSPREY", asked: true },
+    { cell: "KITE01", by: "SKIFF1" },
+  ]);
+});
+
+it("who asked is read without regard to case, and named as that cell is drawn", () => {
+  const cells = [record("TERN01", "kestrel", { made_by: { cell: "OSPREY" } }), record("osprey", "osprey")];
+  assert.deepEqual(nowOf(told(undefined, cells), AT).made, [
+    { cell: "TERN01", by: "osprey", asked: true },
+  ]);
+});
+
+it("a cell asked for by a person, by itself, by none drawn or in no shape hangs as its book says", () => {
+  const book = { started_by: "SKIFF1", started_by_from: "book" };
+  const cells = [
+    record("TERN01", "kestrel", { made_by: "person", ...book }),
+    record("GULL01", "kestrel", { made_by: { cell: "GULL01" }, ...book }),
+    record("KITE01", "kestrel", { made_by: { cell: "FARAWAY" }, ...book }),
+    record("HERON1", "kestrel", { made_by: "SKIFF1" }),
+    record("HERON2", "kestrel", { made_by: { cell: 7 } }),
+    record("HERON3", "kestrel", { made_by: "person" }),
+    record("SKIFF1", "skiff"),
+  ];
+  assert.deepEqual(nowOf(told(undefined, cells), AT).made, [
+    { cell: "TERN01", by: "SKIFF1" },
+    { cell: "GULL01", by: "SKIFF1" },
+    { cell: "KITE01", by: "SKIFF1" },
+  ]);
+});
+
+it("a split from the cell that asked for it is said once, as the asking", () => {
+  const forages = [forage("TERN01", { split_from: "OSPREY" }), forage("GULL01", { split_from: "SKIFF1" })];
+  const cells = [
+    record("TERN01", "kestrel", { made_by: { cell: "OSPREY" } }),
+    record("GULL01", "kestrel", { made_by: { cell: "OSPREY" } }),
+    record("OSPREY", "osprey"),
+    record("SKIFF1", "skiff"),
+  ];
+  assert.deepEqual(nowOf(told(forages, cells), AT).made, [
+    { cell: "TERN01", by: "OSPREY", asked: true },
+    { cell: "GULL01", by: "OSPREY", asked: true },
+    { cell: "GULL01", by: "SKIFF1", split: true },
+  ]);
+});
+
 it("a forage's lineage names a maker where the record is silent, by its book alone", () => {
   const forages = [
     forage("TERN01", { started_by: "OSPREY", started_by_from: "book" }),

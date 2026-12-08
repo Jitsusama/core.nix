@@ -114,6 +114,24 @@ it("a cell that splits takes the cells hanging from it along", () => {
   assert.deepEqual(weave.roots, ["GULL01"]);
 });
 
+// A cell another asked for hangs from it as from a maker, and its stem
+// says it is by the asker's word, which the drawer says apart; of two
+// makings said of one cell the first stands, and a ring of askers closes
+// no loop.
+it("a cell hangs from the cell that asked for it, its stem said as asked", () => {
+  const made = [
+    { cell: "TERN01", by: "OSPREY", asked: true as const },
+    { cell: "TERN01", by: "SKIFF1" },
+    { cell: "GULL01", by: "TERN01" },
+    { cell: "OSPREY", by: "GULL01", asked: true as const },
+  ];
+  const weave = weaveOf(["OSPREY", "TERN01", "GULL01", "SKIFF1"], made, []);
+  assert.deepEqual(stemsOf(weave.stems), {
+    GULL01: { from: "TERN01", by: "made" },
+    TERN01: { from: "OSPREY", by: "made", asked: true },
+  });
+});
+
 it("a maker that isn't drawn, a cell said to have made itself and a loop hang nothing", () => {
   const made = [
     { cell: "TERN01", by: "ENDED1" },
