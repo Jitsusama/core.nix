@@ -2434,6 +2434,34 @@ pub(super) mod tests {
         }
     }
 
+    // #1663's council (8 December): a session parked in no host that no
+    // holder keeps was chosen and told into an inbox nothing reads, and
+    // its carry stood ordered for half an hour, holding every other.
+    #[test]
+    fn a_session_parked_where_nothing_would_wake_it_stays() {
+        let realm = realm();
+        let history = hot_for(&realm, 11);
+        let mut parked = cell("s1");
+        parked.session.state = State::Ended;
+        assert_eq!(
+            why_not(&chose(&realm, &[parked.clone()], &history)),
+            "S1 is parked where no holder or host would wake it"
+        );
+        let mut hosted = parked.clone();
+        hosted.session.host = Some("pi-background".to_owned());
+        assert_eq!(
+            carries(&chose(&realm, &[hosted], &history)),
+            Some(("s1", "tern")),
+            "its host wakes one parked in it"
+        );
+        parked.session.held = Some("h1".to_owned());
+        assert_eq!(
+            carries(&chose(&realm, &[parked], &history)),
+            Some(("s1", "tern")),
+            "as its holder does one parked in a window of its own"
+        );
+    }
+
     #[test]
     fn a_session_put_to_sleep_goes_though_its_process_has_ended() {
         let realm = realm();
@@ -2441,6 +2469,7 @@ pub(super) mod tests {
         let parked = |id: &str| {
             let mut one = cell(id);
             one.session.state = State::Ended;
+            one.session.held = Some(format!("h-{id}"));
             one
         };
         assert_eq!(

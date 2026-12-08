@@ -2044,9 +2044,9 @@ mod tests {
         );
     }
 
-    /// A session of skiff's parked in no host, in a quest of its own,
-    /// that every stop a look makes lets through, saying `more` in its
-    /// presence beside.
+    /// A session of skiff's parked in no host, a holder keeping it, in a
+    /// quest of its own, that every stop a look makes lets through,
+    /// saying `more` in its presence beside.
     fn carriable(id: &str, more: &Value) -> Session {
         let mut presence = json!({
             "session": id, "state": "parked", "driven": false,
@@ -2058,7 +2058,10 @@ mod tests {
         session(
             id,
             "skiff",
-            &json!({"state": "ended", "quest": format!("q-{id}"), "presence": presence}),
+            &json!({
+                "state": "ended", "quest": format!("q-{id}"), "held": format!("h-{id}"),
+                "presence": presence,
+            }),
         )
     }
 
@@ -2168,6 +2171,27 @@ mod tests {
             carried_to(&looks_at(&[unsaid], ease::DAILY)),
             [("s1", "tern")],
             "null says nothing, as the key's absence does"
+        );
+    }
+
+    #[test]
+    fn a_session_parked_in_no_host_that_no_holder_keeps_is_carried_nowhere() {
+        let unkept = || {
+            let mut unkept = carriable("s1", &json!({}));
+            unkept.held = None;
+            unkept
+        };
+        let lines = looks_at(&[unkept(), carriable("s2", &json!({}))], 1);
+        assert_eq!(
+            carried_to(&lines),
+            [("s2", "tern")],
+            "the one a holder keeps goes, the day's one carry unspent: {lines:?}"
+        );
+        let lines = looks_at(&[unkept()], ease::DAILY);
+        assert!(carried_to(&lines).is_empty(), "{lines:?}");
+        assert_eq!(
+            lines.last().expect("a line")["why"],
+            json!("S1 is parked where no holder or host would wake it")
         );
     }
 
