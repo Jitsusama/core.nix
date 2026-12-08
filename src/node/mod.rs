@@ -61862,6 +61862,68 @@ esac
         }
     }
 
+    // Our council on the wait beside (2026-12-08): a refusal said only
+    // of a wait that ran out, so a start refused late after a wait a
+    // stop, a feed or another machine ended read as one judged at
+    // once. Each such wait is said last too, to another end, and this
+    // node's own hold is read before those words as before the others.
+    #[test]
+    fn this_nodes_own_hold_keeps_a_start_unbegun_after_a_wait_beside_something_ended() {
+        let after = |refused: &str, waited: &str| format!("{refused}; it waited beside {waited}");
+        let cases = [
+            (
+                after(
+                    "s-1 is being reopened on skiff already",
+                    "the start osprey linked for until osprey was stopped, 840s in all",
+                ),
+                true,
+                "after a wait its machine's stop ended",
+            ),
+            (
+                after(
+                    "wren hasn't the folder /src, and here: s-1 is being reopened on skiff already",
+                    "the start osprey linked for until heron would take it, 12s in all",
+                ),
+                true,
+                "after the refusal where placement chose, and a wait another machine ended",
+            ),
+            (
+                after(
+                    "s-1 is being reopened on skiff already",
+                    "the start osprey linked for until osprey's room no longer said a \
+                     session there would lack a tool, and here: one, 70s in all",
+                ),
+                true,
+                "a wait whose room named what it lacked in the words a refusal here follows",
+            ),
+            (
+                after(
+                    "s-1 is being reopened on wren already",
+                    "the start osprey linked for until osprey was stopped, 840s in all",
+                ),
+                false,
+                "another's hold, after such a wait",
+            ),
+            (
+                after(
+                    "s-1 is being reopened on skiff already",
+                    "the start osprey linked for until osprey was stopped, 840s in all, and \
+                     it failed",
+                ),
+                false,
+                "such a wait's words with more after them",
+            ),
+        ];
+        let named = hold::turn::sessions_named(&[
+            "pi".to_owned(),
+            "--session".to_owned(),
+            "/k/My Logs/2026Z_s-1.jsonl".to_owned(),
+        ]);
+        for (why, unbegun, case) in cases {
+            assert_eq!(held_here_already(&why, "skiff", &named), unbegun, "{case}");
+        }
+    }
+
     // As a cloud machine no person works at says them, taking the
     // person's relay as an agent's.
     #[test]
@@ -64476,6 +64538,18 @@ esac
         );
     }
 
+    /// Whether `refused` ends by saying its start waited beside the
+    /// start osprey linked for until `ended`, and how many seconds
+    /// that was in all, whatever the count.
+    fn waited_beside_until(refused: &str, ended: &str) -> bool {
+        refused
+            .rsplit_once("; it waited beside the start osprey linked for until ")
+            .and_then(|(_, waited)| waited.strip_prefix(ended))
+            .and_then(|after| after.strip_prefix(", "))
+            .and_then(|after| after.strip_suffix("s in all"))
+            .is_some_and(|count| !count.is_empty() && count.bytes().all(|b| b.is_ascii_digit()))
+    }
+
     // Our council on the wait beside (2026-12-08): nothing held that
     // the start beside goes on once the room's machine is stopped,
     // where no feed reaches it.
@@ -64519,9 +64593,11 @@ esac
             .expect("osprey linked again, it waits no longer")
             .expect_err("no link reaches osprey in this test");
         assert!(
-            asked.contains(ASKED_OF_OSPREY) && !asked.contains("waited beside"),
-            "it went on to osprey as it was started again, and is told of no wait \
-             that ran out: {asked}"
+            asked.contains(ASKED_OF_OSPREY)
+                && waited_beside_until(&asked, "osprey was stopped")
+                && !asked.contains(" and wasn't seen to be"),
+            "it went on to osprey as it was started again, and is told last how long \
+             it waited beside and what ended that wait, none that ran out: {asked}"
         );
     }
 
@@ -64579,8 +64655,10 @@ esac
             .expect("a machine that takes it ends its wait beside osprey's start")
             .expect_err("no link reaches heron in this test");
         assert!(
-            asked.contains("no link reaches heron now") && told("heron would take the start"),
-            "it was asked of heron, and the log is told why its wait ended: {asked}"
+            asked.contains("no link reaches heron now")
+                && told("heron would take the start")
+                && waited_beside_until(&asked, "heron would take it"),
+            "it was asked of heron, and it and the log are told why its wait ended: {asked}"
         );
     }
 
@@ -64961,6 +65039,14 @@ esac
         assert!(
             asked.contains(ASKED_OF_OSPREY),
             "fed, it is placed on the person's room as the person's, who asked it: {asked}"
+        );
+        assert!(
+            waited_beside_until(
+                &asked,
+                "osprey's room no longer said a session there would lack delta"
+            ),
+            "and its refusal says last how long it waited beside, and that the room \
+             was fed: {asked}"
         );
     }
 
