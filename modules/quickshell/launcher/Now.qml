@@ -3215,6 +3215,18 @@ Provider {
     // so every row in the band is counted, once, and the two never differ.
     readonly property int toDoCount: forYouBands.now.length + forYouBands.agent.length
         + criticalShown.length
+    // How many need him now as the margin's tray says it, lit for these
+    // alone: those to do, and the sessions to reopen while Agents hasn't
+    // made its row, which no band holds then and the tray counts all the
+    // same (takenOut). What To Look At and To Try hold only waits, and
+    // lights nothing (pieces/ForYou.qml says why).
+    readonly property int needsNow: toDoCount
+        + (toReopen === null && Sessions.toReopen.length > 0 && !reopenOut ? 1 : 0)
+    Binding {
+        target: ForYouHolds
+        property: "needs"
+        value: provider.needsNow
+    }
     // The notices standing under the cell that raised them, as For You
     // holds them while it's open (latelyNotices), so one read there stays
     // put; those of a cell wanting Joel, or whose want he put off, are its

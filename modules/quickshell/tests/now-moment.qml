@@ -3089,6 +3089,7 @@ ShellRoot {
         clearedSessionStaysOut(forYou, lookAt);
         putOffSessionIsSeen();
         changedThingsShowAgain(toDo, lookAt);
+        trayLightsForWhatNeedsHim(toDo, lookAt);
         latelyRowGoesOut(toDo);
         reopenRowGoesOut(toDo);
         doneKept(toDo);
@@ -4017,12 +4018,12 @@ ShellRoot {
             + "meanwhile off once; it's back holding only what wasn't there, which d "
             + "takes out beside the rest and u puts back alone",
             JSON.stringify(steps) === JSON.stringify(wanted), JSON.stringify(steps));
-        // The tray counts looks too: all six, the to-do and the looks with
-        // Agents out, none, the one ask u put back, then the to-do and the
-        // looks with it.
-        expect("the margin's in-tray says the same count and lights only while it holds any",
-            JSON.stringify(tray) === JSON.stringify([["6", true, true], ["3", true, true],
-                ["0", false, false], ["1", true, true], ["4", true, true]]),
+        // The tray counts none of the looks, which only wait: the to-do
+        // and the three asks, the to-do with Agents out, none, the one ask
+        // u put back, then the to-do with it.
+        expect("the margin's in-tray says how many need him now and lights only while any do",
+            JSON.stringify(tray) === JSON.stringify([["4", true, true], ["1", true, true],
+                ["0", false, false], ["1", true, true], ["2", true, true]]),
             JSON.stringify(tray));
         // Two d's undone, the newest first: each u gives back what its own
         // d took, and after both the row is whole and no record is left.
@@ -4513,6 +4514,52 @@ ShellRoot {
         Sessions.parked = [];
         Sessions.wentTo = null;
         Niri.focused = null;
+    }
+
+    // The margin's in-tray is always in his eye, so it lights only for
+    // what needs him now and says how many do (Joel, 2026-12-06: what
+    // stands at the top demands him, so it has to be something that
+    // does): a look and a landing to try that only wait light nothing,
+    // though For You's row and home's Now row still count them, and it
+    // lights as a to-do comes, as a look's deadline comes within the
+    // day, and for the sessions to reopen before Agents has made its row.
+    function trayLightsForWhatNeedsHim(toDo, lookAt) {
+        const given = (kind, name, hours) => ({ row: { key: `agent:${kind}:${name}`, name: name,
+            forYou: { kind: kind, source: "sessions" } }, thing: { kind: kind, since: Date.now(),
+            due: hours === undefined ? null : Date.now() + hours * 3600000 } });
+        // The tray's number, whether it's lit and wants the margin, how
+        // many For You holds in all, its row's side and home's Now row's.
+        const stands = () => [inTray.value, inTray.active, inTray.wants, ForYouHolds.count,
+            now.waiting.side, now.homeSays()];
+        WaitingOnYou.now = [];
+        Sessions.wanting = [];
+        now.lookTexts = { "a.json": lookAt("a", "Read A") };
+        agents.forYou = [given("try", "Try the Portal")];
+        const waits = stands();
+        WaitingOnYou.now = [toDo("Sign In")];
+        const needed = stands();
+        WaitingOnYou.now = [];
+        const calmed = stands();
+        agents.forYou = [given("try", "Try the Portal"), given("look", "Read D", 10)];
+        const lifted = stands();
+        agents.forYou = [];
+        now.lookTexts = {};
+        const reopensWere = Sessions.toReopen;
+        Sessions.toReopen = [{ id: "s-boot" }];
+        const unmade = [agents.toReopen, inTray.value, inTray.active];
+        Sessions.toReopen = reopensWere;
+        const none = stands().filter((_each, at) => at !== 4);
+        const all = [waits, needed, calmed, lifted, unmade, none];
+        const waiting = "1 to look at \u00b7 1 to try";
+        expect("the tray lights only for what needs him now, and says how many",
+            JSON.stringify(all) === JSON.stringify([
+                ["0", false, false, 2, waiting, waiting],
+                ["1", true, true, 3, `1 to do \u00b7 ${waiting}`, "Sign In"],
+                ["0", false, false, 2, waiting, waiting],
+                ["1", true, true, 3, `1 to do \u00b7 ${waiting}`, "Read D"],
+                [null, "1", true],
+                ["0", false, false, 0, ""]]),
+            JSON.stringify(all));
     }
 
     // Desktop stands in For You while it holds a critical notice unread,

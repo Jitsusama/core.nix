@@ -2,9 +2,10 @@
 // one count that For You's row (launcher/Now.qml's waitsNow) and the
 // margin's one mark (pieces/ForYou.qml) both read through ForYouHolds.qml,
 // so the two never say different numbers (Y2YBTS, 2026-11-09). The mark
-// is lit while any waits, and nothing while none does (Joel's pick,
-// VKCF3Z, 2026-11-09). It's a function of the sources alone, so
-// tests/marks.qml holds it in Qt's own engine.
+// is lit only for those of them that need him now, which Now says from
+// its bands (ForYouHolds.qml's needs), and nothing while none does. It's
+// a function of the sources alone, so tests/marks.qml holds it in Qt's
+// own engine.
 .pragma library
 
 // The sessions wanting Joel that For You lists as rows of their own: not

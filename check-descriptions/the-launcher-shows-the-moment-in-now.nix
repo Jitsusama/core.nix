@@ -64,8 +64,11 @@
   waiting in its file listed still, one ended with a row of Lately's out too, the
   counts saying the same
   with For You's rows unasked, a filter finding
-  what it holds all the while, and the margin's in-tray saying that count
-  and dark at none; and Desktop standing there for a critical notice unread goes on d by
+  what it holds all the while, and the margin's in-tray saying how many need him now
+  and dark at none, lit by no look or landing to try that only waits, though For You's row
+  and home's count them, and lit as a to-do comes, as a look's deadline comes within the
+  day and for sessions to reopen whose row Agents hasn't made; and Desktop standing there
+  for a critical notice unread goes on d by
   Clear It, out of For You at once and back among Now's own rows with nothing read, off For
   You's count, home's row and the in-tray's, out still as the notice it went out for is said
   again in place, back on a critical notice that wasn't there or one raised again, or on u,

@@ -30,6 +30,10 @@ Singleton {
     // (launcher/Now.qml's takenOut), which the count leaves out, as Now
     // last worked it out.
     property int out: 0
+    // How many of what it holds need Joel now, as Now last banded them
+    // (launcher/Now.qml's needsNow): all but the looks and the things to
+    // try that only wait. The tray lights for these and says their number.
+    property int needs: 0
     // The looks' stream, which Now takes them from and asks to settle one.
     readonly property var lookStream: toDo
 
