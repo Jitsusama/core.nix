@@ -388,7 +388,7 @@ the keys and what the run doesn't show.
 
 ## search-said-1
 
-Core's branch `jitsusama/portal-search-said` at 6b5d5a359c58:
+Core's branch `jitsusama/portal-search-said` at c38507d00085:
 the finder's Search list holds, under each cell, what he said to
 it from outside its window, and a word typed finds a cell by
 what he told it as by what it says. From the kept check as it

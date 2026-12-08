@@ -2,7 +2,7 @@
 
 Two screens from one run of the kept check
 `portal-takes-keys-in-kitty-on-niri`, the portal built from the
-branch `jitsusama/portal-search-said` at `6b5d5a359c58`, in the
+branch `jitsusama/portal-search-said` at `c38507d00085`, in the
 account's kitty under niri at scale 1.5, each taken after the
 keys named beside it. The window is opened by
 `portal --realm check --hold` with no cell named, on the cell
@@ -26,8 +26,8 @@ through its other lists, ending in the list of what he said.
 `-` comes out of that list to the Portal's lists, the choice on
 Said. `j` twice goes down past Outline to Search, the eighth and
 last. Return goes in (picture 17a). Each cell is a row with its
-lines under it. Three cells have one row more, after what the
-cell asks and before what it did:
+lines under it. Three cells have one row more, the last under
+each, after what the cell asks and did:
 
 ```text
   you said  Run it in the sandbox
