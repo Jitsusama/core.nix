@@ -16695,6 +16695,22 @@ impl<S: Store> Shared<S> {
     /// as one that is no id is, and the log says who asked. Until 8
     /// December 2026 `self` alone was refused, and not the id it
     /// stands for.
+    ///
+    /// Whether it is held here is asked by its name
+    /// ([`hold::lies`]), not of the list of what is held, which
+    /// passes over what it can't read so as to hold no reader up: a
+    /// record that won't parse or is longer than is read, or a
+    /// holder that died, lies here all the same. One whose record
+    /// is longer than is read is ended here by the person's login
+    /// ([`hold::end::unread`]); the others an end here passes by,
+    /// and they are counted all the same, as what a holder here
+    /// left under that name, so the one rule is what lies here.
+    /// A held folder that isn't there holds nothing. Where one
+    /// can't be looked into, the start is refused too, saying so,
+    /// and the log names the folder: it is the one time this node
+    /// can't tell its own hold from another machine's, and a start
+    /// kept then is one a cell may be told to end as that
+    /// machine's.
     fn held_there(
         &self,
         answered: Reply,
@@ -16702,24 +16718,43 @@ impl<S: Store> Shared<S> {
         admitted: &starts::Admitted,
     ) -> Result<Started, String> {
         let started = held_by_an_id(answered, run, admitted)?;
-        let here = started.machine != self.machine
-            && (hold::held(&self.held).iter()).any(|one| one.id == started.held);
-        if !here {
+        if started.machine == self.machine {
             return Ok(started);
         }
         let room = &started.machine;
         let asker = (admitted.starter()).filter(|one| forage::is_address(one));
-        said!(
-            "{room} answered a start {} asked as {}, a hold held on this machine, refused and \
-             kept as no hold",
-            asker.unwrap_or("no cell"),
-            started.held
-        );
-        Err(format!(
-            "{room} answered its start as a hold held on {}, so this node names it by none \
-             and ends it by none: whatever began there is its person's to end",
-            self.machine
-        ))
+        let asker = asker.unwrap_or("no cell");
+        match hold::lies(&self.held, &started.held) {
+            Ok(false) => Ok(started),
+            Ok(true) => {
+                said!(
+                    "{room} answered a start {asker} asked as {}, a hold held on this machine, \
+                     refused and kept as no hold",
+                    started.held
+                );
+                Err(format!(
+                    "{room} answered its start as a hold held on {}, so this node names it by \
+                     none and ends it by none: whatever began there is its person's to end",
+                    self.machine
+                ))
+            }
+            Err(error) => {
+                said!(
+                    "{room} answered a start {asker} asked as {}, and what this machine holds \
+                     in {} can't be looked at to tell that from a hold of its own, so it is \
+                     refused and kept as no hold: {error}",
+                    started.held,
+                    self.held.display()
+                );
+                Err(format!(
+                    "{room} answered its start, and {} can't look at what it holds itself to \
+                     tell the hold {room} named from one of its own ({error}), so this node \
+                     names it by none and ends it by none: whatever began there is its \
+                     person's to end",
+                    self.machine
+                ))
+            }
+        }
     }
 
     /// Starts `asked`, from the asker judged `by` whose start counts

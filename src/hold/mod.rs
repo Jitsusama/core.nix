@@ -503,6 +503,30 @@ pub fn held(dir: &Path) -> Vec<Held> {
     all
 }
 
+/// Whether anything of a hold lies in `dir` as `id`, its record or
+/// its socket, whether or not a holder runs for it. It is asked by
+/// name and reads no record, so what [`held`] passes over to hold no
+/// reader up, a record that won't parse or is longer than is read, a
+/// holder that died, a socket not yet made, is still found. An `id`
+/// no holder could have ([`is_an_id`]) names nothing here.
+///
+/// # Errors
+///
+/// When the record or the socket can't be looked for, as where `dir`
+/// can't be searched: what lies there can't be told, and whoever asks
+/// says what it takes that to mean.
+pub fn lies(dir: &Path, id: &str) -> io::Result<bool> {
+    let there = |path: PathBuf| match fs::symlink_metadata(path) {
+        Ok(_) => Ok(true),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error),
+    };
+    if !is_an_id(id) {
+        return Ok(false);
+    }
+    Ok(there(dir.join(format!("{id}.json")))? || there(socket(dir, id))?)
+}
+
 /// How many sessions held in `dir` run now, parked ones aside: what a
 /// machine's most counts of them ([`crate::facts::Machine::holds`]).
 #[must_use]

@@ -170,6 +170,33 @@ async fn a_gate_and_a_lend_answered_as_their_runs_are_held_are_started_and_kept(
     }
 }
 
+// Our council 000161, 8 December: a gate's or a lend's hold is a
+// name no holder could have, so it names nothing held here and
+// nothing is asked of the held folder for it. Where that folder
+// can't be looked into, a file standing where a folder is looked
+// for, each is still started and kept: a refusal that looked before
+// it judged the name would refuse every gate and lend a room
+// answers.
+#[tokio::test]
+async fn a_gate_and_a_lend_are_started_though_what_is_held_here_cant_be_looked_at() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let holds = ["gate-0123456789ab", "lend-0123456789ab"];
+    let mut skiff = skiff_asking_tern(dir.path(), &store, &holds).await;
+    let file = dir.path().join("no-folder");
+    fs::write(&file, "").expect("a file where a folder is looked for");
+    skiff.held = file.join("held");
+    for (act, held) in [("answer", holds[0]), ("lend", holds[1])] {
+        let command = ["nix-offload", act, QUEST, COMMIT];
+        let started = started_on_tern(&skiff, &command, false).await;
+        assert_eq!(started, began_on_tern(dir.path(), held), "as tern said");
+        assert!(
+            skiff.starts.landed_on(held).is_some(),
+            "and its book keeps it on tern under {held}"
+        );
+    }
+}
+
 /// How this node refuses a hold tern answered that is held here.
 const HELD_HERE: &str = "tern answered its start as a hold held on skiff, so this node names it \
                          by none and ends it by none: whatever began there is its person's to \
@@ -216,6 +243,134 @@ async fn a_start_answered_as_a_hold_held_here_is_refused_and_kept_in_no_book() {
         )
     };
     assert_eq!(said, [line("KESTRL1"), line("no cell")], "once each");
+}
+
+// Our council 000158, 8 December: the refusal asked the list of what
+// is held here, which passes over what it can't read so as to hold no
+// reader up. A hold whose record won't parse or is longer than is
+// read, or whose holder died and left its socket, lies here all the
+// same and is in no list, so a start answered as it was kept on tern
+// under a name something of this machine's bears: the over-long one
+// this machine's own login ends here, the others a holder here left.
+// It is asked by its name now.
+#[tokio::test]
+async fn a_start_answered_as_a_hold_that_lies_here_in_no_list_is_refused() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let answers = ["5e55aa01", "5e55aa02", "5e55aa03", "5e55aa04"];
+    let mut skiff = skiff_asking_tern(dir.path(), &store, &answers).await;
+    skiff.held = dir.path().join("held");
+    fs::create_dir_all(&skiff.held).expect("its held sessions' folder");
+    fs::write(skiff.held.join("5e55aa01.json"), "{").expect("a record that won't parse");
+    fs::write(hold::socket(&skiff.held, "5e55aa02"), "").expect("a socket left behind");
+    // One byte longer than is read of a record, and none of it written.
+    fs::File::create(skiff.held.join("5e55aa03.json"))
+        .and_then(|long| long.set_len(hold::RECORD_MOST + 1))
+        .expect("a record longer than is read");
+    let listed = hold::held(&skiff.held);
+    assert!(listed.is_empty(), "none is in the list of what is held");
+    for held in ["5e55aa01", "5e55aa02", "5e55aa03"] {
+        assert_eq!(
+            asked_of_tern(&skiff, &["pi"], false).await,
+            Err(HELD_HERE.to_owned()),
+            "{held} lies here, so it is none of tern's"
+        );
+        assert!(
+            skiff.starts.landed_on(held).is_none(),
+            "and the book keeps nothing under {held}"
+        );
+    }
+    let started = started_on_tern(&skiff, &["pi"], false).await;
+    let began = began_on_tern(dir.path(), "5e55aa04");
+    assert_eq!(started, began, "one that lies nowhere here is started");
+}
+
+/// How this node refuses a hold tern answered while it can't look
+/// at what it holds itself, a file standing where a folder is
+/// looked for.
+const UNLOOKED: &str = "tern answered its start, and skiff can't look at what it holds itself \
+                        to tell the hold tern named from one of its own (Not a directory (os \
+                        error 20)), so this node names it by none and ends it by none: \
+                        whatever began there is its person's to end";
+
+// The same council: where the held folder couldn't be looked into,
+// the list read as empty and every hold as none of this machine's, so
+// the refusal let each by at the one time this node couldn't tell.
+#[tokio::test]
+async fn a_start_answered_while_what_is_held_here_cant_be_looked_at_is_refused() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let answers = ["5e55aa01", "5e55aa01"];
+    let mut skiff = skiff_asking_tern(dir.path(), &store, &answers).await;
+    let file = dir.path().join("no-folder");
+    fs::write(&file, "").expect("a file where a folder is looked for");
+    skiff.held = file.join("held");
+    for person in [false, true] {
+        assert_eq!(
+            asked_of_tern(&skiff, &["pi"], person).await,
+            Err(UNLOOKED.to_owned()),
+            "what can't be told from a hold here is none of tern's"
+        );
+    }
+    assert!(
+        skiff.starts.landed_on("5e55aa01").is_none(),
+        "and the book keeps nothing under it"
+    );
+    let said: Vec<String> = crate::lines::said()
+        .into_iter()
+        .filter(|line| line.contains("to tell that from a hold of its own"))
+        .collect();
+    let line = |asker: &str| {
+        format!(
+            "tern answered a start {asker} asked as 5e55aa01, and what this machine holds in \
+             {} can't be looked at to tell that from a hold of its own, so it is refused and \
+             kept as no hold: Not a directory (os error 20)",
+            skiff.held.display()
+        )
+    };
+    let lines = [line("KESTRL1"), line("no cell")];
+    assert_eq!(said, lines, "once each, naming who asked, where and why");
+}
+
+// The same council: a start this machine runs itself is held here by
+// right, its holder's record in the held folder before it is
+// answered, and only the name of the machine that answered keeps it
+// started. No test stood there: each node of these tests held in a
+// folder that isn't, and its stand-in holder left no record.
+#[tokio::test]
+async fn a_start_begun_here_is_started_though_its_hold_lies_here() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let mut skiff = skiff_asking_tern(dir.path(), &store, &[]).await;
+    skiff.held = dir.path().join("held");
+    fs::create_dir_all(&skiff.held).expect("its held sessions' folder");
+    // A holder that leaves a record under each word it is given that
+    // is shaped as a holder's id, and says it holds.
+    let digit = "[0-9a-f]";
+    let leaves = format!(
+        "#!/bin/sh\nfor word in \"$@\"; do\n  case \"$word\" in\n    {}) : > {}/\"$word\".json ;;\n  \
+         esac\ndone\necho held\n",
+        digit.repeat(8),
+        skiff.held.display()
+    );
+    crate::stand_in::program(&dir.path().join("holder"), &leaves);
+    let asked = Start {
+        work: work(vec![Need::Machine("skiff".to_owned())]),
+        command: vec!["pi".to_owned()],
+        ..start_of_skiff()
+    };
+    let by = (By::Person, None);
+    let started = skiff.counted(by, asked, 0, Whither::Placed, None).await;
+    let Ok(Response::Started(started)) = started else {
+        panic!("skiff's own holder starts it: {started:?}");
+    };
+    assert_eq!(started.machine, "skiff", "it began here");
+    let record = skiff.held.join(format!("{}.json", started.held));
+    assert!(
+        record.exists(),
+        "and its record lies here as {}",
+        started.held
+    );
 }
 
 /// The lines skiff's log holds of the start held as `held`.

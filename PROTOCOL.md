@@ -16270,7 +16270,14 @@ holder makes each hold's id itself, so no honest machine answers
 one held here, and a cell told to end that lane by its hold would
 end its own, since a node reads an id as a hold of its own first.
 The refusal says the machine answered its start as a hold held on
-this machine, and the log says who asked. A hold a book from
+this machine, and the log says who asked. Whether one is held
+here is asked by its name, its record or its socket in the held
+folder, and not of the list of what is held, so one whose record
+can't be read or whose holder died counts too. A held folder
+that isn't there holds nothing. Where one that may be there can't
+be looked into, such a start is refused as well, its refusal
+saying that and why and the log which folder: then this node
+can't tell its own hold from another machine's. A hold a book from
 before keeps, or a lane's presence names, that is neither an id
 nor shaped as a gate's or a lend's is said as `under what is no
 id` where a refusal or a notice of a lane idle or lost would
