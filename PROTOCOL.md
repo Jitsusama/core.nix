@@ -17707,14 +17707,20 @@ Where none such runs, one cell parked on this machine stands in for
 the desk: a session that ended with its presence saying `parked`, on
 the desk's quest and listed by its README as a running one is, whose
 park marker, this account's and written since the machine started,
-names its session, answers to its address and names a wake file a
-running holder reads: a holder's, in a holders' folder beside the
-node's own, whose holder still runs, the folder this account's alone
-to write. That the holder is the one holding that session isn't
-looked at, nor whether its program is parked: one that runs reads
-the file when its program next parks. A marker naming any other
-file, or one whose holder is gone, is none: its cell is passed over,
-nothing is said to it or of it, and the desk's next stands in. Of a
+names its session, answers to its address and names a wake file of
+one of two kinds, its folder this account's alone to write. A
+holder's, in a holders' folder beside the node's own, whose holder
+still runs: that the holder is the one holding that session isn't
+looked at, nor whether its program is parked, since one that runs
+reads the file when its program next parks. Or one of the shape a
+host of the harness's own keeps for a session it holds parked: a
+file named `wake` in a folder named letter for letter for the
+marker's own session. The node takes that one by its shape alone:
+whether its host still runs isn't seen, so a cell whose host is
+gone is asked a question no turn starts for, and stands in the way
+of the desk's next. A marker naming any other file, or a holder's
+whose holder is gone, is none: its cell is passed over, nothing is
+said to it or of it, and the desk's next stands in. Of a
 desk's several the one whose presence was written last is taken,
 then the least by its session's id, and no other is fed. The wake is
 written by the marker of the session taken, so of the sessions
@@ -17732,8 +17738,10 @@ log. A wake file that can't be written all the same leaves the
 question said and counted as fed, to be read at the cell's next
 start: the log says `desk cell CELL, parked, was fed CHANGE and
 couldn't be woken: WHY`. A cell at
-another address that takes a desk's stand-in's place is new to the
-desk: it is fed all that stands, and started for it. A desk with a
+another address that takes a desk's stand-in's place is fed what
+stands that its own address hasn't been said, and started for it
+unless a turn was started at that address in the ten minutes
+before. A desk with a
 cell running on this machine wakes none; a cell of its quest running
 elsewhere is fed nothing and holds no parked cell here back. A
 parked cell on a quest no desk names is fed nothing, and so is every

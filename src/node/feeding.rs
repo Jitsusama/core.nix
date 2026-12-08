@@ -133,10 +133,11 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// quest `table` names a desk for: only a desk's cell is fed while
     /// parked, so a table naming none, or a machine where no such
     /// session is parked, reads no marker, and a marker of any other
-    /// session is let go. So is one whose wake file no running
-    /// holder reads ([`wakes_a_holder`]): its cell would be said a
-    /// question no turn starts for, in the place of one that can be
-    /// woken. The one whose presence was written last leads, as the
+    /// session is let go. So is one whose wake file is neither a
+    /// running holder's nor a host's for its own session
+    /// ([`may_be_woken`]): its cell would be said a question no turn
+    /// starts for, in the place of one that can be woken. The one
+    /// whose presence was written last leads, as the
     /// cell that worked its desk most lately, then by its session's
     /// id: the first of a desk's is the one woken.
     async fn parks(&self, table: &Table) -> Vec<Parked> {
@@ -160,7 +161,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         let sat: BTreeSet<String> = at_a_desk.iter().map(|(_, id)| id.clone()).collect();
         let marked = tokio::task::spawn_blocking(move || {
             let mut marked = crate::wake::parked(&folder, booted);
-            marked.retain(|park| sat.contains(&park.session) && wakes_a_holder(park, &held));
+            marked.retain(|park| sat.contains(&park.session) && may_be_woken(park, &held));
             marked
         })
         .await
@@ -501,16 +502,35 @@ async fn read_items(
     .unwrap_or_default()
 }
 
-/// Whether `park`'s wake file is one a holder that still runs reads,
-/// beside the node's own holders' folder `held`
-/// ([`crate::steer::its_holder`]), in a folder this account alone
-/// may write ([`crate::wake::may_wake`]). A mark that names any other
-/// file, or whose holder is gone, wakes nothing. That the holder is
-/// the one holding the mark's session isn't looked at, nor whether
-/// its program is parked: one that runs reads the file when it next
-/// parks.
-fn wakes_a_holder(park: &Parked, held: &Path) -> bool {
-    crate::steer::its_holder(&park.wake, held).is_some() && crate::wake::may_wake(park)
+/// Whether `park`'s wake file is one the node writes for a desk, in
+/// a folder this account alone may write ([`crate::wake::may_wake`]).
+/// It is one of two. A holder's, beside the node's own holders'
+/// folder `held`, where that holder still runs
+/// ([`crate::steer::its_holder`]): that the holder is the one
+/// holding the mark's session isn't looked at, nor whether its
+/// program is parked, since one that runs reads the file when it
+/// next parks. Or a host's ([`a_hosts`]), which is taken by its
+/// shape alone: whether that host still runs isn't seen from here,
+/// so a cell whose host is gone is asked a question no turn starts
+/// for. A mark that names any other file, or a holder's whose
+/// holder is gone, wakes nothing.
+fn may_be_woken(park: &Parked, held: &Path) -> bool {
+    let read = match crate::steer::holder_of(&park.wake, held) {
+        Some(_) => crate::steer::its_holder(&park.wake, held).is_some(),
+        None => a_hosts(park),
+    };
+    read && crate::wake::may_wake(park)
+}
+
+/// Whether `park`'s wake file has the shape of the one a host of
+/// the harness's own keeps for a session it holds parked: named
+/// `wake`, in a folder named letter for letter for the mark's own
+/// session. So a mark can name no file but one in its own
+/// session's folder, and none there but the one a host reads.
+fn a_hosts(park: &Parked) -> bool {
+    let folder = park.wake.parent().and_then(Path::file_name);
+    park.wake.file_name().is_some_and(|name| name == "wake")
+        && folder.is_some_and(|folder| folder == park.session.as_str())
 }
 
 /// The marks parked cells among `claimants` are woken by, in the

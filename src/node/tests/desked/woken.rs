@@ -1,8 +1,9 @@
 //! The tests of a desk whose cells all parked: the one the node can
 //! wake, parked on this machine and marked since it started with a
-//! wake file a running holder reads, is fed its desk's feeding and
-//! woken for the question that starts its turn, and no other parked
-//! cell is fed a word.
+//! wake file a running holder reads, or one of the shape a host of
+//! the harness's own keeps for that session, is fed its desk's
+//! feeding and woken for the question that starts its turn, and no
+//! other parked cell is fed a word.
 
 use super::*;
 
