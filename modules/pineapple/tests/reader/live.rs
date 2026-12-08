@@ -2,7 +2,8 @@
 //! stand, the one reply the rules let through is posted in the thread that
 //! asked, an alert goes to Joel's own IM once, and his Slack resume still
 //! ends no live stop until Slack resumes are let go live. That reply is
-//! posted only once every stop of its round stands.
+//! posted only once every stop of its round stands, and what is written
+//! down after it of a message that says no stop is heard as it's written.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -13,7 +14,8 @@ use serde_json::{Value, json};
 
 use super::{
     Answered, PATIENCE, TORN, a_stop, answer, answering, answering_whole, decisions, each, home,
-    joel_resumes, reader_with, resumed, stop_in, the_one_reply, until_a_line, until_decided,
+    joel_resumes, reader_with, resumed, stops_of_a_round, the_one_reply, until_a_line,
+    until_decided,
 };
 
 /// What Slack would answer with the reader let go live: a post taken, and
@@ -158,18 +160,26 @@ fn let_go_live_its_stops_stand_and_one_reply_is_posted_in_the_thread_that_asked(
     std::fs::remove_dir_all(&home).expect("the case's home goes");
 }
 
-/// Where each stop that stands for real in `stops` was said, by its
-/// link, in order: one whose record is in place, not resumed and not in
-/// shadow. None where the folder isn't there yet.
-fn standing(stops: &Path) -> Vec<String> {
+/// Each stop's record in place in `stops`. None where the folder isn't
+/// there yet.
+pub(super) fn records(stops: &Path) -> Vec<Value> {
     let Ok(records) = std::fs::read_dir(stops) else {
         return Vec::new();
     };
-    let mut links: Vec<String> = records
+    records
         .filter_map(|entry| Some(entry.ok()?.path()))
         .filter(|path| path.extension().is_some_and(|kind| kind == "json"))
         .filter_map(|path| std::fs::read_to_string(path).ok())
         .filter_map(|record| serde_json::from_str::<Value>(&record).ok())
+        .collect()
+}
+
+/// Where each stop that stands for real in `stops` was said, by its
+/// link, in order: one whose record is in place, not resumed and not in
+/// shadow.
+fn standing(stops: &Path) -> Vec<String> {
+    let mut links: Vec<String> = records(stops)
+        .into_iter()
         .filter(|stop| stop["resumed"].is_null() && stop["shadow"] == false)
         .filter_map(|stop| stop["where"].as_str().map(str::to_owned))
         .collect();
@@ -181,18 +191,10 @@ fn standing(stops: &Path) -> Vec<String> {
 /// in order: the hour-old one, the one the reply answers, and the one
 /// said again after it in the same thread.
 fn every_stop(now: u64) -> Vec<String> {
-    let mut links: Vec<String> = [
-        (3600, "1700000000.000002"),
-        (60, "1700000000.000001"),
-        (20, "1700000000.000001"),
-    ]
-    .into_iter()
-    .filter_map(|(ago, thread)| {
-        stop_in(now, ago, thread)["permalink"]
-            .as_str()
-            .map(str::to_owned)
-    })
-    .collect();
+    let mut links: Vec<String> = stops_of_a_round(now)
+        .iter()
+        .filter_map(|stop| stop["permalink"].as_str().map(str::to_owned))
+        .collect();
     links.sort();
     links
 }
@@ -201,6 +203,7 @@ fn every_stop(now: u64) -> Vec<String> {
 fn let_go_live_every_stop_of_a_round_stands_before_slack_is_asked_to_take_a_reply() {
     let home = home();
     let stops = home.join("state/pineapple/stops");
+    let kept = stops.clone();
     let stood = Arc::new(Mutex::new(Vec::new()));
     let seen = Arc::clone(&stood);
     // The reader waits on the stand-in's answer to its post, so what
@@ -210,6 +213,9 @@ fn let_go_live_every_stop_of_a_round_stands_before_slack_is_asked_to_take_a_repl
         if line.starts_with("POST /api/chat.postMessage ") {
             let standing = (standing(&stops), every_stop(now));
             seen.lock().expect("what stood at each post").push(standing);
+            // Slack takes a moment over the post, so a line written
+            // after it is heard later than anything weighed before it.
+            thread::sleep(Duration::from_millis(50));
         }
         Answered::ok(live(line, now))
     });
@@ -230,6 +236,32 @@ fn let_go_live_every_stop_of_a_round_stands_before_slack_is_asked_to_take_a_repl
         "each stop of the round stood for real before Slack was asked to take a reply, \
          which Slack may be ten seconds over: the one the reply answers, and the one said \
          after it, which would otherwise wait behind that reply"
+    );
+    let weighed = records(&kept)
+        .iter()
+        .filter_map(|stop| stop["heard_at"].as_u64())
+        .max();
+    let said = decisions(&home);
+    let as_kept = |stop: &Value| {
+        said.iter()
+            .any(|line| line["key"] == stop["id"] && line["heard_at"] == stop["heard_at"])
+    };
+    assert!(
+        records(&kept).iter().all(as_kept),
+        "each stop's line says it was heard when its record does, so the stops heard \
+         since one in its thread are counted from either: {said:?}"
+    );
+    let asks: Vec<u64> = said
+        .iter()
+        .filter(|line| line["verdict"] != "stop")
+        .filter_map(|line| line["heard_at"].as_u64())
+        .collect();
+    assert!(
+        asks.len() == 1 && weighed.is_some_and(|weighed| asks[0] > weighed),
+        "the ask without the phrase, said before the last stop and written down after \
+         the reply, is heard as its line is written, after every stop was weighed: Joel \
+         may have pressed its row away meanwhile, and a line heard before that press is \
+         never shown: {asks:?} {weighed:?}"
     );
     std::fs::remove_dir_all(&home).expect("the case's home goes");
 }

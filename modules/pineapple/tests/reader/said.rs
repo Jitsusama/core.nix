@@ -11,10 +11,10 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
-use super::live::until_a_line_and_a_round;
+use super::live::{records, until_a_line_and_a_round};
 use super::{
     PATIENCE, a_stop, answering, decisions, each, home, joel_hears_his_own_alert, joel_resumes,
-    journal, reader, resumed, stand_in, until_decided,
+    journal, reader, resumed, stand_in, stop_in, until_decided,
 };
 
 #[test]
@@ -63,6 +63,50 @@ fn joels_own_resume_in_shadow_ends_only_the_shadow_stop_it_names() {
         resumed(&home, "later"),
         Value::Null,
         "a stop said after the resume, though found beside it, still stands"
+    );
+    std::fs::remove_dir_all(&home).expect("the case's home goes");
+}
+
+/// What Slack would answer when Joel's resume of a minute ago, as
+/// [`joel_resumes`] has it, is found beside a stop said before it and
+/// one said after, each in the thread it names.
+fn joel_resumes_between_stops(line: &str, now: u64) -> Value {
+    let mut found = joel_resumes(line, now);
+    let matches = found
+        .pointer_mut("/messages/matches")
+        .and_then(Value::as_array_mut);
+    if let Some(matches) = matches {
+        matches.push(stop_in(now, 90, "1700000000.000001"));
+        matches.push(stop_in(now, 30, "1700000000.000001"));
+    }
+    found
+}
+
+#[test]
+fn joels_resume_ends_the_stop_of_its_round_said_before_it_and_not_the_one_said_after() {
+    let (origin, _) = answering(joel_resumes_between_stops);
+    let home = home();
+    let mut reading = reader(&home, &origin);
+    // Each is written down in turn, and the resume has ended what it
+    // ends before the stop said after it is.
+    until_decided(&home, 3);
+    reading.kill().expect("the reader stops");
+    reading.wait().expect("the reader is gone");
+
+    let said = decisions(&home);
+    assert_eq!(
+        each(&said, "verdict"),
+        ["stop", "resume", "stop"],
+        "a stop, Joel's own resume and a stop, as they were said"
+    );
+    let mut stops = records(&home.join("state/pineapple/stops"));
+    stops.sort_by_key(|stop| stop["said_at"].as_str().map(str::to_owned));
+    let ended: Vec<&Value> = stops.iter().map(|stop| &stop["resumed"]["by"]).collect();
+    assert_eq!(
+        ended,
+        [&json!("joel"), &Value::Null],
+        "both stops are kept before the resume is followed, and it ends the one said \
+         before it alone: the one said after it stands, though it was on disk by then"
     );
     std::fs::remove_dir_all(&home).expect("the case's home goes");
 }

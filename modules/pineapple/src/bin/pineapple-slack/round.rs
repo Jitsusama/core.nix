@@ -220,7 +220,12 @@ fn in_part(
 /// that waited behind its own reply, or behind the reply to a message
 /// said before it, would hold nothing meanwhile. A stop still waits on
 /// what weighing it and each message before it asks of Slack: the
-/// first message of its thread, which says what it reaches.
+/// first message of its thread, which says what it reaches. What is
+/// written down and answered of a message waits in turn on each
+/// message said after it being weighed, and on the stops' syncs. And
+/// a stop said at the very instant of a resume of Joel's is ended by
+/// it whichever Slack listed first, as his resume ends each stop said
+/// at or before it.
 fn judge_each<'a>(
     ears: &mut dyn Ears,
     reader: &Reader,
@@ -388,7 +393,17 @@ fn keep(reader: &Reader, state: &Path, weighed: &Weighed<'_>) {
 /// one in the round counts against this one's.
 fn follow(reader: &Reader, account: Option<&Account>, state: &Path, weighed: &Weighed<'_>) {
     let (message, decision) = (weighed.message, &weighed.decision);
-    let (agreed, now) = (weighed.agreed, weighed.now);
+    let agreed = weighed.agreed;
+    // A stop's line says it was heard when its record does, as it was
+    // weighed. Any other is heard as its line is written: the daemon
+    // takes a line heard after Joel's last press on its row for one
+    // he hasn't seen, and one stamped before the rest of the round
+    // was weighed and answered could land after that press unseen.
+    let now = if decision.stops() {
+        weighed.now
+    } else {
+        millis()
+    };
     let source = weighed.source();
     let read_at = now / MILLIS;
     let said_at =

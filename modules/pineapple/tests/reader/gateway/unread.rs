@@ -330,7 +330,9 @@ fn a_stop_read_whole_is_kept_as_said_when_slack_says_though_thats_after_its_hear
                 return said(tool, now);
             }
             if asked["query"] == "pineapple" {
-                return nothing();
+                // Can't be read, so a row is told and the case can stop
+                // waiting.
+                return poisoned();
             }
             // A stop Slack says was said an hour after it's heard, as where
             // this machine's clock runs behind.

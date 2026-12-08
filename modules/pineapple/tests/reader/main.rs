@@ -230,13 +230,22 @@ fn stop_in(now: u64, ago: u64, thread: &str) -> Value {
     })
 }
 
+/// The stops [`answer`] has Slack find in a round at `now`: an hour-old
+/// one in one thread, then one a minute old and one said again after
+/// it in another.
+fn stops_of_a_round(now: u64) -> [Value; 3] {
+    [
+        stop_in(now, 3600, "1700000000.000002"),
+        stop_in(now, 60, "1700000000.000001"),
+        stop_in(now, 20, "1700000000.000001"),
+    ]
+}
+
 /// What Slack would answer to one request: an hour-old stop in one
 /// thread; a stop, an ask without the phrase and the stop again in
 /// another, in the last minute.
 fn answer(line: &str, now: u64) -> Value {
-    let old = stop_in(now, 3600, "1700000000.000002");
-    let stop = stop_in(now, 60, "1700000000.000001");
-    let again = stop_in(now, 20, "1700000000.000001");
+    let [old, stop, again] = stops_of_a_round(now);
     let ask_ts = format!("{}.000200", now - 30);
     let ask = json!({
         "channel": {"id": "C0ONE00001"}, "ts": ask_ts, "user": "U0OTHER002",
