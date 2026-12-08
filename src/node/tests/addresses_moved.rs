@@ -167,3 +167,13 @@ async fn a_link_that_answers_stands_as_its_machines_addresses_move() {
         "a link whose far end still answers isn't ended, so nothing dials wren again"
     );
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_link_whose_path_died_unsaid_is_dialled_again_within_fifteen_seconds_of_a_move() {
+    let again = dialled_again_after_a_move(false, Duration::from_secs(120)).await;
+    assert!(
+        again.is_some_and(|after| after <= Duration::from_secs(15)),
+        "wren said nothing once skiff's addresses had moved, so its link is ended and wren \
+         dialled again within fifteen seconds of the move, where it was after {again:?}"
+    );
+}
