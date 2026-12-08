@@ -281,7 +281,7 @@ pub struct State {
     #[serde(skip)]
     noted: Vec<String>,
     /// Why this read's balance told nothing of the rooms held, where it
-    /// named none ([`away::unnamed`]): never kept, and counted with the
+    /// named none ([`away::due`]): never kept, and counted with the
     /// records unread once those are read.
     #[serde(skip)]
     unnamed: Option<String>,

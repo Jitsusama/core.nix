@@ -15,7 +15,7 @@ use serde_json::Value;
 use super::{Class, Measure, count, seconds, short};
 use crate::axes::plans::{field, front};
 use crate::idle::{dated, resting, routes, step_due};
-use crate::mesh::led_by;
+use crate::mesh::{ORCHESTRATION, led_by};
 
 mod classes;
 
@@ -109,6 +109,9 @@ struct Cell<'a> {
     /// Every address its presence lists, its own among them: a seat's
     /// successor keeps the seat's beside its own.
     also: Vec<&'a str>,
+    /// Every group its presence hears, as the node lists them: a helper
+    /// hears the orchestration of the cell it helps.
+    heard: Vec<&'a str>,
     /// Its session's id, as a quest it is attached to names it.
     id: Option<&'a str>,
     quest: Option<&'a str>,
@@ -163,6 +166,18 @@ impl Cell<'_> {
         self.also.iter().any(|a| a.eq_ignore_ascii_case(address))
     }
 
+    /// Whether it hears the orchestration `name` leads, in any case, as
+    /// a helper of that cell's does.
+    fn hears(&self, name: &str) -> bool {
+        self.heard.iter().any(|group| {
+            group
+                .split_at_checked(ORCHESTRATION.len())
+                .is_some_and(|(kind, led)| {
+                    kind.eq_ignore_ascii_case(ORCHESTRATION) && led.eq_ignore_ascii_case(name)
+                })
+        })
+    }
+
     /// Whether a line can be put to it at `now`: it runs, or is parked,
     /// which a question wakes, on a machine the node still reaches.
     fn there(&self, now: i64) -> bool {
@@ -214,6 +229,7 @@ fn read(session: &Value) -> Option<Cell<'_>> {
         .collect();
     Some(Cell {
         address,
+        heard: listed("groups").collect(),
         id: session["id"].as_str(),
         quest,
         state,
@@ -544,7 +560,8 @@ impl Owners<'_> {
     /// climbed past, since the mesh would pass its lines on by its
     /// presence's word, not by the tree, and so to the hour's
     /// orchestrator. A cell in a realm whose node wasn't asked isn't
-    /// seen. A cell whose own address it is comes first. One that only
+    /// seen. A cell whose own address it is comes first, or the cell
+    /// beside it on its quest that ran last (see `ran_last`). One that only
     /// lists it counts where every cell there that lists it sits on one
     /// quest, the one the line is about among them, and that quest is the
     /// named cell's or a sidequest right beneath it (see `heir`), where
@@ -558,7 +575,7 @@ impl Owners<'_> {
         let there = |c: &&Cell| c.there(self.now);
         let above = |c: &&Cell| !about(c);
         if let Some(cell) = self.all.iter().filter(there).filter(above).find(own) {
-            return Some(cell.address);
+            return Some(self.ran_last(cell, about));
         }
         let keeping = || self.all.iter().filter(there).filter(|c| c.lists(name));
         let first = keeping().find(above)?;
@@ -570,6 +587,32 @@ impl Owners<'_> {
                 .is_none_or(|c| self.heir(first.quest, c.quest))
             && keeping().all(|c| c.quest == first.quest);
         shared.then_some(first.address)
+    }
+
+    /// The address a line laid to `seat`'s name goes to: `seat`'s, or
+    /// that of the cell beside it on the quest of that name that ran
+    /// last. Such a cell names that quest, is there, isn't one `about`
+    /// knows, and hears no orchestration of `seat`'s, as a helper of its
+    /// does, which answers to it and not for it. One that runs outranks
+    /// one parked, since an ask moves a parked cell's time as it wakes
+    /// it; then the later turn wins, and `seat` where they are level. At
+    /// 01:11 on 8 December J3PQ4N, parked, was asked of its quest's one
+    /// child with no cell while 81FBF942, a fork of it, worked that
+    /// quest: the ask woke a parked process only to say who held the work.
+    fn ran_last<'b>(&'b self, seat: &'b Cell<'b>, about: &dyn Fn(&Cell) -> bool) -> &'b str {
+        let beside = |c: &&Cell| {
+            c.quest
+                .is_some_and(|q| short_id(q).eq_ignore_ascii_case(seat.address))
+                && c.there(self.now)
+                && !about(c)
+                && !c.hears(seat.address)
+        };
+        let rank = |c: &Cell| (c.runs(self.now), c.at);
+        self.all
+            .iter()
+            .filter(beside)
+            .fold(seat, |last, c| if rank(c) > rank(last) { c } else { last })
+            .address
     }
 
     /// Whether a cell on the quest `heir` may answer to the name of a
@@ -2828,6 +2871,75 @@ pub(super) mod tests {
              another quest or two beneath, went to a cell on no quest, or missed a name \
              kept, or a quest climbed from, in another case; or an ended cell kept a \
              name, or split one"
+        );
+    }
+
+    /// At 01:11 on 8 December J3PQ4N, parked, was asked of its quest's
+    /// one child with no cell, and woke to say that 81FBF942, a fork of
+    /// it at work on that quest, held the work.
+    #[test]
+    fn a_name_reaches_the_cell_on_its_quest_that_ran_last_and_never_its_helper() {
+        let parked = |address: &str| {
+            let mut c = cell(address, "ended", address);
+            c["presence"]["state"] = json!("parked");
+            c
+        };
+        let listening = |address: &str, quest: &str, minutes_ago: i64| {
+            let mut c = cell(address, "idle", quest);
+            c["presence"]["state"] = json!("listening");
+            c["at"] = json!(at(minutes_ago));
+            c
+        };
+        // Hears the orchestration of the cell whose quest it sits on.
+        let mut helper = cell("HELPE1", "busy", "SEATE1");
+        helper["presence"]["groups"] = json!(["#orchestration/seate1"]);
+        let answers = [answer(&[
+            // Parked and woken by an ask this minute, beside a fork that
+            // listens, its last turn half an hour ago.
+            parked("SEATA1"),
+            listening("FORKA1", "SEATA1", 30),
+            // Both run: the fork's turn is the later, then the seat's.
+            listening("SEATB1", "SEATB1", 30),
+            cell("FORKB1", "busy", "SEATB1"),
+            listening("FORKC1", "SEATC1", 30),
+            listening("SEATC1", "SEATC1", 5),
+            // Level, the fork listed first.
+            listening("FORKD1", "SEATD1", 10),
+            listening("SEATD1", "SEATD1", 10),
+            // A helper at work, one on a machine the node lost, and one
+            // that ended, each beside a parked seat.
+            parked("SEATE1"),
+            helper,
+            parked("SEATF1"),
+            cell("LOSTF1", "unreachable", "SEATF1"),
+            parked("SEATG1"),
+            cell("GONEG1", "ended", "SEATG1"),
+        ])];
+        let quests = [
+            under("CHLDA1", "SEATA1", false),
+            under("CHLDB1", "SEATB1", false),
+            under("CHLDC1", "SEATC1", false),
+            under("CHLDD1", "SEATD1", false),
+            under("CHLDE1", "SEATE1", false),
+            under("CHLDF1", "SEATF1", false),
+            under("CHLDG1", "SEATG1", false),
+        ];
+        let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "FALLBK");
+        assert_eq!(
+            measure(&all, UNTAKEN).behind,
+            [
+                "1 child of SEATA1 active with no cell: CHLDA1 · FORKA1",
+                "1 child of SEATB1 active with no cell: CHLDB1 · FORKB1",
+                "1 child of SEATC1 active with no cell: CHLDC1 · SEATC1",
+                "1 child of SEATD1 active with no cell: CHLDD1 · SEATD1",
+                "1 child of SEATE1 active with no cell: CHLDE1 · SEATE1",
+                "1 child of SEATF1 active with no cell: CHLDF1 · SEATF1",
+                "1 child of SEATG1 active with no cell: CHLDG1 · SEATG1",
+            ],
+            "a line laid to a name woke its parked cell though a cell beside it on its \
+             quest runs, or went to the earlier of two that run, or left the named \
+             cell where the two are level; or it went to that cell's helper, to a \
+             cell on a machine the node lost, or to one that ended"
         );
     }
 
