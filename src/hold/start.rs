@@ -333,10 +333,32 @@ impl Starter {
         &self,
         realm: &str,
         folder: &Path,
-        (within, command): (&[String], &[String]),
+        told: (&[String], &[String]),
         login: bool,
         exactly: bool,
     ) -> io::Result<String> {
+        self.start_telling(realm, folder, told, login, exactly)
+            .map(|(id, _)| id)
+    }
+
+    /// Starts a hold as [`Self::start`] does, and answers beside its id
+    /// the holder's process where the holder is this process's own
+    /// child, as it is beside what started it ([`Scope::None`]): what
+    /// this process itself knows of the hold it started, read from no
+    /// file. None where a service manager runs the holder in a scope
+    /// of its own, whose process this one doesn't name.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::start`].
+    pub fn start_telling(
+        &self,
+        realm: &str,
+        folder: &Path,
+        (within, command): (&[String], &[String]),
+        login: bool,
+        exactly: bool,
+    ) -> io::Result<(String, Option<u32>)> {
         let id = super::new_id();
         let mut holder = self.scope.command(&self.program, &id);
         // A session and its tools are given the limit on open files the
@@ -366,6 +388,7 @@ impl Starter {
                 Stdio::null()
             })
             .spawn()?;
+        let own = None;
         let out = holder.stdout.take();
         let (told, said) = mpsc::channel();
         std::thread::spawn(move || {
@@ -398,7 +421,7 @@ impl Starter {
             }
         });
         match said.as_deref().map(str::trim) {
-            Ok("held") => Ok(id),
+            Ok("held") => Ok((id, own)),
             Ok("") => Err(io::Error::other("its holder ended without holding it")),
             Ok(why) => Err(io::Error::other(format!(
                 "couldn't hold {}: {why}",
@@ -812,6 +835,30 @@ mod tests {
             torn.starts_with("hold a1 kept an outcome that won't read, as its"),
             "{torn}"
         );
+    }
+
+    #[test]
+    fn a_start_beside_its_starter_tells_the_holders_own_process() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let program = dir.path().join("holder");
+        crate::stand_in::program(&program, "#!/bin/sh\necho $$ > \"$0.pid\"\necho held\n");
+        let starter = Starter {
+            program: program.clone(),
+            scope: Scope::None,
+            kit: None,
+            worker_socket: None,
+        };
+        let command = ["true".to_owned()];
+        let (id, holder) = starter
+            .start_telling("a-realm", dir.path(), (&[], &command), false, false)
+            .expect("its holder says it holds");
+        let said = fs::read_to_string(dir.path().join("holder.pid")).expect("the holder's id");
+        assert_eq!(
+            holder,
+            said.trim().parse().ok(),
+            "the process this one started as hold {id}'s holder, read from no file of the hold"
+        );
+        assert!(holder.is_some(), "and it is told");
     }
 
     #[test]

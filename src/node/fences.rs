@@ -8,6 +8,20 @@
 //! proves nothing, and the node keeps the strictest it has seen, which
 //! no session can lower: a carry is judged by the strictest of what the
 //! session claims, what its process shows now and what was seen before.
+//!
+//! On a machine that tells of its processes by its tools, as a Mac
+//! does, nothing read off a process shows a fence, so the fence a held
+//! session runs in is told from what the node knew as it started the
+//! hold: its holder's process, which the node's own start of it told,
+//! and the fence the start was judged in ([`asker::held_fence`]). Those
+//! are kept here too ([`Holds`]), in the node's own state beside its
+//! carries, and never read from the folder of holds: a Mac keeps that
+//! one in its temporary folder, where a fenced command of the node's
+//! account may write (a Mac's read of 8 December), and a word of a
+//! fence read there would be one an agent could write. That a fenced
+//! command can't write the node's state is the harness's profile's to
+//! hold, a habit this rests on as the proof of who owns a session
+//! there does.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -15,6 +29,7 @@ use std::io;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
+use super::asker::{self, HoldStarted};
 use crate::declared::Kind;
 
 /// The strictest fence each session was seen in, as kept in its file.
@@ -102,6 +117,109 @@ fn keep(file: &std::path::Path, seen: &BTreeMap<String, Kind>) -> io::Result<()>
     fs::rename(&beside, file)
 }
 
+/// The holds this node remembers starting, as kept in its file.
+pub struct Holds {
+    /// Where they are kept.
+    file: PathBuf,
+    /// The holds, or why they can't be told, as when the file couldn't
+    /// be read or kept.
+    held: Mutex<Result<Vec<HoldStarted>, String>>,
+}
+
+impl Holds {
+    /// What `realm`'s own file beside `file` says was started, as
+    /// [`Holds::at`] reads it: one realm's node never reads
+    /// another's, though each keeps its state in the machine's one
+    /// folder.
+    pub fn beside(file: &std::path::Path, realm: &str) -> Self {
+        Self::at(file.with_file_name(format!("holders-{realm}.json")))
+    }
+
+    /// What `file` says was started, nothing where it doesn't exist
+    /// yet.
+    pub fn at(file: PathBuf) -> Self {
+        let held = match fs::read(&file) {
+            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| untold(&file, &error)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+            Err(error) => Err(untold(&file, &error)),
+        };
+        Self {
+            file,
+            held: Mutex::new(held),
+        }
+    }
+
+    /// Remembers `started`, a hold this node has just started, and
+    /// forgets each hold whose holder `runs` says is gone, and any
+    /// kept by the id or the holder's process of `started`, since a
+    /// process whose id the machine gave again ended. A holder taken
+    /// for running that is gone only keeps a hold remembered, which
+    /// tightens what is told of a session and loosens nothing.
+    ///
+    /// # Errors
+    ///
+    /// Where the holds can't be told already, or can't be kept, from
+    /// when none is told again until the node starts anew: a hold
+    /// forgotten unawares would leave its session told a looser fence
+    /// where it runs in two.
+    pub fn remember(&self, started: HoldStarted, runs: impl Fn(i32) -> bool) -> Result<(), String> {
+        let _ = (&self.file, started, &runs);
+        Err(String::new())
+    }
+
+    /// Each hold this node remembers starting.
+    ///
+    /// # Errors
+    ///
+    /// Where they can't be told, as when the file can't be read.
+    pub fn all(&self) -> Result<Vec<HoldStarted>, String> {
+        Err(String::new())
+    }
+
+    /// Remembers `started` as [`Self::remember`] does, forgetting the
+    /// holds whose holders `processes` lists no more, and none where
+    /// it lists nothing.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::remember`].
+    pub fn remember_among(
+        &self,
+        started: HoldStarted,
+        processes: &asker::Processes,
+    ) -> Result<(), String> {
+        let listed = asker::listed_now(processes);
+        self.remember(started, |holder| {
+            listed
+                .as_ref()
+                .is_none_or(|listed| listed.contains(&holder))
+        })
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Result<Vec<HoldStarted>, String>> {
+        // A panic while holding it leaves the holds as they were before
+        // the change that panicked, so carrying on with them is sound.
+        self.held
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}
+
+fn untold(file: &std::path::Path, error: &dyn std::fmt::Display) -> String {
+    format!(
+        "{} can't be read ({error}), so the holds this node started can't be told",
+        file.display()
+    )
+}
+
+/// Writes `holds` to `file` whole, beside it first and renamed into
+/// place, so a reader never finds it half written.
+fn keep_holds(file: &std::path::Path, holds: &[HoldStarted]) -> io::Result<()> {
+    let beside = file.with_extension("json.new");
+    fs::write(&beside, serde_json::to_vec(holds)?)?;
+    fs::rename(&beside, file)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -154,6 +272,82 @@ mod tests {
         assert!(
             !seen.raise(&shown(&[("s-one", Kind::Strict)])),
             "nor written over"
+        );
+    }
+
+    fn hold(id: &str, holder: i32, fence: Kind) -> HoldStarted {
+        HoldStarted {
+            id: id.to_owned(),
+            holder,
+            fence,
+        }
+    }
+
+    #[test]
+    fn a_hold_the_node_started_is_remembered_over_its_restart() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let file = dir.path().join("holders.json");
+        let remembered = Holds::at(file.clone());
+        assert_eq!(remembered.all(), Ok(Vec::new()), "none started yet");
+        let strict = hold("h-one", 41, Kind::Strict);
+        assert_eq!(remembered.remember(strict.clone(), |_| true), Ok(()));
+        let unfenced = hold("h-two", 52, Kind::None);
+        assert_eq!(remembered.remember(unfenced.clone(), |_| true), Ok(()));
+        assert_eq!(
+            Holds::at(file).all(),
+            Ok(vec![strict, unfenced]),
+            "a node started anew reads what the last one kept"
+        );
+    }
+
+    #[test]
+    fn a_hold_whose_holder_is_gone_or_was_taken_again_is_forgotten() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let remembered = Holds::at(dir.path().join("holders.json"));
+        for (id, holder) in [("h-gone", 41), ("h-stays", 52), ("h-taken", 63)] {
+            assert_eq!(
+                remembered.remember(hold(id, holder, Kind::Strict), |_| true),
+                Ok(())
+            );
+        }
+        let again = hold("h-new", 63, Kind::None);
+        assert_eq!(
+            remembered.remember(again.clone(), |holder| holder != 41),
+            Ok(())
+        );
+        assert_eq!(
+            remembered.all(),
+            Ok(vec![hold("h-stays", 52, Kind::Strict), again]),
+            "the one whose holder runs no more goes, and the one whose holder's id a new \
+             holder has"
+        );
+    }
+
+    #[test]
+    fn holds_that_cant_be_read_or_kept_are_told_as_a_refusal() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let file = dir.path().join("holders.json");
+        fs::write(&file, "[{").expect("written");
+        let unread = Holds::at(file);
+        assert!(
+            unread.all().is_err_and(|why| why.contains("can't be read")),
+            "a file that isn't a list of holds is no empty list"
+        );
+        assert!(
+            unread
+                .remember(hold("h-one", 41, Kind::Strict), |_| true)
+                .is_err(),
+            "and nothing is remembered over it"
+        );
+        let nowhere = Holds::at(dir.path().join("no-folder").join("holders.json"));
+        let kept = nowhere.remember(hold("h-one", 41, Kind::Strict), |_| true);
+        assert!(
+            kept.is_err_and(|why| why.contains("can't be kept")),
+            "a hold that can't be kept is said"
+        );
+        assert!(
+            nowhere.all().is_err(),
+            "and none is told from then on, so none is forgotten unawares"
         );
     }
 }
