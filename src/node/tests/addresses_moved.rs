@@ -1,0 +1,179 @@
+//! The tests of what a node does with the links it keeps as its
+//! machine's own addresses move. A link rides a path between two
+//! addresses, and a path whose near address left dies unsaid: on 8
+//! December 2026 a laptop lifted off its dock reached no room for
+//! about seven minutes, each of its links standing until three
+//! minutes of silence gave it up. Time stands still in each but for
+//! what the test waits on.
+
+use std::sync::{Mutex, OnceLock};
+
+use super::*;
+use crate::link::moved::{Moved, Sends};
+
+/// A way in to wren by a provider's program, at the place named
+/// wren, which tells `dialled` each time it is dialled. Wren's end
+/// answers what it is asked where `answering`.
+struct Placed {
+    dialled: mpsc::UnboundedSender<tokio::time::Instant>,
+    named: Arc<OnceLock<String>>,
+    answering: bool,
+}
+
+impl Dial for Placed {
+    fn describe(&self) -> String {
+        "a provider's way in to wren".to_owned()
+    }
+
+    fn machine(&self) -> Option<String> {
+        self.named.get().cloned()
+    }
+
+    fn lasting(&self) -> Option<String> {
+        Some("provider wren".to_owned())
+    }
+
+    fn dial(&self, _realm: &str) -> impl Future<Output = io::Result<Connection>> + Send {
+        let _ = self.dialled.send(tokio::time::Instant::now());
+        let (near, far) = tokio::io::duplex(1 << 16);
+        tokio::spawn(wrens_end(far, self.answering));
+        let mut connection = piped(near);
+        connection.named = Some(Arc::clone(&self.named));
+        connection.way = self.lasting();
+        std::future::ready(Ok(connection))
+    }
+
+    fn there(&self, words: &[String]) -> Vec<String> {
+        let mut there = vec!["into-wren".to_owned()];
+        there.extend_from_slice(words);
+        there
+    }
+}
+
+/// Wren's end of a link: its hello, and then, where `answering`, an
+/// answer to each ask of how its take went, as an end that stands
+/// and keeps no word of a take gives. It takes all else it is sent
+/// and says nothing to it, as an end whose path here died does to
+/// everything.
+async fn wrens_end(far: tokio::io::DuplexStream, answering: bool) {
+    let (reading, mut writing) = tokio::io::split(far);
+    let wren = Realm {
+        name: "work".to_owned(),
+        machine: "wren".to_owned(),
+    };
+    let mut says = vec![link::Frame::Hello(wren.hello())];
+    let mut lines = BufReader::new(reading).lines();
+    loop {
+        for frame in says.drain(..) {
+            let mut line = serde_json::to_vec(&frame).expect("a frame is written");
+            line.push(b'\n');
+            if writing.write_all(&line).await.is_err() {
+                return;
+            }
+        }
+        let Ok(Some(line)) = lines.next_line().await else {
+            return;
+        };
+        if let Ok(link::Frame::Stood { ask }) = serde_json::from_str(&line)
+            && answering
+        {
+            says.push(link::Frame::Started {
+                ask,
+                reply: Err("wren keeps no word of a take here".to_owned()),
+            });
+        }
+    }
+}
+
+/// The address a machine sends from, its last part `last`.
+fn at(last: u8) -> Sends {
+    Sends {
+        v4: Some(std::net::IpAddr::from([192, 0, 2, last])),
+        v6: None,
+    }
+}
+
+/// What a link's far end starts sessions through, all of it in `dir`,
+/// with the asks its node puts to the machines its links reach.
+fn asking_in(dir: &Path) -> (Starting, Asks) {
+    let asks = Asks::default();
+    let there: link::starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+    let starting = Starting {
+        asking: Some(Asking::Kept(asks.clone(), there)),
+        ..starting_in(dir)
+    };
+    (starting, asks)
+}
+
+/// When wren is dialled again after skiff's addresses move under a
+/// link its node keeps to wren, whose end answers what it is asked
+/// where `answering`, where it is within `within` of the move.
+async fn dialled_again_after_a_move(answering: bool, within: Duration) -> Option<Duration> {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let membership = Realm {
+        name: "work".to_owned(),
+        machine: "skiff".to_owned(),
+    };
+    let sends = Arc::new(Mutex::new(at(9)));
+    let moved = Moved::default();
+    let said = Arc::clone(&sends);
+    let _watching = moved.watch_by(
+        move || *said.lock().expect("what it sends from"),
+        Duration::from_secs(1),
+    );
+    let refusals = Refusals {
+        moved,
+        ..Refusals::default()
+    };
+    let (dialled, mut dials) = mpsc::unbounded_channel();
+    let way = Placed {
+        dialled,
+        named: Arc::default(),
+        answering,
+    };
+    let (starting, asks) = asking_in(dir.path());
+    let store = Memory::default();
+    let (_naming, named) = link::discovery::naming(1);
+    let keeping = tokio::spawn(keep_linked(
+        Arc::new(way),
+        store.clone(),
+        membership,
+        (None, starting, refusals),
+        Whose::Given(named),
+        || false,
+    ));
+    dials.recv().await.expect("the link is dialled");
+    tokio::time::timeout(PATIENCE, async {
+        while store.admitted_at("wren").is_none() || asks.there("wren").is_none() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the link comes up, and the node's asks of wren go by it");
+    *sends.lock().expect("what it sends from") = at(5);
+    let moved_at = tokio::time::Instant::now();
+    let again = tokio::time::timeout(within, dials.recv()).await;
+    keeping.abort();
+    again
+        .ok()
+        .map(|dialled| dialled.expect("the link is kept") - moved_at)
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_link_that_answers_stands_as_its_machines_addresses_move() {
+    assert_eq!(
+        dialled_again_after_a_move(true, Duration::from_secs(120)).await,
+        None,
+        "a link whose far end still answers isn't ended, so nothing dials wren again"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_link_whose_path_died_unsaid_is_dialled_again_within_fifteen_seconds_of_a_move() {
+    let again = dialled_again_after_a_move(false, Duration::from_secs(120)).await;
+    assert!(
+        again.is_some_and(|after| after <= Duration::from_secs(15)),
+        "wren said nothing once skiff's addresses had moved, so its link is ended and wren \
+         dialled again within fifteen seconds of the move, where it was after {again:?}"
+    );
+}

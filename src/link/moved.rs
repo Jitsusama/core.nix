@@ -10,21 +10,45 @@
 //!
 //! So a node asks its kernel every [`LOOKED_EVERY`] which address it
 //! would send from ([`Sends::now`]), says in its log when the answer
-//! moves, and counts the moves for whatever acts on one
-//! ([`Moved::moves`]). It is asked rather than listened for: what
-//! tells of each change is one kind of socket on Linux and another
-//! on a Mac, where the asking is the same few calls on both, sends
-//! nothing, and is late by three seconds at the most.
+//! moves, and counts the moves ([`Moved::moves`]). It is asked
+//! rather than listened for: what tells of each change is one kind
+//! of socket on Linux and another on a Mac, where the asking is the
+//! same few calls on both, sends nothing, and is late by three
+//! seconds while the node's one thread is free to look.
+//!
+//! A move is the kernel choosing another address to send from, and
+//! many a move leaves every path standing: a wired address joining
+//! a wireless one, a temporary address renewed. So nothing ends by
+//! a move alone. At each, a link its node keeps is asked for a word
+//! ([`Moved::minds`]), and only one that says nothing in the
+//! [`WORD_WITHIN`] after is ended, to be dialled again. A machine
+//! with no way to anywhere far, as one on a network with no gateway
+//! is, says no address at every look and so counts no move: its
+//! links stand as they did before any of this.
 
 use std::fmt;
+use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, UdpSocket};
+use std::pin::Pin;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::task::{Context, Poll};
 use std::time::Duration;
 
-use tokio::sync::watch;
+use tokio::io::{AsyncRead, ReadBuf};
+use tokio::sync::{oneshot, watch};
+
+use super::dial::Connection;
+use super::starts::{Asking, Asks, Starting};
 
 /// How often a node asks which addresses its machine would send from.
 pub const LOOKED_EVERY: Duration = Duration::from_secs(3);
+
+/// How long a link asked for a word as its machine's addresses moved
+/// has to say anything at all before it is ended: long enough for a
+/// far node at its work to answer over a path that stands, and short
+/// beside the [`super::SILENT_AFTER`] a path that died stood for.
+pub const WORD_WITHIN: Duration = Duration::from_secs(10);
 
 /// An address no machine holds, kept for documents (RFC 5737): the
 /// kernel is asked the way there, which is its way to anywhere far.
@@ -130,6 +154,118 @@ impl Moved {
             }
         }))
     }
+
+    /// Minds the link `connection` is about to carry, until what is
+    /// returned is dropped. Each time this machine's addresses move,
+    /// the machine the link reaches is asked for a word, by the ask a
+    /// link already carries of how its take went
+    /// ([`super::starts::Asks::stood`]), and a link over which
+    /// neither an answer nor anything else comes within
+    /// [`WORD_WITHIN`] is ended: its reading fails as a path that
+    /// timed out, so the link ends as any that failed does and its
+    /// node dials again.
+    ///
+    /// Only a link that can be asked is ever ended. One the ask
+    /// doesn't cross stands as it did, to be given up by its silence
+    /// or by what carries it: a link this node doesn't ask through
+    /// (`starting` keeps no asks), a way that pins no name, a link
+    /// not yet up or not the one its machine is asked through, a far
+    /// end too old to say how its take went, and an end nothing held
+    /// to its name ([`super::Dialled`]), which is asked nothing. An
+    /// ask an end refuses is answered, and so is a word.
+    #[must_use]
+    pub fn minds(&self, connection: &mut Connection, starting: &Starting) -> Minding {
+        match &starting.asking {
+            Some(Asking::Kept(asks, _)) => self.minds_by(connection, asks.clone()),
+            _ => Minding(None),
+        }
+    }
+
+    /// Minds `connection`'s link as [`Self::minds`] says, its machine
+    /// asked for a word through `asks`.
+    fn minds_by(&self, connection: &mut Connection, asks: Asks) -> Minding {
+        let Some(named) = connection.named.clone() else {
+            return Minding(None);
+        };
+        let (ends, ended) = oneshot::channel();
+        let heard = Arc::new(AtomicU64::new(0));
+        let reading = std::mem::replace(&mut connection.reading, Box::new(tokio::io::empty()));
+        connection.reading = Box::new(Heard {
+            reading,
+            arrivals: Arc::clone(&heard),
+            ended: Some(ended),
+        });
+        let mut moves = self.moves();
+        Minding(Some(tokio::spawn(async move {
+            while moves.changed().await.is_ok() {
+                let Some(machine) = named.get() else {
+                    continue;
+                };
+                let before = heard.load(Ordering::Relaxed);
+                let asked = tokio::time::timeout(WORD_WITHIN, asks.stood(machine)).await;
+                if asked.is_ok() || heard.load(Ordering::Relaxed) != before {
+                    continue;
+                }
+                // The link's reader may be gone already; then it ended.
+                let _ = ends.send(format!(
+                    "{machine} said nothing in the {WORD_WITHIN:?} after this machine's own \
+                     addresses moved, though asked for a word, so the path to it is taken as \
+                     gone"
+                ));
+                return;
+            }
+        })))
+    }
+}
+
+/// The minding of a link ([`Moved::minds`]), which ends as this is
+/// dropped; nothing where the link is one no ask crosses.
+#[derive(Debug)]
+pub struct Minding(Option<tokio::task::JoinHandle<()>>);
+
+impl Drop for Minding {
+    fn drop(&mut self) {
+        if let Some(minding) = &self.0 {
+            minding.abort();
+        }
+    }
+}
+
+/// What a minded link reads through: all its far end sends, as it
+/// comes, counted, until its minding says the path is gone.
+struct Heard<R> {
+    reading: R,
+    /// How many times anything came.
+    arrivals: Arc<AtomicU64>,
+    /// Why the link ends, once its minding says so; none once it
+    /// said so or went.
+    ended: Option<oneshot::Receiver<String>>,
+}
+
+impl<R: AsyncRead + Unpin> AsyncRead for Heard<R> {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        let this = &mut *self;
+        if let Some(ended) = &mut this.ended {
+            match Pin::new(ended).poll(cx) {
+                Poll::Ready(Ok(why)) => {
+                    this.ended = None;
+                    return Poll::Ready(Err(io::Error::new(io::ErrorKind::TimedOut, why)));
+                }
+                Poll::Ready(Err(_)) => this.ended = None,
+                Poll::Pending => {}
+            }
+        }
+        let before = buf.filled().len();
+        let read = Pin::new(&mut this.reading).poll_read(cx, buf);
+        if buf.filled().len() > before {
+            this.arrivals.fetch_add(1, Ordering::Relaxed);
+        }
+        read
+    }
 }
 
 /// A watch of this machine's addresses, which ends as this is dropped.
@@ -144,7 +280,9 @@ impl Drop for Watching {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Mutex;
+    use std::sync::{Mutex, OnceLock};
+
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     use super::*;
 
@@ -253,5 +391,166 @@ mod tests {
             sends_from(IpAddr::V4(Ipv4Addr::UNSPECIFIED), loopback),
             Some(loopback)
         );
+    }
+    /// A link to wren over a pipe, minded as skiff's node minds one
+    /// it keeps, whose way pins the name wren where `named`.
+    struct Minded {
+        /// What skiff sends from, as its kernel would say.
+        sends: Arc<Mutex<Sends>>,
+        /// Wren's end of the pipe.
+        far: tokio::io::DuplexStream,
+        /// How the link's reading ended, once it has, with all it
+        /// read first.
+        read: tokio::task::JoinHandle<(Vec<u8>, io::Result<usize>)>,
+        /// What skiff's node asks of wren through this link.
+        asks: Asks,
+        minding: Option<Minding>,
+        _watching: Watching,
+    }
+
+    fn minded(named: bool) -> Minded {
+        let (near, far) = tokio::io::duplex(64);
+        let (reading, writing) = tokio::io::split(near);
+        let mut connection = Connection {
+            reading: Box::new(reading),
+            writing: Box::new(writing),
+            keep: Box::new(()),
+            said: None,
+            releases: false,
+            worker: false,
+            named: named.then(|| Arc::new(OnceLock::from("wren".to_owned()))),
+            booked: None,
+            way: Some("provider wren".to_owned()),
+            reached: None,
+            hello_within: None,
+        };
+        let sends = Arc::new(Mutex::new(at([192, 0, 2, 9])));
+        let (moved, said, asks) = (Moved::default(), Arc::clone(&sends), Asks::default());
+        let sent = move || *said.lock().expect("what it sends from");
+        let watching = moved.watch_by(sent, Duration::from_secs(1));
+        let minding = moved.minds_by(&mut connection, asks.clone());
+        let mut reading = connection.reading;
+        let read = tokio::spawn(async move {
+            let mut all = Vec::new();
+            let ended = reading.read_to_end(&mut all).await;
+            (all, ended)
+        });
+        Minded {
+            sends,
+            far,
+            read,
+            asks,
+            minding: Some(minding),
+            _watching: watching,
+        }
+    }
+
+    impl Minded {
+        /// Skiff's addresses move, and `after` passes.
+        async fn moves(&self, after: Duration) {
+            *self.sends.lock().expect("what it sends from") = at([192, 0, 2, 5]);
+            tokio::time::sleep(after).await;
+        }
+
+        /// Whether the link's reading has ended, a moment given it.
+        async fn ended(&self) -> bool {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+            self.read.is_finished()
+        }
+    }
+
+    /// How wren's words are taken to join from skiff: as they are.
+    fn there() -> crate::link::starts::There {
+        Arc::new(|_: &str, words: &[String]| words.to_vec())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_link_silent_for_ten_seconds_after_a_move_fails_as_a_path_timed_out() {
+        let link = minded(true);
+        let (mut asked, _reaching) = link.asks.reach("wren", there());
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        assert!(
+            !link.ended().await && asked.try_recv().is_err(),
+            "nothing is asked and nothing ends while the addresses stand"
+        );
+        link.moves(Duration::from_secs(2)).await;
+        let ask = asked.try_recv().expect("wren is asked for a word");
+        assert!(matches!(ask.asked, crate::link::starts::Asked::Stood));
+        tokio::time::sleep(Duration::from_secs(8)).await;
+        assert!(!link.ended().await, "it has ten seconds to say anything");
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        let (read, ended) = link.read.await.expect("the reading ends");
+        let error = ended.expect_err("the reading fails");
+        assert_eq!(
+            (error.kind(), error.to_string(), read),
+            (
+                io::ErrorKind::TimedOut,
+                "wren said nothing in the 10s after this machine's own addresses moved, though \
+                 asked for a word, so the path to it is taken as gone"
+                    .to_owned(),
+                Vec::new()
+            )
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_link_that_says_anything_in_the_ten_seconds_stands_though_no_answer_came() {
+        let mut link = minded(true);
+        let (_asked, _reaching) = link.asks.reach("wren", there());
+        link.moves(Duration::from_secs(5)).await;
+        link.far
+            .write_all(b"a word\n")
+            .await
+            .expect("wren says one");
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        assert!(
+            !link.ended().await,
+            "its path carried a word since the move"
+        );
+        link.far.shutdown().await.expect("wren closes");
+        let (read, ended) = link.read.await.expect("the reading ends");
+        assert_eq!(
+            (read, ended.ok()),
+            (b"a word\n".to_vec(), Some(7)),
+            "and all wren said was read as it came"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_link_whose_ask_is_answered_stands_and_is_asked_again_at_the_next_move() {
+        let link = minded(true);
+        let (mut asked, _reaching) = link.asks.reach("wren", there());
+        for last in [5, 7] {
+            *link.sends.lock().expect("what it sends from") = at([192, 0, 2, last]);
+            tokio::time::sleep(Duration::from_secs(2)).await;
+            let ask = asked.try_recv().expect("wren is asked at each move");
+            let _ = ask
+                .answer
+                .send(Err("wren keeps no word of a take".to_owned()));
+            tokio::time::sleep(Duration::from_secs(60)).await;
+            assert!(!link.ended().await, "a refusal is an answer, and a word");
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_link_no_ask_crosses_stands_as_it_did() {
+        // No link reaches wren for skiff's asks, so the ask ends at
+        // once and unanswered; and a way that pins no name is minded
+        // by nothing at all.
+        for named in [true, false] {
+            let link = minded(named);
+            link.moves(Duration::from_secs(60)).await;
+            assert!(!link.ended().await, "named: {named}");
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_link_is_minded_no_longer_than_its_minding_is_kept() {
+        let mut link = minded(true);
+        let (_asked, _reaching) = link.asks.reach("wren", there());
+        link.moves(Duration::from_secs(5)).await;
+        drop(link.minding.take());
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        assert!(!link.ended().await);
     }
 }

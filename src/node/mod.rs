@@ -3196,13 +3196,13 @@ async fn linking(
         let (ended, said) = match dialling {
             Ok(mut connection) => {
                 let said = connection.said.take();
-                let starting = Some(starting.clone());
+                let _minding = refusals.moved.minds(&mut connection, &starting);
                 let ended = link::run(
                     store.clone(),
                     &membership,
                     connection,
                     shares.clone(),
-                    starting,
+                    Some(starting.clone()),
                 )
                 .await;
                 (ended, said_why(said).await)
@@ -21589,6 +21589,8 @@ mod tests {
     // this file further, nor do those of what a link is handed, nor
     // those of a lend handed here that no link reaches its lender for.
     mod apart;
+    // And what a node does as its machine's own addresses move.
+    mod addresses_moved;
     // Kept apart for the same reason: a seat carried from a room
     // beside to a machine that keeps which one made it.
     mod beside;
