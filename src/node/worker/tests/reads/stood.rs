@@ -424,6 +424,16 @@ async fn a_seat_gone_by_its_turn_has_no_room_asked_for_it() {
     let mut gone = client_of(&room);
     gone.say(&of_godwit);
     gone.say(&json!("Builders"));
+    // It hangs up by ending its socket both ways, which the node
+    // meets at once whatever copies of it stand. A close alone is met
+    // only once every copy is shut, and a process another case starts
+    // holds one from its fork to its exec: on a busy machine the node
+    // could find the seat still there at its turn and hand its ask on
+    // as the second (council 000171, 8 December 2026; `apart.rs`
+    // counted the same of its own case).
+    gone.writing
+        .shutdown(std::net::Shutdown::Both)
+        .expect("it hangs up");
     drop(gone);
     // A read of the realm answered after, so the node has had the
     // gone seat's lines. Its place and the first's are the two a
