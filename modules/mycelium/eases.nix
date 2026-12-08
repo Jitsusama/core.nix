@@ -53,10 +53,10 @@ in
         what it carries: one parked session at a time, off the screen and
         part way through nothing, into a fence no weaker and behind no door
         wider than here's, as each machine declares them, spaced apart and
-        capped each day by mycelium's own terms. Only a parked session is
-        carried, so with `easesSleep` off it carries only those the harness
-        parked once its own rule held. The
-        session's harness must take a carry from the node, or the carry is
+        capped each day by mycelium's own terms, or at the count
+        `easesCarriesADay` sets in place of its 48. Only a parked session
+        is carried, so with `easesSleep` off it carries only those the
+        harness parked once its own rule held. The session's harness must take a carry from the node, or the carry is
         kept and told but never made. It never carries a session the person
         has written in or one leading others, nor one whose harness doesn't
         say which, and reads its limits back from what it keeps, so a
