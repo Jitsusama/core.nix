@@ -63315,11 +63315,12 @@ esac
             "the start osprey linked for is told the time its room was given: {first}"
         );
         assert!(
-            second.contains(
-                "it waited beside the start osprey linked for, whose room was given 600s \
+            second.ends_with(
+                "; it waited beside the start osprey linked for, whose room was given 600s \
                  to be handed delta and wasn't seen to be"
             ) && !second.contains("no machine is made"),
-            "the start that waited beside it says so, and is refused nothing for it: {second}"
+            "the start that waited beside it says so last, after its refusal, and is \
+             refused nothing for it: {second}"
         );
         assert!(
             asked_for_offers(&said) > 0,
