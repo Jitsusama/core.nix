@@ -1493,4 +1493,133 @@ mod tests {
             "the newest that fit, the oldest let go"
         );
     }
+
+    /// The carries a file keeps that holds HARBOR's line, with `more`
+    /// on it, and then each of `lines`, as [`read`] reads them.
+    fn kept_with(more: &Value, lines: &[Value]) -> Vec<Kept> {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("carries.jsonl");
+        let mut line = harbour().line;
+        for (field, said) in more.as_object().into_iter().flatten() {
+            line[field] = said.clone();
+        }
+        let said: Vec<String> = std::iter::once(&line)
+            .chain(lines)
+            .map(Value::to_string)
+            .collect();
+        fs::write(&file, said.join("\n") + "\n").expect("the carries are kept");
+        read(&file, jiff::Timestamp::MIN).expect("they read")
+    }
+
+    /// How `kept` stands as `seen`, as its record says it: its state,
+    /// and the step it says it failed at.
+    fn stands(kept: &Kept, seen: &Seen, now: jiff::Timestamp) -> (Value, Value) {
+        let record = fields(kept, &judged(kept, seen, now));
+        (record["state"].clone(), record["failed"].clone())
+    }
+
+    // The first real carry off a person's machine, 8 December 2026: the
+    // node carried it on, its push failed, and it stood carrying, then
+    // stuck, its session read as on its way for an hour.
+    #[test]
+    fn a_carry_its_node_kept_as_failed_stands_failed_unless_its_session_is_seen() {
+        let failure = json!({"failed": "s-harbour:2026-11-15T20:00:00Z", "step": "push",
+                             "said": "2026-11-15T20:01:00Z"});
+        let kept = kept_with(&json!({}), std::slice::from_ref(&failure));
+        let [kept] = kept.as_slice() else {
+            panic!("the node's own line is no carry: {kept:?}");
+        };
+        let failed = (json!("failed"), json!("push"));
+        for (seen, minutes, stood, said) in [
+            (
+                Seen::default(),
+                5,
+                failed.clone(),
+                "gone from here and seen nowhere",
+            ),
+            (
+                Seen::default(),
+                31,
+                failed.clone(),
+                "and never stuck for it",
+            ),
+            (
+                on("skiff", false),
+                5,
+                failed.clone(),
+                "or here still, never gone",
+            ),
+            (
+                quest_on(&["skiff"]),
+                5,
+                failed.clone(),
+                "though its quest goes on here",
+            ),
+            (
+                on("tern", true),
+                5,
+                (json!("arrived"), Value::Null),
+                "running where it went",
+            ),
+            (
+                on("skiff", true),
+                5,
+                (json!("back"), Value::Null),
+                "here again after leaving",
+            ),
+            (
+                Seen {
+                    refused: Some("it holds a lease".to_owned()),
+                    ..Seen::default()
+                },
+                5,
+                (json!("refused"), Value::Null),
+                "refused, which its session stayed to write",
+            ),
+        ] {
+            assert_eq!(
+                stands(kept, &seen, after(minutes)),
+                stood,
+                "{said}: {seen:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn only_the_nodes_own_line_of_that_very_carry_says_it_failed() {
+        let now = after(5);
+        let carrying = (json!("carrying"), Value::Null);
+        // A carry's own line is filled with its asker's words.
+        let own = kept_with(&json!({"failed": "push"}), &[]);
+        assert_eq!(
+            stands(&own[0], &Seen::default(), now),
+            carrying,
+            "its own line saying so says nothing"
+        );
+        let another = json!({"failed": "s-harbour:2026-11-15T19:00:00Z", "step": "push"});
+        let stepless = json!({"failed": "s-harbour:2026-11-15T20:00:00Z"});
+        let kept = kept_with(&json!({}), &[another, stepless]);
+        assert_eq!(kept.len(), 1, "neither is a carry: {kept:?}");
+        assert_eq!(
+            stands(&kept[0], &Seen::default(), now),
+            carrying,
+            "nor another carry's failure, nor one that names no step"
+        );
+        let first = json!({"failed": "s-harbour:2026-11-15T20:00:00Z", "step": "push"});
+        let last = json!({"failed": "s-harbour:2026-11-15T20:00:00Z", "step": "share"});
+        let kept = kept_with(&json!({}), &[first, last]);
+        assert_eq!(
+            stands(&kept[0], &Seen::default(), now),
+            (json!("failed"), json!("share")),
+            "the last said of it is the one that stands"
+        );
+        let settled = json!({"settle": {"did": "settled", "let": 2}});
+        let last = json!({"failed": "s-harbour:2026-11-15T20:00:00Z", "step": "answer"});
+        let kept = kept_with(&settled, &[last]);
+        assert_eq!(
+            stands(&kept[0], &Seen::default(), now),
+            (json!("arrived"), Value::Null),
+            "one that settled was judged arrived then, and stands so"
+        );
+    }
 }
