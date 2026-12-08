@@ -19,14 +19,12 @@
 //! left as it is and its writer told to take main in, as before, with
 //! which of these it was.
 //!
-//! The merge is weighed before the tree is touched, by `git
-//! merge-tree`, which writes objects and moves nothing. One that
-//! clashes is made by no one here. Neither is one that would write
-//! where a file that isn't committed stands, at a path the merge adds
-//! or at a folder on the way to it: git refuses to write over one it
-//! doesn't ignore, and writes over one it does without a word. That
-//! tree's writer is told the file, and to move or commit it before
-//! main is taken in, since a merge by hand loses it the same way.
+//! The merge is weighed before the tree is touched (`brought/way.rs`).
+//! One that clashes is made by no one here, and neither is one that
+//! would write where a file that isn't committed stands. That tree's
+//! writer is told the files, and to move or commit them and ask
+//! again, as the last thing said (`Brought::Stuck`): a merge by hand
+//! loses them the same way.
 //!
 //! A program's own clone is left too, and nothing is said of why. An
 //! asker that says it leaves drafts (`draft::LEAVES`), as lock-follows
@@ -39,20 +37,22 @@
 //!
 //! Main is taken in by a merge, never a rebase: the head's commits
 //! stay the ones that were read and that GitHub shows, and the push
-//! left to its writer is a plain one. The merge is made by the tree's
-//! own git under its own config: signed where that signs, by whichever
-//! key its signer picks with no terminal to ask at, with its hooks,
-//! and under no bound. That it is about to be made is said first, so
-//! an ask stopped part-way leaves nothing unannounced. What it made is
-//! read back, and a head that isn't the merge of the commit asked of
-//! and main starts no run. A merge git can't finish, as where a hook
-//! or its signer fails, is taken back where the merge under way is the
-//! one this ask began, and the writer told to take main in, with git's
-//! words. Two asks in one tree at once can each take the other's merge
-//! for its own, which leaves the tree as it was. Where the tree isn't
-//! as it was after either, the line says so and what it was, and is the last
-//! said (`Brought::Stuck`): taking main in is no step for a tree in
-//! an unknown state.
+//! left to its writer is a plain one. The merge made is the tree that
+//! was weighed, committed as the merge of the head and main and signed
+//! where the tree's config signs commits, by whichever key its signer
+//! picks with no terminal to ask at; no hook of a commit's runs. The
+//! tree is then moved to it by a fast-forward that is told to write
+//! over no file git ignores and heeds no merge options of the
+//! branch's, so nothing in the asker's config makes another merge of
+//! it. Git refuses the move whole or makes it whole: no merge is ever
+//! left under way, so none is taken back, and a tree whose commit or
+//! move git refused is as it was. That the tree is about to be moved
+//! is said first, so an ask stopped part-way leaves nothing
+//! unannounced. What it made is read back, and a head that isn't that
+//! merge starts no run. Where the tree isn't as it was after a
+//! refusal, or its head isn't the merge, the line says so and is the
+//! last said (`Brought::Stuck`): taking main in is no step for a tree
+//! in an unknown state.
 //!
 //! Nothing is pushed: the branch GitHub shows is its writer's to move,
 //! and the line says the push that is left and the ask that follows
@@ -62,9 +62,12 @@
 use std::path::Path;
 
 use crate::going::Gate;
-use crate::ready::merged::{conflicting, named};
 use crate::ready::plainly;
 use crate::state::short;
+
+mod way;
+
+use way::{clear, in_the_way, weighed};
 
 /// Git as this asks it, in the asking tree.
 type Git<'a> = dyn Fn(&[&str]) -> Result<String, String> + 'a;
@@ -75,9 +78,10 @@ type Git<'a> = dyn Fn(&[&str]) -> Result<String, String> + 'a;
 pub enum Brought {
     /// The tree is left as it is, with why where its writer is told.
     Left(Option<String>),
-    /// The tree was moved and isn't as it was, or doesn't hold the
-    /// merge that was meant: what its writer is told, and all they
-    /// are told.
+    /// Taking main in by hand is no next step: the tree was moved and
+    /// isn't as it was, doesn't hold the merge that was meant, or
+    /// holds files a merge would write over. What its writer is told,
+    /// and all they are told.
     Stuck(String),
     /// Main was taken in as `head`: whether this ask sent that head to
     /// run, and what its writer is told.
@@ -223,8 +227,12 @@ pub fn bring(asked: &Asked, run: &dyn Fn(&str) -> (bool, Option<String>)) -> Bro
         Ok(merge) => merge,
         Err(why) => return Brought::Left(Some(why)),
     };
-    if let Err(why) = clear(&git, asked.folder, &merge.writes) {
-        return Brought::Left(Some(why));
+    let way = match clear(&git, asked.folder, &merge.writes) {
+        Ok(way) => way,
+        Err(why) => return Brought::Left(Some(why)),
+    };
+    if !way.is_empty() {
+        return Brought::Stuck(in_the_way(&way, merge.clash.as_deref()));
     }
     if let Some(clash) = merge.clash {
         return Brought::Left(Some(format!(
@@ -232,17 +240,18 @@ pub fn bring(asked: &Asked, run: &dyn Fn(&str) -> (bool, Option<String>)) -> Bro
              clash, and merging it here clashes{clash}"
         )));
     }
-    let merges = || merged(asked.folder, asked.main);
+    let merges = || merged(asked, branch, &merge.tree);
     moved(&git, asked, branch, &merges, run)
 }
 
-/// Make the merge `asked` names with `merge`, on `branch` in the tree
-/// `git` reads, and start the run at the head it made with `run`.
+/// Make the merge `asked` names with `merge`, which gives the commit
+/// it moved the tree to, on `branch` in the tree `git` reads, and
+/// start the run at that head with `run`.
 fn moved(
     git: &Git,
     asked: &Asked,
     branch: &str,
-    merge: &dyn Fn() -> Result<(), String>,
+    merge: &dyn Fn() -> Result<String, String>,
     run: &dyn Fn(&str) -> (bool, Option<String>),
 ) -> Brought {
     eprintln!(
@@ -250,18 +259,17 @@ fn moved(
         short(asked.main),
         plainly(branch)
     );
-    if let Err(why) = merge() {
-        return undone(git, (asked.commit, asked.main), &why);
-    }
-    let new = match made(git, asked.commit, asked.main) {
+    let new = match merge() {
         Ok(new) => new,
-        Err(amiss) => {
-            return Brought::Stuck(format!(
-                "merge-net merged origin's main in here, and {amiss}, so it starts no run: \
-                 read git log here before anything else is done in this tree"
-            ));
-        }
+        Err(why) => return undone(git, asked.commit, &why),
     };
+    if let Err(amiss) = made(git, &new) {
+        return Brought::Stuck(format!(
+            "merge-net merged origin's main in here as {}, and {amiss}, so it starts no \
+             run: read git log here before anything else is done in this tree",
+            short(&new)
+        ));
+    }
     let (sent, runs) = run(&new);
     let said = taken(asked.main, branch, &new, runs.as_deref());
     Brought::Taken {
@@ -291,184 +299,86 @@ fn under_way(git: &Git) -> Option<String> {
     git(&["rev-parse", "--quiet", "--verify", "MERGE_HEAD"]).ok()
 }
 
-/// What merging origin's main into a tree's head makes, weighed with
-/// nothing in the tree moved.
-struct Weighed {
-    /// Each path the merge holds that the head doesn't, or holds as
-    /// another kind of file: where git writes what wasn't there.
-    writes: Vec<String>,
-    /// Where the merge clashes, as a refusal names the files, if it
-    /// does.
-    clash: Option<String>,
-}
-
-/// What merging `main` into the head of the tree at `folder` makes, or
-/// what its writer is told where git can't say. A merge that clashes
-/// writes too, its markers and what either side left, so its paths are
-/// read all the same.
-fn weighed(folder: &Path, main: &str) -> Result<Weighed, String> {
-    let unweighed = |why: &str| {
-        format!(
-            "merge-net couldn't weigh the merge of origin's main here, so it takes main \
-             in for no one here: {}",
-            plainly(why.trim())
-        )
-    };
+/// Commit `tree` as the merge of the head and main `asked` names, and
+/// move the tree asked from, on `branch`, to that commit, which is
+/// given; or what git said where it made or moved nothing.
+fn merged(asked: &Asked, branch: &str, tree: &str) -> Result<String, String> {
     let ran = |arguments: &[&str]| {
         crate::gits::git()
             .arg("-C")
-            .arg(folder)
+            .arg(asked.folder)
             .args(arguments)
             .output()
-            .map_err(|error| unweighed(&format!("running git: {error}")))
+            .map_err(|error| format!("running git: {error}"))
     };
-    let merged = ran(&[
-        "merge-tree",
-        "--write-tree",
-        "--name-only",
-        "-z",
-        "HEAD",
-        main,
-    ])?;
-    let said = String::from_utf8_lossy(&merged.stdout);
-    let tree = said.split('\0').next().unwrap_or_default();
-    let clash = match merged.status.code() {
-        Some(0) if !tree.is_empty() => None,
-        // A clash exits 1 and writes a tree with its markers in.
-        Some(1) if !tree.is_empty() => Some(conflicting(&said)),
-        _ => return Err(unweighed(&String::from_utf8_lossy(&merged.stderr))),
-    };
-    let adds = ["--name-only", "-z", "--no-renames", "--diff-filter=AT"];
-    let differs = ran(&[&["diff"], &adds[..], &["HEAD", tree]].concat())?;
-    if !differs.status.success() {
-        return Err(unweighed(&String::from_utf8_lossy(&differs.stderr)));
-    }
-    // Each name as git gave it: one that isn't text can't be asked
-    // after, so nothing is made of the rest either.
-    let writes = differs
-        .stdout
-        .split(|byte| *byte == 0)
-        .filter(|name| !name.is_empty())
-        .map(|name| String::from_utf8(name.to_vec()))
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|_| unweighed("a file the merge writes has a name that isn't text"))?;
-    Ok(Weighed { writes, clash })
-}
-
-/// That no file that isn't committed stands, in the tree at `folder`,
-/// where the merge `writes`, or what its writer is told. Git writes
-/// over such a file where it ignores it, and a file is its writer's
-/// whether git heeds it or not; one git doesn't ignore it would refuse
-/// the merge for, which is said here first, the same way. A file
-/// stands in the way at the path itself or at a folder on the way to
-/// it, which git clears to make the folder; a folder where a file is
-/// written does where anything in it isn't committed. What stands
-/// there is asked of git, which knows a file committed under a name
-/// the filesystem holds as another.
-fn clear(git: &Git, folder: &Path, writes: &[String]) -> Result<(), String> {
-    let unread = |why: String| {
-        format!(
-            "merge-net couldn't read what stands where the merge of origin's main writes, \
-             so it takes main in for no one here: {}",
-            plainly(&why)
-        )
-    };
-    for file in writes {
-        let above = file.match_indices('/').map(|(cut, _)| &file[..cut]);
-        for at in above.chain([file.as_str()]) {
-            match folder.join(at).symlink_metadata() {
-                // Nothing stands here, nor below.
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => break,
-                Err(error) => return Err(unread(format!("{at}: {error}"))),
-                Ok(found) if found.is_dir() && at.len() < file.len() => continue,
-                Ok(_) => {}
-            }
-            let others = [
-                "--literal-pathspecs",
-                "ls-files",
-                "-z",
-                "--others",
-                "--",
-                at,
-            ];
-            let stands = git(&others).map_err(unread)?;
-            if let Some(other) = stands.split('\0').find(|other| !other.is_empty()) {
-                return Err(format!(
-                    "merge-net takes origin's main in itself only where the merge writes \
-                     over no file that isn't committed, and it would over {} in this tree: \
-                     move it away or commit it before main is taken in, since git writes \
-                     over a file it ignores without a word",
-                    named(other)
-                ));
-            }
-            // What stands here is committed, and git's to move.
-            break;
-        }
-    }
-    Ok(())
-}
-
-/// Merge `main` into the branch checked out in `folder`, or what git
-/// said on either stream: a clash is told on the first.
-fn merged(folder: &Path, main: &str) -> Result<(), String> {
-    let subject = format!("chore: take main in at {}", short(main));
-    let ran = crate::gits::git()
-        .arg("-C")
-        .arg(folder)
-        .args(["merge", "--no-ff", "--no-edit", "-m", &subject, main])
-        .output()
-        .map_err(|error| format!("running git: {error}"))?;
-    if ran.status.success() {
-        return Ok(());
-    }
-    let said: Vec<String> = [&ran.stdout, &ran.stderr]
-        .into_iter()
-        .map(|words| String::from_utf8_lossy(words).trim().to_owned())
-        .filter(|words| !words.is_empty())
-        .collect();
-    Err(format!(
-        "git merge of {} failed: {}",
-        short(main),
+    let words = |ran: &std::process::Output| {
+        let said: Vec<String> = [&ran.stdout, &ran.stderr]
+            .into_iter()
+            .map(|words| String::from_utf8_lossy(words).trim().to_owned())
+            .filter(|words| !words.is_empty())
+            .collect();
         said.join("; ")
+    };
+    // A merge is signed where commits are, which plumbing isn't told
+    // by config: unset, git says nothing and nothing is signed.
+    let signs = ran(&["config", "--type=bool", "--get", "commit.gpgsign"])?;
+    let signs = String::from_utf8_lossy(&signs.stdout).trim() == "true";
+    let subject = format!("chore: take main in at {}", short(asked.main));
+    let mut commit = vec!["commit-tree"];
+    if signs {
+        commit.push("-S");
+    }
+    commit.extend(["-p", asked.commit, "-p", asked.main, "-m", &subject, tree]);
+    let made = ran(&commit)?;
+    let new = String::from_utf8_lossy(&made.stdout).trim().to_owned();
+    if !made.status.success() || new.is_empty() {
+        return Err(format!(
+            "git couldn't commit the merge of {}: {}",
+            short(asked.main),
+            words(&made)
+        ));
+    }
+    // The branch's own merge options would make another merge of it,
+    // as `-s ours` does, so they are set to nothing for this move.
+    let unsteered = format!("branch.{branch}.mergeOptions=");
+    let forward = ["merge", "--ff-only", "--no-overwrite-ignore", "--quiet"];
+    let moved = ran(&[&["-c", &unsteered], &forward[..], &[&new]].concat())?;
+    if moved.status.success() {
+        return Ok(new);
+    }
+    Err(format!(
+        "git made the merge of {} as {} and couldn't move this tree to it, so where git \
+         names a file, move or commit that before main is taken in by hand: {}",
+        short(asked.main),
+        short(&new),
+        words(&moved)
     ))
 }
 
-/// The head the merge of `commit` and `main` left in the tree `git`
-/// reads, or what is amiss where its head isn't that merge: a hook, or
-/// a hand in the tree meanwhile, may have left another. It is asked
-/// with each of its parents, so one with a third isn't taken for it.
-fn made(git: &Git, commit: &str, main: &str) -> Result<String, String> {
-    let read = git(&["rev-list", "--parents", "--max-count=1", "HEAD"]).map_err(|why| {
+/// That the head of the tree `git` reads is `new`, the merge this ask
+/// made, or what is amiss: a hook, or a hand in the tree meanwhile,
+/// may have left another.
+fn made(git: &Git, new: &str) -> Result<(), String> {
+    let head = git(&["rev-parse", "HEAD"]).map_err(|why| {
         format!(
             "this tree's head couldn't be read after it ({})",
             plainly(&why)
         )
     })?;
-    let mut names = read.split_whitespace();
-    let new = names.next().unwrap_or_default();
-    if !new.is_empty() && names.eq([commit, main]) {
-        return Ok(new.to_owned());
+    if head == new {
+        return Ok(());
     }
     Err(format!(
-        "this tree's head isn't the merge of {} and {} that makes",
-        short(commit),
-        short(main)
+        "this tree's head is {}, not that merge",
+        short(&head)
     ))
 }
 
-/// What became of a tree where git couldn't take `main` in at `commit`,
-/// for `why`, once what this ask began is taken back. No merge was
-/// under way before (`held`), so one of `main` that is now is this
-/// ask's; one of another commit is a hand's, or another ask's, begun
-/// since, and is left.
-fn undone(git: &Git, (commit, main): (&str, &str), why: &str) -> Brought {
-    let aborted = if under_way(git).as_deref() == Some(main) {
-        git(&["merge", "--abort"]).map(|_| ())
-    } else {
-        Ok(())
-    };
-    let as_it_was = aborted.is_ok()
-        && under_way(git).is_none()
+/// What became of a tree at `commit` where git couldn't take main in,
+/// for `why`. Git makes the move whole or not at all, so the tree is
+/// read to be as it was, and said as that only where it is.
+fn undone(git: &Git, commit: &str, why: &str) -> Brought {
+    let as_it_was = under_way(git).is_none()
         && git(&["rev-parse", "HEAD"]).is_ok_and(|head| head == commit)
         && git(&["status", "--porcelain", "--untracked-files=no"])
             .is_ok_and(|dirty| dirty.is_empty());
@@ -479,13 +389,10 @@ fn undone(git: &Git, (commit, main): (&str, &str), why: &str) -> Brought {
              was: {why}"
         )));
     }
-    let back = aborted.err().map_or_else(String::new, |back| {
-        format!(", as taking the merge back failed ({})", plainly(&back))
-    });
     Brought::Stuck(format!(
         "merge-net couldn't take origin's main in here itself, and this tree isn't as it \
-         was{back}: it was at {} with nothing uncommitted, and git status says how it \
-         stands now; merge-net does nothing more here: {why}",
+         was: it was at {} with nothing uncommitted, and git status says how it stands \
+         now; merge-net does nothing more here: {why}",
         short(commit)
     ))
 }

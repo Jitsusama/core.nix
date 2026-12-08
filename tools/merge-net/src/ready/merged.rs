@@ -407,6 +407,12 @@ pub(in crate::ready) fn conflicting(said: &str) -> String {
     if files.is_empty() {
         return String::new();
     }
+    format!(" in {}", among(&files))
+}
+
+/// The first few of `files` as a refusal names them, and how many more
+/// there are.
+pub(in crate::ready) fn among(files: &[String]) -> String {
     let named = match files.len() {
         count if count <= CONFLICTING + 1 => count,
         _ => CONFLICTING,
@@ -415,7 +421,7 @@ pub(in crate::ready) fn conflicting(said: &str) -> String {
         0 => String::new(),
         more => format!(" and {more} more"),
     };
-    format!(" in {}{more}", files[..named].join(", "))
+    format!("{}{more}", files[..named].join(", "))
 }
 
 /// The commit `commit` lands on `main` as in the repository at `repo`:

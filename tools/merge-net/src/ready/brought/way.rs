@@ -1,0 +1,207 @@
+//! What stands in the way of the merge `ready` makes in a writer's
+//! tree, read before anything in the tree is moved.
+//!
+//! The merge is weighed by `git merge-tree`, which writes objects and
+//! moves nothing, and the tree it makes is the one committed, so what
+//! is weighed is what is made. One that clashes is made by no one
+//! here. Each path that tree holds and the head doesn't is where the
+//! move writes what wasn't there. A file that isn't committed standing
+//! at one, or at a folder on the way to it, is its writer's whether
+//! git ignores it or not, and so is anything not committed in a folder
+//! the merge makes a file.
+//!
+//! What stands at a path is asked of git twice: for files it doesn't
+//! track there, and, where it names none, for files it does. Only a
+//! path git names as committed, or an empty folder, is clear. Git
+//! saying nothing to both is no answer: a file under another case of
+//! the name, on a filesystem that folds case, and a file in a checkout
+//! nested in the tree are named by neither.
+//!
+//! Git guards the move as well (`brought.rs`), so a file that appears
+//! between this reading and the move isn't lost. This reading is what
+//! names the files to their writer before anything is tried, and says
+//! that a merge by hand loses them the same way.
+
+use std::ffi::OsStr;
+use std::os::unix::ffi::OsStrExt;
+use std::path::{Path, PathBuf};
+
+use super::Git;
+use crate::ready::merged::{among, conflicting, named};
+use crate::ready::plainly;
+
+/// What merging origin's main into a tree's head makes, weighed with
+/// nothing in the tree moved.
+pub(super) struct Weighed {
+    /// The tree the merge makes, which holds a clash's marks where it
+    /// clashes.
+    pub tree: String,
+    /// Each path that tree holds and the head doesn't: where the move
+    /// writes what wasn't there.
+    pub writes: Vec<PathBuf>,
+    /// Where the merge clashes, as a refusal names the files, if it
+    /// does.
+    pub clash: Option<String>,
+}
+
+/// What merging `main` into the head of the tree at `folder` makes, or
+/// what its writer is told where git can't say. A merge that clashes
+/// writes too, its marks and what either side left, so its paths are
+/// read all the same.
+pub(super) fn weighed(folder: &Path, main: &str) -> Result<Weighed, String> {
+    let unweighed = |why: &str| {
+        format!(
+            "merge-net couldn't weigh the merge of origin's main here, so it takes main \
+             in for no one here: {}",
+            plainly(why.trim())
+        )
+    };
+    let ran = |arguments: &[&str]| {
+        crate::gits::git()
+            .arg("-C")
+            .arg(folder)
+            .args(arguments)
+            .output()
+            .map_err(|error| unweighed(&format!("running git: {error}")))
+    };
+    let merged = ran(&[
+        "merge-tree",
+        "--write-tree",
+        "--name-only",
+        "-z",
+        "HEAD",
+        main,
+    ])?;
+    let said = String::from_utf8_lossy(&merged.stdout);
+    let tree = said.split('\0').next().unwrap_or_default();
+    let clash = match merged.status.code() {
+        Some(0) if !tree.is_empty() => None,
+        // A clash exits 1 and writes a tree with its marks in.
+        Some(1) if !tree.is_empty() => Some(conflicting(&said)),
+        _ => return Err(unweighed(&String::from_utf8_lossy(&merged.stderr))),
+    };
+    // Asked of git's plumbing, which no config of the asker's or of
+    // the tree's leaves a path out of, and with the paths' place
+    // ended, so a file of the tree's named as a revision is no doubt.
+    let differs = ran(&[
+        "diff-tree",
+        "-r",
+        "--name-only",
+        "-z",
+        "--diff-filter=A",
+        "--ignore-submodules=none",
+        "HEAD",
+        tree,
+        "--",
+    ])?;
+    if !differs.status.success() {
+        return Err(unweighed(&String::from_utf8_lossy(&differs.stderr)));
+    }
+    let writes = differs
+        .stdout
+        .split(|byte| *byte == 0)
+        .filter(|name| !name.is_empty())
+        .map(|name| PathBuf::from(OsStr::from_bytes(name)))
+        .collect();
+    Ok(Weighed {
+        tree: tree.to_owned(),
+        writes,
+        clash,
+    })
+}
+
+/// Each file that isn't committed standing, in the tree at `folder`,
+/// where the merge `writes`, as a refusal names it: none where the
+/// tree is clear. Where the tree or git can't say what stands at one,
+/// what its writer is told.
+pub(super) fn clear(git: &Git, folder: &Path, writes: &[PathBuf]) -> Result<Vec<String>, String> {
+    let unread = |why: String| {
+        format!(
+            "merge-net couldn't read what stands where the merge of origin's main writes, \
+             so it takes main in for no one here: {}",
+            plainly(&why)
+        )
+    };
+    let mut way: Vec<String> = Vec::new();
+    for file in writes {
+        let mut above: Vec<&Path> = file
+            .ancestors()
+            .filter(|at| !at.as_os_str().is_empty())
+            .collect();
+        above.reverse();
+        for at in above {
+            let shown = named(&at.to_string_lossy());
+            let found = match folder.join(at).symlink_metadata() {
+                // Nothing stands here, nor below.
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => break,
+                Err(error) => return Err(unread(format!("{shown}: {error}"))),
+                Ok(found) => found,
+            };
+            if found.is_dir() && at != file.as_path() {
+                continue;
+            }
+            let Some(name) = at.to_str() else {
+                return Err(unread(format!(
+                    "{shown} stands there, under a name that isn't text"
+                )));
+            };
+            let asked = |which: &[&str]| {
+                let listed = [
+                    &["--literal-pathspecs", "ls-files", "-z"],
+                    which,
+                    &["--", name],
+                ];
+                git(&listed.concat()).map_err(unread)
+            };
+            let others = asked(&["--others"])?;
+            let mut stands: Vec<String> = others
+                .split('\0')
+                .filter(|other| !other.is_empty())
+                .map(named)
+                .collect();
+            // Git names nothing it doesn't track here: what stands is
+            // clear only where git names it as committed, or it is a
+            // folder holding nothing.
+            if stands.is_empty()
+                && asked(&[])?.is_empty()
+                && !(found.is_dir() && empty(&folder.join(at)))
+            {
+                stands.push(shown);
+            }
+            for stood in stands {
+                if !way.contains(&stood) {
+                    way.push(stood);
+                }
+            }
+            break;
+        }
+    }
+    Ok(way)
+}
+
+/// Whether the folder at `path` holds nothing, which a file may take
+/// the place of.
+fn empty(path: &Path) -> bool {
+    // A folder that can't be read isn't known to hold nothing.
+    std::fs::read_dir(path).is_ok_and(|mut within| within.next().is_none())
+}
+
+/// What a writer is told where the merge would write over `files`,
+/// and where it clashes too, as `clash` names the files. It is the
+/// last thing said: taking main in by hand is no next step while the
+/// files stand there.
+pub(super) fn in_the_way(files: &[String], clash: Option<&str>) -> String {
+    let clashes = clash.map_or_else(String::new, |clash| {
+        format!("; the merge clashes too{clash}, so main is then taken in by hand")
+    });
+    format!(
+        "merge-net takes origin's main in itself only where the merge writes over no file \
+         that isn't committed, and it would over {} in this tree: move what is named away \
+         or commit it, then ask merge-net ready again; a merge by hand before that loses \
+         it, since git writes over a file it ignores without a word{clashes}",
+        among(files)
+    )
+}
+
+#[cfg(test)]
+mod tests;
