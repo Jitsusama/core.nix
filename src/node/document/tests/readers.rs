@@ -5,7 +5,7 @@
 //! front matter closes with none through its closing line, what lies
 //! below it is read by no one.
 
-use super::super::{kept_home, readme_says_home, text_says_home};
+use super::super::{README_READ, kept_home, readme_says_home, text_says_home};
 use super::{KESTRL, write};
 
 /// A front matter that closes without the mark.
@@ -153,4 +153,23 @@ fn what_would_land_is_read_as_written_above_its_opening() {
         text_says_home(b" \t\n\n---\ndocuments: home\n---\n"),
         "a line of spaces and tabs is blank as written"
     );
+}
+
+// A README is read a megabyte in: three dashes that are the last
+// thing read, with no line end after them, may begin a longer line
+// that closes nothing, so where the read ran to its bound they close
+// no front matter, and nothing certain is known of a mark below.
+#[test]
+fn a_closing_line_cut_short_by_what_is_read_closes_nothing() {
+    let most = usize::try_from(README_READ).expect("what is read fits");
+    let front = "---\nid: a\n";
+    let filler = "x".repeat(most - front.len() - "\n---".len());
+    for after in ["-\ndocuments: home\n---\n", "x\ndocuments: home\n---\n"] {
+        let readme = format!("{front}{filler}\n---{after}");
+        assert_eq!(
+            read(&readme),
+            ("Ok(Marked)".to_owned(), true, false),
+            "a README whose closing line is cut before {after:?}"
+        );
+    }
 }
