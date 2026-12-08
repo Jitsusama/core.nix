@@ -176,6 +176,23 @@ pub mod tests {
         Scratch(root)
     }
 
+    #[test]
+    fn two_folders_asked_by_one_name_are_each_their_own() {
+        let first = scratch("one-name");
+        fs::write(first.join("kept"), "").unwrap();
+        let second = scratch("one-name");
+        assert_ne!(&*first, &*second, "two askers were given one folder");
+        assert!(
+            first.join("kept").exists(),
+            "making the second folder cleared the first"
+        );
+        drop(second);
+        assert!(
+            first.join("kept").exists(),
+            "the second folder's end took the first away"
+        );
+    }
+
     /// A USB camera as sysfs shows one, with its control interface (which
     /// the node's device is), a streaming interface, and an audio interface
     /// that has an alternate setting of its own.
