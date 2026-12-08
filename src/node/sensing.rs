@@ -2488,6 +2488,100 @@ mod tests {
         assert_eq!(told[0]["told"][0]["unit"], json!(three));
     }
 
+    /// A node's sensing whose one cell AAAAAA senses a change of
+    /// tern's, open to every cell, and one of skiff's, open to an
+    /// unfenced cell alone, each said once; with the two units.
+    fn both_sensed() -> (Sensing, [String; 2]) {
+        let units = [format!("{TERN}/12"), format!("{SKIFF}/3")];
+        let sensing = Sensing::at(None);
+        sensing.opened(&open());
+        sensing.keep(looked(&[&units[0], &units[1]], true), 1_000);
+        assert_eq!(said_draft(&sensing, &units[0], "no", 1_500), 1);
+        assert_eq!(said_draft(&sensing, &units[1], "no", 2_000), 1);
+        (sensing, units)
+    }
+
+    /// The count each record AAAAAA reads after `after` moved at, by
+    /// the id its want goes by.
+    fn counts(sensing: &Sensing, after: u64) -> Vec<(String, u64)> {
+        let count = |record: &Value| {
+            let want = record["want"].as_str().unwrap_or_default().to_owned();
+            (want, record["seq"].as_u64().unwrap_or_default())
+        };
+        let read = sensing.tray.of("aaaaaa", "AAAAAA", after, Proof::Alone);
+        read.iter().map(count).collect()
+    }
+
+    // Pins of what stands. A cell left out by the look still reads
+    // its senses of what is open to every cell. A record set aside
+    // that its cell read, or that is over every count such a read
+    // shows it, stands again as it stood.
+    #[test]
+    fn a_record_its_cell_read_stands_again_though_the_cell_reads_on_meanwhile() {
+        let (sensing, [twelve, three]) = both_sensed();
+        let said = [twelve.as_str(), three.as_str()];
+        let stood = counts(&sensing, 0);
+        let after = stood[1].1;
+        sensing.keep(looked(&said, false), 3_000);
+        assert_eq!(said_draft(&sensing, &twelve, "yes", 4_000), 1);
+        let moved = counts(&sensing, after);
+        assert_eq!(
+            moved,
+            [("sense@0".to_owned(), after + 1)],
+            "left out, it reads on: the change open to every cell moved"
+        );
+        for now in [4_500, 6_000] {
+            sensing.keep(looked(&said, false), now);
+        }
+        sensing.keep(looked(&said, true), 15_000);
+        assert_eq!(
+            (counts(&sensing, 0), sensing.tray.seq()),
+            (vec![moved[0].clone(), stood[1].clone()], after + 1),
+            "it read the record set aside before, so that stands again at its count"
+        );
+    }
+
+    #[test]
+    fn a_record_under_no_count_its_cell_was_shown_stands_again() {
+        let (sensing, [twelve, three]) = both_sensed();
+        let said = [twelve.as_str(), three.as_str()];
+        let count = sensing.tray.seq();
+        sensing.keep(looked(&said, false), 3_000);
+        let shown = counts(&sensing, 0);
+        assert_eq!(
+            shown,
+            [("sense@0".to_owned(), count - 1)],
+            "left out, it reads from the first: the one record it is shown is under the other"
+        );
+        sensing.keep(looked(&said, true), 15_000);
+        assert_eq!(
+            (counts(&sensing, shown[0].1), sensing.tray.seq()),
+            (vec![("sense@1".to_owned(), count)], count),
+            "it reads on from what it was shown, and reads the record that stands again"
+        );
+    }
+
+    // And a record waits through each gathering of the wait, one a
+    // second, as it stood when it was set aside: a move beneath it
+    // at any of them has its sense newly taken.
+    #[test]
+    fn a_move_beneath_a_record_set_aside_some_gatherings_before_has_its_sense_newly_taken() {
+        let three = format!("{SKIFF}/3");
+        let (sensing, judged) = two_sensing(&three);
+        sensing.keep(judged(&["aaaaaa", "bbbbbb"]), 1_000);
+        assert_eq!(said_draft(&sensing, &three, "no", 2_000), 1);
+        let stood = sensing.tray.seq();
+        for now in [3_000, 4_000] {
+            sensing.keep(judged(&["bbbbbb"]), now);
+        }
+        assert_eq!(said_draft(&sensing, &three, "yes", 4_500), 1);
+        sensing.keep(judged(&["bbbbbb"]), 5_000);
+        sensing.keep(judged(&["aaaaaa", "bbbbbb"]), 15_000);
+        let read = sensing.tray.of("aaaaaa", "AAAAAA", stood, Proof::Alone);
+        assert_eq!(read.len(), 1, "it reads the sense as newly taken: {read:?}");
+        assert_eq!(read[0]["told"][0]["fields"]["draft"], json!("yes"));
+    }
+
     // A sense its source can never answer waits on a look as any
     // other the look alone shuts does. Refused at once, when it is
     // refused would tell a cell the look left out what a source it
