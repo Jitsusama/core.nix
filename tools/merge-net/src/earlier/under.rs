@@ -12,7 +12,8 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use super::same::{THE_GATE, Unread, added_pins, in_full, pins_by_name, read_patch_id, whole_at};
+use super::patch::added_pins;
+use super::same::{THE_GATE, Unread, in_full, pins_by_name, read_patch_id, whole_at};
 use super::seen;
 use crate::gits::names;
 use crate::{git_at, short};
@@ -145,8 +146,9 @@ fn merges_as_read(
 /// that sets a pin. A file is named as the tree has it, so it can be
 /// found among those git says differ: a patch names a file with a tab
 /// after it where the name holds a space, and quotes one git would
-/// quote, so a name the patch gives that isn't among those the change
-/// moves is one that can't be looked for, and is why not. A change
+/// quote. A quoted name can't be looked for, and is why not: a file
+/// can be named as another's quoted name reads, and looked for as
+/// that it took the pin of the file that holds it. A change
 /// that pins by no file is no head held for its pins, so there is
 /// nothing a round under it could have read in its place.
 fn pinning(repo: &Path, from: &str, head: &str) -> Result<Vec<String>, String> {
@@ -161,7 +163,7 @@ fn pinning(repo: &Path, from: &str, head: &str) -> Result<Vec<String>, String> {
         .collect();
     for (file, _) in added_pins(repo, from, head)? {
         let file = file.strip_suffix('\t').unwrap_or(&file);
-        if !moved.contains(file) {
+        if file.starts_with('"') || !moved.contains(file) {
             return Err(format!("git names {file} in a way it can't be asked after"));
         }
         pins.insert(file.to_owned());

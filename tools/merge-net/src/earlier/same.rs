@@ -8,6 +8,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
+use super::patch::added_pins;
 use super::{critical, pins, seen, under};
 use crate::gits::patch_of;
 use crate::{candidates, candidates_at, git_at, ready, short};
@@ -128,7 +129,7 @@ const PIN_NAMES: [&str; 10] = [
 /// after each `{`, `;` or `,`, so `src = fetchurl { url = …; }` on one
 /// line and a lock written on one line are read, but Rust's `let url =`
 /// isn't taken for one.
-fn sets_a_pin(line: &str) -> bool {
+pub(super) fn sets_a_pin(line: &str) -> bool {
     std::iter::once(line)
         .chain(
             line.match_indices(['{', ';', ','])
@@ -168,95 +169,32 @@ pub(super) fn pins_by_name(file: &str) -> bool {
 /// The first line `commit` adds from its base on `main`, in the repo at
 /// `repo`, that sets a pin, with its file, or nothing; why not, when git
 /// can't read the change, which is taken as a pin, since what can't be
-/// read can't be vouched for ([`added_pins`]).
+/// read can't be vouched for ([`added_pins`]). A head that meets main at
+/// more than one commit is one such ([`under::base`]): from the base
+/// git likes, what the head kept over main's can show as no change at
+/// all, so it waits for a round at itself, which reads what it lands.
 fn added_pin(repo: &Path, commit: &str, main: &str) -> Result<Option<String>, String> {
-    let base = git_at(repo, &["merge-base", main, commit])?;
+    let base = under::base(repo, main, commit)?;
     let first = added_pins(repo, &base, commit)?.into_iter().next();
     Ok(first.map(|(file, line)| format!("{file}: {line}")))
-}
-
-/// Each line `commit` adds from `base`, in the repo at `repo`, that sets
-/// a pin, with its file as git's patch names it. Renames are read as a
-/// removal and an addition, so a pin moved with its file is still one
-/// added. Every file is read as text, so neither a binary one nor one
-/// the head's own `.gitattributes` marks `-diff` hides its lines; a
-/// file git still says only differs is taken as one that couldn't be
-/// read. A file's name is read only between hunks, each counted off by
-/// its header: a removed line reading `-- x` and an added one reading
-/// `++ b/NAME` look like a file's two names, and read as that they
-/// hid the added line and booked the pins after it to a file the head
-/// never touched.
-pub(super) fn added_pins(
-    repo: &Path,
-    base: &str,
-    commit: &str,
-) -> Result<Vec<(String, String)>, String> {
-    let diff = git_at(
-        repo,
-        &[
-            "-c",
-            "core.quotePath=false",
-            "diff",
-            "--no-renames",
-            "--no-color",
-            "--no-ext-diff",
-            "--no-textconv",
-            "--text",
-            "--unified=0",
-            "--src-prefix=a/",
-            "--dst-prefix=b/",
-            base,
-            commit,
-        ],
-    )?;
-    // The file being read, and the lines of its hunk still to come.
-    let (mut file, mut left) = ("", 0);
-    let mut pins = Vec::new();
-    for line in diff.lines() {
-        if left == 0 {
-            if let Some(counts) = line.strip_prefix("@@ -") {
-                left = hunk(counts).ok_or_else(|| format!("git's hunk can't be read: {line}"))?;
-            } else if let Some(path) = line.strip_prefix("+++ ") {
-                file = path.strip_prefix("b/").unwrap_or(path);
-            } else if line.starts_with("Binary files ") || line.starts_with("GIT binary patch") {
-                return Err(format!("git read a file only as binary: {line}"));
-            }
-        } else if !line.starts_with('\\') {
-            // Git's note that a file ends with no newline is no line of it.
-            left -= 1;
-            if let Some(added) = line.strip_prefix('+')
-                && sets_a_pin(added)
-            {
-                pins.push((file.to_owned(), added.trim().to_owned()));
-            }
-        }
-    }
-    Ok(pins)
-}
-
-/// How many lines the hunk holds whose header reads `@@ -` and then
-/// `counts`: those it removes and those it adds, each side one where it
-/// gives no count.
-fn hunk(counts: &str) -> Option<usize> {
-    let mut sides = counts.split(' ');
-    let lines = |side: &str| {
-        side.split_once(',')
-            .map_or(Some(1), |(_, lines)| lines.parse::<usize>().ok())
-    };
-    let removed = lines(sides.next()?)?;
-    let added = lines(sides.next()?.strip_prefix('+')?)?;
-    Some(removed + added)
 }
 
 /// The files that judge whether a head needs a round, which a head of its
 /// own could otherwise widen unread: the pins it vouches for, the
 /// matcher that holds the rest, and the ids the matcher tells two
 /// commits to be one change by, and what lets a round of a commit under
-/// a head stand in for one at it. The trees a pass is carried by are
+/// a head stand in for one at it. Beside them, what that standing in
+/// rests on: the reading of a patch's pin lines, of the rounds kept
+/// here and of their findings. A head changing one waits for a round
+/// at itself, which gives its writer that nothing deciding whether a
+/// pin was read changes unread. The trees a pass is carried by are
 /// asked in the same file as the ids and judge no round.
-pub(super) const THE_GATE: [&str; 4] = [
+pub(super) const THE_GATE: [&str; 7] = [
+    "tools/merge-net/src/earlier/critical.rs",
+    "tools/merge-net/src/earlier/patch.rs",
     "tools/merge-net/src/earlier/pins.rs",
     "tools/merge-net/src/earlier/same.rs",
+    "tools/merge-net/src/earlier/seen.rs",
     "tools/merge-net/src/earlier/under.rs",
     "tools/merge-net/src/gits.rs",
 ];

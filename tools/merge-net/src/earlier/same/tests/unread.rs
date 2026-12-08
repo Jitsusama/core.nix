@@ -174,8 +174,11 @@ fn an_unread_head_changing_the_gate_waits() {
     assert_eq!(
         THE_GATE,
         [
+            "tools/merge-net/src/earlier/critical.rs",
+            "tools/merge-net/src/earlier/patch.rs",
             "tools/merge-net/src/earlier/pins.rs",
             "tools/merge-net/src/earlier/same.rs",
+            "tools/merge-net/src/earlier/seen.rs",
             "tools/merge-net/src/earlier/under.rs",
             "tools/merge-net/src/gits.rs",
         ],
@@ -415,12 +418,25 @@ fn a_head_past_a_commit_a_round_read_by_nothing_that_pins_merges_on_its_gate() {
 fn a_head_past_a_commit_a_round_read_by_a_pin_or_a_judge_waits() {
     let fetch = "src = fetchurl { url = \"https://x\"; hash = \"\"; };\n";
     let inert = format!("/*\n{fetch}*/\n");
-    let rows: [(&str, Files, Files); 7] = [
+    let rows: [(&str, Files, Files); 8] = [
         // A name git quotes can't be asked after again, so it waits.
         (
             "under-quoted",
             &[("hardware/a\"b.nix", fetch)],
             &[("notes.nix", "# a note\n")],
+        ),
+        // Nor can it be taken for a file whose own name is the quoted
+        // one's, which the round read and the head left alone.
+        (
+            "under-decoy",
+            &[
+                ("hardware/a\"b.nix", fetch),
+                ("\"b/hardware/a\\\"b.nix\"", "# a decoy\n"),
+            ],
+            &[(
+                "hardware/a\"b.nix",
+                "src = fetchurl { url = \"https://y\"; };\n",
+            )],
         ),
         ("under-line", &[], &[("hardware/kernel.nix", fetch)]),
         (
@@ -434,7 +450,7 @@ fn a_head_past_a_commit_a_round_read_by_a_pin_or_a_judge_waits() {
             &[],
             &[("tools/x/Cargo.lock", "source = \"git+https://x\"\n")],
         ),
-        ("under-gate", &[], &[(THE_GATE[2], "// widened\n")]),
+        ("under-gate", &[], &[(THE_GATE[5], "// widened\n")]),
         (
             "under-live",
             &[("hardware/kernel.nix", &inert)],
@@ -632,7 +648,7 @@ fn pinned_then_put_back(name: &str) -> std::path::PathBuf {
 #[test]
 fn a_pin_the_heads_own_lines_book_to_a_file_the_round_read_waits() {
     let (repo, _) = pins::tests::pinned_to_b("under-forged", Some("module.nix"));
-    main_moves(&repo, "list.nix", "-- module.nix");
+    main_moves(&repo, "list.nix", "-- module.nix\n");
     git_in(
         &repo,
         &["merge", "-q", "--no-ff", "-m", "take main in", "main"],
@@ -642,7 +658,8 @@ fn a_pin_the_heads_own_lines_book_to_a_file_the_round_read_waits() {
     fs::write(repo.join("notes.nix"), "# another\n").unwrap();
     let past = committed(&repo, "another comment");
     let stands = taken_past(&repo, &past, &[round(&read, None)], &[], false);
-    // Neither file ends with a newline, which git notes in the hunk.
+    // The two lines follow one another in the patch, as a file's
+    // names do.
     let fetch = "src = fetchurl { url = \"https://x\"; hash = \"\"; };";
     fs::write(repo.join("list.nix"), format!("++ b/module.nix\n{fetch}")).unwrap();
     let head = committed(&repo, "a pin under another file's name");
@@ -733,5 +750,33 @@ fn a_head_that_meets_main_at_two_commits_isnt_read_under() {
             .is_err_and(|why| why.contains("ask ready again")),
         "a head that meets main at two commits, its lock kept over main's, went on: \
          {waits:?}"
+    );
+}
+
+// The gate itself reads a head's change from where it meets main. A
+// head stacked on a change that landed after the head took main in
+// meets main at two commits, and from the lower change's own commit
+// what the head kept over main's shows as no change at all.
+#[test]
+fn an_unread_head_that_meets_main_at_two_commits_waits() {
+    let (repo, lower) = pins::tests::pinned_to_b("taken-crossed", Some("module.nix"));
+    main_moves(&repo, "other.nix", "# main's\n");
+    git_in(
+        &repo,
+        &["merge", "-q", "--no-ff", "-m", "take main in", "main"],
+    );
+    fs::write(repo.join("notes.nix"), "# a note\n").unwrap();
+    let head = committed(&repo, "a comment");
+    git_in(&repo, &["checkout", "-q", "main"]);
+    let lands = ["merge", "-q", "--no-ff", "-m", "the lower lands"];
+    git_in(&repo, &[&lands[..], &[&lower]].concat());
+    git_in(&repo, &["checkout", "-q", "pin"]);
+    let waits = taken(&repo, (&head, "main", &["notes.nix"]), &unmerged());
+    fs::remove_dir_all(&repo).unwrap();
+    assert!(
+        waits.as_ref().is_err_and(|why| {
+            why.contains("at one commit alone") && why.contains("ask ready again")
+        }),
+        "an unread head that meets main at two commits went on: {waits:?}"
     );
 }

@@ -5,9 +5,11 @@
 //! (`same`) or a commit under it (`under`), what the harness's rounds
 //! say they read (`seen`), and which
 //! heads only pin repos those rounds already review (`pins`), and
-//! whether one left a critical finding nobody decided (`critical`).
+//! whether one left a critical finding nobody decided (`critical`),
+//! and the lines a change's patch adds that set a pin (`patch`).
 
 pub mod critical;
+mod patch;
 mod pins;
 pub mod same;
 mod seen;

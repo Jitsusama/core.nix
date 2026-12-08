@@ -44,10 +44,14 @@ use std::process::{Command, Stdio};
 use crate::state::short;
 
 /// Git, set to name a diff's files from the repository's top whatever
-/// its asker's config says.
+/// its asker's config says, and to shape a diff by what it is asked
+/// alone: `GIT_DIFF_OPTS` in an asker's environment gives a diff its
+/// lines of context over the count asked for, which moves a change's
+/// id and puts context in a patch read with none.
 pub fn git() -> Command {
     let mut git = Command::new("git");
     git.args(["-c", "diff.relative=false"]);
+    git.env_remove("GIT_DIFF_OPTS");
     git
 }
 
@@ -252,6 +256,18 @@ mod tests {
 
     use super::*;
     use crate::tests::{commit, git_in, scratch};
+
+    #[test]
+    fn git_is_asked_without_the_diff_options_of_its_askers_environment() {
+        let cleared = git()
+            .get_envs()
+            .any(|(name, value)| name == "GIT_DIFF_OPTS" && value.is_none());
+        assert!(
+            cleared,
+            "git is started with whatever GIT_DIFF_OPTS its asker has, which gives a \
+             diff lines of context over the count asked for"
+        );
+    }
 
     #[test]
     fn a_change_has_one_id_wherever_in_the_tree_it_is_asked_of_whatever_diff_relative_says() {

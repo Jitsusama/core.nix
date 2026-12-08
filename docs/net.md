@@ -375,9 +375,11 @@ file, a line that sets a fetch's pin (`url`, `urls`, `rev`, `tag`,
 name ending in `Hash`), renames
 read as a removal and an addition and every file as text; one touching a
 flake.nix, a flake.lock or a Cargo.lock at any depth, whose pins need
-no such line; one whose change git can't read; and
-one changing merge-net's `pins.rs`, `same.rs`, `under.rs` or `gits.rs`,
-which judge this.
+no such line; one whose change git can't read, or that meets main at
+more than one commit, where what it changes can't be told; and
+one changing a file of merge-net's that judges this: `gits.rs`, or under
+`earlier/` its `critical.rs`, `patch.rs`, `pins.rs`, `same.rs`, `seen.rs`
+or `under.rs`.
 
 It passes, too, when the head
 is a clean rebase of a commit one read, by the same patch id taken with
