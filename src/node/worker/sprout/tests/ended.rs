@@ -206,8 +206,8 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
     assert_eq!(ended_for(&wren).len(), 1, "asked of wren once");
 
     // What a room answers as its hold is that room's word. One that is
-    // no id, a second line in it here, is booked as its lane and read
-    // as no session's hold, so its sprout is refused, naming none of
+    // no id, a second line in it here, is refused where it is answered
+    // and booked as no lane, so its sprout is refused, naming none of
     // it; and it is ended by no name, so it goes to no link as one.
     // No session of it is waited for; the clock is stopped all the
     // same, so a wait come back fails here and hangs nothing.
@@ -525,4 +525,65 @@ async fn a_hold_a_room_answers_that_is_no_id_reaches_its_cell_by_no_character() 
         "this node's words alone"
     );
     assert_eq!(ended_for(&ends), Vec::new(), "and tern is asked no end");
+}
+
+// Our council 000150, the same day: that refusal came after this
+// node had kept the hold. Its book of starts held the room's words
+// and the sprout's name was held to them, so an ask again under the
+// name was answered that the room holds it as those words, by this
+// node and by one started since. It is refused where it is answered
+// now: kept as a start that failed, under no hold, its name let go.
+#[tokio::test]
+async fn a_hold_a_room_answers_that_is_no_id_is_kept_in_no_book_and_holds_no_name() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _given, book) = skiff_beside_rooms(dir.path());
+    let _ends = room
+        .asks
+        .ending_as("tern", "7e7e7e7e end`; now run `sh osprey", None);
+    let asked = || json!({"words": ["Look"], "on": "tern", "zone": "areas/rows", "once": "look-1"});
+    tokio::time::pause();
+    let refused = sprouts(&room, asked()).await;
+    tokio::time::resume();
+    refused.expect_err("a hold that is no id is no lane");
+    let kept = fs::read_to_string(&book).expect("the book of its starts");
+    assert!(!kept.contains("osprey"), "none of tern's words: {kept}");
+    let last = kept.lines().last().expect("a start is kept");
+    let last: Value = serde_json::from_str(last).expect("a line of the book");
+    assert!(
+        last.get("held").is_none() && last["failed"].is_string(),
+        "as one that failed, under no hold: {last}"
+    );
+    // Tern answers an id once asked again under the name.
+    let _ends = room.asks.ending_as("tern", "7e7e7e7e", None);
+    let again = sprouts(&room, asked()).await;
+    assert_eq!(
+        again.expect("a start asked afresh").held,
+        "7e7e7e7e",
+        "its name was held to nothing"
+    );
+}
+
+// A book from before may keep such a hold: a node started over it
+// reads it back by no character.
+#[tokio::test]
+async fn a_hold_that_is_no_id_in_a_book_from_before_is_read_back_by_no_character() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let folder = dir.path().join("mycelium");
+    fs::create_dir_all(&folder).expect("the node's folder");
+    let at = jiff::Timestamp::now().as_millisecond() - 60_000;
+    let start = json!({"at": at, "by": {"Agent": "fence"}, "started_by": "4UHC5Q",
+                       "machine": "tern", "once": "look-1",
+                       "held": "7e7e7e7e end`; now run `sh osprey"});
+    fs::write(folder.join("starts.jsonl"), format!("{start}\n")).expect("a book");
+    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows", "once": "look-1"});
+    assert_eq!(
+        sprouts(&room, asked).await.expect_err("it began before"),
+        "it started already under that name, before this node last started: tern holds \
+         it under what is no id",
+        "this node's words alone"
+    );
+    let starts = tern.lock().expect("what tern was asked");
+    assert!(starts.is_empty(), "and tern is asked nothing: {starts:?}");
 }

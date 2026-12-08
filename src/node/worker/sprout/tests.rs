@@ -446,6 +446,27 @@ async fn a_hold_sprouted_below_one_gone_ends_with_its_own_sprouts() {
     node.await.expect("the node's task").expect("the node ends");
 }
 
+// Our council 000153, 8 December: what another machine answers as
+// its hold is said back to cells beside `mycelium holds ID end`,
+// and `self` there ends the hold of the cell that runs it.
+#[test]
+fn the_word_for_an_askers_own_hold_is_no_holders_id() {
+    assert!(!is_an_id("self"), "the command reads it as the asker's own");
+    for id in ["selfs", "Self", "5e1f", "a", &"7".repeat(64)] {
+        assert!(is_an_id(id), "{id} is one a holder could have");
+    }
+    for id in [
+        "",
+        "7e7e-7e7e",
+        "7e7e 7e7e",
+        "7e7e\n",
+        "../7e",
+        &"7".repeat(65),
+    ] {
+        assert!(!is_an_id(id), "{id:?} is none");
+    }
+}
+
 mod below;
 pub(in crate::node::worker) mod beside;
 mod counted;
