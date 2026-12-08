@@ -3219,10 +3219,10 @@ Provider {
         property: "out"
         value: provider.takenOut
     }
-    // A critical notice unread is among what needs him now, as the margin's
-    // tray counts it (ForYouHolds.qml), though the Lately row holding it does;
-    // one standing under its cell is a row among the bands, which the tray
-    // counts as one too, and never again as critical (Holding.js's joined),
+    // A critical notice unread is among what needs him now, as For You's
+    // count holds it (ForYouHolds.qml), though the Lately row holding it does;
+    // one standing under its cell is a row among the bands, which the count
+    // holds as one too, and never again as critical (Holding.js's joined),
     // so every row in the band is counted, once, and the two never differ.
     readonly property int toDoCount: forYouBands.now.length + forYouBands.agent.length
         + criticalShown.length
@@ -3233,11 +3233,15 @@ Provider {
     // after a boot, and the one last made stands after its last session
     // is back, which would keep the tray lit for nothing. What To Look At
     // and To Try hold only waits, and lights nothing (pieces/ForYou.qml
-    // says why).
+    // says why). Counted from the bands themselves, as toDoCount is, and
+    // not from toDoCount less the row: the two are told of new bands one
+    // after the other, and a number made of the new bands and the old
+    // count would darken the tray and light it again in one turn.
     readonly property int needsNow: {
+        const bands = forYouBands;
         const row = ForYouGone.reopenItem();
-        const rowBanded = forYouBands.now.some(item => item.is === row);
-        return toDoCount - (rowBanded ? 1 : 0)
+        return bands.now.filter(item => item.is !== row).length + bands.agent.length
+            + criticalShown.length
             + (Sessions.toReopen.length > 0 && !reopenOut ? 1 : 0);
     }
     Binding {

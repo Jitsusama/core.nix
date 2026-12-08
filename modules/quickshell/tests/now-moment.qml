@@ -1047,11 +1047,11 @@ ShellRoot {
                 : Object.assign({}, one, { read: true, readAt: Date.now(), withdrawn: true }));
             expect("withdrawn by its session while For You is open, it goes at once",
                 noticed().length === 0 && tray() === 0, counts());
-            // Shut, it's gone, and the tray counts it no more.
+            // Shut, it's gone, and For You counts it no more.
             theLauncher.open = false;
             expect("the launcher shut, it's gone, and For You counts it no more",
                 noticed().length === 0 && tray() === 0, counts());
-            // Raised again with the launcher shut, the tray counts it.
+            // Raised again with the launcher shut, For You counts it.
             Notices.history = Notices.history.map(one => one.id !== 40 ? one
                 : Object.assign({}, one, { read: false, readAt: null, left: undefined,
                     leftAt: undefined, withdrawn: undefined }));
@@ -2699,6 +2699,7 @@ ShellRoot {
         // nothing, so its choices stay; and one For You no longer lists isn't answered.
         const mergeIt = { value: "yes", label: "Merge It" };
         const trayBare = ForYouHolds.count;
+        const needsBare = inTray.value;
         const roomA = [{ address: "ROOMA1", title: "Room A", presence: { wants: {
             kind: "approval", since: "2026-11-08T13:00:00.000Z", said: "Look: Read R2",
             asked: "Open: https://example.com/r2",
@@ -2706,6 +2707,11 @@ ShellRoot {
         Sessions.wanting = roomA;
         const wantLook = now.looks.waiting.find(one => one.want !== undefined) ?? null;
         const trayAsked = ForYouHolds.count;
+        // It stops no session, so it's a look that waits, and the margin's
+        // tray is lit by none of those (WCJQSG, 2026-12-08).
+        expect("a room's look, which stops no session, lights nothing in the tray",
+            wantLook !== null && inTray.value === needsBare,
+            JSON.stringify([needsBare, inTray.value]));
         const answeredFrom = agents.answered.length;
         let refusedKept = null;
         let refusedSaid = null;
@@ -2729,7 +2735,7 @@ ShellRoot {
             now.answerLook(wantLook, mergeIt);
             now.answerLook(wantLook, mergeIt);
         }
-        // Counted once in the tray, as a look and not as what its session asks, and gone from
+        // Counted once in For You, as a look and not as what its session asks, and gone from
         // it once the node took the answer, though its session hasn't lowered its want yet.
         const trayTaken = ForYouHolds.count;
         expect("a room's look counts once in For You, and leaves it once its answer is taken",
