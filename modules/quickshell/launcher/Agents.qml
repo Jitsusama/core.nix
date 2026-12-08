@@ -362,7 +362,8 @@ Provider {
                 provider.becomes(shown, side, name, doing, until),
             refused: (shown, why, named) => provider.refused(shown, why, named),
             find: (asked, answered) => node.find(asked, answered),
-            says: tells => provider.launcher?.tellOnOpen(tells)
+            says: tells => provider.launcher?.tellOnOpen(tells),
+            settled: () => provider.launcher?.heldAgreed?.([provider])
         });
     }
 

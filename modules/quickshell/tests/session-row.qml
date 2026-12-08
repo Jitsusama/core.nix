@@ -209,13 +209,15 @@ QtObject {
         const unread = shellOffers.filter(id => !makes.includes(id)).join(" ");
         if (unread !== "")
             failures.push(`the view's source is read for each act it makes: ${unread} unread`);
-        const things = Beside.json(Qt.resolvedUrl("words.json")).things;
+        const launchersWords = Beside.json(Qt.resolvedUrl("words.json"));
+        const things = launchersWords.things;
         const known = things.map(thing => thing.id);
         // A carry says each thing by a word of its act (CarryBack.js), and
         // a word lost says nothing: a refusal, a walk or a press that did
         // nothing would pass in silence.
-        const carryWords = ["carrying", "unanswered", "unread", "unasked", "outside", "already"];
-        const homeWords = carryWords.concat(["carried", "sends", "elsewhere"]);
+        const carryWords = ["carrying", "unanswered", "unread", "unasked", "outside", "already",
+            "dropped"];
+        const homeWords = carryWords.concat(["carried", "sends", "elsewhere", "unnamed"]);
         const unsaid = (id, words) => {
             const said = things.find(thing => thing.id === id)?.said ?? {};
             return words.filter(word => String(said[word] ?? "") === "")
@@ -225,6 +227,11 @@ QtObject {
             .concat(unsaid("verb:agent:carry", homeWords)).join(", ");
         if (wordsLost !== "")
             failures.push(`each word a carry says by is in the launcher's words: ${wordsLost}`);
+        // A carry refused or never answered is said by its act, `carry`
+        // (CarryBack.js), which read "not done" while no word said what it did.
+        const carriedSaid = launchersWords.field?.becoming?.did?.carry ?? "";
+        if (carriedSaid !== "carried")
+            failures.push(`a carry not done says it wasn't carried: "${carriedSaid}"`);
         const wordless = makes.filter(id => !known.includes(`verb:agent:${id}`)).join(" ");
         if (wordless !== "")
             failures.push(`each of the view's ${makes.length} acts has a word: ${wordless}`);
@@ -257,6 +264,7 @@ QtObject {
             "refused: (shown, why, named) => provider.refused(shown, why, named),",
             "own: () => Sprouting.fromJoel(provider.launcher ?? null),",
             "says: tells => provider.launcher?.tellOnOpen(tells)",
+            "settled: () => provider.launcher?.heldAgreed?.([provider])",
             "note: CarryBack.sends(served, Words.of(\"verb:agent:carry\").said ?? {}),",
             "run: () => provider.carryHome(current(), served)", "ask: served,"]
             .filter(said => !view.includes(said)).join(" | ");
