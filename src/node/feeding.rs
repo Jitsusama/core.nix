@@ -86,15 +86,18 @@ const FEED_EVERY: Duration = Duration::from_secs(30);
 
 /// What a node says of the desks its table names as it starts: how
 /// many of them, and whether any can be fed, which wants a
-/// receptors' folder (`folder`) and a table saying a source fed from
-/// (`feeds`). None where the table names no desk. A feeding that goes
-/// well to a cell that runs says no line, so without this a journal
-/// can't tell a desk taken and idle from one never taken.
-fn desks_said(desks: usize, folder: bool, feeds: bool) -> Option<String> {
-    let fed = match (desks, folder, feeds) {
+/// receptors' folder (`folder`) and a table saying a source a desk
+/// is fed from (`asks`), one that [`asks_itself`]. None where the
+/// table names no desk. Fed is said of what the table and the folder
+/// given allow, not of anything a receptor has said: a folder that
+/// isn't there, or holds no record, reads the same. A feeding that
+/// goes well to a cell that runs says no line, so without this a
+/// journal can't tell a desk taken and idle from one never taken.
+fn desks_said(desks: usize, folder: bool, asks: bool) -> Option<String> {
+    let fed = match (desks, folder, asks) {
         (0, _, _) => return None,
         (_, false, _) => "and none is fed, since this node has no receptors' folder",
-        (_, true, false) => "and none is fed, since the table says no source that feeds",
+        (_, true, false) => "and none is fed, since the table says no source a desk is fed from",
         (_, true, true) => "fed from what this node's receptors say",
     };
     Some(format!("desks the person's table names: {desks}, {fed}"))
@@ -103,13 +106,17 @@ fn desks_said(desks: usize, folder: bool, feeds: bool) -> Option<String> {
 /// Where a node is fed from as it starts, by the person's `table` and
 /// the receptors' `folder` it was given: said of its desks first, in
 /// the log, then the folder where the table says a source that feeds.
-#[allow(
-    clippy::missing_const_for_fn,
-    clippy::needless_pass_by_value,
-    dead_code
-)]
-pub(super) fn fed_from(_table: &Table, _folder: Option<PathBuf>) -> Option<PathBuf> {
-    None
+/// A desk is fed only from a source that [`asks_itself`], since it
+/// holds only a change with an author: Slack's items carry no author
+/// and a call names no change. So a table that says those alone feeds
+/// its cells and no desk.
+pub(super) fn fed_from(table: &Table, folder: Option<PathBuf>) -> Option<PathBuf> {
+    let sources = feeding_sources(|source| table.says(source));
+    let asks = sources.iter().any(|source| asks_itself(*source));
+    if let Some(desks) = desks_said(table.desks().len(), folder.is_some(), asks) {
+        said!("mycelium: {desks}");
+    }
+    folder.filter(|_| !sources.is_empty())
 }
 
 impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
@@ -118,16 +125,11 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// change and every [`FEED_EVERY`], until the node ends. Nothing is
     /// fed where the node has no receptors' folder or the table names no
     /// source that feeds. The desks the table names are said once, as
-    /// this starts, with whether any can be fed (`desks_said`).
+    /// this starts, with whether any can be fed ([`fed_from`]).
     pub(super) async fn feed_cells(self) {
         // What the table couldn't say is said once, by the signalling.
         let (table, _) = Table::read(self.stimuli.as_deref(), &self.runs.declarers);
-        let feeds = !feeding_sources(|source| table.says(source)).is_empty();
-        let folder = self.receptors_at.clone();
-        if let Some(desks) = desks_said(table.desks().len(), folder.is_some(), feeds) {
-            said!("mycelium: {desks}");
-        }
-        let Some(folder) = folder.filter(|_| feeds) else {
+        let Some(folder) = fed_from(&table, self.receptors_at.clone()) else {
             return;
         };
         let mut receptors = self.said.receptors.subscribe();
