@@ -8,7 +8,9 @@
 //! one writes a stand-in nix that is run by its name, and another
 //! starting a program meanwhile would leave it busy.
 
+use std::ffi::OsStr;
 use std::fs;
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
@@ -66,6 +68,7 @@ fn merge_net(folder: &Path, tree: &Path, watched: &Path) -> Command {
         .env("MERGE_NET_STATE", folder.join("state"))
         .env("MERGE_NET_REPOSITORY", watched)
         .env_remove("MERGE_NET_HANDED")
+        .env_remove("MERGE_NET_HANDED_AT")
         .env_remove("MERGE_NET_ASKED_BY_READY")
         .stdin(Stdio::null());
     for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"] {
@@ -77,7 +80,7 @@ fn merge_net(folder: &Path, tree: &Path, watched: &Path) -> Command {
 /// What `ready HEAD` says and ends with in `tree`, as [`merge_net`]
 /// runs it, and told of the ask's hand-overs what `handed` says, where
 /// it says anything.
-fn ready(folder: &Path, tree: &Path, watched: &Path, handed: Option<&str>) -> Output {
+fn ready(folder: &Path, tree: &Path, watched: &Path, handed: Option<&OsStr>) -> Output {
     let mut asked = merge_net(folder, tree, watched);
     asked.args(["ready", "HEAD"]);
     if let Some(times) = handed {
@@ -117,7 +120,7 @@ fn builds(folder: &Path) -> String {
 fn handed_again(folder: &Path, tree: &Path, origin: &Path, built: &str) -> String {
     // One handed the ask, and older too, builds main's as an older one
     // does: main moved merge-net while the head was weighed.
-    let ran = ready(folder, tree, origin, Some("1"));
+    let ran = ready(folder, tree, origin, Some(OsStr::new("1")));
     let lines = said(&ran);
     let twice = format!("{built}{built}");
     assert_eq!(
@@ -132,23 +135,49 @@ fn handed_again(folder: &Path, tree: &Path, origin: &Path, built: &str) -> Strin
                 .is_some_and(|line| line.contains("isn't the one origin's main")),
         "one handed the ask once doesn't say it hands it on again: {lines:?}"
     );
-    for last in ["4", "by hand"] {
+    // A value that is no count, or no text, reads as the most.
+    for last in [
+        OsStr::new("4"),
+        OsStr::new("by hand"),
+        OsStr::from_bytes(b"\xff"),
+    ] {
         let ran = ready(folder, tree, origin, Some(last));
+        let told = last.display();
         let lines = said(&ran);
         assert_eq!(
             (ran.status.code(), builds(folder)),
             (Some(1), twice.clone()),
-            "the last one handed the ask ({last}) built again, or didn't refuse: {lines:?}"
+            "the last one handed the ask ({told}) built again, or didn't refuse: {lines:?}"
         );
         assert!(
             lines.len() == 2
                 && lines[0].contains("isn't the one origin's main")
                 && lines[1].contains("is older than origin's main (")
                 && lines[1].contains("ask merge-net ready again, which builds main's"),
-            "the last one handed the ask ({last}) doesn't refuse as an older one did, then \
+            "the last one handed the ask ({told}) doesn't refuse as an older one did, then \
              say to ask again: {lines:?}"
         );
     }
+    // One built at the main it finds itself older than builds nothing:
+    // the same program would come of it.
+    let mut asked = merge_net(folder, tree, origin);
+    asked
+        .args(["ready", "HEAD"])
+        .env("MERGE_NET_HANDED", "1")
+        .env("MERGE_NET_HANDED_AT", head_of(origin));
+    let ran = asked.output().expect("merge-net ran");
+    let lines = said(&ran);
+    assert_eq!(
+        (ran.status.code(), builds(folder)),
+        (Some(1), twice.clone()),
+        "one built at the main it is older than built again, or didn't refuse: {lines:?}"
+    );
+    assert!(
+        lines.len() == 2
+            && lines[0].contains("isn't the one origin's main")
+            && lines[1].contains("which building it again wouldn't mend"),
+        "one built at the main it is older than doesn't refuse and say why: {lines:?}"
+    );
     twice
 }
 
