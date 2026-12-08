@@ -1336,6 +1336,19 @@ impl Starts {
             .and_then(|one| one.machine.clone())
     }
 
+    /// A machine other than `machine` that a start the book keeps
+    /// as `held` landed on, the one whose name sorts first, if it
+    /// keeps any: the book keeps each start by its machine and its
+    /// hold, ended or not, so one id on two machines is two holds.
+    #[must_use]
+    pub fn landed_elsewhere(&self, held: &str, machine: &str) -> Option<String> {
+        let book = self.lock();
+        let held_as = |one: &&Kept| one.held.as_deref() == Some(held);
+        let machines = book.lines().filter(held_as);
+        let others = machines.filter_map(|one| one.machine.as_deref());
+        others.filter(|on| *on != machine).min().map(str::to_owned)
+    }
+
     /// Counts one more ask under the name `once`, by `by` for the cell
     /// `cell`, as joining the start still landing under it, as the list
     /// of starts shows it; the count its line keeps is its lead's.

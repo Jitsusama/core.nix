@@ -67,7 +67,9 @@ areas sharing one would hide one from a reader:
 - `far.rs`: a start another machine's node answered as started. Where
   no session of it is ever present there, the node that asked it says
   so once on its own log, a sprout's patience on, naming the machine,
-  the hold and the quest, and ends nothing.
+  the hold and the quest, and ends nothing. A start answered as a hold
+  that is no id, one held here, or one known as a third machine's is
+  refused and kept under no hold.
 - `joined_there.rs`: the words that join a start another machine's
   node answered as started. This node builds them, in its own realm
   and by the hold's id, the same whatever that machine said joins it,

@@ -16724,7 +16724,19 @@ can't be read or whose holder died counts too. A held folder
 that isn't there holds nothing. Where one that may be there can't
 be looked into, such a start is refused as well, its refusal
 saying that and why and the log which folder: then this node
-can't tell its own hold from another machine's. A hold a book from
+can't tell its own hold from another machine's. A hold that is an
+id and held nowhere here is refused the same way, and kept the
+same way, where this node knows it as a third machine's: a session
+it holds on a machine other than the one answering says it runs in
+it, or else its book of starts keeps it there. An end asked by an
+id goes where a session shows it before where the book says, so a
+cell told to end that start by its hold would end the lane on the
+third machine, one of its own among them. The refusal says the
+machine answered its start as a hold this node knows as that other
+machine's, and the log says who asked and whether a session or the
+book says so. A hold known on the machine that answers is that
+machine's to name again, and a gate's or a lend's hold, which is
+no id, is let by whatever is known by its name. A hold a book from
 before keeps, or a lane's presence names, that is neither an id
 nor shaped as a gate's or a lend's is said as `under what is no
 id` where a refusal or a notice of a lane idle or lost would

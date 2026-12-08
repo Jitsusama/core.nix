@@ -18349,7 +18349,9 @@ impl<S: Store> Shared<S> {
     /// and the log names the folder: it is the one time this node
     /// can't tell its own hold from another machine's, and a start
     /// kept then is one a cell may be told to end as that
-    /// machine's.
+    /// machine's. One held nowhere here is refused all the same
+    /// where this node knows it as a third machine's
+    /// ([`Self::known_on_no_other`]).
     fn held_there(
         &self,
         answered: Reply,
@@ -18364,7 +18366,7 @@ impl<S: Store> Shared<S> {
         let asker = (admitted.starter()).filter(|one| forage::is_address(one));
         let asker = asker.unwrap_or("no cell");
         match hold::lies(&self.held, &started.held) {
-            Ok(false) => Ok(started),
+            Ok(false) => self.known_on_no_other(started, asker),
             Ok(true) => {
                 said!(
                     "{room} answered a start {asker} asked as {}, a hold held on this machine, \
@@ -18394,6 +18396,53 @@ impl<S: Store> Shared<S> {
                 ))
             }
         }
+    }
+
+    /// `started`, what another machine answered a start `asker`
+    /// asked, refused where the hold it names is an id this node
+    /// knows as a third machine's: a session it holds on a machine
+    /// other than the one answering says it runs in it, or else its
+    /// book of starts keeps it there. A holder gives each hold an id
+    /// of its own making, eight digits of a hash of its own clock
+    /// and process, so two machines' holders name one id only by
+    /// chance, or by the choosing of one that heard the other's. An
+    /// end asked by an id goes where a session shows it before where
+    /// the book says ([`Self::end_away`]), and lets its starter by
+    /// there: so a cell told to end this start by its hold would end
+    /// the lane on the third machine, one of its own among them, and
+    /// where only the book kept that lane an end by its id would go
+    /// to whichever start was newer. So it is kept as no hold, as one
+    /// held here is, and the log says who asked and what says it is
+    /// the other machine's. A gate's or a lend's hold is no id, the
+    /// same name on whichever machine runs it, and is let by.
+    fn known_on_no_other(&self, started: Started, asker: &str) -> Result<Started, String> {
+        if !hold::is_an_id(&started.held) {
+            return Ok(started);
+        }
+        let (room, held) = (&started.machine, &started.held);
+        let shown = (self.lock().state.sessions().into_iter())
+            .filter(|one| one.machine != *room && one.held.as_deref() == Some(held))
+            .map(|one| one.machine)
+            .min();
+        let other = if let Some(other) = shown {
+            said!(
+                "{room} answered a start {asker} asked as {held}, a hold a session on {other} \
+                 says it runs in, refused and kept as no hold"
+            );
+            other
+        } else if let Some(other) = self.starts.landed_elsewhere(held, room) {
+            said!(
+                "{room} answered a start {asker} asked as {held}, a hold this node's book \
+                 keeps on {other}, refused and kept as no hold"
+            );
+            other
+        } else {
+            return Ok(started);
+        };
+        Err(format!(
+            "{room} answered its start as a hold this node knows as {other}'s, so this node \
+             names it by none and ends it by none: whatever began there is its person's to end"
+        ))
     }
 
     /// Starts `asked`, from the asker judged `by` whose start counts

@@ -3,6 +3,7 @@
 //! of it is ever present there.
 
 use super::stood_asked::holds as held_here;
+use super::told_lost::booked;
 use super::*;
 
 /// The quest of the cell whose starts these tests ask.
@@ -330,6 +331,152 @@ async fn a_start_answered_while_what_is_held_here_cant_be_looked_at_is_refused()
     };
     let lines = [line("KESTRL1"), line("no cell")];
     assert_eq!(said, lines, "once each, naming who asked, where and why");
+}
+
+/// How this node refuses a hold tern answered that it knows as
+/// osprey's.
+const KNOWN_AS_OSPREYS: &str = "tern answered its start as a hold this node knows as osprey's, \
+                                so this node names it by none and ends it by none: whatever \
+                                began there is its person's to end";
+
+/// The lines skiff's log holds of a start refused as a hold it knows
+/// as another machine's.
+fn said_known_elsewhere() -> Vec<String> {
+    crate::lines::said()
+        .into_iter()
+        .filter(|line| line.contains("refused and kept as no hold"))
+        .filter(|line| line.contains("osprey"))
+        .collect()
+}
+
+/// A lane of the cell on [`QUEST`] present on osprey, held as `held`.
+fn lane_on_osprey(held: &str) -> Session {
+    let mut lane = on_quest("s-lane", "KESTRL2", "osprey", "idle", QUEST);
+    lane.held = Some(held.to_owned());
+    lane
+}
+
+// Our council 000158, 8 December: a hold held here was refused, and
+// the id of a lane on a third machine was not. A cell that started a
+// lane on osprey, shown there by its session, asked a start of tern,
+// which answered as that lane's hold. The book kept it on tern, the
+// cell was told to end what it left on tern by that id, and an end
+// asked by an id goes where a session shows it before where the
+// book says: osprey ended the cell's own lane as tern's. A hold a
+// session shows on another machine than the one answering is the
+// hold of no start there, whoever asked.
+#[tokio::test]
+async fn a_start_answered_as_a_hold_a_session_shows_elsewhere_is_refused() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let answers = ["5e55aa01", "5e55aa01", "5e55aa02"];
+    let skiff = skiff_asking_tern(dir.path(), &store, &answers).await;
+    let sessions = vec![asker(), lane_on_osprey("5e55aa01")];
+    skiff.lock().state.set_sessions(sessions);
+    for person in [false, true] {
+        assert_eq!(
+            asked_of_tern(&skiff, &["pi"], person).await,
+            Err(KNOWN_AS_OSPREYS.to_owned()),
+            "a hold a session shows on osprey is none of tern's"
+        );
+    }
+    assert!(
+        skiff.starts.landed_on("5e55aa01").is_none(),
+        "and the book keeps nothing under it"
+    );
+    let started = started_on_tern(&skiff, &["pi"], false).await;
+    let began = began_on_tern(dir.path(), "5e55aa02");
+    assert_eq!(started, began, "one known on no other machine is started");
+    let line = |asker: &str| {
+        format!(
+            "tern answered a start {asker} asked as 5e55aa01, a hold a session on osprey \
+             says it runs in, refused and kept as no hold"
+        )
+    };
+    let lines = [line("KESTRL1"), line("no cell")];
+    assert_eq!(said_known_elsewhere(), lines, "once each, naming who asked");
+}
+
+// The same finding: a lane whose pi quit is shown by no session, and
+// this node's book still keeps where it started it. Answered as that
+// hold, the book kept one id on two machines, and an end asked by it
+// went to whichever start was newer, so the lane on osprey could no
+// longer be ended by its hold from here.
+#[tokio::test]
+async fn a_start_answered_as_a_hold_the_book_keeps_elsewhere_is_refused() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "osprey", "5e55aa01", &json!({}));
+    let store = Memory::default();
+    let answers = ["5e55aa01", "5e55aa02"];
+    let skiff = skiff_asking_tern(dir.path(), &store, &answers).await;
+    let kept_on = || skiff.starts.landed_on("5e55aa01");
+    assert_eq!(kept_on().as_deref(), Some("osprey"), "the book as read");
+    assert_eq!(
+        asked_of_tern(&skiff, &["pi"], false).await,
+        Err(KNOWN_AS_OSPREYS.to_owned()),
+        "a hold the book keeps on osprey is none of tern's"
+    );
+    assert_eq!(kept_on().as_deref(), Some("osprey"), "it stays osprey's");
+    assert!(
+        skiff.starts.starters().of("tern", "5e55aa01").is_none(),
+        "and the book names no starter of it on tern"
+    );
+    let started = started_on_tern(&skiff, &["pi"], false).await;
+    let began = began_on_tern(dir.path(), "5e55aa02");
+    assert_eq!(started, began, "one the book keeps nowhere is started");
+    let line = "tern answered a start KESTRL1 asked as 5e55aa01, a hold this node's book \
+                keeps on osprey, refused and kept as no hold";
+    assert_eq!(said_known_elsewhere(), [line], "once, naming who asked");
+}
+
+// The same council asked that the gate's case be pinned either way.
+// A gate's or a lend's hold is a name this node knows before it
+// asks, the same for the same commit on whichever machine runs it,
+// and no id: so one the book keeps, or a session shows, on another
+// machine is started on tern all the same.
+#[tokio::test]
+async fn a_gate_and_a_lend_are_started_though_known_by_that_name_elsewhere() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "osprey", "gate-0123456789ab", &json!({}));
+    let store = Memory::default();
+    let holds = ["gate-0123456789ab", "lend-0123456789ab"];
+    let skiff = skiff_asking_tern(dir.path(), &store, &holds).await;
+    let sessions = vec![asker(), lane_on_osprey("lend-0123456789ab")];
+    skiff.lock().state.set_sessions(sessions);
+    for (act, held) in [("answer", holds[0]), ("lend", holds[1])] {
+        let command = ["nix-offload", act, QUEST, COMMIT];
+        let started = started_on_tern(&skiff, &command, false).await;
+        assert_eq!(started, began_on_tern(dir.path(), held), "as tern said");
+        assert_eq!(
+            skiff.starts.starters().of("tern", held),
+            Some("KESTRL1"),
+            "and its book keeps it on tern under {held}"
+        );
+    }
+}
+
+// And the honest answer that repeats a hold: a start asked again is
+// answered as the hold the first was, on the machine that holds it,
+// which this node's book keeps and a session there shows by then. A
+// hold known on the machine that answers is that machine's to name.
+#[tokio::test]
+async fn a_start_answered_as_a_hold_known_on_the_machine_answering_is_started() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let answers = ["5e55aa01", "5e55aa01"];
+    let skiff = skiff_asking_tern(dir.path(), &store, &answers).await;
+    let first = started_on_tern(&skiff, &["pi"], false).await;
+    assert_eq!(first, began_on_tern(dir.path(), "5e55aa01"));
+    let mut shown = on_quest("s-shown", "KESTRL2", "tern", "idle", QUEST);
+    shown.held = Some("5e55aa01".to_owned());
+    skiff.lock().state.set_sessions(vec![asker(), shown]);
+    let again = started_on_tern(&skiff, &["pi"], true).await;
+    assert_eq!(again, first, "tern names its own hold again");
+    assert_eq!(
+        skiff.starts.landed_on("5e55aa01").as_deref(),
+        Some("tern"),
+        "and the book keeps it there"
+    );
 }
 
 // The same council: a start this machine runs itself is held here by
