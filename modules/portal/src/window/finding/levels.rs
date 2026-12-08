@@ -9,6 +9,7 @@ use crate::cells::{self, Cell, Standing};
 use crate::finder::{self, Found, Lists};
 use crate::modes::Step;
 use crate::quests::{self, Quest};
+use crate::receptors;
 
 impl<Out: Write> Window<Out> {
     /// Finds again over what's typed and what the node now holds, in
@@ -26,11 +27,15 @@ impl<Out: Write> Window<Out> {
         let within = |quest: &Quest| quests::answers(quest, typed);
         let quest = self.finding.quest.as_ref().map(|(id, _)| id);
         let works = |cell: &Cell| Some(&cell.quest) == quest;
+        // The node keeps a receptor among its cells, beside the
+        // sessions, so the watch that holds them holds these.
+        let sensing = || receptors::among(self.held.records().map(|(_, record)| record));
         let holds = |lists: Lists| match lists {
             Lists::Needing => all.iter().filter(|cell| needs(cell)).count(),
             Lists::Cells => all.len(),
             Lists::Quests => grouped().len(),
             Lists::Quest => all.iter().filter(|cell| works(cell)).count(),
+            Lists::Receptors => sensing().len(),
             Lists::All => Lists::WITHIN.len(),
         };
         let lists = self.finding.lists;
@@ -46,6 +51,11 @@ impl<Out: Write> Window<Out> {
                 answering.map(Found::Quest).collect()
             }
             Lists::Quest => cells().filter(works).map(Found::Cell).collect(),
+            Lists::Receptors => {
+                let answering = |receptor: &_| receptors::answers(receptor, typed);
+                let answering = sensing().into_iter().filter(answering);
+                answering.map(Found::Receptor).collect()
+            }
         };
         // A quest's name follows its cells, so the title over them
         // does; one whose last cell has gone keeps the name it had.

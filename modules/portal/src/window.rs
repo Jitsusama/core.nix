@@ -1826,7 +1826,7 @@ mod tests {
         opened.type_in("-");
         assert_eq!(opened.asked(), ["look away"]);
         let (titled, needing) = (row(&opened, "Portal  "), row(&opened, "Needs you  "));
-        assert!(titled.ends_with("  3 of 3"), "three lists: {titled}");
+        assert!(titled.ends_with("  4 of 4"), "four lists: {titled}");
         assert!(needing.ends_with("  1"), "one needs him: {needing}");
         assert!(
             chosen(&opened).starts_with("Cells  "),
@@ -1989,6 +1989,97 @@ mod tests {
         assert!(
             both.starts_with("W The Mirror Builds  ") && both.ends_with("  2"),
             "the quest lacks a cell, or isn't called what its worst is: {both}"
+        );
+    }
+
+    #[test]
+    fn the_receptors_are_a_list_a_level_in_and_return_on_one_opens_nothing() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 24));
+        opened.until("ready");
+        let senses = |opened: &mut Opened, source: &str, state: &str, today: u64| {
+            let name = format!("{source}@kestrel");
+            let changed = json!({"key": format!("cell:{name}"), "kind": "cell",
+                "type": "receptor", "name": name, "machine": "kestrel", "state": state,
+                "wanted": 1, "counts": {"hour": 0, "today": today, "addressed": 1}});
+            let heard = Told::Node(Heard::Answer(json!({"changed": [changed]})));
+            opened.window.hear(heard).expect("it hears");
+        };
+        senses(&mut opened, "slack", "reading", 12);
+        senses(&mut opened, "mail", "failing", 5);
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // A receptor is no row of the list of every cell. Out a level
+        // and in to the receptors: the one that fails first, each
+        // ending in what it brought in today.
+        let cells = opened.starting("Cells  ");
+        assert!(cells.ends_with("  2 of 2"), "a receptor is a cell: {cells}");
+        opened.type_in("-/rec");
+        let went = Instant::now();
+        opened.returns(went);
+        let titled = opened.starting("Receptors  ");
+        assert!(titled.ends_with("  2 of 2"), "two receptors: {titled}");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        let first = opened.rested_on();
+        assert!(
+            first.starts_with("mail@kestrel  ") && first.ends_with("  5 today, 1 to you"),
+            "the one that fails isn't first, or its counts are off: {first}"
+        );
+        // Return on a receptor opens nothing and asks the node nothing,
+        // which the line says; the list stays as it was.
+        opened.asked();
+        opened.returns(went + Duration::from_secs(2));
+        assert_eq!(
+            opened.asked(),
+            [""; 0],
+            "Return on a receptor asked the node"
+        );
+        let rows = opened.rows();
+        assert!(
+            rows[23].ends_with("nothing to open: mail@kestrel is a receptor"),
+            "{:?}",
+            rows[23]
+        );
+        // From the find line Return says the same, until his next key.
+        opened.type_in("i");
+        opened.returns(went + Duration::from_secs(4));
+        let said = |opened: &Opened| opened.rows()[23].contains("nothing to open");
+        assert!(said(&opened), "Return from the find line said nothing");
+        opened.type_in("m");
+        assert!(!said(&opened), "the note outlived the next key typed");
+        opened.press(KeyCode::Backspace, KeyModifiers::NONE);
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        let titled = opened.starting("Receptors  ");
+        assert!(
+            titled.ends_with("  2 of 2"),
+            "Return left the list: {titled}"
+        );
+        // The list follows the node, and the choice its receptor: one
+        // that fails now comes before the one chosen, which reads.
+        senses(&mut opened, "slack", "failing", 12);
+        senses(&mut opened, "mail", "reading", 6);
+        let kept = opened.rested_on();
+        assert!(
+            kept.starts_with("mail@kestrel  ") && kept.ends_with("  6 today, 1 to you"),
+            "the choice left its receptor, or its row is stale: {kept}"
+        );
+        opened.type_in("k");
+        let ahead = opened.rested_on();
+        assert!(
+            ahead.starts_with("slack@kestrel  ") && ahead.ends_with("  12 today, 1 to you"),
+            "the one that fails now isn't before it: {ahead}"
+        );
+        // What's typed narrows them, and - comes out onto their row
+        // with what he typed there.
+        opened.type_in("/sla");
+        let titled = opened.starting("Receptors  ");
+        assert!(titled.ends_with("  1 of 2"), "one answers: {titled}");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("-");
+        assert_eq!(opened.starting(">"), "> rec", "his find of the list");
+        let left = opened.rested_on();
+        assert!(
+            left.starts_with("Receptors  ") && left.ends_with("  2"),
+            "the choice isn't on the list he came out of: {left}"
         );
     }
 
