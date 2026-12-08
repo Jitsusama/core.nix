@@ -101,8 +101,10 @@ pub fn hand(
             beside: tests.to_vec(),
         });
         // Refused for a search or a flake's list that waits for it,
-        // the test is held: only one refused a place is not.
-        if !taken && !settler.holds(test) {
+        // the test is held; and where no test runs behind a round, as
+        // in a watch of one, no place was asked for. A job that ends
+        // between the two looks is told as a place refused.
+        if !taken && settler.leaves_behind() && !settler.holds(test) {
             unplaced.push(test.as_str());
         }
         taken
@@ -110,8 +112,9 @@ pub fn hand(
     if !unplaced.is_empty() {
         unplaced.sort_unstable();
         state.say(&format!(
-            "running long with no place behind the round, where {AT_ONCE} tests' runs \
-             wait or go, these run in it: {}",
+            "running long with no place behind the round, where {} tests' runs wait or go \
+             and {AT_ONCE} go at once, these run in it: {}",
+            settler.behind(),
             unplaced.join(", ")
         ));
     }

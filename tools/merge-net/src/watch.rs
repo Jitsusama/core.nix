@@ -6356,6 +6356,11 @@ mod tests {
             "a watch of one round left a test behind it, or passed a round whose long test \
              failed twice"
         );
+        let told = said(&state);
+        assert!(
+            !told.contains("no place behind the round"),
+            "a watch of one round said its long test was refused a place: {told}"
+        );
     }
 
     #[test]
@@ -6450,7 +6455,7 @@ mod tests {
         assert!(
             told.contains(
                 "running long with no place behind the round, where 4 tests' runs wait or \
-                 go, these run in it: vm-long-0, vm-long-1"
+                 go and 4 go at once, these run in it: vm-long-0, vm-long-1"
             ),
             "a round that ran its long tests with no place didn't say which: {told}"
         );
@@ -6505,13 +6510,13 @@ mod tests {
             test: test.clone(),
             beside: tests.clone(),
         };
-        let (places, rest) = tests.split_at(trailing::AT_ONCE);
+        let (under, rest) = tests.split_at(trailing::AT_ONCE - 1);
         // A run no builder took is kept though no settler holds it:
         // its test goes behind a round whatever places are taken, as
         // what the test came to in the round would find that job in
         // its way.
         state
-            .keep_settling(&rest[1], &run(&rest[1], "g").to_json())
+            .keep_settling(&rest[2], &run(&rest[2], "g").to_json())
             .unwrap();
         let handed = std::sync::Arc::new(AtomicBool::new(false));
         let world = Stand {
@@ -6521,18 +6526,21 @@ mod tests {
             ..Stand::default()
         };
         let settler = Settler::new(&world, &state);
-        let first: Vec<bool> = places
+        let first: Vec<bool> = under
             .iter()
             .map(|test| settler.trail(run(test, "h")))
             .collect();
         let (mut under_way, mut later) = (false, Vec::new());
         std::thread::scope(|scope| {
             settler.start(scope);
-            under_way = begins(|| world.built().len() == places.len());
+            under_way = begins(|| world.built().len() == under.len());
             later = vec![
+                // A place is a test's: the run that follows one under
+                // way takes none, so the last is free for another.
+                settler.trail(run(&under[0], "j")),
                 settler.trail(run(&rest[0], "h")),
-                settler.trail(run(&places[0], "j")),
                 settler.trail(run(&rest[1], "h")),
+                settler.trail(run(&rest[2], "h")),
             ];
             handed.store(true, Ordering::Relaxed);
             settler.close();
@@ -6540,9 +6548,13 @@ mod tests {
         assert!(under_way, "the runs at h never all began");
         assert_eq!(
             (first, later),
-            (vec![true; trailing::AT_ONCE], vec![false, true, true]),
-            "a test was refused a free place behind a round, one more was taken than run \
-             there at once, or a test with a run there or kept was refused its next"
+            (
+                vec![true; trailing::AT_ONCE - 1],
+                vec![true, true, false, true]
+            ),
+            "a test was refused a free place behind a round, a run that follows one under \
+             way took a place, one more was taken than run there at once, or a test with \
+             a run kept was refused"
         );
     }
 

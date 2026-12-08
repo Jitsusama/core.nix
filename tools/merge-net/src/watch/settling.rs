@@ -506,6 +506,16 @@ impl<'a> Settler<'a> {
         lock(&self.first_error).clone()
     }
 
+    /// Whether a test may run behind its round here.
+    pub fn leaves_behind(&self) -> bool {
+        self.trailing
+    }
+
+    /// How many tests have a run behind a round that waits or goes.
+    pub fn behind(&self) -> usize {
+        lock(&self.queue).behind()
+    }
+
     /// Whether a job for `test` is waiting or under way.
     pub fn holds(&self, test: &str) -> bool {
         lock(&self.queue).held.iter().any(|held| held == test)

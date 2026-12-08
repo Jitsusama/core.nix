@@ -293,20 +293,33 @@ fn passed(state: &State, check: &str, passes: &[u64]) {
 // 8 December: vm-desktop-keeps-pace passed in 1450 s at one head, and
 // in 5 s at the next, where a builder already held what it built. Read
 // as 5 s long, it began last in the round after and ended it 22 minutes
-// behind every other test. A search writes two such passes for each
-// merge it tries.
+// behind every other test.
 #[test]
-fn a_pass_a_builder_already_held_says_nothing_of_how_long_a_check_takes() {
+fn a_pass_far_under_a_checks_longest_says_nothing_of_how_long_it_takes() {
     let state = state("lasted-held");
-    passed(&state, "vm-a", &[1450, 5, 5, 5, 5, 5, 5]);
-    passed(&state, "vm-b", &[HELD - 1]);
-    passed(&state, "vm-c", &[HELD]);
+    // A search's passes of a test no merge it tried had moved: two a
+    // merge, each waiting its turn for a builder that held the build.
+    // With the one before them they are as many as the longest is
+    // taken from.
+    let mut searched = vec![1450];
+    searched.extend([90; 49]);
+    passed(&state, "vm-searched", &searched);
+    passed(&state, "vm-joined", &[1450, 1450, 400, 400, 400]);
+    passed(&state, "vm-quicker", &[1500, 500, 500, 500]);
+    // Most checks take seconds, and none of these is far under.
+    passed(&state, "quick", &[8, 5, 9]);
     let lasted = state.lasted();
     assert_eq!(
-        (lasted.get("vm-a"), lasted.get("vm-b"), lasted.get("vm-c")),
-        (Some(&1450), None, Some(&HELD)),
-        "passes of 5 seconds made a check of 1450 short, a pass under a minute alone \
-         said how long its check takes, or one of a minute didn't"
+        (
+            lasted.get("vm-searched"),
+            lasted.get("vm-joined"),
+            lasted.get("vm-quicker"),
+            lasted.get("quick")
+        ),
+        (Some(&1450), Some(&1450), Some(&500), Some(&8)),
+        "a search's held passes made a check of 1450 short, passes under a third of it \
+         did, three of a third didn't make one of 1500 shorter, or a check of seconds \
+         has no figure"
     );
 }
 
@@ -317,22 +330,26 @@ fn a_pass_a_builder_already_held_says_nothing_of_how_long_a_check_takes() {
 #[test]
 fn a_check_lasts_as_long_as_the_middle_of_its_newest_five_passes() {
     let state = state("lasted-middle");
-    passed(&state, "vm-loaded", &[600, 600, 1700, 600, 600]);
-    // A run that joined a build part way is short and no cached pass.
-    passed(&state, "vm-joined", &[1450, 1450, 300]);
-    // Four of these would read 1450, and six too: the middle of
-    // 300, 1450, 1450, 300, 300 is 300.
-    passed(&state, "vm-five", &[1450, 300, 1450, 1450, 300, 300]);
+    // The slow passes are the newest, as after that round and one more.
+    passed(&state, "vm-loaded", &[600, 600, 600, 1700, 1700]);
+    // Four of these would read 900, and six too: the middle of
+    // 400, 900, 900, 400, 400 is 400.
+    passed(&state, "vm-five", &[900, 400, 900, 900, 400, 400]);
+    // A pass far over what a check takes is forgotten once as many
+    // are newer as its longest is taken from.
+    let mut freak = vec![5000];
+    freak.extend([600; 50]);
+    passed(&state, "vm-freak", &freak);
     let lasted = state.lasted();
     assert_eq!(
         (
             lasted.get("vm-loaded"),
-            lasted.get("vm-joined"),
-            lasted.get("vm-five")
+            lasted.get("vm-five"),
+            lasted.get("vm-freak")
         ),
-        (Some(&600), Some(&1450), Some(&300)),
-        "one slow pass made a check long, one quick pass made it short, or the passes \
-         read aren't the newest {NEWEST}"
+        (Some(&600), Some(&400), Some(&600)),
+        "two slow passes made a check long, the passes read aren't the newest {NEWEST}, \
+         or one far over is kept past {AMONG} newer"
     );
 }
 

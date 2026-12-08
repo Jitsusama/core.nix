@@ -516,11 +516,12 @@ impl State {
     }
 
     /// How many seconds each check takes, by check: the middle of its
-    /// newest [`NEWEST`] passes of [`HELD`] seconds or more, by how
-    /// long they took, and the longer middle of an even count. A pass
-    /// says how long the net waited for it, which is no time where a
-    /// builder already held the check, and more than the check takes
-    /// where builders were busy.
+    /// newest [`NEWEST`] passes, by how long they took, and the longer
+    /// middle of an even count, leaving out each pass that took under
+    /// a third of the longest of its newest [`AMONG`]. A pass says how
+    /// long the net waited for it, which is little where a builder
+    /// already held the check or the run joined a build part way, and
+    /// more than the check takes where builders were busy.
     ///
     /// On 8 December vm-desktop-keeps-pace, 24 minutes long, was run
     /// again at a head it had passed at and took 5 s; read by its
@@ -543,11 +544,8 @@ impl State {
             else {
                 continue;
             };
-            if seconds < HELD {
-                continue;
-            }
             let of = newest.entry(check.to_owned()).or_default();
-            if of.len() == NEWEST {
+            if of.len() == AMONG {
                 of.pop_front();
             }
             of.push_back(seconds);
@@ -557,11 +555,7 @@ impl State {
         }
         newest
             .into_iter()
-            .map(|(check, of)| {
-                let mut of = Vec::from(of);
-                of.sort_unstable();
-                (check, of[of.len() / 2])
-            })
+            .map(|(check, of)| (check, middle(&of)))
             .collect()
     }
 
@@ -834,19 +828,48 @@ const LOGS_READ: Duration = Duration::from_hours(24);
 const EXCUSED_KEPT: usize = 3;
 
 /// How many of a check's newest passes say how long it takes, by the
-/// middle of them (`State::lasted`): five, so that one pass slowed by
-/// busy builders, or one that joined a build part way, changes
-/// nothing, and a check that came to take more or less reads so at
-/// its third such pass.
+/// middle of them (`State::lasted`): five, so that two passes slowed
+/// by busy builders change nothing, and a check that came to take
+/// more or less reads so at its third such pass.
 pub const NEWEST: usize = 5;
 
-/// The fewest seconds a pass takes that says how long its check runs.
-/// Under a minute, a builder already held what the check builds: no
-/// VM test boots and ends in less. A search writes two such passes
-/// for each merge it tries that left its test as it was, so they come
-/// by the dozen, and no count of newest passes would outlast them. A
-/// check that really takes less has no figure, and begins first.
-const HELD: u64 = 60;
+/// How many of a check's newest passes its longest is taken from, to
+/// tell the passes a builder already held by (`SHARE`). A search
+/// writes two passes for each merge it tries that left its test as it
+/// was, twenty-four where it tries twelve, so fewer would hold nothing
+/// else after one search. A pass far over what its check takes is
+/// forgotten once as many are newer; until then every pass under its
+/// share is left out, and the check reads as long as that one.
+const AMONG: usize = 50;
+
+/// A pass that took under one part in so many of its check's longest
+/// says nothing of how long the check takes: a third. On 8 December
+/// the passes a builder already held took 5 s of a test's 1450, and
+/// one that waits two minutes for a builder is as far under. The
+/// load of 168 that day made fifteen minutes of ten and 2135 s of
+/// 1525, not twice, so a slow pass leaves the true ones in. No count of
+/// seconds tells these apart: most checks take seconds, and the quick
+/// look begins its longest first by this figure too. A check that
+/// came to take under a third of what it did reads as it did for
+/// `AMONG` passes more: it begins early and may run behind a round,
+/// where the other way a round stands for it.
+const SHARE: u64 = 3;
+
+/// The middle of the newest [`NEWEST`] of one check's `passes`, oldest
+/// first, that took its share of the longest of them or more: the
+/// longer middle of an even count.
+fn middle(passes: &VecDeque<u64>) -> u64 {
+    let longest = passes.iter().copied().max().unwrap_or(0);
+    let mut real: Vec<u64> = passes
+        .iter()
+        .rev()
+        .copied()
+        .filter(|seconds| seconds.saturating_mul(SHARE) >= longest)
+        .take(NEWEST)
+        .collect();
+    real.sort_unstable();
+    real.get(real.len() / 2).copied().unwrap_or(longest)
+}
 
 /// How many bytes of runs' logs are kept, the newest first. Three days
 /// of logs grew to 14 GiB by 17 November on a disk 83% full, 13 GiB of
