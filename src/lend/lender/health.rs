@@ -681,4 +681,39 @@ mod tests {
             "nor is it at a look, which reads it as an ask does"
         );
     }
+
+    // A second `vms` pasted under the first drops the first's machines,
+    // each refused after as lent nothing, and health alone said where:
+    // a node nobody asks health of had it in no log.
+    #[test]
+    fn a_lend_that_reads_with_a_key_said_twice_is_in_the_log_as_the_node_starts() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("lend.json");
+        let lend = taken();
+        fs::write(
+            &file,
+            format!(
+                "{{\n  \"vms\": [],\n  \"vms\": {},\n  \"budgets\": {}\n}}",
+                lend["vms"], lend["budgets"]
+            ),
+        )
+        .expect("the lend is written");
+        let says = format!(
+            "mycelium: this machine's lend, {}, says a key a second time at line 3, column 7, \
+             and is read with only the last saying of it",
+            file.display()
+        );
+        let said = || {
+            crate::lines::said()
+                .iter()
+                .filter(|line| **line == says)
+                .count()
+        };
+        let declarers = || vec![0, 65534, rustix::process::getuid().as_raw()];
+        let _ = Lender::from_file(file.clone(), declarers());
+        assert_eq!(said(), 1, "said once, as the node starts");
+        fs::write(&file, lend.to_string()).expect("the lend is written");
+        let _ = Lender::from_file(file, declarers());
+        assert_eq!(said(), 1, "and not of a lend that says each key once");
+    }
 }
