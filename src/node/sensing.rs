@@ -863,7 +863,12 @@ impl Sensing {
         let sensing = !held.cells.is_empty();
         held.cells.clear();
         held.looks.clear();
-        let rested = sensing.then(|| self.tray.stand(&held.cells, now)).flatten();
+        let rested = if sensing {
+            self.tray.stand(&held.cells, now)
+        } else {
+            self.tray.aside_let_go();
+            None
+        };
         let covered = !held.cover.is_empty();
         held.cover.clear();
         drop(held);

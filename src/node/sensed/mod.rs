@@ -322,8 +322,8 @@ impl Tray {
     /// tells its cell's fence, or on room to be said. The record of
     /// such a sense is set aside, not let go, and read by nobody; it
     /// stands again as it stood, at its count and as no word to a
-    /// cell, once the sense is taken again, unless a unit beneath it
-    /// moved meanwhile ([`aside`]).
+    /// cell that read it, once the sense is taken again, unless a
+    /// unit beneath it moved meanwhile ([`aside`]).
     pub(super) fn stand_asked(
         &self,
         cells: &BTreeMap<String, Cell>,
@@ -362,7 +362,11 @@ impl Tray {
                     .then(|| aside.taken(&key, cell, sense, units))
                     .flatten()
                 {
+                    // It moves no count, so it is said to rest and
+                    // wakes the cells that wait: one may wait after
+                    // a count this record is past.
                     records.insert(key.clone(), stood);
+                    (held_anew, *unrested) = (true, true);
                 } else if !stands {
                     let stood = again.taken(&key, |rested| {
                         let stood = || Record::taken_again(cell, sense, units, rested, *seq);
@@ -406,6 +410,13 @@ impl Tray {
             self.told.send_modify(|told| *told += 1);
         }
         line
+    }
+
+    /// Lets go of each record set aside, as [`Self::stand`] does of a
+    /// node no cell of which says a sense: for one that held no sense
+    /// as its gatherings stopped, and so has none to lower.
+    pub(super) fn aside_let_go(&self) {
+        self.lock().aside = aside::Aside::default();
     }
 
     /// Takes `lines`, what a receptor of `source` said its units hold
