@@ -206,6 +206,14 @@ const HELD_FOR: Duration = Duration::from_secs(60 * 60);
 /// lines is a burst at the one node every room's link ends at.
 const READ_BACK: Duration = Duration::from_secs(24 * 60 * 60);
 
+/// How many of those lines a reading sends at a catch-up, the oldest
+/// first ([`End::read_on`]): a busy room's own sessions said twelve
+/// thousand lines in a day, counted on one on 7 December 2026, and
+/// a day sent as one burst by each room as it took a build was half
+/// a million frames in a minute at the one node every room's link
+/// ends at. So many a keep is a busy room's day in an hour.
+const READ_BACK_A_KEEP: usize = 200;
+
 /// How often this end says again that the sessions it carried here still
 /// stand, so a copy nothing keeps saying so can be judged gone, and says
 /// again what its machine is, whose room changes by the minute.
@@ -1737,6 +1745,7 @@ async fn run_paced(
             Reached::by(worker),
         ),
         whole: Whole::default(),
+        day: DayRead::default(),
         paths: Paths::default(),
         lender: lends_to(starting.as_ref(), worker || releases, name_booked),
         hand: hand_of(starting.as_ref()),
@@ -1851,6 +1860,7 @@ async fn run_paced(
             // At each turn, so what waited out an act is counted as the
             // act ends and not once the loop has heard it all.
             end.late.waiting(queued.frames.len() + frames.len());
+            end.day.waiting(queued.frames.len() + frames.len());
             let step = tokio::select! {
                 frame = pull(&mut queued, &mut frames, end.homed.unheard()) => match frame {
                     Some(Ok(frame)) => end.hear(frame, &mut writing).await,
@@ -4636,6 +4646,9 @@ struct End<S: Store> {
     /// What this end goes by in telling its own sessions' words whole
     /// ([`Self::tells_its_own_whole`]).
     whole: Whole,
+    /// The reading back of this machine's own sessions' lines that
+    /// this link is amid, where it is ([`Self::read_its_own_back`]).
+    day: DayRead,
     /// The paths the other end named for its lines since the log
     /// last said so ([`Self::note_path`]).
     paths: Paths,
@@ -4688,20 +4701,93 @@ enum ReadBack {
     /// None is read on this link: the other end isn't read as the
     /// machine that made this one.
     Never,
-    /// Read, and each line sent, `keeps` of this link's keeps ago.
-    Done {
-        /// How many keeps came since.
-        keeps: u8,
-        /// Whether a frame of the other end's was taken since the
-        /// last of them, or since the reading where none came.
-        heard: bool,
-    },
-    /// Marked since, at each keep, and whether the last mark was
-    /// `kept`: one that wasn't is said once.
+    /// Being read, a slice a catch-up, or read whole and not yet
+    /// marked so ([`DayRead`]).
+    Reading,
+    /// Read whole and marked since, at each keep, and whether the
+    /// last mark was `kept`: one that wasn't is said once.
     Marked {
         /// Whether the last mark was kept.
         kept: bool,
     },
+}
+
+/// A reading back of this machine's own sessions' lines that a link
+/// is amid ([`End::read_its_own_back`]): what is left to send, what
+/// it found and sent, and each slice sent that isn't marked yet.
+#[derive(Debug, Default)]
+struct DayRead {
+    /// The lines still to go, the oldest first.
+    left: VecDeque<String>,
+    /// How many lines the reading found.
+    read: usize,
+    /// How many of them were sent.
+    sent: usize,
+    /// How many messages of that time couldn't be read.
+    unread: usize,
+    /// Whether the last of them went, so no slice is left to send.
+    whole: bool,
+    /// Whether a mark of a slice couldn't be kept, which is said
+    /// once.
+    unkept: bool,
+    /// Each slice sent and not yet marked, the oldest first.
+    slices: VecDeque<Slice>,
+    /// How many frames of the other end's this end has taken.
+    taken: u64,
+    /// How many had arrived, taken or still waiting untaken, as the
+    /// link's loop last turned.
+    arrived: u64,
+    /// How many had arrived as a keep last asked.
+    asked: u64,
+}
+
+/// A slice of a reading, sent ([`End::read_on`]).
+#[derive(Debug, Clone, Copy)]
+struct Slice {
+    /// When its last line was sent by its session, or nothing for
+    /// the slice that ends the reading: the other end is then sent
+    /// each line until the last word heard from it.
+    until: Option<i64>,
+    /// How many keeps came since it was sent.
+    keeps: u8,
+}
+
+impl DayRead {
+    /// Notes that `frames` of the other end's wait here untaken now,
+    /// as the link's loop turns.
+    fn waiting(&mut self, frames: usize) {
+        let waiting = u64::try_from(frames).unwrap_or(u64::MAX);
+        self.arrived = self.taken.saturating_add(waiting);
+    }
+
+    /// Whether a frame of the other end's arrived since this was
+    /// last asked, as each keep asks. It goes by when a frame came
+    /// and not by when the link's loop took it, which may be minutes
+    /// behind a quest it shares: a frame that waited since before a
+    /// slice went says nothing of an end heard since (council
+    /// 000109, F56).
+    fn heard_since(&mut self) -> bool {
+        let before = std::mem::replace(&mut self.asked, self.arrived);
+        self.arrived > before
+    }
+
+    /// Counts a keep past each slice sent, and answers the newest of
+    /// those two keeps had passed before this one, where the other
+    /// end was `heard_since` the keep before: how far that end is
+    /// marked as sent now, where any is. A line written is no line
+    /// arrived (council 000106, F1), so a slice waits as a catch-up
+    /// does to be trusted ([`Hearing::linked_until`]), and a keep
+    /// with the other end unheard marks nothing.
+    fn stood(&mut self, heard_since: bool) -> Option<Slice> {
+        let mut stood = None;
+        while heard_since && self.slices.front().is_some_and(|slice| slice.keeps >= 2) {
+            stood = self.slices.pop_front();
+        }
+        for slice in &mut self.slices {
+            slice.keeps = slice.keeps.saturating_add(1);
+        }
+        stood
+    }
 }
 
 /// What a link holds back from the other end, and what it let go or set
@@ -5772,9 +5858,7 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         self.hearing.heard = now();
-        if let ReadBack::Done { heard, .. } = &mut self.whole.read_back {
-            *heard = true;
-        }
+        self.day.taken = self.day.taken.saturating_add(1);
         let frame = self.counted(frame);
         let spoke = self.hears_a_worker() && self.spoke(&frame);
         self.held_back.judged = false;
@@ -10700,9 +10784,12 @@ impl<S: Store> End<S> {
         self.held_back.look_again();
         // This machine may have said since that it is a worker.
         self.send_its_own_held(true, writing).await?;
+        // Ahead of the catch-up, which may send a slice of a day's
+        // reading: a keep counts as past a slice only where the
+        // slice went before it.
+        self.mark_told_whole();
         self.catch_up(writing).await?;
         self.keep_carried()?;
-        self.mark_told_whole();
         self.keep_held_back(false);
         self.say_unkept();
         self.say_paths();
@@ -11361,9 +11448,9 @@ impl<S: Store> End<S> {
     /// said before this link's reach, [`READ_BACK`] at most and no
     /// further than a link last marked the other end as sent each
     /// ([`Self::mark_told_whole`]), and sends those it isn't known to
-    /// hold, at the first catch-up after this end comes to tell the
-    /// machine that made it each line, behind what that catch-up
-    /// sends. An earlier link that held such a line back kept it for
+    /// hold, [`READ_BACK_A_KEEP`] at each catch-up from the first
+    /// after this end comes to tell the machine that made it each
+    /// line, behind what that catch-up sends. An earlier link that held such a line back kept it for
     /// the next an hour from its sending ([`HELD_FOR`]), and a link
     /// reaches back ten minutes before the last word the last one
     /// heard: on 7 December 2026 rooms held their own lines back
@@ -11384,17 +11471,24 @@ impl<S: Store> End<S> {
     ///
     /// Each goes as a frame of its own, as a catch-up's do, and the
     /// log says how many were read and went, and how many messages
-    /// of that time couldn't be read and so are left out. The other
-    /// end keeps each as any line of this machine's and sends it on
-    /// where it can be used: a session the line never reached takes
-    /// it up to a day late. A send that fails ends the link with the
-    /// reading still owed, so the next reads again.
+    /// of that time couldn't be read and so are left out, once the
+    /// last went; a reading of more than one slice says as it begins
+    /// how many it is of. The other end keeps each as any line of
+    /// this machine's and sends it on where it can be used: a
+    /// session the line never reached takes it up to a day late. A
+    /// send that fails ends the link, and the next reads on from
+    /// the last slice marked.
     async fn read_its_own_back(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        if !self.whole.told || !matches!(self.whole.read_back, ReadBack::Owed) {
+        if !self.whole.told {
             return Ok(());
+        }
+        match self.whole.read_back {
+            ReadBack::Owed => {}
+            ReadBack::Reading => return self.read_on(writing).await,
+            ReadBack::Never | ReadBack::Marked { .. } => return Ok(()),
         }
         // One no key proved is read back for no more than one that
         // never said the word, and buys no line of the log by it.
@@ -11415,14 +11509,64 @@ impl<S: Store> End<S> {
         let day = now() - millis(READ_BACK);
         let told = self.store.told_whole_until(&self.other);
         let from = told.map_or(day, |until| until.max(day));
-        if from < self.reach {
-            let (own, unread) = self.its_own_between(from, self.reach);
-            let lacked: Vec<String> = (own.iter())
-                .filter(|id| !self.has.contains(*id))
-                .cloned()
-                .collect();
-            self.send_messages(lacked.clone(), writing, true).await?;
-            let left_out = match unread {
+        self.whole.read_back = ReadBack::Reading;
+        if from >= self.reach {
+            // Nothing is before this link's reach to read: the mark
+            // waits on the link as it does past a reading.
+            self.day.whole = true;
+            self.day.slices.push_back(Slice {
+                until: None,
+                keeps: 0,
+            });
+            return Ok(());
+        }
+        let (own, unread) = self.its_own_between(from, self.reach);
+        self.day.read = own.len();
+        self.day.unread = unread;
+        self.day.left = own.into();
+        if self.day.read > READ_BACK_A_KEEP {
+            said!(
+                "{} reads back {} of its own sessions' lines from before this link's reach \
+                 for {}, a day back at most, {READ_BACK_A_KEEP} a keep",
+                self.here,
+                self.day.read,
+                self.other
+            );
+        }
+        self.read_on(writing).await
+    }
+
+    /// Sends the next slice of the reading this link is amid
+    /// ([`Self::read_its_own_back`]): the oldest [`READ_BACK_A_KEEP`]
+    /// of the lines left that the other end isn't known to hold. A
+    /// day goes so over an hour of keeps and never as one burst at
+    /// the node every room's link ends at. Each slice is kept as
+    /// sent until the link has stood past it
+    /// ([`Self::mark_told_whole`]), and the last says what the
+    /// reading came to.
+    async fn read_on(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
+        if self.day.whole {
+            return Ok(());
+        }
+        let (mut slice, mut until) = (Vec::new(), None);
+        while slice.len() < READ_BACK_A_KEEP {
+            let Some(id) = self.day.left.pop_front() else {
+                break;
+            };
+            until = store::folders::sent_at(&id).or(until);
+            if !self.has.contains(&id) {
+                slice.push(id);
+            }
+        }
+        self.send_messages(slice.clone(), writing, true).await?;
+        self.day.sent += slice.iter().filter(|id| self.has.contains(*id)).count();
+        self.day.whole = self.day.left.is_empty();
+        let until = until.filter(|_| !self.day.whole);
+        if self.day.whole || until.is_some() {
+            self.day.slices.push_back(Slice { until, keeps: 0 });
+        }
+        if self.day.whole {
+            let left_out = match self.day.unread {
                 0 => String::new(),
                 unread => format!("; {unread} more of that time couldn't be read and are left out"),
             };
@@ -11430,15 +11574,11 @@ impl<S: Store> End<S> {
                 "{} read back {} of its own sessions' lines from before this link's reach, a \
                  day back at most, and sent {} the {} of them it isn't known to hold{left_out}",
                 self.here,
-                own.len(),
+                self.day.read,
                 self.other,
-                lacked.iter().filter(|id| self.has.contains(*id)).count()
+                self.day.sent
             );
         }
-        self.whole.read_back = ReadBack::Done {
-            keeps: 0,
-            heard: false,
-        };
         Ok(())
     }
 
@@ -11466,44 +11606,48 @@ impl<S: Store> End<S> {
     /// machine's own sessions said until the last word heard from
     /// it, at a keep, where this link tells it each and has read its
     /// own back: the link after reads back no further
-    /// ([`Self::read_its_own_back`]).
+    /// ([`Self::read_its_own_back`]). Amid a reading it marks that
+    /// machine as sent each until the last line of the newest slice
+    /// the link has stood past, so the link after reads on from
+    /// there and a link that falls amid a day sends none of it
+    /// twice but the slices not yet stood past.
     ///
     /// A line written is no line arrived, and a reading goes out as
     /// a link opens, when one that flaps is likeliest to drop
-    /// (council 000106, F1): so the first mark waits until two keeps
-    /// have passed the reading, for a keep at which a frame of the
-    /// other end's was taken since the keep before, when the link
+    /// (council 000106, F1): so a slice is marked only once two
+    /// keeps have passed it, at a keep at which a frame of the
+    /// other end's had arrived since the keep before, when the link
     /// has stood a minute past it as [`Hearing::linked_until`] asks
-    /// of a catch-up. That is asked of what this end took and not
-    /// of the clock: a frame taken moves the last word heard before
-    /// any keep reads it, so the two times never told one keep from
-    /// the next (council 000108, F27), and a mark was laid only
-    /// where a frame sat untaken as a keep began. A link that
-    /// ends before leaves the mark where it was, and the next reads
-    /// again what the other end then keeps once. From then on each
-    /// keep marks the last word heard: a line said since is within
-    /// the next link's reach, which starts ten minutes before it.
-    /// The log says the first mark of a link, and once a mark that
+    /// of a catch-up ([`DayRead::stood`]). That is asked of the
+    /// frames counted in and not of the clock: a frame taken moves
+    /// the last word heard before any keep reads it, so the two
+    /// times never told one keep from the next (council 000108,
+    /// F27) ([`DayRead::heard_since`]). A
+    /// link that ends before leaves the mark where it was, and the
+    /// next reads again what the other end then keeps once. Once
+    /// the slice that ends the reading is stood past, each keep
+    /// marks the last word heard: a line said since is within the
+    /// next link's reach, which starts ten minutes before it. The
+    /// log says the first such mark of a link, and once a mark that
     /// couldn't be kept.
     fn mark_told_whole(&mut self) {
+        let heard_since = self.day.heard_since();
         if !self.whole.told {
             return;
         }
-        let first = match &mut self.whole.read_back {
+        let (until, first, unkept) = match self.whole.read_back {
             ReadBack::Owed | ReadBack::Never => return,
-            ReadBack::Marked { .. } => false,
-            ReadBack::Done { keeps, heard } => {
-                let stood = *keeps >= 2 && *heard;
-                *keeps = keeps.saturating_add(1);
-                *heard = false;
-                if !stood {
-                    return;
-                }
-                true
-            }
+            ReadBack::Marked { kept } => (None, false, !kept),
+            ReadBack::Reading => match self.day.stood(heard_since) {
+                None => return,
+                Some(slice) => (slice.until, slice.until.is_none(), self.day.unkept),
+            },
         };
-        let unkept = matches!(self.whole.read_back, ReadBack::Marked { kept: false });
-        let marked = (self.store).mark_told_whole(&self.other, self.hearing.heard);
+        // A slice amid a reading is marked where its last line was
+        // sent; the reading whole, and each keep after, the last
+        // word heard.
+        let whole = until.is_none();
+        let marked = (self.store).mark_told_whole(&self.other, until.unwrap_or(self.hearing.heard));
         match &marked {
             Ok(()) if first => said!(
                 "{} marks {} as sent each line its own sessions said until the last word it \
@@ -11517,9 +11661,13 @@ impl<S: Store> End<S> {
             ),
             _ => {}
         }
-        self.whole.read_back = ReadBack::Marked {
-            kept: marked.is_ok(),
-        };
+        if whole {
+            self.whole.read_back = ReadBack::Marked {
+                kept: marked.is_ok(),
+            };
+        } else {
+            self.day.unkept = marked.is_err();
+        }
     }
 
     /// Why this end doesn't tell its own sessions' words whole
