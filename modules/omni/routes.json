@@ -3,6 +3,7 @@
     "runs": ["system", "status"],
     "about": "how the whole system stands"
   },
+  "completes": ["portal"],
   "parts": [
     {
       "name": "mycelium",
