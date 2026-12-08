@@ -271,10 +271,11 @@ Scope {
     // `aheadShutAfter` from the first owed, so a row told over and over is made once in that
     // while, not at each telling, as Joel's shut launcher once made 184 rows in 240 s
     // (2026-11-10); then a turn's worth go each `aheadShutTurn`, the shell's other work
-    // between them. An opening stops it, the rest still owed.
+    // between them. An opening stops it, the rest still owed. Only a place that makes its
+    // rows ahead owes any (`owe`).
     property int aheadShutAfter: 10000
     property int aheadShutTurn: 50
-    readonly property bool makingShut: madeAhead && active && maker?.launcher?.open === false
+    readonly property bool makingShut: active && maker?.launcher?.open === false
     onMakingShutChanged: {
         aheadShut.stop();
         aheadShutMore = false;
