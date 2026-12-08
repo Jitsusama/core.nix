@@ -26,27 +26,38 @@ pub struct WouldMove {
     pub session: Option<String>,
     /// A machine that takes work and has room, refuses none by a
     /// taint, and whose facts aren't too old to place by: the next
-    /// of them in turn, the lightest first and one new work is kept
-    /// off after every one it isn't, so machines over together name
-    /// different ones while they last. None where there is none.
+    /// of them in turn, the lightest first, so machines over
+    /// together name different ones while they last. The turns go
+    /// by the names of the machines over that name a session, so
+    /// every node says the same in whatever order it holds the rows,
+    /// and one with nothing to move names the lightest and spends no
+    /// turn. One new work is kept off is named only where no other
+    /// has room. None where there is none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to: Option<String>,
 }
 
 /// Writes into each of `loads` that takes work and is over what it
-/// would move ([`WouldMove`]), in the order the rows stand in.
+/// would move ([`WouldMove`]), taking the turns by machine name and
+/// not by where a row stands: each node reads its own machine first.
 pub(super) fn say(loads: &mut [Load], sessions: &[Session]) {
     let roomy = roomy(loads);
-    let over = loads.iter_mut().filter(|one| one.ready && one.over);
-    for (turn, load) in over.enumerate() {
-        load.would_move = Some(WouldMove {
-            session: longest_idle(&load.machine, sessions),
-            to: (!roomy.is_empty()).then(|| roomy[turn % roomy.len()].clone()),
-        });
+    let mut over: Vec<&mut Load> = (loads.iter_mut())
+        .filter(|one| one.ready && one.over)
+        .collect();
+    over.sort_by(|one, other| one.machine.cmp(&other.machine));
+    let mut turn = 0;
+    for load in over {
+        let session = longest_idle(&load.machine, sessions);
+        let to = (!roomy.is_empty()).then(|| roomy[turn % roomy.len()].clone());
+        // One with nothing to move takes the lightest from no other.
+        turn += usize::from(session.is_some());
+        load.would_move = Some(WouldMove { session, to });
     }
 }
 
-/// The machines of `loads` a session could go to, best first.
+/// The machines of `loads` a session could go to, best first: those
+/// new work is kept off only where there is no other.
 fn roomy(loads: &[Load]) -> Vec<String> {
     let mut roomy: Vec<&Load> = loads
         .iter()
@@ -58,6 +69,9 @@ fn roomy(loads: &[Load]) -> Vec<String> {
             .then_with(|| (one.load.unwrap_or(1.0)).total_cmp(&other.load.unwrap_or(1.0)))
             .then_with(|| one.machine.cmp(&other.machine))
     });
+    if roomy.first().is_some_and(|best| best.cordoned.is_none()) {
+        roomy.retain(|one| one.cordoned.is_none());
+    }
     roomy.into_iter().map(|one| one.machine.clone()).collect()
 }
 
