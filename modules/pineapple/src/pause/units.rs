@@ -315,7 +315,10 @@ pub fn show(plan: &Plan, runs: &mut dyn Runs, units: &[String]) -> Result<Vec<Sh
 /// says something names others, that it said why of other work only
 /// and doesn't show this as asked. Where only a line that says nothing
 /// names one of them and none is free, they are told as failed with no
-/// cause, those no line names too.
+/// cause, those no line names too. A free line beside one that names
+/// a unit left has every unit still running told, and the line told is
+/// still the one that names: the free line widens who is told, and is
+/// the cause shown only where no line names a unit left.
 /// One that ended meanwhile is as good as frozen or thawed, so it isn't
 /// a failure; only one systemd shows as `inactive` or `failed` has
 /// ended, so one it shows reloading or stopping still runs, and so
@@ -356,9 +359,10 @@ pub fn settle(
         Err(unshown) => return Some((units.to_vec(), unshown_too(&why, &unshown))),
     };
     let freezes = verb == "freeze";
-    let named = why.lines().any(|line| says(line) && any_of(line, units));
+    // Something was said, and each line that says something names work
+    // asked: only then is work that no line names passed over.
     let unnamed = free(&why, units);
-    let passes = named && unnamed.is_none();
+    let named = unnamed.is_none() && why.lines().any(says);
     let left = |unit: &&String| {
         let Some(shown) = now.iter().find(|shown| shown.id == **unit) else {
             return true;
@@ -367,7 +371,7 @@ pub fn settle(
             return false;
         }
         if freezes {
-            shown.freezer != "frozen" || !passes || says_of(&why, unit)
+            shown.freezer != "frozen" || !named || says_of(&why, unit)
         } else {
             shown.freezer != "running"
         }

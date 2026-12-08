@@ -301,7 +301,7 @@ fn work_named_by_a_line_that_says_nothing_isnt_told_with_what_was_said_of_other_
 }
 
 #[test]
-fn a_refused_freeze_is_told_by_its_line_of_left_work_then_of_no_work_then_as_of_others_only() {
+fn what_a_refused_freezes_lines_name_says_which_work_is_left_and_which_line_is_told() {
     let cause = "Failed to freeze: Connection timed out (exit status: 1)";
     let ended = "Failed to freeze unit timed.service: Device or resource busy";
     let own = "Failed to freeze unit work-1-2.scope: Device or resource busy (exit status: 1)";
@@ -329,8 +329,16 @@ fn a_refused_freeze_is_told_by_its_line_of_left_work_then_of_no_work_then_as_of_
             format!("Warning: the bus is slow\n{own}"),
             running.as_str(),
             own,
-            "a line that names work left and says why is told ahead of one naming none, \
-             though that one comes first",
+            "a line naming none has each still running told, and the line told is the \
+             one that names work left and says why, though the other comes first",
+        ),
+        (
+            "left-of-a-title",
+            "\u{1b}]0;freeze timed.service\u{7}".to_owned(),
+            running.as_str(),
+            "it failed",
+            "a title alone names no other work, so nothing says which froze: each still \
+             running is told, as failed with no cause and not as said of other work",
         ),
         (
             "left-of-nothing",
@@ -339,6 +347,15 @@ fn a_refused_freeze_is_told_by_its_line_of_left_work_then_of_no_work_then_as_of_
             "it failed",
             "a refusal that says nothing names no work, so each still running is told, \
              as failed with no cause and not as said of other work",
+        ),
+        (
+            "left-of-a-status",
+            format!("{ended}\n\u{1b}[0m (exit status: 1)"),
+            running.as_str(),
+            "(exit status: 1)",
+            "the runner sets how systemctl ended after its last line, so one that only \
+             ends a colour there becomes a line that names no work: each still running \
+             is told, with the status alone",
         ),
         (
             "left-of-others",
