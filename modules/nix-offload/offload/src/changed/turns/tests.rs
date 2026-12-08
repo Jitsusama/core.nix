@@ -7,6 +7,8 @@ use std::sync::{Arc, Barrier};
 use std::thread;
 use std::time::Duration;
 
+mod behind;
+
 /// Starts `runs` runs at once, each to the host `host_of` gives it,
 /// holding its turn a while, and gives the most that held one at once,
 /// overall and to the busiest host, and how many ran.
@@ -391,31 +393,6 @@ fn a_run_behind_is_not_passed_by_one_that_came_after_it() {
             held_one(&first),
             "the run that came first had no turn, one let go and only a later run's mark \
              beside its own: {first:?}"
-        );
-    });
-}
-
-#[test]
-fn a_fifth_run_behind_takes_the_mark_let_go_with_the_time_it_came() {
-    let turns = tempfile::tempdir().unwrap();
-    let mut held = four_here(turns.path());
-    let mut marks: Vec<_> = (0..EACH)
-        .map(|_| marked_behind(turns.path(), LATER).expect("a mark behind couldn't be made"))
-        .collect();
-    thread::scope(|scope| {
-        let fifth = scope.spawn(|| here(turns.path(), Some(behind(LONG.longest))));
-        // Two looks of its, unmarked, before a mark is let go.
-        thread::sleep(Duration::from_millis(1000));
-        marks.pop();
-        assert!(
-            given_back(|| marks_behind(turns.path()) == EACH as usize),
-            "a fifth run behind left the mark let go untaken"
-        );
-        held.pop();
-        let fifth = fifth.join().unwrap();
-        assert!(
-            held_one(&fifth),
-            "the fifth, which came before every time the marks say, had no turn: {fifth:?}"
         );
     });
 }

@@ -148,16 +148,21 @@ filled them was runs that told nobody anything new.
   words and was asked again by hand. It takes no turn while a run
   kept to the machine waits, nor while a gate that began to wait
   before it does: each of the first four waiting writes when it came
-  into its mark, and a fifth takes the mark the first to go lets go.
+  into its mark, with its pid, and a fifth takes the mark the first
+  to go lets go, with the time it came. Beside who holds the turns it
+  says how many waiting behind came before it, by pid.
   A run that doesn't wait is not turned away for those marks: one
   that builds nothing takes a turn that is free as it looks, ahead of
   the gates queued, since needs and the net's comparison read its
   answer within a minute. The gate says as it starts to wait where
   else it could go, and with `NIX_OFFLOAD_WAITS_HERE=0` set by its
-  asker it is turned away at once as before. It ends 75 once the
-  program that started its nix-offload has ended, which is
-  changed-checks: a deadline or a stop that ends changed-checks ends
-  the wait. A script that ends alone and leaves its changed-checks
+  asker it is turned away at once as before. A run so told not to
+  wait is turned away while a gate waits behind as well, though a
+  turn is free: that turn is the waiting gate's, and declining the
+  wait is a way out of the line and none past it. A waiting gate ends
+  75 once the program that started its nix-offload has ended, which
+  is changed-checks: a deadline or a stop that ends changed-checks
+  ends the wait. A script that ends alone and leaves its changed-checks
   running is not seen, and that gate waits, up to the hour, and
   builds. A gate sent `--first` is left as it was, turned away with
   every turn held.

@@ -111,12 +111,14 @@ pub fn elsewhere(options: &Options, root: &str, base: &str, system: &str) -> Res
     let asked = env::var_os(WAITS_HERE.0);
     let behind = itself && takes.lines().any(|line| line == TAKES_BEHIND);
     let waits = waits(options, behind, first, asked.is_some());
+    let inherited = asked.is_some_and(|value| value == WAITS_BEHIND.1);
     // Council 000046, F20: a gate's own value reaches whatever the gate
     // starts, and a run among those that builds nothing would wait up to
     // an hour behind, where its asker reads its answer within a minute.
-    let unasked =
-        !options.build && !options.keep_base && asked.is_some_and(|value| value == WAITS_BEHIND.1);
-    if itself && waits == Some(WAITS_BEHIND) {
+    let unasked = !options.build && !options.keep_base && inherited;
+    // Said of the value that reaches nix-offload, whoever set it.
+    let waits_behind = waits == Some(WAITS_BEHIND) || (waits.is_none() && inherited && !unasked);
+    if itself && waits_behind {
         eprintln!(
             "changed-checks: this machine builds for itself, so nix-offload runs it here in \
              its turn, which it waits for where every turn is held; {}=0 has it turned away \

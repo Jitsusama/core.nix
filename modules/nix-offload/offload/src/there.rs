@@ -3445,7 +3445,9 @@ pub const WAITS_HERE: (&str, &str) = ("NIX_OFFLOAD_WAITS_HERE", "1");
 /// What [`WAITS_HERE`]'s variable holds for a run that waits its turn
 /// behind those: changed-checks sets it for a gate that builds, on a
 /// machine that builds for itself, where the asker set nothing. Any
-/// other value, `0` among them, has the run turned away as before.
+/// other value, `0` among them, has the run turned away as before,
+/// and from a turn free while a run waits behind too
+/// ([`declines_the_wait`]).
 pub const WAITS_BEHIND: &str = "after";
 
 /// How a run waits for its turn here, if it does: as [`WAITS_HERE`] asks,
@@ -3465,6 +3467,16 @@ pub fn waits_here(elsewhere: &dyn Fn() -> String) -> Option<crate::changed::turn
     } else {
         waits
     })
+}
+
+/// Whether this run was told to be turned away rather than wait its
+/// turn here: [`WAITS_HERE`]'s variable set to a word that asks for
+/// neither wait, as `0` is. One that sets nothing, or no word, takes a
+/// turn that is free as it looks; this one takes none a run waits
+/// behind for.
+pub fn declines_the_wait() -> bool {
+    std::env::var_os(WAITS_HERE.0)
+        .is_some_and(|asked| !asked.is_empty() && asked != WAITS_HERE.1 && asked != WAITS_BEHIND)
 }
 
 /// Where a run waiting for a VM builder's room stands among the others:

@@ -3712,7 +3712,9 @@ impl Sent<'_> {
     /// machine's file sends it, rather than waiting, unless it asks to
     /// wait (`there::WAITS_HERE`), when it does, for so long, a gate
     /// that builds behind the runs kept to this machine
-    /// (`there::WAITS_BEHIND`). It says it
+    /// (`there::WAITS_BEHIND`). One told to be turned away rather
+    /// than wait takes no turn a gate waits behind for
+    /// (`there::declines_the_wait`). It says it
     /// runs here only once it has its turn: said before, a run turned
     /// away read as one that ran. What changed-checks keeps of the run
     /// joins the runs brought home from builders (`changed/runs.rs`).
@@ -3722,8 +3724,10 @@ impl Sent<'_> {
                 .and_then(|config| changed::itself::elsewhere(&config))
                 .unwrap_or_else(|| "another machine that builds for itself".to_owned())
         };
-        let turn = there::turns_folder()
-            .map(|turns| changed::turns::here(&turns, there::waits_here(&elsewhere)));
+        let turn = there::turns_folder().map(|turns| match there::waits_here(&elsewhere) {
+            None if there::declines_the_wait() => changed::turns::declined(&turns),
+            waits => changed::turns::here(&turns, waits),
+        });
         // Held until the run ends, which gives the turn back.
         let _held = match turn {
             Some(changed::turns::Here::Had(held)) => held,

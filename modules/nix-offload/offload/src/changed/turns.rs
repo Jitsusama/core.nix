@@ -154,7 +154,10 @@ impl Waits {
 /// one that only names what it would build takes a turn that is free
 /// as it looks, ahead of the runs behind, since `merge-net needs` and
 /// the net's comparison read its answer within a minute, and turned
-/// away while any gate queued they would have none. It says where else
+/// away while any gate queued they would have none. A run told to be
+/// turned away rather than wait ([`declined`]) is turned away for that
+/// mark, so declining is a way out of the line and none past it. A run
+/// behind says where else
 /// it could go and how to be turned away instead. And it gives up once
 /// the program that started this one has ended, since a gate nobody
 /// waits for would hold a turn for nobody: that is changed-checks,
@@ -170,6 +173,22 @@ pub fn here(turns: &Path, waits: Option<Waits>) -> Here {
         &mut |line| eprintln!("nix-offload: {line}"),
         &|| std::os::unix::process::parent_id() != asker,
     )
+}
+
+/// [`here`], for a run told to be turned away rather than wait its turn
+/// behind: it takes no turn while a run waits behind, though one is
+/// free, since that turn is the waiting run's by its next look. Council
+/// 000050, F44: taking it, a gate that declined the wait went ahead of
+/// every gate that hadn't.
+pub fn declined(turns: &Path) -> Here {
+    if someone_waits(turns, BEHIND) {
+        return Here::Away(
+            "a run waits behind for the next changed-checks turn here, and this one was told \
+             not to wait, so it isn't run here"
+                .to_owned(),
+        );
+    }
+    here(turns, None)
 }
 
 /// [`here`], with `say` given each line it says and `left` asked whether
@@ -241,34 +260,66 @@ fn free_waiting(turns: &Path, behind: Option<u128>) -> io::Result<(Option<fs::Fi
 const JUST_CAME: u128 = u128::MAX;
 
 /// Whether a run waiting behind holds a mark that says it began to wait
-/// before `since`, in nanoseconds of the clock. A mark whose words
-/// can't be read as a time passes nobody, which costs its run only its
-/// place.
+/// before `since`, in nanoseconds of the clock.
 fn came_before(turns: &Path, since: u128) -> bool {
-    use std::io::Read;
-    (1..=EACH).any(|mark| {
-        let at = turns.join(format!("{BEHIND}-{mark}"));
-        let Ok(mut file) = crate::there::open_turn(&at, false) else {
-            return false;
-        };
-        let mut began = String::new();
-        crate::there::taken_elsewhere(&file)
-            && file.read_to_string(&mut began).is_ok()
-            && began.trim().parse().is_ok_and(|began: u128| began < since)
-    })
+    !ahead(turns, since).is_empty()
 }
 
-/// A mark behind, held, with when its run began to wait written into
-/// it for [`came_before`] to read: none where four are held or it can't
-/// be made. Where the time can't be written the mark is held all the
-/// same and passes nobody.
+/// The runs waiting behind whose marks say they began to wait before
+/// `since`, each by the pid its mark names. A mark whose words can't be
+/// read as a time is ahead of nobody, which costs its run only its
+/// place.
+fn ahead(turns: &Path, since: u128) -> Vec<String> {
+    use std::io::Read;
+    (1..=EACH)
+        .filter_map(|mark| {
+            let at = turns.join(format!("{BEHIND}-{mark}"));
+            let mut file = crate::there::open_turn(&at, false).ok()?;
+            let mut words = String::new();
+            if !crate::there::taken_elsewhere(&file) || file.read_to_string(&mut words).is_err() {
+                return None;
+            }
+            let mut words = words.split_whitespace();
+            let began: u128 = words.next()?.parse().ok()?;
+            let pid = words.next().unwrap_or("unnamed");
+            (began < since).then(|| format!("pid {pid}"))
+        })
+        .collect()
+}
+
+/// A mark behind, held, with when its run began to wait and its pid
+/// written into it for [`ahead`] to read: none where four are held, it
+/// can't be made, or its words can't be written. A mark held with its
+/// last holder's time would stand ahead of runs that came before this
+/// one, its own run among them, for as long as it was held (council
+/// 000050, F57), so one that can't be written is let go and its run
+/// waits unmarked. Between the taking and the writing it holds that
+/// time for an instant, which costs a run that looks just then one
+/// look.
 fn marked_behind(turns: &Path, since: u128) -> Option<fs::File> {
     use std::os::unix::fs::FileExt;
     let mark = mark(turns, BEHIND)?;
-    let _ = mark
-        .set_len(0)
-        .and_then(|()| mark.write_all_at(format!("{since}\n").as_bytes(), 0));
+    let words = format!("{since} {}\n", std::process::id());
+    mark.set_len(0)
+        .and_then(|()| mark.write_all_at(words.as_bytes(), 0))
+        .ok()?;
     Some(mark)
+}
+
+/// Who a run behind that began to wait at `since` is in line after: the
+/// runs behind that came before it, by pid, for it to say beside who
+/// holds the turns. Nothing where none did or it doesn't wait behind.
+fn in_line_after(turns: &Path, since: Option<u128>) -> String {
+    let before = since.map_or_else(Vec::new, |since| ahead(turns, since));
+    if before.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "; {} waiting behind came before this one ({})",
+            before.len(),
+            before.join(", ")
+        )
+    }
 }
 
 /// A waiting run's turn here, or why it gave up: none was let go within
@@ -318,7 +369,11 @@ fn kept(
             crate::there::WAITS_HERE.0
         )),
     }
-    say(&format!("the turns are held by {}", holders(turns)));
+    say(&format!(
+        "the turns are held by {}{}",
+        holders(turns),
+        in_line_after(turns, since)
+    ));
     let (began, mut said) = (Instant::now(), Instant::now());
     loop {
         if let (Some(turn), _) = free_waiting(turns, since)? {
@@ -344,18 +399,20 @@ fn kept(
                 "none was let go"
             };
             return Ok(Err(format!(
-                "this run waited {} s for a changed-checks turn here and {none} (held by {}), \
+                "this run waited {} s for a changed-checks turn here and {none} (held by {}{}), \
                  so it isn't run here",
                 waited.as_secs(),
-                holders(turns)
+                holders(turns),
+                in_line_after(turns, since)
             )));
         }
         if said.elapsed() >= waits.says {
             said = Instant::now();
             say(&format!(
-                "still waiting its turn after {} s; the turns are held by {}",
+                "still waiting its turn after {} s; the turns are held by {}{}",
                 waited.as_secs(),
-                holders(turns)
+                holders(turns),
+                in_line_after(turns, since)
             ));
         }
         // A run holds its turn for minutes, so half a second's lag in

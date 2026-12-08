@@ -5178,6 +5178,43 @@ fn a_gate_told_not_to_wait_is_turned_away_at_once_as_before() {
     drop(held);
 }
 
+#[test]
+fn a_gate_told_not_to_wait_takes_no_turn_a_gate_waits_behind_for() {
+    // Council 000050, F44: with a turn free and a gate waiting behind,
+    // which is so between a turn let go and that gate's next look, a
+    // run that declined the wait took the turn, so declining was a way
+    // past the line. It is turned away, and one that set nothing, as
+    // `merge-net needs` asks, still takes the turn.
+    use std::io::Write;
+    let changed = Changed::new();
+    let (held, _) = four_held_here(&changed);
+    drop(held);
+    let mut mark = fs::File::create(mark_behind(&changed)).unwrap();
+    mark.lock().unwrap();
+    writeln!(mark, "1 {}", std::process::id()).unwrap();
+    let given = changed.bin.join("here-was-given");
+    let declines = [("NIX_OFFLOAD_WAITS_HERE", "0")];
+    let (ran, _) = changed.ran(&[], &GATE_KEPT, Path::new(NO_SECOND), &declines);
+    assert_eq!(ran.status.code(), Some(75), "{ran:?}");
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        said.contains("a run waits behind for the next changed-checks turn here"),
+        "a run told not to wait didn't say a gate waits behind: {ran:?}"
+    );
+    assert!(
+        !given.exists(),
+        "a run told not to wait ran on the turn a gate waited behind for"
+    );
+    let (ran, _) = changed.ran(&[], &GATE_KEPT, Path::new(NO_SECOND), &[]);
+    assert_eq!(
+        ran.status.code(),
+        Some(0),
+        "a run that set nothing was kept from a free turn: {ran:?}"
+    );
+    assert!(given.exists(), "a run that set nothing never ran");
+    drop(mark);
+}
+
 /// sh as a machine that builds for itself runs it, with work under way:
 /// it makes a checkout under the folder it was given, which it names in
 /// `here-under-path`, starts a sleep whose number it keeps in
