@@ -7,9 +7,13 @@
 //! as the package builds, out of pi's reach, it resumes.
 
 use std::fs;
+use std::io::{BufRead as _, BufReader, ErrorKind, Write as _};
+use std::os::fd::OwnedFd;
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 
+use daemon_client::until;
 use serde_json::{Value, json};
 
 mod shell_written;
@@ -160,9 +164,11 @@ fn it_resumes_what_a_scope_names_out_of_pis_reach() {
 /// named `refuses`, each fails what is asked of starts, and where it
 /// holds one named `blocks`, each asked to list units puts a folder in
 /// the way of every stop's record of what it pauses, so none is
-/// written again. Where `state` holds a file named `said`, as a case
-/// that hands the command one for its output leaves there, the mycelium
-/// keeps what it held when first asked, as `said-as-first-asked`.
+/// written again, and where it holds one named `unlists`, each fails
+/// to list units. Where `state` holds a file named `said`, as a case
+/// that hands the command one for what it notes leaves there, the
+/// mycelium keeps what it held when first asked, as
+/// `said-as-first-asked`.
 fn pause_plan(state: &Path) -> PathBuf {
     let asked = state.join("asked");
     let fake = |name: &str| {
@@ -175,6 +181,7 @@ fn pause_plan(state: &Path) -> PathBuf {
                  && cp '{said}' '{said}-as-first-asked'\n\
                  [ -e '{}' ] && [ \"$2\" = list-units ] && for f in '{}'/stop-all-*.json; do \
                  [ -e \"$f\" ] && mkdir -p \"${{f%.json}}.new\"; done\n\
+                 [ -e '{unlists}' ] && [ \"$2\" = list-units ] && exit 1\n\
                  [ -e '{}' ] && [ \"$1\" = starts ] && exit 1\n\
                  [ \"$1\" = sessions ] && echo '{{\"Ok\":{{\"Sessions\":[]}}}}'\n\
                  [ \"$1\" = starts ] && echo \"{{\\\"Ok\\\":{{\\\"Starts\\\":\
@@ -184,7 +191,8 @@ fn pause_plan(state: &Path) -> PathBuf {
                 state.join("blocks").to_string_lossy(),
                 state.join("pineapple/paused").to_string_lossy(),
                 state.join("refuses").to_string_lossy(),
-                said = state.join("said").to_string_lossy()
+                said = state.join("said").to_string_lossy(),
+                unlists = state.join("unlists").to_string_lossy()
             ),
         );
         path
@@ -274,10 +282,8 @@ fn it_stops_all_and_resuming_undoes_it_out_of_pis_reach() {
     let out = String::from_utf8_lossy(&said.stdout);
     assert!(said.status.success(), "stops: {said:?}");
     assert!(
-        out.lines()
-            .nth(1)
-            .is_some_and(|line| line.starts_with("stopping 0 sessions on ")),
-        "says so in one line, after the line it says as it holds here: {out}"
+        out.starts_with("stopping 0 sessions on "),
+        "says so in one line: {out}"
     );
     assert!(
         out.contains("0 parked here; nothing starts"),
@@ -318,42 +324,148 @@ fn it_stops_all_and_resuming_undoes_it_out_of_pis_reach() {
     );
 }
 
+/// What a stop notes as it goes on to ask mycelium, after whether
+/// agents here are held.
+const WAITS: &str =
+    "; wait while mycelium is asked to refuse agents' starts and stop the other machines";
+
 #[test]
-fn a_stop_says_agents_here_are_held_before_it_asks_mycelium_a_thing() {
-    let state = scratch("stop-first");
-    let said = fs::File::create(state.join("said")).expect("a file for what it says");
-    let ended = stopping(&state, &["stop", "all"], false)
-        .stdout(said)
-        .output()
-        .expect("pineapple runs");
-    if std::env::var_os("PI_SESSION_ID").is_some() || in_agents_cgroup("a stop's first line") {
-        // As above: an agent running this case sees only the refusal.
-        assert_eq!(
-            ended.status.code(),
-            Some(77),
-            "refused for agents: {ended:?}"
+fn a_stop_notes_whether_agents_here_are_held_before_it_asks_mycelium_a_thing() {
+    for (name, unlists) in [("stop-first", false), ("stop-first-unlisted", true)] {
+        let state = scratch(name);
+        if unlists {
+            fs::write(state.join("unlists"), "").expect("a mark that units can't be listed");
+        }
+        let noted = fs::File::create(state.join("said")).expect("a file for what it notes");
+        let ended = stopping(&state, &["stop", "all"], false)
+            .stderr(noted)
+            .output()
+            .expect("pineapple runs");
+        if std::env::var_os("PI_SESSION_ID").is_some() || in_agents_cgroup("a stop's note") {
+            // As above: an agent running this case sees only the refusal.
+            assert_eq!(
+                ended.status.code(),
+                Some(77),
+                "refused for agents: {ended:?}"
+            );
+            return;
+        }
+        let first = fs::read_to_string(state.join("said-as-first-asked")).unwrap_or_default();
+        let out = String::from_utf8_lossy(&ended.stdout);
+        assert!(
+            ended.status.success()
+                && first.lines().count() == 1
+                && out.starts_with("stopping 0 sessions on "),
+            "{name}: by the time mycelium is first asked a thing, whose node may never \
+             answer, the stop has noted one line, apart from its own, which is its \
+             answer's first: {first:?}, {ended:?}"
         );
+        if unlists {
+            let steps = first
+                .trim_end()
+                .split_once(&format!(" could be stopped and frozen{WAITS}; "))
+                .map(|(_, steps)| steps.to_owned());
+            assert!(
+                first.starts_with("not all of agents' timers and work on ")
+                    && steps.as_ref().is_some_and(|steps| out.contains(steps)),
+                "{name}: where a step here failed the note never says agents here are \
+                 held, and names each step as the stop's own line does after: {first:?}, \
+                 {out}"
+            );
+        } else {
+            assert!(
+                first.starts_with("agents' timers and work on ")
+                    && first.ends_with(&format!(" are stopped and frozen{WAITS}\n")),
+                "{name}: the note says agents' timers and work here are held, and to \
+                 wait while mycelium is asked: {first:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_stop_with_no_mycelium_to_ask_notes_nothing_ahead_of_its_own_line() {
+    let state = scratch("stop-alone");
+    let mut command = stopping(&state, &["stop", "all"], false);
+    // The stand-in systemd that plan wrote, and a mycelium the machine lacks.
+    let alone = state.join("alone.json");
+    let plan = json!({"systemctl": state.join("systemctl"),
+        "mycelium": state.join("no-mycelium"), "timers": ["cadence*.timer"]});
+    fs::write(&alone, plan.to_string()).expect("a plan");
+    let mut stopped = command
+        .env("PINEAPPLE_PAUSE", &alone)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("pineapple runs");
+    if std::env::var_os("PI_SESSION_ID").is_some() || in_agents_cgroup("a stop with no mycelium") {
+        let said = stopped.wait_with_output().expect("pineapple ends");
+        assert_eq!(said.status.code(), Some(77), "refused for agents: {said:?}");
         return;
     }
-    let first = fs::read_to_string(state.join("said-as-first-asked")).unwrap_or_default();
-    let whole = fs::read_to_string(state.join("said")).expect("what it said");
+    let mut own = String::new();
+    BufReader::new(stopped.stdout.take().expect("what it says"))
+        .read_line(&mut own)
+        .expect("its own line");
+    // With no mycelium to count its sessions by, it watches them park
+    // for its whole minute, which this doesn't wait out: a note would
+    // have been said ahead of the line just read.
+    stopped.kill().expect("pineapple is ended");
+    let said = stopped.wait_with_output().expect("pineapple ends");
+    let told = String::from_utf8_lossy(&said.stderr);
     assert!(
-        ended.status.success()
-            && first.starts_with("agents' timers and work on ")
-            && first.ends_with(
-                " are stopped and frozen; asking mycelium to refuse agents' starts and stop \
-                 the other machines\n"
-            )
-            && first.lines().count() == 1,
-        "by the time mycelium is first asked a thing, whose node may never answer, the \
-         stop has said in one line that agents' timers and work here are held, and \
-         nothing more: {first:?}, {ended:?}"
+        own.starts_with("stopping every session on ")
+            && !told.contains("stopped and frozen")
+            && !told.contains("wait while"),
+        "where the plan's mycelium isn't on the machine nothing is asked after, so the \
+         stop's own line follows at once and nothing is noted ahead of it: {own:?}, \
+         {told:?}"
     );
+}
+
+#[test]
+fn a_stop_whose_note_is_never_taken_still_asks_mycelium_all_it_asks() {
+    if std::env::var_os("PI_SESSION_ID").is_some() || in_agents_cgroup("a stop's note untaken") {
+        // The refusal an agent running this would see is itself said to
+        // the output that takes nothing, and would wait on it.
+        return;
+    }
+    let state = scratch("stop-untaken");
+    // A socket filled until it takes no more: a write to it waits until
+    // its other end is read or shut, as one to a terminal whose output
+    // is held waits until it is let go.
+    let (reads, writes) = UnixStream::pair().expect("a pair of sockets");
+    writes
+        .set_nonblocking(true)
+        .expect("a socket that can refuse");
+    let mut fill = vec![b'.'; 65_536];
+    while !fill.is_empty() {
+        match (&writes).write(&fill) {
+            Ok(_) => {}
+            Err(error) if error.kind() == ErrorKind::WouldBlock => fill.truncate(fill.len() / 2),
+            Err(error) => panic!("the socket couldn't be filled: {error}"),
+        }
+    }
+    writes.set_nonblocking(false).expect("a socket that waits");
+    let stopped = stopping(&state, &["stop", "all"], false)
+        .stderr(OwnedFd::from(writes))
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("pineapple runs");
+    until(
+        "a stop whose note was never taken asked mycelium nothing",
+        || {
+            fs::read_to_string(state.join("asked"))
+                .is_ok_and(|asked| asked.contains("mycelium starts stop"))
+        },
+    );
+    // Shut, the socket refuses the note, which is passed over.
+    drop(reads);
+    let said = stopped.wait_with_output().expect("pineapple ends");
     assert!(
-        whole
-            .strip_prefix(first.as_str())
-            .is_some_and(|rest| rest.starts_with("stopping 0 sessions on ")),
-        "and its own line follows that one: {whole}"
+        said.status.success() && String::from_utf8_lossy(&said.stdout).contains("0 parked here"),
+        "the stop is made, and asked mycelium all it asks while its note waited on an \
+         output that took nothing: {said:?}"
     );
 }
 
@@ -419,6 +531,7 @@ fn a_stop_that_fails_says_first_whether_its_own_record_stands() {
         said.status.code() == Some(1)
             && told.contains("couldn't write the stop")
             && !told.contains("the stop stands")
+            && !told.contains("stopped and frozen")
             && said.stdout.is_empty()
             && everything_stops(&unlocked).is_empty(),
         "a stop that couldn't take its lock kept no record, and says first that it \
@@ -434,6 +547,7 @@ fn a_stop_that_fails_says_first_whether_its_own_record_stands() {
         said.status.code() == Some(1)
             && told.contains("the stop stands, but not all of it was written")
             && told.contains("one said before that is told only that this one stands")
+            && !told.contains("stopped and frozen")
             && said.stdout.is_empty()
             && everything_stops(&unkept).len() == 1
             && !asked.contains("mycelium "),
@@ -472,6 +586,12 @@ fn a_log_a_stop_cant_read_ends_no_stop_whose_error_output_is_shut() {
         said.status.success() && String::from_utf8_lossy(&said.stdout).contains("0 parked here"),
         "the stop is made and says none parked, though the log of what parked can't be \
          read and saying so is refused: {said:?}"
+    );
+    let asked = fs::read_to_string(state.join("asked")).expect("the machine was asked");
+    assert!(
+        asked.contains("mycelium starts stop"),
+        "and its note that it holds here, refused the same way, is passed over, with \
+         mycelium asked all the same: {asked}"
     );
 }
 

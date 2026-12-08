@@ -5,27 +5,35 @@
 
 use std::path::Path;
 
-use super::words::one_line;
+use super::words::{LINE_MOST, cut, one_line};
 use super::{Plan, Took};
 
-/// The line Joel is told once the stop holds on `host`, ahead of all it
-/// asks of mycelium, each ask of which may wait its whole limit on a
-/// node that doesn't answer: that agents' timers and work here are
-/// stopped and frozen where `failed` names no step this machine couldn't
-/// take, and otherwise that not all were, which the stop's own line says
-/// after. None where `plan` names no mycelium: then nothing is asked
-/// after, and the stop's own line follows at once.
+/// What Joel is told once the stop has taken its steps on `host`, ahead
+/// of all it asks of mycelium, each ask of which may wait its whole
+/// limit on a node that doesn't answer: that agents' timers and work
+/// here are stopped and frozen where `failed` names no step this
+/// machine couldn't take, and otherwise that not all were; then to wait
+/// while mycelium is asked, the asks being under way and not yet in;
+/// then each step in `failed`, worded as the stop's own line words it
+/// after, so what still runs is named before the slowest node answers.
+/// One line with no end of its own, cut to [`LINE_MOST`]. None where
+/// `plan` names no mycelium: then nothing is asked after, and the
+/// stop's own line follows at once.
 #[must_use]
 pub fn here_first(plan: &Plan, host: &str, failed: &[String]) -> Option<String> {
     plan.mycelium.as_ref()?;
     let host = one_line(host, " ");
-    let held = if failed.is_empty() {
-        format!("agents' timers and work on {host} are stopped and frozen")
+    let asks = "wait while mycelium is asked to refuse agents' starts and stop the other machines";
+    let line = if failed.is_empty() {
+        format!("agents' timers and work on {host} are stopped and frozen; {asks}")
     } else {
-        format!("not all of agents' timers and work on {host} could be stopped and frozen")
+        format!(
+            "not all of agents' timers and work on {host} could be stopped and frozen; {asks}; \
+             {host} {}",
+            failed.join(", ")
+        )
     };
-    let asks = "asking mycelium to refuse agents' starts and stop the other machines";
-    Some(format!("{held}; {asks}\n"))
+    Some(cut(line, LINE_MOST))
 }
 
 /// What Joel is told first of the stop `id` that failed: that it stands

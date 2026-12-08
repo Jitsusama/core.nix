@@ -18,8 +18,15 @@ use crate::record;
 /// mycelium ([`beyond`]), whose node may answer nothing for each ask's
 /// whole wait; so a systemd slow to answer holds those asks back by its
 /// own waits instead. Between the two `here` is called, once, with each
-/// step this machine couldn't take: Joel's terminal says then that his
-/// agents here are held, rather than after the last node's wait.
+/// step this machine couldn't take, so whoever said the stop can tell
+/// Joel then whether his agents here are held, rather than after the
+/// last node's wait. It is called holding the pause folder and with
+/// nothing asked of mycelium yet, so it is to answer at once: what it
+/// waits on holds back each ask after it, each look of the daemon's,
+/// and a resume; and it is to ask the pause for nothing that takes the
+/// folder, as a resume does, which would wait on this stop for good.
+/// It isn't called where the stop fails, which is before anything here
+/// is stopped.
 ///
 /// # Errors
 ///

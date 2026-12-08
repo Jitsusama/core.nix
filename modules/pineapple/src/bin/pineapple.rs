@@ -16,10 +16,12 @@
 //! `pineapple stop all` is Joel's own stop on everything, for a time no
 //! agent may run, as through a demo, and is refused under pi too. Beside
 //! the stop's record it pauses what the machine's pause plan names
-//! (src/pause), here and on the machines named: it says as soon as
-//! agents' timers and work here are held, ahead of what it asks of
-//! mycelium, then says all of it in one line, then names each session
-//! as it parks, for a minute, and any still mid-turn after it. Resuming
+//! (src/pause), here and on the machines named. Where the plan names
+//! a mycelium it notes, as soon as it has taken its steps here and
+//! ahead of what it asks of mycelium, whether agents' timers and work
+//! here are stopped and frozen. Then it says all of it in one line, and
+//! names each session as it parks, for a minute, and any still mid-turn
+//! after it. Resuming
 //! it, by `pineapple resume all` or the launcher's Resume, undoes what
 //! it paused.
 //!
@@ -31,6 +33,7 @@
 
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::mpsc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use pineapple::pause;
@@ -47,6 +50,11 @@ const DEEPEST: usize = 64;
 /// How long each step of a stop is given, so one machine that doesn't
 /// answer can't hold the rest up.
 const STEP: Duration = Duration::from_secs(6);
+
+/// How long a stop waits for its note that it holds here to be taken,
+/// so the note is said before mycelium is asked and an output that
+/// takes nothing holds the asks back no longer than this.
+const NOTED: Duration = Duration::from_secs(1);
 
 /// How long a stop watches its sessions park.
 const PARKING: Duration = Duration::from_secs(60);
@@ -224,9 +232,10 @@ fn now() -> u64 {
         })
 }
 
-/// Joel's stop on everything: a line as soon as it holds here, where it
-/// goes on to ask mycelium, then its record and what it pauses, said in
-/// one line, then each session named as it parks, for a minute at most.
+/// Joel's stop on everything: where it goes on to ask mycelium, a note
+/// as soon as it has taken its steps here, of whether agents here are
+/// held; then its record and what it pauses, said in one line, then
+/// each session named as it parks, for a minute at most.
 fn stop_all(context: &terminal_kit::Context) -> Result<(), Failure> {
     if let Some(why) = under_pi() {
         return Err(Failure::new(Exit::Refused, "only Joel stops every agent")
@@ -244,18 +253,34 @@ fn stop_all(context: &terminal_kit::Context) -> Result<(), Failure> {
     let at = now();
     let id = pause::id(at);
     let mut runs = pause::System { limit: STEP };
-    // A line not written to a closed terminal is no reason to leave the
-    // rest of the stop unasked.
-    let mut here = |failed: &[String]| {
-        if let Some(line) = pause::here_first(&plan, &host(), failed) {
-            let _ = context.say(&line);
-        }
-    };
-    let took = pause::stop_told(&plan, &state(), &id, &host(), at, &mut runs, &mut here).map_err(
-        |error| {
-            Failure::new(Exit::Failed, pause::unwritten(&state(), &id)).because(error.to_string())
-        },
-    )?;
+    // The note is written by a thread of its own, waited on for a
+    // moment then and to its end only once the stop has asked all it
+    // asks: the stop calls back holding the pause folder, with mycelium
+    // not yet asked, and an output that takes nothing, as a terminal
+    // whose output is held does, would hold both for as long. One that
+    // refuses the write is passed over.
+    let took = std::thread::scope(|noting| {
+        let mut here = |failed: &[String]| {
+            let Some(line) = pause::here_first(&plan, &host(), failed) else {
+                return;
+            };
+            let (mark, role) = if failed.is_empty() {
+                ("done", "success")
+            } else {
+                ("caution", "warning")
+            };
+            let (written, wrote) = mpsc::channel();
+            noting.spawn(move || {
+                let _ = context.tell(mark, role, &line);
+                let _ = written.send(());
+            });
+            let _ = wrote.recv_timeout(NOTED);
+        };
+        pause::stop_told(&plan, &state(), &id, &host(), at, &mut runs, &mut here)
+    })
+    .map_err(|error| {
+        Failure::new(Exit::Failed, pause::unwritten(&state(), &id)).because(error.to_string())
+    })?;
     let sessions = pause::sessions(&plan, &pause::recorded(&took), &mut runs);
     context
         .say(&format!("{}\n", pause::said("stopping", &took, sessions)))

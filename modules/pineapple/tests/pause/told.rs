@@ -42,13 +42,13 @@ fn stuck() -> Machine {
 #[test]
 fn a_stop_tells_what_it_did_here_once_and_before_it_asks_mycelium_a_thing() {
     let rows = [
-        ("told", machine as fn() -> Machine, 0, 0),
-        // What systemd couldn't freeze is told then, and nothing after.
-        ("told-unfrozen", stuck, 1, 1),
+        ("told", machine as fn() -> Machine, 0, false),
+        // What systemd couldn't freeze is told then, and nothing fails after.
+        ("told-unfrozen", stuck, 1, false),
         // What mycelium refuses after is no part of what is told then.
-        ("told-refused", refusing, 0, 1),
+        ("told-refused", refusing, 0, true),
     ];
-    for (name, machine, then, all) in rows {
+    for (name, machine, then, more) in rows {
         let state = scratch(name);
         let told = Cell::new(false);
         let mut here = Marked {
@@ -89,11 +89,11 @@ fn a_stop_tells_what_it_did_here_once_and_before_it_asks_mycelium_a_thing() {
         assert_eq!(heard.len(), 1, "{name}: it tells once: {heard:?}");
         let failed = &took[0].failed;
         assert_eq!(
-            (heard[0].len(), heard[0].as_slice(), failed.len() >= all),
-            (then, &failed[..then], true),
+            (heard[0].as_slice(), failed.len() > then),
+            (&failed[..then.min(failed.len())], more),
             "{name}: it tells each step this machine couldn't take by then, as the stop's \
-             own answer says them first, and nothing of what mycelium refused after: \
-             {failed:?}"
+             own answer says them first, and nothing of what mycelium refused after, \
+             which the answer alone holds: {failed:?}"
         );
         let _ = fs::remove_dir_all(&state);
     }
@@ -101,7 +101,7 @@ fn a_stop_tells_what_it_did_here_once_and_before_it_asks_mycelium_a_thing() {
 
 #[test]
 fn the_line_said_as_a_stop_holds_here_says_whether_all_was_stopped_and_frozen() {
-    let asks = "asking mycelium to refuse agents' starts and stop the other machines\n";
+    let asks = "wait while mycelium is asked to refuse agents' starts and stop the other machines";
     assert_eq!(
         pause::here_first(&plan(), "here", &[]),
         Some(format!(
@@ -109,15 +109,28 @@ fn the_line_said_as_a_stop_holds_here_says_whether_all_was_stopped_and_frozen() 
         )),
         "where each step here was taken, the line says agents' timers and work are held"
     );
-    let failed = ["couldn't freeze work-1-2.scope: refused".to_owned()];
+    let failed = [
+        "couldn't stop agents' timers: busy".to_owned(),
+        "couldn't freeze work-1-2.scope: refused".to_owned(),
+    ];
     assert_eq!(
         pause::here_first(&plan(), "he\u{1b}[2Jre\nnow", &failed),
         Some(format!(
             "not all of agents' timers and work on he [2Jre now could be stopped and frozen; \
-             {asks}"
+             {asks}; he [2Jre now couldn't stop agents' timers: busy, couldn't freeze \
+             work-1-2.scope: refused"
         )),
-        "where a step here failed the line doesn't say they are held, and a machine's \
-         name moves no terminal and breaks no line"
+        "where a step here failed the line doesn't say they are held, and names each \
+         step as the stop's own line does after, so what still runs is known before \
+         mycelium answers; and a machine's name moves no terminal and breaks no line"
+    );
+    let long = [format!("couldn't freeze {}", "work ".repeat(4_000))];
+    let cut = pause::here_first(&plan(), "here", &long).unwrap_or_default();
+    assert!(
+        cut.chars().count() <= pause::LINE_MOST + 5 && cut.contains(asks),
+        "steps past what one line holds are cut, with the mark of a cut, as the stop's \
+         own line is, and never the wait it asks for: {} characters",
+        cut.chars().count()
     );
     let alone = Plan {
         mycelium: None,

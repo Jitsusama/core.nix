@@ -655,7 +655,7 @@ fn place_paused(
     Ok(synced.err())
 }
 
-/// An id as the file its record is kept in, as [`record::keep`] names it.
+/// An id as the file its record is kept in, as [`crate::record::keep`] names it.
 fn file_of(id: &str) -> String {
     id.chars()
         .map(|c| {
