@@ -429,6 +429,56 @@ async fn a_start_answered_as_a_hold_the_book_keeps_elsewhere_is_refused() {
     assert_eq!(said_known_elsewhere(), [line], "once, naming who asked");
 }
 
+// The same council asked that the gate's case be pinned either way.
+// A gate's or a lend's hold is a name this node knows before it
+// asks, the same for the same commit on whichever machine runs it,
+// and no id: so one the book keeps, or a session shows, on another
+// machine is started on tern all the same.
+#[tokio::test]
+async fn a_gate_and_a_lend_are_started_though_known_by_that_name_elsewhere() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "osprey", "gate-0123456789ab", &json!({}));
+    let store = Memory::default();
+    let holds = ["gate-0123456789ab", "lend-0123456789ab"];
+    let skiff = skiff_asking_tern(dir.path(), &store, &holds).await;
+    let sessions = vec![asker(), lane_on_osprey("lend-0123456789ab")];
+    skiff.lock().state.set_sessions(sessions);
+    for (act, held) in [("answer", holds[0]), ("lend", holds[1])] {
+        let command = ["nix-offload", act, QUEST, COMMIT];
+        let started = started_on_tern(&skiff, &command, false).await;
+        assert_eq!(started, began_on_tern(dir.path(), held), "as tern said");
+        assert_eq!(
+            skiff.starts.starters().of("tern", held),
+            Some("KESTRL1"),
+            "and its book keeps it on tern under {held}"
+        );
+    }
+}
+
+// And the honest answer that repeats a hold: a start asked again is
+// answered as the hold the first was, on the machine that holds it,
+// which this node's book keeps and a session there shows by then. A
+// hold known on the machine that answers is that machine's to name.
+#[tokio::test]
+async fn a_start_answered_as_a_hold_known_on_the_machine_answering_is_started() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let answers = ["5e55aa01", "5e55aa01"];
+    let skiff = skiff_asking_tern(dir.path(), &store, &answers).await;
+    let first = started_on_tern(&skiff, &["pi"], false).await;
+    assert_eq!(first, began_on_tern(dir.path(), "5e55aa01"));
+    let mut shown = on_quest("s-shown", "KESTRL2", "tern", "idle", QUEST);
+    shown.held = Some("5e55aa01".to_owned());
+    skiff.lock().state.set_sessions(vec![asker(), shown]);
+    let again = started_on_tern(&skiff, &["pi"], true).await;
+    assert_eq!(again, first, "tern names its own hold again");
+    assert_eq!(
+        skiff.starts.landed_on("5e55aa01").as_deref(),
+        Some("tern"),
+        "and the book keeps it there"
+    );
+}
+
 // The same council: a start this machine runs itself is held here by
 // right, its holder's record in the held folder before it is
 // answered, and only the name of the machine that answered keeps it
