@@ -4815,7 +4815,7 @@ onLinux {
   # would refuse or read wider than meant is refused as the machine builds.
   mycelium-lends-from-the-store =
     holds "mycelium-lends-from-the-store"
-      "A lending NixOS machine doesn't evaluate, its home realm node isn't given its lend as a store file holding it, a switch may stop or restart a running Linux node or anything restarts one in its place or a unit it requires, a kept node doesn't root a file holding its start word for word, given up after 30 s and killed 5 s on, or let that root go as it stops, a unit is ordered after a node, a lending node's stop timeout isn't a minute past its drain or the locked mycelium doesn't read the drain in seconds, the lend's fields aren't the locked mycelium's own by name and type, from structs serde reads plainly and the lender parses the file into, the lender doesn't make of a lend saying a prefix alone a lend for that prefix with every other field as said, or doesn't lend a machine by the one lend whose prefix is the longest that starts its name and refuse one that no prefix or more than one lend's does, wherever its main file or its look at a hand asks, a lend that names a machine whole is its own where its name was only said, a line of those two files says whether it was proved and is neither a line of code held whole nor a comment saying it once in a way counted, the reading of those lines takes a run with a line added, moved or missing, a count that is off or such a line, the lender doesn't join a relative upstream onto its runtime folder, the struct scan takes a struct serde reads otherwise, the kind scan takes an enum serde reads otherwise, the budget kinds lend.nix takes or its default aren't the words serde takes for the lender's Kind, a lend leaving a machine's also and a budget's kind unsaid, beside a forge budget a machine names, isn't written with their defaults, a lend capping no spend and pricing no model isn't written without them and warned of, its prices aren't read as defaulted, a budget naming no spend-watch budget or pricing none isn't warned of, a priced one or a machine lending only a forge is warned of, a model priced at nothing is taken, a budget with no key says one, a further realm's node or a machine lending nothing is given a lend, a Mac's lend isn't refused and kept from its node, a lend with plain prefixes, dotted paths or a key package is refused, a machine handed a budget with no usd_a_day is taken, or a lend with no realm, naming a budget it lacks, with overlapping or empty prefixes, a key outside the store, climbing out of it, named as text or empty, a whole upstream or one with a dot part, a host with a scheme, a header with a space, a budget of a kind the lender has none of, or a path lending everything or nothing is taken."
+      "A lending NixOS machine doesn't evaluate, its home realm node isn't given its lend as a store file holding it, a switch may stop or restart a running Linux node or anything restarts one in its place or a unit it requires, a kept node doesn't root a file holding its start word for word, given up after 30 s and killed 5 s on, or let that root go as it stops, a unit is ordered after a node, a lending node's stop timeout isn't a minute past its drain or the locked mycelium doesn't read the drain in seconds, the lend's fields aren't the locked mycelium's own by name and type, from structs serde reads plainly and the lender parses the file into, the lender doesn't make of a lend saying a prefix alone a lend for that prefix with every other field as said, or doesn't lend a machine by the one lend whose prefix is the longest that starts its name and refuse one that no prefix or more than one lend's does, wherever its main file or its look at a hand asks, a lend that names a machine whole is its own where its name was only said, a line of those two files says whether a make booked it, or that it was proved, and is neither a line of code held whole nor a comment saying it once in a way counted, the reading of those lines takes a run with a line added, moved or missing, a count that is off or such a line, the lender doesn't join a relative upstream onto its runtime folder, the struct scan takes a struct serde reads otherwise, the kind scan takes an enum serde reads otherwise, the budget kinds lend.nix takes or its default aren't the words serde takes for the lender's Kind, a lend leaving a machine's also and a budget's kind unsaid, beside a forge budget a machine names, isn't written with their defaults, a lend capping no spend and pricing no model isn't written without them and warned of, its prices aren't read as defaulted, a budget naming no spend-watch budget or pricing none isn't warned of, a priced one or a machine lending only a forge is warned of, a model priced at nothing is taken, a budget with no key says one, a further realm's node or a machine lending nothing is given a lend, a Mac's lend isn't refused and kept from its node, a lend with plain prefixes, dotted paths or a key package is refused, a machine handed a budget with no usd_a_day is taken, or a lend with no realm, naming a budget it lacks, with overlapping or empty prefixes, a key outside the store, climbing out of it, named as text or empty, a whole upstream or one with a dot part, a host with a scheme, a header with a space, a budget of a kind the lender has none of, or a path lending everything or nothing is taken."
       (
         let
           # The machine whole, for its own pkgs, and its account.
@@ -5038,16 +5038,18 @@ onLinux {
             "        // said in its stead."
             "        let said = Said::deserialize(&raw).map_err(|unplaced| {"
             "            let fault = unparsed(&unplaced);"
-            "            let (also, at) = match serde_json::from_slice::<SaidOnce>(text) {"
-            "                Err(twice) => (\", and a key is said twice\", Some(twice)),"
-            "                Ok(SaidOnce) => (\"\", serde_json::from_slice::<Said>(text).err()),"
-            "            };"
-            "            match at.filter(|at| at.line() > 0) {"
-            "                Some(at) => format!("
-            "                    \"{fault}{also} at line {}, column {}\","
-            "                    at.line(),"
-            "                    at.column()"
+            "            let (also, at) = match said_twice(text) {"
+            "                Some(twice) => (\", and a key is said twice\", Some(twice)),"
+            "                None => ("
+            "                    \"\","
+            "                    serde_json::from_slice::<Said>(text)"
+            "                        .err()"
+            "                        .filter(|at| at.line() > 0)"
+            "                        .map(|at| (at.line(), at.column())),"
             "                ),"
+            "            };"
+            "            match at {"
+            "                Some((line, column)) => format!(\"{fault}{also} at line {line}, column {column}\"),"
             "                None => fault,"
             "            }"
             "        })?;"
@@ -5248,9 +5250,14 @@ onLinux {
             && runsIn "looked.rs" looking borrows
             && runsIn "mod.rs" lines [
               "fn lend_of(file: &Path, declarers: &[u32]) -> Result<(serde_json::Value, Written), String> {"
+              "    text_of(file, declarers).and_then(|text| Written::of_text(&text))"
+              "}"
+              ""
+              "/// The sealed `file`'s text. Only a plain file is read, so a pipe put"
+              "/// in its place can't hold the node."
+              "fn text_of(file: &Path, declarers: &[u32]) -> Result<Vec<u8>, String> {"
               "    crate::declared::sealed(file, declarers)"
               "        .and_then(|()| plain_file::read(file).map_err(|error| error.to_string()))"
-              "        .and_then(|text| Written::of_text(&text))"
               "}"
             ]
             && runsIn "named.rs" saying unfolds
@@ -5267,11 +5274,21 @@ onLinux {
             && reading (countScan "mod.rs" lines "of_text" 1)
             && reading (countScan "looked.rs" looking "of_text" 0)
             && reading (countScan "named.rs" saying "of_text" 2)
+            # The one that reads a file's text under its seal, since the
+            # 519th a function of its own: named where it stands and in
+            # the function that reads a lend, and in neither other file.
+            && reading (countScan "mod.rs" lines "text_of" 2)
+            && reading (countScan "looked.rs" looking "text_of" 0)
+            && reading (countScan "named.rs" saying "text_of" 0)
             # Each function read whole is so spelled once in the main
             # file and nowhere in the look's or the function's own, and
             # no line of conditional compiling is added to the three:
-            # the main file's seven are its tests' and what it does
-            # under test.
+            # the main file's eight are its tests' and what it does
+            # under test, and the look's one stands over the look that
+            # takes a name as booked unasked. Since the 519th that
+            # look and the main file's answer that does the same are
+            # each a test's alone, read whole below with that line
+            # over them.
             && reading (countScan "mod.rs" lines "fn written(" 1)
             && reading (countScan "mod.rs" lines "fn read(" 1)
             && reading (countScan "mod.rs" lines "fn cut_off_why(" 1)
@@ -5281,8 +5298,8 @@ onLinux {
             && reading (countScan "named.rs" saying "fn written(" 0)
             && reading (countScan "named.rs" saying "fn read(" 0)
             && reading (countScan "named.rs" saying "fn cut_off_why(" 0)
-            && reading (countScan "mod.rs" lines "cfg" 7)
-            && reading (countScan "looked.rs" looking "cfg" 0)
+            && reading (countScan "mod.rs" lines "cfg" 8)
+            && reading (countScan "looked.rs" looking "cfg" 1)
             && reading (countScan "named.rs" saying "cfg" 0)
             # Every line of the three that says a lender's source is
             # held by what it says. The main file's fifteen: the field,
@@ -5434,11 +5451,37 @@ onLinux {
           # nothing of the rest. The text is read as it only where its
           # JSON was no lend, for where that key stands. What is lent is
           # read of the JSON alone, in the run named unfolds above,
-          # whose closure holds both lines that name it: the one that
-          # reads the text as it and the one that, where no key is said
-          # twice, reads the text as Said for its fault's place alone.
-          # That run read whole is what holds the text to a refusal's
-          # words.
+          # whose closure asks the function read whole in twices below
+          # where a key is said twice and, where none is, reads the text
+          # as Said for its fault's place alone. Those two runs read
+          # whole are what hold the text to a refusal's words.
+          #
+          # Since the 519th the one line that reads the text as it
+          # stands in a function of its own, which gives a place and
+          # nothing of what was read: the end of the key's second
+          # saying, walked back from where the reading stood.
+          twices = [
+            "pub(super) fn said_twice(text: &[u8]) -> Option<(usize, usize)> {"
+            "    let twice = serde_json::from_slice::<SaidOnce>(text).err()?;"
+            "    // The reading stood past the key and any white space after it when"
+            "    // it was asked where it was: so what it had read is walked back to"
+            "    // the key, and its lines and the last one's length counted again."
+            "    let lines_before: usize = text"
+            "        .split_inclusive(|byte| *byte == b'\\n')"
+            "        .take(twice.line().checked_sub(1)?)"
+            "        .map(<[u8]>::len)"
+            "        .sum();"
+            "    let read = text.get(..lines_before + twice.column())?;"
+            "    let key = read"
+            "        .iter()"
+            "        .rposition(|byte| !matches!(byte, b' ' | b'\\t' | b'\\n' | b'\\r'))?;"
+            "    let read = &read[..=key];"
+            "    Some(("
+            "        read.split(|byte| *byte == b'\\n').count(),"
+            "        read.iter().rev().take_while(|byte| **byte != b'\\n').count(),"
+            "    ))"
+            "}"
+          ];
           onces = [
             "struct SaidOnce;"
             ""
@@ -5546,8 +5589,10 @@ onLinux {
             "spend.rs" = 0;
           };
           # The lines of the seven that say a lender's source, each read
-          # as it stands: two comments and health.rs's one reading of it.
-          # None sets it.
+          # as it stands: two comments and health.rs's three readings
+          # of it, for the file's name as health says it and as the
+          # node's start does, and for the file its placed read takes
+          # the text of. None sets it.
           besideSources = {
             "feeds.rs" = [
               "    /// names a source, the file read afresh: `refused` with why while the"
@@ -5555,8 +5600,26 @@ onLinux {
             "health.rs" = [
               "    /// source: `refused` with why while its file isn't taken, its cuts"
               "        let file = match &self.source {"
+              "                if let Source::File(file, _) = &self.source {"
+              "        let Source::File(file, declarers) = &self.source else {"
             ];
           };
+          # health.rs's one reading of a lend's text, since the 519th:
+          # the text under the file's seal, by the function the lend's
+          # own read takes it by, read as a lend by the function that
+          # read does, and asked where it says a key twice. It gives
+          # what is lent and a place, to health and the node's start
+          # alone, and chooses no machine's lend.
+          placing = [
+            "    fn read_placed(&self) -> Result<(Written, Option<(usize, usize)>), String> {"
+            "        let Source::File(file, declarers) = &self.source else {"
+            "            return self.read().map(|written| (written, None));"
+            "        };"
+            "        let text = text_of(file, declarers)?;"
+            "        let (_, written) = Written::of_text(&text)?;"
+            "        Ok((written, named::said_twice(&text)))"
+            "    }"
+          ];
           # Why a lend naming a budget its file doesn't keep is unhealthy:
           # health.rs's one reading of the lends, which chooses no
           # machine's lend.
@@ -5637,7 +5700,40 @@ onLinux {
               until = stops: lines: lib.take (lib.lists.findFirstIndex stops (lib.length lines) lines) lines;
               shipped = until (line: line == "#[cfg(test)]") held;
               under = lib.drop (lib.length shipped) held;
-              inner = until (line: line != "" && !lib.hasPrefix "    " line) (lib.drop 2 under);
+              # A test's text written raw, from a line that says
+              # `r#"{` alone to the next that is `}"#,` alone, is its
+              # test's too, whatever its lines' indent: health.rs
+              # holds one since the 519th, a lend of every kind of
+              # JSON. One that never ends takes the file's rest, and
+              # so fails below.
+              inner =
+                let
+                  below = lib.drop 2 under;
+                  step =
+                    at: line:
+                    if at.done then
+                      at
+                    else if at.raw then
+                      at
+                      // {
+                        count = at.count + 1;
+                        raw = line != "}\"#,";
+                      }
+                    else if line == "" || lib.hasPrefix "    " line then
+                      at
+                      // {
+                        count = at.count + 1;
+                        raw = lib.trim line == "r#\"{";
+                      }
+                    else
+                      at // { done = true; };
+                  read = lib.foldl' step {
+                    count = 0;
+                    raw = false;
+                    done = false;
+                  } below;
+                in
+                lib.take read.count below;
               ends = lib.drop (2 + lib.length inner) under;
             in
             if
@@ -5685,12 +5781,20 @@ onLinux {
               # reads, in `unkept` and the line that takes its type.
               && reading (countScan label counted "whom" (if above then 1 else 0))
               && reading (countScan label counted "Whom" (if above then 3 else 0))
-              # None says whether a name was proved, in letters small
-              # or capital; the first line that does is given.
+              # None says whether a make booked a name, nor that a
+              # name was proved, as the word was before the 519th, in
+              # letters small or capital; the first line that does is
+              # given.
+              && reading (oneWayScan label counted "booked" { } { })
               && reading (oneWayScan label counted "proved" { } { })
-              # None reads a lend's file or its text.
+              # None reads a lend's file, and none its text but
+              # health.rs, in the one function read whole as placing:
+              # the line that takes the text's reader and the three
+              # of that function.
               && reading (countScan label counted "lend_of" 0)
-              && reading (countScan label counted "of_text" 0)
+              && reading (countScan label counted "of_text" (if above then 1 else 0))
+              && reading (countScan label counted "text_of" (if above then 2 else 0))
+              && reading (countScan label counted "said_twice" (if above then 1 else 0))
               # None names the function that makes a handed lender.
               && reading (countScan label counted "handed_keeping" 0)
               # None says a lender's source but in the lines read here,
@@ -5704,6 +5808,7 @@ onLinux {
               )
               && unmounted file held
               && (!above || runsIn file held unkeeps)
+              && (!above || runsIn file held placing)
             ) (lib.attrNames besideCounts);
           # How serde reads a lend's prefix and name: a string as said and
           # a null as neither; a key left out is left out by the attribute
@@ -5812,25 +5917,28 @@ onLinux {
           # machine's, and in its look at a hand a machine is handed
           # nothing, or the file said unread, there too. A lend that
           # names the machine whole is its own only where the function
-          # is told its name was proved: told it was only said, the
+          # is told a make booked its name: told it was only said, the
           # request is refused and the look hands nothing. That
           # refusal falls on no lend by prefix, the one kind core
           # writes, which these lines ask no proof of the name for;
           # what else either function refuses is not read. Each run
           # is read from its function's first line, so the name asked
           # of is the one the function is given, as given. Where its
-          # caller has that name from, and how it knows the name was
-          # proved, is not read by any line here; the look that is
-          # told neither takes the name as proved. As mycelium stood
-          # at 09580ab9, where these lines were read, the lender is
-          # told proved where a key the link came in by proved the
-          # name, or a make of the lending node's booked it and that
-          # node's dial pinned it: that is said here alone, held by
-          # no line, and is to be read again at each lock.
+          # caller has that name from, and how it knows a make booked
+          # it, is not read by any line here; the look and the answer
+          # that are told neither take the name as booked, and each
+          # is built under test alone, by the line read over it. As
+          # mycelium stood at a305ba31, where these lines were read,
+          # the lender is told booked only where a make of the
+          # lending node's booked that very name and the way's pin
+          # held it before the hello; a key the link came in by
+          # proves no name to it, which it did at 09580ab9, the lock
+          # before. That is said here alone, held by no line, and is
+          # to be read again at each lock.
           lends = [
             "fn allowed("
             "    lender: &Lender,"
-            "    (machine, proved): (&str, bool),"
+            "    (machine, booked): (&str, bool),"
             "    lend: &Lend,"
             "    used: &mut Used,"
             ") -> Result<(Asking, Budget, Limits), Refusal> {"
@@ -5843,17 +5951,30 @@ onLinux {
             "        Named::ByNone => return Err(refused(403, format!(\"{LENDS_NOTHING_TO}{machine}\"))),"
             "        Named::BySeveral(doubled) => return Err(refused(403, doubled.why(machine))),"
             "    };"
-            "    if !proved && matches!(vm.whom, Whom::Name(_)) {"
+            "    if !booked && matches!(vm.whom, Whom::Name(_)) {"
             "        return Err(refused(403, name_only_said(machine)));"
             "    }"
           ];
           looksPlain = [
+            "    #[cfg(test)]"
+            "    #[must_use]"
             "    pub fn looks_at(&self, machine: &str) -> Looked {"
             "        self.looks_at_named(machine, true)"
             "    }"
           ];
+          # The answer that takes its asker to be the machine its name
+          # says, a test's alone since the 519th: read from the last
+          # line of the comment over it, which no other line is.
+          answersPlain = [
+            "/// [`answer_named`], saying whether a make booked the name."
+            "#[cfg(test)]"
+            "#[must_use]"
+            "pub fn answer(lender: &Arc<Lender>, machine: &str, lend: Lend) -> mpsc::Receiver<Lent> {"
+            "    answering(lender, machine, lend, (false, None, true))"
+            "}"
+          ];
           hands = [
-            "    pub fn looks_at_named(&self, machine: &str, proved: bool) -> Looked {"
+            "    pub fn looks_at_named(&self, machine: &str, booked: bool) -> Looked {"
             "        let Source::File(file, declarers) = &self.source else {"
             "            return Looked::unfed(Ok(ToHand::Nothing(None)));"
             "        };"
@@ -5873,7 +5994,7 @@ onLinux {
             "                \"{LENDS_NOTHING_TO}{machine}\""
             "            ))))),"
             "            Named::BySeveral(doubled) => Looked::unfed(Err(Unhanded::Unread(doubled.why(machine)))),"
-            "            Named::By(vm) if !proved && matches!(vm.whom, Whom::Name(_)) => {"
+            "            Named::By(vm) if !booked && matches!(vm.whom, Whom::Name(_)) => {"
             "                Looked::unfed(Ok(ToHand::Nothing(Some(name_only_said(machine)))))"
             "            }"
             "            Named::By(vm) => Looked {"
@@ -5914,11 +6035,13 @@ onLinux {
             && runsIn "named.rs" saying asked
             && runsIn "named.rs" saying handedOf
             && runsIn "named.rs" saying doubles
+            && runsIn "named.rs" saying twices
             && runsIn "named.rs" saying onces
             && runsIn "named.rs" saying [ "use serde::de::{MapAccess, SeqAccess, Visitor};" ]
             && runsIn "named.rs" saying converts
             && runsIn "named.rs" saying chooses
             && runsIn "mod.rs" lines lends
+            && runsIn "mod.rs" lines answersPlain
             && runsIn "mod.rs" lines cuts
             && runsIn "looked.rs" looking [ "use super::named::{Named, Vm, Whom};" ]
             && runsIn "looked.rs" looking looksPlain
@@ -5939,7 +6062,10 @@ onLinux {
             && reading (countScan "named.rs" saying "raw[" 0)
             && reading (countScan "named.rs" saying "vms" 9)
             && reading (countScan "named.rs" saying "Deserialize" 7)
-            && reading (countScan "named.rs" saying "SaidOnce" 5)
+            && reading (countScan "named.rs" saying "SaidOnce" 4)
+            && reading (countScan "named.rs" saying "said_twice" 2)
+            && reading (countScan "mod.rs" lines "said_twice" 0)
+            && reading (countScan "looked.rs" looking "said_twice" 0)
             && reading (countScan "named.rs" saying "Visitor" 2)
             && reading (countScan "named.rs" saying "fn held(" 2)
             && reading (countScan "named.rs" saying "impl Written {" 1)
@@ -5952,7 +6078,7 @@ onLinux {
             && reading (countScan "mod.rs" lines "Whom" 2)
             && reading (countScan "looked.rs" looking "whom" 1)
             && reading (countScan "looked.rs" looking "Whom" 2)
-            # Whether the name was proved is asked by each in one line,
+            # Whether a make booked the name is asked by each in one line,
             # the refusal's, in a run read here. Every line that says
             # the word, in letters small or capital, is read. A line
             # of code is, whole, one of the lines here, each as many
@@ -5962,7 +6088,7 @@ onLinux {
             # refusal's own words. So a line that asks it, sets it or
             # takes it by this name any other way fails here, though
             # it hold one of these lines within it. A comment says it
-            # once, naming it or in one of the two that say it
+            # once, naming it or in one of the three that say it
             # plainly. A line that took the value under another name
             # would say the word nowhere and be read by none of
             # this; each line that takes it by this name is counted.
@@ -5970,32 +6096,41 @@ onLinux {
             # the first that hold one's opening are read whole, a
             # path's ending in each, so a comment is a line `//`
             # opens. The file that names a machine's lend says the
-            # word not at all.
+            # word not at all. The word was `proved` before the 519th,
+            # and is read still: the main file says it in one comment,
+            # of a room beside, and no line of code of the three does.
             && reading (
-              oneWayScan "mod.rs" lines "proved"
+              oneWayScan "mod.rs" lines "booked"
                 {
-                  "`proved`" = 5;
-                  "asked over a link that proved that room" = 1;
-                  "where nothing proved its name" = 1;
+                  "`booked`" = 5;
+                  "where no make booked its name" = 1;
+                  "saying whether a make booked the name" = 1;
+                  "make booked: a prefix beside it" = 1;
                 }
                 {
-                  "    if !proved && matches!(vm.whom, Whom::Name(_)) {" = 1;
-                  "    (machine, proved): (&str, bool)," = 3;
-                  "    (unsaid_elsewhere, beside, proved): (bool, Option<String>, bool)," = 2;
-                  "        Some(_) => lent(lender, (machine, proved), lend, sending, &mut used).await," = 1;
-                  "    let (asking, budget, limits) = match allowed(lender, (machine, proved), &lend, used) {" = 1;
-                  "            (unsaid_elsewhere, beside, proved)," = 1;
-                  "    answering(lender, machine, lend, (false, None, proved))" = 1;
-                  "         that name: no key the link came in by proved it, and no make of this machine's \\" = 1;
+                  "    if !booked && matches!(vm.whom, Whom::Name(_)) {" = 1;
+                  "    (machine, booked): (&str, bool)," = 3;
+                  "    (unsaid_elsewhere, beside, booked): (bool, Option<String>, bool)," = 2;
+                  "        Some(_) => lent(lender, (machine, booked), lend, sending, &mut used).await," = 1;
+                  "    let (asking, budget, limits) = match allowed(lender, (machine, booked), &lend, used) {" = 1;
+                  "            (unsaid_elsewhere, beside, booked)," = 1;
+                  "    answering(lender, machine, lend, (false, None, booked))" = 1;
+                  "         that name: no make of this machine's booked it for the way its link came by\"" = 1;
                 }
+            )
+            && reading (
+              oneWayScan "mod.rs" lines "proved" { "asked over a link that proved that room" = 1; } { }
             )
             # Each function that takes the word is named in as many
             # lines as counted, its own first and each call of it: so
             # a call more, handing a word of its own where these hand
-            # `proved`, fails here though it says the word nowhere.
+            # `booked`, fails here though it says the word nowhere.
             # Three calls hand it as true and say it nowhere, those
             # of the functions whose asker is taken to be the machine
-            # its name says; whoever calls those is not read here.
+            # its name says: a test's answer, the answer to a room
+            # beside and the one to this machine's own sessions. The
+            # look's one such call is a test's too. Whoever calls
+            # those is not read here.
             && reading (countScan "mod.rs" lines "answering(" 5)
             && reading (countScan "mod.rs" lines "lent(" 2)
             && reading (countScan "mod.rs" lines "allowed(" 2)
@@ -6006,12 +6141,19 @@ onLinux {
             ]
             && runsIn "mod.rs" lines [ "    let lent = match allowed.strip_suffix(\"/*\") {" ]
             && reading (
-              oneWayScan "looked.rs" looking "proved" { "`proved`" = 1; } {
-                "    pub fn looks_at_named(&self, machine: &str, proved: bool) -> Looked {" = 1;
-                "            Named::By(vm) if !proved && matches!(vm.whom, Whom::Name(_)) => {" = 1;
-              }
+              oneWayScan "looked.rs" looking "booked"
+                {
+                  "`booked`" = 1;
+                  "says whether a make booked the name" = 1;
+                }
+                {
+                  "    pub fn looks_at_named(&self, machine: &str, booked: bool) -> Looked {" = 1;
+                  "            Named::By(vm) if !booked && matches!(vm.whom, Whom::Name(_)) => {" = 1;
+                }
             )
+            && reading (oneWayScan "looked.rs" looking "proved" { } { })
             && reading (countScan "looked.rs" looking "/*" 0)
+            && reading (oneWayScan "named.rs" saying "booked" { } { })
             && reading (oneWayScan "named.rs" saying "proved" { } { })
             && unmounted "mod.rs" lines
             && unmounted "looked.rs" looking
@@ -7801,7 +7943,11 @@ onLinux {
         # to a place that isn't. So none is sent over a line of the SSH
         # file, over a program's dial of a place that isn't the name
         # said, over an `--ssh` word, or over a link the other machine
-        # dialled that no key proved. The asking node passes an answer
+        # dialled that no key proved; nor over a link let in by a key
+        # pinned to its name from a way passed on to the asking
+        # machine, which holds its far end to the word of whichever
+        # machine passed the way on and no more, and whose end says
+        # so in its log as the link opens. The asking node passes an answer
         # on whole or not at all: one that says another machine's name,
         # one with a word out of the shape a room says it in, and an
         # answer to anything else are refused there. The answer
@@ -7818,10 +7964,12 @@ onLinux {
         # two such asks with its node at once and refuses one past them.
         # Read at mycelium e8658844, where it came in, and named with the
         # lock at 9069eb1c; read again at 3397dfbf, the lock after it,
-        # and at 09580ab9, the lock after that, which these words are
-        # from. Who is answered is as it was at each. Where an asker
-        # sends the frame past the hello's word, and what it passes on,
-        # came in between the last two.
+        # at 09580ab9, the lock after that, and at a305ba31, the lock
+        # after that, which these words are from. Who is answered is
+        # as it was at each. Where an asker sends the frame past the
+        # hello's word, and what it passes on, came in between the
+        # second and the third; that none is sent over a key a way
+        # pinned came in between the last two.
         "frame Stood"
         # Another machine asking that this machine stay on the build it
         # runs, taking none a room beside it passes on, or stop staying:
@@ -7831,7 +7979,9 @@ onLinux {
         # came in by proved the other machine and this machine's record
         # names that machine as the one that made it. An end weighed as
         # a worker, a room beside this one whether a key proved it or
-        # not, and an end that only says which machine it is are each
+        # not, an end that only says which machine it is, and an end
+        # let in by a key pinned to its name from a way passed on to
+        # this machine, whatever name it is under, are each
         # refused before the node is asked, and each refusal is said in
         # the end's log. The node judges again who hands it the word,
         # and acts only where it reads for itself that its record names
@@ -7845,9 +7995,15 @@ onLinux {
         # is, whoever laid it, and a mark it lays says in its file which
         # machine asked. Asked to lift it, the node takes down the mark
         # that stands, whoever laid it. An asker sends
-        # the frame only to a link end whose hello says `stays`. It came
+        # the frame only to a link end whose hello says `stays`. While
+        # the mark stands the node takes no build a room beside it
+        # passes on, nor one such a room asked at its own socket and
+        # named this machine in, and still takes one the machine that
+        # made it asks, or its own socket. It came
         # in at mycelium 8c0b0344; read at 09580ab9, the lock it is
-        # named with.
+        # named with, and again at a305ba31, the lock after it, where
+        # the refusal of a key a way pinned and the hold on a take a
+        # room beside asks by name came in.
         "frame Stays"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.
