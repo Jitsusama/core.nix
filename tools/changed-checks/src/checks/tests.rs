@@ -381,9 +381,9 @@ fn a_run_that_waits_for_anothers_evaluation_says_so_while_it_waits() {
         kept(&path, || {
             let other = scope.spawn(|| kept(&path, || panic!("it evaluated again")));
             // The other run says it waits within moments of starting;
-            // a minute allows for a loaded machine, and the case fails
+            // a while allows for a loaded machine, and the case fails
             // rather than waits on where it never says so.
-            waited_on = crate::gating::in_a_minute(|| {
+            waited_on = crate::scratch::soon(|| {
                 crate::gating::awaited() && crate::gating::is_awaited(&path)
             });
             drop(other);
@@ -393,15 +393,15 @@ fn a_run_that_waits_for_anothers_evaluation_says_so_while_it_waits() {
     assert_eq!(found, Ok(derivations(&[("a", Some("a.drv"))])));
     assert!(
         waited_on,
-        "a run waited a minute for a record this one evaluated and was never seen to"
+        "a run waited a while for a record this one evaluated and was never seen to"
     );
     // A program another test starts meanwhile holds a copy of the
     // marker's file until it runs, and the lock with it, so it's let go
     // once that copy is.
-    let let_go = crate::gating::in_a_minute(|| !crate::gating::is_awaited(&path));
+    let let_go = crate::scratch::soon(|| !crate::gating::is_awaited(&path));
     assert!(
         let_go,
-        "the record was still seen awaited a minute after the run that waited had it"
+        "the record was still seen awaited a while after the run that waited had it"
     );
 }
 
