@@ -38,6 +38,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import "launcher" as Launcher
+import "launcher/Said.js" as Said
 import "launcher/Thrown.js" as Thrown
 
 ShellRoot {
@@ -166,9 +167,11 @@ ShellRoot {
     }
 
     // Each time Quests tells the launcher its rows changed, counted for
-    // the cases that hold a row told is said and one untold isn't.
+    // the cases that hold a row told is said and one untold isn't, and how
+    // many rows' lines it had worked out before a case's step.
     property int changes: 0
     property int changesBefore: 0
+    property int linesBefore: 0
     Connections {
         target: theQuests
 
@@ -569,6 +572,7 @@ ShellRoot {
             }];
             root.waiting = "its session heard";
             root.changesBefore = root.changes;
+            root.linesBefore = theQuests.tally.said;
             tell("session", { changed: [{ key: "session:WCJQSG", standing: "running",
                 presence: { addresses: ["WCJQSG"], quest: "QEST-20261003-PROMPT" } }] });
         } catch (error) {
@@ -583,8 +587,11 @@ ShellRoot {
             return;
         root.waiting = "the session's cases";
         try {
-            expect("a row told among as many is said again, and the launcher told",
-                root.changes > root.changesBefore, `${root.changes - root.changesBefore} told`);
+            const lines = theQuests.tally.said - root.linesBefore;
+            expect("a row told among as many has its line worked out, not every row's, and the"
+                + " launcher is told", root.changes > root.changesBefore && lines > 0
+                && lines < theQuests.all.length,
+                `${root.changes - root.changesBefore} told, ${lines} lines`);
             const held = theQuests.everything()[1];
             expect("a loaded one names its session",
                 held.side === "subquest \u00b7 queued \u00b7 WCJQSG" && held.verb === "go to", held.side);
@@ -594,6 +601,37 @@ ShellRoot {
                 JSON.stringify(Niri.acted));
             expect("its step says so", held.verbs()[0].name === "Go To Its Session" && held.verbs()[0].verb === "go to",
                 held.verbs()[0].name);
+            // What a row is isn't kept with its line: its session in
+            // another window, slept and woken with no row told, the launcher
+            // is told its rows changed, and no line is worked out again.
+            const toldBy = root.changes;
+            const linesBy = theQuests.tally.said;
+            Sessions.running = [Object.assign({}, Sessions.running[0], { window: { id: 8 } })];
+            theLauncher.wanting = false;
+            theLauncher.wanting = true;
+            expect("its session in another window, the launcher is told, no line worked out",
+                root.changes === toldBy + 1 && theQuests.tally.said === linesBy
+                && held.is === "window:8",
+                JSON.stringify([root.changes - toldBy, theQuests.tally.said - linesBy, held.is]));
+            Sessions.running = [Object.assign({}, Sessions.running[0], { window: { id: 7 } })];
+            theLauncher.wanting = false;
+            theLauncher.wanting = true;
+            // A row that isn't one made of a record now, as those a held
+            // step shows, is said as it reads each time, never from a
+            // line kept: written over where it stands, it says so.
+            const loose = { key: "loose", name: "as it was" };
+            const looseSaid = theQuests.ownSaid(loose);
+            loose.name = "written over";
+            expect("a row not made of a record is said as it reads now",
+                theQuests.ownSaid(loose) !== looseSaid, looseSaid);
+            // A line kept is the line the row would say now, for every row
+            // Quests says: its own after a telling and a session's move, a
+            // held step's, and a loose one (Y2YBTS, 2026-12-08), so a kept
+            // line hides no change from what compares them.
+            const dishonest = theQuests.all.concat(held.verbs(), [loose])
+                .filter(row => theQuests.ownSaid(row) !== Said.own(row));
+            expect("each row's line as Quests says it is the line it would say now",
+                dishonest.length === 0, names(dishonest));
 
             // Open at home as a kept opening fills in, Quests isn't wanted
             // before its turn to wake, and its session parks, as the node
@@ -933,35 +971,25 @@ ShellRoot {
                 `${prompt.verb} ${prompt.side}`);
             expect("the step back makes no row", theQuests.tally.rows === before,
                 `${theQuests.tally.rows - before} rows: ${theQuests.tally.lately.join(", ")}`);
-            // Slept and woken with nothing told, the rows are the very ones
-            // said last, so none is said again: one counting each asking of
-            // its name is asked by nobody. Held below one of them they're
-            // said, as what the held row holds is asked at each saying.
+            // Slept and woken with nothing told, the rows are a new list of
+            // the very rows, so no row's line is worked out again; with a
+            // step held below one, only those of the rows it holds are.
             const steady = theQuests.all[0];
-            const called = steady.name;
-            let sayings = 0;
-            Object.defineProperty(steady, "name", { enumerable: true, get: () => {
-                    sayings += 1;
-                    return called;
-                } });
+            const lines = theQuests.tally.said;
             theLauncher.wanting = false;
             theLauncher.wanting = true;
-            expect("slept and woken with nothing told, no row is said again",
-                sayings === 0 && theQuests.all[0] === steady, `${sayings} sayings`);
+            expect("slept and woken with nothing told, no row's line is worked out again",
+                theQuests.tally.said === lines && theQuests.all[0] === steady,
+                `${theQuests.tally.said - lines} lines`);
             theLauncher.held = [{ row: { from: theQuests } }, { row: { key: steady.key } }];
             theLauncher.wanting = false;
             theLauncher.wanting = true;
-            expect("with a step held below one, they're said again", sayings > 0,
-                `${sayings} sayings`);
+            const inside = theQuests.tally.said - lines;
+            expect("with a step held below one, the rows it holds are said as they read now",
+                inside > 0 && inside <= steady.verbs().length, `${inside} lines`);
             theLauncher.held = [];
-            const held = sayings;
             theLauncher.wanting = false;
             theLauncher.wanting = true;
-            const stepped = sayings;
-            theLauncher.wanting = false;
-            theLauncher.wanting = true;
-            expect("once more as the step is let go, and then no more",
-                stepped > held && sayings === stepped, JSON.stringify([held, stepped, sayings]));
             heardShutNext();
         } catch (error) {
             fail(error.message);
@@ -1074,6 +1102,17 @@ ShellRoot {
                 `${theQuests.tally.rows - root.counted} rows`);
             expect("counted again", theQuests.counted() === "3 open, 1 driving",
                 theQuests.counted());
+            // The line kept of the quest let go goes too, once none is
+            // spared for rows that went.
+            theQuests.saidSlack = 0;
+            theLauncher.wanting = false;
+            theLauncher.wanting = true;
+            const kept = theQuests.saidKept.lines;
+            expect("the lines kept are its rows', the one let go's gone",
+                kept.count === theQuests.all.length
+                && kept.by["quest:QEST-20261020-NEWONE"] === undefined
+                && Object.keys(kept.by).length === kept.count,
+                `${kept.count} of ${Object.keys(kept.by).join(", ")}`);
             // A terminal's find is followed by no closing, so the launcher
             // tells each collection to let go itself (searchRests): the
             // answer held goes, and one still asked is no longer awaited.

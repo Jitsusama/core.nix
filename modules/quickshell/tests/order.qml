@@ -130,17 +130,6 @@ QtObject {
             Order.broken([{ at: 3 }, { at: 2 }, { at: 2 }], newest), -1);
         check(failures, "broken: the first row out of its place",
             Order.broken([{ at: 3 }, { at: 1 }, { at: 2 }], newest), 1);
-        const [first, second] = looks;
-        check(failures, "same: the very rows, each in its place, in another list",
-            Order.same([first, second], [first, second]), true);
-        check(failures, "same: not with one made again, though it says the same",
-            Order.same([first, second], [first, Object.assign({}, second)]), false);
-        check(failures, "same: not with two in each other's places",
-            Order.same([first, second], [second, first]), false);
-        check(failures, "same: not with one more, or one fewer",
-            Order.same([first, second], [first]) || Order.same([first], [first, second]), false);
-        check(failures, "same: not with nothing said yet",
-            Order.same(undefined, []) || Order.same([], null), false);
 
         if (failures.length > 0) {
             console.warn(failures.join("\n"));

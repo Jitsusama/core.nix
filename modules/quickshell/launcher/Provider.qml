@@ -51,6 +51,7 @@ import "Asking.js" as Asking
 import "HeldWindows.js" as HeldWindows
 import "Member.js" as Member
 import "Numbers.js" as Numbers
+import "Said.js" as Said
 
 Scope {
     id: provider
@@ -404,11 +405,7 @@ Scope {
     function saysEach(rows, held, things, shown) {
         let open = held.length > 0;
         return rows.map(row => {
-            const side = typeof row.counts === "function" ? row.sideWidest ?? "" : row.side ?? "";
-            const own = [row.is ?? "", row.key ?? "", row.name ?? "", row.verb ?? "",
-                side, row.count ?? "", row.note ?? "", row.glyph ?? "",
-                row.depth ?? 0]
-                .join("\u241f");
+            const own = ownSaid(row);
             if (!open || row.key !== held[0])
                 return own;
             open = false;
@@ -418,6 +415,15 @@ Scope {
             const within = says(inside, held.slice(1), !!row.nested, shown?.slice(1));
             return `${own}\u241d${within}\u241c`;
         });
+    }
+
+    // A row's own line, as saysEach says it (Said.js). A place whose rows
+    // say the same while each is the row it was made as keeps their lines
+    // and works out only a new row's, as Quests does; `tally.said` counts
+    // the lines worked out, for the check that it does.
+    function ownSaid(row) {
+        tally.said += 1;
+        return Said.own(row);
     }
 
     // A row of its own, by its key, drawn as `row` from now until it makes
@@ -855,7 +861,7 @@ Scope {
     // each landing's (`sought`), for the check that a landing read finds
     // them once rather than once a landing.
     readonly property var tally: ({
-        rows: 0, looked: 0, sought: 0, lately: [], shut: true, walked: false
+        rows: 0, looked: 0, sought: 0, said: 0, lately: [], shut: true, walked: false
     })
     readonly property int tallyKept: 16
     function tallied(fields) {

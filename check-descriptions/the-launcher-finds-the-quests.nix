@@ -14,7 +14,8 @@
   the quests a change names and none a list written again leaves the same, and breaking each
   title into the pieces A to Z reads once, again only when it changes; and a quest that moved is
   its own row with its counts, asked again with nothing told the row it was, none made, and made anew once its side would
-  say another day; and slept and woken with nothing told it says no row again, though it does
-  with a step held below one and once more as that step is let go, and a row told among as
-  many is said and the launcher told
+  say another day; and slept and woken with nothing told it works out no row's line again, a
+  row told has its own worked out and the launcher told, what a row is read as it's asked, so
+  a session's new window is told with no line worked out, a row not made of a record said as
+  it reads each time, and the line of a quest let go not kept
 ''

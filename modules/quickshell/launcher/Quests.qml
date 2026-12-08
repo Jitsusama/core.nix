@@ -24,6 +24,7 @@ import "../Fuzzy.js" as Fuzzy
 import "../When.js" as When
 import "Order.js" as Order
 import "RealmMachines.js" as Listed
+import "Said.js" as Said
 
 Provider {
     id: provider
@@ -141,17 +142,27 @@ Provider {
     function rowsNow() {
         return provider.wanted ? all : laidOut();
     }
-    // Said again only when they aren't the very rows said last. Laid out again at each waking,
-    // they're a new list of the same rows unless a change let one go, and saying each of 849
-    // again to find nothing moved (changedTo) was 4 of the 5 ms a waking cost on a cloud
-    // machine, where Quests held 10 to 24 ms of each of Joel's openings' waking (2026-12-08).
-    // With a step held below one they're said as they were, since what the held row holds is
-    // asked at each saying; a row's `is`, read as it's asked, is read by whoever joins the rows.
+    // Each row's line is kept while it's the very row, all but what it is, which reads its
+    // session's window as it's asked: the rest is fixed as a row is made. Laid out again at
+    // each waking, the rows are a new list of mostly the same rows, and working out each of
+    // 849 lines again to find little moved (changedTo) was most of what a waking cost on a
+    // cloud machine, where Quests held 10 to 24 ms of each of Joel's openings' waking
+    // (2026-12-08). Only a row made of its record now has its line kept: any other, as those
+    // a held step shows, may be written over where it stands. The lines of rows that went are
+    // let go once there are `saidSlack` more than rows, which a case sets lower.
+    readonly property var saidKept: ({ lines: Said.none() })
+    property int saidSlack: 64
+    function ownSaid(row) {
+        const kept = Said.held(saidKept.lines, row);
+        if (kept !== null)
+            return Said.own(row, kept);
+        tally.said += 1;
+        return ready.madeNow(row) ? Said.own(row, Said.keep(saidKept.lines, row, Said.rest(row)))
+            : Said.own(row);
+    }
     onAllChanged: {
-        if (Order.same(lastLaidOut.said, all) && lastHeld === "" && heldKeys().length === 0)
-            return;
-        lastLaidOut.said = all;
         changedTo(all);
+        saidKept.lines = Said.pruned(saidKept.lines, all, saidSlack);
     }
 
     // A quest's title by its id, for a place naming the quest a session
