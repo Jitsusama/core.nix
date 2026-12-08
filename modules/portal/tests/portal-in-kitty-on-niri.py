@@ -30,7 +30,9 @@ by its deadline:
   of itself, did and was told by him under each cell, and after / and a
   word the two cells that say it or were told it with the rows of each that
   hold it, which takes the portal asking the
-  node for every session's lines; and `:q` and Return put the finder away;
+  node for every session's lines; after / and a word past where a row is
+  cut, Escape and j, the preview beside the list says that row whole; and
+  `:q` and Return put the finder away;
 - after g and O the finder lists the parts of the cell's screen, its two
   boxes one row said as a closed fold is; after / and a word of the second
   box one part answers, and after Return, V and y the clipboard holds that
@@ -150,6 +152,11 @@ SEARCH = "what every cell says, asks and did"
 LATELY = "merged    Link the Rooms a Pair at a Time  core.nix"
 OLDER = "feat(rooms)"
 LISTED = "35 of 36"
+# How the title counts the cell he said the long thing to and that row of
+# it, once its last word is typed; and a word of it past where the row is
+# cut, which only the row's preview has room for.
+PAIR = " 2 of 36"
+WHOLE = "anything,"
 AGAIN = "again"
 SAYS_IT = "the first pair again"
 HEARD = "you said  Cut the keys again"
@@ -638,12 +645,21 @@ def across_what_cells_say(desk: Desk, pictures: Path) -> None:
         "an older thing a cell did wasn't held back, and counted, until a word is typed",
     )
     shot(pictures, "17a-minus-j-j-return")
+    press(f"/{SPOKEN}")
+    held(
+        lambda: shows(PAIR) and not shows(WHOLE),
+        "a word past where a row is cut hadn't kept that row and its cell, the row still cut",
+    )
+    press("-k", "Escape")
+    press("j")
+    held(lambda: shows(WHOLE), "a row cut at the list's width wasn't said whole beside it")
+    shot(pictures, "17b-slash-escape-j")
     press(f"/{AGAIN}")
     held(
         lambda: shows(SAYS_IT) and shows(HEARD) and shows(FIVE) and not shows(LATELY),
         "a word typed hadn't kept the two cells that say it or were told it, each with those rows",
     )
-    shot(pictures, "17b-slash-a-word")
+    shot(pictures, "17c-slash-a-word")
     press("-k", "Escape")
 
 
