@@ -3,12 +3,15 @@
     node-standing-in.py SOCKET COMMAND...
 
 Listens on SOCKET and answers what the portal asks a node, a line of JSON for
-each line asked: its hello, the watch of its cells, and the get of a session
-by its key, whose words to join are COMMAND, run as given. The cells are made
-up, one needing Joel and some stuck, so a portal given no name has the one
-cell to open and its line has counts to say. It serves until it's ended.
+each line asked: its hello, the watch of its cells, the get of a session by
+its key, whose words to join are COMMAND, run as given, and the list of its
+sessions with since when each wants Joel. The cells are made up, one needing
+Joel, for two and a half hours by whatever clock the check runs on, and some
+stuck, so a portal given no name has the one cell to open, its line has counts
+to say and its finder a wait. It serves until it's ended.
 """
 
+import datetime as dt
 import json
 import socket
 import sys
@@ -29,6 +32,9 @@ CELLS = [
 ]
 # What opens a session's key, before its cell's address.
 SESSION = "session:id-"
+# How long the cell that needs Joel has waited on him, which its row in the
+# finder says as "2 h" for the half hour after the check starts.
+WAITED = dt.timedelta(hours=2, minutes=30)
 
 
 def cells() -> list[dict[str, str]]:
@@ -57,6 +63,20 @@ def session(address: str, command: list[str]) -> dict[str, object]:
     }
 
 
+def waits() -> list[dict[str, object]]:
+    """Give each session that wants Joel with since when, as the node lists them cut to that."""
+    since = dt.datetime.now(dt.UTC) - WAITED
+    return [
+        {
+            "key": f"{SESSION}{address}",
+            "kind": "session",
+            "wants": {"since": since.strftime("%Y-%m-%dT%H:%M:%SZ")},
+        }
+        for address, _, standing in CELLS
+        if standing == "needs-you"
+    ]
+
+
 def answered(asked: dict[str, object], command: list[str]) -> dict[str, object]:
     """Give the node's answer to one thing asked of it."""
     said: dict[str, object] = {"id": asked.get("id")}
@@ -73,6 +93,8 @@ def answered(asked: dict[str, object], command: list[str]) -> dict[str, object]:
                 if isinstance(key, str) and key.startswith(SESSION)
             ]
         }
+    elif asked.get("ask") == "list" and asked.get("kind") == "session":
+        said |= {"records": waits()}
     else:
         said |= {"error": "not here"}
     return said

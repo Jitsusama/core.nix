@@ -687,6 +687,40 @@ fn with_no_cell_named_and_none_that_needs_him_the_finder_floats_over_the_first_j
 }
 
 #[test]
+fn with_no_cell_named_it_opens_on_the_cell_that_has_waited_on_him_longest() {
+    let turned = |address: &str, title: &str, at: &str| {
+        let mut said = cell(address, title, "needs-you");
+        said["usage"] = json!({ "last_turn": at });
+        said
+    };
+    // By name the gate would be first, and by the turn each took last
+    // too; the mirror has waited on him the longer.
+    let cells = json!([
+        turned(
+            "GATE01",
+            "π - Gate on a Room - core.nix",
+            "2026-12-08T11:00:00Z"
+        ),
+        turned(
+            "MIRROR",
+            "π - The Mirror Builds - world",
+            "2026-12-08T10:00:00Z"
+        ),
+    ]);
+    let mut sessions = two_sessions_and_one_gone();
+    sessions[0]["wants"] = json!({"kind": "question", "since": "2026-12-08T09:30:00Z"});
+    sessions[1]["wants"] = json!({"kind": "question", "since": "2026-12-08T09:29:59.900Z"});
+    let running = asked(&[], cells, sessions, None);
+    // The line counts it first of the two, in the order next goes by,
+    // and the waits were read before the window opened: it says none
+    // is unread.
+    running.until("the cell that has waited longest", |rows| {
+        rows[0] == "the mirror"
+            && rows[23].ends_with("  \u{25cf} 1 of 2 need you \u{b7} Alt+n next")
+    });
+}
+
+#[test]
 fn with_no_cell_named_it_opens_on_the_one_whose_turn_was_last_of_those_that_stand_alike() {
     let turned = |address: &str, title: &str, at: &str| {
         let mut said = cell(address, title, "moving");

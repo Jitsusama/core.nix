@@ -1,16 +1,18 @@
-//! What the window asks the node of one cell while it stays open: the
-//! cell's session, to show beside the finder's list, and the words that
-//! join it, to open it in the window's place. Each is a round trip to the
+//! What the window asks the node while it stays open: one cell's
+//! session, to show beside the finder's list; the words that join it,
+//! to open it in the window's place; and since when each cell that
+//! needs Joel has, which orders them. Each is a round trip to the
 //! node's socket, so they are asked on a thread of their own and answered
 //! to the window as they come, and a key never waits on the node.
 
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 
+use daemon_serve::watch::Held;
 use serde_json::Value;
 use terminal_kit::{Exit, Failure};
 
-use crate::cells::{self, Asks, Cell};
+use crate::cells::{self, Asks, Cell, Waits, Wants};
 use crate::node::{self, Node};
 
 /// The node a window's cells are read from, and how a join asks it.
@@ -30,6 +32,16 @@ impl Reach {
     /// no such session.
     pub fn session(&self, cell: &Cell) -> Result<Value, Failure> {
         node::session(&self.node, &cell.session)
+    }
+
+    /// Since when each of the cells that need Joel has, as the node's
+    /// sessions say it now.
+    ///
+    /// # Errors
+    ///
+    /// The node isn't answering, or refused to list its sessions.
+    pub fn waits(&self, wants: &Wants) -> Result<Waits, Failure> {
+        Ok(cells::waits(wants, &node::waits(&self.node)?))
     }
 
     /// The words that join a cell.
@@ -67,6 +79,21 @@ impl Reach {
     }
 }
 
+/// Since when each cell held that needs Joel has, read from the node
+/// now, before a window is open to ask it on a thread: for the cell a
+/// bare portal opens on and the cells Tab offers. None where the node
+/// didn't say, which leaves them placed by the turns they took.
+/// Nothing is asked where no cell needs him.
+pub fn waits(node: &Node, held: &Held) -> Option<Waits> {
+    let wants = cells::wants(held);
+    if wants.is_empty() {
+        return Some(Waits::new());
+    }
+    node::waits(node)
+        .ok()
+        .map(|sessions| cells::waits(&wants, &sessions))
+}
+
 /// What the node said of a session, with a node that didn't answer told
 /// apart from one that answered: that it holds no such session, or
 /// that it won't say this one.
@@ -84,6 +111,8 @@ pub enum Asked {
     Look(Cell),
     /// The words that join a cell.
     Join(Cell),
+    /// Since when each of the cells that need Joel has.
+    Waits(Wants),
 }
 
 /// One answer to the window.
@@ -94,6 +123,9 @@ pub enum Answered {
     Seen(String, Option<Value>),
     /// The words that join a cell, or why nothing joins it.
     Words(Box<Cell>, Result<Vec<String>, Failure>),
+    /// Since when each of the cells asked of has needed Joel, or
+    /// nothing where the node didn't say.
+    Waited(Wants, Option<Waits>),
 }
 
 /// Starts the thread that asks, and gives where to send what's asked.
@@ -101,7 +133,9 @@ pub enum Answered {
 /// the choice rests on is shown, and a cell is opened only while no key
 /// has been pressed since it was chosen, which anything asked later
 /// took. So a node that is slow is waited on once, for what's wanted
-/// now. The thread ends when the window drops what this gives.
+/// now. The window starts one for what it asks of a cell and another
+/// for the waits, so neither gives way to the other. The thread ends
+/// when the window drops what this gives.
 pub fn asking(reach: Reach, answer: impl Fn(Answered) + Send + 'static) -> Sender<Asked> {
     answering(move |asked| answered(&reach, asked), answer)
 }
@@ -138,6 +172,12 @@ fn answered(reach: &Reach, asked: Asked) -> Answered {
         Asked::Join(cell) => {
             let words = reach.words(&cell);
             Answered::Words(Box::new(cell), words)
+        }
+        // Waits the node can't give stay unread, which the window says
+        // in words where it would say them.
+        Asked::Waits(wants) => {
+            let since = reach.waits(&wants).ok();
+            Answered::Waited(wants, since)
         }
     }
 }
@@ -199,11 +239,13 @@ mod tests {
                 Answered::Seen(cell.address, None)
             }
             Asked::Join(cell) => Answered::Words(Box::new(cell), Ok(vec![])),
+            Asked::Waits(wants) => Answered::Waited(wants, None),
         };
         let asked = answering(ask, move |answered| {
             let said = match answered {
                 Answered::Seen(address, _) => format!("seen {address}"),
                 Answered::Words(cell, _) => format!("words {}", cell.address),
+                Answered::Waited(..) => "waits".to_owned(),
             };
             answer.send(said).expect("the test hears");
         });

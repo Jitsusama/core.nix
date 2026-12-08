@@ -276,6 +276,23 @@ let
   carryingAloneNode =
     toString
       (linux (links // { easesCarry = true; })).systemd.user.services.mycelium.Service.ExecStart;
+  # The home realm's node for a machine set as `settings` and told the
+  # most it carries in a day, forced whole so a count the option's type
+  # refuses fails here.
+  dailyNode =
+    settings: daily:
+    let
+      words =
+        toString
+          (linux (settings // { easesCarriesADay = daily; }))
+          .systemd.user.services.mycelium.Service.ExecStart;
+    in
+    builtins.deepSeq words words;
+  # What the switch warns of an account's count of carries a day, and the
+  # Linux account built from the stand-in `without`, whose source names
+  # no such count, told one.
+  dailyWarned = account: lib.filter (lib.hasInfix "easesCarriesADay") account.warnings;
+  dailyWithout = withoutAs (easing // { easesCarriesADay = 4; });
   # The home realm's node for a machine naming the machines lent for agents
   # it may ease onto,
   # forced whole so a name the option's type refuses fails here.
@@ -620,7 +637,7 @@ onLinux {
   # harness's pi-carry, which a carry runs by name.
   mycelium-links-what-a-machine-names =
     holds "mycelium-links-what-a-machine-names"
-      "A machine's links, over SSH or through a provider's program, don't each get dialled in its realm, its providers' programs aren't each asked, a via or a provider naming its program by no path or a place it could misread evaluates, Linux's node signs in with a key that may ask for a PIN or not the one its realm names, or through an agent the account's SSH config names, a Mac's node starts sessions whose commits wait on its sensor or finds the system's ssh after the account's programs or none of them, Linux's node isn't given a soft 65536 and a hard 524288 open files, or a Mac's a soft 10240 and no hard limit of its own, the home realm's node doesn't write how it would ease the machine or a further realm's does, it doesn't name each machine lent for agents it may ease onto, or names one where none is set, in a further realm's node, or by a name it could misread, it asks the harness to park sessions or makes its carries though its machine doesn't say to or doesn't where it does, on Linux or a Mac, a machine in a realm naming none runs no node, or one in none runs one."
+      "A machine's links, over SSH or through a provider's program, don't each get dialled in its realm, its providers' programs aren't each asked, a via or a provider naming its program by no path or a place it could misread evaluates, Linux's node signs in with a key that may ask for a PIN or not the one its realm names, or through an agent the account's SSH config names, a Mac's node starts sessions whose commits wait on its sensor or finds the system's ssh after the account's programs or none of them, Linux's node isn't given a soft 65536 and a hard 524288 open files, or a Mac's a soft 10240 and no hard limit of its own, the home realm's node doesn't write how it would ease the machine or a further realm's does, it doesn't name each machine lent for agents it may ease onto, or names one where none is set, in a further realm's node, or by a name it could misread, it asks the harness to park sessions or makes its carries though its machine doesn't say to or doesn't where it does, on Linux or a Mac, it isn't told the most it carries in a day as its machine set it, whether or not it carries, is told one where none is set or in a further realm's node, takes a count that is no whole number from 0 up, isn't warned and told all the same where its source names no such count, is warned where core's lock does, or the lock's own count a day isn't the 48 the option says, a machine in a realm naming none runs no node, or one in none runs one."
       (
         lib.hasInfix "--realm personal node --ssh one --ssh two" linuxNode
         && lib.hasInfix "--health-socket %t/daemons/system.sock --pace-shares ${(linux links).xdg.configHome}/mycelium/pace-shares.json --eases" linuxNode
@@ -632,6 +649,7 @@ onLinux {
               // {
                 easesSleep = true;
                 easesCarry = true;
+                easesCarriesADay = 4;
                 easesOnto = [ "tern" ];
               }
             )).systemd.user.services.mycelium-other.Service.ExecStart
@@ -655,6 +673,26 @@ onLinux {
           "tern%h"
         ]
         && lib.hasInfix "--eases --eases-carry --eases-sleep" carryingNode
+        && !(lib.hasInfix "--eases-carries-a-day" carryingNode)
+        && lib.hasInfix "--eases --eases-carry --eases-carries-a-day 4 --eases-sleep" (dailyNode easing 4)
+        && lib.hasInfix "--eases --eases-carries-a-day 4 " (dailyNode links 4)
+        && !(lib.elem "--eases-carry" (lib.splitString " " (dailyNode links 4)))
+        && lib.hasInfix "--eases-carries-a-day 0 --eases-sleep" (dailyNode easing 0)
+        && lib.all (wrong: !(builtins.tryEval (dailyNode easing wrong)).success) [
+          (-1)
+          "4"
+          4.5
+        ]
+        && dailyWarned (linux (easing // { easesCarriesADay = 4; })) == [ ]
+        && dailyWarned (withoutAs easing) == [ ]
+        && map (lib.hasInfix "(stand-in-without)") (dailyWarned dailyWithout) == [ true ]
+        && lib.hasInfix "--eases-carries-a-day 4 " (
+          toString dailyWithout.systemd.user.services.mycelium.Service.ExecStart
+        )
+        && lib.elem "pub const DAILY: usize = 48;" (lockedLines "carry/ease.rs")
+        && lib.hasInfix "--eases-carries-a-day 4 " (
+          toString (mac (easing // { easesCarriesADay = 4; })).launchd.agents.mycelium.config.ProgramArguments
+        )
         && lib.hasInfix "--eases --eases-carry" carryingAloneNode
         && !(lib.hasInfix "--eases-sleep" carryingAloneNode)
         && lib.elem "--eases-carry" macEasing
@@ -2151,6 +2189,7 @@ onLinux {
           sleepingNode
           carryingNode
           carryingAloneNode
+          (dailyNode easing 4)
           (ontoNode [ "tern" ])
           apartAgentsNode
           (lib.head (lib.splitString "\n" (viaNode "/bin/cell:cell-1")))
