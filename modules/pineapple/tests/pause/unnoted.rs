@@ -357,6 +357,19 @@ fn a_resume_straight_after_an_unnoted_ask_leaves_no_hold_behind() {
     fs::create_dir_all(&way).expect("a folder in the way");
     let mut tending = Tending::default();
     looked(&mut tending, &realms, &state, 60_001, &["work"], &mut here);
+    assert!(
+        asked_with(&here, "mycelium starts")
+            == [
+                "mycelium starts list --realm work",
+                "mycelium starts list --realm late",
+                STOP_WORK
+            ]
+            && here.held.iter().eq(["work"]),
+        "the unnoted look lists both realms, each standing open, and asks the one the \
+         record names, which holds again: {:?} {:?}",
+        here.asked,
+        here.held
+    );
     fs::remove_dir(&way).expect("the way cleared");
     resumed(&state, 61_000);
     here.asked.clear();

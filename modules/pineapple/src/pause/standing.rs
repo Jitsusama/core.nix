@@ -243,18 +243,23 @@ pub(super) struct Asked {
 /// The realms are asked a minute after the stop and each minute after,
 /// as a resume is tried again, rather than at each look; a stop kept
 /// before it noted when, or noted ahead of a clock since stepped back,
-/// is asked at once. When is noted before anything is asked. Where the
-/// record can't be written and names a realm, each realm is listed as
-/// ever and nothing is asked of starts it couldn't keep, but the
-/// realms it names already are asked refused all the same, as nothing
-/// more need be kept for a resume to let them go: each minute too, by
-/// `minded`, which holds when in place of the record, until a look
-/// whose note takes, which asks at once, as it can keep the realms
-/// those asks left open. One that names no realm is neither listed
-/// for nor asked, and told at each look. Answers none while the
+/// is asked at once. When is noted before anything is asked. Where
+/// that note can't be written and the record names a realm, each realm
+/// is listed as ever and nothing is asked of starts it couldn't keep,
+/// but the realms it names already are asked refused all the same, as
+/// nothing more need be kept for a resume to let them go: each minute
+/// too, by `minded`, which holds when in place of the record, until a
+/// look whose note takes, which asks at once, as it can keep the
+/// realms those asks left open. Where that note can't be written and
+/// the record names no realm, nothing is listed for or asked, and it
+/// is told at each look. Where when is noted and the realms then
+/// found open can't be, they are listed already and the record's
+/// minute paces the next ask: the realms the record names are asked,
+/// and the rest answered as left open. Answers none while the
 /// record's minute waits; only that the record couldn't be written
-/// while `minded`'s does or the record names no realm, so a look that
-/// lists for another stop doesn't say it can be again; or else the
+/// while `minded`'s does, or where when can't be noted in a record
+/// naming no realm, so a look that lists for another stop doesn't say
+/// it can be again; or else the
 /// realms mycelium says are refused now and each thing that
 /// couldn't be done, a record that couldn't be written among them and
 /// one whose folder the ask left unsynced, with what it leaves open and
