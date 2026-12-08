@@ -1,9 +1,13 @@
 //! The tests of a desk whose cells all parked: the one the node can
 //! wake, parked on this machine and marked since it started with a
 //! wake file a running holder reads, or one of the shape a host of
-//! the harness's own keeps for that session, is fed its desk's
-//! feeding and woken for the question that starts its turn, and no
-//! other parked cell is fed a word.
+//! the harness's own keeps for that session where a host of its key
+//! runs, is fed its desk's feeding and woken for the question that
+//! starts its turn, and no other parked cell is fed a word.
+//!
+//! Long because each case stands up a node with its parked cells,
+//! their marks and, for a host's cell, the host's record and process,
+//! and reads back each wake and every line said.
 
 use super::*;
 
@@ -28,13 +32,21 @@ fn parked(id: &str, address: &str, quest: &str) -> Session {
     parked_at(id, address, "2026-11-18T08:00:00Z", quest)
 }
 
+/// The process the fixture's host `background` runs as, and when it
+/// started, in clock ticks since boot.
+const HOST: (i32, u64) = (4242, 77);
+
 impl Machine {
-    /// The folder of `name` beside the receptors', this account's
-    /// alone, made if it isn't there.
+    /// The folder of `name` beside the receptors', made if it isn't
+    /// there, it and each folder on the way to it from there this
+    /// account's alone, whatever this process's mask.
     fn folder(&self, name: &str) -> PathBuf {
-        let folder = self.dir.path().join(name);
-        fs::create_dir_all(&folder).expect("its folder");
-        fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).expect("kept");
+        let mut folder = self.dir.path().to_owned();
+        for part in Path::new(name).components() {
+            folder.push(part);
+            fs::create_dir_all(&folder).expect("its folder");
+            fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).expect("kept");
+        }
         folder
     }
 
@@ -72,16 +84,58 @@ impl Machine {
         self.marks_in(session, &[address], "work.held")
     }
 
+    /// Has a host of the harness's keep its record here, named for
+    /// the process and start `named` as the harness names one, its
+    /// account's alone to read and write, saying `key` and `owner`'s
+    /// process and start as its own, and no session.
+    fn keeps_host(&self, named: (i32, u64), key: &str, owner: (i32, u64)) -> PathBuf {
+        let record = json!({
+            "key": key,
+            "owner": {"pid": owner.0, "startTicks": owner.1},
+            "sessions": [],
+        });
+        let (pid, ticks) = named;
+        let kept = self.folder("hosts").join(format!("{pid}-{ticks}.json"));
+        fs::write(&kept, record.to_string()).expect("its record");
+        fs::set_permissions(&kept, fs::Permissions::from_mode(0o600)).expect("kept");
+        kept
+    }
+
+    /// Has the machine tell process `pid` as one started `ticks`
+    /// after boot, in the twentieth field after its name.
+    fn runs(&self, pid: i32, ticks: u64) {
+        let stat = format!("{pid} (pi) S{} {ticks} 0\n", " 0".repeat(18));
+        fs::write(self.folder(&format!("proc/{pid}")).join("stat"), stat).expect("its stat");
+    }
+
     /// Marks `session` parked here as the harness marks one a host of
     /// its own holds, answering to `address`: woken by `file` in a
-    /// folder named `named` under that host's, this account's alone.
-    /// The file, which nothing has written yet.
-    fn hosts(&self, session: &str, address: &str, named: &str, file: &str) -> PathBuf {
-        let wake = self.folder(&format!("host/background/{named}")).join(file);
+    /// folder, the two named `at`, under the folder of the host keyed
+    /// `key`, each folder this account's alone. The file, which
+    /// nothing has written yet. Whether a host of that key runs is
+    /// the caller's to say.
+    fn hosted_by(&self, key: &str, session: &str, address: &str, at: (&str, &str)) -> PathBuf {
+        let (named, file) = at;
+        let wake = self.folder(&format!("host/{key}/{named}")).join(file);
         let said = json!({"session": session, "addresses": [address], "wake": wake});
         let marker = self.folder("parked").join(format!("{session}.json"));
         fs::write(marker, said.to_string()).expect("its marker");
         wake
+    }
+
+    /// Marks `session` parked here as [`Machine::hosted_by`] does,
+    /// under the host `background`, which runs as [`HOST`] and keeps
+    /// its record: woken by `file` in the folder `named` there.
+    fn hosts(&self, session: &str, address: &str, named: &str, file: &str) -> PathBuf {
+        self.keeps_host(HOST, "background", HOST);
+        self.runs(HOST.0, HOST.1);
+        self.hosted_by("background", session, address, (named, file))
+    }
+
+    /// Marks `session` parked here as [`Machine::hosted_by`] does,
+    /// as a host keyed `key` keeps its wake file for it.
+    fn hosted(&self, key: &str, session: &str, address: &str) -> PathBuf {
+        self.hosted_by(key, session, address, (session, "wake"))
     }
 
     /// The id of the one question the node asked `cell`.
@@ -643,8 +697,11 @@ async fn a_hosts_folder_that_is_a_link_of_this_accounts_is_written_through() {
         vec![parked("s-desk", "DESK01", DESK)],
     );
     // The folder named for the session is a link to another folder
-    // of this account's alone: the two names are all that is read of
-    // where a host's file lies.
+    // of this account's alone: its name, the file's and the host's
+    // folder's are all that is read of the path, under a host that
+    // runs.
+    stood.keeps_host(HOST, "background", HOST);
+    stood.runs(HOST.0, HOST.1);
     let led_to = stood.folder("elsewhere");
     let host = stood.folder("host/background");
     std::os::unix::fs::symlink(&led_to, host.join("s-desk")).expect("a link");
@@ -662,4 +719,96 @@ async fn a_hosts_folder_that_is_a_link_of_this_accounts_is_written_through() {
         Some(("s-desk".to_owned(), stood.asked_of("@DESK01"))),
         "the wake is written in the folder the link leads to"
     );
+}
+
+#[tokio::test]
+async fn a_cell_whose_host_no_longer_runs_is_passed_over_for_the_next_parked_cell() {
+    let ids = [
+        "s-ended", "s-taken", "s-unkept", "s-forged", "s-again", "s-loose", "s-good",
+    ];
+    let cells = (ids.iter().enumerate())
+        .map(|(nth, id)| {
+            let at = format!("2026-11-18T1{}:00:00Z", 9 - nth);
+            parked_at(id, &format!("DESK0{nth}"), &at, DESK)
+        })
+        .collect();
+    let stood = machine(&[(DESK, "work", &[], &ids)], cells);
+    // The one parked last is a host's whose record stands and whose
+    // process is gone.
+    stood.keeps_host((4301, 11), "ended", (4301, 11));
+    let ended = stood.hosted("ended", "s-ended", "DESK00");
+    // The next is one whose host's process id another process took,
+    // started later.
+    stood.keeps_host((4302, 12), "taken", (4302, 12));
+    stood.runs(4302, 99);
+    let taken = stood.hosted("taken", "s-taken", "DESK01");
+    // The next lies under a key no record says, while a host of
+    // another key runs.
+    let unkept = stood.hosted("unkept", "s-unkept", "DESK02");
+    // The next two are under keys whose records, each named for a
+    // process that runs, say another process and another start as
+    // their owner's.
+    stood.keeps_host((4304, 14), "forged", (4305, 14));
+    stood.runs(4304, 14);
+    let forged = stood.hosted("forged", "s-forged", "DESK03");
+    stood.keeps_host((4306, 16), "again", (4306, 17));
+    stood.runs(4306, 16);
+    let again = stood.hosted("again", "s-again", "DESK04");
+    // The next is one whose host runs and whose record its group may
+    // read too.
+    let record = stood.keeps_host((4308, 18), "loose", (4308, 18));
+    fs::set_permissions(record, fs::Permissions::from_mode(0o640)).expect("loosened");
+    stood.runs(4308, 18);
+    let loose = stood.hosted("loose", "s-loose", "DESK05");
+    // The one parked first is a host's that runs and keeps its record.
+    let wake = stood.hosts("s-good", "DESK06", "s-good", "wake");
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+
+    for _ in 0..2 {
+        stood.feeds(&table, now).await;
+    }
+
+    assert_eq!(
+        stood.lines(),
+        [line(
+            "mycelium@skiff",
+            "@DESK06",
+            "question",
+            unclaimed("jsama/tern#12")
+        )],
+        "the one cell whose host runs is asked, and none parked after it"
+    );
+    assert_eq!(
+        woken_for(&wake),
+        Some(("s-good".to_owned(), stood.asked_of("@DESK06"))),
+        "and it is woken"
+    );
+    let hostless = [&ended, &taken, &unkept, &forged, &again, &loose];
+    assert_eq!(
+        hostless.map(|file| woken_for(file)),
+        [None, None, None, None, None, None],
+        "no file is written for a host that doesn't run by a record read as its own"
+    );
+}
+
+#[tokio::test]
+async fn a_hosts_cell_is_fed_nothing_where_no_host_keeps_a_record_here() {
+    let stood = machine(
+        &[(DESK, "work", &[], &["s-desk"])],
+        vec![parked("s-desk", "DESK01", DESK)],
+    );
+    // Its mark names a host's file for it, and the machine has no
+    // folder of hosts' records at all.
+    let wake = stood.hosted("background", "s-desk", "DESK01");
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+
+    stood.feeds(&table, now).await;
+
+    assert_eq!(stood.lines(), SILENT, "nothing is said to a cell not woken");
+    assert_eq!(woken_for(&wake), None, "and no wake is written");
+    assert_eq!(logged(), [""; 0], "nor is the log told it was");
 }
