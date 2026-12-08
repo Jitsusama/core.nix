@@ -546,7 +546,11 @@ runs alone, and its writer merges on its yes: nothing queues a head. A
 head that shares files with what main moved has the checks its pass
 named built again at the merge, by `ready` itself; where that can't be
 done it takes main in, and on the head that makes `ready` starts the run
-again itself. Until
+again itself. `ready` makes that merge too, in a tree at the head asked
+of, on a branch, with nothing uncommitted and no run speaking for that
+head, and says the
+head it made and the push left to its writer; any other tree is left as
+it is and its writer told to take main in. Until
 2026-12-07 such a change boarded a merge train, which merged every
 change aboard on one run of the merged tree; it was a queue, and two
 changes that break each other on main are now mended by whoever landed
