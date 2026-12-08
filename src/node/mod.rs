@@ -31343,6 +31343,39 @@ esac
         );
     }
 
+    // KP0L6A ruled on 8 December (92ce16f4): a carry names and wakes no
+    // hold a hosted session's own word joins, and the look goes on
+    // choosing one a window here joins, which at a desk is every
+    // session in a tab: passed by, the look would have nothing there
+    // to move.
+    #[tokio::test]
+    async fn a_look_chooses_a_session_parked_in_a_host_that_a_window_here_joins() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut stand_ins = LetGo::default();
+        let socket = dir.path().join("joined").join("work.sock");
+        let held = held_of(&socket);
+        let (holder, program) = joins_for_real(&held, "0c0a4b02", "c-harbour");
+        stand_ins.0.extend([holder, program]);
+        let presence = json!({
+            "state": "parked",
+            "hosted": {"host": "work-background", "conversation": "c-harbour"},
+            "driven": false, "leases": {"background": true},
+        });
+        let shared = easing_skiff_with(&socket, &["remote"], &presence, &harbour_quests()).await;
+        let sessions = shared.lock().state.sessions();
+        let joined = sessions.iter().find(|one| one.id == "s-harbour");
+        assert_eq!(
+            joined.and_then(|one| one.held.as_deref()),
+            Some("0c0a4b02"),
+            "the window's holder joins it"
+        );
+        let lines = looks_while_over(&shared, &socket).await;
+        assert!(
+            lines.iter().any(|line| line["choice"] == "carry"),
+            "it is chosen as one no window joins is: {lines:?}"
+        );
+    }
+
     // KP0L6A ruled on 8 December (f13db124): a machine holds the
     // person's own only where the node has grounds that a carry could go
     // there once it starts carried sessions. One that never said what it
