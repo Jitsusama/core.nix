@@ -172,6 +172,34 @@ fn this_machines_readme_says_a_mark_behind_what_cant_be_seen() {
     }
 }
 
+// What kept a quest's documents home before the opening was read as
+// a person sees it keeps them still: the wider reading only finds
+// more front matters and more marks, and takes none away. A line
+// that closes a front matter only once what can't be seen is taken
+// off it closes none, and a mark below a line end only some readers
+// keep is a mark on its line as it was.
+#[test]
+fn a_home_mark_read_before_the_opening_was_read_as_seen_is_read_still() {
+    for front in [
+        "---\nstatus: active\n---\u{200b}\ndocuments: home\n---\n",
+        "---\nstatus: active\n---\u{2028}documents: home\n---\n",
+        "---\ndocuments: \u{200b}\n---\n",
+        "---\ndocuments:\u{2028}home\n---\n",
+        "\u{feff}\n\t \n---\ndocuments: home\n---\n",
+    ] {
+        let (dir, documents) = kept(front, HOVERS);
+        assert_eq!(
+            asked(&documents, PLAN),
+            Ok(Document::Kept(Kept::Home)),
+            "a quest opening {front:?} keeps its documents home"
+        );
+        assert!(
+            kept_home(dir.path(), KESTRL),
+            "and a link that asks before it answers is told so: {front:?}"
+        );
+    }
+}
+
 // What this machine's README says of the mark on its disk, to the
 // weighing of a worker's README against it, read beside the reader:
 // the mark wherever a line says it or it can't be known that none
