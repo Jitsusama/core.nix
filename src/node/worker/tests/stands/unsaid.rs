@@ -158,10 +158,10 @@ async fn one_nobody_leads_is_said_in_the_log_alone() {
 }
 
 // A seat is never told of itself: one whose presence names its own
-// address as its orchestrator, as a hub may, leads to nobody, and the
-// log says so.
+// address as its orchestrator, as a hub may, and whose hold the book
+// names no starter or owner of, leads to nobody, and the log says so.
 #[tokio::test(start_paused = true)]
-async fn a_seat_that_names_itself_its_lead_is_told_to_nobody() {
+async fn a_seat_that_names_itself_with_no_book_is_told_to_nobody() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
@@ -395,6 +395,8 @@ async fn a_seat_told_at_five_minutes_is_told_of_no_more() {
         later(5).await;
         holdings.let_go_ended(&shared);
         assert_eq!(told(&shared).len(), 1, "it is told at five minutes");
+        // Past the pace of its hold, so once alone holds the next.
+        later(6).await;
         if parks {
             rests(&hold, true);
             holdings.let_go_ended(&shared);
@@ -492,6 +494,54 @@ async fn a_seat_that_names_itself_its_lead_is_told_by_the_book() {
             .1
             .contains("the starter and owner the book of starts names"),
         "and the notice says why it is told: {}",
+        said[0].1
+    );
+}
+
+// Nor is it told of itself by the book: a seat the book names as its
+// own hold's starter, as one that started its own lane is, is told
+// to the owner alone.
+#[tokio::test(start_paused = true)]
+async fn a_seat_the_book_names_as_its_own_starter_is_told_to_the_owner_alone() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    booked(&shared);
+    let seat = connects(&shared, &holdings, Some(500));
+    let answer = seat.be(presence("05f6", "OAR001"));
+    assert!(answer.is_ok(), "it is present: {answer:?}");
+    seat.leave();
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
+    assert_eq!(to, ["peer.own001"], "never the seat itself");
+}
+
+// A seat let go as another session presents has no later look to
+// wait for, so where the reading of the presences comes up short
+// then, it is told all the same, by the book, which is the node's
+// own word, and not by the lead it can't read.
+#[tokio::test(start_paused = true)]
+async fn a_seat_let_go_as_its_reading_comes_up_short_is_told_by_the_book() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    booked(&shared);
+    hangs_up(&shared, &holdings, Some("LEAD01"));
+    shared.store.refuse_presences(&["05f6"]);
+    presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
+    let said = told(&shared);
+    let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
+    assert_eq!(to, ["peer.oar001", "peer.own001"], "by the book");
+    assert!(
+        said[0].1.contains("another session, 06a7, has presented"),
+        "as one whose hold came up as another: {}",
+        said[0].1
+    );
+    assert!(
+        !said[0].1.contains("LEAD01") && !said[0].1.contains("titled"),
+        "with none of what its presence said: {}",
         said[0].1
     );
 }
