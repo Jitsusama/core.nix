@@ -19,7 +19,7 @@ use std::path::Path;
 use crate_reach::Crates;
 
 use crate::gits::{patch_id, same_tree};
-use crate::{candidates, git, gone, lines, ready, stands, touched_in};
+use crate::{git_at, lines, ready, stands, touched_in};
 
 /// The record of the run that passed at an earlier commit of `commit`'s
 /// change and speaks for it on `main` as `ready` takes one, since main
@@ -51,6 +51,7 @@ pub struct Judged {
 /// a run's base is on main.
 pub fn judged(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result<Judged, String> {
     judged_among(
+        Path::new("."),
         commit,
         main,
         on_main,
@@ -59,9 +60,11 @@ pub fn judged(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Resul
     )
 }
 
-/// [`judged`], reading the earlier runs from the `recent` commits that
-/// have a record and from what `record` says of each.
+/// [`judged`], in the repo at `repo`, reading the earlier runs from
+/// the `recent` commits that have a record and from what `record` says
+/// of each.
 pub fn judged_among(
+    repo: &Path,
     commit: &str,
     main: &str,
     on_main: &dyn Fn(&str) -> bool,
@@ -70,27 +73,29 @@ pub fn judged_among(
 ) -> Result<Judged, String> {
     // The change is what the head adds to the main it branched from, which
     // is main itself unless the head is behind it.
-    let branched = git(&["merge-base", main, commit])?;
+    let branched = git_at(repo, &["merge-base", main, commit])?;
     let behind = branched != main;
     let stands = stands(commit, main, behind);
-    let files = touched_in(Path::new("."), &branched, commit)?;
-    let renamed = gone(&branched, commit)?;
-    let at = |rev: &str, file: &str| git(&["show", &format!("{rev}:{file}")]).unwrap_or_default();
+    let files = touched_in(repo, &branched, commit)?;
+    let renamed = ready::gone_in(repo, &branched, commit)?;
+    let at = |rev: &str, file: &str| {
+        git_at(repo, &["show", &format!("{rev}:{file}")]).unwrap_or_default()
+    };
     let at_head = |file: &str| at(commit, file);
     let at_main = |file: &str| at(main, file);
-    let change = patch_id(Path::new("."), &branched, commit);
-    let base_of = |candidate: &str| git(&["merge-base", candidate, main]).ok();
+    let change = patch_id(repo, &branched, commit);
+    let base_of = |candidate: &str| git_at(repo, &["merge-base", candidate, main]).ok();
     // What main did since `base`: the files it changed and the paths it
     // took away.
     let since = |base: &str| {
-        let since = lines(&git(&["diff", "--name-only", base, main]).ok()?);
-        let taken_away = gone(base, main).ok()?;
+        let since = lines(&git_at(repo, &["diff", "--name-only", base, main]).ok()?);
+        let taken_away = ready::gone_in(repo, base, main).ok()?;
         Some((since, taken_away))
     };
-    let id_of = |base: &str, candidate: &str| patch_id(Path::new("."), base, candidate);
+    let id_of = |base: &str, candidate: &str| patch_id(repo, base, candidate);
     // What main moved in a crate the change's crates are in, read or are
     // read by, no run of an earlier base speaks for.
-    let crates = Crates::at(Path::new("."), commit);
+    let crates = Crates::at(repo, commit);
     let branch = ready::Side {
         changed: &files,
         gone: &renamed,
@@ -101,11 +106,7 @@ pub fn judged_among(
     // so on 16 November 42 heads behind main were sent to build a check
     // for each description main added beside theirs.
     // It merges only once a shared file is judged.
-    let merged = LazyCell::new(|| {
-        behind
-            .then(|| merged_tree(Path::new("."), main, commit))
-            .flatten()
-    });
+    let merged = LazyCell::new(|| behind.then(|| merged_tree(repo, main, commit)).flatten());
     let at_merged = |file: &str| {
         merged
             .as_deref()
@@ -135,12 +136,16 @@ pub fn judged_among(
         ready::when_same(candidate, change.as_deref()?, base_of, id_of, |base| {
             // The id only finds it: its pass speaks for the head where
             // it makes the head's own tree.
-            same_tree(Path::new("."), (&base, candidate), (&branched, commit))
+            same_tree(repo, (&base, candidate), (&branched, commit))
                 .then(|| shared_since(candidate, base))
                 .flatten()
         })
     };
-    let candidates = ready::speakers(commit, behind, &candidates(commit, main, &files, recent)?);
+    let candidates = ready::speakers(
+        commit,
+        behind,
+        &crate::candidates_at(repo, commit, main, &files, recent)?,
+    );
     let before = ready::checked_before(&candidates, record, on_main, &same);
     Ok(Judged {
         stands,
@@ -201,6 +206,60 @@ mod tests {
             .flat_map(|name| ["  ./", name, ".nix\n"])
             .collect();
         format!("[\n{body}]\n")
+    }
+
+    // The whole judging, in a repository: until 8 December the id
+    // alone said which commit's pass a head rode, and a head amended
+    // to move its own lines within a file rode its gated commit's.
+    #[test]
+    fn a_pass_is_carried_to_a_rebase_of_its_change_and_not_to_an_amend_of_its_lines() {
+        let repo = crate::tests::scratch("judged-trees");
+        let lines = |lines: &str| lines.replace(' ', "\n") + "\n";
+        fs::write(repo.join("w"), lines("a b c d e f g")).unwrap();
+        fs::write(repo.join("v"), "v\n").unwrap();
+        git_in(&repo, &["add", "."]);
+        git_in(&repo, &["commit", "-qm", "w"]);
+        let base = git_in(&repo, &["rev-parse", "HEAD"]);
+        let gated = crate::tests::commit(&repo, &lines("a b x c d e f g"));
+        git_in(&repo, &["checkout", "-q", &base]);
+        let amended = crate::tests::commit(&repo, &lines("a b c d x e f g"));
+        git_in(&repo, &["checkout", "-q", &base]);
+        fs::write(repo.join("v"), "main's\n").unwrap();
+        git_in(&repo, &["commit", "-qam", "main's"]);
+        let main = git_in(&repo, &["rev-parse", "HEAD"]);
+        let rebased = crate::tests::commit(&repo, &lines("a b x c d e f g"));
+        // Only the gated commit has a run that passed and built.
+        let record = |commit: &str| {
+            if commit == gated {
+                "{\"run\":[\"changed-checks\"]}\n".to_owned()
+            } else {
+                String::new()
+            }
+        };
+        let recent = vec![gated.clone()];
+        let before = |head: &str| {
+            judged_among(&repo, head, &main, &|_| true, &recent, &record)
+                .map(|judged| judged.before)
+        };
+        let came = [before(&rebased), before(&amended)];
+        let ids = [
+            patch_id(&repo, &base, &gated),
+            patch_id(&repo, &base, &amended),
+        ];
+        fs::remove_dir_all(&repo).unwrap();
+        assert!(
+            ids[0].is_some() && ids[0] == ids[1],
+            "the case no longer has an amend its id can't tell from the gated commit: {ids:?}"
+        );
+        assert_eq!(
+            came,
+            [
+                Ok(ready::Before::Clean(gated.clone())),
+                Ok(ready::Before::Unchecked)
+            ],
+            "a rebase over a main that moved another file doesn't ride its gated \
+             commit's pass, or an amend that moved its lines does"
+        );
     }
 
     #[test]
