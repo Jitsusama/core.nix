@@ -367,6 +367,17 @@ fn given<S>(
     }
 }
 
+/// [`seated`], for the tests of a seat's own carry: what the carry's
+/// turn judges, asked with no socket and no wait before it.
+#[cfg(test)]
+pub(in crate::node) fn seated_at_its_turn<S>(
+    shared: &Shared<S>,
+    holdings: &Holdings,
+    seat: (&str, &str),
+) -> Result<Kind, String> {
+    seated(shared, holdings, seat)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

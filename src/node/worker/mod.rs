@@ -773,7 +773,7 @@ mod watch;
 use crate::record::Message;
 use watch::Watch;
 
-mod carry;
+pub(super) mod carry;
 mod cells;
 mod hyphae;
 mod leases;
