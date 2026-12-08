@@ -454,6 +454,21 @@ mod tests {
         has_left(OwnedFd::from(ours.try_clone().expect("a second hold")))
     }
 
+    /// Whether the other end of `ours`, closed a moment ago, is read
+    /// as having left within two seconds. A case beside this one that
+    /// starts a program holds every descriptor of this process from
+    /// its fork to its exec, the end just closed among them, so for
+    /// that moment the connection is still held: on 8 December these
+    /// cases failed 1, 3, 1 and 2 at a time in four whole runs on a
+    /// busy machine, and passed run alone. A door has no such sibling.
+    fn left_soon(ours: &UnixStream) -> bool {
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while !left(ours) && std::time::Instant::now() < until {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        left(ours)
+    }
+
     /// What a door ends with and says of it, its daemon ended with `code`
     /// or by `signal` having `said`, its caller `gone` or not: no word
     /// where it passes the end through.
@@ -627,7 +642,7 @@ mod tests {
         let (ours, theirs) = connection();
         drop(theirs);
         assert!(
-            left(&ours),
+            left_soon(&ours),
             "a connection its other end closed read as held"
         );
     }
@@ -637,7 +652,10 @@ mod tests {
         let (ours, mut theirs) = connection();
         theirs.write_all(b"asked and gone").expect("a write");
         drop(theirs);
-        assert!(left(&ours), "words left unread hid their sender's leaving");
+        assert!(
+            left_soon(&ours),
+            "words left unread hid their sender's leaving"
+        );
     }
 
     #[test]
@@ -645,7 +663,7 @@ mod tests {
         let (mut ours, theirs) = connection();
         ours.write_all(b"answered").expect("a write");
         drop(theirs);
-        assert!(left(&ours), "a reset connection read as held");
+        assert!(left_soon(&ours), "a reset connection read as held");
     }
 
     #[test]
