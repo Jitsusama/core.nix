@@ -108,24 +108,49 @@ Scope {
     // begins as the binding is worked out, which is why it stamps the
     // time: nothing else runs as the launcher's open reaches a source
     // and before what's bound here. So it must read nothing that changes
-    // but the launcher's open; a second thing read would work it out
-    // again and move the span's start. It ends in a function connected
-    // to its change, which Qt tells after everything bound to it has run,
-    // and nothing else may write it. The launcher's
+    // but the launcher's open and `followsOpen`, below; anything else read
+    // would work it out again and move the span's start. It ends in a
+    // function connected to its change, which Qt tells after everything
+    // bound to it has run, and nothing else may write it. The launcher's
     // own handler runs before any source, as it always did, so through it
     // this still says the old state: read alone that harms nothing, and
     // beside something else that must hold, a binding asks openHere.
     readonly property var launcherTurn: ({ from: 0 })
     readonly property bool launcherOpen: {
         launcherTurn.from = KeyTimes.now();
-        return provider.launcher?.open === true;
+        return provider.launcher?.open === true && provider.followsOpen;
     }
+    // Whether it follows the launcher's open as that turns, which every
+    // source does but one waiting its turn to wake as a kept opening fills
+    // in (`asleep`, below): that one follows as it wakes, in its slice,
+    // so what's bound to `launcherOpen` runs there and is felt there,
+    // rather than every source's in the one turn the launcher opened in.
+    // That turn began 4 to 58 ms into Joel's openings and held 49 of 82
+    // longest stalls on 2026-12-07, 571 ms of them in sources' following,
+    // so none of those was usable before it ended. Only the launcher
+    // writes it, false before it opens and true just before it wakes the
+    // source, so the turn comes before `wanted` does, and never while
+    // what's bound here runs. Read only once the launcher's open says
+    // open, so written while it's shut it works nothing out.
+    property bool followsOpen: true
     function launcherTurned() {
         if (provider.launcher?.spansHeard === true) {
             const what = provider.launcherOpen ? "opening" : "shutting";
             provider.launcher.feltSpan(`${provider.settings.name} ${what}`, launcherTurn.from);
         }
+        provider.launcherFollowed();
     }
+    // Told once it has followed the launcher's open or its shutting and
+    // that span is said, for what a source does of its own as the launcher
+    // opens (a read, a look, a file loaded again): done from here, through
+    // feltOpening, one waiting its turn to wake does it in its slice, as
+    // what's bound to `launcherOpen` is, where done on the launcher's own
+    // open it ran in the turn every opening waits on. The launcher's own
+    // open stays what a source hears shutting by, since one that never
+    // followed an opening must still let go of what that opening set.
+    // It's told as it follows the shutting too, so a handler asks
+    // `launcherOpen` first, or it does its opening work at a shut.
+    signal launcherFollowed
     Component.onCompleted: launcherOpenChanged.connect(provider.launcherTurned)
     // Whether the launcher is open and this source has followed it there,
     // for a binding that needs something else to hold beside it (a step
@@ -509,6 +534,14 @@ Scope {
     // launcher to ask, as a check's, always is.
     readonly property bool wanted: typeof launcher?.wants !== "function"
         || launcher.wants(provider)
+    // Wanted in an open launcher whose open it hasn't followed yet, its
+    // rows are made as a shut source makes them, which the launcher's
+    // order keeps from happening (followsOpen, above): said if it does.
+    onWantedChanged: {
+        if (wanted && !followsOpen && launcher?.open === true)
+            console.warn(`launcher: ${settings.name}'s rows were wanted before it followed`
+                + " the launcher's open");
+    }
     // Whether its rows, asked now while it isn't wanted, are laid out as
     // they stand, as Agents' are while its own rows are read, rather than
     // kept from when it was last wanted, as whileWanted keeps them and

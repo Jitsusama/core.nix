@@ -15,5 +15,11 @@
   clipboard is drawn from what was kept fills it in at once, the kept copy's text gone from
   the card; and with a clipboard showing a copy left on the way forward, as the last place
   and on the tags' way back before a share began, each of Ctrl+I, Space Tab and Ctrl+T during
-  the share stays where it is, the key forgetting that place and saying so
+  the share stays where it is, the key forgetting that place and saying so; and a word typed
+  while a kept opening's sources still wait to wake has each follow the launcher's open
+  before its rows are wanted, and is found, and Return on a home row whose source still
+  waits has that source follow before the step reads it, as the catalogue asked from outside
+  then has each follow before it's wanted, a word typed and let go before, a place entered
+  from outside has each follow by the entering's own word, and a click on a row has each
+  follow by the card's
 ''

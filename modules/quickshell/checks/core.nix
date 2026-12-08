@@ -115,6 +115,8 @@ in
       given = clipboard ++ [
         "LAUNCHER_SAY=${lib.getExe (pkgs.callPackage ../launcher-say/package.nix { })}"
         "HANDS_OVER=${lib.getExe (import ../hands-over.nix { inherit pkgs; })}"
+        # A virtual pointer, to click a row as a kept opening's sources wake.
+        "WLRCTL=${lib.getExe pkgs.wlrctl}"
       ];
     in
     (launcherOnNiri {

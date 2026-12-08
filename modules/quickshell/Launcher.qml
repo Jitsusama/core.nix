@@ -12160,6 +12160,9 @@ Scope {
 
     function intoWhole(name, passing) {
         openInto = "";
+        // Asked where they lead before the place is entered, so any still
+        // waiting to wake follow the open first.
+        followRest("a place entered");
         // A name a source leads somewhere deeper, as Now leads "notices"
         // to Desktop (`leadsTo`), opens on its place and steps
         // through those rows as Joel would, so - climbs back out the same
@@ -13085,6 +13088,7 @@ Scope {
         wakingEach = false;
         for (const source of sources) {
             const began = KeyTimes.now();
+            source.followsOpen = true;
             source.asleep = false;
             took[source.settings?.name ?? ""] = KeyTimes.now() - began;
         }
@@ -13709,6 +13713,11 @@ Scope {
     // the key acts on what's there and nothing moves the cursor after it.
     function keyPressing() {
         filled("key");
+        // Whatever the key does, it does to sources that have followed the
+        // open: the line, a mode, an act and a step each read a row's
+        // source, some before anything says rows are wanted (a round's
+        // findings, 2026-12-08).
+        followRest("a key");
         fillFound("key");
         cursorTaken();
     }
@@ -13743,8 +13752,14 @@ Scope {
         const joinedBefore = choicesJoined;
         const ordering = KeyTimes.now();
         wakeQueue = wakingOrder();
-        for (const source of wakeQueue)
+        // Each follows the open as it wakes, not in the turn the launcher
+        // opens in (Provider.qml's followsOpen), unless its rows are wanted
+        // before then, as a place a chord opens wants them as it's entered.
+        const late = !wantedEarly && openInto === "" && by !== "key" && by !== "click";
+        for (const source of wakeQueue) {
+            source.followsOpen = !late;
             source.asleep = true;
+        }
         feltSpan("ordering waking", ordering);
         wakeSlices = [];
         waking = true;
@@ -13913,6 +13928,7 @@ Scope {
             const source = wakeQueue[0];
             wakeQueue = wakeQueue.slice(1);
             const at = KeyTimes.now();
+            source.followsOpen = true;
             source.asleep = false;
             slice.push({ name: source.settings.name, took: KeyTimes.now() - at });
         }
@@ -14014,10 +14030,47 @@ Scope {
     // waking line say so where they're read, not only the warning.
     property bool fillFoundThrew: false
 
+    // Whether something wants a source's rows before its turn to wake: a
+    // word typed, a step held, a place entered, an act waiting to be
+    // agreed or a walk from outside (launcher/Wanted.js). Each source
+    // still waiting follows the open then, at once, so none makes rows
+    // for a find or a step while it still reads as shut. This is told of
+    // each before any source's `wanted` is, as the launcher's own bindings
+    // are, which a source says if it ever isn't (Provider.qml's wanted).
+    // Every one is read each time, never stopping at the first that holds:
+    // a binding hears only what it last read, in the order it first read
+    // it, so one that stopped at a word typed would hear of a step anew
+    // once the word went, after every source's `wanted` (a round's
+    // finding, 2026-12-08). A step reads its row's source before it's
+    // held (enter), and a place entered asks each where its name leads, so
+    // a key, a click and a place entered each have them follow first by
+    // their own call (keyPressing, the card's click, intoWhole).
+    readonly property bool wantedEarly: [typing, held.length > 0, entering !== null,
+        cataloguing, Object.keys(becoming).length > 0].some(wants => wants)
+    onWantedEarlyChanged: {
+        if (wantedEarly)
+            followRest("rows wanted at once");
+    }
+    // Has every source still waiting to wake follow the open now, saying
+    // how many did, for what, and which, as the waking's own line names
+    // each; said for nothing where nothing's said why, as an opening shut
+    // before it opened, whose sources followed no open.
+    function followRest(why) {
+        const late = wakeQueue.filter(source => !source.followsOpen);
+        for (const source of late)
+            source.followsOpen = true;
+        if (late.length === 0 || why === undefined)
+            return;
+        console.info(`launcher: ${late.length} sources followed its open before their`
+            + ` turn to wake, for ${why}: ${late.map(source => source.settings.name).join(" ")}`);
+    }
+
     // Every source still asleep woken at once, as a closing wants none.
     function wakeRest() {
-        for (const source of wakeQueue)
+        for (const source of wakeQueue) {
+            source.followsOpen = true;
             source.asleep = false;
+        }
         wakeQueue = [];
         waking = false;
         wakeTurn += 1;
@@ -14097,6 +14150,12 @@ Scope {
             say([]);
         }
         opening = false;
+        // Nor does a source told to follow as it wakes wait into the next.
+        // A fill opens in the call that tells it so, so only one that threw
+        // before opening leaves any; it follows again here, working
+        // nothing out while the launcher is shut (Provider.qml's
+        // followsOpen). No case reaches it.
+        followRest();
         // Nor does a look link it was opened for wait into the next, nor
         // its word, which waited for this opening.
         lookLetGo();
@@ -15921,12 +15980,16 @@ Scope {
             // what it holds, this included, so filling that held the card at
             // its tallest, and a card kept on a screen that then shrank ran
             // off its foot (vm-desktop-says-what-happens, 2026-11-10).
+            // It stays on while sources still wake, so a click then has
+            // each still waiting follow the open before the row beneath
+            // acts on its source (a round's finding, 2026-12-08).
             MouseArea {
                 anchors.fill: cardBands
                 z: 1
-                enabled: root.opening || root.fillFinding
+                enabled: root.opening || root.fillFinding || root.waking
                 onPressed: mouse => {
                     root.filled("click");
+                    root.followRest("a click");
                     root.fillFound("click");
                     mouse.accepted = false;
                 }

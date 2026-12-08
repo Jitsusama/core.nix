@@ -605,16 +605,19 @@ Provider {
 
         // Closing lets go of what was found.
         function onOpenChanged() {
-            if (provider.launcher.open) {
-                provider.feltOpening(() => Sessions.lookAround());
+            if (provider.launcher.open)
                 return;
-            }
             provider.searchRests();
             for (const id of Object.keys(titled)) {
                 if (titled[id] === "")
                     delete titled[id];
             }
         }
+    }
+
+    onLauncherFollowed: {
+        if (provider.launcherOpen)
+            provider.feltOpening(() => Sessions.lookAround());
     }
 
     Component.onCompleted: Sessions.lookAround()
