@@ -72,10 +72,15 @@ const LSOF: &str = "usr/sbin/lsof";
 /// killed. `ps` and `lsof` answer in well under a second, and one
 /// that answers
 /// nothing would hold the thread that asked for as long as it ran.
-/// It bounds a tool a kill ends, and not one the kernel can't end,
-/// as `lsof` may be on a mount that answers nothing: the wait after
-/// the kill has no bound ([`ran`]).
+/// It bounds a tool a kill ends. One the kernel can't end, as `lsof`
+/// may be on a mount that answers nothing, holds whoever asked
+/// [`KILLED_FOR`] longer and no more ([`left_at_its_time`]).
 const PATIENCE: Duration = Duration::from_secs(5);
+
+/// How long a tool that was killed is waited on to end before it is
+/// left to a thread of its own. A kill the kernel can carry out ends
+/// a tool well inside it.
+const KILLED_FOR: Duration = Duration::from_secs(1);
 
 /// How often a tool that has said all it will is looked at for
 /// having ended.
@@ -1681,13 +1686,15 @@ fn tool(root: &Path, name: &str) -> Option<Command> {
 /// [`PATIENCE`]; none where it couldn't be started, ended badly, or
 /// was still running or still writing when that time was up, in
 /// which case it is killed and waited for, so the tool itself is not
-/// left running. What it started may be, and while that holds the
-/// tool's output open it keeps the thread that reads it, the end of
-/// the pipe that thread holds, and whatever it goes on to write,
-/// held with no bound. The wait after the kill has no bound of its
-/// own, so a tool
-/// the kernel can't end still holds whoever asked; and what a tool
-/// writes inside its time is read whole, whatever its size.
+/// left running where a kill ends it. What it started may be, and
+/// while that holds the tool's output open it keeps the thread that
+/// reads it, the end of the pipe that thread holds, and whatever it
+/// goes on to write, held with no bound. The wait after the kill is
+/// [`KILLED_FOR`] at most ([`left_at_its_time`]), so a tool the
+/// kernel can't end holds whoever asked that much longer and is then
+/// left; and what a tool writes inside its time is read whole,
+/// whatever its size. Where no thread can be started to read it, it
+/// is killed and tells nothing.
 /// It is given no input, and what it says of its errors goes nowhere.
 /// A `ps` so cut off tells nothing of any process. Of what reads
 /// that, [`may_say`] takes doubt as leave, which see; and two that
@@ -1712,10 +1719,15 @@ fn ran(mut tool: Command) -> Option<Vec<u8>> {
     // Read apart, so a tool that writes nothing and never ends is
     // waited on no longer than one that ends.
     if let Some(mut output) = child.stdout.take() {
-        std::thread::spawn(move || {
+        let reads = std::thread::Builder::new().spawn(move || {
             let mut wrote = Vec::new();
             let _ = said.send(output.read_to_end(&mut wrote).map(|_| wrote));
         });
+        if reads.is_err() {
+            let _ = child.kill();
+            left_at_its_time(child);
+            return None;
+        }
     }
     let wrote = heard.recv_timeout(PATIENCE).ok().and_then(Result::ok);
     let ended = loop {
@@ -1726,12 +1738,34 @@ fn ran(mut tool: Command) -> Option<Vec<u8>> {
             }
             _ => {
                 let _ = child.kill();
-                let _ = child.wait();
+                left_at_its_time(child);
                 break None;
             }
         }
     };
     ended.filter(std::process::ExitStatus::success).and(wrote)
+}
+
+/// Waits for `child`, a tool already killed, to end, [`KILLED_FOR`]
+/// at most. One still there then, as the kernel can't end one that
+/// waits on a mount that answers nothing, is left to a thread that
+/// waits for it and does nothing else, so whoever asked is held no
+/// longer and the tool is still taken up the moment it ends. Each
+/// tool so left keeps one thread until then, with no count kept of
+/// them. Where no thread can be started, or the tool can't be looked
+/// at, it is left unwaited, and the kernel keeps what is left of it
+/// until this node ends.
+fn left_at_its_time(mut child: std::process::Child) {
+    let killed = Instant::now();
+    while killed.elapsed() < KILLED_FOR {
+        if !matches!(child.try_wait(), Ok(None)) {
+            return;
+        }
+        std::thread::sleep(LOOKED_AT_EVERY);
+    }
+    let _ = std::thread::Builder::new().spawn(move || {
+        let _ = child.wait();
+    });
 }
 
 /// The owners `claims` prove on a machine that tells of its processes
@@ -1747,7 +1781,7 @@ fn ran(mut tool: Command) -> Option<Vec<u8>> {
 /// `ps` is asked once for every claim, and `lsof` only of a process
 /// whose claim the listing backs; each is given [`PATIENCE`], and
 /// one still running then is killed and tells nothing ([`ran`]),
-/// the wait for it to end having no bound.
+/// the wait for it to end being a second at most.
 ///
 /// This fences habit and no more, as [`proved`] does for a session no
 /// fence holds: any process of the account may name itself `pi`, write

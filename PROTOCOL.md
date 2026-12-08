@@ -7591,9 +7591,10 @@ session says of itself:
   session's log among the files it holds open. Each tool is given
   five seconds, and one still running then is killed: a
   `ps` that can't be run, ends badly or goes on past that refuses the
-  ask, and an `lsof` that does backs no claim. The wait for a killed
-  tool to end has no bound of its own, so one the kernel can't end,
-  as on a mount that answers nothing, holds the ask until it does.
+  ask, and an `lsof` that does backs no claim. A killed tool is
+  waited on one second more to end, so one the kernel can't end, as
+  on a mount that answers nothing, holds the ask that much longer
+  and is then left where it is.
   An `owner` that names a
   host proves nothing there, since no host's record is read. This
   fences habit alone, as it does for a session no fence holds
