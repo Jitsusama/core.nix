@@ -417,7 +417,8 @@ async fn a_seat_told_at_five_minutes_is_told_of_no_more() {
 // and whom each names as its lead, so with no pace it had the node
 // speak a finding to any cell at each turn (council 000049, and the
 // risk reader's row). Of one hold one finding is told in five
-// minutes; what the pace holds back is said in the log alone.
+// minutes. What the pace holds back the log says, and the last of
+// it is told as the pace ends, which the tests beside this hold.
 #[tokio::test(start_paused = true)]
 async fn of_one_hold_one_finding_is_told_in_five_minutes() {
     let room = tempfile::tempdir().expect("a temporary folder");

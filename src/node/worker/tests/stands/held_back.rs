@@ -4,10 +4,12 @@
 //! comes, the older first, saying that it was held back and how many
 //! before it the log alone holds.
 
+use std::fs;
 use std::time::Duration;
 
-use super::says;
+use super::kept::rests;
 use super::unsaid::{hangs_up, later, presents, told, told_to};
+use super::{says, stands};
 use crate::node::worker::Holdings;
 
 // What the pace held back was in the log alone, and the one held
@@ -124,6 +126,11 @@ async fn a_finding_held_back_is_told_before_the_next_that_comes() {
         ["peer.lead01", "peer.lead02"],
         "the older, held back, is told first"
     );
+    let text = &told(&shared)[1].1;
+    assert!(
+        text.contains("This node held this back"),
+        "and says it was held back: {text}"
+    );
     holdings.let_go_ended(&shared);
     later(4).await;
     holdings.let_go_ended(&shared);
@@ -134,5 +141,138 @@ async fn a_finding_held_back_is_told_before_the_next_that_comes() {
         told_to(&shared),
         ["peer.lead01", "peer.lead02", "peer.lead03"],
         "and is told as it ends"
+    );
+}
+
+// The finding this was written for: a hold that parks for quitting
+// too often inside the pace of a finding told of it. Its park is
+// held back and told as the pace ends, though the seat it is of was
+// let go as the park was seen.
+#[tokio::test(start_paused = true)]
+async fn a_park_a_pace_held_back_is_told_as_the_pace_ends() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    let hold = shared.held.join("5e551011.json");
+    hangs_up(&shared, &holdings, Some("LEAD01"));
+    let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
+    second.leave();
+    rests(&hold, true);
+    holdings.let_go_ended(&shared);
+    assert!(!stands(&shared.store, "06a7"), "it is let go as it parks");
+    assert_eq!(told_to(&shared), ["peer.lead01"], "its park is held back");
+
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    assert_eq!(
+        told_to(&shared),
+        ["peer.lead01", "peer.lead02"],
+        "and told as the pace ends, its hold parked yet"
+    );
+    let text = &told(&shared)[1].1;
+    for part in ["its hold has parked", "This node held this back"] {
+        assert!(text.contains(part), "it says {part:?}: {text}");
+    }
+}
+
+// What a pace holds back outlives its hold: a hold that ends with a
+// finding owed tells nothing by its end, and the one owed is told as
+// the pace ends all the same, since it may be the last word of that
+// hold.
+#[tokio::test(start_paused = true)]
+async fn a_finding_owed_as_its_hold_ends_is_told_all_the_same() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    hangs_up(&shared, &holdings, Some("LEAD01"));
+    let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
+    second.leave();
+    let third = presents(&shared, &holdings, ("07b8", "3WRKR7", "LEAD03"));
+    third.leave();
+    fs::remove_file(shared.held.join("5e551011.json")).expect("its hold's record goes");
+    holdings.let_go_ended(&shared);
+    assert!(!stands(&shared.store, "07b8"), "its hold ended, so it goes");
+    assert_eq!(told_to(&shared), ["peer.lead01"], "its end tells nothing");
+
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    assert_eq!(
+        told_to(&shared),
+        ["peer.lead01", "peer.lead02"],
+        "and the one owed is told as the pace ends"
+    );
+}
+
+// One told at the look counts toward its hold's pace as one told at
+// once does: the next finding of that hold is held back five minutes
+// from it.
+#[tokio::test(start_paused = true)]
+async fn a_finding_told_at_the_look_counts_toward_its_holds_pace() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    hangs_up(&shared, &holdings, Some("LEAD01"));
+    let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
+    second.leave();
+    let third = presents(&shared, &holdings, ("07b8", "3WRKR7", "LEAD03"));
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    assert_eq!(told_to(&shared).len(), 2, "the one held back is told");
+
+    third.leave();
+    let _fourth = presents(&shared, &holdings, ("08c9", "4WRKR8", "LEAD04"));
+    later(4).await;
+    holdings.let_go_ended(&shared);
+    assert_eq!(told_to(&shared).len(), 2, "the next is held back by it");
+    later(1).await;
+    holdings.let_go_ended(&shared);
+    assert_eq!(
+        told_to(&shared),
+        ["peer.lead01", "peer.lead02", "peer.lead03"],
+        "for five minutes from the look that told it"
+    );
+}
+
+// A seat nothing says again is told at five minutes, and waits its
+// hold's pace out where a finding of that hold was told since it
+// hung up: it is told once that pace is over, saying how long its
+// hold has then lived so.
+#[tokio::test(start_paused = true)]
+async fn a_five_minute_telling_waits_its_holds_pace_out() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    hangs_up(&shared, &holdings, Some("LEAD01"));
+    later(1).await;
+    let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
+    second.leave();
+    later(1).await;
+    let third = presents(&shared, &holdings, ("07b8", "3WRKR7", "LEAD03"));
+    third.leave();
+    later(4).await;
+    holdings.let_go_ended(&shared);
+    assert_eq!(
+        told_to(&shared),
+        ["peer.lead01", "peer.lead02"],
+        "the one held back is told, six minutes in"
+    );
+
+    for minutes in [1, 3] {
+        later(minutes).await;
+        holdings.let_go_ended(&shared);
+        let said = told_to(&shared);
+        assert_eq!(said.len(), 2, "the last, five minutes unsaid, waits");
+    }
+    later(1).await;
+    holdings.let_go_ended(&shared);
+    assert_eq!(
+        told_to(&shared),
+        ["peer.lead01", "peer.lead02", "peer.lead03"],
+        "and is told as that pace ends"
+    );
+    let text = &told(&shared)[2].1;
+    assert!(
+        text.contains("for the last 9 min"),
+        "it says how long its hold has lived so: {text}"
     );
 }
