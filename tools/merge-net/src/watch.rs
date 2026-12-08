@@ -128,10 +128,13 @@ pub const AT_ONCE: usize = 12;
 /// with a new build.
 pub const AT_ONCE_SAID: &str = "MERGE_NET_AT_ONCE";
 
-/// The most a machine may say: twice `AT_ONCE`, six builders' room. A
-/// count past it is a slip, as 120 for 12, and a search alone would try
-/// that many merges a step, two runs each.
-const AT_MOST: usize = 24;
+/// The most a machine may say: four times `AT_ONCE`. A count past it
+/// is a slip, as 120 for 12, and a search alone would try that many
+/// merges a step, two runs each. It was twice `AT_ONCE`, six builders'
+/// room, until 8 December: a room of 96 cores then ran 24 at a load
+/// mean of 33, its rounds bound by how many tests went at once, and 32
+/// was to be tried, which the net cut to 24.
+const AT_MOST: usize = 48;
 
 /// Take the count the net's environment says, once, as the net starts:
 /// `state` carries it to everything that runs by it, and the net's log
@@ -4226,7 +4229,9 @@ mod tests {
         let said = |text: &str| counted(Some(std::ffi::OsStr::new(text)));
         assert_eq!(counted(None), (AT_ONCE, None), "with nothing said");
         assert_eq!(said("6"), (6, None), "a count said wasn't taken");
-        assert_eq!(said(" 24\n"), (AT_MOST, None), "space round a count");
+        assert_eq!(said(" 24\n"), (24, None), "space round a count");
+        assert_eq!(said("32"), (32, None), "the count of 8 December's trial");
+        assert_eq!(said("48"), (AT_MOST, None), "the most a machine may say");
         assert_eq!(said("3"), (SPLITS, None), "a search's own step");
         // Each count the net can't keep, the count it runs, and the
         // reason it gives: a wrong reason sends whoever reads it to
@@ -4234,12 +4239,12 @@ mod tests {
         for (wrong, runs, reason) in [
             ("0", SPLITS, "is 0, under the 3 merges"),
             ("2", SPLITS, "is 2, under the 3 merges"),
-            ("25", AT_MOST, "is 25, over the 24"),
-            ("120", AT_MOST, "is 120, over the 24"),
+            ("49", AT_MOST, "is 49, over the 48"),
+            ("120", AT_MOST, "is 120, over the 48"),
             (
                 "18446744073709551615",
                 AT_MOST,
-                "is 18446744073709551615, over the 24",
+                "is 18446744073709551615, over the 48",
             ),
             ("-1", SPLITS, "is \"-1\", which is no count"),
             ("six", SPLITS, "is \"six\", which is no count"),
@@ -4314,7 +4319,7 @@ mod tests {
         assert_eq!(lines.len(), 2, "{said}");
         assert!(
             lines[0].contains("MERGE_NET_AT_ONCE is 2, under the 3")
-                && lines[0].contains("so the net runs 3: say a count from 3 to 24")
+                && lines[0].contains("so the net runs 3: say a count from 3 to 48")
                 && lines[0].contains("start its unit again"),
             "the log doesn't say first what was wrong and what to do: {said}"
         );

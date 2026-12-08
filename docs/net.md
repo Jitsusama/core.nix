@@ -488,7 +488,7 @@ The rest run after the merge, on the net: `merge-net watch`, which
 a head changed since the last head it passed, on the builders, twelve at
 once: the checks other than VM tests first, since they take seconds, then
 the VM tests. A machine with less room sets `MERGE_NET_AT_ONCE` in the
-service's environment to another count, from 3 to 24. The count is a
+service's environment to another count, from 3 to 48. The count is a
 round's. The quick look beside it runs as many again. Each search for what
 broke a test tries up to the count of merges a step, two runs to a merge,
 and searches that start one after another each keep what they took. A few
@@ -499,7 +499,7 @@ twelve. The net reads the count as it starts and says it, with that
 most, in its log, and `merge-net status` says the count after. A count the
 net can't keep doesn't stop it: one under 3 runs three, which is more than
 was said, since a count never means none (the `pause` file below stops a
-net); one over 24 runs 24; what is no number runs three; and a count set
+net); one over 48 runs 48; what is no number runs three; and a count set
 to nothing runs twelve. The log and status say which and why. A switch
 leaves a running net be, so a changed count takes a restart of the unit,
 which loses the runs under way; the round starts again.
