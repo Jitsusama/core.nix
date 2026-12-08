@@ -9,7 +9,7 @@
 use std::sync::{Mutex, OnceLock};
 
 use super::*;
-use crate::link::moved::{Moved, Sends};
+use crate::link::moved::{Moved, Sends, Watching};
 
 /// A way in to wren by a provider's program, at the place named
 /// wren, which tells `dialled` each time it is dialled. Wren's end
@@ -191,5 +191,113 @@ async fn a_link_ended_at_a_move_says_in_the_log_that_its_path_is_taken_as_gone()
                 )
         }),
         "the link's end is said with its cause, where the log said {said:?}"
+    );
+}
+
+/// A way in to wren that can't be dialled, as one over a network
+/// this machine has left: each dial fails at once, telling
+/// `dialled`.
+struct Unreachable {
+    dialled: mpsc::UnboundedSender<tokio::time::Instant>,
+}
+
+impl Dial for Unreachable {
+    fn describe(&self) -> String {
+        "a provider's way in to wren".to_owned()
+    }
+
+    fn machine(&self) -> Option<String> {
+        None
+    }
+
+    fn lasting(&self) -> Option<String> {
+        Some("provider wren".to_owned())
+    }
+
+    fn dial(&self, _realm: &str) -> impl Future<Output = io::Result<Connection>> + Send {
+        let _ = self.dialled.send(tokio::time::Instant::now());
+        std::future::ready(Err(io::Error::new(
+            io::ErrorKind::NetworkUnreachable,
+            "no network reaches wren",
+        )))
+    }
+
+    fn there(&self, words: &[String]) -> Vec<String> {
+        let mut there = vec!["into-wren".to_owned()];
+        there.extend_from_slice(words);
+        there
+    }
+}
+
+/// Skiff's node keeping a way in to wren that can't be dialled, 250
+/// seconds on: it has dialled nine times, each wait twice the last
+/// up to a minute, and has 52 seconds to wait before the tenth.
+struct Undialled {
+    /// What skiff sends from, as its kernel would say.
+    sends: Arc<Mutex<Sends>>,
+    /// When wren is dialled, each time from here on.
+    dials: mpsc::UnboundedReceiver<tokio::time::Instant>,
+    keeping: tokio::task::JoinHandle<Linked>,
+    _watching: Watching,
+    _dir: tempfile::TempDir,
+}
+
+impl Drop for Undialled {
+    fn drop(&mut self) {
+        self.keeping.abort();
+    }
+}
+
+async fn undialled() -> Undialled {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let membership = Realm {
+        name: "work".to_owned(),
+        machine: "skiff".to_owned(),
+    };
+    let sends = Arc::new(Mutex::new(at(9)));
+    let moved = Moved::default();
+    let said = Arc::clone(&sends);
+    let watching = moved.watch_by(
+        move || *said.lock().expect("what it sends from"),
+        Duration::from_secs(1),
+    );
+    let refusals = Refusals {
+        moved,
+        ..Refusals::default()
+    };
+    let (dialled, mut dials) = mpsc::unbounded_channel();
+    let (starting, _asks) = asking_in(dir.path());
+    let (_naming, named) = link::discovery::naming(1);
+    let keeping = tokio::spawn(keep_linked(
+        Arc::new(Unreachable { dialled }),
+        Memory::default(),
+        membership,
+        (None, starting, refusals),
+        Whose::Given(named),
+        || false,
+    ));
+    tokio::time::sleep(Duration::from_secs(250)).await;
+    let mut dialled = 0;
+    while dials.try_recv().is_ok() {
+        dialled += 1;
+    }
+    assert_eq!(dialled, 9, "dialled after waits of 2s doubling to a minute");
+    Undialled {
+        sends,
+        dials,
+        keeping,
+        _watching: watching,
+        _dir: dir,
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_way_that_fails_waits_its_time_out_while_the_addresses_stand_or_go() {
+    let mut way = undialled().await;
+    *way.sends.lock().expect("what it sends from") = Sends::default();
+    let again = tokio::time::timeout(Duration::from_secs(40), way.dials.recv()).await;
+    assert!(
+        again.is_err(),
+        "a machine with no address to send from has no network to dial over: {again:?}"
     );
 }
