@@ -15165,7 +15165,8 @@ impl<S: Store> Shared<S> {
     /// `whither` says: counted, limited and booked, and waiting for room
     /// up to `waits` milliseconds, and booked as relayed from the
     /// machine `relayed` names, where a node relayed it, with whether
-    /// a link's key proved that relay and the link's own end asked it
+    /// a link's key proved that relay and the end holding this node's
+    /// claim on that machine asked it
     /// ([`starts::Kept::relay_proven`]). A name tells only
     /// the person from an agent, so an ask again whose declared fence, or
     /// whose reading of the claims above, came out otherwise still joins
@@ -15876,10 +15877,11 @@ impl<S: Store> Shared<S> {
             ..asked
         };
         // Counted beside this machine's relays alone only where its
-        // key proved the relay and its link's end asks: any other
-        // asker chose `from`, and a name buys no hour.
-        let relayed = Some((from, proven && speaks));
-        let counted = self.counted((by, charged), pinned, 0, Whither::Here, relayed);
+        // key proved the relay and the asker holds this node's claim
+        // on it, as its link's end does: any other asker chose
+        // `from`, and a name buys no hour.
+        let ends = proven && speaks && self.relays_as_end_of(from, claims).await;
+        let counted = self.counted((by, charged), pinned, 0, Whither::Here, Some((from, ends)));
         let started = counted.await;
         if looser && let Ok(Response::Started(started)) = &started {
             // Kept so each start a room takes looser than strict can be

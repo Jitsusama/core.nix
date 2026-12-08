@@ -10727,12 +10727,23 @@ started what the node starts, a link it dials among them.
 A start another machine's node relayed for an agent no cell is
 charged for counts beside that machine's relays alone, a cell's
 number of their own, where the link's key proved the relay and the
-link's own end asked it; the node that read both keeps it on the
+link's own end asked it: a process that may speak as a link's end
+and holds this node's claim on that machine, as the kernel says of
+it, on a machine whose sessions run as an account of their own.
+The node that read both keeps it on the
 start's line as `relay_proven`, and a refusal then names the agents
 of no known cell `relayed from <machine>`. Any other relay names a
 machine its asker chose, so it counts with the agents of no known
-cell, as does a line that says `relay_proven` of no machine. So one
-busy room spends no other room's hour, and the 640 bound them all.
+cell, as does a line that says `relay_proven` of no machine, and so
+does every relay where sessions run as the node's own account or
+the kernel's own folder doesn't tell the machine's processes. So one
+busy room spends no other room's hour. The relays counted by machine
+start at most 480 an hour together, three machines' whole hours:
+one past that is refused, saying how many `machines beside this one
+relayed` and that `their relays together start at most 480 an
+hour`. So of the 640 that bound them all a cell's number is left
+for the cells that live on the machine, which until 8 December 2026
+four busy rooms beside it could spend between them.
 In any hour a cell starts at most 160
 and every agent together at most 640, and one past either is refused,
 saying which. A claim proves nothing, so the 160 are a cell's fair
@@ -10812,7 +10823,9 @@ Socket),
 `started_by` null for the person's, `relayed_from` the machine whose
 link relayed an agent's start counted here, which alone may end it
 for its starter, `relay_proven` true where that link's key proved
-the relay and its own end asked, `resumes` the id of the session it brings back
+the relay and the end holding the node's claim on that machine
+asked, said of an agent's start alone, since the person's relay
+counts toward no number, `resumes` the id of the session it brings back
 uncounted,
 `reopens` the id of the session it brings back, counted or not,
 `carried` the id of the session a carry takes uncounted, as below,
