@@ -3,7 +3,8 @@
     node-standing-in.py SOCKET COMMAND...
 
 Listens on SOCKET and answers what the portal asks a node, a line of JSON for
-each line asked: its hello, the watch of its cells, the get of a session by
+each line asked: its hello, the watch of its cells, the watch of what Joel
+said to cells from outside them, the get of a session by
 its key, whose words to join are COMMAND, run as given, the list of its
 sessions with since when each wants Joel, and the watch of a session by its
 key, which is told a few seconds on that what the session does now has moved,
@@ -53,6 +54,18 @@ RECEPTORS = [
     ("slack", "reading", 2, 12, 3, 4),
     ("mail", "failing", 0, 5, 1, 1),
     ("calls", "quiet", 0, 0, 0, 0),
+]
+# What Joel said to cells through the node: the cell it went to, his words,
+# how many minutes ago by whatever clock the check runs on, the marks the
+# node's record has of what became of it, and why where it failed.
+LINKS = (
+    "Link the rooms two at a time, and say which pair you start with before "
+    "you cut anything, since one of them may still be occupied"
+)
+SAID = [
+    ("ROOMS1", LINKS, 4, ["taken_up"], ""),
+    ("KEYS02", "Cut the keys again", 40, ["failed"], "the turn ended with no answer"),
+    ("MIRROR", "Run it in the sandbox", 180, ["taken_up", "answered"], ""),
 ]
 # What the cell that needs Joel asks him, in a line, as its record says it
 # for as long as it needs him.
@@ -109,6 +122,27 @@ def receptors() -> list[dict[str, object]]:
     ]
 
 
+def talks() -> list[dict[str, object]]:
+    """Give each thing Joel said, as the node's watch of its `said` kind does."""
+    now = dt.datetime.now(dt.UTC)
+    records = []
+    for nth, (address, text, minutes, became, why) in enumerate(SAID):
+        at = (now - dt.timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        record: dict[str, object] = {
+            "key": f"said:said-{nth}",
+            "kind": "said",
+            "talk": f"said-{nth}",
+            "address": address,
+            "machine": MACHINE,
+            "text": text,
+            "at": at,
+        }
+        for mark in became:
+            record[mark] = {"at": at, "why": why} if mark == "failed" else at
+        records.append(record)
+    return records
+
+
 def presence(now: str) -> dict[str, object]:
     """Give a session's presence: the three lines it keeps, the middle one as given."""
     said = {"landed": LANDED, "now": now, "waitingOn": WAITS_ON}
@@ -147,6 +181,8 @@ def answered(asked: dict[str, object], command: list[str], quiet: Path) -> dict[
     needing = not quiet.exists()
     if asked.get("ask") == "hello":
         said |= {"version": 1, "domain": "node"}
+    elif (asked.get("ask"), asked.get("kind")) == ("watch", "said"):
+        said |= {"records": talks()}
     elif asked.get("ask") == "watch" and asked.get("kind") != "session":
         said |= {"records": [*cells(needing=needing), *receptors()]}
     elif asked.get("ask") in ("get", "watch") and isinstance(keys, list):

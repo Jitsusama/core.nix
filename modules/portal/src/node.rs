@@ -2,15 +2,16 @@
 //! PROTOCOL.md, The Daemon Interface): a watch of its `cell` kind, held
 //! open for as long as the window is, one session's record when a cell
 //! is joined, its sessions listed with since when each wants its
-//! person, when who needs Joel changes, and a watch of one session's
-//! record, held open while the finder's choice rests on its cell.
+//! person, when who needs Joel changes, a watch of one session's
+//! record, held open while the finder's choice rests on its cell, and
+//! a watch of its `said` kind, what he said to cells through it.
 //! Nothing is polled: the node says each cell that moved as it moves,
 //! and the portal mends what it holds (daemon-serve's `watch`).
 
 use std::io::{self, BufRead, BufReader, Write};
 use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
 use std::thread;
@@ -111,6 +112,8 @@ impl Named {
 pub enum Heard {
     /// An answer to the watch, to mend the cells held with.
     Answer(Value),
+    /// An answer to the watch of what he said, to mend those held.
+    Said(Value),
     /// The node hung up; it's asked again until it answers.
     Silent,
 }
@@ -157,25 +160,9 @@ pub fn cells(node: &Node, hear: impl Fn(Heard) + Send + 'static) -> Result<Held,
         if first.send(answer).is_err() || !answered {
             return;
         }
-        let mut watch = Some(watch);
-        loop {
-            let answer = match watch.as_mut() {
-                Some(open) => open.answer(),
-                None => Watch::open(&socket, "cell").and_then(|mut open| {
-                    let answer = open.answer();
-                    watch = Some(open);
-                    answer
-                }),
-            };
-            if let Ok(answer) = answer {
-                hear(Heard::Answer(answer));
-            } else {
-                if watch.take().is_some() {
-                    hear(Heard::Silent);
-                }
-                thread::sleep(AGAIN);
-            }
-        }
+        follows(&socket, "cell", Some(watch), |answer| {
+            hear(answer.map_or(Heard::Silent, Heard::Answer));
+        });
     });
     let first = opened.recv_timeout(ASKING).unwrap_or_else(|_| {
         Err(io::Error::new(
@@ -189,6 +176,50 @@ pub fn cells(node: &Node, hear: impl Fn(Heard) + Send + 'static) -> Result<Held,
     let mut held = Held::default();
     held.took(&first.map_err(|why| unavailable(node, &why))?);
     Ok(held)
+}
+
+/// Follows a watch of one kind for as long as the portal runs, handing
+/// `hear` each answer, and nothing once where the node hangs up or
+/// refuses it; it's then asked again every two seconds, and its first
+/// answer is every record whole.
+fn follows(socket: &Path, kind: &str, mut watch: Option<Watch>, hear: impl Fn(Option<Value>)) {
+    loop {
+        let answer = match watch.as_mut() {
+            Some(open) => open.answer(),
+            None => Watch::open(socket, kind).and_then(|mut open| {
+                let answer = open.answer();
+                watch = Some(open);
+                answer
+            }),
+        };
+        if let Ok(answer) = answer {
+            hear(Some(answer));
+        } else {
+            if watch.take().is_some() {
+                hear(None);
+            }
+            thread::sleep(AGAIN);
+        }
+    }
+}
+
+/// Opens a watch of what Joel said to cells through this node, on a
+/// thread of its own, handing `hear` each answer as it comes. Nothing
+/// waits on it: a node that holds no such kind, or isn't answering, is
+/// asked again until it does, and until then nothing he said is held.
+/// Only this machine's node holds them, and only his account reads its
+/// socket, so they come by no wider a door than the cells do.
+pub fn talks(node: &Node, hear: impl Fn(Heard) + Send + 'static) {
+    let socket = node.socket.clone();
+    thread::spawn(move || {
+        follows(&socket, "said", None, |answer| {
+            // What was held stands while the node is silent: his own
+            // words don't change for its going.
+            if let Some(answer) = answer {
+                hear(Heard::Said(answer));
+            }
+        });
+    });
 }
 
 /// One session's record, as the node holds it now.
