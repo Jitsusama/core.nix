@@ -624,6 +624,9 @@ impl StandIn {
             // The stand-in nix-store's store is its folder, as Nix is
             // told of a store elsewhere than /nix/store.
             .env("NIX_STORE_DIR", &self.folder)
+            // Unset, whatever the run of the tests was itself told, so a
+            // case reads only what changed-checks sets.
+            .env_remove("NIX_OFFLOAD_WAITS_HERE")
             .envs(told.iter().copied())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())

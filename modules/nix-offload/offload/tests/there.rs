@@ -4992,6 +4992,98 @@ fn a_changed_run_that_waited_its_longest_here_is_sent_elsewhere_naming_who_held_
     drop(held);
 }
 
+/// What has a gate that builds wait its turn here behind the runs kept
+/// to this machine, as changed-checks sets it.
+const WAITS_BEHIND: (&str, &str) = ("NIX_OFFLOAD_WAITS_HERE", "after");
+
+#[test]
+fn a_gate_that_waits_behind_the_kept_takes_the_turn_let_go_and_says_where_else_it_could_go() {
+    // 8 December: a gate that met four held turns ended 75, and the
+    // script that asked for it read no words, so each was asked again by
+    // hand. Told to wait behind the kept, it says where else it could
+    // go and how to decline, and runs on the turn one of the four lets
+    // go.
+    let changed = Changed::new();
+    let (mut held, config) = four_held_here(&changed);
+    fs::write(config.join("builds-itself"), "the second gate seat\n").unwrap();
+    let given = changed.bin.join("here-was-given");
+    std::thread::scope(|scope| {
+        let gate =
+            scope.spawn(|| changed.ran(&[], &GATE_KEPT, Path::new(NO_SECOND), &[WAITS_BEHIND]));
+        // Three seconds in which the run, turned away, would have ended:
+        // no event says a run still waits, only that none came.
+        std::thread::sleep(Duration::from_secs(3));
+        assert!(
+            !gate.is_finished() && !given.exists(),
+            "a gate told to wait behind the kept didn't wait for a turn here"
+        );
+        held.pop();
+        let (ran, _) = gate.join().unwrap();
+        assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+        let said = String::from_utf8_lossy(&ran.stderr);
+        let waits = "so this waits its turn behind any kept to it; the second gate seat could \
+                     take it instead, and with NIX_OFFLOAD_WAITS_HERE=0 set it is turned away \
+                     at once rather than waiting\n";
+        assert!(
+            said.contains(waits),
+            "a gate that waited didn't say where else it could go, or how to decline: {ran:?}"
+        );
+        assert!(given.exists(), "a gate that waited its turn never ran");
+    });
+}
+
+#[test]
+fn a_gate_that_waited_its_longest_behind_the_kept_is_sent_elsewhere() {
+    // A wait behind four runs that hang has an end too, and a gate past
+    // it is told where to go, as a kept run is.
+    let changed = Changed::new();
+    let (held, config) = four_held_here(&changed);
+    fs::write(config.join("builds-itself"), "the second gate seat\n").unwrap();
+    let began = test_pace::Timed::start();
+    let settings = [WAITS_BEHIND, ("NIX_OFFLOAD_WAITS_HERE_LONGEST", "1")];
+    let (ran, _) = changed.ran(&[], &GATE_KEPT, Path::new(NO_SECOND), &settings);
+    assert!(
+        began.within(Duration::from_secs(10)),
+        "a gate that may wait a second waited on, and {}: {ran:?}",
+        began.said(Duration::from_secs(10))
+    );
+    assert_eq!(ran.status.code(), Some(75), "{ran:?}");
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        said.contains("for a changed-checks turn here and none came to it (held by pid ")
+            && said.contains("so it isn't run here: take it to the second gate seat\n"),
+        "a gate past its longest wait didn't say so, or where it goes: {ran:?}"
+    );
+    assert!(
+        !changed.bin.join("here-was-given").exists(),
+        "a gate that gave up waiting ran all the same"
+    );
+    drop(held);
+}
+
+#[test]
+fn a_gate_told_not_to_wait_is_turned_away_at_once_as_before() {
+    // Any value but the two that wait, `0` among them, declines the
+    // wait: the run ends 75 at once, as every run did before.
+    let changed = Changed::new();
+    let (held, _) = four_held_here(&changed);
+    let began = test_pace::Timed::start();
+    let settings = [("NIX_OFFLOAD_WAITS_HERE", "0")];
+    let (ran, _) = changed.ran(&[], &GATE_KEPT, Path::new(NO_SECOND), &settings);
+    assert_eq!(ran.status.code(), Some(75), "{ran:?}");
+    assert!(
+        began.within(Duration::from_secs(10)),
+        "a run told not to wait waited, and {}: {ran:?}",
+        began.said(Duration::from_secs(10))
+    );
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        !said.contains("waits its turn"),
+        "a run told not to wait said it waits: {ran:?}"
+    );
+    drop(held);
+}
+
 /// sh as a machine that builds for itself runs it, with work under way:
 /// it makes a checkout under the folder it was given, which it names in
 /// `here-under-path`, starts a sleep whose number it keeps in

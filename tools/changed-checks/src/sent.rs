@@ -9,6 +9,15 @@
 //! their turns. So what nix-offload says of the machine is read
 //! (`there --takes`), and such a run is told to go where nix-offload
 //! said.
+//!
+//! A gate was turned away so too, though a script asks for it and reads
+//! no words: on 8 December each gate that met four held turns ended 75
+//! and was asked again by hand. So a run that builds, on a machine that
+//! builds for itself, asks to wait its turn behind any kept for it
+//! ([`WAITS_BEHIND`]), and nix-offload says while it waits where else
+//! it could go. A run that only names what it would build still ends at
+//! once, since `merge-net needs` and the net's comparison read its
+//! answer within a minute.
 
 use std::env;
 use std::process::Command;
@@ -30,6 +39,11 @@ const BUILDS_ITSELF: &str = "builds-itself";
 /// reads its words to take the run elsewhere, so turned away with the
 /// four turns held it left main's base unkept each minute it was asked.
 const WAITS_HERE: (&str, &str) = ("NIX_OFFLOAD_WAITS_HERE", "1");
+
+/// The same variable's value for a run that builds: it waits its turn
+/// behind any run a turn is kept for, rather than being turned away. An
+/// older nix-offload reads the value as not waiting, as before.
+const WAITS_BEHIND: (&str, &str) = (WAITS_HERE.0, "after");
 
 /// Where a run offered to another machine went.
 pub enum Went {
@@ -88,7 +102,15 @@ pub fn elsewhere(options: &Options, root: &str, base: &str, system: &str) -> Res
         }
     };
     let itself = said_builds_itself(&takes);
-    if itself {
+    let waits = waits(options, itself, first, env::var_os(WAITS_HERE.0).is_some());
+    if itself && waits == Some(WAITS_BEHIND) {
+        eprintln!(
+            "changed-checks: this machine builds for itself, so nix-offload runs it here in \
+             its turn, which it waits for where every turn is held; {}=0 has it turned away \
+             at once instead",
+            WAITS_HERE.0
+        );
+    } else if itself {
         eprintln!(
             "changed-checks: this machine builds for itself, so nix-offload runs it here in \
              its turn"
@@ -102,7 +124,7 @@ pub fn elsewhere(options: &Options, root: &str, base: &str, system: &str) -> Res
         .args(first.then_some("--first"))
         .arg("--changed")
         .args(given(options, base, system))
-        .envs(options.keep_base.then_some(WAITS_HERE))
+        .envs(waits)
         .current_dir(root)
         .status()
         .map_err(|error| format!("running nix-offload: {error}"))?;
@@ -115,6 +137,26 @@ pub fn elsewhere(options: &Options, root: &str, base: &str, system: &str) -> Res
         Some(code) => Went::Ended(u8::try_from(code).unwrap_or(1)),
         None => Went::Ended(1),
     })
+}
+
+/// How the run is told to wait for a turn where it runs, or none where
+/// it is left as its asker set it (`asked`) or is turned away at once: a
+/// base kept ahead waits with the runs a turn is kept for; a run that
+/// builds on a machine that builds for itself (`itself`) waits behind
+/// them, unless it goes first, which takes its turn from the others.
+fn waits(
+    options: &Options,
+    itself: bool,
+    first: bool,
+    asked: bool,
+) -> Option<(&'static str, &'static str)> {
+    if options.keep_base {
+        Some(WAITS_HERE)
+    } else if itself && options.build && !first && !asked {
+        Some(WAITS_BEHIND)
+    } else {
+        None
+    }
 }
 
 /// What this machine's nix-offload says it takes (`there --takes`), a

@@ -127,18 +127,28 @@ filled them was runs that told nobody anything new.
   What it asks of `nix-offload there` to build, it builds as `--here`
   would. Four gates run there at once, as a lent builder took four of
   one machine's: with no turn, a gate that took nine minutes alone took
-  14 to 33 beside three more. A fifth isn't run and doesn't wait: it
-  ends 75 at once, saying where to take it, which is the first line of
-  the machine's file where it has one, so the load is spread rather
-  than queued. One run with `NIX_OFFLOAD_WAITS_HERE=1` waits its turn
-  instead, as the merge train's candidate, `merge-net ready`'s run
-  again and main's keeper are: no session reads their words to take
-  them elsewhere. While it waits a session's run is turned away though
-  a turn is free, so the next turn let go is the waiting run's. It
-  says which runs hold the turns, by pid and for how long, as it
-  starts to wait and each minute after, and past an hour
+  14 to 33 beside three more. A fifth that builds nothing
+  (`--name-only`, as `merge-net needs` and the net's comparison ask)
+  isn't run and doesn't wait: it ends 75 at once, saying where to take
+  it, which is the first line of the machine's file where it has one.
+  One run with `NIX_OFFLOAD_WAITS_HERE=1` waits its turn instead, as
+  the merge train's candidate, `merge-net ready`'s run again and
+  main's keeper are: no session reads their words to take them
+  elsewhere. While it waits another run is turned away though a turn
+  is free, so the next turn let go is the waiting run's. It says which
+  runs hold the turns, by pid and for how long, as it starts to wait
+  and each minute after, and past an hour
   (`NIX_OFFLOAD_WAITS_HERE_LONGEST`, in seconds) it ends 75 too,
   naming them, so four runs that hang don't stall the train unheard.
+  A gate that builds waits too, behind those: changed-checks sets
+  `NIX_OFFLOAD_WAITS_HERE=after` for it where its asker set nothing,
+  since on 8 December each gate that met four held turns ended 75 to a
+  script that read no words and was asked again by hand. It takes no
+  turn while a run kept to the machine waits, says as it starts to
+  wait where else it could go, ends 75 if the program that asked for
+  it ends first, and with `NIX_OFFLOAD_WAITS_HERE=0` set by its asker
+  it is turned away at once as before. Among gates waiting so there
+  is no order: whichever looks first after a turn is let go has it.
   `--lent-only` alone doesn't wait, as it did until 5 December: a
   fenced session's gate carries it too, and is told where to go.
   `there --takes` ends with `builds-itself` on such a machine, so

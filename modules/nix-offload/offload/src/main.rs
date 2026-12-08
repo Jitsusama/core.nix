@@ -3707,21 +3707,25 @@ impl Sent<'_> {
     /// held until it ends (`changed/turns.rs`), so only so many evaluate
     /// here at once; with none free it's nowhere too, saying where the
     /// machine's file sends it, rather than waiting, unless it asks to
-    /// wait (`there::WAITS_HERE`), when it does, for so long. It says it
+    /// wait (`there::WAITS_HERE`), when it does, for so long, a gate
+    /// that builds behind the runs kept to this machine
+    /// (`there::WAITS_BEHIND`). It says it
     /// runs here only once it has its turn: said before, a run turned
     /// away read as one that ran. What changed-checks keeps of the run
     /// joins the runs brought home from builders (`changed/runs.rs`).
     fn here(&self, arguments: &[String]) -> Option<Finished> {
-        let turn =
-            there::turns_folder().map(|turns| changed::turns::here(&turns, there::waits_here()));
+        let elsewhere = || {
+            gate::config()
+                .and_then(|config| changed::itself::elsewhere(&config))
+                .unwrap_or_else(|| "another machine that builds for itself".to_owned())
+        };
+        let turn = there::turns_folder()
+            .map(|turns| changed::turns::here(&turns, there::waits_here(&elsewhere)));
         // Held until the run ends, which gives the turn back.
         let _held = match turn {
             Some(changed::turns::Here::Had(held)) => held,
             Some(changed::turns::Here::Away(why)) => {
-                let elsewhere = gate::config()
-                    .and_then(|config| changed::itself::elsewhere(&config))
-                    .unwrap_or_else(|| "another machine that builds for itself".to_owned());
-                eprintln!("nix-offload: {why}: take it to {elsewhere}");
+                eprintln!("nix-offload: {why}: take it to {}", elsewhere());
                 return None;
             }
             None => Vec::new(),

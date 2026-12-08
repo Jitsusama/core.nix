@@ -3439,12 +3439,29 @@ pub fn lent_only() -> bool {
 /// behind the four where they were meant to be told where to go.
 pub const WAITS_HERE: (&str, &str) = ("NIX_OFFLOAD_WAITS_HERE", "1");
 
+/// What [`WAITS_HERE`]'s variable holds for a run that waits its turn
+/// behind those: changed-checks sets it for a gate that builds, on a
+/// machine that builds for itself, where the asker set nothing. Any
+/// other value, `0` among them, has the run turned away as before.
+pub const WAITS_BEHIND: &str = "after";
+
 /// How a run waits for its turn here, if it does: as [`WAITS_HERE`] asks,
-/// no longer than `NIX_OFFLOAD_WAITS_HERE_LONGEST` gives in seconds.
-pub fn waits_here() -> Option<crate::changed::turns::Waits> {
-    std::env::var_os(WAITS_HERE.0)
-        .is_some_and(|value| value == WAITS_HERE.1)
-        .then(|| crate::changed::turns::Waits::within(seconds_of("NIX_OFFLOAD_WAITS_HERE_LONGEST")))
+/// or behind those as [`WAITS_BEHIND`] does, when it's told that
+/// `elsewhere` could take it instead; either way no longer than
+/// `NIX_OFFLOAD_WAITS_HERE_LONGEST` gives in seconds.
+pub fn waits_here(elsewhere: &dyn Fn() -> String) -> Option<crate::changed::turns::Waits> {
+    let asked = std::env::var_os(WAITS_HERE.0)?;
+    let behind = asked == WAITS_BEHIND;
+    if asked != WAITS_HERE.1 && !behind {
+        return None;
+    }
+    let longest = seconds_of("NIX_OFFLOAD_WAITS_HERE_LONGEST");
+    let waits = crate::changed::turns::Waits::within(longest);
+    Some(if behind {
+        waits.behind(elsewhere())
+    } else {
+        waits
+    })
 }
 
 /// Where a run waiting for a VM builder's room stands among the others:

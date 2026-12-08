@@ -4,7 +4,9 @@
 //! here too ([`here`]), as a builder would have, and turns away the run
 //! past them rather than have it wait, unless the run asks to wait, as
 //! the merge train's does, which nobody can take elsewhere: it waits
-//! first in line, says who holds the turns, and gives up in the end.
+//! first in line, says who holds the turns, and gives up in the end. A
+//! gate that builds asks to wait behind those, so a writer's fifth gate
+//! takes its turn by itself rather than being sent off to be asked again.
 //!
 //! On 14 November, from 20:00, sessions started runs faster than the lent
 //! builders ran them: 24 at once at most, against 9 to 17 earlier in the
@@ -59,6 +61,9 @@ const HERE: &str = "changed_here";
 /// What the marks of runs waiting for one of those turns are named by.
 const WAITING: &str = "changed_here-waits";
 
+/// What the marks of runs waiting behind those are named by.
+const BEHIND: &str = "changed_here-waits-behind";
+
 /// What a run here is given: its turn, held while its files are, none of
 /// them where it couldn't be had and the run goes on without; or why it
 /// isn't run here, for its asker to take it to a machine with room.
@@ -69,11 +74,14 @@ pub enum Here {
 }
 
 /// How a run that waits for a turn here waits: no longer than `longest`,
-/// saying who holds the turns every `says`.
-#[derive(Clone, Copy, Debug)]
+/// saying who holds the turns every `says`. One that waits `behind` the
+/// runs kept to this machine, as a writer's gate does, holds where else
+/// it could go, which it's told as it starts to wait.
+#[derive(Clone, Debug)]
 pub struct Waits {
     pub longest: Duration,
     pub says: Duration,
+    pub behind: Option<String>,
 }
 
 impl Waits {
@@ -86,6 +94,17 @@ impl Waits {
         Self {
             longest: Duration::from_secs(seconds.unwrap_or(3600)),
             says: Duration::from_secs(60),
+            behind: None,
+        }
+    }
+
+    /// These, waited behind the runs kept to this machine, by a run
+    /// that could go to `elsewhere` instead.
+    #[must_use]
+    pub fn behind(self, elsewhere: String) -> Self {
+        Self {
+            behind: Some(elsewhere),
+            ..self
         }
     }
 }
@@ -109,15 +128,39 @@ impl Waits {
 /// held them, so four runs that hang don't stall the train unheard. A
 /// turn that can't be had for another reason is said, and the run goes
 /// on without it.
+///
+/// A run that waits behind those ([`Waits::behind`]) is a writer's gate
+/// that builds, which changed-checks asks for by itself: until 8
+/// December a fifth gate ended at once and its writer asked again, by
+/// hand, until a turn was free. It takes no turn while a run kept to
+/// this machine waits, so the train's place is as it was; it holds a
+/// mark of its own, so a run that doesn't wait is turned away while it
+/// does; it says where else it could go and how to be turned away
+/// instead; and it gives up once the program that asked for it has
+/// ended, since a gate nobody waits for would hold a turn for nobody.
+/// Among runs waiting behind there is no order: whichever looks first
+/// after a turn is let go has it.
 pub fn here(turns: &Path, waits: Option<Waits>) -> Here {
-    here_saying(turns, waits, &mut |line| eprintln!("nix-offload: {line}"))
+    let asker = std::os::unix::process::parent_id();
+    here_saying(
+        turns,
+        waits,
+        &mut |line| eprintln!("nix-offload: {line}"),
+        &|| std::os::unix::process::parent_id() != asker,
+    )
 }
 
-/// [`here`], with `say` given each line it says.
-fn here_saying(turns: &Path, waits: Option<Waits>, say: &mut dyn FnMut(&str)) -> Here {
+/// [`here`], with `say` given each line it says and `left` asked whether
+/// the program that asked for the run has ended.
+fn here_saying(
+    turns: &Path,
+    waits: Option<Waits>,
+    say: &mut dyn FnMut(&str),
+    left: &dyn Fn() -> bool,
+) -> Here {
     let had = fs::create_dir_all(turns).and_then(|()| match waits {
         None => moved(turns),
-        Some(waits) => kept(turns, waits, say),
+        Some(waits) => kept(turns, &waits, say, left),
     });
     match had {
         Ok(Ok(turn)) => {
@@ -137,10 +180,17 @@ fn here_saying(turns: &Path, waits: Option<Waits>, say: &mut dyn FnMut(&str)) ->
 /// A session's turn here, or why it has none: a run waits for the next,
 /// or all are held.
 fn moved(turns: &Path) -> io::Result<Result<fs::File, String>> {
-    if someone_waits(turns) {
+    if someone_waits(turns, WAITING) {
         return Ok(Err(
             "a run kept to this machine waits for the next changed-checks turn here, so this \
              one isn't run here and doesn't wait"
+                .to_owned(),
+        ));
+    }
+    if someone_waits(turns, BEHIND) {
+        return Ok(Err(
+            "a run that came before this one waits for the next changed-checks turn here, so \
+             this one isn't run here and doesn't wait"
                 .to_owned(),
         ));
     }
@@ -152,14 +202,33 @@ fn moved(turns: &Path) -> io::Result<Result<fs::File, String>> {
     }))
 }
 
+/// A turn here for a run that waits, if one is free: any, for a run
+/// kept to this machine; for one `behind` those, none while one of
+/// those waits, asked again with the turn in hand, since a kept run
+/// that began to wait between the asking and the taking would
+/// otherwise find its turn gone to a run behind it. A kept run that
+/// looked and has yet to make its mark is still passed in that instant.
+fn free_waiting(turns: &Path, behind: bool) -> io::Result<(Option<fs::File>, Vec<String>)> {
+    if behind && someone_waits(turns, WAITING) {
+        return Ok((None, Vec::new()));
+    }
+    let (turn, unusable) = free(turns, HERE, EACH)?;
+    if behind && turn.is_some() && someone_waits(turns, WAITING) {
+        return Ok((None, unusable));
+    }
+    Ok((turn, unusable))
+}
+
 /// A waiting run's turn here, or why it gave up: none was let go within
-/// [`Waits::longest`].
+/// [`Waits::longest`], or it waits behind and `left` says its asker ended.
 fn kept(
     turns: &Path,
-    waits: Waits,
+    waits: &Waits,
     say: &mut dyn FnMut(&str),
+    left: &dyn Fn() -> bool,
 ) -> io::Result<Result<fs::File, String>> {
-    let (turn, unusable) = free(turns, HERE, EACH)?;
+    let behind = waits.behind.is_some();
+    let (turn, unusable) = free_waiting(turns, behind)?;
     if let Some(turn) = turn {
         return Ok(Ok(turn));
     }
@@ -169,26 +238,47 @@ fn kept(
             unusable.join("; ")
         ));
     }
-    say(&format!(
-        "this machine already runs {EACH} changed-checks runs of its own, and this one is kept \
-         to it, so this waits its turn"
-    ));
+    match &waits.behind {
+        None => say(&format!(
+            "this machine already runs {EACH} changed-checks runs of its own, and this one is \
+             kept to it, so this waits its turn"
+        )),
+        Some(elsewhere) => say(&format!(
+            "this machine already runs {EACH} changed-checks runs of its own, or a run kept to \
+             it waits for the next turn, so this waits its turn behind any kept to it; \
+             {elsewhere} could take it instead, and with {}=0 set it is turned away at once \
+             rather than waiting",
+            crate::there::WAITS_HERE.0
+        )),
+    }
     // Held until the turn is, so no session's run takes the one let go
     // between two looks of this one's; and from before the holders are
     // looked for, since that look holds each turn's file for an instant,
     // which a session's run would otherwise take for a turn held.
-    let _mark = mark(turns);
+    let _mark = mark(turns, if behind { BEHIND } else { WAITING });
     say(&format!("the turns are held by {}", holders(turns)));
     let (began, mut said) = (Instant::now(), Instant::now());
     loop {
-        if let (Some(turn), _) = free(turns, HERE, EACH)? {
+        if let (Some(turn), _) = free_waiting(turns, behind)? {
             return Ok(Ok(turn));
+        }
+        if behind && left() {
+            return Ok(Err(
+                "the program that asked for this run ended while it waited its turn here, \
+                 so it isn't run here"
+                    .to_owned(),
+            ));
         }
         let waited = began.elapsed();
         if waited >= waits.longest {
+            let none = if behind {
+                "none came to it"
+            } else {
+                "none was let go"
+            };
             return Ok(Err(format!(
-                "this run waited {} s for a changed-checks turn here and none was let go \
-                 (held by {}), so it isn't run here",
+                "this run waited {} s for a changed-checks turn here and {none} (held by {}), \
+                 so it isn't run here",
                 waited.as_secs(),
                 holders(turns)
             )));
@@ -258,17 +348,18 @@ fn holders(turns: &Path) -> String {
     }
 }
 
-/// A waiting run's mark, held while its file is: one of [`EACH`], so a
-/// fifth waiting at once waits unmarked behind those four, as does one
-/// whose mark can't be made, which costs it only its place in line.
-fn mark(turns: &Path) -> Option<fs::File> {
-    free(turns, WAITING, EACH).ok()?.0
+/// A waiting run's mark, one named `name`, held while its file is: one
+/// of [`EACH`], so a fifth waiting at once waits unmarked behind those
+/// four, as does one whose mark can't be made, which costs it only its
+/// place in line.
+fn mark(turns: &Path, name: &str) -> Option<fs::File> {
+    free(turns, name, EACH).ok()?.0
 }
 
-/// Whether a run waits for a turn here, by a mark one holds.
-fn someone_waits(turns: &Path) -> bool {
+/// Whether a run waits for a turn here, by a mark named `name` one holds.
+fn someone_waits(turns: &Path, name: &str) -> bool {
     (1..=EACH).any(|mark| {
-        let at = turns.join(format!("{WAITING}-{mark}"));
+        let at = turns.join(format!("{name}-{mark}"));
         crate::there::open_turn(&at, false).is_ok_and(|file| crate::there::taken_elsewhere(&file))
     })
 }
