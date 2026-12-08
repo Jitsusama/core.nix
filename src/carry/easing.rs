@@ -132,7 +132,7 @@ pub fn cells(here: &str, looked: &Looked) -> Vec<Cell> {
                 session: session.clone(),
                 fence: looked.fences.get(id(session)).copied(),
                 alone: alone(here, looked.sessions, session),
-                on_screen: on_screen(session),
+                on_screen: on_screen(session, looked.now),
                 driven: session.presence.get("driven").and_then(Value::as_bool),
                 asleep: super::parked(session, looked.boot),
                 orchestrates,
@@ -506,14 +506,34 @@ fn written(session: &Session) -> Option<Timestamp> {
     session.at.parse().ok()
 }
 
-/// Whether the session is on the person's screen: not, where a host runs
-/// it in the background, and can't be told otherwise.
-fn on_screen(session: &Session) -> Option<bool> {
-    session
-        .host
-        .as_deref()
-        .is_some_and(|host| host.ends_with("-background"))
-        .then_some(false)
+/// How long a window out of the person's focus still counts as on their
+/// screen, since they may only have looked away.
+const UNWATCHED_FOR: SignedDuration = SignedDuration::from_mins(10);
+
+/// Whether the session is on the person's screen at `now`. Where its
+/// presence says `screen`, of the window showing it, that alone tells
+/// it: a window in the person's focus is, and one out of it is until
+/// [`UNWATCHED_FOR`] has passed since it left; said in no shape read
+/// here (no boolean, no time it left, a time that is none or lies ahead
+/// of `now`), it can't be told. Where its presence says nothing of it:
+/// not, where a host runs it in the background, and can't be told
+/// otherwise.
+fn on_screen(session: &Session, now: Timestamp) -> Option<bool> {
+    let screen = match session.presence.get("screen") {
+        None | Some(Value::Null) => {
+            return session
+                .host
+                .as_deref()
+                .is_some_and(|host| host.ends_with("-background"))
+                .then_some(false);
+        }
+        Some(screen) => screen,
+    };
+    if screen.get("focused")?.as_bool()? {
+        return Some(true);
+    }
+    let left: Timestamp = screen.get("since")?.as_str()?.parse().ok()?;
+    (left <= now).then(|| now.duration_since(left) < UNWATCHED_FOR)
 }
 
 /// What the session is part way through, which can be told only once its
