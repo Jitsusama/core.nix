@@ -156,7 +156,8 @@ pub(super) fn crossed(repo: &Path, main: &str, commit: &str) -> Result<bool, Str
         Err(Unlanded::Unsaid(why)) => {
             return Err(format!(
                 "{at} meets main at {met} commits, and what it lands couldn't be read \
-                 ({why}), so whether a round read it can't be told: ask ready again"
+                 ({why}), so whether a round read it can't be told: ask ready again, or \
+                 take origin's main in by a merge, after which no such merge is asked for"
             ));
         }
     };
@@ -226,6 +227,14 @@ fn lands(repo: &Path, main: &str, commit: &str) -> Result<String, Unlanded> {
 /// change, and the head is taken as any no round read. What this
 /// gives its writer: a head sent to take main in for a pin it kept
 /// over main's can't then merge as read by a round that never saw it.
+///
+/// A head that pins nothing has nothing to hide, from any commit. From
+/// a later commit of main's than the head left it at, the round was
+/// shown the head's whole change with main's moves since turned about,
+/// which hides no pin either, so that counts whatever main moved
+/// between. A name that is no commit's id says what it points at now
+/// and not what the round read from, so for a head that pins it shows
+/// nothing.
 pub(super) fn shown_from(repo: &Path, main: &str, commit: &str, read_from: &str) -> bool {
     let Ok(from) = base(repo, main, commit) else {
         return false;
@@ -236,6 +245,15 @@ pub(super) fn shown_from(repo: &Path, main: &str, commit: &str, read_from: &str)
     let Ok(pins) = pinning(repo, &from, commit) else {
         return false;
     };
+    if pins.is_empty() {
+        return true;
+    }
+    if !super::seen::is_commit_id(read_from) {
+        return false;
+    }
+    if git_at(repo, &["merge-base", "--is-ancestor", &from, read_from]).is_ok() {
+        return true;
+    }
     let between = [
         "diff",
         "--no-renames",

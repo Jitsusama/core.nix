@@ -242,7 +242,24 @@ fn a_head_that_names_a_merge_driver_for_its_pin_is_judged_by_the_plain_merge() {
         &["config", "core.attributesFile", listed.to_str().unwrap()],
     );
     let by_list = taken(&repo, (&head, "main", &["pin.nix"]), &unmerged());
+    // A git that can't make the merge, here for a file of the head's
+    // gone from the store, says nothing of what lands.
+    let gone = git_in(&repo, &["rev-parse", &format!("{head}:pin.nix")]);
+    let (folder, file) = gone.split_at(2);
+    fs::remove_file(repo.join(".git/objects").join(folder).join(file)).unwrap();
+    let unmade = under::crossed(&repo, "main", &head);
     fs::remove_dir_all(&repo).unwrap();
+    assert!(
+        unmade.as_ref().is_err_and(|why| {
+            why.contains("what it lands couldn't be read (git merge-tree failed: ")
+                && why.ends_with(
+                    "ask ready again, or take origin's main in by a merge, after which no \
+                     such merge is asked for",
+                )
+        }),
+        "a head whose merge git couldn't make was taken as one that lands no pin, or \
+         as one that clashes: {unmade:?}"
+    );
     assert!(
         kept.starts_with("{ url = \"https://old\"; }"),
         "the driver doesn't keep main's pin here, so the case shows nothing: {kept}"
@@ -322,5 +339,38 @@ fn a_head_that_meets_main_at_two_commits_and_clashes_takes_main_in() {
         ),
         "a head that meets main at two commits, its lock kept over main's, wasn't sent \
          to take main in: {under:?}"
+    );
+}
+
+// A round over a range from a later commit of main's than the head
+// left it at was shown the head's whole change, with main's moves
+// since turned about: it counts though main moved the pin between.
+// One whose base is a name says what the name points at now.
+#[test]
+fn a_range_round_from_a_later_commit_of_mains_counts_and_one_from_a_name_doesnt() {
+    let repo = scratch("crossed-later");
+    fs::write(repo.join("module.nix"), "{ url = \"https://old\"; }\n").unwrap();
+    committed(&repo, "base");
+    let left = git_in(&repo, &["rev-parse", "main"]);
+    git_in(&repo, &["checkout", "-q", "-b", "pin"]);
+    fs::write(repo.join("module.nix"), "{ url = \"https://mine\"; }\n").unwrap();
+    let head = committed(&repo, "a pin");
+    main_moves(&repo, "module.nix", "{ url = \"https://new\"; }\n");
+    let later = git_in(&repo, &["rev-parse", "main"]);
+    let ranged = |from: &str| taken_past(&repo, &head, &[round(&head, Some(from))], &[], false);
+    let (at, after, named) = (ranged(&left), ranged(&later), ranged("main"));
+    fs::remove_dir_all(&repo).unwrap();
+    assert_eq!(
+        (at, after),
+        (Ok(None), Ok(None)),
+        "a round from where the head left main, or from a later commit of main's, \
+         didn't count for a head that pins"
+    );
+    assert!(
+        named
+            .as_ref()
+            .is_err_and(|why| why.contains("ask ready again")),
+        "a round from a name, which says nothing of the commit it read from, counted \
+         for a head that pins: {named:?}"
     );
 }
