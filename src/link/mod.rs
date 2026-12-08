@@ -1593,7 +1593,10 @@ async fn run_paced(
         &mut writing,
         &mut frames,
         (&store, membership),
-        releases,
+        Greeting {
+            releases,
+            lists: keeps_shown(starting.as_ref(), worker),
+        },
         hello_within,
     )
     .await
@@ -1770,7 +1773,7 @@ async fn run_paced(
         tells_shown: starting
             .as_ref()
             .and_then(|starting| starting.shown.as_ref())
-            .filter(|_| worker)
+            .filter(|_| keeps_shown(starting.as_ref(), worker))
             .map(|shown| shown.teller(&other.machine)),
         shown_gone: shown::Gone::default(),
         shown_refused: HashSet::new(),
@@ -4064,19 +4067,54 @@ fn link_stands(store: &impl Store, machine: &str) -> bool {
     (store.admitted_at(machine)).is_some_and(|at| store.endings(machine, at) == 0)
 }
 
-/// Says this end's hello, saying whether its way in `releases` the other
-/// end's machine, and hears and admits the other end's, waiting on it no
-/// longer than `within`, if that says how long. Why one is refused is kept
-/// in `store`, for health to say while no link reaches its machine.
+/// Whether this end keeps, for its node's list alone, a worker's word
+/// of who lives on a machine that worker links itself ([`shown`]): its
+/// node handed it where to keep one, and the link is one to a worker
+/// by its way in. Only such an end says so in its hello
+/// ([`Hello::lists`]): a room is told it by the end that made it, and
+/// any other would let each word go, said in its log, and never say
+/// which machines it reaches, so it would be told for as long as its
+/// link stood.
+fn keeps_shown(starting: Option<&Starting>, worker: bool) -> bool {
+    worker && starting.is_some_and(|starting| starting.shown.is_some())
+}
+
+/// What an end's hello says that its link alone knows, and its
+/// membership doesn't.
+struct Greeting {
+    /// Whether its way in releases the other end's machine.
+    releases: bool,
+    /// Whether it keeps a word of who lives beside a worker
+    /// ([`keeps_shown`]).
+    lists: bool,
+}
+
+impl From<bool> for Greeting {
+    /// One that says only whether its way in `releases` the other
+    /// end's machine, and keeps no word of who lives beside a worker.
+    fn from(releases: bool) -> Self {
+        Self {
+            releases,
+            lists: false,
+        }
+    }
+}
+
+/// Says this end's hello, with what its link alone knows (`says`), and
+/// hears and admits the other end's, waiting on it no longer than
+/// `within`, if that says how long. Why one is refused is kept in
+/// `store`, for health to say while no link reaches its machine.
 async fn greet(
     writing: &mut Counted<impl AsyncWrite + Unpin>,
     frames: &mut mpsc::UnboundedReceiver<io::Result<Frame>>,
     (store, membership): (&impl Store, &impl Membership),
-    releases: bool,
+    says: impl Into<Greeting>,
     within: Option<Duration>,
 ) -> io::Result<Hello> {
+    let Greeting { releases, lists } = says.into();
     let ours = Hello {
         releases,
+        lists,
         ..membership.hello()
     };
     if let Err(error) = send(writing, &Frame::Hello(ours)).await {
@@ -6723,27 +6761,40 @@ impl<S: Store> End<S> {
             Err("as relayed from another machine, which a worker can't".to_owned())
         };
         let why = match kept {
-            Ok(()) => {
+            Ok(Kept::Listed) => {
                 self.shown_refused.remove(session);
                 return Refused::Unsaid;
             }
-            Err(why) => why,
+            Ok(Kept::HeardHere) => None,
+            Err(why) => Some(why),
         };
         // What it told of that session before stands no longer: its
         // newest word is the one let go.
         if let Some(teller) = &self.tells_shown {
             teller.forget(session);
         }
+        // One this node hears of itself is the room's to tell until
+        // it hears which machines this node reaches, as at each
+        // opening of its link, and nothing to say.
+        let Some(why) = why else {
+            return Refused::Unsaid;
+        };
         // Said once: its room says the word again as its session's
         // state moves, and each would be a line here. Past as many as
         // one room's rows are kept, a session new to this end is let
-        // go unsaid.
+        // go unsaid, which is said as the last is.
         let room = self.shown_refused.len() < shown::OF_ONE_MOST;
-        if room && self.shown_refused.insert(session.to_owned()) {
-            dropped(&why)
-        } else {
-            Refused::Unsaid
+        if !(room && self.shown_refused.insert(session.to_owned())) {
+            return Refused::Unsaid;
         }
+        if self.shown_refused.len() == shown::OF_ONE_MOST {
+            let most = shown::OF_ONE_MOST;
+            return dropped(&format!(
+                "{why}; that is {most} sessions whose word was let go, so a word of another \
+                 is let go unsaid until one of them ends or is kept"
+            ));
+        }
+        dropped(&why)
     }
 
     /// Keeps `body`, a worker's word of `session` as living on
@@ -6751,7 +6802,12 @@ impl<S: Store> End<S> {
     /// not, in words that end a log line ([`shown::told`]). What the
     /// node holds is read only once the word is one in the right
     /// shape, of a machine in its book the worker said it links.
-    async fn shown_kept(&mut self, session: &str, body: &Value, bare: bool) -> Result<(), String> {
+    async fn shown_kept(
+        &mut self,
+        session: &str,
+        body: &Value,
+        bare: bool,
+    ) -> Result<Kept, String> {
         let store = self.store.clone();
         let door = shown::Door {
             here: &self.here,
@@ -6772,11 +6828,13 @@ impl<S: Store> End<S> {
             store.claimed_here().contains(machine)
                 || (!lost.contains(machine) && link_stands(&store, machine))
         };
-        let held = (told.linked_as(linked)).or_else(|| told.held_as(&reading.presences, &gone));
-        match (held, &self.tells_shown) {
+        if told.heard_here(linked) {
+            return Ok(Kept::HeardHere);
+        }
+        match (told.held_as(&reading.presences, &gone), &self.tells_shown) {
             (Some(why), _) => Err(why),
-            (None, Some(teller)) => teller.keep(told),
-            (None, None) => Ok(()),
+            (None, Some(teller)) => teller.keep(told).map(|()| Kept::Listed),
+            (None, None) => Ok(Kept::Listed),
         }
     }
 
@@ -8686,10 +8744,12 @@ impl<S: Store> End<S> {
     /// would have the record read for every one (council 000151,
     /// F24, F25).
     fn hear_ended(&mut self, session: &str) -> io::Result<()> {
-        // One it told for the list alone leaves it, no end noted.
+        // One it told for the list alone leaves it, no end noted, and
+        // a word of it let go since is said anew.
         if let Some(teller) = &self.tells_shown {
             teller.forget(session);
         }
+        self.shown_refused.remove(session);
         let moved = self.store.presence_moved();
         let removed = self.store.remove_presence(session, &self.other);
         if self.store.presence_moved() != moved {
@@ -14942,6 +15002,17 @@ fn answers_to(presence: &store::Presence, name: &str) -> bool {
     names(&presence.session, &presence.body)
         .iter()
         .any(|its| its.eq_ignore_ascii_case(name))
+}
+
+/// What became of a worker's word of a session living on a machine it
+/// links itself, where it wasn't let go with a reason to say
+/// ([`End::shown_kept`]).
+enum Kept {
+    /// It is kept for the node's list.
+    Listed,
+    /// A link of this node's own says who lives on that machine, so
+    /// the word is let go and nothing is said of it.
+    HeardHere,
 }
 
 /// Whether a presence says no lease: an end says a stub with a list of
@@ -43672,6 +43743,63 @@ mod tests {
             !heard.iter().any(|frame| said_to_live_on(frame).is_some()),
             "a maker from before the word is told of no session living on wren: {heard:?}"
         );
+    }
+
+    // Council 000167 (F3) and HBZALA's row (iii) of a389259f: every
+    // end said it takes a word of who lives beside a worker, and only
+    // an end whose node keeps such words does. A room told by a room
+    // that made it, or by a maker that reached it as no worker, was
+    // told for as long as its link stood: its end let each word go,
+    // said in its log, and never said which machines it reaches.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_whose_node_keeps_no_word_of_who_lives_beside_a_worker_says_so() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_beside_wren(&["wren01"]);
+        let room = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+
+        let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Hello(_))).await;
+
+        let Some(Frame::Hello(hello)) = heard.last() else {
+            panic!("skiff's end says its hello");
+        };
+        let said = serde_json::to_value(hello).expect("a hello says itself");
+        assert_eq!(
+            said["lists"],
+            json!(false),
+            "skiff's node is tern's worker and keeps none, so its end says it takes none"
+        );
+    }
+
+    // Council 000167 (F9): a room tells its maker of a session beside
+    // it for as long as that session lives in its reach, and ends it
+    // there as any session it told: where it ended on its own machine,
+    // and where that machine's link with the room dropped, which holds
+    // it out of reach.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_ends_to_its_maker_one_beside_it_that_ended_or_went_out_of_reach() {
+        for ended in [true, false] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let skiff = skiff_beside_wren(&["wren01"]);
+            let room = dir.path().join("room");
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+            heard_until(&mut lines, |frame| presence_of(frame, "wren01")).await;
+
+            if ended {
+                skiff
+                    .remove_presence("wren01", "wren")
+                    .expect("wren's session let go");
+            } else {
+                let left = now();
+                store::out_of_reach(&skiff, "wren", left, Some(left));
+            }
+
+            heard_until(
+                &mut lines,
+                |frame| matches!(frame, Frame::Ended { session } if session == "wren01"),
+            )
+            .await;
+        }
     }
 
     // A sibling's node that takes a build says each session ended and

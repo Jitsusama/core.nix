@@ -311,7 +311,7 @@ pub struct Told {
 /// link, that is in this node's `book`. Answers why not otherwise, in
 /// words that end a log line that began with who told of which
 /// session. Nothing here reads what the node holds, so a word in the
-/// wrong shape costs no reading ([`Told::linked_as`],
+/// wrong shape costs no reading ([`Told::heard_here`],
 /// [`Told::held_as`]).
 pub fn told(
     (session, body, bare): (&str, &Value, bool),
@@ -386,16 +386,13 @@ pub fn told(
 }
 
 impl Told {
-    /// Why a link of this node's own says who lives on its machine,
-    /// where `linked` says one reaches it now.
+    /// Whether a link of this node's own says who lives on its
+    /// machine, where `linked` says one reaches it now: the word is
+    /// let go then with nothing said, since its room tells of each
+    /// machine it links until it hears which this node reaches.
     #[must_use]
-    pub fn linked_as(&self, linked: impl Fn(&str) -> bool) -> Option<String> {
-        let machine = &self.machine;
-        linked(machine).then(|| {
-            format!(
-                "as living on {machine}, which says who lives on it over a link of this node's own"
-            )
-        })
+    pub fn heard_here(&self, linked: impl Fn(&str) -> bool) -> bool {
+        linked(&self.machine)
     }
 
     /// Why this node holds the session already, where it does: a

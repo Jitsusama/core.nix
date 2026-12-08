@@ -4,7 +4,7 @@
 //! word alone, said once where it is let go, and answered apart from
 //! the node's one thread.
 
-use super::shown_alone::{home, names, tells, told};
+use super::shown_alone::{home, names, runs, tells, told};
 use super::*;
 
 /// This node's own session `s-own`, going by OWNADR.
@@ -231,6 +231,88 @@ async fn a_word_let_go_is_said_once_however_often_its_room_says_it() {
         said.len(),
         1,
         "the log says once that tern's word of it isn't taken: {said:?}"
+    );
+}
+
+// Council 000167 (F1, F26): a room tells its maker who lives on each
+// machine it links before the maker has said which of those its own
+// links reach, at every opening of its link, and Joel's node links
+// every room: each such word was let go with a line in its log, a line
+// a session a room at each of some seventy links' openings. The node
+// hears of that session itself, so there is nothing to say.
+#[tokio::test]
+async fn a_word_of_a_room_this_node_links_itself_is_let_go_with_no_line() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, mut rooms) = home(dir.path(), &store, &["tern", "gull"], &["gull", "wren"]);
+    let [tern, gull] = &mut rooms[..] else {
+        panic!("two rooms are played");
+    };
+    gull.opens(&[]).await;
+    gull.says(&[runs("s-gull", "GULLAA")]).await;
+    skiff.lists_one("s-gull").await;
+    tern.opens(&["gull", "wren"]).await;
+    let before = crate::lines::said().len();
+
+    let said = [
+        tells("s-gull-9k", "GULLBB", "gull"),
+        tells("s-mark", "MARKAA", "wren"),
+    ];
+    tern.says(&said).await;
+
+    skiff.lists_one("s-mark").await;
+    assert!(
+        !names(&skiff.lists().await, "s-gull-9k"),
+        "gull says who lives on it, and no other room does"
+    );
+    let said: Vec<String> = (crate::lines::said().into_iter().skip(before))
+        .filter(|line| line.contains("tern told of s-gull-9k "))
+        .collect();
+    assert!(
+        said.is_empty(),
+        "the log says nothing of a word the node's own link answers: {said:?}"
+    );
+}
+
+// Council 000167 (F4, F18, F27): a word let go was said once for as
+// long as its link stood, and a link stands for days: a session that
+// ended and was told again, let go for another reason, said nothing,
+// and each ended session kept one of the 1,024 places past which no
+// word let go is said at all.
+#[tokio::test]
+async fn a_word_let_go_is_said_again_of_a_session_that_ended_since() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut rooms[0];
+    tern.opens(&["wren"]).await;
+    let before = crate::lines::said().len();
+
+    let on_skiff = || {
+        told(json!({
+            "session": "s-here-4d", "addresses": ["HEREDD"], "groups": [],
+            "relayedFrom": "skiff", "state": "working",
+        }))
+    };
+    let ended = link::Frame::Ended {
+        session: "s-here-4d".to_owned(),
+    };
+    let said = [
+        on_skiff(),
+        ended,
+        on_skiff(),
+        tells("s-mark", "MARKAA", "wren"),
+    ];
+    tern.says(&said).await;
+
+    skiff.lists_one("s-mark").await;
+    let said: Vec<String> = (crate::lines::said().into_iter().skip(before))
+        .filter(|line| line.contains("tern told of s-here-4d "))
+        .collect();
+    assert_eq!(
+        said.len(),
+        2,
+        "the log says it of the session told again after it ended: {said:?}"
     );
 }
 
