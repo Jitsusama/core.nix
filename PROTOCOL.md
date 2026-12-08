@@ -1184,12 +1184,14 @@ The lines are:
    stands unanswered, and asks no carry back of a worker it would
    start nothing for (`Carry`, below); an end older than it refuses
    that start as each a worker asks, so a room carries none back to
-   it. `lists` says it takes a worker's word of a session living on
-   a machine that worker links itself (Stubs, below): kept for its
-   node's list alone where that node tells stubs, and let go, said
-   once a session, where not; an end older than it says in its log
-   each such word it lets go, and a room says one again as its
-   session's state moves, so a room tells it none.
+   it. `lists` says it keeps, for its node's list alone, a worker's
+   word of a session living on a machine that worker links itself
+   (Stubs, below): only an end says it whose node keeps such words
+   and whose link is one to a worker by its way in, since any other
+   would let each word go and never say which machines it reaches;
+   an end older than it says in its log each such word it lets go,
+   and a room says one again as its session's state moves, so a
+   room tells neither.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -4850,8 +4852,12 @@ Three seams shape a link:
   One worker is kept 64 of one machine and 1,024 in all, and every
   worker 4,096, counted apart from the presences and stubs held, so
   none takes a place of theirs; one dropped is said in the log with
-  why, once a session for as long as the link stands or until a
-  word of it is kept, and unsaid past 1,024 sessions said so. The
+  why, once a session until that session ends or a word of it is
+  kept, and unsaid past 1,024 sessions said so, which the last of
+  them says. One of a machine the node's own link says the sessions
+  of is dropped with nothing said: a room tells of each machine it
+  links until it hears which the node reaches, as at each opening
+  of its link. The
   reply to `"Shown"` is made apart from the node's one thread, as
   the reply to `"Sessions"` is, and `mycelium shown` prints it. A
   worker tells such a word to the end that made its machine, where
