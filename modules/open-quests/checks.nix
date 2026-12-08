@@ -11,6 +11,14 @@
   workstation,
   ...
 }:
+let
+  # An account that names a folder for the list. Each call of bareNixos
+  # evaluates a whole system, so the checks here share this one.
+  named = account (bareNixos [
+    self.nixosModules.workstation
+    { home-manager.users.someone.jitsusama.open-quests.into = "/kept/ledger"; }
+  ]);
+in
 onLinux {
   # A pass lists each open quest with its unticked lines, each under its
   # heading with the lines that carry it on, cut where it runs long; lists
@@ -45,10 +53,6 @@ onLinux {
   # one that names none lays neither the unit nor the timer.
   open-quests-are-listed-each-hour =
     let
-      named = account (bareNixos [
-        self.nixosModules.workstation
-        { home-manager.users.someone.jitsusama.open-quests.into = "/kept/ledger"; }
-      ]);
       unnamed = (account workstation).systemd.user;
       inherit (named.systemd.user) services timers;
       line = toString services.open-quests.Service.ExecStart;
@@ -78,5 +82,67 @@ onLinux {
         && timers.open-quests.Install.WantedBy == [ "timers.target" ]
         && !(unnamed.services ? open-quests)
         && !(unnamed.timers ? open-quests)
+      );
+
+  # A record lays as a page that shows its words as text, each character
+  # escaped, loading and running nothing, without what shows as nothing,
+  # and says when the record came; a page nobody changed isn't written
+  # again; a record that is a link, no plain file or too large leaves the
+  # last page standing; a link laid where the page goes is replaced; and
+  # no record or no folder fails saying why (tests/open-work-page-test.py),
+  # as the command itself, built.
+  open-work-page-shows-the-record-as-text =
+    pkgs.runCommandLocal "open-work-page-shows-the-record-as-text"
+      { nativeBuildInputs = [ pkgs.python3 ]; }
+      ''
+        python3 ${./tests/open-work-page-test.py} ${pkgs.callPackage ./page.nix { }}/bin/open-work-page
+        touch $out
+      '';
+
+  # An account that names the folder and serves local sites lays the
+  # record that comes back into it as their open-work page every quarter
+  # of an hour, in the background, under a bound on its memory and its
+  # time, able to write the page's folder alone and reaching no network,
+  # only once a record has come, into a folder made for it; one that
+  # serves no sites, or names no folder, lays neither the unit nor the
+  # timer.
+  open-work-is-laid-as-a-page-as-it-comes =
+    let
+      served = account (bareNixos [
+        self.nixosModules.workstation
+        {
+          home-manager.users.someone = {
+            imports = [ self.homeModules.local-sites ];
+            jitsusama.open-quests.into = "/kept/ledger";
+          };
+        }
+      ]);
+      unnamed = (account workstation).systemd.user;
+      inherit (served.systemd.user) services timers tmpfiles;
+      page = "${served.xdg.dataHome}/jitsusama/sites/open-work";
+      line = toString services.open-work-page.Service.ExecStart;
+    in
+    holds "open-work-is-laid-as-a-page-as-it-comes"
+      "An account that names a folder for the list of open quests and serves local sites doesn't lay the record that comes back into it as their open-work page every quarter of an hour, fails before a record has come, lays it outside background.slice or with no bound on its memory or its time, can write more of the account's than the page's folder, reaches a network, misses a quarter slept through, has a timer nothing starts or a folder nothing makes, or an account that serves no sites or names no folder lays the unit or its timer."
+      (
+        served.jitsusama.local-sites.documents == "${served.xdg.dataHome}/jitsusama/sites"
+        && services.open-work-page.Service.Slice == "background.slice"
+        && services.open-work-page.Service.MemoryHigh == "64M"
+        && services.open-work-page.Service.RuntimeMaxSec == "1min"
+        && services.open-work-page.Unit.ConditionPathExists == "/kept/ledger/open-work.txt"
+        && services.open-work-page.Service.ProtectHome == "read-only"
+        && services.open-work-page.Service.ReadWritePaths == [ "-${page}" ]
+        && services.open-work-page.Service.PrivateNetwork
+        && services.open-work-page.Service.PrivateUsers
+        && lib.hasSuffix " lay --from /kept/ledger/open-work.txt --into ${page}" line
+        && timers.open-work-page.Timer.OnCalendar == "*:07/15"
+        && timers.open-work-page.Timer.Persistent
+        && timers.open-work-page.Install.WantedBy == [ "timers.target" ]
+        && lib.elem "d ${page} 0755 - - -" tmpfiles.rules
+        && services ? open-quests
+        && !(named.systemd.user.services ? open-work-page)
+        && !(named.systemd.user.timers ? open-work-page)
+        && !(unnamed.services ? open-work-page)
+        && !(unnamed.timers ? open-work-page)
       );
 }
