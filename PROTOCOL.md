@@ -1396,7 +1396,10 @@ The lines are:
    reads back, once a link, behind its next catch-up, what its
    own sessions said before the link's reach, a day at most, and
    sends each that the other end's `Have` didn't name, the
-   oldest first and 200 behind each catch-up: a busy room's own
+   oldest first and 200 at a time: the first as the reading
+   begins and 200 more behind each keep's catch-up, none behind
+   a catch-up that a `Have` or a store's watch that overflowed
+   started between two keeps. A busy room's own
    sessions said twelve thousand lines in a day, so its day goes
    over an hour of keeps and never as one burst at the machine
    every room's link ends at. A reading of more than 200 says as
@@ -1420,8 +1423,8 @@ The lines are:
    arrived, so each slice is marked as sent only once two keeps
    have passed it, at the keep after them at the soonest, and
    at one at which the other end was heard since the keep
-   before, a frame of its come between the two, whenever the
-   link's own work reached it: the mark, kept
+   before, a frame of its read whole between the two, whenever
+   the link's own work reached it: the mark, kept
    beside what is held back, is where the slice's last line was
    sent. Once the slice that ends the reading is marked so, the
    mark is the last word heard, the log says `HERE marks MAKER
