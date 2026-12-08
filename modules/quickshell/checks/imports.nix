@@ -27,6 +27,10 @@
     "Mending.js"
   ];
   "Devices.js" = [ "Crossing.js" ];
+  "Drafts.qml" = [
+    "Kept.js"
+    "launcher/Drafts.js"
+  ];
   "DrawerPage.js" = [ "Search.js" ];
   "DrawerValue.js" = [
     "Identifier.js"
