@@ -213,7 +213,8 @@ reader.
   on a room, which may not read the folder of holds: the record of the
   hold it runs in asked of its node's worker socket and listed, another
   hold of the room's refused with its own named, and a node from
-  before the ask said so with the list as it was
+  before the ask said so with the list as it was; and a hold of its
+  own account's that ended still told how it ended
 - `shared.rs`: a quest shared and waited for, printing one JSON line
   however the wait ends and failing unless the machine holds it
 - `receptors.rs`: what `mycelium receptors say` leaves on disk, its
