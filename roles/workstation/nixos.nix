@@ -8,7 +8,8 @@
 # disk, so Btrfs keeps room for its metadata, Nix collects its
 # garbage before the disk fills, crashes keep only a few days of cores, and a
 # guard in the machine and in every account takes what regenerates before the
-# disk fills. A device that stops working, or a disk that reports a fault, is
+# disk fills. What wears its drive is counted for three minutes each hour, by
+# who dirtied the pages it writes (drive-dirtiers). A device that stops working, or a disk that reports a fault, is
 # named to whoever is signed in. The ErgoDox's devices are open to Joel, so it
 # can be flashed, and its keys and the laptop's are counted, never what's
 # typed, to weigh the layout against what he presses. Each account keeps a watch on what its AI use costs, runs its
@@ -24,6 +25,7 @@
     nixosModules.coredump
     nixosModules.device-check
     nixosModules.disk-guard
+    nixosModules.drive-dirtiers
     nixosModules.ergodox
     nixosModules.key-counts
     nixosModules.libvirt
