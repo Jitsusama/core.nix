@@ -2757,6 +2757,12 @@ mod tests {
         /// The sessions, by id, that write their done files as the
         /// carry next waits.
         writes_as_waited: Vec<String>,
+        /// The sessions, by id, whose done file in the handover an
+        /// earlier carry left, written before this one began.
+        earlier: Vec<String>,
+        /// Whether the words an earlier failure left were taken away
+        /// before `pi-carry` ran, once they were.
+        forgot_before_rest: Option<bool>,
         /// The done files in the handover, each with whether it was
         /// marked started.
         handover: Vec<(Done, bool)>,
@@ -7061,6 +7067,60 @@ mod tests {
             still,
             [waited(60), waited(120), waited(180)],
             "each minute, counted from when the wait began: {lines:?}"
+        );
+    }
+
+    // Read on 8 December 2026, before a session whose carry failed was
+    // first started again here: a carry took any done file not yet
+    // started as carried, whenever it was written, so such a session,
+    // carried again, would have been taken as carried at once by the
+    // file its failed carry left, and started where it went from that
+    // while it still wrote the next.
+    #[test]
+    fn a_told_sessions_done_file_an_earlier_carry_left_is_waited_past() {
+        let mut realm = Realm {
+            earlier: vec!["s-busy01".to_owned()],
+            ..realm()
+        };
+        realm.write("s-busy01");
+        let failed = gathered_of(&mut realm, &["BUSY01"], false);
+        assert_eq!(
+            realm.patience, 0,
+            "it is waited on for the carry's patience"
+        );
+        assert_eq!(
+            failed,
+            Err("BUSY01 didn't carry its work in time".to_owned()),
+            "as one not yet written, since the session told writes it afresh"
+        );
+
+        // What rests in the handover from an earlier carry, its session
+        // told nothing now, is carried on from, as before.
+        let mut resting = Realm {
+            earlier: vec!["s-naps02".to_owned()],
+            ..self::realm()
+        };
+        resting.write("s-busy01");
+        resting.write("s-naps02");
+        assert_eq!(
+            gathered_of(&mut resting, &["BUSY01"], false),
+            Ok(2),
+            "only a session told is held to a done file of this carry's"
+        );
+    }
+
+    // PPXNM0, 8 December 2026: the word a failed carry leaves for the
+    // harness answers a done file by the time that file says, and a
+    // later carry pushes a done file at rest again as it stands.
+    #[test]
+    fn the_words_an_earlier_failure_left_go_before_a_carry_pushes() {
+        let mut realm = realm();
+        realm.write("s-busy01");
+        gathered_of(&mut realm, &["BUSY01"], true).expect("it gathers");
+        assert_eq!(
+            realm.forgot_before_rest,
+            Some(true),
+            "taken away, and before `pi-carry` pushed"
         );
     }
 }

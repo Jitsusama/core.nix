@@ -7819,4 +7819,84 @@ mod tests {
             "and none to take back"
         );
     }
+
+    /// Whether `hands` take `session`'s done file for one written since
+    /// their carry began.
+    fn done_since_told(hands: &mut super::Through, session: &str) -> bool {
+        // Tells nothing yet: any done file is taken.
+        let _ = (hands, session);
+        true
+    }
+
+    // The done-file bound read on 8 December 2026: only a refusal was
+    // held to when its carry began, never a done file.
+    #[test]
+    fn a_done_file_written_before_a_carry_began_is_not_that_carrys() {
+        let quest = "QEST-20261115-HARBOR";
+        let (_dir, places) = places_holding(quest);
+        let began = jiff::Timestamp::now();
+        let mut hands = hands_over(&places, quest).since(began);
+        let handover = hands.handover.clone();
+        fs::create_dir_all(&handover).expect("its handover");
+        let hour = jiff::SignedDuration::from_hours(1);
+        let second = jiff::SignedDuration::from_secs(1);
+        for (session, at) in [("s-earlier", began - hour), ("s-since", began + second)] {
+            let done = format!(r#"{{"session": "{session}", "at": "{at}"}}"#);
+            fs::write(handover.join(format!("{session}.done.json")), done).expect("a done file");
+        }
+        assert!(
+            !done_since_told(&mut hands, "s-earlier"),
+            "one an earlier carry left says a time before this one began"
+        );
+        assert!(
+            done_since_told(&mut hands, "s-since"),
+            "one written since is this carry's"
+        );
+    }
+
+    /// Has `hands` take away the words an earlier carry that failed
+    /// left, as a carry does before it pushes.
+    fn words_forgotten(hands: &mut super::Through) {
+        // Takes nothing away yet.
+        let _ = hands;
+    }
+
+    // PPXNM0, 8 December 2026: a second carry pushes again the done
+    // file of a session at rest, whose `at` is unchanged, so the word
+    // its failed carry left would still answer it once the second went
+    // through and the session ran where it went.
+    #[test]
+    fn a_carry_takes_away_the_words_an_earlier_failure_left_and_nothing_else() {
+        let quest = "QEST-20261115-HARBOR";
+        let (_dir, places) = places_holding(quest);
+        let mut hands = hands_over(&places, quest);
+        let handover = hands.handover.clone();
+        fs::create_dir_all(handover.join("s-folder.carry-failed.json")).expect("a folder");
+        for name in [
+            "s-rested.done.json",
+            "s-rested.carry-failed.json",
+            "s-gone.carry-failed.json",
+            "s-rested.started",
+            "s-rested.cell.json",
+        ] {
+            fs::write(handover.join(name), "{}").expect("a file");
+        }
+        words_forgotten(&mut hands);
+        let mut left: Vec<String> = fs::read_dir(&handover)
+            .expect("it lists")
+            .flatten()
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .collect();
+        left.sort();
+        assert_eq!(
+            left,
+            [
+                "s-folder.carry-failed.json",
+                "s-rested.cell.json",
+                "s-rested.done.json",
+                "s-rested.started"
+            ],
+            "each word is gone, its done file and all else stay"
+        );
+    }
 }
