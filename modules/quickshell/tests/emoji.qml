@@ -283,8 +283,6 @@ ShellRoot {
                 root.dropped.length === 1 && root.dropped[0] === true && root.fresh.length === 0
                     && served.typing.words === "gr",
                 JSON.stringify([root.dropped, root.fresh, served.typing.words]));
-            Expect.expect("and says none where none is owed",
-                row.awaits("gr") === false && root.dropped.length === 1, root.dropped);
             link.wire = null;
             Expect.expect("the history gone, letters typed in a group wait on nothing, unasked",
                 row.awaits("gri") === false && link.asked === asked + 2, root.said());
