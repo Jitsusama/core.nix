@@ -13,7 +13,10 @@
 //! changes no file either, and merged, main would say it holds that
 //! branch: `ready` would answer its writer that nothing of it is left
 //! to merge, and a head cut from it would be weighed against a tree
-//! main never had. So each commit such a head brings holds its tree.
+//! main never had. So no commit such a head brings may hold what main
+//! lacks. That is asked of the head this passes and no other: one that
+//! sits on main with a run of its own, or changes a file too, is asked
+//! nothing of the commits it brings, as before.
 
 use std::path::Path;
 use std::process::{Command, ExitCode};
@@ -54,18 +57,30 @@ fn lands_as_mains(folder: &Path, main: &str, commit: &str) -> bool {
     lands.is_some() && lands == tree_of(folder, main).ok()
 }
 
-/// The commits `commit` would bring to `main`, in the repository at
-/// `folder`, that hold another tree than its own: what a head that
-/// changes no file merged in and kept none of, or made and undid.
-fn others(folder: &Path, main: &str, commit: &str) -> Result<Vec<String>, String> {
-    let own = tree_of(folder, commit)?;
-    let range = format!("{main}..{commit}");
-    let brought = git_at(folder, &["log", "--format=%H %T", &range])?;
+/// The most commits a head that changes no file may bring: each is
+/// merged into main to be weighed, a moment apiece.
+const AT_MOST: usize = 200;
+
+/// The commits `commit` would bring to `main`, itself apart, in the
+/// repository at `folder`, that hold what main lacks, so that merging
+/// one into main makes another tree than main's: what a head that
+/// changes no file merged in and kept none of, or made and undid. A
+/// merge that took an earlier main in holds nothing main lacks, nor
+/// does a commit main landed another way. `Err` where git can't list
+/// them, or there are more than `at_most`.
+fn others(folder: &Path, main: &str, commit: &str, at_most: usize) -> Result<Vec<String>, String> {
+    let brought = git_at(folder, &["rev-list", &format!("{main}..{commit}")])?;
+    let brought: Vec<&str> = brought.lines().filter(|other| *other != commit).collect();
+    if brought.len() > at_most {
+        return Err(format!(
+            "it brings {} commits, and no more than {at_most} are weighed one by one",
+            brought.len()
+        ));
+    }
     Ok(brought
-        .lines()
-        .filter_map(|line| line.split_once(' '))
-        .filter(|(_, tree)| *tree != own)
-        .map(|(other, _)| other.to_owned())
+        .into_iter()
+        .filter(|other| !lands_as_mains(folder, main, other))
+        .map(str::to_owned)
         .collect())
 }
 
@@ -86,7 +101,7 @@ enum Judged {
 struct Asks<'a> {
     /// Whether a changed-checks run passed at it.
     gated: &'a dyn Fn() -> bool,
-    /// The commits it brings that hold another tree ([`others`]).
+    /// The commits it brings that hold what main lacks ([`others`]).
     brings: &'a dyn Fn() -> Result<Vec<String>, String>,
     /// Whether merging it makes main's own tree ([`lands_as_mains`]).
     same: &'a dyn Fn() -> bool,
@@ -105,15 +120,15 @@ fn judged(stands: &str, commit: &str, files: &[String], asks: &Asks) -> Judged {
         Ok(others) => others,
         Err(why) => {
             return Judged::Refused(format!(
-                "{head} changes no file, but which commits it would bring to origin's main \
-                 couldn't be read, so it isn't passed: {why}"
+                "{head} changes no file, but the commits it would bring to origin's main \
+                 couldn't be weighed, so it isn't passed: {why}"
             ));
         }
     };
     if let Some(first) = others.first() {
         return Judged::Refused(format!(
             "{head} changes no file, but merging it would have origin's main hold {} of its \
-             commits with another tree than its own, {} among them, and nothing of what they \
+             commits whose changes main lacks, {} among them, and nothing of what they \
              change: main would be said to hold them, and a head cut from them weighed \
              against a tree main never had. Land what they change as a change of its own, \
              or cut this head without them",
@@ -149,7 +164,7 @@ pub fn or_ungated(
     let here = Path::new(".");
     let asks = Asks {
         gated: &|| super::built_there(&super::record(commit), on_main),
-        brings: &|| others(here, main, commit),
+        brings: &|| others(here, main, commit, AT_MOST),
         same: &|| lands_as_mains(here, main, commit),
     };
     let refusal = match judged(stands, commit, files, &asks) {
@@ -164,7 +179,7 @@ pub fn or_ungated(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ready::merged::tests::apart;
+    use crate::ready::merged::tests::{add, apart};
     use crate::tests::git_in;
 
     /// What a case answers for the commits a head brings.
@@ -211,6 +226,13 @@ mod tests {
             "a head with no change of its own didn't land as main's tree, or one with a \
              change, one that meets main twice or one git couldn't merge did"
         );
+        // Both its parents are main's, as #8769's were: it brings
+        // itself alone, and is asked what it lands as.
+        assert_eq!(
+            others(&repo, &both, &crossed, AT_MOST),
+            Ok(Vec::new()),
+            "a merge of two commits main holds brought more than itself"
+        );
     }
 
     #[test]
@@ -219,16 +241,39 @@ mod tests {
         let empty = empty(&repo, "empty", &main, &head);
         git_in(&repo, &["merge", "-q", "-s", "ours", "--no-edit", &head]);
         let ours = git_in(&repo, &["rev-parse", "HEAD"]);
+        // A head that took main in, and again once main had moved:
+        // its first merge holds an earlier main's tree, not its own.
+        git_in(&repo, &["checkout", "-q", "-b", "twice", &empty]);
+        git_in(&repo, &["merge", "-q", "--no-edit", &main]);
+        git_in(&repo, &["checkout", "-q", "main"]);
+        let next = add(&repo, "n", "main's next\n");
+        git_in(&repo, &["checkout", "-q", "twice"]);
+        git_in(&repo, &["merge", "-q", "--no-edit", &next]);
+        let twice = git_in(&repo, &["rev-parse", "HEAD"]);
+        git_in(&repo, &["checkout", "-q", "main"]);
+        let last = add(&repo, "l", "main's last\n");
         assert_eq!(
             (
-                others(&repo, &main, &empty),
-                others(&repo, &main, &ours),
-                others(&repo, &main, "no-such-commit").is_err(),
-                others(&repo, "no-such-main", &empty).is_err(),
+                others(&repo, &main, &empty, AT_MOST),
+                others(&repo, &main, &ours, AT_MOST),
+                others(&repo, &last, &twice, AT_MOST),
+                lands_as_mains(&repo, &last, &twice),
             ),
-            (Ok(Vec::new()), Ok(vec![head]), true, true),
-            "an empty commit brought another tree, a merge that kept none of a branch \
-             brought none, or commits git couldn't list were read as none"
+            (Ok(Vec::new()), Ok(vec![head]), Ok(Vec::new()), true),
+            "an empty commit brought what main lacks, a merge that kept none of a branch \
+             brought nothing, or a head that took main in twice brought its first merge"
+        );
+        assert_eq!(
+            (
+                others(&repo, &last, &twice, 1).unwrap_or_default(),
+                others(&repo, &last, &twice, 1).is_err(),
+                others(&repo, &last, &twice, 2).is_ok(),
+                others(&repo, &main, "no-such-commit", AT_MOST).is_err(),
+                others(&repo, "no-such-main", &empty, AT_MOST).is_err(),
+            ),
+            (Vec::new(), true, true, true, true),
+            "more commits than are weighed, or commits git couldn't list, were read as \
+             none, or as many as are weighed weren't"
         );
     }
 
@@ -285,9 +330,7 @@ mod tests {
                     brings: some,
                     same: yes,
                 },
-                &refused(
-                    "hold 2 of its commits with another tree than its own, 0123456789ab among",
-                ),
+                &refused("hold 2 of its commits whose changes main lacks, 0123456789ab among them"),
             ),
             (
                 "unread",
@@ -297,7 +340,7 @@ mod tests {
                     brings: unread,
                     same: yes,
                 },
-                &refused("couldn't be read, so it isn't passed: git said no"),
+                &refused("couldn't be weighed, so it isn't passed: git said no"),
             ),
             (
                 "another tree",

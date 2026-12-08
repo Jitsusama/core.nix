@@ -271,7 +271,7 @@ fn head_of(tree: &Path) -> String {
 }
 
 #[test]
-fn a_head_that_changes_no_file_passes_by_its_own_run_and_brings_no_branch() {
+fn a_head_that_changes_no_file_comes_to_its_own_steps_and_brings_no_branch() {
     let _turn = ONE
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -338,7 +338,7 @@ fn a_head_that_changes_no_file_passes_by_its_own_run_and_brings_no_branch() {
     asked(
         "a branch merged and kept none of isn't refused for that",
         unasked,
-        "with another tree than its own",
+        "commits whose changes main lacks",
     );
     let _ = fs::remove_dir_all(&folder);
 }

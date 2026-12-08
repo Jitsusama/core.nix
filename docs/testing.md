@@ -463,9 +463,11 @@ same change, by git's patch id of a diff without context lines, so an
 edit of main's beside the change leaves it the same, and main has since
 moved none of its files. A head that changes no file, as a merge whose tree
 is its merge base's, has no patch id: it passes by its own run, which builds
-nothing, where merging it makes main's own tree and each commit it brings
-holds its tree, so main is never said to hold a branch it kept none of. A
-file either side moved that names a path the
+nothing, where merging it makes main's own tree and no commit it brings
+holds what main lacks: one that merged a branch and kept none of it is
+refused, since main would be said to hold that branch. A head that changes
+a file, or sits on main with a run of its own, is not asked that. A file
+either side moved that names a path the
 other renamed or deleted counts as one of them, since a list naming a
 script the branch renamed breaks main as surely as a shared edit. A JSON
 file both changed at different keys counts as two files, as though split
