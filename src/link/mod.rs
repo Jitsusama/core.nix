@@ -32575,6 +32575,40 @@ mod tests {
         (far_writing, waits, looked)
     }
 
+    // The far half of the say-again (K205V7 d45d44f4): a home that
+    // let a worker's line go at its time, its sender holding no
+    // presence through the link, takes that line when the worker
+    // says it again behind the presence of a session answering to
+    // its sender. Nothing a home keeps of one let go refuses it.
+    #[tokio::test(start_paused = true)]
+    async fn a_workers_line_let_go_at_its_time_is_taken_said_again_behind_its_presence() {
+        let skiff = Memory::default();
+        let (mut far_writing, _waits, looked) = two_wait(&skiff).await;
+        tokio::time::advance(waiting::WAITS_FOR + LOOK_EVERY).await;
+        let let_go = format!("tern said {looked} as LOOKED, which holds no presence");
+        let gone = said_holding(&format!("{let_go} through it within 120 s of it")).await;
+        assert!(
+            skiff.message(&looked).is_none(),
+            "it was let go at its time, kept nowhere: {gone}"
+        );
+
+        let seat = Frame::Presence {
+            session: "seat".to_owned(),
+            body: json!({"session": "seat", "addresses": ["LOOKED"]}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        says(&mut far_writing, &[seat, signed(&looked, "LOOKED")]).await;
+        until(&skiff, |store| store.message(&looked).is_some()).await;
+        let kept = skiff.message(&looked).expect("it is kept");
+        assert_eq!(
+            kept["from"],
+            json!("LOOKED"),
+            "kept as its sender's: {kept}"
+        );
+    }
+
     // The owner's row of 4 December 2026 (b7ebcd4f): a room's seat signed
     // 66 messages with a name a session at home held. Home took none and
     // told the seat of the first alone, at the first address it listed,
@@ -55843,6 +55877,45 @@ mod tests {
             1,
             "said once, though two went past: {said:?}"
         );
+    }
+
+    // What the say-again must not move: a line whose sayer lives
+    // here as it goes is the far end's once, though the link sends
+    // its words ahead of its presences as it opens, and though that
+    // sayer's presence moves after; and a line whose sayer never
+    // comes goes once, whichever other session's presence is said.
+    #[tokio::test(start_paused = true)]
+    async fn a_rooms_line_goes_once_where_its_sayer_lives_or_never_comes() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, own) = skiff_said_to_wrens(0);
+        let (gone, said) = line_to(1, "G0NE01", "@WREN09");
+        skiff.send_here(&gone, said);
+        // A sender longer than any address a session goes by.
+        let long = "L0NG".repeat(17);
+        let (lengthy, said) = line_to(2, &long, "@WREN09");
+        skiff.send_here(&lengthy, said);
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
+        let mut heard = through_keeps(&mut lines, 2).await;
+        let tide = json!({"session": "tide01", "addresses": ["TIDE01"], "state": "busy"});
+        skiff.start_here("tide01", tide, true);
+        let ebb = json!({"session": "ebb002", "addresses": ["EBB002", long]});
+        skiff.start_here("ebb002", ebb, true);
+        heard.extend(through_keeps(&mut lines, 2).await);
+        assert!(
+            heard.iter().any(|frame| presence_of(frame, "ebb002")),
+            "another session's presence was said: {heard:?}"
+        );
+        for (whose, id) in [
+            ("a living sayer's", &own),
+            ("a sayer's that never came", &gone),
+            ("a sayer's of a name too long to keep, who came,", &lengthy),
+        ] {
+            assert_eq!(
+                times(&heard, id),
+                1,
+                "{whose} line went other than once: {heard:?}"
+            );
+        }
     }
 
     /// A line skiff's own session said to wren's `ms_ago`, the `n`th.
