@@ -524,4 +524,97 @@ mod tests {
         assert_ne!(told(&parked), first, "and how it stands");
         assert_eq!(told(&parked).len(), 16, "said as sixteen hex digits");
     }
+
+    /// A record's digest, its presence saying `presence`.
+    fn told_of(presence: &Value) -> String {
+        told(
+            &json!({"id": "s-one", "state": "busy", "standing": "running",
+                     "presence": presence}),
+        )
+    }
+
+    /// The digest of a record whose presence says `said` and `name` as
+    /// `value`.
+    fn told_with(said: &Value, name: &str, value: Value) -> String {
+        let mut presence = said.clone();
+        presence[name] = value;
+        told_of(&presence)
+    }
+
+    // 8 December 2026: a shut launcher on a home of five hundred
+    // presences heard 46 lines a minute, 270 changed records in them,
+    // and read nothing of what had moved. The digest left out seven of
+    // a presence's fields and held the rest, and a harness had since
+    // come to say six more that move as a session works.
+    #[test]
+    fn the_digest_holds_of_a_presence_only_what_a_shut_launcher_reads() {
+        let said = json!({"session": "s-one", "busy": true, "state": "working"});
+        let first = told_of(&said);
+        for name in ["changed", "signsSince", "waits", "trees", "events", "strip"] {
+            let moved = told_with(&said, name, json!("2026-12-08T18:00:00Z"));
+            assert_eq!(moved, first, "a shut launcher reads no {name}");
+        }
+        for name in ["at", "heard", "since", "step", "stepDetail", "usage"] {
+            let moved = told_with(&said, name, json!("2026-12-08T18:00:00Z"));
+            assert_eq!(moved, first, "{name} is shown only, as before");
+        }
+        for name in ["doing", "landings", "wanting", "leases", "yetToBeSaid"] {
+            let moved = told_with(&said, name, json!(["another"]));
+            assert_eq!(moved, first, "nor does it read {name}");
+        }
+        let listens = told_with(&said, "state", json!("listening"));
+        assert_eq!(listens, first, "its state says what busy says");
+    }
+
+    #[test]
+    fn the_digest_moves_with_each_field_of_a_presence_a_shut_launcher_reads() {
+        let said = json!({"session": "s-one", "busy": true, "state": "working"});
+        let first = told_of(&said);
+        for name in [
+            "addresses",
+            "cwd",
+            "fence",
+            "groups",
+            "hosted",
+            "orchestratedBy",
+            "orchestrates",
+            "owner",
+            "owns",
+            "parked",
+            "quest",
+            "questInfo",
+            "repo",
+            "standsAtTop",
+            "terminal",
+            "title",
+            "wants",
+            "worksOn",
+        ] {
+            let moved = told_with(&said, name, json!("another"));
+            assert_ne!(moved, first, "a shut launcher reads {name}");
+        }
+        let another = told_with(&said, "session", json!("s-two"));
+        assert_ne!(another, first, "and which session it is");
+        let listens = told_with(&said, "busy", json!(false));
+        assert_ne!(listens, first, "and whether it works");
+        let parked = told_with(&said, "state", json!("parked"));
+        assert_ne!(parked, first, "and its state where that says parked");
+    }
+
+    #[test]
+    fn the_digest_holds_of_a_record_nothing_it_did_does_next_or_landed() {
+        let fields = json!({"id": "s-one", "state": "busy", "standing": "running",
+                            "presence": {"session": "s-one", "busy": true}});
+        let first = told(&fields);
+        for name in ["events", "doing", "landings"] {
+            let mut moved = fields.clone();
+            moved[name] = json!([{"what": "a push"}]);
+            assert_eq!(told(&moved), first, "a shut launcher reads no {name}");
+        }
+        for name in ["held", "attach", "window", "machine", "here"] {
+            let mut moved = fields.clone();
+            moved[name] = json!("another");
+            assert_ne!(told(&moved), first, "but it reads {name}");
+        }
+    }
 }
