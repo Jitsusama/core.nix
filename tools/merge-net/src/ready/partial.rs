@@ -46,7 +46,8 @@ pub fn fetched(repo: &Path, commit: &str) {
              for nix and the search of its crates to read"
         ),
         Err(why) => eprintln!(
-            "merge-net: this clone may lack objects of {at}, as {why}, so nix may not read it"
+            "merge-net: this clone may lack objects of {at}, as {why}, so nix or the search \
+             of its crates may not read it"
         ),
     }
 }
