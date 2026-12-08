@@ -44,11 +44,14 @@ pub(super) struct Weighed {
     pub clash: Option<String>,
 }
 
-/// What merging `main` into the head of the tree at `folder` makes, or
-/// what its writer is told where git can't say. A merge that clashes
-/// writes too, its marks and what either side left, so its paths are
-/// read all the same.
-pub(super) fn weighed(folder: &Path, main: &str) -> Result<Weighed, String> {
+/// What merging `main` into `head`, the commit asked of, makes in the
+/// tree at `folder`, or what its writer is told where git can't say.
+/// The commit is named, never read as the tree's head: the merge is
+/// committed with it as a parent, and a head that moved since the tree
+/// was read would give a tree that leaves the commit's own work out. A
+/// merge that clashes writes too, its marks and what either side left,
+/// so its paths are read all the same.
+pub(super) fn weighed(folder: &Path, head: &str, main: &str) -> Result<Weighed, String> {
     let unweighed = |why: &str| {
         format!(
             "merge-net couldn't weigh the merge of origin's main here, so it takes main \
@@ -69,7 +72,7 @@ pub(super) fn weighed(folder: &Path, main: &str) -> Result<Weighed, String> {
         "--write-tree",
         "--name-only",
         "-z",
-        "HEAD",
+        head,
         main,
     ])?;
     let said = String::from_utf8_lossy(&merged.stdout);
@@ -90,7 +93,7 @@ pub(super) fn weighed(folder: &Path, main: &str) -> Result<Weighed, String> {
         "-z",
         "--diff-filter=A",
         "--ignore-submodules=none",
-        "HEAD",
+        head,
         tree,
         "--",
     ])?;
