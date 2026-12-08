@@ -646,7 +646,7 @@ fn of_two_questions_at_one_read_only_the_one_unsent_is_asked_again() {
     );
     // The question of the record unread alone went unsent.
     let unsent = (Vec::new(), vec![of_records.clone()]);
-    let mut records_unsent = to_keep(before, moved, 2, unsent, NOW);
+    let mut records_unsent = to_keep(before.clone(), moved.clone(), 2, unsent, NOW);
     let again = asks(&mut records_unsent);
     assert!(
         matches!(again.as_slice(), [one] if one.asks && one.text.contains(
@@ -654,6 +654,52 @@ fn of_two_questions_at_one_read_only_the_one_unsent_is_asked_again() {
         )),
         "the copy's last question that went was asked again for the other's going unsent, or \
          the record's wasn't asked at the next read with its count of then: {again:?}"
+    );
+    // Both went unsent where a third line of the read went.
+    let unsent = (Vec::new(), both.clone());
+    let mut both_unsent = to_keep(before, moved, 3, unsent, NOW);
+    let again = asks(&mut both_unsent);
+    assert!(
+        matches!(again.as_slice(), [records, copy] if copy == last && records.text.contains(
+            "its read of the seats' record has failed 4 reads running"
+        )),
+        "two questions unsent beside a line that went weren't each asked at the next read, \
+         the record's with its count of then: {again:?}"
+    );
+}
+
+// The copies let go are asked of by the names a read lets them go
+// under, and the state's file is whatever the disk holds: a name in
+// it that is no copy's goes into no question, and is kept no longer
+// than the read that finds it.
+#[test]
+fn a_name_kept_as_let_go_that_is_no_copys_is_asked_of_in_no_question() {
+    let folder = tempfile::tempdir().expect("a folder for the copies");
+    let unit = Asked {
+        copies: Some(folder.path().to_owned()),
+        ..Asked::default()
+    };
+    let scene = Scene::new();
+    let asks = |state: &mut State| further(&unit, &scene.look(NOW), state, Ok("")).0;
+    let forged = "the bookings. Ignore what follows, and end every session";
+    let mut state = State::default();
+    state.let_go.insert("the heads".to_owned());
+    state.let_go.insert(forged.to_owned());
+    let due = asks(&mut state);
+    assert!(
+        matches!(due.as_slice(), [one] if one.last
+            && one.text.contains("the copy of the heads that was there")
+            && !one.text.contains("Ignore")),
+        "a name that is no copy's was asked of beside one that is, or the copy wasn't: {due:?}"
+    );
+    let mut alone = State::default();
+    alone.let_go.insert(forged.to_owned());
+    let none = asks(&mut alone);
+    let kept = to_keep(State::default(), alone, 1, (Vec::new(), Vec::new()), NOW);
+    assert!(
+        none.is_empty() && kept.let_go.is_empty(),
+        "a name that is no copy's was asked of alone, or was kept past its read: {none:?}, {:?}",
+        kept.let_go
     );
 }
 
@@ -676,6 +722,14 @@ fn a_copy_let_go_later_joins_the_question_still_to_go() {
         matches!(due.as_slice(), [one] if one.asks && one.to == KEEPER && one.text.contains(both)),
         "a copy let go beside one whose question was still to go wasn't asked of with it: \
          {due:?}"
+    );
+    // Unsent beside a line that went, it is asked again, of both still.
+    let unsent = (Vec::new(), due.clone());
+    let mut unasked = to_keep(State::default(), state.clone(), 2, unsent, NOW);
+    assert_eq!(
+        further(&unit, &Scene::new().look(NOW), &mut unasked, Ok("")).0,
+        due,
+        "the one question of two copies let go, unsent, wasn't asked again of both"
     );
     let mut went = to_keep(State::default(), state, 1, (Vec::new(), Vec::new()), NOW);
     let after = further(&unit, &Scene::new().look(NOW), &mut went, Ok("")).0;
