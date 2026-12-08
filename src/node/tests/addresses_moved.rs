@@ -194,11 +194,22 @@ async fn a_link_ended_at_a_move_says_in_the_log_that_its_path_is_taken_as_gone()
     );
 }
 
-/// A way in to wren that can't be dialled, as one over a network
-/// this machine has left: each dial fails at once, telling
-/// `dialled`.
+/// How a way in to wren that reaches nothing fails.
+#[derive(Clone, Copy)]
+enum Fails {
+    /// At the dial itself, once it has hung this long.
+    Dialling(Duration),
+    /// As a link that never came up, its far end closed before any
+    /// hello.
+    Unheard,
+}
+
+/// A way in to wren that reaches nothing, as one over a network this
+/// machine has left: each dial tells `dialled` as it starts, and
+/// fails as `fails` says.
 struct Unreachable {
     dialled: mpsc::UnboundedSender<tokio::time::Instant>,
+    fails: Fails,
 }
 
 impl Dial for Unreachable {
@@ -216,10 +227,19 @@ impl Dial for Unreachable {
 
     fn dial(&self, _realm: &str) -> impl Future<Output = io::Result<Connection>> + Send {
         let _ = self.dialled.send(tokio::time::Instant::now());
-        std::future::ready(Err(io::Error::new(
-            io::ErrorKind::NetworkUnreachable,
-            "no network reaches wren",
-        )))
+        let fails = self.fails;
+        async move {
+            match fails {
+                Fails::Dialling(hangs) => {
+                    tokio::time::sleep(hangs).await;
+                    Err(io::Error::new(
+                        io::ErrorKind::NetworkUnreachable,
+                        "no network reaches wren",
+                    ))
+                }
+                Fails::Unheard => Ok(piped(tokio::io::duplex(64).0)),
+            }
+        }
     }
 
     fn there(&self, words: &[String]) -> Vec<String> {
@@ -229,9 +249,7 @@ impl Dial for Unreachable {
     }
 }
 
-/// Skiff's node keeping a way in to wren that can't be dialled, 250
-/// seconds on: it has dialled nine times, each wait twice the last
-/// up to a minute, and has 52 seconds to wait before the tenth.
+/// Skiff's node keeping a way in to wren that reaches nothing.
 struct Undialled {
     /// What skiff sends from, as its kernel would say.
     sends: Arc<Mutex<Sends>>,
@@ -248,7 +266,34 @@ impl Drop for Undialled {
     }
 }
 
+impl Undialled {
+    /// How many dials of wren started since this was last asked.
+    fn dialled(&mut self) -> usize {
+        let mut dialled = 0;
+        while self.dials.try_recv().is_ok() {
+            dialled += 1;
+        }
+        dialled
+    }
+}
+
+/// Skiff's node keeping a way in to wren whose dials fail at once, 250
+/// seconds on: it has dialled nine times, each wait twice the last
+/// up to a minute, and has 52 seconds to wait before the tenth.
 async fn undialled() -> Undialled {
+    let mut way = kept(Fails::Dialling(Duration::ZERO));
+    tokio::time::sleep(Duration::from_secs(250)).await;
+    assert_eq!(
+        way.dialled(),
+        9,
+        "dialled after waits of 2s doubling to a minute"
+    );
+    way
+}
+
+/// Skiff's node keeping a way in to wren from now, whose dials fail
+/// as `fails` says.
+fn kept(fails: Fails) -> Undialled {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let membership = Realm {
         name: "work".to_owned(),
@@ -265,23 +310,17 @@ async fn undialled() -> Undialled {
         moved,
         ..Refusals::default()
     };
-    let (dialled, mut dials) = mpsc::unbounded_channel();
+    let (dialled, dials) = mpsc::unbounded_channel();
     let (starting, _asks) = asking_in(dir.path());
     let (_naming, named) = link::discovery::naming(1);
     let keeping = tokio::spawn(keep_linked(
-        Arc::new(Unreachable { dialled }),
+        Arc::new(Unreachable { dialled, fails }),
         Memory::default(),
         membership,
         (None, starting, refusals),
         Whose::Given(named),
         || false,
     ));
-    tokio::time::sleep(Duration::from_secs(250)).await;
-    let mut dialled = 0;
-    while dials.try_recv().is_ok() {
-        dialled += 1;
-    }
-    assert_eq!(dialled, 9, "dialled after waits of 2s doubling to a minute");
     Undialled {
         sends,
         dials,
@@ -300,6 +339,34 @@ async fn a_way_that_fails_waits_its_time_out_while_the_addresses_stand_or_go() {
         again.is_err(),
         "a machine with no address to send from has no network to dial over: {again:?}"
     );
+    let again = tokio::time::timeout(Duration::from_secs(13), way.dials.recv()).await;
+    assert!(
+        matches!(again, Ok(Some(_))),
+        "its wait runs out at its own time all the same: {again:?}"
+    );
+    *way.sends.lock().expect("what it sends from") = at(9);
+    let back = tokio::time::timeout(Duration::from_secs(4), way.dials.recv()).await;
+    assert!(
+        matches!(back, Ok(Some(_))),
+        "and the address come back is a move as any other: {back:?}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_way_never_reached_is_dialled_as_the_addresses_move_as_any_is() {
+    let mut way = kept(Fails::Unheard);
+    tokio::time::sleep(Duration::from_secs(1100)).await;
+    assert_eq!(
+        way.dialled(),
+        10,
+        "no link to wren ever came up, so its waits doubled past a minute, to ten"
+    );
+    *way.sends.lock().expect("what it sends from") = at(5);
+    let again = tokio::time::timeout(Duration::from_secs(2), way.dials.recv()).await;
+    assert!(
+        matches!(again, Ok(Some(_))),
+        "it is dialled as the move is seen, with eight minutes of its wait left: {again:?}"
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -308,15 +375,84 @@ async fn a_way_that_fails_is_dialled_again_as_the_machines_addresses_move() {
     *way.sends.lock().expect("what it sends from") = at(5);
     let moved_at = tokio::time::Instant::now();
     let again = tokio::time::timeout(Duration::from_secs(60), way.dials.recv()).await;
-    let after = again.ok().flatten().map(|dialled| dialled - moved_at);
+    let again = again.ok().flatten();
+    let after = again.map(|dialled| dialled - moved_at);
     assert!(
         after.is_some_and(|after| after <= Duration::from_secs(2)),
         "another network may reach wren, so it is dialled as the move is seen, where it was \
          after {after:?}"
     );
-    let next = tokio::time::timeout(Duration::from_secs(3), way.dials.recv()).await;
+    let mut last = again;
+    for wait in [2, 4, 8] {
+        let next = tokio::time::timeout(Duration::from_secs(wait + 1), way.dials.recv()).await;
+        let next = next.ok().flatten();
+        assert_eq!(
+            last.zip(next).map(|(last, next)| next - last),
+            Some(Duration::from_secs(wait)),
+            "and its waits start over, what failed on the old network saying nothing of the new"
+        );
+        last = next;
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_move_counted_while_a_dial_hangs_hurries_the_wait_after_it() {
+    let began = tokio::time::Instant::now();
+    let mut way = kept(Fails::Dialling(Duration::from_secs(30)));
+    // Each dial hangs thirty seconds before it fails: the sixth
+    // starts at 212 seconds, and the seventh is due a minute after
+    // it fails, at 302.
+    tokio::time::sleep(Duration::from_secs(215)).await;
+    assert_eq!(way.dialled(), 6, "the sixth dial hangs now");
+    *way.sends.lock().expect("what it sends from") = at(5);
+    let again = tokio::time::timeout(Duration::from_secs(40), way.dials.recv()).await;
+    assert_eq!(
+        again.ok().flatten().map(|dialled| dialled - began),
+        Some(Duration::from_secs(244)),
+        "the dial that hung was over the network skiff has left, so the next comes two \
+         seconds after it fails, not a minute"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_wait_a_move_ends_is_no_shorter_than_the_first() {
+    let mut way = kept(Fails::Dialling(Duration::ZERO));
+    // The sixth dial comes at 62 seconds, and the address moves in
+    // the second before it, to be counted as its wait starts.
+    tokio::time::sleep(Duration::from_millis(61_500)).await;
+    assert_eq!(way.dialled(), 5, "the sixth dial is half a second off");
+    *way.sends.lock().expect("what it sends from") = at(5);
+    let sixth = tokio::time::timeout(Duration::from_secs(1), way.dials.recv()).await;
+    let sixth = sixth.ok().flatten();
+    let seventh = tokio::time::timeout(Duration::from_secs(5), way.dials.recv()).await;
+    let seventh = seventh.ok().flatten();
+    assert_eq!(
+        sixth.zip(seventh).map(|(sixth, seventh)| seventh - sixth),
+        Some(Duration::from_secs(2)),
+        "what the last dial started is given its two seconds to end, however soon the move"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_address_that_flaps_hurries_a_way_once_a_minute() {
+    let mut way = undialled().await;
+    for flap in 0..19 {
+        let last = if flap % 2 == 0 { 5 } else { 9 };
+        *way.sends.lock().expect("what it sends from") = at(last);
+        tokio::time::sleep(Duration::from_secs(3)).await;
+    }
+    let dialled = way.dialled();
     assert!(
-        next.is_ok(),
-        "and its waits start over, what failed on the old network saying nothing of the new"
+        (1..=6).contains(&dialled),
+        "nineteen moves in a minute start the waits over once, where they dialled {dialled} \
+         times"
+    );
+    tokio::time::sleep(Duration::from_secs(8)).await;
+    way.dialled();
+    *way.sends.lock().expect("what it sends from") = at(9);
+    let again = tokio::time::timeout(Duration::from_secs(2), way.dials.recv()).await;
+    assert!(
+        matches!(again, Ok(Some(_))),
+        "a move more than a minute after the one that hurried it hurries it again: {again:?}"
     );
 }
