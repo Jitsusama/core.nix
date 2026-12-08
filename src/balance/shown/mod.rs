@@ -320,9 +320,9 @@ fn passed_over(loads: &[Load]) -> Option<String> {
     }
     if !refusing.is_empty() {
         let take = if refusing.len() == 1 {
-            "takes only sessions that tolerate what it refuses by"
+            "takes of sessions only those that tolerate what it refuses by"
         } else {
-            "take only sessions that tolerate what they refuse by"
+            "take of sessions only those that tolerate what they refuse by"
         };
         said.push(format!("{} {take}", listed(&refusing)));
     }
@@ -660,11 +660,13 @@ fn percent(share: Option<f64>) -> String {
     share.map_or_else(|| "-".to_owned(), |share| format!("{:.0}%", share * 100.0))
 }
 
-/// How facts stand to now, said shortly: how old they are, or how
-/// far ahead they are dated, since an age below nothing says nothing.
+/// How facts stand to now, said shortly: how old they are, or after
+/// a plus sign how far ahead they are dated, since an age below
+/// nothing says nothing. As short as an age, so a clock running
+/// ahead doesn't widen the column out of a narrow terminal.
 fn dated(age: i64) -> String {
     if age < 0 {
-        format!("{} ahead", aged(age.saturating_neg()))
+        format!("+{}", aged(age.saturating_neg()))
     } else {
         aged(age)
     }

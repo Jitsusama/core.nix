@@ -47,7 +47,8 @@ pub(super) fn flagged(reading: &Reading) -> Vec<(&'static str, String)> {
 /// work should go to, as placement orders them: those not cordoned
 /// before those that are, the least loaded first. One that refuses is
 /// no place for new work, so it is neither counted nor named; nor is
-/// one the reading holds no row of, which nothing shows takes work.
+/// one whose facts aren't fresh, nor one the reading holds no row
+/// of, which nothing shows takes work.
 /// Where each refuses, runs that still go to them are said
 /// ([`Load::takes_runs`]), so rooms that lost one token together
 /// aren't read as closed to builds.
@@ -56,7 +57,7 @@ fn hot_while(hot: &str, cools: &[&str], reading: &Reading) -> (&'static str, Str
     let is_cordoned = |name: &str| load(name).is_some_and(|one| one.cordoned.is_some());
     let weight = |name: &str| load(name).and_then(|one| one.load).unwrap_or(f64::INFINITY);
     let mut takers: Vec<&str> = (cools.iter().copied())
-        .filter(|name| load(name).is_some_and(|one| one.refuses.is_none()))
+        .filter(|name| load(name).is_some_and(|one| one.refuses.is_none() && one.fresh()))
         .collect();
     if let [cool] = takers.as_slice() {
         let alone = Flag::HotWhileCool {
@@ -68,26 +69,7 @@ fn hot_while(hot: &str, cools: &[&str], reading: &Reading) -> (&'static str, Str
     let hot = unmarked(hot);
     let count = takers.len();
     if count == 0 {
-        let known = cools.iter().all(|name| load(name).is_some());
-        let runs = (cools.iter())
-            .filter(|name| load(name).is_some_and(|one| one.takes_runs.is_still()))
-            .count();
-        let only = "each takes only work that tolerates what it refuses by";
-        let but = if !known {
-            "nothing here shows any of them takes new work".to_owned()
-        } else if runs == 0 {
-            only.to_owned()
-        } else if runs == cools.len() {
-            "each takes runs, and of sessions only those that tolerate what it refuses by"
-                .to_owned()
-        } else {
-            format!("{only}, though runs still go to {runs} of them")
-        };
-        let said = format!(
-            "{hot} is over while {} machines have room, but {but}",
-            cools.len()
-        );
-        return ("hot while cool", said);
+        return ("hot while cool", no_taker(&hot, cools, reading));
     }
     takers.sort_by(|a, b| {
         (is_cordoned(a).cmp(&is_cordoned(b)))
@@ -181,6 +163,52 @@ pub(super) fn refusing(reading: &Reading) -> Vec<(&'static str, String)> {
         ("refuses", said)
     };
     keys.into_iter().map(said_of).collect()
+}
+
+/// What `hot` over beside several `cools` means where none of them is
+/// a place for new work: those whose facts aren't fresh are counted
+/// first, since nothing says they have room still, and of the rest,
+/// which refuse or which the reading holds no row of, it says what
+/// they take, of one by name.
+fn no_taker(hot: &str, cools: &[&str], reading: &Reading) -> String {
+    let load = |name: &str| reading.machines.iter().find(|one| one.machine == name);
+    let unfresh = |name: &str| load(name).is_some_and(|one| one.refuses.is_none() && !one.fresh());
+    let rest: Vec<&str> = (cools.iter().copied())
+        .filter(|name| !unfresh(name))
+        .collect();
+    let stale = cools.len() - rest.len();
+    if rest.is_empty() {
+        return format!(
+            "{hot} is over while {stale} machines last said they had room, but none of them \
+             says facts fresh enough to place by"
+        );
+    }
+    let known = rest.iter().all(|name| load(name).is_some());
+    let runs = (rest.iter())
+        .filter(|name| load(name).is_some_and(|one| one.takes_runs.is_still()))
+        .count();
+    let only = "each takes only work that tolerates what it refuses by";
+    let but = match rest.as_slice() {
+        [one] if stale > 0 => match load(one) {
+            Some(row) => format!("{} {}", unmarked(one), tolerating(row)),
+            None => format!("nothing here shows {} takes new work", unmarked(one)),
+        },
+        _ if !known => "nothing here shows any of them takes new work".to_owned(),
+        _ if runs == 0 => only.to_owned(),
+        _ if runs == rest.len() => {
+            "each takes runs, and of sessions only those that tolerate what it refuses by"
+                .to_owned()
+        }
+        _ => format!("{only}, though runs still go to {runs} of them"),
+    };
+    let have = format!("{hot} is over while {} machines have room", cools.len());
+    match (stale, rest.len()) {
+        (0, _) => format!("{have}, but {but}"),
+        (1, 1) => format!("{have}, but 1 of them says no fresh facts, and {but}"),
+        (1, _) => format!("{have}, but 1 of them says no fresh facts, and of the rest {but}"),
+        (_, 1) => format!("{have}, but {stale} of them say no fresh facts, and {but}"),
+        _ => format!("{have}, but {stale} of them say no fresh facts, and of the rest {but}"),
+    }
 }
 
 /// `machines` as a sentence lists them: [`MOST_NAMED`] of them named,
@@ -291,6 +319,17 @@ fn sentence(flag: &Flag, reading: &Reading) -> (&'static str, String) {
                 ),
             )
         }
+        // A cool machine whose facts aren't fresh is no place to send
+        // work by what it last said; its own flag says why.
+        Flag::HotWhileCool { hot, cool } if load(cool).is_some_and(|one| !one.fresh()) => (
+            "hot while cool",
+            format!(
+                "{hot} is over while {cool} last said it had room, but {cool}'s facts aren't \
+                 fresh enough to place by, so no new work should go there by them",
+                hot = unmarked(hot),
+                cool = unmarked(cool),
+            ),
+        ),
         // A cordoned machine with room goes before one that is over,
         // so the cordon keeps work off the cool one only for a machine
         // within its limits that isn't cordoned, which is no fault of
@@ -364,8 +403,8 @@ fn stale(machine: &str, age: Option<i64>) -> String {
     }
     let Some(old) = age.map(aged) else {
         return format!(
-            "{machine}'s facts don't say when they were measured, so they can't be placed \
-             by; placing there is placing blind"
+            "{machine}'s facts say no time that can be read for when they were measured, \
+             so they can't be placed by; placing there is placing blind"
         );
     };
     format!(
