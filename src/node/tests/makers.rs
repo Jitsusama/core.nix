@@ -673,7 +673,7 @@ async fn a_room_a_person_works_on_runs_a_room_besides_ask_strictly_fenced() {
         Ok("unfenced\n".to_owned()),
         "and one asked here, from no other machine, runs as it always did"
     );
-    a_machine_keeping_no_maker_takes_a_relay_as_it_always_did().await;
+    Box::pin(a_machine_keeping_no_maker_takes_a_relay_as_it_always_did()).await;
 }
 
 /// Pinned from the test above, since none of it changed: a machine

@@ -222,6 +222,13 @@ pub struct Kept {
     /// own book names as starting it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relayed_from: Option<String>,
+    /// Whether a link's key proved that relay and the link's own end
+    /// asked it, as the node that wrote this line read both. Only
+    /// then is the start counted beside its machine's relays alone
+    /// ([`Kept::relay`]): any other asker chose the machine its relay
+    /// names, and a name must buy no hour.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub relay_proven: bool,
     /// What its cell is called on the map in place of its window's name,
     /// as the start named it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -287,12 +294,25 @@ impl Kept {
             again: false,
             declared: asked.work.fence,
             relayed_from: None,
+            relay_proven: false,
             title: asked.title.clone(),
             owner: asked.owner.clone(),
             quest: None,
             sprouted_from: None,
             made_by: asked.made_by.clone(),
         }
+    }
+
+    /// The machine whose relays it is counted beside, apart from each
+    /// other start no cell is charged for: the one that relayed it,
+    /// where no cell started it and a link's key proved the relay
+    /// ([`Kept::relay_proven`]). Until 8 December 2026 every room's
+    /// relays shared one cell's number, so one busy room spent the
+    /// hour of all the rest.
+    fn relay(&self) -> Option<&str> {
+        self.relayed_from
+            .as_deref()
+            .filter(|_| self.relay_proven && self.started_by.is_none())
     }
 
     /// Whether it counts toward its cell's number and agents' number
@@ -1000,14 +1020,15 @@ impl Starts {
             .collect();
         let begun: Vec<i64> = counted
             .iter()
-            .filter(|one| one.started_by == asked.started_by)
+            .filter(|one| one.started_by == asked.started_by && one.relay() == asked.relay())
             .map(|one| one.at)
             .collect();
         let all: Vec<i64> = counted.iter().map(|one| one.at).collect();
-        let cell = asked
-            .started_by
-            .as_deref()
-            .map_or_else(|| "agents of no known cell".to_owned(), str::to_owned);
+        let cell = match (asked.started_by.as_deref(), asked.relay()) {
+            (Some(cell), _) => cell.to_owned(),
+            (None, Some(machine)) => format!("agents of no known cell relayed from {machine}"),
+            (None, None) => "agents of no known cell".to_owned(),
+        };
         // Room comes once enough of the oldest have passed the hour: the
         // node's for every start, and the cell's for its own.
         let cell_limit = room_after(begun.clone(), CELL_AN_HOUR).map(|room| {
@@ -1714,6 +1735,7 @@ mod tests {
             again: false,
             declared: None,
             relayed_from: None,
+            relay_proven: false,
             title: None,
             owner: None,
             quest: None,

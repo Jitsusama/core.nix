@@ -15015,8 +15015,10 @@ impl<S: Store> Shared<S> {
     /// Starts `asked`, from the asker judged `by` whose start counts
     /// toward `charged`'s cell, as [`Self::started`] does, where
     /// `whither` says: counted, limited and booked, and waiting for room
-    /// up to `waits` milliseconds, and booked as `relayed_from` the
-    /// machine whose node relayed it, where one did. A name tells only
+    /// up to `waits` milliseconds, and booked as relayed from the
+    /// machine `relayed` names, where a node relayed it, with whether
+    /// a link's key proved that relay and the link's own end asked it
+    /// ([`starts::Kept::relay_proven`]). A name tells only
     /// the person from an agent, so an ask again whose declared fence, or
     /// whose reading of the claims above, came out otherwise still joins
     /// the first rather than starting twice.
@@ -15026,7 +15028,7 @@ impl<S: Store> Shared<S> {
         mut asked: Start,
         waits: i64,
         whither: Whither,
-        relayed_from: Option<&str>,
+        relayed: Option<(&str, bool)>,
     ) -> Reply {
         asked.carries = marks_a_carry(by, &asked.command);
         let reopening = reopening(by, &asked);
@@ -15071,7 +15073,8 @@ impl<S: Store> Shared<S> {
             carried,
             once,
             again: again.is_some(),
-            relayed_from: relayed_from.map(str::to_owned),
+            relayed_from: relayed.map(|(from, _)| from.to_owned()),
+            relay_proven: relayed.is_some_and(|(_, proven)| proven),
             quest,
             sprouted_from: self
                 .vouched
@@ -15724,7 +15727,11 @@ impl<S: Store> Shared<S> {
             },
             ..asked
         };
-        let counted = self.counted((by, charged), pinned, 0, Whither::Here, Some(from));
+        // Counted beside this machine's relays alone only where its
+        // key proved the relay and its link's end asks: any other
+        // asker chose `from`, and a name buys no hour.
+        let relayed = Some((from, proven && speaks));
+        let counted = self.counted((by, charged), pinned, 0, Whither::Here, relayed);
         let started = counted.await;
         if looser && let Ok(Response::Started(started)) = &started {
             // Kept so each start a room takes looser than strict can be
