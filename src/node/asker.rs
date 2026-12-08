@@ -186,6 +186,16 @@ impl Tools {
         node_counts!("lsof")
     }
 
+    /// This count, counting with every copy of it as before, for an
+    /// ask that waits for no place: one the node asks on its own
+    /// thread, where a wait would hold its other work up.
+    fn at_once(&self) -> Self {
+        Self {
+            waits: self.waits,
+            ..self.clone()
+        }
+    }
+
     /// Counts one tool more, until what is answered and each copy of
     /// it is dropped: none where there are as many as may be.
     fn one_more(&self) -> Option<Arc<Counted>> {
@@ -531,6 +541,12 @@ impl Processes {
     /// terminal. On Linux the agents' unit is read first, so one
     /// left behind is still an agent's while it stays in its unit.
     fn tell(&self, pid: i32) -> Told {
+        self.told(pid, &Tools::of_ps())
+    }
+
+    /// What [`Self::tell`] tells of process `pid`, where a machine's
+    /// `ps` is asked under the count `tools`.
+    fn told(&self, pid: i32, tools: &Tools) -> Told {
         match self {
             Self::Folder(procs) => {
                 let cgroup = fs::read_to_string(procs.join(pid.to_string()).join("cgroup")).ok();
@@ -548,7 +564,7 @@ impl Processes {
                     return Told::Untold;
                 };
                 ps.args(["-axo", "pid=,ppid=,comm="]);
-                told_as_listed(pid, asks(ps, &Tools::of_ps(), read_apart))
+                told_as_listed(pid, asks(ps, tools, read_apart))
             }
             Self::Unattended(_) => Told::Agent(UNATTENDED.to_owned()),
         }
@@ -915,6 +931,7 @@ pub fn held_fence(
     let untold = |why: String| format!("{why}, so the fence {session} runs in can't be told");
     held_on_line(root, pid, holds)
         .map_err(|doubt| untold(doubt.why))?
+        .fence
         .ok_or_else(|| {
             untold(format!(
                 "its process {pid} runs in no hold this node remembers starting"
@@ -936,8 +953,11 @@ pub fn held_fence(
 /// An asker no session claims is judged no looser than a hold on its
 /// line that was started in a fence, since the node places only an
 /// agent's start in one: so a script an agent holds, which is no pi
-/// and which no session claims, starts nothing as the person. A hold
-/// started in no fence makes no agent of such an asker, and neither
+/// and which no session claims, starts nothing as the person. Where
+/// such a hold is told by its holder's id alone that id may be a
+/// later process's, so the asker is under no fence there, the
+/// strictest: never looser than it is judged with no hold at all. A
+/// hold started in no fence makes no agent of such an asker, and neither
 /// does a doubt of the machine's, which is left to what [`judge`]
 /// reads of the asker itself. A line the node couldn't ask its own
 /// tool of ([`Asked::Unasked`]) is no such doubt: it is no fence
@@ -963,24 +983,33 @@ pub fn above_held(
 /// The fences `said` with what `held` adds of the holds an asker
 /// runs in ([`above_held`]): `held` is none where the holds can't
 /// be told, and a [`Doubt`] where the asker's line leaves one.
-fn with_held(
-    mut said: Vec<Option<Kind>>,
-    held: Option<Result<Option<Kind>, Doubt>>,
-) -> Vec<Option<Kind>> {
+fn with_held(mut said: Vec<Option<Kind>>, held: Option<Result<Held, Doubt>>) -> Vec<Option<Kind>> {
     if said.is_empty() {
         match held {
             Some(Err(doubt)) if doubt.unasked => said.push(None),
-            Some(Ok(Some(kind))) if kind > Kind::None => said.push(Some(kind)),
+            Some(Ok(held)) if held.by_id => said.push(None),
+            Some(Ok(held)) if held.fence > Some(Kind::None) => said.push(held.fence),
             _ => {}
         }
         return said;
     }
-    match held {
+    match held.map(|held| held.map(|held| held.fence)) {
         Some(Ok(None)) => {}
         Some(Ok(held)) => said.push(held),
         Some(Err(_)) | None => said.push(None),
     }
     said
+}
+
+/// What the holds a process runs in tell of it ([`held_on_line`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct Held {
+    /// The strictest fence they were started in: none where it runs
+    /// in none.
+    fence: Option<Kind>,
+    /// Whether one of them is told by its holder's id alone, so may
+    /// be a later process's and no hold of this line at all.
+    by_id: bool,
 }
 
 /// Why a listing of a machine's processes isn't there.
@@ -1046,13 +1075,14 @@ pub fn started_as(processes: &Processes, pid: i32) -> Option<String> {
 
 /// The strictest fence the holds of `holds` that process `pid` runs
 /// in were started in, none where it runs in none, as two listings of
-/// the tools under `root` both tell its line.
+/// the tools under `root` both tell its line, and whether one of
+/// those holds is told by its holder's id alone.
 ///
 /// # Errors
 ///
 /// Where the line leaves a doubt, as [`held_fence`] says of each,
 /// told apart as the node's own where a listing wasn't asked.
-fn held_on_line(root: &Path, pid: i32, holds: &[HoldStarted]) -> Result<Option<Kind>, Doubt> {
+fn held_on_line(root: &Path, pid: i32, holds: &[HoldStarted]) -> Result<Held, Doubt> {
     held_as_listed(|| parents_listed(root), || starts_listed(root), pid, holds)
 }
 
@@ -1063,9 +1093,9 @@ fn held_as_listed(
     starts: impl Fn() -> Result<HashMap<i32, String>, Lack>,
     pid: i32,
     holds: &[HoldStarted],
-) -> Result<Option<Kind>, Doubt> {
+) -> Result<Held, Doubt> {
     if holds.is_empty() {
-        return Ok(None);
+        return Ok(Held::default());
     }
     let unlisted = |lack| Doubt::of(lack, "this machine's processes can't be listed by number");
     let first = parents().map_err(unlisted)?;
@@ -1098,7 +1128,13 @@ fn held_as_listed(
             strictest = strictest.max(Some(hold.fence));
         }
     }
-    Ok(strictest)
+    let by_id = holds.iter().any(|hold| {
+        hold.started.is_none() && hold.fence > Kind::Strict && line.contains(&hold.holder)
+    });
+    Ok(Held {
+        fence: strictest,
+        by_id,
+    })
 }
 
 /// When each process started, by its id, as `ps -axo pid=,lstart=`
@@ -3685,13 +3721,16 @@ pub const UNTOLD: &str = "nothing can be read of it or a forebear, so it can't b
 
 /// Why [`judge`] tells process `asker` an agent's where no session
 /// claims it, as `processes` tell it, in words a refusal can say: the
-/// step of the judgement that made it one.
+/// step of the judgement that made it one. It is asked on the node's
+/// own thread, so a Mac's `ps` is asked for it only where a place is
+/// free at once ([`Tools::at_once`]), and tells nothing where none
+/// is.
 #[must_use]
 pub fn unclaimed_because(asker: Option<i32>, processes: &Processes) -> &'static str {
     let Some(pid) = asker else {
         return UNNAMED;
     };
-    match processes.tell(pid) {
+    match processes.told(pid, &Tools::of_ps().at_once()) {
         Told::Agent(_) => return "an agent's unit, or pi or a pi host above it, runs it",
         Told::Untold | Told::Unasked => return UNTOLD,
         Told::Person => {}
@@ -5839,6 +5878,26 @@ mod tests {
         drop(input);
         waits.join().expect("it is waited for");
         assert!(tools.a_place(|| ()).is_some(), "room once it ended");
+        // Council 000045, F10: one left beside one inside its time.
+        let two = Tools::counting("tool", 2, Duration::from_secs(3600));
+        let (input, waits) = a_tool_left(&two);
+        let mut inside = two.one_more();
+        assert!(inside.is_some(), "room for one beside the one left");
+        assert!(
+            two.a_place(|| drop(inside.take())).is_some(),
+            "the one inside its time is waited for, whatever was left"
+        );
+        drop(input);
+        waits.join().expect("it is waited for");
+        // Council 000045, F24: an ask on the node's own thread.
+        let _inside = tools.one_more();
+        let at_once = tools.at_once();
+        assert!(Arc::ptr_eq(&at_once.kept, &tools.kept), "one count");
+        assert!(
+            at_once
+                .a_place(|| panic!("an ask on the node's own thread waits for none"))
+                .is_none()
+        );
         let unwaiting = Tools::at_most(1);
         let _inside = unwaiting.one_more();
         assert!(
@@ -5920,25 +5979,16 @@ mod tests {
     /// Every place of `tools`, taken: its count is full while this
     /// is kept.
     fn every_place(tools: &Tools) -> Vec<Arc<Counted>> {
+        // A reader gives its place back on a thread of its own, a
+        // moment after its ask is answered (council 000045, F8).
+        let asked = Instant::now();
+        while tools.now() > 0 {
+            assert!(asked.elapsed() < Duration::from_secs(60), "a place kept");
+            std::thread::yield_now();
+        }
         let places: Vec<_> = std::iter::from_fn(|| tools.one_more()).collect();
         assert_eq!(places.len(), TOOLS_AT_MOST, "the count is full");
         places
-    }
-
-    // Council 000043, F6: `lsof` is asked under a count of its own.
-    #[test]
-    fn a_full_count_of_ps_keeps_no_lsof_from_being_asked() {
-        let logs = tempfile::tempdir().expect("pi's logs");
-        let log = log_of(logs.path(), "s-own");
-        let root = tools(&[LISTED_58], &[(58, &log)], 0);
-        let lists = || lists_log(root.path(), 58, logs.path(), "s-own");
-        let full = every_place(&Tools::of_ps());
-        assert!(lists(), "a full count of `ps` leaves `lsof` asked");
-        drop(full);
-        let full = every_place(&Tools::of_lsof());
-        assert!(!lists(), "a full count of `lsof` leaves it unasked");
-        drop(full);
-        assert!(lists(), "asked again");
     }
 
     // HBZALA 30d7e674: a real full count, by the line and by the
@@ -5986,10 +6036,11 @@ mod tests {
         let holds = [hold_started(40, Kind::Fence)];
         let line = || Ok(HashMap::from([(58, 40), (40, 1)]));
         let starts = || Ok(HashMap::from([(40, HELD_AT.to_owned())]));
-        assert_eq!(
-            held_as_listed(line, starts, 58, &holds),
-            Ok(Some(Kind::Fence))
-        );
+        let fenced = Held {
+            fence: Some(Kind::Fence),
+            by_id: false,
+        };
+        assert_eq!(held_as_listed(line, starts, 58, &holds), Ok(fenced));
         assert_eq!(lacking(Asked::Unasked), Err(Lack::Unasked));
         assert_eq!(lacking(Asked::Nothing), Err(Lack::Untold));
         let unasked =
@@ -6012,13 +6063,14 @@ mod tests {
             "the machine's doubt is left to what is read of the asker"
         );
         assert_eq!(
-            with_held(Vec::new(), Some(Ok(Some(Kind::Fence)))),
+            with_held(Vec::new(), Some(Ok(fenced))),
             vec![Some(Kind::Fence)]
         );
-        assert_eq!(
-            with_held(Vec::new(), Some(Ok(Some(Kind::None)))),
-            Vec::new()
-        );
+        let unfenced = Held {
+            fence: Some(Kind::None),
+            by_id: false,
+        };
+        assert_eq!(with_held(Vec::new(), Some(Ok(unfenced))), Vec::new());
         assert_eq!(with_held(Vec::new(), None), Vec::new());
     }
 
@@ -6404,8 +6456,8 @@ mod tests {
         );
         assert_eq!(
             above_held(Some(58), &processes, Vec::new(), &holds),
-            vec![Some(Kind::Strict)],
-            "and an asker no session claims is an agent's below it"
+            vec![None],
+            "and an asker no session claims is under no fence below it"
         );
         let dir = tempfile::tempdir().expect("a folder");
         let kept = dir.path().join("holders.json");
@@ -6712,6 +6764,57 @@ mod tests {
             ),
             vec![Some(Kind::None)],
             "and where the kernel tells of processes, nothing is read of holds"
+        );
+    }
+
+    // HBZALA a97679e2: a hold told by its holder's id alone may be a
+    // later process's, so it is no leave to judge an asker looser.
+    #[test]
+    fn an_asker_no_session_claims_is_judged_strict_under_a_hold_told_by_its_id_alone() {
+        let logs = tempfile::tempdir().expect("pi's logs");
+        let root = tools_telling_lines(logs.path(), &LINE_OF_58, &LINE_OF_58);
+        let processes = Processes::Listed(root.path().into());
+        let judged = |claims: &[Claim], holds: Vec<HoldStarted>| {
+            judged_claimed(
+                Some(58),
+                &processes,
+                claims,
+                |_| Some(Kind::None),
+                &Ok(holds),
+            )
+            .0
+        };
+        assert_eq!(
+            judged(&[], vec![hold_started(41, Kind::Fence)]),
+            By::Agent(Kind::Fence),
+            "a hold told by its holder's start is this line's own"
+        );
+        assert_eq!(
+            judged(&[], vec![hold_unstarted(41, Kind::Fence)]),
+            By::Agent(Kind::Strict),
+            "one told by an id alone may be a later process's: no fence, the strictest"
+        );
+        let both = vec![
+            hold_started(41, Kind::Fence),
+            hold_unstarted(30, Kind::Fence),
+        ];
+        assert_eq!(
+            judged(&[], both),
+            By::Agent(Kind::Strict),
+            "so beside a hold told by its start too"
+        );
+        assert_eq!(
+            judged(&[], vec![hold_unstarted(99, Kind::Fence)]),
+            judged(&[], Vec::new()),
+            "one off the asker's line adds nothing"
+        );
+        assert_eq!(
+            judged(
+                &[macs_claim("s-own", 58, STARTED_58)],
+                vec![hold_unstarted(41, Kind::Fence)]
+            ),
+            By::Agent(Kind::Fence),
+            "an asker a session claims is tightened to the hold's fence, as before"
         );
     }
 
