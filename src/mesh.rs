@@ -561,7 +561,11 @@ pub const STARTED_BY_AS: &str = "startedByAs";
 /// the process of the pi that parked, a number another holder's program
 /// may have been given since, so one that names a wake file is its
 /// wake file's holder's alone, and nobody's where that one isn't held
-/// here. Only one that names none is its process's holder's.
+/// here. Only one that names none is its process's holder's, and only
+/// while that process lives, as while its pi is yet to go: once it has
+/// gone, whatever has its number is another's. Where a process's start
+/// can't be read, as on a Mac, one that took the number reads as the
+/// writer still, and so does this.
 pub fn held_by<'a>(presence: &Presence, held: &'a [Held]) -> Option<&'a Held> {
     if presence.elsewhere.is_some() || presence.body.get("hosted").is_some_and(Value::is_object) {
         return None;
@@ -585,6 +589,7 @@ pub fn held_by<'a>(presence: &Presence, held: &'a [Held]) -> Option<&'a Held> {
     let parked = presence.body.get("state").and_then(Value::as_str) == Some("parked");
     match (parked, woken_by) {
         (true, Some(_)) => by_wake(),
+        (true, None) if !presence.lives => None,
         _ => by_process().or_else(by_wake),
     }
 }
@@ -1687,6 +1692,64 @@ mod tests {
             Some("5b992038"),
             "it is the holder's whose program its process is"
         );
+    }
+
+    /// A presence that says parked and names its process alone, with
+    /// what it says of its wake file where it says anything, and one
+    /// holder here whose program has that process's number.
+    fn parked_by_number(wake: Option<Value>, lives: bool) -> (Presence, [Held; 1]) {
+        let mut body = json!({"session": "01a1", "state": "parked", "owner": {"pid": 4242}});
+        if let Some(wake) = wake {
+            body["wake"] = wake;
+        }
+        let presence = Presence {
+            session: "01a1".to_owned(),
+            body: body.into(),
+            elsewhere: None,
+            lives,
+            unreachable_since: None,
+        };
+        let here = [Held {
+            id: "5b992038".to_owned(),
+            command: vec!["pi".to_owned()],
+            folder: "/home/jitsusama".into(),
+            holder: 1,
+            pid: 4242,
+            parked: false,
+            since: "2026-10-28T23:00:00Z".to_owned(),
+            windows: Vec::new(),
+        }];
+        (presence, here)
+    }
+
+    // Our council on the change before (8 December): the same presence
+    // once its pi has gone, its number given since to another holder's
+    // program, was that holder's still, so it was in that one's window
+    // and a steer woke that one. Its process lives no more, so it is
+    // no process's holder's.
+    #[test]
+    fn a_parked_session_naming_no_wake_file_is_no_ones_once_its_process_has_gone() {
+        let (presence, here) = parked_by_number(None, false);
+        assert_eq!(
+            held_by(&presence, &here).map(|one| one.id.as_str()),
+            None,
+            "the program that has its number now is another's"
+        );
+    }
+
+    // Pinned with it: a wake that names no file, as an empty or a null
+    // one, is read as naming none, so while its pi is yet to go such a
+    // park is its process's holder's and not nobody's.
+    #[test]
+    fn a_parked_session_whose_wake_names_no_file_is_read_as_naming_none() {
+        for wake in [json!(""), Value::Null] {
+            let (presence, here) = parked_by_number(Some(wake.clone()), true);
+            assert_eq!(
+                held_by(&presence, &here).map(|one| one.id.as_str()),
+                Some("5b992038"),
+                "a wake of {wake} names no holder, so its process does"
+            );
+        }
     }
 
     #[test]
