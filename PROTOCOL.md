@@ -2148,7 +2148,11 @@ The lines are:
    machine would send from, one of each kind and nothing sent, and
    says in its log each time the answer moves, as `this machine's own
    addresses moved: it sends from A now, where it sent from B`, with
-   `no address` for a machine that has no way far. At each move that
+   `no address` for a machine that has no way far. It says where it
+   stands as it starts to watch, as `this machine's own addresses
+   are watched: it sends from A`. A kernel that can't be asked, as
+   on a machine out of files, has said nothing: its last answer
+   stands, and that is no move. At each move that
    leaves it an address to send from, it asks the machine at the far
    end of each link it keeps for a word, by the `Stood` below and
    only where that may be asked. Where no answer has come ten seconds
