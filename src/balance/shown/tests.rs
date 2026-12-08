@@ -1578,6 +1578,26 @@ fn one_fewer_said_of_a_part_says_how_many_it_is_of_and_who_is_silent() {
     );
 }
 
+// Our council 000155, 7 December 2026: with a machine silent, a
+// minute that fit on one fewer and the next that didn't both gave
+// the silent machine as the whole reason. Where those that say are
+// short of the overhead among themselves, the sentence says so.
+#[test]
+fn no_verdict_of_a_part_short_of_the_overhead_says_it_is_short() {
+    let plain = unsaid_of(3, &[("kestrel", &[Lacks::RunsInHand])]);
+    let shown = packing(plain.clone());
+    assert!(!shown.contains("among themselves"), "{shown}");
+    let mut line = serde_json::to_value(&plain).expect("a pack");
+    line["short"] = true.into();
+    let short: Pack = serde_json::from_value(line).expect("a pack");
+    let shown = packing(short);
+    let said = format!(
+        "pack: no verdict this minute on {THOSE}, since kestrel doesn't say what its runs \
+         in hand take{RUNS_SAID}; those that say haven't the overhead free among themselves"
+    );
+    assert!(shown.trim_end().ends_with(&said), "{shown}");
+}
+
 /// What ends a sentence where a machine doesn't say what its runs in
 /// hand take: each way they stay unsaid, as README says them. A
 /// council (2026-12-07) found the words before sent a reader to

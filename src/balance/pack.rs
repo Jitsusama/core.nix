@@ -46,7 +46,13 @@
 //! shown on figures that are said. One more and as they are aren't
 //! said of a part, since a silent machine may hold the cores the
 //! rest are short of or all the room there is; then the reading sums
-//! nothing and says no verdict, as where one shows no cores.
+//! nothing and says no verdict, as where one shows no cores. It says
+//! where the part lacks the overhead among themselves
+//! ([`Pack::short`]), which spares one fewer in a watch as a said
+//! one more does. And a part is said only past machines heard this
+//! minute: one whose facts are stale or that says no room may be
+//! down, its work about to land on the rest, so nothing is said
+//! beside it.
 
 use std::collections::VecDeque;
 use std::fs;
@@ -94,9 +100,17 @@ pub struct Pack {
     pub overhead_by: Overhead,
     /// Those that don't say their figures now, each with what it lacks:
     /// while there are any, what is below is of the rest alone and
-    /// said only where those fit on one fewer.
+    /// said only where those fit on one fewer and each of these is
+    /// heard this minute, its facts fresh and a room said.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub unsaid: Vec<Unsaid>,
+    /// That those that say lack the overhead among themselves while
+    /// another, heard this minute, doesn't say its figures. No verdict
+    /// is said of it, since the silent one may hold the cores, and a
+    /// watch spares one fewer on it as on a said one more
+    /// ([`Verdicts::take`]).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub short: bool,
     /// The cores work may use on all of them.
     pub cores: Option<u32>,
     /// How many of those are taken, in whole cores.
@@ -161,16 +175,18 @@ pub struct VerdictHeld {
 const LAST_SECONDS: i64 = 600;
 
 /// What a reading said of the pack: its verdict, of which machines
-/// and, where it is one fewer, the machine that would go first.
-type Said = (Verdict, Vec<String>, Option<String>);
+/// weighed and which of them saying their figures, and, where it is
+/// one fewer, the machine that would go first.
+type Said = (Verdict, [Vec<String>; 2], Option<String>);
 
 /// What each of the last [`WINDOW`] readings said of the pack, with
-/// when it was read and which machines it kept: none said where it
-/// said no verdict, which tells what it kept no less. With them, how
-/// many readings were taken since the count last began.
+/// when it was read, which machines it kept and whether its part was
+/// short ([`Pack::short`]): none said where it said no verdict, which
+/// tells what it kept and whether it was short no less. With them,
+/// how many readings were taken since the count last began.
 #[derive(Debug, Default)]
 pub struct Verdicts {
-    last: VecDeque<(jiff::Timestamp, Option<Said>, Vec<String>)>,
+    last: VecDeque<(jiff::Timestamp, Option<Said>, Vec<String>, bool)>,
     taken: usize,
 }
 
@@ -182,14 +198,15 @@ impl Verdicts {
     /// machines and, where it is one fewer, named the same machine to
     /// go first. So a verdict is held with at most two of its ten
     /// minutes unread, and never on what was said of other machines
-    /// ([`Pack::saying`]), as before one was made or let go or a
-    /// silent one spoke. One fewer isn't held while
-    /// any of them said one more or kept the machine it names, said
-    /// a verdict or not, and one more is held whatever they said: the
-    /// two are opposite, and a machine drained in error is the
-    /// dearer. A reading that says no verdict, as one with a
-    /// machine unsaid whose others don't fit on one fewer or with no
-    /// machine that costs money, counts for
+    /// weighed or of others of them saying ([`Pack::saying`]), as
+    /// before one was made or let go, silent or not, or a silent one
+    /// spoke. One fewer isn't held while any of them said one more,
+    /// was of a part short of the overhead ([`Pack::short`]) or kept
+    /// the machine it names, said a verdict or not, and one more is
+    /// held whatever they said: the two are opposite, and a machine
+    /// drained in error is the dearer. A reading that says no
+    /// verdict, as one with a machine unsaid whose others don't fit
+    /// on one fewer or with no machine that costs money, counts for
     /// none, so nothing is held on a guess. The times are the
     /// follower's clock's, so one read at no time it says, or before
     /// the reading it follows, as by a clock set back, is of no minute
@@ -226,13 +243,14 @@ impl Verdicts {
             let verdict = pack.verdict?;
             let goes = pack.emptiest.as_ref().map(|one| one.machine.clone());
             let goes = goes.filter(|_| verdict == Verdict::OneFewer);
-            Some((verdict, pack.saying(), goes))
+            Some((verdict, [pack.weighed.clone(), pack.saying()], goes))
         });
         let kept = pack.map(|pack| pack.kept.clone()).unwrap_or_default();
+        let short = pack.is_some_and(|pack| pack.short);
         if self.last.back().is_some_and(|(last, ..)| at < *last) {
             self.last.clear();
         }
-        self.last.push_back((at, said.clone(), kept));
+        self.last.push_back((at, said.clone(), kept, short));
         self.taken = self.taken.saturating_add(1);
         self.last
             .retain(|(then, ..)| at.duration_since(*then).as_secs() < LAST_SECONDS);
@@ -244,12 +262,14 @@ impl Verdicts {
             // the count is of those, however many were taken before.
             self.taken = self.last.len();
         }
-        let last = || self.last.iter().map(|(_, one, _)| one.as_ref());
+        let last = || self.last.iter().map(|(_, one, ..)| one.as_ref());
         let readings = said
             .as_ref()
             .map_or(0, |said| last().filter(|one| *one == Some(said)).count());
-        let wanted_more = last().any(|one| matches!(one, Some((Verdict::OneMore, ..))));
-        let kept_then = |goes: &String| self.last.iter().any(|(.., kept)| kept.contains(goes));
+        let wanted_more = last().any(|one| matches!(one, Some((Verdict::OneMore, ..))))
+            || self.last.iter().any(|(.., short)| *short);
+        let kept_then =
+            |goes: &String| (self.last.iter()).any(|(_, _, kept, _)| kept.contains(goes));
         let held = said.filter(|(verdict, _, goes)| {
             let spared = wanted_more || goes.as_ref().is_some_and(kept_then);
             readings >= HELD_FROM && !(*verdict == Verdict::OneFewer && spared)
@@ -408,13 +428,16 @@ pub(super) fn read(
         ..Pack::default()
     };
     let mut weighed = Vec::new();
-    // The cores of the largest that doesn't say its figures.
-    let mut silent = 0;
+    // The cores of the largest that doesn't say its figures, and
+    // whether one of them isn't heard this minute, its facts stale
+    // or no room said, as of a machine that may be down.
+    let (mut silent, mut unheard) = (0, false);
     for machine in counted {
         match weigh(machine, sessions, roomy(machine), now) {
             Ok(one) => weighed.push(one),
             Err(lacks) => {
                 silent = silent.max(cores_of(machine).unwrap_or(0));
+                unheard |= lacks.contains(&Lacks::FreshFacts) || lacks.contains(&Lacks::Room);
                 pack.unsaid.push(Unsaid {
                     machine: machine.name.clone(),
                     lacks,
@@ -422,7 +445,7 @@ pub(super) fn read(
             }
         }
     }
-    if let Some(overhead) = pack.overhead_cores {
+    if let Some(overhead) = pack.overhead_cores.filter(|_| !unheard) {
         judge(&mut pack, &weighed, overhead, silent);
     }
     Some(pack)
@@ -435,7 +458,8 @@ pub(super) fn read(
 /// work with the emptiest of them gone and the cores of the largest
 /// of the rest or of the unsaid, the `silent`, still free; any other
 /// verdict would be a guess at what the unsaid hold, so nothing is
-/// said.
+/// said but whether those that say lack the overhead among
+/// themselves ([`Pack::short`]).
 fn judge(pack: &mut Pack, weighed: &[Weighed], overhead: u32, silent: u32) {
     let sum = |of: fn(&Weighed) -> u64| {
         weighed
@@ -454,7 +478,8 @@ fn judge(pack: &mut Pack, weighed: &[Weighed], overhead: u32, silent: u32) {
             && taken + f64::from(kept_free) <= f64::from(cores.saturating_sub(gone.cores))
             && within(used, memory.saturating_sub(gone.memory))
     };
-    let wants_more = f64::from(cores) - taken < f64::from(overhead) || pack.roomy == 0;
+    let short = f64::from(cores) - taken < f64::from(overhead);
+    let wants_more = short || pack.roomy == 0;
     let verdict = if wants_more {
         Verdict::OneMore
     } else if emptiest.is_some_and(fits) {
@@ -463,6 +488,7 @@ fn judge(pack: &mut Pack, weighed: &[Weighed], overhead: u32, silent: u32) {
         Verdict::AsIs
     };
     if !pack.unsaid.is_empty() && verdict != Verdict::OneFewer {
+        pack.short = short;
         return;
     }
     pack.verdict = Some(verdict);
@@ -918,6 +944,10 @@ fn wanted(
 ) -> Result<Wanted, Unwanted> {
     let (pack, named) = named(latest, now).map_err(|why| (why, None))?;
     let weighed = |one: &&Stands| pack.weighed.contains(&one.machine);
+    // The others a cordon bites for are those the verdict was said
+    // of: a silent one was counted as no room there, so is none here.
+    let saying = pack.saying();
+    let says = |one: &&Stands| saying.contains(&one.machine);
     let it = stands
         .iter()
         .filter(weighed)
@@ -929,7 +959,7 @@ fn wanted(
     let kit = it.kit.ok_or((Why::KitUnheard, None))?;
     let others = || {
         let other = |one: &&Stands| one.machine != named && one.roomy;
-        stands.iter().filter(weighed).filter(other)
+        stands.iter().filter(says).filter(other)
     };
     let newest = stands
         .iter()
@@ -1480,6 +1510,216 @@ mod tests {
             goes("skiff", HELD_FROM),
             "held of the one to go among those that say, in eight readings"
         );
+    }
+
+    /// The idle pair beside tern silent: a part that fits on one
+    /// fewer, skiff the one to go.
+    fn idle_pair_beside_silent_tern() -> [Machine; 3] {
+        let [osprey, skiff, tern] = idle_pair_and_tern();
+        [osprey, skiff, silent(tern)]
+    }
+
+    /// The pair that wants one more beside tern silent: a part short
+    /// of the overhead among themselves, of which no verdict is said.
+    fn short_pair_beside_silent_tern() -> [Machine; 3] {
+        let [osprey, skiff] = wanting_more("skiff");
+        let [.., tern] = idle_pair_and_tern();
+        [osprey, skiff, silent(tern)]
+    }
+
+    // Our council 000155, 7 December 2026: a part short of the
+    // overhead says no verdict, since a silent machine may hold the
+    // cores, and a watch spared one fewer only on a SAID one more. So
+    // two short minutes in ten spared the whole's one fewer and not a
+    // part's, where the figures are thinnest and a machine drained in
+    // error is the dearer. A reading says its part is short, and a
+    // watch spares one fewer on that as on one more.
+    #[test]
+    fn a_part_short_of_the_overhead_spares_one_fewer_as_a_said_one_more_does() {
+        let short = short_pair_beside_silent_tern();
+        let idle = idle_pair_beside_silent_tern();
+        let mut followed = Followed::seasoned();
+        followed.held_after(WINDOW - HELD_FROM, &short);
+        assert_eq!(
+            followed.held_after(HELD_FROM, &idle),
+            unheld(HELD_FROM),
+            "eight say one fewer, and two of the ten were short: spared"
+        );
+        assert_eq!(
+            followed.held_after(WINDOW - HELD_FROM, &idle),
+            goes("skiff", WINDOW),
+            "held once no reading of the ten was short"
+        );
+        let said = pack(&short);
+        assert_eq!(
+            (&said["verdict"], &said["short"]),
+            (&Value::Null, &json!(true)),
+            "no verdict of the part, which is said to be short: {said}"
+        );
+    }
+
+    // Short is said of a part alone, and of one that is: the whole
+    // says one more for it, and a part that isn't short but doesn't
+    // fit on one fewer says nothing of it.
+    #[test]
+    fn only_a_part_without_the_overhead_among_themselves_is_said_short() {
+        let short = pack(&short_pair_beside_silent_tern());
+        assert_eq!(short["short"], json!(true), "a short part: {short}");
+        let whole = pack(&wanting_more("skiff"));
+        assert_eq!(
+            (&whole["verdict"], &whole["short"]),
+            (&json!("one_more"), &Value::Null),
+            "{whole}"
+        );
+        let between = pack(&[
+            machine("osprey", 40, 0.25, 100, 3),
+            machine("skiff", 40, 0.25, 100, 1),
+            silent(machine("tern", 0, 0.0, 40, 5)),
+        ]);
+        assert_eq!(
+            (
+                &between["verdict"],
+                &between["short"],
+                &between["overhead_cores"]
+            ),
+            (&Value::Null, &Value::Null, &json!(96)),
+            "112 cores are free of 96 wanted, and the two don't fit on one: {between}"
+        );
+        let fits = pack(&idle_pair_beside_silent_tern());
+        assert_eq!(
+            (&fits["verdict"], &fits["short"]),
+            (&json!("one_fewer"), &Value::Null),
+            "{fits}"
+        );
+    }
+
+    // The same council: a watch held a verdict of those that say, so
+    // readings from while a silent machine was weighed counted as the
+    // same once it was let go, the minute its work lands on the rest,
+    // and one made that hadn't yet spoken joined without the count
+    // beginning again. A verdict is held of the same machines weighed
+    // and the same of them saying.
+    #[test]
+    fn a_silent_machine_made_or_let_go_has_one_fewer_earn_its_readings_again() {
+        let part = idle_pair_beside_silent_tern();
+        let [osprey, skiff, _] = idle_pair_and_tern();
+        let pair = [osprey, skiff];
+        assert_eq!(pack(&pair)["emptiest"]["machine"], "skiff");
+        assert_eq!(pack(&part)["emptiest"]["machine"], "skiff");
+        let mut followed = Followed::seasoned();
+        followed.held_after(HELD_FROM / 2, &part);
+        assert_eq!(
+            followed.held_after(HELD_FROM / 2, &pair),
+            unheld(HELD_FROM / 2),
+            "tern let go: only the readings of the two alone count as the same"
+        );
+        let mut followed = Followed::seasoned();
+        followed.held_after(HELD_FROM / 2, &pair);
+        assert_eq!(
+            followed.held_after(HELD_FROM / 2, &part),
+            unheld(HELD_FROM / 2),
+            "tern made and silent: only the readings beside it count as the same"
+        );
+    }
+
+    // The same council: every lack was passed over alike. A machine
+    // whose facts are stale or that says no room may be one whose
+    // node died while it still reads ready, its sessions about to
+    // land on the rest: facts and a room come again within minutes
+    // from a machine that is up. So a part is said only past machines
+    // heard this minute, which lack a figure and nothing else.
+    #[test]
+    fn nothing_is_said_of_a_part_beside_a_machine_unheard_this_minute() {
+        let beside = |tern: Machine| {
+            let [osprey, skiff, _] = idle_pair_and_tern();
+            pack(&[osprey, skiff, tern])
+        };
+        let lacks = |said: &Value, what: &str| {
+            let lacks = said["unsaid"][0]["lacks"].as_array().expect("its lacks");
+            lacks.contains(&json!(what))
+        };
+        let mut stale = machine("tern", 0, 0.0, 40, 5);
+        stale.measured_at = "2026-11-15T23:30:00Z".to_owned();
+        let said = beside(stale);
+        assert!(lacks(&said, "fresh_facts"), "{said}");
+        assert_eq!(
+            (&said["verdict"], &said["cores"], &said["overhead_cores"]),
+            (&Value::Null, &Value::Null, &json!(96)),
+            "facts nine minutes old: {said}"
+        );
+        let mut roomless = machine("tern", 0, 0.0, 40, 5);
+        roomless.room = None;
+        let said = beside(roomless);
+        assert!(lacks(&said, "room"), "{said}");
+        assert_eq!(
+            (&said["verdict"], &said["cores"], &said["overhead_cores"]),
+            (&Value::Null, &Value::Null, &json!(96)),
+            "no room said: {said}"
+        );
+    }
+
+    // The same council: a packer's pass judged what a cordon bites
+    // for among every machine weighed, so a silent one, which the
+    // verdict counted as no room, could be the only other machine a
+    // cordon was laid for, and new work was ordered onto a machine
+    // whose runs in hand nobody knows. The others a cordon bites for
+    // are those the verdict was said of.
+    #[test]
+    fn a_silent_machine_is_no_other_a_cordon_bites_for() {
+        let part = idle_pair_beside_silent_tern();
+        let mut followed = Followed::seasoned();
+        for _ in 1..HELD_FROM {
+            followed.reading(&part);
+        }
+        let reading = followed.reading(&part);
+        let at = reading.at.parse().expect("a time");
+        let act_on = |stands: &[Stands]| {
+            let act = act(Some(&reading), stands, &Standing::None, at);
+            (act.cordoned, act.why, act.beside)
+        };
+        let beside = |on_its_kit, with_a_core_free| Beside {
+            newest_kit: true,
+            on_its_kit,
+            with_a_core_free,
+        };
+        let only_tern = [
+            stood("osprey", Some(1), true, false),
+            stood("skiff", Some(2), true, true),
+            stood("tern", Some(2), true, true),
+        ];
+        assert_eq!(
+            act_on(&only_tern),
+            (None, Why::NoBite, Some(beside(0, 0))),
+            "tern alone is as good, and tern is silent"
+        );
+        let osprey_too = [
+            stood("osprey", Some(2), true, true),
+            stood("skiff", Some(2), true, true),
+            stood("tern", Some(2), true, true),
+        ];
+        assert_eq!(
+            act_on(&osprey_too),
+            (Some("skiff".to_owned()), Why::Held, Some(beside(1, 1))),
+            "osprey is as good, and it alone is counted beside skiff"
+        );
+    }
+
+    // VTE40Q, 7 December 2026: a sentence counts those that say as
+    // the machines counted less the silent, where a watch holds a
+    // verdict of those weighed by name less the silent. The two are
+    // one count: each machine counted is weighed by name, a silent
+    // one among them and one that refuses apart.
+    #[test]
+    fn the_machines_counted_are_those_weighed_by_name() {
+        let said = pack(&[
+            machine("osprey", 0, 0.0, 40, 3),
+            machine("skiff", 0, 0.0, 40, 1),
+            silent(machine("kestrel", 0, 0.0, 40, 0)),
+            refusing(machine("tern", 0, 0.0, 40, 0)),
+        ]);
+        let weighed = said["weighed"].as_array().expect("those weighed");
+        assert_eq!(said["machines"], json!(weighed.len()), "{said}");
+        assert_eq!(said["machines"], 3, "the one that refuses is apart: {said}");
     }
 
     #[test]
