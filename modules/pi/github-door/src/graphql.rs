@@ -592,6 +592,34 @@ mod tests {
     }
 
     #[test]
+    fn a_draft_may_be_marked_ready_and_nothing_beside_it_rides_along() {
+        // merge-net ready marks a draft ready as its writer asks to merge
+        // it, so the list lets that one name; what merges a pull request
+        // or turns one back into a draft stays refused.
+        let listed: Vec<&str> = allowed().iter().map(|entry| entry.name.as_str()).collect();
+        let asked = |field: &str| {
+            let mutation = format!("mutation {{ {field}(input: {{}}) {{ clientMutationId }} }}");
+            judge(&body(&mutation), Carried::Body, &listed)
+        };
+        assert_eq!(
+            asked("markPullRequestReadyForReview"),
+            Ok(Seen::Fields {
+                kind: "mutation",
+                names: vec!["markPullRequestReadyForReview".to_owned()]
+            }),
+            "the list lets a draft be marked ready"
+        );
+        assert_eq!(
+            why(asked("convertPullRequestToDraft")),
+            Why::Mutation,
+            "turning a pull request back into a draft is on no list"
+        );
+        for field in ["enablePullRequestAutoMerge", "mergePullRequest"] {
+            assert_eq!(why(asked(field)), Why::Merge, "{field} keeps its route");
+        }
+    }
+
+    #[test]
     fn the_list_is_plain_names_each_traced_to_a_skill() {
         let list = allowed();
         assert_ne!(list, []);
