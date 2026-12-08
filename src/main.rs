@@ -2316,8 +2316,10 @@ struct Sprouting {
     #[arg(long = "in")]
     folder: Option<PathBuf>,
     /// The cell it comes from, by its address or its quest's id, which
-    /// its quest is tied to on the map: letters, digits and dashes,
-    /// opening with no dash.
+    /// its quest is tied to on the map: one to forty letters, digits
+    /// and dashes, opening with no dash. A session that makes its
+    /// quest from a seed is tied by an address alone: a quest's id is
+    /// left out of the seed, and the log of the node asked says so.
     #[arg(long)]
     from: Option<String>,
     /// From a worker's session: a name for this one start, given

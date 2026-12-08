@@ -172,21 +172,30 @@ async fn a_sprout_names_the_cell_its_work_comes_from_and_counts_toward_its_asker
         Some(Maker::Cell("4UHC5Q".to_owned())),
         "made by the cell that asked"
     );
-    let last_kept = || -> Value {
+    // Our council 000140: tern answers each start as the same hold,
+    // so the book's lines of it are counted, and none is read twice
+    // for a start that kept no line; and the asker's quest is said
+    // by what its presence says, so a book that keeps no quest at
+    // all isn't one that counts toward the asker's.
+    let kept = || -> Vec<Value> {
         fs::read_to_string(&book)
             .expect("a book")
             .lines()
             .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-            .rfind(|line| line["held"] == json!("7e7e7e7e"))
-            .expect("the book keeps its start")
+            .filter(|line| line["held"] == json!("7e7e7e7e"))
+            .collect()
     };
-    let line = last_kept();
+    let counted = presence("01a1", "4UHC5Q")["quest"].clone();
+    assert!(counted.is_string(), "the asker's presence says a quest");
+    let lines = kept();
+    let [line] = lines.as_slice() else {
+        panic!("the book keeps its one start: {lines:?}");
+    };
     assert_eq!(
-        line["started_by"],
-        json!("4UHC5Q"),
-        "counted toward its asker: {line}"
+        (&line["started_by"], &line["quest"]),
+        (&json!("4UHC5Q"), &counted),
+        "counted toward its asker and its asker's quest: {line}"
     );
-    let counted = line["quest"].clone();
 
     // A quest's id names a cell too, and counts as the address did:
     // toward the asker and the asker's quest, never the quest named.
@@ -200,13 +209,20 @@ async fn a_sprout_names_the_cell_its_work_comes_from_and_counts_toward_its_asker
         told.contains(&format!("tie <its id> {quest} --how sprouted-from")),
         "tied to the quest it names: {told}"
     );
-    let line = last_kept();
+    assert_eq!(
+        starts[1].made_by,
+        Some(Maker::Cell("4UHC5Q".to_owned())),
+        "made by the cell that asked, whatever quest is named"
+    );
+    let lines = kept();
+    let [_, line] = lines.as_slice() else {
+        panic!("the book keeps a second start: {lines:?}");
+    };
     assert_eq!(
         (&line["started_by"], &line["quest"]),
         (&json!("4UHC5Q"), &counted),
-        "counted toward its asker and its asker's quest, whatever quest is named: {line}"
+        "counted toward its asker and its asker's quest, never the quest named: {line}"
     );
-    assert_ne!(line["quest"], json!(quest), "never the quest named: {line}");
 
     // Its own cell named is the lane it would have been.
     let own = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "from": "4UHC5Q"});

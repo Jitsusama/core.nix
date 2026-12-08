@@ -49,10 +49,14 @@ fn a_sprout_below_says_what_it_names_besides_to_the_worker_socket() {
         "a join named starts the lane and says it joins none: {said}"
     );
     // Our council 000136: only where the lane began. One refused says
-    // the refusal alone, and nothing of a lane that started.
+    // the refusal alone, and nothing of a lane that started. Our
+    // council 000140: denied by the very words the case above holds,
+    // so a rewording turns that one red before this one passes on
+    // words that are gone.
     let (ran, said) = worker_sprouts(home.path(), &rows, worker, &["--join"]);
     assert!(
-        !ran && said.contains("asked of the worker socket") && !said.contains("it started"),
+        !ran && said.contains("asked of the worker socket")
+            && !said.contains("--join joins nothing"),
         "a join named of a lane refused says no lane started: {said}"
     );
     let asks: Vec<serde_json::Value> = asked

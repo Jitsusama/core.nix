@@ -827,7 +827,8 @@ pub struct Sprout {
     /// The repository's folder it works in, as the asker names it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder: Option<PathBuf>,
-    /// The cell it comes from, by address, which its quest is tied to.
+    /// The cell it comes from, by its address or its quest's id, which
+    /// its quest is tied to ([`crate::sprout::origin_cell`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<String>,
     /// The machine it starts on, by name.
