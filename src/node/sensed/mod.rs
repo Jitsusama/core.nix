@@ -548,6 +548,7 @@ impl Tray {
         // one cell holds and nothing of how many cells there are.
         let first = (session.to_owned(), String::new());
         let mut held = self.lock();
+        let by = after;
         let after = if after > held.seq { 0 } else { after };
         let Held {
             records,
@@ -567,7 +568,7 @@ impl Tray {
         // What it is shown is marked so, and is read once it asks on
         // past it, which rests with it: one read stands again at its
         // count, and one unread at the next.
-        let (shown, moved) = record::answered(read, after, proof, may);
+        let (shown, moved) = record::answered(read, (after, by), proof, may);
         *unrested |= moved;
         shown
     }
