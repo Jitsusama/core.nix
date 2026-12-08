@@ -459,7 +459,13 @@ fn speaks_with(
     }
     // One that goes at another commit says nothing of the run at this.
     // A log that isn't there is of no run started here, so none speaks.
-    words(root, commit).is_some_and(|words| !passed(&words))
+    // One that is there and can't be read is of a run nothing is known
+    // of, which speaks as one going does: read as no run, the head
+    // was weighed over a run that may have failed (council 000067).
+    match kept(root, commit) {
+        Ok(words) => !passed(&words),
+        Err(why) => why.kind() != std::io::ErrorKind::NotFound,
+    }
 }
 
 /// The words of the run started at `commit`, or none where none was
@@ -467,9 +473,10 @@ fn speaks_with(
 /// says goes into them: read as text, one byte of it that is no UTF-8
 /// made the log read as no run, which neither spoke for the head nor
 /// was waited for while it went (council 000060, F26).
+///
+/// Only `offer` reads them so, to tell a run that failed: a log it
+/// can't read is started again there, which writes it anew.
 fn words(root: &Path, commit: &str) -> Option<String> {
-    // A log that isn't there, or can't be read, is of a commit no run
-    // was started at from here.
     kept(root, commit).ok()
 }
 
@@ -1313,20 +1320,34 @@ mod tests {
         // same head. Asked from there, no unit of that tree's goes, and
         // the log, which has no ending while the run goes, was read
         // only for one that failed: the head was weighed over the run.
+        // Read as text, one byte of a check's that is no UTF-8 made
+        // the log read as no run (council 000060, F26), and so did a
+        // log that is there and can't be read, here a folder.
         let folder = Path::new("/trees/another-tree");
-        let root = state("speaks-unended");
-        let log = log(&root, "c1");
-        std::fs::create_dir_all(log.parent().unwrap()).unwrap();
-        std::fs::write(&log, "changed-checks: evaluates the tree\n").unwrap();
-        let stand_ins = StandIns::new("rerun-speaks-unended", "machine");
-        let spoke = stand_ins.with(nothing, |manager| {
-            speaks_with(&root, folder, "c1", &[], manager)
-        });
-        let _ = std::fs::remove_dir_all(&root);
-        assert!(
-            spoke,
-            "a run that goes on as another tree's unit didn't speak for its head"
-        );
+        let clean = b"changed-checks: evaluates the tree\n".as_slice();
+        let torn = b"along \xff the way\n".as_slice();
+        for (name, words) in [
+            ("speaks-unended", Some(clean)),
+            ("speaks-torn", Some(torn)),
+            ("speaks-unread", None),
+        ] {
+            let root = state(name);
+            let log = log(&root, "c1");
+            std::fs::create_dir_all(log.parent().unwrap()).unwrap();
+            match words {
+                Some(words) => std::fs::write(&log, words).unwrap(),
+                None => std::fs::create_dir(&log).unwrap(),
+            }
+            let stand_ins = StandIns::new(&format!("rerun-{name}"), "machine");
+            let spoke = stand_ins.with(nothing, |manager| {
+                speaks_with(&root, folder, "c1", &[], manager)
+            });
+            let _ = std::fs::remove_dir_all(&root);
+            assert!(
+                spoke,
+                "{name}: a run that goes on as another tree's unit didn't speak for its head"
+            );
+        }
     }
 
     #[test]
