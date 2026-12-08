@@ -1422,6 +1422,152 @@ fn an_imbalanced_realm_leans_to_the_least_loaded_that_doesnt_refuse() {
     assert!(shown.contains(none), "{shown}");
 }
 
+// Our council on a reading's one freshness (8 December 2026): the
+// imbalanced sentence still said new work leans to a machine whose
+// facts are too old to place by, a line from the one saying no new
+// work should go there. Such a one is passed over for the next, as
+// one that refuses is, and named only where no other that doesn't
+// refuse is left, saying why nothing leans there.
+#[test]
+fn an_imbalanced_realm_leans_to_the_least_loaded_whose_facts_are_fresh() {
+    let most = machine("kestrel", 0.9, 28, 1.75);
+    let mut next = machine("osprey", 0.4, 13, 1.08);
+    next.room = true;
+    let mut lightest = cool("tern", 0.05);
+    lightest.age = Some(super::super::STALE_SECONDS + 1);
+    let shown = whole(
+        vec![most.clone(), next, lightest.clone()],
+        vec![Flag::Imbalanced],
+    );
+    let leans = "imbalanced: kestrel carries 90% and 1.75 busy sessions a core, osprey 40% and \
+                 1.08; place weighs headroom, so new work leans to osprey until the two even \
+                 out\n";
+    assert!(shown.contains(leans), "{shown}");
+    let shown = whole(vec![most.clone(), lightest.clone()], vec![Flag::Imbalanced]);
+    let none = "imbalanced: kestrel carries 90% and 1.75 busy sessions a core, tern 5% and \
+                0.10; place weighs headroom, which would lean new work to tern, but its \
+                facts can't be placed by\n";
+    assert!(shown.contains(none), "{shown}");
+    // One that refuses goes before one with old facts: what it
+    // refuses is its own word, and holds whatever its facts' age.
+    let both = refusing_by(&lightest, "stepping", "not yet keyed");
+    let shown = whole(vec![most, both], vec![Flag::Imbalanced]);
+    let refuses = "which would lean new work to tern, but it takes only work that tolerates \
+                   `stepping`\n";
+    assert!(shown.contains(refuses), "{shown}");
+}
+
+// Our council on that cut (000200, 000201): with a lighter machine
+// that refuses beside it, the stale one is still the one named, as it
+// is the least loaded that doesn't refuse.
+#[test]
+fn a_stale_machine_is_named_past_a_lighter_one_that_refuses() {
+    let mut stale = cool("tern", 0.05);
+    stale.age = Some(super::super::STALE_SECONDS + 1);
+    let lighter = refusing_by(&cool("wren", 0.02), "stepping", "not yet keyed");
+    let shown = whole(
+        vec![machine("kestrel", 0.9, 28, 1.75), stale, lighter],
+        vec![Flag::Imbalanced],
+    );
+    let named = "which would lean new work to tern, but its facts can't be placed by\n";
+    assert!(shown.contains(named), "{shown}");
+}
+
+/// A machine with room whose facts are a second too old to place by.
+fn old(name: &str) -> Load {
+    let mut one = cool(name, 0.2);
+    one.age = Some(super::super::STALE_SECONDS + 1);
+    one
+}
+
+/// What is said of a reading where kestrel is over, `others` are the
+/// rows beside it, and it is held hot while each of `cools` is cool.
+fn held_beside(cools: &[&str], others: Vec<Load>) -> String {
+    let held = hot_while("kestrel", cools);
+    let mut rows = vec![machine("kestrel", 0.9, 28, 1.75)];
+    rows.extend(others);
+    let mut read = reading(rows, None, held.clone());
+    read.held = Some(held);
+    said(&read, "work", crate::swarm::WHOLE, false)
+}
+
+/// The line of flags held saying `what`.
+fn held_line(what: &str) -> String {
+    format!("held: {what}, in most of the last ten minutes\n")
+}
+
+// And the flags held counted such a machine as cool still, so the two
+// lines of one reading said different counts. It is counted out, as
+// its sentence leaves it out.
+#[test]
+fn the_flags_held_count_out_a_machine_whose_facts_arent_fresh() {
+    let shown = held_beside(
+        &["osprey", "tern", "wren"],
+        vec![old("osprey"), cool("tern", 0.1), cool("wren", 0.1)],
+    );
+    assert!(
+        shown.contains("kestrel is over while 2 machines have room"),
+        "{shown}"
+    );
+    let fewer = held_line("kestrel hot while 2 cool");
+    assert!(
+        shown.contains(&fewer),
+        "as its sentence counts them: {shown}"
+    );
+}
+
+// Our council on that cut (000201): one fresh beside one stale is the
+// one named, which no drawing reached.
+#[test]
+fn the_flags_held_name_the_one_fresh_machine_beside_a_stale_one() {
+    let shown = held_beside(&["osprey", "tern"], vec![old("osprey"), cool("tern", 0.1)]);
+    let one = held_line("kestrel hot while tern cool");
+    assert!(shown.contains(&one), "{shown}");
+}
+
+// A hot machine with none left beside it says so, whether three are
+// stale or the one pair a small realm holds.
+#[test]
+fn the_flags_held_say_where_none_with_room_has_fresh_facts() {
+    let none = held_line("kestrel hot while none with room has fresh facts");
+    let shown = held_beside(
+        &["osprey", "tern", "wren"],
+        vec![old("osprey"), old("tern"), old("wren")],
+    );
+    assert!(shown.contains(&none), "{shown}");
+    let shown = held_beside(&["osprey"], vec![old("osprey")]);
+    assert!(shown.contains(&none), "of the one pair: {shown}");
+    // One that is stale and refuses is said as refusing, as in the
+    // sentence above: what it refuses is its own word.
+    let both = refusing_by(&old("osprey"), "stepping", "not yet keyed");
+    let shown = held_beside(&["osprey"], vec![both]);
+    let refuses = held_line("kestrel hot while each with room refuses");
+    assert!(shown.contains(&refuses), "{shown}");
+}
+
+// Our council on two cuts of this (000200, 000201): where a machine
+// with fresh facts refused beside the stale ones, the line first said
+// none with room had fresh facts, and then that none takes new work,
+// though a room that lacks a thing still takes runs and the sentence
+// above says so. It says what is true of each: it refuses, by its
+// row's own word, or has no fresh facts.
+#[test]
+fn the_flags_held_say_both_where_some_are_stale_and_the_rest_refuse() {
+    let either = held_line("kestrel hot while each with room refuses or has no fresh facts");
+    let step = refusing_by(&cool("wren", 0.1), "stepping", "not yet keyed");
+    let shown = held_beside(
+        &["osprey", "tern", "wren"],
+        vec![old("osprey"), old("tern"), step],
+    );
+    let above = "kestrel is over while 3 machines have room, but 2 of them say no fresh facts";
+    assert!(shown.contains(above), "{shown}");
+    assert!(shown.contains(&either), "as its sentence says: {shown}");
+    let shown = held_beside(&["osprey", "tern"], vec![old("osprey"), lacking("tern")]);
+    assert!(shown.contains("and tern takes runs"), "{shown}");
+    assert!(shown.contains(&either), "{shown}");
+    assert!(!shown.contains("takes new work"), "{shown}");
+}
+
 // The flags held said each pair too, 27 of them in a line.
 #[test]
 fn the_flags_held_count_the_machines_with_room_beside_a_hot_one() {
