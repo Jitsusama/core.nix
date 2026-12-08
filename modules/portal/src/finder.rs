@@ -153,7 +153,7 @@ impl Lists {
             Self::Receptors => "what takes in from outside, and how much today",
             Self::Said => "what you said to cells from outside them, newest first",
             Self::Outline => "the parts of the screen of the cell shown, its boxes folded",
-            Self::Search => "what every cell says, asks and did, and what you said to it",
+            Self::Search => "what each cell says, asks, did, murmured and was told",
         }
     }
 
