@@ -2,7 +2,7 @@
 //! stores of the machines discovery finds, holds the sessions and messages
 //! in memory, and serves the local socket every client reads.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::fmt::Write as _;
 use std::fs;
 use std::io;
@@ -138,6 +138,15 @@ pub(crate) const REDIAL_MOST: Duration = Duration::from_secs(60);
 /// time, so its waits go on doubling past [`REDIAL_MOST`] to this. One
 /// that comes up and stands a while starts the waits over.
 const REDIAL_UNHEARD_MOST: Duration = Duration::from_secs(600);
+
+/// How often a move of this machine's own addresses has one way
+/// dialled early ([`Hurried::waited`]), and in how long: each starts
+/// the way's waits over, which is five or six dials in the minute
+/// after, so an address that flaps on must not do it for good. Three,
+/// since a machine that changes networks often moves more than once
+/// as the new one comes through.
+const HURRIES_MOST: usize = 3;
+const HURRIED_WITHIN: Duration = Duration::from_secs(600);
 
 /// How lately a link must have dropped for a start naming its machine to
 /// wait for it to link again, and how long that start waits at most,
@@ -3382,16 +3391,17 @@ async fn linking(
             ),
         }
         let (now, next) = redial_waits(wait, started.elapsed(), up, ever_up);
-        wait = hurried.waited(now, next).await;
+        wait = hurried.waited((now, next), ever_up, &*dial).await;
     }
 }
 
 /// What hurries one way's waits before it dials again: the moves of
 /// this machine's addresses to where it has one to send from, as the
-/// way last saw them counted, and when a move last hurried it.
+/// way last saw them counted, and when a move hurried it, each time
+/// in the last [`HURRIED_WITHIN`], the oldest first.
 struct Hurried {
     counted: watch::Receiver<u64>,
-    last: Option<tokio::time::Instant>,
+    hurried: VecDeque<tokio::time::Instant>,
 }
 
 impl Hurried {
@@ -3400,30 +3410,57 @@ impl Hurried {
     fn by(moved: &link::moved::Moved) -> Self {
         Self {
             counted: moved.moves(),
-            last: None,
+            hurried: VecDeque::new(),
         }
     }
 
     /// Waits `now` before a link dials again, or less where this
     /// machine's addresses moved to where it has one to send from
     /// since the way last waited, and answers the wait after that
-    /// one: `next`, or after a move the first again. A dial that
-    /// failed over the network this machine was on says nothing of
-    /// the one it is on now, so it is tried again [`REDIAL_FIRST`]
-    /// after it failed, or the moment the move is counted where that
-    /// is later, and its waits start over. A move counted while the
-    /// dial still hung is one, since that dial began on the network
-    /// the machine has left; so is one counted while a link stood,
-    /// though the wait after a link that stood is the first anyway.
+    /// one: `next`, or after a move the first again where a link to
+    /// the machine came up `ever` since this node started, and `now`
+    /// over again where none did. A dial that failed over the
+    /// network this machine was on says nothing of the one it is on
+    /// now, so it is tried again [`REDIAL_FIRST`] after it failed,
+    /// or the moment the move is counted where that is later. A
+    /// move counted while the dial still hung is one, since that
+    /// dial began on the network the machine has left; so is one
+    /// counted while a link stood, though the wait after a link
+    /// that stood is the first anyway.
     ///
-    /// A move hurries a way once in [`REDIAL_MOST`] and no more: an
-    /// address that flaps, or that a neighbour on the network
-    /// steers, would else have every failed way dialled at each
-    /// look for as long as it went on. The moves counted meanwhile
-    /// hurry nothing, then or after. A way whose dial starts a
-    /// provider's program still takes its turn ([`taking_a_turn`]),
-    /// so a move starts no more of those at once than that lets.
-    async fn waited(&mut self, now: Duration, next: Duration) -> Duration {
+    /// A move is judged as the way sees it, which is as it waits:
+    /// one counted while it dialled, took its turn or held a link
+    /// is seen as its next wait starts, whenever it was counted.
+    ///
+    /// A move hurries a way [`HURRIES_MOST`] times in
+    /// [`HURRIED_WITHIN`] and no more: an address that flaps, or
+    /// that a neighbour on the network steers, would else have
+    /// every failed way dialled over and over for as long as it
+    /// went on. A move the way sees with none left hurries nothing,
+    /// then or after, and the way says so in the log as its last is
+    /// spent. A move seen in a wait no longer than the first
+    /// shortens nothing, so it spends none and changes no wait: the
+    /// move that ended a link is seen so, and leaves the way its
+    /// hurries for the moves after, as the new network comes
+    /// through.
+    ///
+    /// A way to a machine that never came up is dialled once at a
+    /// hurry and keeps the wait it had: most such are gone for
+    /// good, a room whose login ran out or that was taken down, and
+    /// waits started over would dial each nine times in the quarter
+    /// of an hour after every move. So one is dialled at most four
+    /// times in ten minutes however the addresses flap, where its
+    /// waits alone dial it once.
+    ///
+    /// A way whose dial starts a provider's program still
+    /// takes its turn ([`taking_a_turn`]), so a move starts no more
+    /// of those at once than that lets.
+    async fn waited(
+        &mut self,
+        (now, next): (Duration, Duration),
+        ever: bool,
+        dial: &impl Dial,
+    ) -> Duration {
         let soonest = tokio::time::Instant::now() + now.min(REDIAL_FIRST);
         let waited = tokio::time::sleep(now);
         tokio::pin!(waited);
@@ -3431,15 +3468,38 @@ impl Hurried {
             tokio::select! {
                 () = &mut waited => return next,
                 Ok(()) = self.counted.changed() => {
-                    if self.last.is_some_and(|last| last.elapsed() < REDIAL_MOST) {
+                    if now <= REDIAL_FIRST || !self.hurries(dial) {
                         continue;
                     }
                     tokio::time::sleep_until(soonest).await;
-                    self.last = Some(tokio::time::Instant::now());
-                    return REDIAL_FIRST;
+                    return if ever { REDIAL_FIRST } else { now };
                 }
             }
         }
+    }
+
+    /// Whether a move seen now hurries the way over `dial`, which it
+    /// then counts as one of its [`HURRIES_MOST`].
+    fn hurries(&mut self, dial: &impl Dial) -> bool {
+        let now = tokio::time::Instant::now();
+        while (self.hurried.front())
+            .is_some_and(|hurried| now.duration_since(*hurried) >= HURRIED_WITHIN)
+        {
+            self.hurried.pop_front();
+        }
+        if self.hurried.len() >= HURRIES_MOST {
+            return false;
+        }
+        self.hurried.push_back(now);
+        if self.hurried.len() == HURRIES_MOST {
+            said!(
+                "the link over {} was dialled early {HURRIES_MOST} times in \
+                 {HURRIED_WITHIN:?} as this machine's own addresses moved, and is dialled \
+                 early at no move more until one of those is that long past",
+                dial.describe()
+            );
+        }
+        true
     }
 }
 
