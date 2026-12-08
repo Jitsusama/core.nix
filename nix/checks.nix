@@ -44,9 +44,19 @@ let
   # here too, beside the gate it serves. The rise cases and the red-first
   # check's run again under the one true awk, a Mac's own, since the gate
   # weighs a rise, and the check reads Rust, with whatever awk its host has.
+  # On Linux the red-first check's cases have util-linux's flock, so the two
+  # of a place another shell really holds run there; a Mac's say they didn't.
   gateHolds =
     named:
-    inTree "merge-gate-holds" [ pkgs.git pkgs.shellcheck ] ''
+    inTree "merge-gate-holds"
+      (
+        [
+          pkgs.git
+          pkgs.shellcheck
+        ]
+        ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.util-linux
+      )
+      ''
       ${inUtf8}
       shellcheck --enable=all --external-sources scripts/merge-gate.sh scripts/gate-test-kit.sh \
         scripts/merge-gate-test.sh scripts/merge-gate-rise-test.sh scripts/merge-train.sh \

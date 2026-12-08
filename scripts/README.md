@@ -172,10 +172,24 @@ Programs run beside the repository rather than built into the command:
   A writer may run it beside the suite rather than after it where a
   third build slot is free, asking the cores through the door
   (`pick-room --cores N`): its own gate's order, and no rule.
-  Where `CARGO_TARGET_DIR` is set it builds into a folder under that
-  one of the tree's own, so a build folder trees share never holds
-  main's code as a tree's build.
-- `red-first-test.sh`: its cases, with a stand-in cargo, which
+  Where `CARGO_TARGET_DIR` is set it lays main's code and builds it in
+  a place kept under that folder, `red-first-kept/1` to `4`, whatever
+  tree asks: the compiler keeps its work by the path a tree is built
+  at, so a path that stays builds in some two minutes what a new one
+  builds in eight. One run holds a place at a time, by `flock`; with
+  all four held, or no `flock`, it builds in a folder of the asking
+  tree's own, as every run did before. Either way a build folder
+  trees share never holds main's code as a tree's build, and a run
+  in which cargo doesn't say it compiled the tree laid there isn't
+  judged. With no `CARGO_TARGET_DIR` the build goes with the run, so
+  name one. It builds only the targets that hold the tests added:
+  the library's tests for a test under `src`, `tests/NAME.rs` for
+  one there, and every target for one anywhere else or one those
+  targets never name. A test added by a commit that is no `test`
+  commit goes with that commit, so where every test did, nothing is
+  built. Where it can't judge for a tree that doesn't compile or a
+  run that names no test, its last line says what to do next.
+- `red-first-test.sh`: its cases, with a stand-in cargo and flock, which
   `merge-gate-holds` runs, and runs again under the one true awk
 - `merge-gate-test.sh`: the gate's cases, each in a repository made for
   it, which `nix/checks.nix` runs as `merge-gate-holds`

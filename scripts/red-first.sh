@@ -21,12 +21,36 @@
 # commit that won't revert cleanly, a tree that doesn't compile, a test
 # ignored or never named, or results of one name that disagree.
 #
-# Where CARGO_TARGET_DIR names a build folder, main's code is built into
-# a folder under it of this tree's own, `red-first-` and a sum of the
-# tree's path: cargo keys the crate alike in every tree, so a tree whose
-# sources read older than a build of main's code made in a shared folder
-# would run that build as its own, as one did on 5 December. A tree's
-# runs share theirs, so only the first builds what the crate needs.
+# Where CARGO_TARGET_DIR names a build folder, main's code is laid and
+# built in a place kept under it, `red-first-kept` and a number: the
+# tree at its `tree`, the build in its `built`. The compiler keeps its
+# work by the path a tree is built at, so main's code laid at a path
+# that stays builds in some two minutes what the same code laid at a
+# new one builds in eight. Until the change after 8 December 2026 the
+# folder was named for the tree asked in and main's code laid under
+# TMPDIR, so every run built it cold. One run holds a place at a time,
+# by a lock on its `lock` that ends with the run however it ends. A
+# run that finds a place held takes the next, of four; one that finds
+# all four held, or no `flock` to hold one by, builds as before: main's
+# code laid under TMPDIR, built into a folder of the asking tree's own,
+# `red-first-` and a sum of its path. With no CARGO_TARGET_DIR the
+# build lies in the clone and goes with it, and the run says so.
+#
+# Cargo keys the crate alike in every tree, so a tree whose sources
+# read older than a build of main's code made in a shared folder would
+# run that build as its own, as one did on 5 December. So no folder
+# named here is one a tree builds its own code into; main's code is
+# laid anew for every run, after its place is held; and a run in which
+# cargo doesn't say it compiled the tree laid here is not judged (exit
+# 2), since its results may be another build's.
+#
+# Only the targets that hold the tests added are built: the library's
+# tests for one added under `src`, `tests/NAME.rs` for one added there.
+# For a test added anywhere else, as in `src/main.rs` or a folder under
+# `tests`, and where the targets built name no result for a test, every
+# target is built, as all were for every run until that change; so a
+# test of the same name in a target the change adds none to is no
+# longer run, and can't disagree.
 #
 # A test that pins what already held passes on main's code by its
 # nature, and is wanted: it goes in a `test` commit of its own whose
@@ -122,7 +146,8 @@
 # It reads the repository from its top, wherever it is asked from: git
 # reads a path given it as from the folder it is run in.
 #
-# RED_FIRST_CARGO names the cargo to run, for this script's own tests.
+# RED_FIRST_CARGO names the cargo to run, and RED_FIRST_FLOCK the flock,
+# for this script's own tests.
 set -euo pipefail
 # What a writer's shell may hold that bends what git reads here: how
 # a path asked for is matched, which left `*.rs` matching no file,
@@ -696,12 +721,44 @@ if [[ -n ${merges} ]]; then
   exit 2
 fi
 
-if [[ -n ${CARGO_TARGET_DIR:-} ]]; then
-  sum=$(cksum <<< "${top}")
-  export CARGO_TARGET_DIR="${CARGO_TARGET_DIR}/red-first-${sum%% *}"
-fi
 red=$(mktemp -d)
-trap 'rm -rf "${red}"' EXIT
+tree=${red}/tree
+trap 'rm -rf "${red}" "${tree}"' EXIT
+# A place kept for main's code, held by a lock for as long as this
+# shell or anything it started lives: the lock is on a file this
+# shell holds open, which cargo and what it runs hold open too.
+flock=${RED_FIRST_FLOCK:-flock}
+place=""
+if [[ -n ${CARGO_TARGET_DIR:-} ]]; then
+  if command -v "${flock}" > /dev/null 2>&1; then
+    for number in 1 2 3 4; do
+      mkdir -p "${CARGO_TARGET_DIR}/red-first-kept/${number}" 2> /dev/null || break
+      place=$(CDPATH="" cd -- "${CARGO_TARGET_DIR}/red-first-kept/${number}" && pwd)
+      : 2> /dev/null >> "${place}/lock" || break
+      exec {held}>> "${place}/lock"
+      if "${flock}" -n "${held}" 2> /dev/null; then
+        break
+      fi
+      exec {held}>&-
+      place=""
+    done
+  fi
+  if [[ -n ${place} && -w ${place}/lock ]]; then
+    tree=${place}/tree
+    rm -rf "${tree}"
+    export CARGO_TARGET_DIR="${place}/built"
+  else
+    place=""
+    sum=$(cksum <<< "${top}")
+    export CARGO_TARGET_DIR="${CARGO_TARGET_DIR}/red-first-${sum%% *}"
+    echo "red-first: no place under CARGO_TARGET_DIR could be held for main's code (four" \
+      "runs hold theirs, or there is no flock here), so it is built as a tree's first" \
+      "run builds it, in ${CARGO_TARGET_DIR}." >&2
+  fi
+else
+  echo "red-first: CARGO_TARGET_DIR names no build folder, so main's code is built in a" \
+    "folder that goes with this run; name one and the next run builds on this one's." >&2
+fi
 # The clone takes no template and names no folder of hooks, so no
 # hook of the shell's or of a writer's own settings runs in it:
 # until the change after 7 December 2026's second a folder of
@@ -710,7 +767,7 @@ trap 'rm -rf "${red}"' EXIT
 # it name a program to watch its files, which git runs as a hook
 # wherever it reads an index, whatever folder of hooks is named.
 git clone -q --shared --no-checkout --template= -c core.hooksPath=/dev/null \
-  -c core.fsmonitor=false "${top}" "${red}/tree"
+  -c core.fsmonitor=false "${top}" "${tree}"
 # Cargo reads `.cargo/config.toml`, and `.cargo/config` as it was
 # named before, in every folder above the one it runs in, and a
 # config names programs it runs; it reads a `Cargo.toml` there
@@ -743,7 +800,9 @@ if [[ ${home_named} == /* && ${home_named##*/} == .cargo ]] &&
   homes_in=$(CDPATH="" cd -- "${home_named%.cargo}" 2> /dev/null && pwd -P); then
   [[ ${homes_in} == / ]] || homes_in+=/
 fi
-clone_at=$(CDPATH="" cd -- "${red}" && pwd -P)
+clone_at=$(CDPATH="" cd -- "${tree%/tree}" && pwd -P)
+elsewhere="set TMPDIR to a folder of your own"
+[[ -z ${place} ]] || elsewhere="name a build folder by CARGO_TARGET_DIR"
 anothers() {
   local above=${clone_at} file
   while [[ -n ${above} ]]; do
@@ -758,14 +817,15 @@ anothers() {
       if [[ -e ${file} || -L ${file} ]]; then
         echo "Can't judge: cargo would read ${file}, which lies above the folder this check" \
           "clones into and not above the repository, so it may be another's;" \
-          "set TMPDIR to a folder of your own with none such above it and run this again."
+          "${elsewhere} with none such above it and run this again."
         exit 2
       fi
     done
   done
 }
 anothers
-cd "${red}/tree"
+cd "${tree}"
+tree_at=$(pwd -P)
 git -c advice.detachedHead=false checkout -q "${head}"
 # Newest first, so each revert meets the code as its commit left it.
 reverted=0
@@ -1063,53 +1123,152 @@ fi
 # filter matches more than its own test, so only a result whose last
 # part is the name counts.
 mapfile -t asked <<< "${names}"
-anothers
-ran=$("${cargo}" test --no-fail-fast -- "${asked[@]}" 2>&1) || true
-if [[ ${ran} == *"error: could not compile"* || ${ran} == *$'\nerror['* ]]; then
-  echo "Can't judge: main's code with HEAD's tests doesn't compile:"
-  grep -E '^error' <<< "${ran}" || true
+
+# The tests main's code here no longer holds: one added by a commit
+# reverted here went with it, so no build names it. Until the change
+# after 8 December 2026 every target was built to find that out, and
+# the run ended saying no test's result, or none for that test.
+gone=()
+for name in "${asked[@]}"; do
+  found=0
+  git grep -q -E "fn ${name}([^A-Za-z0-9_]|\$)" "${main_code}" -- '*.rs' || found=$?
+  ((found != 1)) || gone+=("${name}")
+done
+if ((${#gone[@]} == ${#asked[@]})); then
+  echo "Can't judge: main's code here holds none of the tests HEAD adds (${gone[*]}):" \
+    "each was added by a commit reverted here and went with the code it tests, so" \
+    "nothing was built."
+  echo "Next: put the tests in a \`test\` commit of their own, before the code they hold" \
+    "to (\`test(scope): ...\`), as a change here lands its test first; then run this again."
   exit 2
+fi
+
+# The targets that hold the tests added, by the file each was added
+# in: the library's tests for a file under `src`, `tests/NAME.rs` for
+# that file. A test added anywhere else, a file git can't show or
+# names in quotes, or names that aren't the ones read above from the
+# whole change leave `targets` empty, which builds every target.
+targets=() programs=() library="" every="" held_names=""
+holders=$(git -c core.quotePath=false diff --no-color --no-ext-diff --find-renames \
+  --name-only "${base}" "${head}" -- '*.rs') || every=1
+while IFS= read -r file; do
+  [[ -n ${file} && -z ${every} ]] || continue
+  in_file=$(git diff "${own_patch[@]}" "${base}" "${head}" -- ":(literal)${file}") || every=1
+  in_file=$(named <<< "${in_file}")
+  [[ -n ${in_file} ]] || continue
+  held_names+=${in_file}$'\n'
+  case ${file} in
+    src/main.rs | src/bin/* | tests/*/*) every=1 ;;
+    src/*) library=1 ;;
+    tests/*)
+      program=${file#tests/}
+      programs+=("${program%.rs}")
+      ;;
+    *) every=1 ;;
+  esac
+done <<< "${holders}"
+held_names=$(sort -u <<< "${held_names}" | sed '/^$/d')
+[[ ${held_names} == "${names}" ]] || every=1
+if [[ -z ${every} ]]; then
+  [[ -z ${library} ]] || targets+=(--lib)
+  if ((${#programs[@]})); then
+    for program in "${programs[@]}"; do
+      targets+=(--test "${program}")
+    done
+  fi
+fi
+
+# One run of the tests asked, over the targets given, or over every
+# target given none. A run that says a result but not that cargo
+# compiled the tree laid here read another build's, as a tree did on
+# 5 December, so it isn't judged.
+run() {
+  anothers
+  ran=$(CARGO_TERM_QUIET=false "${cargo}" test --no-fail-fast "$@" -- "${asked[@]}" 2>&1) ||
+    true
+  if [[ ${ran} == *"error: could not compile"* || ${ran} == *$'\nerror['* ]]; then
+    echo "Can't judge: main's code with HEAD's tests doesn't compile:"
+    grep -E '^error' <<< "${ran}" || true
+    echo "Next: a test must build on the code its change starts from. Where one names" \
+      "what only the change adds, give its \`test\` commit a stand-in that compiles and" \
+      "fails, as a function whose body is \`todo!()\`, so the test is red there for want" \
+      "of the change; then run this again."
+    exit 2
+  fi
+  if grep -qE '^test .* \.\.\. ' <<< "${ran}" &&
+    ! at="(${tree_at})" awk '$1 == "Compiling" && index($0, ENVIRON["at"]) { built = 1 }
+      END { exit !built }' <<< "${ran}"; then
+    echo "Can't judge: cargo said results without saying it compiled main's code as laid" \
+      "here, ${tree_at}, so they may be of a build another tree left in" \
+      "${CARGO_TARGET_DIR:-its build folder}."
+    echo "Next: run this again; where it says this twice, take that folder away and run" \
+      "it once more."
+    exit 2
+  fi
+}
+
+# Each result whose last part is the name, as libtest says it: `ok`,
+# `FAILED` or `ignored`, after a `- should panic` where the test has one.
+judge() {
+  green=() unheld=() unnamed=() skipped=() unclear=() reds=0 held_pins=0 said=""
+  for name in "${asked[@]}"; do
+    verdicts=$(awk -v name="${name}" '
+      $1 == "test" {
+        for (i = 3; i < NF; i++) if ($i == "...") break
+        if (i == NF) next
+        n = split($2, part, "::")
+        if (part[n] == name) { v = $(i + 1); sub(/,$/, "", v); print v }
+      }
+    ' <<< "${ran}" | sort -u)
+    case ${verdicts} in
+      '') unnamed+=("${name}") ;;
+      ok)
+        if [[ -n ${pin[${name}]:-} ]]; then
+          said+="pin: ${name}"$'\n'
+          held_pins=$((held_pins + 1))
+        else
+          green+=("${name}")
+        fi
+        ;;
+      FAILED)
+        if [[ -n ${pin[${name}]:-} ]]; then
+          unheld+=("${name}")
+        else
+          said+="red: ${name}"$'\n'
+          reds=$((reds + 1))
+        fi
+        ;;
+      *ignored*) skipped+=("${name}") ;;
+      *) unclear+=("${name}") ;;
+    esac
+  done
+}
+run ${targets[@]+"${targets[@]}"}
+judge
+# A test the targets built name no result for, other than one main's
+# code no longer holds, may lie in a target this didn't take it for:
+# every target is built, as all were until that change.
+if ((${#targets[@]})) && ((${#unnamed[@]} > ${#gone[@]})); then
+  echo "The targets the tests were added to (${targets[*]}) name no result for some of" \
+    "them (${unnamed[*]}), so every target is built."
+  run
+  judge
 fi
 if ! grep -qE '^test .* \.\.\. ' <<< "${ran}"; then
   echo "Can't judge: the run said no test's result, ending:"
   tail -n 20 <<< "${ran}"
+  if grep -q '^test result:' <<< "${ran}"; then
+    echo "Next: cargo ran, and no test it built is one HEAD adds. See that each is a" \
+      "function under \`#[test]\` the build doesn't leave out (a \`#[cfg]\` over it or its" \
+      "module, a file no \`mod\` names), then run this again."
+  else
+    echo "Next: cargo ran no test at all. Run \`${cargo} test --no-run\` from the" \
+      "repository's top in the dev shell (\`nix develop\`) for cargo's own words, mend" \
+      "what it names, then run this again."
+  fi
   exit 2
 fi
-
-# Each result whose last part is the name, as libtest says it: `ok`,
-# `FAILED` or `ignored`, after a `- should panic` where the test has one.
-green=() unheld=() unnamed=() skipped=() unclear=() reds=0 held_pins=0
-for name in "${asked[@]}"; do
-  verdicts=$(awk -v name="${name}" '
-    $1 == "test" {
-      for (i = 3; i < NF; i++) if ($i == "...") break
-      if (i == NF) next
-      n = split($2, part, "::")
-      if (part[n] == name) { v = $(i + 1); sub(/,$/, "", v); print v }
-    }
-  ' <<< "${ran}" | sort -u)
-  case ${verdicts} in
-    '') unnamed+=("${name}") ;;
-    ok)
-      if [[ -n ${pin[${name}]:-} ]]; then
-        echo "pin: ${name}"
-        held_pins=$((held_pins + 1))
-      else
-        green+=("${name}")
-      fi
-      ;;
-    FAILED)
-      if [[ -n ${pin[${name}]:-} ]]; then
-        unheld+=("${name}")
-      else
-        echo "red: ${name}"
-        reds=$((reds + 1))
-      fi
-      ;;
-    *ignored*) skipped+=("${name}") ;;
-    *) unclear+=("${name}") ;;
-  esac
-done
+printf '%s' "${said}"
 if ((${#unnamed[@]})); then
   echo "Can't judge: the run named no result for ${unnamed[*]}, so it may not be built."
 fi
