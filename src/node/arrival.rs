@@ -283,9 +283,8 @@ impl Arrivals {
             })
             .map(|(id, _)| id.clone())
             .collect();
-        for (id, one) in kept.iter_mut() {
-            one.stands = !taken.contains(id);
-        }
+        let read_before = |id: &str| arrived.iter().all(|(new, _)| new != id);
+        sets_standing(&mut kept, &taken, |id| runs(id) && read_before(id));
         says_arrived(&kept, &arrived);
         let moved = cells_of(&kept) != before;
         if moved {
@@ -440,8 +439,42 @@ fn says_arrived(kept: &BTreeMap<String, Kept>, arrived: &[(String, Carried)]) {
         } else {
             said!(
                 "session {id:?}, carried from {from:?} in {quest:?}, brought the cell \
-                 {cell:?}, which a file in its handover names: another session here goes by \
+                 {cell:?}, which a file in its handover names: another live session goes by \
                  it, or two brought it, so it stands as none for now"
+            );
+        }
+    }
+}
+
+/// Sets whether the cell each of `kept` brought stands, as none of
+/// `taken` does, and says of each `said_of` takes what it stands as
+/// now, where that moved since the read before: a session that runs
+/// here whose cell wasn't read just now, which [`says_arrived`]
+/// speaks for. So while a cell is kept and its session runs here,
+/// the log holds each time it came to stand or stood no longer. A
+/// cell let go, by its day's end, by the bound on those kept or by
+/// a carry noted again, is said by nothing here. Quoted, since a
+/// linked node and a file in a handover said them.
+fn sets_standing(
+    kept: &mut BTreeMap<String, Kept>,
+    taken: &[String],
+    said_of: impl Fn(&str) -> bool,
+) {
+    for (id, one) in kept.iter_mut() {
+        let stands = !taken.contains(id);
+        let moved = one.stands != stands && said_of(id);
+        one.stands = stands;
+        let cell = &one.brought.cell;
+        if moved && stands {
+            said!(
+                "session {id:?}, carried here, now stands as the cell {cell:?} it brought, \
+                 which stood as none until now"
+            );
+        } else if moved {
+            said!(
+                "session {id:?}, carried here, no longer stands as the cell {cell:?} it \
+                 brought: another live session goes by it, or two brought it, so it stands \
+                 as none for now"
             );
         }
     }
