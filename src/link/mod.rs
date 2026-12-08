@@ -5648,13 +5648,14 @@ impl<S: Store> End<S> {
         // it says nothing. It is let go whether or not this is the end
         // kept as having made this machine: nothing an end that
         // releases it told is kept unless it is, and the file of which
-        // is may not read as the link opens. Only an end a key proved
-        // is either, so none other lets it go. An end the record names
-        // another against tells the same way, so what it told is let
-        // go here too, though what it tells is kept as a peer's.
+        // is may not read as the link opens. Only an end a key a hand
+        // pinned to its name proved is either, so none other lets it
+        // go ([`Self::put_told`]). An end the record names another
+        // against tells the same way, so what it told is let go here
+        // too, though what it tells is kept as a peer's.
         if matches!(self.arrivals, Arrivals::Keeps | Arrivals::Unsaid) {
             let record = format!("{}'s carries", self.other);
-            self.kept(&record, self.store.put_told_carries(&self.other, &[]));
+            self.kept(&record, self.put_told(&[]));
         }
         self.send_carries(writing).await?;
         self.send_presence(writing).await?;
@@ -5833,18 +5834,21 @@ impl<S: Store> End<S> {
     }
 
     /// Keeps `told` as what the other end's machine tells of its
-    /// carries, unless no key proved that end and what is kept under
-    /// its name bears the mark of the end that made this machine
-    /// ([`crate::carry::MAKERS`]). That was told over a link a key
-    /// pinned to the name let in, and any end that dials in says a
-    /// name, so no word of an end no key proved lets it go or takes
-    /// its place. It is left with no line of its own, and every
-    /// refusal said of what such an end tells is said before this,
-    /// so the end reads nothing of what is kept under the name it
-    /// said.
+    /// carries, unless no key a hand pinned to its name proved that
+    /// end and what is kept under its name bears the mark of the end
+    /// that made this machine ([`crate::carry::MAKERS`]). That was
+    /// told over a link such a key let in. Any end that dials in
+    /// says a name, and a key pinned from a way passed on
+    /// ([`membership::Pinned::FromAWay`]) is the word of whichever
+    /// machine passed the way on, under whatever name it chose, so
+    /// no word of an end let in by either lets it go or takes its
+    /// place. It is left with no line of its own, and every refusal
+    /// said of what such an end tells is said before this, so the
+    /// end reads nothing of what is kept under the name it said.
     fn put_told(&self, told: &[Value]) -> io::Result<()> {
         let makers = |carry: &Value| carry.get(crate::carry::MAKERS).is_some();
-        if !self.proven && self.store.told_carries_of(&self.other)?.iter().any(makers) {
+        let by_no_hands_pin = !self.proven || self.pinned == membership::Pinned::FromAWay;
+        if by_no_hands_pin && self.store.told_carries_of(&self.other)?.iter().any(makers) {
             return Ok(());
         }
         self.store.put_told_carries(&self.other, told)
@@ -49642,6 +49646,68 @@ mod tests {
                 "its record {recorded:?}: and the record is as it was"
             );
         }
+    }
+
+    // HBZALA 1b0e4de4 and council 000015 (F2 and F21), 8 December
+    // 2026: a key pinned from a way passed on is the word of whichever
+    // machine passed the way on, under whatever name it chose, the
+    // maker's among them. An end such a key let in under the maker's
+    // name let go, as its link opened, of what the maker had told
+    // this machine, and what it told then took its place: a room
+    // beside withdrew or rewrote the carries by which another is let
+    // arrive here. No word of such an end lets go or takes the place
+    // of what bears the maker's mark.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_a_ways_key_let_in_lets_go_of_nothing_the_maker_told() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let makers = told_to_skiff(jiff::SignedDuration::from_mins(5));
+        let mut plain = makers.clone();
+        plain.as_object_mut().expect("a line").remove("maker");
+        // Kestrel, which made skiff, tells by the key a hand pinned.
+        let (_kestrels_reading, mut kestrel, _) =
+            says_it_made_skiff(&skiff, dir.path(), ("kestrel", "walgit")).await;
+        let carries = vec![plain.clone()];
+        says(&mut kestrel, &[Frame::Carries { carries }]).await;
+        until(&skiff, |store| {
+            store.told_carries().get("kestrel") == Some(&vec![makers.clone()])
+        })
+        .await;
+
+        // A room beside passed on a way under kestrel's name, and the
+        // key it said lets this end in as kestrel.
+        let said = ("kestrel", "merlin");
+        let (_again_reading, mut again, _) =
+            says_it_made_skiff_let_in_by(&skiff, dir.path(), said, LetInBy::AWaysPin).await;
+        says(&mut again, &[present("merlin")]).await;
+        until(&skiff, |store| {
+            store.presences().iter().any(|p| p.session == "merlin")
+        })
+        .await;
+        assert_eq!(
+            skiff.told_carries().get("kestrel"),
+            Some(&vec![makers.clone()]),
+            "its link's opening lets go of nothing kestrel told: {:?}",
+            skiff.told_carries()
+        );
+        let mut other = plain.clone();
+        other["by"] = json!("merlin");
+        let carries = vec![other];
+        says(
+            &mut again,
+            &[Frame::Carries { carries }, present("harrier")],
+        )
+        .await;
+        until(&skiff, |store| {
+            store.presences().iter().any(|p| p.session == "harrier")
+        })
+        .await;
+        assert_eq!(
+            skiff.told_carries().get("kestrel"),
+            Some(&vec![makers]),
+            "and what it tells takes the place of nothing kestrel told: {:?}",
+            skiff.told_carries()
+        );
     }
 
     // HBZALA d147b3b5 and the council on ab633811 (F13), 7 December

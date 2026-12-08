@@ -2399,9 +2399,12 @@ The lines are:
     a link to it next opens, whichever end it keeps as having
     made it, since that end tells again at once of any that
     still go there; not so over a link no key pinned to that
-    end's name let in, whose word is unsaid: nothing such an end
-    says or tells lets go or takes the place of what the end that
-    made this machine told under that name, and no line says so;
+    end's name let in, nor over one let in by a key pinned to it
+    from a way passed on, which is the word of whichever machine
+    passed the way on: the word of either is unsaid, and nothing
+    such an end says or tells lets go or takes the place of what
+    the end that made this machine told under that name, and no
+    line says so;
     while no link to it stands, what it was
     told stays kept, and lets an arrival within its hour. Not so
     an end its record names another against: that one's word is
