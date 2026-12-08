@@ -374,6 +374,19 @@ pub fn waits(node: &Node) -> Result<Vec<Value>, Failure> {
         .ok_or_else(|| unlisted().because("it answered with no list of them"))
 }
 
+/// Every session the node holds, each with the three lines it keeps
+/// above its prompt (`presence.strip`) and nothing else of it but its
+/// key, as the node lists them cut to that: what a search across the
+/// cells reads, which the cells' own records don't hold. None where
+/// the node isn't answering, or won't list them so: nothing is then
+/// known of what any cell says, which isn't that they say nothing.
+pub fn lines(node: &Node) -> Option<Vec<Value>> {
+    let fields = ["presence.strip"];
+    let list = json!({"id": 2, "ask": "list", "kind": "session", "fields": fields});
+    let answer = asked(node, &list).ok()?.ok()?;
+    answer.get("records")?.as_array().cloned()
+}
+
 /// The failure where the node gave no list of its sessions' waits,
 /// still to be told why.
 fn unlisted() -> Failure {

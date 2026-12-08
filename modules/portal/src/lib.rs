@@ -18,6 +18,7 @@
 //! - `handed`: a frame's way to the terminal, on a thread of its own.
 //! - `last`: the cell he was in last, kept for the next bare portal.
 //! - `line`: the one line under the cell.
+//! - `lines`: what every cell says of itself, found across them all.
 //! - `finder`: the float that finds a cell, and what it lists.
 //! - `quests`: the quests those cells work on, as the finder lists them.
 //! - `outline`: the parts a cell's screen falls into, as Vim's `gO` lists.
@@ -42,6 +43,7 @@ pub mod keys;
 pub mod language;
 pub mod last;
 pub mod line;
+pub mod lines;
 pub mod modes;
 pub mod node;
 pub mod outline;
