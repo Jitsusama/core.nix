@@ -11,7 +11,9 @@
 # Then the door alone, before two stand-ins for its daemon. One that ends
 # 1 saying nothing while its caller is still there fails, since the
 # caller's own connection says it hasn't left. And one that prints its
-# environment has the names the door was given and no other.
+# environment has the names the door was given and no other, but one
+# nix-offload sets for its own ssh, which the door passes on to no daemon
+# though it was given.
 #
 # Arguments: the door's command, word by word: nix-offload, `door`, `--`,
 # then its daemon's.
@@ -64,7 +66,7 @@ kill "${caller}"
 [[ ${held} == 1 ]] ||
   fail "a daemon that ended 1 with its caller still there ended its door with ${held}:"
 
-names=$(env -i HOME="${here}" NIX_REMOTE=daemon "$1" door -- "$(command -v env)" \
+names=$(env -i HOME="${here}" NIX_REMOTE=daemon NIX_SSHOPTS=given "$1" door -- "$(command -v env)" \
   </dev/null 2>"${here}/said" | cut -d= -f1 | sort | tr '\n' ' ')
 [[ ${names} == "HOME NIX_REMOTE " ]] ||
-  fail "the door's daemon got other names than the door was given: ${names}"
+  fail "the door's daemon got other names than the two it may of those given: ${names}"

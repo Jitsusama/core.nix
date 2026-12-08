@@ -259,7 +259,9 @@ onLinux {
       linesFolder = "/run/nix-offload-lines";
       # Whether the door `name` listens at `path`, one connection at a time,
       # opened by the lender's account alone, and runs as root through the
-      # daemon naming the builders in `list`.
+      # daemon naming the builders in `list`, left running by a switch:
+      # its unit changes with every nix-offload, and a switch that
+      # restarted it would end each build going through it.
       opens =
         name: path: list:
         let
@@ -271,6 +273,7 @@ onLinux {
         && socket.SocketUser == "someone"
         && socket.SocketMode == "0600"
         && !(door.serviceConfig ? User)
+        && !door.restartIfChanged
         && door.environment.NIX_REMOTE == "daemon"
         && lib.hasInfix " --option builders @${linesFolder}/${list} " door.serviceConfig.ExecStart;
       named =
@@ -278,7 +281,8 @@ onLinux {
           (
             "the door to the standing builders, or the agents' door, isn't root's, taking one "
             + "connection at a time, in a folder only root writes, opened by the lender's account "
-            + "alone, or it doesn't name its list of builders through the daemon."
+            + "alone, or it doesn't name its list of builders through the daemon, or a switch "
+            + "would restart it under the builds going through it."
           )
           (
             opens "nix-offload-standing" "/run/nix-offload-standing.sock" "machines-with-standing"

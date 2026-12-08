@@ -118,7 +118,10 @@ let
     # door it was opened through, and the next gets the new one. Its
     # unit changes with every nix-offload now, and a switch stops each
     # running unit of a changed template, which would end every build
-    # an agent had going through a door.
+    # an agent had going through a door. So a change to a door, a fix
+    # to its Nix or its settings among them, reaches a connection held
+    # open only once its caller ends it or someone stops its unit by
+    # hand (`systemctl stop 'nix-offload-*@*'`).
     restartIfChanged = false;
     # Through the daemon, said rather than left to Nix finding the store
     # unwritable, since root could open the store itself and build here,

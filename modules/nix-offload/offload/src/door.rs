@@ -17,15 +17,25 @@
 //! caller has left, read from its own connection once the daemon has
 //! ended: the words alone can't say whose leaving it was, since the daemon
 //! behind the door hanging up is worded the same. And the daemon said no
-//! error other than those two, heard to its end. Every other end passes
-//! through as it is, but one by a signal systemd counts a clean end of a
-//! unit's own process, which the daemon was before a door ran it.
+//! error other than a leaving's, heard to its end. An end by the signal a
+//! write to a stream that went away raises is held to the same two, since
+//! the daemon writes to the one behind the door as well. Every other end
+//! passes through as it is, but one by a signal systemd counts a clean
+//! end of a unit's own process, which the daemon was before a door ran
+//! it.
 //!
-//! What the daemon says goes on to the journal as it comes. A wording this
-//! doesn't know, a line too long to weigh whole and words not heard to
-//! their end each read as a fault, so a Nix that rewords a caller's
-//! leaving makes the units fail again rather than hiding a door that is
-//! shut.
+//! What the daemon says goes on to the journal as it comes, and the door
+//! adds a line of its own saying how it judged an end it didn't pass
+//! through, so a failed unit's journal says which of these it was. A
+//! wording this doesn't know, a line too long to weigh whole and words
+//! not heard to their end each read as a fault, so a Nix that rewords a
+//! caller's leaving makes the units fail again rather than hiding a door
+//! that is shut.
+//!
+//! A fault the daemon tells its caller of over the connection was never
+//! its unit's to tell, and isn't a door's. Measured with the daemon
+//! behind a door out of reach: the caller was told so and left, and the
+//! door's daemon ended 0, alone as through a door.
 
 use std::fs::File;
 use std::io::{self, Read, Write};
@@ -41,9 +51,16 @@ use terminal_kit::{Exit, Failure};
 
 use crate::{asking, ended};
 
-/// What Nix's daemon says of a caller that left, as seen: before a word,
-/// and mid-answer.
-const LEFT: [&str; 2] = ["unexpected end-of-file", "Connection reset by peer"];
+/// What Nix says of a stream whose other end left, each the end of its
+/// line: read before a word and mid-answer, as the doors' daemons were
+/// seen to say it, and written to, as update-to-main saw this Nix say it
+/// (its src/system.rs). The last is forgiven only as the others are, with
+/// the caller's own connection read as left.
+const LEFT: [&str; 3] = [
+    "unexpected end-of-file",
+    "Connection reset by peer",
+    "Broken pipe",
+];
 
 /// The most of one line that is weighed: a line is the daemon's, though a
 /// caller may have a hand in its length, so a longer one is a fault.
@@ -55,17 +72,35 @@ const WEIGHED: usize = 4096;
 const DRAINED: Duration = Duration::from_secs(5);
 
 /// The signals systemd counts a clean end of a unit's own process, as it
-/// did of the daemon before a door ran it (systemd.service(5)).
-const CLEAN: [i32; 4] = [libc::SIGHUP, libc::SIGINT, libc::SIGTERM, libc::SIGPIPE];
+/// did of the daemon before a door ran it (systemd.service(5)), but the
+/// one a write to a stream that went away raises. Its unit started the
+/// daemon with that one ignored, and a door starts it without, so it can
+/// end the daemon now where it couldn't, and is weighed as an end with 1.
+const CLEAN: [i32; 3] = [libc::SIGHUP, libc::SIGINT, libc::SIGTERM];
 
 /// The most reads a caller's connection is given to reach its end: a
 /// caller still sending past them hasn't left.
 const UNREAD: usize = 64;
 
 /// Whether `line`, one the daemon said, is an error other than a caller's
-/// leaving.
+/// leaving. A leaving's words end their line, so one quoted mid-line, as
+/// a path or a name a caller chose might be, clears nothing.
 fn faults(line: &str) -> bool {
-    line.contains("error:") && !LEFT.iter().any(|left| line.contains(left))
+    let line = line.trim_end();
+    line.contains("error:") && !LEFT.iter().any(|left| line.ends_with(left))
+}
+
+/// What the daemon's words came to, once it had ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Said {
+    /// No error but a caller's leaving, heard to the end.
+    NoFault,
+    /// An error other than a caller's leaving.
+    Fault,
+    /// A line too long to weigh whole.
+    Long,
+    /// Words not heard to their end.
+    Unheard,
 }
 
 /// What the daemon has said so far, weighed a line at a time as it comes
@@ -74,6 +109,7 @@ fn faults(line: &str) -> bool {
 struct Heard {
     line: Vec<u8>,
     cut: bool,
+    long: bool,
     faulted: bool,
 }
 
@@ -95,6 +131,7 @@ impl Heard {
 
     /// Weighs the line so far, and begins the next.
     fn weighs(&mut self) {
+        self.long |= self.cut;
         self.faulted |= self.cut || faults(&String::from_utf8_lossy(&self.line));
         self.cut = false;
         self.line.clear();
@@ -105,6 +142,15 @@ impl Heard {
     fn faulted(&mut self) -> bool {
         self.weighs();
         self.faulted
+    }
+
+    /// What the daemon, now ended, said, heard to its end.
+    fn said(&mut self) -> Said {
+        match (self.faulted(), self.long) {
+            (_, true) => Said::Long,
+            (true, false) => Said::Fault,
+            (false, false) => Said::NoFault,
+        }
     }
 }
 
@@ -127,12 +173,8 @@ fn gone(mut caller: impl Read) -> bool {
     false
 }
 
-/// Whether the caller on this door's connection, its standard input, has
-/// left it.
-fn caller_left() -> bool {
-    let Ok(caller) = io::stdin().as_fd().try_clone_to_owned() else {
-        return false;
-    };
+/// Whether the other end of `caller`, a door's connection, has left it.
+fn has_left(caller: OwnedFd) -> bool {
     // As a socket only to be read without waiting, then as a file, which
     // reads whatever a door was started on: its unit's socket, or a
     // check's pipe or nothing at all.
@@ -140,16 +182,57 @@ fn caller_left() -> bool {
     caller.set_nonblocking(true).is_ok() && gone(File::from(OwnedFd::from(caller)))
 }
 
-/// The code the door ends with: 0 where the daemon ended `code` 1 for its
-/// caller's leaving (`left`) or by a `signal` systemd counts clean, its
-/// own code otherwise, and 128 and the signal's number for another signal.
-fn ends(code: Option<i32>, signal: Option<i32>, left: bool) -> i32 {
-    match (code, signal) {
-        (Some(1), _) if left => 0,
-        (Some(code), _) => code,
-        (None, Some(signal)) if CLEAN.contains(&signal) => 0,
-        (None, signal) => 128 + signal.unwrap_or(0),
-    }
+/// Whether the caller on this door's connection, its standard input, has
+/// left it.
+fn caller_left() -> bool {
+    io::stdin().as_fd().try_clone_to_owned().is_ok_and(has_left)
+}
+
+/// The code the door ends with, and what it says of its daemon where it
+/// judged the end rather than passing it through. The daemon ended with
+/// `code` or by `signal`, having `said` what it did, and `caller_left`
+/// says, asked only where all else allows a clean end, whether its caller
+/// has left. The end is 0 where the daemon ended 1, or by the signal a
+/// write to a stream that went away raises, with no fault said and its
+/// caller gone, or by a signal systemd counts clean; its own code
+/// otherwise, and 128 and the signal's number for another signal.
+fn judged(
+    code: Option<i32>,
+    signal: Option<i32>,
+    said: Said,
+    caller_left: impl FnOnce() -> bool,
+) -> (i32, Option<String>) {
+    let (failed, how) = match (code, signal) {
+        (Some(1), _) => (1, "ended 1".to_owned()),
+        (Some(code), _) => return (code, None),
+        (None, Some(libc::SIGPIPE)) => (
+            128 + libc::SIGPIPE,
+            format!("was ended by signal {}", libc::SIGPIPE),
+        ),
+        (None, Some(signal)) if CLEAN.contains(&signal) => {
+            let word = format!("was ended by signal {signal}, a clean end of its unit");
+            return (0, Some(word));
+        }
+        (None, signal) => {
+            let signal = signal.unwrap_or(0);
+            let word = format!("was ended by signal {signal}, so its unit fails");
+            return (128 + signal, Some(word));
+        }
+    };
+    let (ends, why) = match said {
+        Said::Fault => (failed, "having said an error, so its unit fails"),
+        Said::Long => (
+            failed,
+            "having said a line too long to weigh, so its unit fails",
+        ),
+        Said::Unheard => (
+            failed,
+            "and what it said wasn't heard to its end, so its unit fails",
+        ),
+        Said::NoFault if caller_left() => (0, "once its caller had left, a clean end of its unit"),
+        Said::NoFault => (failed, "with its caller still there, so its unit fails"),
+    };
+    (ends, Some(format!("{how} {why}")))
 }
 
 /// Runs `command`, a door's daemon, on this connection until it ends.
@@ -158,7 +241,8 @@ pub fn door(command: &[String]) -> Result<(), Failure> {
 }
 
 /// Runs `command` until it ends, `caller_left` saying, once it has ended
-/// 1 with no fault said, whether its caller has left.
+/// as a caller's leaving may end it with no fault said, whether its
+/// caller has left.
 fn ran(command: &[String], caller_left: impl FnOnce() -> bool) -> Result<(), Failure> {
     // Every word past the `--` is the daemon's, and none before it is the
     // door's, which takes no option of its own.
@@ -170,8 +254,9 @@ fn ran(command: &[String], caller_left: impl FnOnce() -> bool) -> Result<(), Fai
     };
     let mut daemon = Command::new(program);
     daemon.args(arguments).stderr(Stdio::piped());
-    // The daemon gets the names its unit gave and no other, so none of
-    // what this set for the ssh it starts elsewhere.
+    // The daemon gets no name this set for the ssh it starts elsewhere,
+    // whether its unit gave one of those or not, and each other name
+    // its unit gave.
     for name in asking::SET {
         daemon.env_remove(name);
     }
@@ -213,11 +298,18 @@ fn ran(command: &[String], caller_left: impl FnOnce() -> bool) -> Result<(), Fai
     // Words not heard to their end in time, or broken off, leave nothing
     // to trust: a fault, as is a reader that broke mid-line.
     let whole = matches!(drained.recv_timeout(DRAINED), Ok(true));
-    let faulted = !whole || heard.lock().map_or(true, |mut heard| heard.faulted());
-    let left = status.code() == Some(1) && !faulted && caller_left();
-    ended::status(ends(status.code(), status.signal(), left), || {
-        "the door's daemon failed".to_owned()
-    })
+    let said = if whole {
+        heard.lock().map_or(Said::Unheard, |mut heard| heard.said())
+    } else {
+        Said::Unheard
+    };
+    let (ends, word) = judged(status.code(), status.signal(), said, caller_left);
+    // In plain words, since a line the kit marks an error would read as
+    // one in the journal at every caller's leaving.
+    if let Some(word) = word {
+        eprintln!("nix-offload: this door's daemon {word}");
+    }
+    ended::status(ends, || "the door's daemon failed".to_owned())
 }
 
 #[cfg(test)]
@@ -239,12 +331,24 @@ mod tests {
         ran(&command, || left).err().map(|failure| failure.code())
     }
 
-    /// A connection's two ends, ours read without waiting, as a door
-    /// reads its caller's.
-    fn connection() -> (File, UnixStream) {
-        let (ours, theirs) = UnixStream::pair().expect("a pair of sockets");
-        ours.set_nonblocking(true).expect("a socket read unwaited");
-        (File::from(OwnedFd::from(ours)), theirs)
+    /// A connection's two ends, each as a socket is made: read with
+    /// waiting, as a unit hands a door its caller's.
+    fn connection() -> (UnixStream, UnixStream) {
+        UnixStream::pair().expect("a pair of sockets")
+    }
+
+    /// Whether the other end of `ours` has left, read as a door reads
+    /// its caller's connection.
+    fn left(ours: &UnixStream) -> bool {
+        has_left(OwnedFd::from(ours.try_clone().expect("a second hold")))
+    }
+
+    /// What a door ends with and whether it said a word, its daemon
+    /// ended with `code` or by `signal` having `said`, its caller `gone`
+    /// or not.
+    fn judged_of(code: Option<i32>, signal: Option<i32>, said: Said, gone: bool) -> (i32, bool) {
+        let (ends, word) = judged(code, signal, said, || gone);
+        (ends, word.is_some())
     }
 
     #[test]
@@ -266,6 +370,26 @@ mod tests {
         assert!(
             !heard(&["\rshutting down\u{1b}[K"]),
             "a daemon that said no error read as a fault"
+        );
+    }
+
+    #[test]
+    fn a_caller_gone_mid_write_is_no_fault() {
+        assert!(
+            !heard(&["error: write of 22872 bytes: Broken pipe\n"]),
+            "a write to a caller that left read as a fault"
+        );
+    }
+
+    #[test]
+    fn a_leavings_words_mid_line_clear_no_error() {
+        assert!(
+            heard(&["error: opening '/x/Connection reset by peer': Permission denied\n"]),
+            "a leaving's words in a path cleared the error naming it"
+        );
+        assert!(
+            heard(&["error: unexpected end-of-file in '/x/y.drv'\n"]),
+            "a leaving's words before the line's end cleared its error"
         );
     }
 
@@ -330,6 +454,17 @@ mod tests {
         let mut held = Heard::default();
         held.hears(long.as_bytes());
         assert_eq!(held.line.len(), WEIGHED);
+        assert_eq!(held.said(), Said::Long);
+    }
+
+    #[test]
+    fn what_was_said_is_a_fault_or_none() {
+        let mut fault = Heard::default();
+        fault.hears(b"error: cannot open the store\n");
+        assert_eq!(fault.said(), Said::Fault);
+        let mut none = Heard::default();
+        none.hears(b"error: unexpected end-of-file\n");
+        assert_eq!(none.said(), Said::NoFault);
     }
 
     #[test]
@@ -337,7 +472,7 @@ mod tests {
         let (ours, theirs) = connection();
         drop(theirs);
         assert!(
-            gone(&ours),
+            left(&ours),
             "a connection its other end closed read as held"
         );
     }
@@ -347,7 +482,7 @@ mod tests {
         let (ours, mut theirs) = connection();
         theirs.write_all(b"asked and gone").expect("a write");
         drop(theirs);
-        assert!(gone(&ours), "words left unread hid their sender's leaving");
+        assert!(left(&ours), "words left unread hid their sender's leaving");
     }
 
     #[test]
@@ -355,27 +490,60 @@ mod tests {
         let (mut ours, theirs) = connection();
         ours.write_all(b"answered").expect("a write");
         drop(theirs);
-        assert!(gone(&ours), "a reset connection read as held");
+        assert!(left(&ours), "a reset connection read as held");
     }
 
     #[test]
     fn a_caller_still_there_hasnt_left_whether_it_spoke_or_not() {
         let (ours, mut theirs) = connection();
-        assert!(!gone(&ours), "a silent caller still there read as gone");
+        assert!(!left(&ours), "a silent caller still there read as gone");
         theirs.write_all(b"asking").expect("a write");
-        assert!(!gone(&ours), "a caller that spoke and stayed read as gone");
+        assert!(!left(&ours), "a caller that spoke and stayed read as gone");
+    }
+
+    #[test]
+    fn a_caller_still_sending_past_what_is_read_hasnt_left() {
+        assert!(
+            !gone(io::repeat(0)),
+            "a caller that never stops sending read as gone"
+        );
     }
 
     #[test]
     fn only_an_end_with_one_for_a_leaving_or_by_a_clean_signal_is_made_clean() {
-        assert_eq!(ends(Some(1), None, true), 0);
-        assert_eq!(ends(Some(1), None, false), 1);
-        assert_eq!(ends(Some(0), None, false), 0);
-        assert_eq!(ends(Some(2), None, true), 2);
-        for signal in CLEAN {
-            assert_eq!(ends(None, Some(signal), false), 0);
+        assert_eq!(judged_of(Some(1), None, Said::NoFault, true), (0, true));
+        assert_eq!(judged_of(Some(1), None, Said::NoFault, false), (1, true));
+        for said in [Said::Fault, Said::Long, Said::Unheard] {
+            assert_eq!(judged_of(Some(1), None, said, true), (1, true));
         }
-        assert_eq!(ends(None, Some(libc::SIGKILL), true), 137);
+        assert_eq!(judged_of(Some(0), None, Said::NoFault, false), (0, false));
+        assert_eq!(judged_of(Some(2), None, Said::NoFault, true), (2, false));
+        for signal in CLEAN {
+            assert_eq!(judged_of(None, Some(signal), Said::Fault, false), (0, true));
+        }
+        assert_eq!(
+            judged_of(None, Some(libc::SIGKILL), Said::NoFault, true),
+            (137, true)
+        );
+    }
+
+    #[test]
+    fn an_end_by_a_write_to_a_stream_gone_is_weighed_as_an_end_with_one() {
+        let pipe = Some(libc::SIGPIPE);
+        assert_eq!(judged_of(None, pipe, Said::NoFault, true), (0, true));
+        assert_eq!(judged_of(None, pipe, Said::NoFault, false), (141, true));
+        assert_eq!(judged_of(None, pipe, Said::Fault, true), (141, true));
+    }
+
+    #[test]
+    fn a_caller_is_asked_after_only_where_all_else_allows_a_clean_end() {
+        let unasked = || -> bool { panic!("the caller's connection was read") };
+        assert_eq!(judged(Some(1), None, Said::Fault, unasked).0, 1);
+        assert_eq!(judged(Some(3), None, Said::NoFault, unasked).0, 3);
+        assert_eq!(
+            judged(None, Some(libc::SIGTERM), Said::NoFault, unasked).0,
+            0
+        );
     }
 
     #[test]
@@ -416,7 +584,13 @@ mod tests {
     #[test]
     fn a_door_ends_clean_where_a_signal_systemd_counts_clean_ended_its_daemon() {
         assert_eq!(door_of("kill -TERM $$", false), None);
-        assert_eq!(door_of("kill -PIPE $$", false), None);
+        assert_eq!(door_of("kill -HUP $$", false), None);
+    }
+
+    #[test]
+    fn a_door_whose_daemon_a_write_ended_is_clean_only_with_its_caller_gone() {
+        assert_eq!(door_of("kill -PIPE $$", true), None);
+        assert_eq!(door_of("kill -PIPE $$", false), Some(141));
     }
 
     #[test]

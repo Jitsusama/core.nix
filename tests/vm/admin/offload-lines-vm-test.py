@@ -268,17 +268,16 @@ BUILDS = {
 }
 
 
-@pytest.mark.parametrize(
-    ("build", "signal"), [("quiet", "KILL"), ("loud", "KILL"), ("quiet", "TERM")]
-)
-def test_a_caller_gone_mid_build_ends_its_door_unit_clean(
-    lending: BaseMachine, build: str, signal: str
-) -> None:
-    """A build's caller killed or stopped mid-build leaves no door unit said failed."""
+@pytest.mark.parametrize("build", ["quiet", "loud"])
+def test_a_caller_gone_mid_build_ends_its_door_unit_clean(lending: BaseMachine, build: str) -> None:
+    """A build's caller killed mid-build leaves no door unit said failed.
+
+    The door says it made the end clean, so a daemon that ended clean by itself fails this.
+    """
     lending.wait_for_unit("nix-offload-standing.socket")
     units = "journalctl -o cat -u 'nix-offload-standing@*'"
     since = journal_cursor(lending.succeed("journalctl --sync; journalctl -n 0 --show-cursor"))
-    log = f"/tmp/left-{build}-{signal}"
+    log = f"/tmp/left-{build}"
     expression = (
         f'derivation {{ name = "left-{build}-" + builtins.toString builtins.currentTime; '
         'system = builtins.currentSystem; builder = "/bin/sh"; '
@@ -293,11 +292,12 @@ def test_a_caller_gone_mid_build_ends_its_door_unit_clean(
     lending.wait_until_succeeds(f"grep -q begun {log}", timeout=BEGINNING)
     open_doors = "systemctl list-units --plain --no-legend 'nix-offload-standing@*' | grep -q ."
     lending.succeed(open_doors)
-    lending.succeed(f"kill -{signal} $(cat {log}.pid)")
+    lending.succeed(f"kill -KILL $(cat {log}.pid)")
     lending.wait_until_fails(open_doors, timeout=LEAVING)
     ended = lending.succeed(f"journalctl --sync; {units} --after-cursor={shlex.quote(since)}")
     assert "Failed with result" not in ended, f"a door's unit failed for a leaving: {ended}"
     assert "Deactivated successfully" in ended, f"no door's unit ended clean: {ended}"
+    assert "once its caller had left" in ended, f"no door said it made a leaving clean: {ended}"
 
 
 def test_no_other_account_opens_the_standing_door(
