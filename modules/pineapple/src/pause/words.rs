@@ -39,12 +39,16 @@ const NAMES_MOST: usize = 2_000;
 /// characters only its start and its end are kept.
 #[must_use]
 pub fn one_line(said: &str, gap: &str) -> String {
-    let whole = said
-        .split(breaks)
+    cut(plain(said, gap), SAID_MOST)
+}
+
+/// `said` with each run of characters that [`breaks`] told as `gap`,
+/// whole however long it is.
+fn plain(said: &str, gap: &str) -> String {
+    said.split(breaks)
         .filter(|piece| !piece.is_empty())
         .collect::<Vec<_>>()
-        .join(gap);
-    cut(whole, SAID_MOST)
+        .join(gap)
 }
 
 /// Whether a character another machine says breaks its words rather than
@@ -67,9 +71,12 @@ fn breaks(character: char) -> bool {
         )
 }
 
+/// What stands where [`cut`] took the middle of a part out.
+const CUT: &str = " ... ";
+
 /// `whole` as it is when it holds at most `most` characters, and past
-/// that its start and its last [`SAID_LAST`] characters, counted by
-/// character so no cut lands inside one.
+/// that its start and its last [`SAID_LAST`] characters with [`CUT`]
+/// between them, counted by character so no cut lands inside one.
 pub(super) fn cut(whole: String, most: usize) -> String {
     let count = whole.chars().count();
     if count <= most {
@@ -77,28 +84,94 @@ pub(super) fn cut(whole: String, most: usize) -> String {
     }
     let start: String = whole.chars().take(most - SAID_LAST).collect();
     let end: String = whole.chars().skip(count - SAID_LAST).collect();
-    format!("{start} ... {end}")
+    format!("{start}{CUT}{end}")
+}
+
+/// `line` without each terminal sequence in it that is whole: one that
+/// opens with an escape and `[` and runs through its parameters to the
+/// character that ends it, as a colour or a cursor's move is asked, or
+/// one that opens with an escape and `]` and runs to a bell or to an
+/// escape and `\`, as a title or a link is. A terminal draws none of
+/// one, so with only its escape taken out the rest would stand in the
+/// line as words. One that doesn't end in the line is left for
+/// [`one_line`] to make plain, as is an escape that opens neither.
+fn unsequenced(line: &str) -> String {
+    let mut kept = String::with_capacity(line.len());
+    let mut rest = line;
+    while let Some(at) = rest.find('\u{1b}') {
+        kept.push_str(&rest[..at]);
+        let taken = sequence(&rest[at..]).unwrap_or_else(|| {
+            kept.push('\u{1b}');
+            1
+        });
+        rest = &rest[at + taken..];
+    }
+    kept.push_str(rest);
+    kept
+}
+
+/// How many bytes the whole terminal sequence that `from` opens with
+/// holds, where it opens with one, as [`unsequenced`] reads them.
+fn sequence(from: &str) -> Option<usize> {
+    if let Some(asked) = from.strip_prefix("\u{1b}[") {
+        let ends = asked.find(|character| !matches!(character, ' '..='?'))?;
+        let last = asked[ends..].chars().next()?;
+        return matches!(last, '@'..='~').then_some(2 + ends + 1);
+    }
+    let named = from.strip_prefix("\u{1b}]")?;
+    let ends = named.find(['\u{7}', '\u{1b}'])?;
+    match &named.as_bytes()[ends..] {
+        [7, ..] => Some(2 + ends + 1),
+        [_, b'\\', ..] => Some(2 + ends + 2),
+        _ => None,
+    }
+}
+
+/// Whether a character is never drawn though it [`breaks`] nothing: a
+/// soft hyphen, or a selector of how the character before it is drawn.
+fn unseen(character: char) -> bool {
+    matches!(character, '\u{AD}' | '\u{FE00}'..='\u{FE0F}' | '\u{E0100}'..='\u{E01EF}')
 }
 
 /// Whether a line of what a run said says something once made plain:
-/// one of nothing but blanks and characters that [`breaks`] says
-/// nothing, however long it is and though blanks stand between two
-/// never drawn. It is asked of the line as it stands, since one cut
-/// to [`SAID_MOST`] holds the marks of its cut.
+/// one of nothing but blanks, terminal sequences as [`unsequenced`]
+/// takes them out, and characters that [`breaks`] or are [`unseen`]
+/// says nothing, however long it is and though blanks stand between
+/// two never drawn. It is asked of the line as it stands, since one
+/// cut to [`SAID_MOST`] holds the marks of its cut.
 pub(super) fn says(line: &str) -> bool {
-    line.split(breaks).any(|piece| !piece.trim().is_empty())
+    let drawn = |character: char| !character.is_whitespace() && !unseen(character);
+    unsequenced(line)
+        .split(breaks)
+        .any(|piece| piece.chars().any(drawn))
 }
 
 /// That the machine couldn't `what`, and the first line of `why` that
-/// [`says`] something, made plain: a line that says nothing, ahead of
-/// the cause, would be told as no cause at all. Where no line says a
-/// thing, it failed.
+/// [`says`] something, made plain and without its terminal sequences,
+/// as [`unsequenced`] takes them out: a line that says nothing, ahead
+/// of the cause, would be told as no cause at all. Where no line says
+/// a thing, it failed.
 pub(super) fn couldnt(what: &str, why: &str) -> String {
     let why = why.lines().find(|line| says(line)).map_or_else(
         || "it failed".to_owned(),
-        |line| one_line(line.trim(), " ").trim().to_owned(),
+        |line| one_line(unsequenced(line).trim(), " ").trim().to_owned(),
     );
     format!("couldn't {what}: {why}")
+}
+
+/// `one` and `other` as a single cause with `joiner` between them, for
+/// [`couldnt`] to tell: each is made plain, without its terminal
+/// sequences, and cut on its own to half of what [`SAID_MOST`] leaves
+/// beside the joiner, so the whole is within what `couldnt` keeps of a
+/// cause and it cuts nothing more. Cut as one part, a long `one` took
+/// its own end and the joiner out, and the line read as one cause.
+pub(super) fn both(one: &str, joiner: &str, other: &str) -> String {
+    let each = (SAID_MOST - joiner.chars().count()) / 2 - CUT.len();
+    let part = |said: &str| {
+        let whole = plain(&unsequenced(said), " ");
+        cut(whole.trim().to_owned(), each)
+    };
+    format!("{}{joiner}{}", part(one), part(other))
 }
 
 /// The most names [`named`] tells before it only counts the rest.
@@ -132,7 +205,7 @@ pub(super) fn named(names: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{NAMED_MOST, couldnt, named};
+    use super::{NAMED_MOST, SAID_MOST, both, couldnt, named};
 
     #[test]
     fn a_cause_is_the_first_line_that_says_something_made_plain() {
@@ -165,6 +238,100 @@ mod tests {
             couldnt("stop", &format!("{between}\nits node is gone")),
             "couldn't stop: its node is gone",
             "and lines of blanks past what is kept of one are passed over for the cause"
+        );
+    }
+
+    #[test]
+    fn a_whole_terminal_sequence_is_taken_out_of_a_cause_and_alone_says_nothing() {
+        // Each: what a run said, and the cause told of it.
+        let rows = [
+            (
+                "\u{1b}[0m\n \u{1b}[0;1;31mFailed to stop a.timer\u{1b}[m: not loaded\u{1b}[?25h",
+                "Failed to stop a.timer: not loaded",
+                "a line of nothing but a sequence is passed over, and a colour or a \
+                 cursor's is taken whole out of the cause",
+            ),
+            (
+                "\u{1b}[5 qits\u{1b}[2@ node\u{1b}[3~ is gone",
+                "its node is gone",
+                "whichever character of those that end one ends it, and though a blank \
+                 stands in it before that",
+            ),
+            (
+                "\u{1b}]0;a title\u{7}\n\u{1b}]8;;file://a\u{1b}\\its node\u{1b}]8;;\u{7} is gone",
+                "its node is gone",
+                "so is a title's or a link's, ended by a bell or by an escape and a \
+                 backslash",
+            ),
+            (
+                "\u{ad}\u{fe0f} \u{e0100}\nits node is gone",
+                "its node is gone",
+                "a line of characters never drawn that break nothing is passed over too",
+            ),
+            (
+                "its\u{1b}[31\nlater",
+                "its [31",
+                "a sequence the line ends before is left, its escape told as a blank",
+            ),
+            (
+                "its\u{1b}[31\u{e9}node\u{1b}[3\u{1b}[1mis gone",
+                "its [31\u{e9}node [3is gone",
+                "as is one that something other than its end breaks off",
+            ),
+            (
+                "its\u{1b}]0;node\u{1b}is\u{1b}]gone",
+                "its ]0;node is ]gone",
+                "and a title that an escape alone breaks off, or the line ends before",
+            ),
+            (
+                "\u{1b}(Bits node\u{1b}",
+                "(Bits node",
+                "an escape that opens neither kind is told as a blank and no more taken",
+            ),
+        ];
+        for (said, cause, why) in rows {
+            assert_eq!(
+                couldnt("stop", said),
+                format!("couldn't stop: {cause}"),
+                "{why}"
+            );
+        }
+    }
+
+    #[test]
+    fn each_part_of_a_joined_cause_is_cut_on_its_own_so_what_joins_them_stays() {
+        let long = "\u{e9}".repeat(500);
+        let (one, other) = (format!("a{long}b"), format!("c{long}d"));
+        for (joiner, kept) in [
+            (", and ", 92),
+            (", and systemd wouldn't show which are left: ", 73),
+        ] {
+            let part = |ends: [&str; 2]| {
+                let [first, last] = ends;
+                let start = "\u{e9}".repeat(kept - 1);
+                format!("{first}{start} ... {}{last}", "\u{e9}".repeat(99))
+            };
+            let told = both(&one, joiner, &other);
+            assert_eq!(
+                (told.as_str(), told.chars().count()),
+                (
+                    format!("{}{joiner}{}", part(["a", "b"]), part(["c", "d"])).as_str(),
+                    SAID_MOST
+                ),
+                "each long part keeps its start and its end, and with what joins them \
+                 they come to the most a cause is told in"
+            );
+            assert_eq!(
+                couldnt("stop", &told),
+                format!("couldn't stop: {told}"),
+                "so the cause is told whole, and nothing of what joins them is cut"
+            );
+        }
+        assert_eq!(
+            both("\u{1b}[31m one\nline \u{1b}[0m", ", and ", "\u{202e}other "),
+            "one line, and other",
+            "a short part is told whole and plain, without its sequences or the blanks \
+             at its ends"
         );
     }
 

@@ -4,7 +4,7 @@
 
 use super::Plan;
 use super::system::{Runs, unanswered};
-use super::words::says;
+use super::words::{both, says};
 
 /// The slice agents' work runs in, and the slice beside it for their
 /// timed work. Joel's own terminal's work runs in another, the awaited
@@ -401,10 +401,11 @@ fn says_of(why: &str, unit: &str) -> bool {
 }
 
 /// Why systemd refused, `why`, and that it then wouldn't show which
-/// are left, for `unshown`: the [`first`] line of each.
+/// are left, for `unshown`: the [`first`] line of each, cut on its own
+/// as [`both`] joins them, so a long refusal leaves the rest told.
 fn unshown_too(why: &str, unshown: &str) -> String {
-    let (why, unshown) = (first(why), first(unshown));
-    format!("{why}, and systemd wouldn't show which are left: {unshown}")
+    let joiner = ", and systemd wouldn't show which are left: ";
+    both(first(why), joiner, first(unshown))
 }
 
 /// The first line of what a run said that says something, as
@@ -513,7 +514,7 @@ pub fn start(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec
         Ok(_) if unable.is_empty() => None,
         Ok(_) => Some((unable, states.join(", "))),
         Err(why) if unable.is_empty() => Some((left, why)),
-        Err(why) => Some((left, format!("{}, and {}", first(&why), states.join(", ")))),
+        Err(why) => Some((left, both(first(&why), ", and ", &states.join(", ")))),
     }
 }
 
