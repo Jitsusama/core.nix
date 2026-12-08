@@ -63599,6 +63599,90 @@ esac
         );
     }
 
+    // Our judge on the wait beside (2026-12-08): every test had one
+    // start a room linked for, so nothing held the count of them or
+    // the later end. A room's time taken back as the first of two
+    // ended its wait, or kept at the earlier end, passed them all,
+    // and each start asked after went to a make beside a room still
+    // waited on. Two starts ride one waking of osprey here, the
+    // second given the longer time. The first runs its time out and
+    // a third still waits beside, told the longer time; the second's
+    // asker gone, a fourth waits beside none.
+    #[tokio::test]
+    async fn a_room_two_starts_linked_for_is_waited_beside_until_the_last_ends() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        skiff.lock().fed_within = Some(Duration::from_secs(1));
+        let at = jiff::Timestamp::now().as_millisecond();
+        let start = || skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false);
+        let beside = || {
+            (crate::lines::said().iter())
+                .filter(|line| line.contains(WAITS_BESIDE))
+                .count()
+        };
+        let mut first = Box::pin(start());
+        let mut second = Box::pin(start());
+        until_dialled(&mut first.as_mut(), &mut dials).await;
+        assert!(
+            turn(&mut second.as_mut()).await.is_none(),
+            "the second rides the same waking of osprey"
+        );
+        osprey_links_lacking(&skiff, &["delta"]);
+        assert!(
+            turn(&mut first.as_mut()).await.is_none(),
+            "the first start osprey linked for waits for its room to be fed"
+        );
+        skiff.lock().fed_within = Some(Duration::from_secs(600));
+        let longer = async {
+            while !told("the start it linked for waits 600s at most") {
+                let answered = turn(&mut second.as_mut()).await;
+                assert!(answered.is_none(), "the second waits too: {answered:?}");
+                tokio::task::yield_now().await;
+            }
+        };
+        tokio::time::timeout(PATIENCE, longer)
+            .await
+            .expect("the log is told the second waits for the room, given longer");
+        assert_eq!(
+            beside(),
+            0,
+            "osprey linked for both, so neither waits beside the other"
+        );
+        tokio::time::pause();
+        tokio::time::advance(Duration::from_secs(2)).await;
+        tokio::time::resume();
+        let refused = tokio::time::timeout(PATIENCE, &mut first)
+            .await
+            .expect("the first waits no longer than its room was given")
+            .expect_err("a room never fed takes no start");
+        assert!(
+            refused.contains("its room was given 1s to be handed what it lacks"),
+            "the first waited out the time it was given: {refused}"
+        );
+        assert!(
+            turn(&mut second.as_mut()).await.is_none(),
+            "the second, given longer, waits on"
+        );
+        let mut third = Box::pin(start());
+        until_beside(&mut third.as_mut()).await;
+        assert!(
+            told("of the 600s the room was given"),
+            "the room's time is said at its later end, as the start that waits still \
+             was given it: {:?}",
+            crate::lines::said()
+        );
+        drop(third);
+        drop(second);
+        let fourth = tokio::time::timeout(PATIENCE, start())
+            .await
+            .expect("no start osprey linked for waits now, so one asked after waits for none");
+        assert_eq!(
+            beside(),
+            1,
+            "the last of them gone, a start asked after waits beside none: {fourth:?}"
+        );
+    }
+
     // Our council on the wait beside (2026-12-08): the start that
     // waited beside was refused as the room's time ran out, with no
     // machine made, though the same start asked a moment later went
