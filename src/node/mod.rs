@@ -21127,8 +21127,11 @@ impl<S: Store> Shared<S> {
     /// where the machine tells of its processes by its tools: the
     /// fence its session is told to run in there
     /// ([`asker::held_fence`]). A holder whose start couldn't be
-    /// listed is not remembered, and one that can't be kept is said;
-    /// either way its session's fence is refused.
+    /// listed is remembered by its id alone where the hold was
+    /// started in a fence, which only tightens what is told of
+    /// whatever holds that id, and is said; one started in no fence
+    /// is not remembered, so its session's fence is refused where it
+    /// is told. One that can't be kept is said.
     async fn remembers_holder(
         &self,
         held: &str,
@@ -21142,7 +21145,14 @@ impl<S: Store> Shared<S> {
             return;
         }
         let kept = match (i32::try_from(holder), started) {
-            (Ok(holder), Some(started)) => {
+            (Ok(holder), started) if started.is_some() || fence > crate::declared::Kind::None => {
+                if started.is_none() {
+                    said!(
+                        "the holder of {held} is remembered by its id alone, since this \
+                         machine's processes didn't list when its process {holder} started: \
+                         what runs below that id is told no looser than its fence"
+                    );
+                }
                 let started = asker::HoldStarted {
                     id: held.to_owned(),
                     holder,
@@ -22210,15 +22220,11 @@ impl<S: Store> Shared<S> {
         let (client, processes) = (self.client, self.processes.clone());
         let holders = Arc::clone(&self.holders);
         tokio::task::spawn_blocking(move || {
-            let above = asker::claimed_above(client, &processes, &claims);
-            let kinds: Vec<_> = above
-                .iter()
-                .map(|session| fences.get(session).copied().flatten())
-                .collect();
-            // On a Mac, never looser than the hold the asker runs in.
-            let kinds = asker::above_held(client, &processes, kinds, &holders.all());
+            let says = |session: &str| fences.get(session).copied().flatten();
+            let (by, above) =
+                asker::judged_claimed(client, &processes, &claims, says, &holders.all());
             let charged = asker::charged(client, &processes, &claims);
-            (asker::judge(client, &processes, &kinds), above, charged)
+            (by, above, charged)
         })
         .await
         .map_err(|error| format!("who asks couldn't be told: {error}"))
@@ -58934,6 +58940,38 @@ exec sleep 30 >/dev/null 2>&1
             told.as_ref()
                 .is_err_and(|why| why.contains("the holds this node started can't be told")),
             "holders that can't be read tell no session's fence on a Mac: {told:?}"
+        );
+    }
+
+    // Council 000042 (F18, F22): a fenced hold whose holder's start
+    // wasn't listed is kept by its holder's id alone.
+    #[tokio::test]
+    async fn a_macs_node_keeps_a_fenced_holder_whose_start_it_couldnt_list_by_its_id() {
+        use crate::declared::Kind;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut link, _) = a_room_opening_nothing(dir.path());
+        let kept = dir.path().join("holders-work.json");
+        link.holders = Arc::new(fences::Holds::at(kept.clone()));
+        link.processes = Arc::new(Processes::Listed(dir.path().join("no-tools")));
+        link.remembers_holder("h-unfenced", Some((52, None)), Kind::None)
+            .await;
+        assert!(
+            !kept.exists(),
+            "one started in no fence is no hold by an id"
+        );
+        link.remembers_holder("h-fenced", Some((53, None)), Kind::Fence)
+            .await;
+        link.remembers_holder("h-strict", Some((54, None)), Kind::Strict)
+            .await;
+        let read: Value = serde_json::from_slice(&fs::read(&kept).expect("the holders are kept"))
+            .expect("they are JSON");
+        assert_eq!(
+            read,
+            json!([
+                {"id": "h-fenced", "holder": 53, "started": null, "fence": "fence"},
+                {"id": "h-strict", "holder": 54, "started": null, "fence": "strict"},
+            ]),
+            "each by its id, with no start"
         );
     }
 

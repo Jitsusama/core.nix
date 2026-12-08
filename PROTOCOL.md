@@ -7671,8 +7671,13 @@ session says of itself:
   and is then left where it is. The node counts each tool from
   before it starts until it was waited for and its output read to
   the end, a tool so left among them, `ps` and `lsof` each apart,
-  and asks no more of one while 64 of it are counted: a tool not
-  asked tells nothing, as one cut off does.
+  and asks no more of one while 64 of it are counted. An ask that
+  finds as many waits up to five seconds for a place, unless every
+  one counted was left, so asks that come together take their
+  turn; one given no place is not asked, tells nothing as one cut
+  off does, and the log says so, once a minute at most: `this node
+  asks no TOOL just now`, with how many are counted, how many of
+  them were left, and the most.
   An `owner` that names a
   host proves nothing there, since no host's record is read. This
   fences habit alone, as it does for a session no fence holds
@@ -7694,11 +7699,16 @@ session says of itself:
   fence the start was judged in, the one it declared and the one
   its command names in `PI_SANDBOX` after a leading `env`. They are
   kept in `holders-<realm>.json` beside `carries.jsonl`, in the
-  node's own state. A holder whose start couldn't be listed is not
-  kept, and a start that fences itself tighter where the node
-  doesn't read it, as inside a script of its own or after an
-  option of `env` (`env -i PI_SANDBOX=strict pi`), is kept by the
-  node's looser word. None of it is read from the
+  node's own state. A holder whose start couldn't be listed is kept
+  with no start where its hold was started in a fence, and then
+  counts by its id alone, which tells whatever holds that id no
+  looser than the hold's fence and is forgotten once no process
+  holds the id; so is one in a file a node kept before it kept
+  starts. One started in no fence with no start is no hold. A
+  start that fences itself tighter where the node doesn't read it,
+  as inside a script of its own or after an option of `env`
+  (`env -i PI_SANDBOX=strict pi`), is kept by the node's looser
+  word. None of it is read from the
   folder of holds, which a Mac keeps in its temporary folder, where
   a fenced command of the node's account may write (read on a Mac,
   8 December). That such a command can't write the node's state is
@@ -7723,11 +7733,18 @@ session says of itself:
   strictest hold on the asker's line, a doubt there read as strict.
   An asker no session claims is judged no looser
   than a hold on its line started in a fence, since only an agent's
-  start is placed in one; a hold started in none, or a doubt, adds
+  start is placed in one, and as strict where such a hold is told
+  by its holder's id alone, since that id may be a later
+  process's and the asker must be judged no looser than with no
+  hold at all; a hold started in none, or a doubt, adds
   nothing there, but for a listing the node never asked of `ps`,
   its count of tools being full: that is read as strict, since a
   process of the account can fill the count for one listing and
-  not the next. A process whose parent ended hangs off the first
+  not the next. So is the listing that tells which sessions claim
+  the asker: never asked, the asker is judged under no fence, the
+  strictest, and named as claimed by none, where it would
+  otherwise be judged without the stricter word of a session
+  above it. A process whose parent ended hangs off the first
   process, on no holder's line, and is judged by what its session
   says, or as the person where none claims it. Where a Mac's pi
   lays its own profile round each command, the fence told is the
@@ -12339,8 +12356,9 @@ refusal would cost the person their own words while `ps` is slow and
 stop no agent, since a process an agent leaves behind already reads
 as the person's on a Mac. A `ps` the node never asked is no such
 doubt and refuses the steer, saying to ask again: the node counts 64
-`ps` asked and not yet done with, or could start no thread to read
-what `ps` wrote. That is the node's own lack, which a process of the
+`ps` asked and not yet done with and none gave its place back
+inside the wait for one, or it could start no thread to read what
+`ps` wrote. That is the node's own lack, which a process of the
 account could otherwise bring on to gain leave, and it lasts only
 until a tool left ends or a thread can be started. A steer from
 anyone else, such as the node's own `machine`, goes as before. This
