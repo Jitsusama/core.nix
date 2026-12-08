@@ -56,10 +56,13 @@ use crate::fan_out::{COSTS_THE_LEAD_AT, Line, Look, tail};
 /// line says.
 const STOPPED_AT_MOST: usize = 80;
 
-/// At how many reads of a room missing from the balance, with no read
-/// between that found it ready from facts new enough, what was held
+/// At how many reads of a room missing from the balance what was held
 /// of it is let go: one that starts again may be left out of a read
-/// or two, and one deleted stays out.
+/// or two, and one deleted stays out. A read that finds it ready from
+/// facts new enough ends the count. One that lists it any other way
+/// keeps at most a single read of the count and forgets the rest: so
+/// a room that was out and is then listed is let go at the second
+/// read it is missing from after, and one never out at the third.
 const ABSENT_AT_MOST: u32 = 3;
 
 /// Who sat on a room at the last read that found it ready, and its
