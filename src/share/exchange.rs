@@ -37461,6 +37461,179 @@ mod tests {
         );
     }
 
+    // Council 000119: nothing failed where a name was kept with the
+    // newest ask alone. It is kept with each ask that lists the
+    // session, an older one that held another name among them, so
+    // what stands once the newest is answered lets no second name.
+    #[test]
+    fn a_name_let_is_kept_with_each_ask_that_lists_its_session() {
+        let skiff = skiff_asked_back();
+        let now = std::time::SystemTime::now();
+        let (name, other) = ("tern-0123456789abcdef", "tern-fedcba9876543210");
+        let first = listed_back(&skiff, &["s-harbour", "s-late"], now);
+        let_back_under(&skiff, "s-harbour", other).expect("let under a first name");
+        back_dropped(&skiff, first);
+        let again = listed_back(&skiff, &["s-harbour", "s-late"], now);
+        let_back_under(&skiff, "s-harbour", name).expect("let anew under another");
+        let_back_under(&skiff, "s-late", name).expect("let under a name");
+        back_answered(&skiff, again);
+        for session in ["s-harbour", "s-late"] {
+            assert!(
+                lets_back(&skiff, "tern", session, name)
+                    && !lets_back(&skiff, "tern", session, other),
+                "the dropped ask holds the name {session} was last let under alone"
+            );
+        }
+    }
+
+    // Council 000119: neither way the listing goes with its mark was
+    // held: as the carry is answered as carried, and as the quest is
+    // taken back from the room by hand.
+    #[test]
+    fn what_a_carry_asked_back_listed_goes_with_its_mark() {
+        let skiff = skiff_asked_back();
+        let now = std::time::SystemTime::now();
+        let file = skiff
+            .places
+            .carry_from("tern", QUEST)
+            .join("asked-back.json");
+        let _kept = listed_back(&skiff, &["s-harbour"], now);
+        assert!(file.exists(), "kept beside the mark");
+        skiff
+            .places
+            .take_home_no_more("tern", QUEST)
+            .expect("the mark taken away");
+        assert!(
+            !file.exists(),
+            "gone with the mark, as the carry is answered as carried"
+        );
+        asked_back(&skiff, "tern");
+        let _kept = listed_back(&skiff, &["s-harbour"], now);
+        skiff
+            .places
+            .take_back("tern", QUEST)
+            .expect("taken back by hand");
+        assert!(
+            !file.exists(),
+            "and gone as the quest is taken back from tern"
+        );
+    }
+
+    // The reading and the writing of an ask kept are one step under
+    // the module's lock, so asks kept at once are each kept, none
+    // lost to another's write.
+    #[test]
+    fn asks_back_kept_at_once_are_each_kept() {
+        let skiff = skiff_asked_back();
+        let sessions: Vec<String> = (0..8).map(|one| format!("s-{one}")).collect();
+        std::thread::scope(|scope| {
+            for session in &sessions {
+                let places = skiff.places.clone();
+                scope.spawn(move || {
+                    let listed = [session.clone()].into_iter().collect();
+                    places
+                        .keep_asked_back("tern", QUEST, &listed)
+                        .expect("kept beside the mark");
+                });
+            }
+        });
+        for session in &sessions {
+            assert!(
+                lets_back(&skiff, "tern", session, "tern-0123456789abcdef"),
+                "{session} is kept as listed"
+            );
+        }
+    }
+
+    // Council 000116: two asks at once wrote the mark aside under
+    // one name, so one's rename could find the other's file gone.
+    // Each put is written aside under a name of its own: all land,
+    // what stands is one of them whole, and nothing aside is left.
+    #[test]
+    fn puts_in_place_at_once_each_land_under_a_name_of_their_own() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("mark");
+        let puts: Vec<io::Result<()>> = std::thread::scope(|scope| {
+            let each: Vec<_> = (0..8u8)
+                .map(|one| {
+                    let file = &file;
+                    scope.spawn(move || {
+                        let content = [b'a' + one; 64];
+                        (0..50).try_for_each(|_| asked_back::put_in_place(file, &content))
+                    })
+                })
+                .collect();
+            each.into_iter()
+                .map(|put| put.join().expect("a put that ends"))
+                .collect()
+        });
+        assert!(puts.iter().all(Result::is_ok), "each put lands: {puts:?}");
+        let stands = fs::read(&file).expect("what was put");
+        assert!(
+            stands.len() == 64 && stands.iter().all(|byte| *byte == stands[0]),
+            "one put stands whole: {stands:?}"
+        );
+        let names: Vec<_> = fs::read_dir(dir.path())
+            .expect("the folder read")
+            .flatten()
+            .map(|one| one.file_name())
+            .collect();
+        assert_eq!(names, ["mark"], "nothing written aside is left");
+    }
+
+    // Council 000117: nothing held what puts the mark and the
+    // listing in place: the last put whole, and what was written
+    // aside taken away where it can't be put, as over a folder.
+    #[test]
+    fn what_is_put_in_place_is_whole_and_leaves_nothing_aside() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("mark");
+        asked_back::put_in_place(&file, b"first").expect("put in place");
+        asked_back::put_in_place(&file, b"second, and longer").expect("put over it");
+        assert_eq!(
+            fs::read(&file).expect("what was put"),
+            b"second, and longer",
+            "the last put stands whole"
+        );
+        let taken = dir.path().join("taken");
+        fs::create_dir(&taken).expect("a folder in its place");
+        fs::write(taken.join("held"), "").expect("a file in it");
+        let unput = asked_back::put_in_place(&taken, b"lost");
+        assert!(
+            unput.is_err(),
+            "a folder stands where it would be put: {unput:?}"
+        );
+        let mut names: Vec<_> = fs::read_dir(dir.path())
+            .expect("the folder read")
+            .flatten()
+            .map(|one| one.file_name())
+            .collect();
+        names.sort();
+        assert_eq!(names, ["mark", "taken"], "nothing written aside is left");
+    }
+
+    // Council 000120: nothing held that an ask is kept, and one
+    // answered, over a file that reads as no listing: both go by the
+    // kind of the error, which naming the file must leave as it was.
+    #[test]
+    fn an_ask_back_is_kept_and_answered_over_a_file_that_is_no_listing() {
+        let skiff = skiff_asked_back();
+        let now = std::time::SystemTime::now();
+        let file = skiff
+            .places
+            .carry_from("tern", QUEST)
+            .join("asked-back.json");
+        fs::write(&file, "no listing").expect("a file that is none");
+        let kept = listed_back(&skiff, &["s-harbour"], now);
+        assert!(
+            lets_back(&skiff, "tern", "s-harbour", "tern-0123456789abcdef"),
+            "kept in the place of what read as none"
+        );
+        fs::write(&file, "no listing").expect("a file that is none, again");
+        back_answered(&skiff, kept);
+        assert!(!file.exists(), "answered, the file that read as none goes");
+    }
+
     // A listing that can't be read lets nothing, and no name can be
     // kept with it, so the end that asks refuses the arrival.
     #[test]
