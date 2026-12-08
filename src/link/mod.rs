@@ -59,6 +59,7 @@ mod declared_heard;
 pub mod dial;
 pub mod discovery;
 mod fared;
+mod filed;
 pub mod hands;
 mod held_once;
 mod hyphae;
@@ -1784,7 +1785,7 @@ async fn run_paced(
             ..DayRead::default()
         },
         paths: Paths::default(),
-        filed: 0,
+        filed: filed::Filed::default(),
         lender: lends_to(starting.as_ref(), worker || releases, name_booked),
         hand: hand_of(starting.as_ref()),
         hyphae: hyphae::Answering::new().reading_views(other.views),
@@ -1989,6 +1990,7 @@ async fn run_paced(
     }
     end.say_paths();
     end.say_filed();
+    end.tell_filed().await;
     let waited = end.leave_waiting();
     let held = end.leave_held();
     let result = end.leave(result);
@@ -4908,9 +4910,10 @@ struct End<S: Store> {
     /// The paths the other end named for its lines since the log
     /// last said so ([`Self::note_path`]).
     paths: Paths,
-    /// How many of the other end's lines were filed since the log
-    /// last said so ([`Self::say_filed`]).
-    filed: usize,
+    /// What of the other end's lines was filed: how many since the
+    /// log last said so ([`Self::say_filed`]), and under which names
+    /// since each was told ([`Self::tell_filed`]).
+    filed: filed::Filed,
     _claim: Claim,
 }
 
@@ -6122,7 +6125,8 @@ impl<S: Store> End<S> {
     /// and the put. One sent before anything this link could bring
     /// ([`Self::brings_none_so_old`]) is filed in its day's folder
     /// and is no line this frame kept either: nobody is woken for
-    /// it, and the log counts it ([`Self::say_filed`]).
+    /// it, the log counts it ([`Self::say_filed`]), and the name it
+    /// was signed with is told ([`Self::tell_filed`]).
     async fn hear_message(&mut self, id: &str, body: &Value) -> bool {
         self.has.insert(id.to_owned());
         // Noted before it is kept, so the node, which looks a minute
@@ -6151,7 +6155,8 @@ impl<S: Store> End<S> {
             // sessions when it first came.
             let new = matches!(kept, Ok(true));
             if new && filed {
-                self.filed += 1;
+                let sent = store::folders::id_parts(id).map(|(at, ..)| at);
+                self.filed.note(id, from, sent, quoted(id));
             } else if new {
                 self.late.kept(id, now());
                 self.wake_parked(id, body).await;
@@ -6203,7 +6208,7 @@ impl<S: Store> End<S> {
     /// once a minute, at the keep, and as the link ends, left or
     /// dropped, as [`Self::say_paths`] says its own.
     fn say_filed(&mut self) {
-        let filed = std::mem::take(&mut self.filed);
+        let filed = self.filed.unsaid();
         if filed > 0 {
             said!(
                 "{} filed {filed} of {}'s lines, each sent over {} minutes before this link's \
@@ -6213,6 +6218,41 @@ impl<S: Store> End<S> {
                 self.other,
                 millis(HELD_FOR).saturating_add(store::NOTED_WITHIN) / 60_000
             );
+        }
+    }
+
+    /// Tells each name this end filed lines under, and has yet to
+    /// judge, how many, at that name's own address ([`filed`]): at
+    /// the keep and as the link ends, after the log has counted
+    /// them. A name is told only where a session the worker holds a
+    /// presence for answers to it now and none living elsewhere
+    /// does, as a line signed with it is judged
+    /// ([`Self::speaks_as`]): one a session gone answered to
+    /// ([`last_words`]) has nobody to tell, and one a session
+    /// elsewhere came to hold since would be told of lines it never
+    /// said. Each name is judged once while the link stands, told or
+    /// not. Where presence doesn't read, the names wait for the next
+    /// keep; a link dropped where it stood ([`Self::say_what_is_left`])
+    /// tells none it had yet to judge, and its log alone counts them.
+    async fn tell_filed(&mut self) {
+        if !self.filed.owes() {
+            return;
+        }
+        let Ok(reading) = self.reading().await else {
+            return;
+        };
+        let minutes = millis(HELD_FOR).saturating_add(store::NOTED_WITHIN) / 60_000;
+        for signed in self.filed.judged() {
+            let (its_own, taken) = self.speaks_as(&signed.name, &reading.presences);
+            if !its_own || taken {
+                continue;
+            }
+            let Some(draft) = filed::telling(&self.here, &self.other, &signed, minutes) else {
+                continue;
+            };
+            let (finding, said) = mesh::written(&draft, std::process::id());
+            let put = self.store.put_message(&finding, &said).map(drop);
+            self.kept(&finding, put);
         }
     }
 
@@ -11657,6 +11697,7 @@ impl<S: Store> End<S> {
         self.say_unkept();
         self.say_paths();
         self.say_filed();
+        self.tell_filed().await;
         // Those said back and counted are said by the clock too, so a
         // burst that stops is dated within its time and a keep.
         if let Some(line) = self.said_again.owed(tokio::time::Instant::now()) {
