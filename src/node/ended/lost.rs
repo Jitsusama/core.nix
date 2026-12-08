@@ -167,7 +167,9 @@ impl Telling {
     /// the log says, so each is told as any lane is if it ends with
     /// no end asked. The log says too where the machine answered of
     /// the hold asked by another name than the one it was asked as.
-    pub fn end_answered(&self, (machine, held): (&str, &str), answered: (&str, &str)) {
+    /// It answers whether the end was of the hold asked, so each door
+    /// that relays an end judges that here and nowhere else.
+    pub fn end_answered(&self, (machine, held): (&str, &str), answered: (&str, &str)) -> bool {
         if answered.1 == held {
             if !answered.0.eq_ignore_ascii_case(machine) {
                 said!(
@@ -179,7 +181,8 @@ impl Telling {
                     machine.escape_debug()
                 );
             }
-            return self.relayed_end(machine, held);
+            self.relayed_end(machine, held);
+            return true;
         }
         said!(
             "{} answered the end of {} this node asked of it as an end of {} on {}, another \
@@ -190,6 +193,7 @@ impl Telling {
             answered.1.escape_debug(),
             answered.0.escape_debug()
         );
+        false
     }
 
     /// Whether this node, or one before it on this machine, relayed

@@ -12586,6 +12586,13 @@ impl<S: Store> Shared<S> {
     /// another hold neither is noted ([`ended::lost::Telling::end_answered`]):
     /// its word of another hold would else hush that one's loss, and
     /// says nothing of the one asked.
+    ///
+    /// The person is answered as that machine answered. A session is
+    /// answered of the machine and hold this node asked, and refused
+    /// where the answer is of another hold, as a cell at the worker
+    /// socket is ([`ended::answered_another`]): until 8 December 2026
+    /// it was handed that machine's answer whole, another hold's id
+    /// among it, as this node's word.
     async fn end_away(
         &self,
         held: &str,
@@ -12613,26 +12620,45 @@ impl<S: Store> Shared<S> {
             machines.push(machine);
             by_book = true;
         }
+        let person = matches!(asker, hold::end::Asker::Person);
         let ended = self
             .end_on((&machines, by_book), held, asker, asking, sessions)
             .await;
-        if let (
-            Ok(Response::Ended {
+        let (said, answered, ending, machine) = match (ended, machines.as_slice()) {
+            (
+                Ok(Response::Ended {
+                    machine,
+                    held: answered,
+                    ending,
+                }),
+                [there],
+            ) => (machine, answered, ending, *there),
+            (other, _) => return other,
+        };
+        let its_own = self.lost.end_answered((machine, held), (&said, &answered));
+        if person {
+            return Ok(Response::Ended {
                 machine: said,
                 held: answered,
-                ..
-            }),
-            [machine],
-        ) = (&ended, machines.as_slice())
-        {
-            self.lost.end_answered((machine, held), (said, answered));
+                ending,
+            });
         }
-        ended
+        if !its_own {
+            said!("{machine} answered a session of another hold than {held}, refused");
+            return Err(ended::answered_another(machine, held));
+        }
+        Ok(Response::Ended {
+            machine: machine.to_owned(),
+            held: held.to_owned(),
+            ending,
+        })
     }
 
     /// Asks the one of `machines` that holds `held`, by a presence or
     /// else `by_book`, to end it for `asker`, as [`Self::end_away`]
-    /// says; none or several is refused.
+    /// says; none or several is refused. Why that machine refused a
+    /// session's end is said as its own or the link's, plain and
+    /// bounded ([`ended::unended`]); the person hears it as it came.
     async fn end_on(
         &self,
         (machines, by_book): (&[&str], bool),
@@ -12665,7 +12691,8 @@ impl<S: Store> Shared<S> {
                 {
                     said!("asking {machine} to end {held}, for {address}, whose start it is");
                     let as_starter = hold::end::Asker::Starter(address);
-                    self.asks.end(machine, held, as_starter).await
+                    let ended = self.asks.end(machine, held, as_starter).await;
+                    ended.map_err(|why| ended::unended(machine, held, &why))
                 }
                 hold::end::Asker::Session(address) => {
                     let refused = format!(
@@ -12694,7 +12721,8 @@ impl<S: Store> Shared<S> {
                     };
                     said!("asking {machine} to end {held}, for {orphaned}");
                     let ending = hold::end::Asker::Orphaned(orphaned);
-                    self.asks.end(machine, held, ending).await
+                    let ended = self.asks.end(machine, held, ending).await;
+                    ended.map_err(|why| ended::unended(machine, held, &why))
                 }
                 hold::end::Asker::Starter(address)
                 | hold::end::Asker::Orphaned(hold::end::Orphaned { ender: address, .. }) => {

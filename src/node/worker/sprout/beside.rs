@@ -592,9 +592,10 @@ pub(in crate::node::worker) async fn ended<S: Store>(
 /// the other hold. Why that room refused is its own word as much,
 /// and until the same day went back whole as this node's refusal,
 /// so a room said what it liked to a cell by refusing: it is said
-/// as that room's, after this node's words of the room and the hold
-/// asked, plain and bounded as a refusal passed on is
-/// ([`crate::node::stood::plain`]).
+/// as that room's or the link's to it, after this node's words of
+/// the room and the hold asked, plain and bounded as a refusal
+/// passed on is ([`crate::node::ended::unended`]), the words the
+/// node's own socket answers a session in.
 async fn end_started<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
@@ -634,13 +635,9 @@ async fn end_started<S: Store>(
             // An end this node relayed is no loss to tell its cell of:
             // the one it asked, where its room answers of that hold.
             // Its word of another hold is noted of neither.
-            shared.lost.end_answered((&room, held), (&machine, &ended));
-            if ended != held {
+            if !shared.lost.end_answered((&room, held), (&machine, &ended)) {
                 said!("{room} answered {address} in {below} of another hold than {held}, refused");
-                return Err(format!(
-                    "{room} answered the end of {held} as an end of another hold, so {held} \
-                     may still run there: this node's log names the hold it answered of"
-                ));
+                return Err(crate::node::ended::answered_another(&room, held));
             }
             said!("{room} ended {held} for {address} in {below}, {ending:?}");
             Ok(Ended {
@@ -658,10 +655,7 @@ async fn end_started<S: Store>(
                 "{room} didn't end {held} for {address}: {}",
                 why.escape_debug()
             );
-            Err(format!(
-                "{room} refused the end of {held}, in its own words: {}",
-                crate::node::stood::plain(&why)
-            ))
+            Err(crate::node::ended::unended(&room, held, &why))
         }
     }
 }

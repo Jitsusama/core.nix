@@ -15988,12 +15988,13 @@ answered, and `ending` as it said, `gently` or `killed`; or
 hold it is refused so, in this node's words, naming the hold asked
 alone, since that one may still run; the node's log names the
 hold answered, and a name the machine gave that isn't the one it
-was asked as. Where that machine refuses, the asker is told
-`<machine> refused the end of <held>, in its own words:` and then
-why as that machine said it, each character a log line would
-escape said as a space and what is past 600 characters left off,
-saying `(cut short)`: those words are that machine's choosing,
-never this node's.
+was asked as. Where the end comes back refused, the asker is told
+`<held> wasn't ended on <machine>, as it or the link to it said:`
+and then why, each character a log line would escape said as a
+space and what is past 600 characters left off, saying
+`(cut short)`: those words are that machine's choosing, or this
+node's link's where the end never reached it, and are said as no
+word of this node's.
 
 A hold that is no such start is refused in one set of words,
 whichever it is, naming the hold as asked, the asker's address and its hold,
@@ -19875,7 +19876,14 @@ person's where a link its key proved relayed it, since where the
 person works a link's end relays as the person, so an agent's start
 sent from afar lands there as theirs. The asking node sends the end
 only for a start its own book says that cell started as an agent, so
-no cell ends one its node booked as the person's. A machine where the
+no cell ends one its node booked as the person's. What that machine
+answers is its own word, so a session is answered of the machine and
+the hold this node asked, and refused, naming the hold asked alone,
+where the answer is of another hold; why an end came back refused
+is said to it after this node's words, plain and bounded, as the
+worker socket says it (`EndStarted`, The Worker Socket). So is an
+orphan's end sent to another machine. The person is answered as
+that machine answered. A machine where the
 person works takes such an end only from its node's own process or an
 asker it judges the person's, so it refuses those an agent asks there.
 The end goes only over a link whose far key proved it, as one this
