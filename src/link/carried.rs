@@ -543,7 +543,7 @@ impl Handing<'_> {
     /// Hands the link `ask` under the next number, or answers it here
     /// where the link is too old to read it.
     async fn hand(&mut self, ask: Ask, writing: &mut (impl AsyncWrite + Unpin)) -> io::Result<()> {
-        let Ask { asked, answer } = ask;
+        let Ask { asked, answer, .. } = ask;
         let machine = self.machine;
         let (asked, askers) = match self.said.reads(Carried::of(asked), machine) {
             Ok(read) => read,
@@ -935,7 +935,7 @@ async fn carry(
                 let Some(Handed { ask, asked }) = readers.told(said) else { continue };
                 let (asked, pieces) = asked.asked();
                 let (answer, answered) = oneshot::channel();
-                if asks.send(Ask { asked, answer }).is_err() {
+                if asks.send(Ask::of(asked, answer)).is_err() {
                     // The link has ended, and its asking ends with it.
                     return Ok(());
                 }
@@ -1305,7 +1305,10 @@ mod tests {
             .expect("the node hands it");
         // A link that can't read the line ends its connection on it.
         let asked = tokio::time::timeout(PATIENCE, asked.recv()).await;
-        let Ok(Some(Ask { asked, answer: to })) = asked else {
+        let Ok(Some(Ask {
+            asked, answer: to, ..
+        })) = asked
+        else {
             panic!("the link couldn't read a take");
         };
         assert!(
@@ -2018,6 +2021,7 @@ mod tests {
         let Some(Ask {
             asked: Asked::Lend(asked, lent),
             answer,
+            ..
         }) = tokio::time::timeout(PATIENCE, asked.recv())
             .await
             .expect("the link is asked in time")
@@ -2140,7 +2144,9 @@ mod tests {
         write(&mut writing, &handed)
             .await
             .expect("the node hands it");
-        let Some(Ask { asked, answer: to }) = tokio::time::timeout(PATIENCE, asked.recv())
+        let Some(Ask {
+            asked, answer: to, ..
+        }) = tokio::time::timeout(PATIENCE, asked.recv())
             .await
             .expect("the link is asked in time")
         else {
@@ -2248,7 +2254,9 @@ mod tests {
         write(&mut writing, &handed)
             .await
             .expect("the node hands it");
-        let Some(Ask { asked, answer: to }) = tokio::time::timeout(PATIENCE, asked.recv())
+        let Some(Ask {
+            asked, answer: to, ..
+        }) = tokio::time::timeout(PATIENCE, asked.recv())
             .await
             .expect("the link is asked in time")
         else {
@@ -2897,6 +2905,7 @@ mod tests {
         let Some(Ask {
             asked: Asked::Run(run, ran),
             answer,
+            ..
         }) = tokio::time::timeout(PATIENCE, asked.recv())
             .await
             .expect("the link is asked in time")

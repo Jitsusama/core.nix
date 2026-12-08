@@ -7312,7 +7312,7 @@ impl<S: Store> End<S> {
             Asked::Run(..) => unreachable!("a run is sent above"),
             Asked::Lend(..) => unreachable!("a lend is sent above"),
         };
-        self.say(frame, writing).await
+        self.say_told(frame, ask.taken, writing).await
     }
 
     /// Says `frame` in its turn: at once, or, where a file said before it
@@ -7338,6 +7338,27 @@ impl<S: Store> End<S> {
             return Ok(());
         }
         send(writing, &frame).await
+    }
+
+    /// Says the ask `frame` as [`Self::say`] does, and tells `taken`,
+    /// where its asker waits to know ([`starts::Asks::word`]), once
+    /// the frame is written: only then is the other machine asked.
+    /// One the outbox keeps behind an ask said before it tells
+    /// nobody, since it may wait there a long while, and its asker
+    /// then counts nothing from it.
+    async fn say_told(
+        &mut self,
+        frame: Frame,
+        taken: Option<oneshot::Sender<()>>,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        let kept = self.outbox.keeps(&frame);
+        self.say(frame, writing).await?;
+        if let Some(taken) = taken.filter(|_| !kept) {
+            // Its asker may have gone; then nobody hears it.
+            let _ = taken.send(());
+        }
+        Ok(())
     }
 
     /// Reads a file the other end asked for, now that all said before it

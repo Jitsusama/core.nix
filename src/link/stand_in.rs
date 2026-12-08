@@ -54,7 +54,7 @@ impl Asks {
         let (mut asked, reaching) = self.reach(machine, there);
         let (hand, handed) = mpsc::unbounded_channel();
         tokio::spawn(async move {
-            while let Some(Ask { asked, answer }) = asked.recv().await {
+            while let Some(Ask { asked, answer, .. }) = asked.recv().await {
                 let (passed, take) = match asked {
                     Asked::Passed(take) => (true, take),
                     Asked::Take(take) => (false, take),
@@ -87,7 +87,7 @@ impl Asks {
         let (mut asked, reaching) = self.reach(machine, there);
         let (hand, handed) = mpsc::unbounded_channel();
         tokio::spawn(async move {
-            while let Some(Ask { asked, answer }) = asked.recv().await {
+            while let Some(Ask { asked, answer, .. }) = asked.recv().await {
                 let Asked::Hypha { quest, .. } = asked else {
                     let _ = answer.send(Err("only a quest is asked here".to_owned()));
                     continue;
@@ -133,7 +133,7 @@ impl Asks {
         tokio::spawn(async move {
             for pieces in answers {
                 let pieces_to = loop {
-                    let Some(Ask { asked, answer }) = asked.recv().await else {
+                    let Some(Ask { asked, answer, .. }) = asked.recv().await else {
                         return;
                     };
                     let Asked::Lend(lend, pieces_to) = asked else {
@@ -193,7 +193,7 @@ impl Asks {
         let starts = Arc::new(Mutex::new(Vec::new()));
         let (kept, machine, held) = (starts.clone(), machine.to_owned(), held.to_owned());
         tokio::spawn(async move {
-            while let Some(Ask { asked, answer }) = asked.recv().await {
+            while let Some(Ask { asked, answer, .. }) = asked.recv().await {
                 let Asked::Start(start) = asked else {
                     let _ = answer.send(Err("only a start is answered here".to_owned()));
                     continue;
@@ -235,7 +235,7 @@ impl Asks {
         let runs = Runs::default();
         let (kept, machine) = (runs.clone(), machine.to_owned());
         tokio::spawn(async move {
-            while let Some(Ask { asked, answer }) = asked.recv().await {
+            while let Some(Ask { asked, answer, .. }) = asked.recv().await {
                 let Asked::Run(run, says) = asked else {
                     let _ = answer.send(Err("only a run is answered here".to_owned()));
                     continue;
@@ -298,7 +298,7 @@ impl Asks {
         let (kept, machine, begun) = (ends.clone(), machine.to_owned(), held.to_owned());
         let refusing = refusing.map(str::to_owned);
         tokio::spawn(async move {
-            while let Some(Ask { asked, answer }) = asked.recv().await {
+            while let Some(Ask { asked, answer, .. }) = asked.recv().await {
                 let reply = match asked {
                     Asked::Start(_) => Ok(Response::Started(crate::wire::Started {
                         machine: machine.clone(),

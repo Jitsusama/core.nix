@@ -2048,10 +2048,20 @@ The lines are:
    leaves it an address to send from, it asks the machine at the far
    end of each link it keeps for a word, by the `Stood` below and
    only where that may be asked. Where no answer has come ten seconds
-   after the link next writes anything, and nothing else has come
-   over the link since the move, the link's next read that finds
-   nothing waiting, or write that cannot go on, fails as a path that
-   timed out, and the link is dialled again. The ask goes by
+   after the link has written the frame of that ask, and nothing
+   else has come over the link since the move, the link's next read
+   that finds nothing waiting fails as a path that timed out, a write
+   that cannot go on fails with it, and the link is dialled again.
+   The ten seconds run from that frame, since the ask waits in the
+   link's queue while its loop is held behind other work, and until
+   it is written the far machine is asked nothing. An ask the link
+   lets go unwritten or unanswered is put once more. A link that
+   never says its ask was written is judged by none of this, and
+   ends as above: one held in a write as the move comes, one whose
+   ask waits behind an ask said before it, and one that runs in a
+   process of its own. A far node held more than ten seconds behind
+   its own work answers too late, and its living link is ended and
+   dialled again. The ask goes by
    whichever link reaches that machine, and an answer over any is
    one. A link it may not ask so, or whose end knows no `Stood`, or
    that is not yet up, stands as it did, as does one the other

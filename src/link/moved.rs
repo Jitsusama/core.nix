@@ -21,8 +21,8 @@
 //! a wireless one, a temporary address renewed. So nothing ends by
 //! a move alone. At each, a link its node keeps is asked for a word
 //! ([`Moved::minds`]), and only one that says nothing in the
-//! [`WORD_WITHIN`] after its link next writes is ended, to be
-//! dialled again, at its next read or write (`path`). A machine
+//! [`WORD_WITHIN`] after its link has written that ask is ended, to
+//! be dialled again, at its next read (`path`). A machine
 //! with no way to anywhere far, as one on a network with no gateway
 //! is, says no address at every look and so counts no move: its
 //! links stand as they did before any of this.
@@ -360,11 +360,14 @@ mod tests {
         /// Takes the ask of wren as the link's loop would, and writes
         /// a frame as the loop does for it.
         async fn frames(&mut self, asked: &mut mpsc::UnboundedReceiver<Ask>) -> Ask {
-            let ask = asked.try_recv().expect("wren is asked for a word");
+            let mut ask = asked.try_recv().expect("wren is asked for a word");
             self.writing
                 .write_all(b"an ask\n")
                 .await
                 .expect("the ask is written");
+            if let Some(taken) = ask.taken.take() {
+                let _ = taken.send(());
+            }
             ask
         }
 
@@ -403,8 +406,8 @@ mod tests {
             (error.kind(), error.to_string(), read),
             (
                 io::ErrorKind::TimedOut,
-                "wren said nothing in the 10s after this machine's own addresses moved, though \
-                 asked for a word, so the path to it is taken as gone"
+                "wren was asked for a word because this machine's own addresses moved, and \
+                 said nothing in the 10s after, so the path to it is taken as gone"
                     .to_owned(),
                 Vec::new()
             )
