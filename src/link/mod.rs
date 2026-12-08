@@ -59690,6 +59690,133 @@ mod tests {
         );
     }
 
+    /// Gull says a lane for each of `count` names, GUL000 on, and
+    /// skiff holds each lane's presence: the names.
+    async fn gulls_lanes(
+        skiff: &Memory,
+        writing: &mut WriteHalf<DuplexStream>,
+        count: usize,
+    ) -> Vec<String> {
+        let names: Vec<String> = (0..count).map(|n| format!("GUL{n:03}")).collect();
+        let lanes: Vec<Frame> = (names.iter().enumerate())
+            .map(|(n, name)| reached_by(&format!("lane-{}", 100 + n), &[name]))
+            .collect();
+        says(writing, &lanes).await;
+        let last = format!("lane-{}", 99 + count);
+        until(skiff, |store| standing(store, &last)).await;
+        names
+    }
+
+    /// Waits out skiff's keeps until it holds `count` tellings of
+    /// lines filed.
+    async fn until_told(skiff: &Memory, count: usize) {
+        for _ in 0..600 {
+            if filings_told(skiff).len() >= count {
+                return;
+            }
+            tokio::time::sleep(Duration::from_secs(1)).await;
+        }
+        panic!("skiff told of lines filed fewer than {count} times in ten minutes");
+    }
+
+    // Council 000157 (F3): the bound was tried within one keep
+    // alone, so it held with nothing counted from one keep to the
+    // next, and a link that told 64 names every keep passed. Forty
+    // names told at one keep and twenty-five more filed under by the
+    // next are sixty-four tellings in all, and no more a keep on.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_tells_sixty_four_times_in_all_across_its_keeps() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_end, _lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        let names = gulls_lanes(&skiff, &mut writing, 65).await;
+        for (n, name) in names.iter().enumerate().take(40) {
+            gull_says(&mut writing, name, &[recent(75 * 60_000, name, n)]).await;
+        }
+        past_a_fresh_line(&skiff, &mut writing, 100).await;
+        until_counted(before, 1).await;
+        until_told(&skiff, 40).await;
+        for (n, name) in names.iter().enumerate().skip(40) {
+            gull_says(&mut writing, name, &[recent(75 * 60_000, name, n)]).await;
+        }
+        past_a_fresh_line(&skiff, &mut writing, 101).await;
+        until_counted(before, 2).await;
+        until_told(&skiff, 64).await;
+        tokio::time::sleep(Duration::from_secs(61)).await;
+        past_a_fresh_line(&skiff, &mut writing, 102).await;
+        assert_eq!(
+            filings_told(&skiff).len(),
+            64,
+            "what one keep told counts against the next, and the link tells no more"
+        );
+    }
+
+    // Council 000157 (F8, F17): only half of who is told was held, a
+    // name a session elsewhere holds. The other half: a name a
+    // session of gull's answered to, gone from gull by the keep, is
+    // gull's to sign still, so its line is filed, and nobody answers
+    // to it to be told, while the name beside it is told.
+    #[tokio::test(start_paused = true)]
+    async fn a_name_no_session_of_the_workers_answers_to_by_the_keep_is_told_of_no_filed_line() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_end, _lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        says(&mut writing, &[reached_by("lane-4", &["GULL04"])]).await;
+        until(&skiff, |store| standing(store, "lane-4")).await;
+        says(&mut writing, &[ends("lane-4")]).await;
+        until(&skiff, |store| !standing(store, "lane-4")).await;
+        gull_says(&mut writing, "GULL04", &[recent(75 * 60_000, "GULL04", 0)]).await;
+        gull_says(&mut writing, "GULL02", &[recent(75 * 60_000, "GULL02", 1)]).await;
+        past_a_fresh_line(&skiff, &mut writing, 2).await;
+        until_counted(before, 1).await;
+        until_told(&skiff, 1).await;
+        past_a_fresh_line(&skiff, &mut writing, 3).await;
+        assert_eq!(
+            skiff.filed().len(),
+            2,
+            "a line a session gone from gull signed is gull's to say, and is filed"
+        );
+        let to: Vec<Value> = (filings_told(&skiff).iter())
+            .map(|told| told["to"].clone())
+            .collect();
+        assert_eq!(
+            to,
+            [json!(["@GULL02"])],
+            "the name nobody of gull's answers to is told, or the one beside it isn't"
+        );
+    }
+
+    // Council 000157 (F9): the one test that read a telling's times
+    // sent its lines in the order they were sent, so a telling that
+    // named the last to come as the newest passed. The newest is the
+    // one sent last, whichever came first.
+    #[tokio::test(start_paused = true)]
+    async fn a_telling_names_the_newest_filed_by_when_it_was_sent_not_when_it_came() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_end, _lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        let newer = recent(75 * 60_000, "GULL02", 0);
+        let older = recent(77 * 60_000, "GULL02", 1);
+        gull_says(&mut writing, "GULL02", &[newer.clone(), older.clone()]).await;
+        past_a_fresh_line(&skiff, &mut writing, 2).await;
+        until_counted(before, 1).await;
+        until_told(&skiff, 1).await;
+        let told = filings_told(&skiff);
+        let text = told[0]["text"].as_str().unwrap_or_default();
+        let times = format!(
+            "oldest was sent at {} and the newest at {}, as {newer}",
+            sent_at(&older),
+            sent_at(&newer)
+        );
+        assert!(
+            text.contains(&times),
+            "the one that came last is named the newest: {text}"
+        );
+    }
+
     // Council 000136 (F3, F7, F8): two pins of what the round found
     // unpinned. The ids tried were each stamped in fewer than
     // thirteen digits, so reading any thirteen digits an id opens
