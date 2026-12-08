@@ -44729,6 +44729,11 @@ mod tests {
         let readme = home.quests.join(CHILD).join("README.md");
         let kept_home = format!("---\nparent: {TOP}\ndocuments: home\n---\n# Child\n");
         std::fs::write(&readme, kept_home).expect("marked to keep its documents home");
+        // What the two links judged by a moment ago is read by
+        // each that judges in the same round, two looks at most:
+        // these looks come at once, where a link's are a second
+        // apart, so the round is aged past its end as they would.
+        hyphae::spend_round(&home);
         assert_eq!(
             beside_said(&mut to_tern),
             Some((json!({"QEST-20261201-R00000": ["wren"]}), Value::Null)),

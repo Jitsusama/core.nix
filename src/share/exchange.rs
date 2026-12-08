@@ -3830,8 +3830,12 @@ pub struct Exchange {
 /// judgement a link answers a quest by, handed in by the link
 /// ([`Exchange::judged_by`]) so the share makes no second one. What
 /// one look judges is asked as one, so its judge may read each quest
-/// once for them all.
-pub type Judge = fn(&Places, &[&(String, String)]) -> Vec<bool>;
+/// once for them all. With them it is told the machine the link
+/// that asks is with, since it may judge by what it read for
+/// another link of this node a little before, and whether to
+/// judge afresh all the same: a quest first said is judged by
+/// nothing read before the look that says it.
+pub type Judge = fn(&Places, &[&(String, String)], &str, bool) -> Vec<bool>;
 
 /// Which machines a link of this machine's node reaches now or did
 /// lately, by name, as it is asked at each look: handed in by the link
@@ -5032,7 +5036,7 @@ impl Exchange {
                 told.given = names;
             }
         }
-        let reached = self.name_reaches(shares, &linked);
+        let reached = self.name_reaches(shares, &linked, anew);
         self.cuts.by = linked;
         reached
     }
@@ -5087,11 +5091,14 @@ impl Exchange {
     /// [`MOST_WANTED`] are held to judge at all: the other end's
     /// own, then each machine's in the order of their names, and
     /// one past that is never judged and reaches nothing, which the
-    /// log says once a link with how many.
+    /// log says once a link with how many. Where a quest first said
+    /// brought the look (`anew`), the judge is asked to judge
+    /// afresh ([`Judge`]).
     fn name_reaches(
         &mut self,
         shares: &mut BTreeMap<String, Told>,
         linked: &BTreeSet<String>,
+        anew: bool,
     ) -> BTreeMap<String, BTreeSet<String>> {
         let Some(judge) = self.judge else {
             return BTreeMap::new();
@@ -5128,7 +5135,7 @@ impl Exchange {
                 self.other
             );
         }
-        self.judge_some(judge, &wanted);
+        self.judge_some(judge, &wanted, anew);
         let judged = &self.judged;
         let yes = |name: &str, id: &str| {
             // One no look judged yet reaches nothing.
@@ -5175,8 +5182,9 @@ impl Exchange {
     /// judged reaches nothing until it is; the log says once a link
     /// that some wait. A judgement of a machine and quest no longer
     /// wanted is forgotten, so one that is given the quest, or isn't
-    /// served it, and later isn't again is judged anew.
-    fn judge_some(&mut self, judge: Judge, wanted: &BTreeSet<(String, String)>) {
+    /// served it, and later isn't again is judged anew. The judge
+    /// is asked to judge `afresh` or not, as the look is.
+    fn judge_some(&mut self, judge: Judge, wanted: &BTreeSet<(String, String)>, afresh: bool) {
         self.judged.retain(|pair, _| wanted.contains(pair));
         let after = self.judged_to.take();
         let after = after.as_ref();
@@ -5187,7 +5195,8 @@ impl Exchange {
             .iter()
             .filter(|pair| after.is_some_and(|after| *pair <= after));
         let look: Vec<&(String, String)> = later.chain(earlier).take(MOST_JUDGED).collect();
-        for (pair, reaches) in look.iter().zip(judge(&self.places, &look)) {
+        let judged = judge(&self.places, &look, &self.other, afresh);
+        for (pair, reaches) in look.iter().zip(judged) {
             self.judged.insert((*pair).clone(), reaches);
             self.judged_to = Some((*pair).clone());
         }
@@ -37985,6 +37994,51 @@ mod tests {
         let lets = |once: &str| asked_back::lets(&file, ("s-harbour", once), later).ok();
         assert_eq!(lets(other), Some(false), "no other name is let after");
         assert_eq!(lets(name), Some(true), "and the name it was let under is");
+    }
+
+    thread_local! {
+        /// The machine each judging [`noting_judge`] made was said
+        /// to be for the link with, and whether it was asked afresh.
+        static JUDGINGS: std::cell::RefCell<Vec<(String, bool)>> =
+            const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    /// A judge by which nothing reaches, that notes each judging it
+    /// is asked for: the link's machine, and whether afresh.
+    fn noting_judge(_: &Places, asked: &[&(String, String)], by: &str, afresh: bool) -> Vec<bool> {
+        JUDGINGS.with_borrow_mut(|judgings| judgings.push((by.to_owned(), afresh)));
+        vec![false; asked.len()]
+    }
+
+    // KP0L6A eb2e9250 and 87b7a8c1, 8 December 2026: what a judging
+    // reads is shared by the links that judge in one round, so a link
+    // says whether its judging may share. One a quest first said
+    // brings may not, and is judged afresh as it was; the one every
+    // tenth look brings may, and says which link judges.
+    #[test]
+    fn a_quest_first_said_is_judged_afresh_and_a_tenth_look_in_its_round() {
+        let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+        let others = "QEST-20261116-OSPREY";
+        skiff
+            .places
+            .give("osprey", others)
+            .expect("given to osprey");
+        let mut exchange = skiff.exchange(&tern).judged_by(noting_judge);
+        exchange.made = Made::ByThisEnd;
+        exchange.worker = true;
+        JUDGINGS.with_borrow_mut(Vec::clear);
+        for _ in 0..=GIVEN_LOOKED_EVERY {
+            let mut shares = BTreeMap::from([(QUEST.to_owned(), Told::default())]);
+            exchange.name_given(&mut shares);
+            exchange.told = shares;
+        }
+        let tern = |afresh: bool| ("tern".to_owned(), afresh);
+        assert_eq!(
+            JUDGINGS.with_borrow(Vec::clone),
+            [tern(true), tern(false)],
+            "the look that first says the quest judges afresh, the tenth after it in its \
+             round, and each says the machine its link is with, which a round is shared by"
+        );
     }
 
     // Found as `asks_back_kept_at_once_are_each_kept` failed once in
