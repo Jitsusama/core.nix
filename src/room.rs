@@ -12,6 +12,9 @@
 //! record went stale, or whose kernel can't say it, as a Mac's, has no
 //! room known.
 //!
+//! Long because a queue's room and a room felt are one reading, and their
+//! tests share its fixtures.
+//!
 //! A record another account keeps, which a node is told of, as a room's
 //! worker keeps the queue there, is a session's word and not the node's
 //! own: from it only what the queue would start now, the heavy runs
@@ -44,9 +47,6 @@
 //! it a try, and one too high sends it elsewhere for as long as the
 //! record says so, which is what the record's writer can do to the
 //! machine it writes on and to no other.
-//!
-//! Long because a queue's room and a room felt are one reading, and their
-//! tests share its fixtures.
 //!
 //! Only the record's `v`, `at`, `heartbeat`, `machine` and `room` are
 //! read, which the harness keeps as a contract: a change to any of them
