@@ -2,8 +2,8 @@ use disk_guard::activity::Use;
 use disk_guard::anchor::Dir;
 use disk_guard::config::Config;
 use disk_guard::holders::{
-    Kind, LastMeasure, MOVED, Offered, Offers, Place, SPARED, Sized, due, holders, mark, measure,
-    measure_kept, places,
+    self, Kind, LastMeasure, MOVED, Offered, Offers, Place, SPARED, Sized, due, holders, mark,
+    places,
 };
 use disk_guard::keeps::{Keep, Keeps};
 use disk_guard::ledger::{Grown, Growth};
@@ -81,13 +81,7 @@ fn a_place_is_sized_as_it_takes_the_disk() {
     let config = home(&root);
     let (measured, spared) = measure(places(&config), &mut Sized::default(), &|_, _| None);
     assert_eq!(spared, 0, "nothing says a place is as it was");
-    let size = |name: &str| {
-        measured
-            .iter()
-            .find(|(place, _)| place.owner.name == name)
-            .map(|(_, bytes)| *bytes)
-            .unwrap()
-    };
+    let size = |name: &str| taken(&measured, name);
     assert!(size("fix-1") >= 65 * 1024, "{measured:?}");
     assert!(size("QEST-20261026-ABCDEF") >= 32 * 1024, "{measured:?}");
     assert!(size("fix-1") > size("QEST-20261026-ABCDEF"), "{measured:?}");
@@ -114,6 +108,24 @@ fn told<'a>(stamps: &'a [(&'a str, Stamp)]) -> impl Fn(&Path, &Dir) -> Option<St
             .find(|(named, _)| *named == name)
             .map(|(_, stamp)| *stamp)
     }
+}
+
+/// What stamps a place for a measure.
+type Stamps<'a> = &'a dyn Fn(&Path, &Dir) -> Option<Stamp>;
+
+/// A measure nothing stops.
+fn measure(places: Vec<Place>, kept: &mut Sized, stamp: Stamps) -> (Vec<(Place, u64)>, usize) {
+    holders::measure(places, kept, stamp, &|| false).unwrap()
+}
+
+/// A measure nothing stops, by the sizes kept in `state`.
+fn measure_kept(
+    state: &Path,
+    places: Vec<Place>,
+    boot: Option<String>,
+    stamp: Stamps,
+) -> (Vec<(Place, u64)>, usize) {
+    holders::measure_kept(state, places, boot, stamp, &|| false).unwrap()
 }
 
 /// What a measure said `name` takes.
@@ -223,6 +235,31 @@ fn a_place_told_no_stamp_now_or_gone_or_named_no_more_is_kept_no_longer() {
         BTreeMap::new(),
         "and none is kept by an old stamp"
     );
+}
+
+#[test]
+fn a_measure_stopped_on_the_way_keeps_what_it_sized_and_what_it_didnt_reach() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(dir.path()).unwrap();
+    let config = home(&root);
+    let mut kept = Sized::default();
+    let was = [("fix-1", stamp(258, 40)), ("sccache", stamp(261, 40))];
+    measure(places(&config), &mut kept, &told(&was));
+    // Both changed since, and a hold begins as the third place is come
+    // to: they are sized in the order of their paths, the cache's two first.
+    let now = [("fix-1", stamp(258, 41)), ("sccache", stamp(261, 41))];
+    let asked = std::cell::Cell::new(0);
+    let stamping = |path: &Path, dir: &Dir| {
+        asked.set(asked.get() + 1);
+        told(&now)(path, dir)
+    };
+    let stopped = holders::measure(places(&config), &mut kept, &stamping, &|| asked.get() > 2);
+    assert!(stopped.is_none(), "a measure told to stop ended whole");
+    let sized = |place: &str| kept.places[&root.join(place)].0.transaction;
+    assert_eq!(sized("cache/sccache"), 41, "what it sized wasn't kept");
+    assert_eq!(sized("trees/fix-1"), 40, "what it never reached was let go");
+    let (_, spared) = measure(places(&config), &mut kept, &told(&now));
+    assert_eq!(spared, 1, "what it sized before the stop was walked again");
 }
 
 #[test]

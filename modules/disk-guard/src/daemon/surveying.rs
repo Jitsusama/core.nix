@@ -664,6 +664,7 @@ impl Guard {
             seconds: walked.seconds,
             read: walked.read,
             spared,
+            cut_short: false,
         };
         if let Err(error) = self.journal.write(&line) {
             say!("disk-guard: journalling a walk: {error}");

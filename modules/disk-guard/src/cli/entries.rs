@@ -6,6 +6,17 @@ use crate::words::span;
 use serde_json::Value;
 use std::fmt::Write as _;
 
+/// How long the walk `entry` took, `seconds`, how many places it spared
+/// where it says, and that a hold cut it short where one did.
+fn walked_for(entry: &Value, seconds: f64) -> String {
+    let spared = entry["spared"]
+        .as_u64()
+        .map_or_else(String::new, |spared| format!(", {spared} spared"));
+    let cut = entry["cut_short"].as_bool() == Some(true);
+    let cut = if cut { ", cut short by a hold" } else { "" };
+    format!("in {}{spared}{cut}", span(seconds))
+}
+
 /// What a journal line says after when, whose and in what band: what
 /// was done, to what kind, how big, and what. A pass says its kind as
 /// what set it going, how big as what it freed, and what as how it ended
@@ -56,12 +67,7 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
             entry["read"].as_u64().map_or_else(String::new, size),
             entry["seconds"]
                 .as_f64()
-                .map_or_else(String::new, |seconds| {
-                    let spared = entry["spared"]
-                        .as_u64()
-                        .map_or_else(String::new, |spared| format!(", {spared} spared"));
-                    format!("in {}{spared}", span(seconds))
-                }),
+                .map_or_else(String::new, |seconds| walked_for(entry, seconds)),
         ],
         // A survey frees nothing either, so its size is what it can tell
         // it read from disk, and its kind the source that read most.
