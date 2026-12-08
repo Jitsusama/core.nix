@@ -10,7 +10,10 @@ key, which is told a few seconds on that what the session does now has moved,
 so a finder left open is seen to follow it. The cells are made up, one needing
 Joel, for two and a half hours by whatever clock the check runs on, and some
 stuck, so a portal given no name has the one cell to open, its line has counts
-to say and its finder a wait. It serves until it's ended.
+to say and its finder a wait. Once a file is there beside SOCKET, named as
+it is but ending .answered, Joel has answered that cell and none needs him,
+so a portal given no name has only where he was to go by. It serves until
+it's ended.
 """
 
 import contextlib
@@ -21,11 +24,13 @@ import sys
 import threading
 from pathlib import Path
 
+# How the node says a cell stands that needs Joel.
+NEEDS = "needs-you"
 # Each cell's address, its name, and how it stands in the node's words. Only
 # one needs Joel, so which a portal given no name opens rests on no order.
 CELLS = [
     ("GATE01", "Gate on a Room, Run in the Sandbox It Builds", "moving"),
-    ("MIRROR", "The Mirror Builds Every Hour", "needs-you"),
+    ("MIRROR", "The Mirror Builds Every Hour", NEEDS),
     ("ROOMS1", "Rooms Link to Rooms", "moving"),
     ("KEYS02", "Keys for Rooms, Cut by the Node", "stuck"),
     ("DRAWER", "A Drawer Draws in Time While Joel Types", "stuck"),
@@ -47,8 +52,11 @@ WAITS_ON = "Joel, to say which room it runs in"
 MOVES = 5.0
 
 
-def cells() -> list[dict[str, str]]:
-    """Give each cell's record, as the node's watch of its cells does."""
+def cells(*, needing: bool) -> list[dict[str, str]]:
+    """Give each cell's record, as the node's watch of its cells does.
+
+    The one that needs Joel is moving instead once he has answered it.
+    """
     return [
         {
             "key": f"cell:{address}",
@@ -57,7 +65,7 @@ def cells() -> list[dict[str, str]]:
             "name": address,
             "title": f"\u03c0 - {name} - core.nix",
             "id": f"id-{address}",
-            "standing": standing,
+            "standing": standing if needing or standing != NEEDS else "moving",
         }
         for address, name, standing in CELLS
     ]
@@ -80,7 +88,7 @@ def session(address: str, command: list[str]) -> dict[str, object]:
     }
 
 
-def waits() -> list[dict[str, object]]:
+def waits(*, needing: bool) -> list[dict[str, object]]:
     """Give each session that wants Joel with since when, as the node lists them cut to that."""
     since = dt.datetime.now(dt.UTC) - WAITED
     return [
@@ -90,18 +98,19 @@ def waits() -> list[dict[str, object]]:
             "wants": {"since": since.strftime("%Y-%m-%dT%H:%M:%SZ")},
         }
         for address, _, standing in CELLS
-        if standing == "needs-you"
+        if needing and standing == NEEDS
     ]
 
 
-def answered(asked: dict[str, object], command: list[str]) -> dict[str, object]:
-    """Give the node's answer to one thing asked of it."""
+def answered(asked: dict[str, object], command: list[str], quiet: Path) -> dict[str, object]:
+    """Give the node's answer to one thing asked of it, none needing Joel once `quiet` is there."""
     said: dict[str, object] = {"id": asked.get("id")}
     keys = asked.get("keys")
+    needing = not quiet.exists()
     if asked.get("ask") == "hello":
         said |= {"version": 1, "domain": "node"}
     elif asked.get("ask") == "watch" and asked.get("kind") != "session":
-        said |= {"records": cells()}
+        said |= {"records": cells(needing=needing)}
     elif asked.get("ask") in ("get", "watch") and isinstance(keys, list):
         said |= {
             "records": [
@@ -111,7 +120,7 @@ def answered(asked: dict[str, object], command: list[str]) -> dict[str, object]:
             ]
         }
     elif asked.get("ask") == "list" and asked.get("kind") == "session":
-        said |= {"records": waits()}
+        said |= {"records": waits(needing=needing)}
     else:
         said |= {"error": "not here"}
     return said
@@ -127,12 +136,12 @@ def moved(stream: socket.socket, asked: dict[str, object]) -> None:
         stream.sendall((json.dumps(said) + "\n").encode())
 
 
-def serve(stream: socket.socket, command: list[str]) -> None:
+def serve(stream: socket.socket, command: list[str], quiet: Path) -> None:
     """Answer each line one connection asks, until it closes."""
     with stream, stream.makefile("r") as lines:
         for line in lines:
             asked = json.loads(line)
-            said = answered(asked, command)
+            said = answered(asked, command, quiet)
             stream.sendall((json.dumps(said) + "\n").encode())
             if (asked.get("ask"), asked.get("kind")) == ("watch", "session"):
                 later = threading.Timer(MOVES, moved, args=(stream, asked))
@@ -149,7 +158,8 @@ def main() -> None:
         listener.listen()
         while True:
             stream, _ = listener.accept()
-            threading.Thread(target=serve, args=(stream, command), daemon=True).start()
+            served = (stream, command, path.with_suffix(".answered"))
+            threading.Thread(target=serve, args=served, daemon=True).start()
 
 
 if __name__ == "__main__":

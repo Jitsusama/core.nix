@@ -115,7 +115,9 @@ holding a space, as one broken across two lines does, is counted too.
 - Joel, 25 Nov: "i want this laptop to be less loaded overall."
 - Over costs him: the drive wears out sooner than five years, and a writer that starts today
   shows on the card today, where the share used moves a percent in about two and a half weeks at
-  that rate.
+  that rate. A day past the target says who the kernel charged its writes to: the share charged
+  to no slice first, then the slices that wrote most, since on 8 December the units running
+  accounted for under a third of a day's 2 TB.
 
 ## Sessions Here
 

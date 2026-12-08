@@ -16,8 +16,9 @@
 # the launcher lists the portal's keys, not those of the cell's program.
 #
 # It is a program in the launcher too, Portal, which opens a terminal on
-# `portal` with no cell named: the first cell that needs Joel, or the
-# finder where none does (src/main.rs). The portal is all that runs in
+# `portal` with no cell named: the first cell that needs Joel, where
+# none does the cell he was in last, and the finder where that one is
+# gone or none was kept (src/main.rs). The portal is all that runs in
 # that terminal's window, which goes when it does, so the row asks it to
 # hold an end Joel didn't ask for on the screen until Return: a failure,
 # or a join that ended by itself, and not a window he closed. A terminal

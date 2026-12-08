@@ -16,6 +16,7 @@
 //! - `modes`: where a key goes, and what it does there.
 //! - `frame`: every square of the window, and the strokes that draw it.
 //! - `handed`: a frame's way to the terminal, on a thread of its own.
+//! - `last`: the cell he was in last, kept for the next bare portal.
 //! - `line`: the one line under the cell.
 //! - `finder`: the float that finds a cell, and what it lists.
 //! - `reach`: what the window asks the node of a cell while it's open.
@@ -34,6 +35,7 @@ pub mod frame;
 mod handed;
 pub mod keys;
 pub mod language;
+pub mod last;
 pub mod line;
 pub mod modes;
 pub mod node;

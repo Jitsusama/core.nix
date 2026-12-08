@@ -5,10 +5,119 @@
 
 use std::io;
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
+use super::super::system::unanswered;
 use super::super::{Unheld, couldnt, names, units};
 use super::{TIMERS_LISTED, WORK, WORK_LISTED, WORK_PARTED, WORK_SHOWN};
+
+/// Under this a stop's record keeps that one show of the running units
+/// got no answer: when a stop or a look that hadn't taken the record's
+/// word asked it, from which its hour runs, and what it came to. A show
+/// systemd refused is kept by none, as asking it again costs no wait.
+const PARTED: &str = "parted";
+
+/// How long a look takes a record's word that the one show gets no
+/// answer, and asks the parts at once: an hour, in milliseconds.
+const SHOW_AGAIN_MS: u64 = 3_600_000;
+
+/// What one show of the running units came to, where the record
+/// `paused` says it got no answer within the hour before `at`. None
+/// where it says nothing of it, or nothing that reads as that; where
+/// the hour is up; and where the clock reads earlier than when it was
+/// noted. A clock set back by less than has passed since stretches the
+/// hour by as much, and no more.
+fn parted(paused: &Value, at: u64) -> Option<String> {
+    let kept = &paused[PARTED];
+    let since = at.checked_sub(kept["at"].as_u64()?)?;
+    let why = kept["why"].as_str().filter(|why| unanswered(why))?;
+    (since < SHOW_AGAIN_MS).then(|| why.to_owned())
+}
+
+/// Whether `other` is the record of a stop among `standing`, and one
+/// not resumed.
+fn stands(other: &Value, standing: &[String]) -> bool {
+    let id = other["id"].as_str();
+    other["undone"].is_null() && id.is_some_and(|id| standing.iter().any(|one| one == id))
+}
+
+/// What the look of `records[index]` takes as the one show's word, so
+/// that it asks the parts at once and doesn't wait on that show again:
+/// what its record keeps at `at`, where the record of every other stop
+/// `standing` keeps it too. Where another's doesn't, that one's look
+/// asks the one show, so this one's asks it as well, rather than tell
+/// from its record what the other's ask may find otherwise.
+pub(in crate::pause) fn kept(
+    records: &[Value],
+    index: usize,
+    standing: &[String],
+    at: u64,
+) -> Option<String> {
+    let mut others = records.iter().enumerate();
+    let unkept = |(place, other): (usize, &Value)| {
+        place != index && stands(other, standing) && parted(other, at).is_none()
+    };
+    if others.any(unkept) {
+        return None;
+    }
+    parted(&records[index], at)
+}
+
+/// Notes in `noted`, a stop's record, how the one show of the running
+/// units went at `at`: that it got no answer, where it `failed` for
+/// that, whether or not any part was then shown; and nothing of it,
+/// forgetting what it kept, where it answered or systemd refused it.
+/// Where the look took the record's word, `kept`, the one show wasn't
+/// asked, or was asked where no part could stand in for it and got no
+/// answer again, and what the record says of it stands. Answers
+/// whether that changed the record.
+pub(in crate::pause) fn note_parted(
+    noted: &mut Value,
+    failed: Option<&str>,
+    kept: bool,
+    at: u64,
+) -> bool {
+    match failed {
+        Some(_) if kept => false,
+        Some(why) if unanswered(why) => {
+            noted[PARTED] = json!({"at": at, "why": why});
+            true
+        }
+        _ => noted
+            .as_object_mut()
+            .is_some_and(|record| record.remove(PARTED).is_some()),
+    }
+}
+
+/// Notes in `noted` how the one show went at a look at `at` that
+/// `found` agents' work, or couldn't list it, as [`note_parted`] does.
+/// Where it couldn't, only a one show asked at this look that got no
+/// answer is noted, though no part was shown either, so the looks of
+/// the hour after wait on one part, and not on the one show too. Any
+/// other failure leaves what the record keeps as it was: one that
+/// didn't ask the one show says nothing of it, and one whose one show
+/// was refused leaves a word that says no more than that it got no
+/// answer at the time it names. So does a look that took the record's
+/// word, `kept`, and had to ask the one show all the same, so few
+/// running that a part would be that show, or each part refused:
+/// noting it anew would spare no look that wait, and cost a write at
+/// each.
+pub(super) fn note_shown(
+    noted: &mut Value,
+    found: &Result<units::Work, units::Unlisted>,
+    kept: bool,
+    at: u64,
+) -> bool {
+    match found {
+        Ok(work) => {
+            let failed = work.parted.as_ref().map(|parted| parted.why.as_str());
+            note_parted(noted, failed, kept, at)
+        }
+        Err(why) => why
+            .waited()
+            .is_some_and(|why| note_parted(noted, Some(why), kept, at)),
+    }
+}
 
 /// What the other stops standing hold beside the one a look holds
 /// again: whether any stands, and whether the record of any names
@@ -31,13 +140,9 @@ pub(in crate::pause) struct Beside {
 impl Beside {
     /// What the stops `standing` hold beside that of `records[index]`.
     pub(in crate::pause) fn of(records: &[Value], index: usize, standing: &[String]) -> Self {
-        let stands = |other: &Value| {
-            let id = other["id"].as_str();
-            other["undone"].is_null() && id.is_some_and(|id| standing.iter().any(|one| one == id))
-        };
         let mut beside = Self::default();
         for (at, other) in records.iter().enumerate() {
-            if at != index && stands(other) {
+            if at != index && stands(other, standing) {
                 beside.stands = true;
                 beside.work |= !names(other, "froze").is_empty();
                 beside.timers |= !names(other, "timers").is_empty();
@@ -69,8 +174,7 @@ pub(super) fn unnoted(missed: bool, error: &io::Error) -> Unheld {
 /// The work to freeze again at a look that listed `found`, those of it
 /// new to the record, which names `froze`, and what is told of a show
 /// that took parts: where a part went unshown, that; and where every
-/// part was shown, that the one show failed and looks take longer,
-/// as a thing of its own, since all the work is listed. It says no
+/// part was shown, what [`parts_taken`] says. It says no
 /// more than that of the work, as it is worded before any of it is
 /// noted or frozen, which have lines of their own where they fail.
 /// Where another stop stands `beside`, a part unshown is told as
@@ -94,16 +198,54 @@ pub(super) fn shown_again(
                 why: part_shown(&unshown, true, beside),
             }
         }
-        None => Unheld {
-            what: WORK_PARTED.to_owned(),
-            why: format!(
-                "{}, so each look shows them in parts and takes longer, though none of \
-                 agents' work goes unlisted; one ask is tried again at each look",
-                couldnt("show the running units in one ask", &parted.why)
-            ),
-        },
+        None => parts_taken(&parted.why, None),
     });
     (again, new, told)
+}
+
+/// What a look tells where every part was shown: that the one show
+/// failed for `why` and looks take longer, as a thing of its own,
+/// since all the work is listed; and when the one show is asked again.
+/// Where it got no answer that is hourly, as the stop's record keeps
+/// it, and the line says it of the last hour, so that it is as true of
+/// a look that took the record's word as of the one that asked. Where
+/// systemd refused it, and where the record went `unkept` for an
+/// error, it is at each look.
+fn parts_taken(why: &str, unkept: Option<&io::Error>) -> Unheld {
+    const ASK: &str = "show the running units in one ask";
+    let (failed, when) = match unkept {
+        None if unanswered(why) => {
+            let failed = couldnt(&format!("{ASK} within the last hour"), why);
+            (failed, "hourly".to_owned())
+        }
+        None => (couldnt(ASK, why), "at each look".to_owned()),
+        Some(error) => {
+            let when = format!(
+                "at each look, as the stop's record couldn't be written to keep that it \
+                 got no answer: {error}"
+            );
+            (couldnt(ASK, why), when)
+        }
+    };
+    Unheld {
+        what: WORK_PARTED.to_owned(),
+        why: format!(
+            "{failed}, so each look shows them in parts and takes longer, though none of \
+             agents' work goes unlisted; one ask is tried again {when}"
+        ),
+    }
+}
+
+/// Words anew the line of parts among `unheld`, where `noted`, which
+/// keeps that the one show got no answer, couldn't be written for
+/// `error`: the next look finds nothing kept, and asks the one show.
+pub(super) fn unkept(unheld: &mut [Unheld], noted: &Value, error: &io::Error) {
+    let Some(why) = noted[PARTED]["why"].as_str() else {
+        return;
+    };
+    for told in unheld.iter_mut().filter(|told| told.what == WORK_PARTED) {
+        *told = parts_taken(why, Some(error));
+    }
 }
 
 /// What is told where systemd showed some of the running units and

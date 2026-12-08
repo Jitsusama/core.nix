@@ -6,7 +6,6 @@
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
-use super::copies::asked_a_last_time;
 use super::{Line, State};
 use crate::hour::measures::ruled::clean;
 use crate::mesh::Mesh;
@@ -158,7 +157,9 @@ pub(super) const UNSENT_AT_MOST: usize = 50;
 /// record that read at this read was let go by it and stays so: put
 /// back, its next spell would be asked of a doubling late. The copies
 /// let go are asked of in the other, which is told from the first by
-/// its words, the same state giving the same words within one run.
+/// the mark its one builder sets on it ([`Line::last`]), never by its
+/// words, so words reworded drop neither, and any other question a
+/// read came to ask would be taken as one of the records, put back.
 /// They stay to be asked of at the next read only while that question
 /// went unsent: once it has gone they are asked of no more, since its
 /// words say it is asked once.
@@ -175,8 +176,7 @@ pub(super) fn to_keep(
         (before, Vec::new())
     } else {
         let mut moved = moved;
-        let last = asked_a_last_time(&moved);
-        let of_records = |line: &Line| line.asks && Some(line) != last.as_ref();
+        let of_records = |line: &Line| line.asks && !line.last;
         if unsent.iter().any(of_records) {
             moved.asked = moved
                 .asked
@@ -187,7 +187,7 @@ pub(super) fn to_keep(
                 })
                 .collect();
         }
-        if !last.is_some_and(|question| unsent.contains(&question)) {
+        if !unsent.iter().any(|line| line.asks && line.last) {
             moved.let_go.clear();
         }
         let told: Vec<Line> = unsent.into_iter().filter(|line| !line.asks).collect();

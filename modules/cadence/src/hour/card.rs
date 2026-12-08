@@ -96,10 +96,12 @@ pub struct Kept {
     /// them, by id, so a move spares a quest one read and no more.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cell_less: Vec<String>,
-    /// The quests meant to move that a cell of their own ran or was
-    /// parked on when the hour last read them, by id, so one whose cell
-    /// is listed nowhere since, its machine starting again, is spared
-    /// one read and no more.
+    /// The cells that ran or were parked on a quest meant to move when
+    /// the hour last read them, each as its quest's id, a space and its
+    /// address, so a quest whose cell is listed nowhere since, its
+    /// machine starting again, is spared one read and no more. A line
+    /// kept as a quest's id alone, as before 8 December, names no cell
+    /// and spares none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub with_cells: Vec<String>,
     /// When a build last left this machine for a builder, and when one

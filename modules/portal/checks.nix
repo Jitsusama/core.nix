@@ -25,7 +25,8 @@ onLinux {
   # The portal's tests run as it builds: the command itself, run on a
   # pseudo-terminal against a node standing in, opens the one cell a name
   # means the full width of the window over its one line, and with no
-  # name the first that needs Joel or the finder where none does, sends
+  # name the first that needs Joel, where none does the one he was in
+  # last and the finder where that is gone or unkept, sends
   # what's typed to the cell in the keyboard modes the cell asked for,
   # says on the line how many cells need Joel, where this one stands
   # among them and the chord to the next, as the node says each, holds
@@ -113,7 +114,9 @@ onLinux {
   # Shift+Escape with Shift held as his keyboard sends it: the window is
   # titled by the cell that needs him, Shift+Escape gives Normal, a
   # search, V and y put the line searched for on the desktop's clipboard,
-  # and :q closes the window (tests/portal-in-kitty-on-niri.py). The
+  # and :q closes the window; then, opened again with no cell named and
+  # none needing him, it is on the cell he left, no finder over it
+  # (tests/portal-in-kitty-on-niri.py). The
   # screen after each step is its output, a picture each at the scale of
   # his laptop's screen, for a person to look at: the check holds no step
   # to what one shows. It's no local build as the desktop's other checks on niri are,

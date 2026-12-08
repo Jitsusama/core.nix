@@ -14,7 +14,8 @@
 # (../../../modules/call-under-load/reader-plugins.nix). And since a switch
 # leaves the old driver loaded, the module's check says nothing of its own
 # build, and when the kernel's unpatched one is loaded in its place and the
-# camera starts again, the check warns of it in the journal.
+# camera starts again, the check warns of it in the journal; a run of it a
+# restart stops, as a switch and a camera's start both ask, warns of nothing.
 # The tests are loopback-rate-vm-test.py, which pytest runs inside the driver
 # (tests/lib/vm_pytest.py).
 { self, pkgs }:

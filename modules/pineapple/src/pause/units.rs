@@ -43,9 +43,10 @@ pub struct Shown {
 /// did; one that answers every part costs what it takes to, at most a
 /// limit a part, and all of it is spent under the stop's lock.
 ///
-/// Nothing is kept from one listing to the next, so that is paid at
-/// the stop and again at every look, for each stop that stands, in
-/// the daemon's one loop, for as long as the one show fails; and a
+/// A stop's record keeps that the one show got no answer, so the looks
+/// of the hour after ask the parts at once and don't wait on it again;
+/// the parts are still paid at every look, for each stop that stands,
+/// in the daemon's one loop, for as long as the one show fails, and a
 /// look freezes nothing until its last part is asked. A look that had
 /// to show them in parts says so, though every part was shown.
 const PART: usize = 32;
@@ -90,6 +91,9 @@ pub enum Unlisted {
     Names(String),
     /// systemd named what runs and would show none of it.
     Shown(String),
+    /// systemd named what runs and gave the one show of it all no
+    /// answer, asked just now: what is told, and what that show came to.
+    Waited(String, String),
 }
 
 impl Unlisted {
@@ -97,7 +101,7 @@ impl Unlisted {
     #[must_use]
     pub fn why(&self) -> &str {
         match self {
-            Self::Names(why) | Self::Shown(why) => why,
+            Self::Names(why) | Self::Shown(why) | Self::Waited(why, _) => why,
         }
     }
 
@@ -108,7 +112,17 @@ impl Unlisted {
     pub fn answered(&self) -> bool {
         match self {
             Self::Names(why) => !unanswered(why),
-            Self::Shown(_) => true,
+            Self::Shown(_) | Self::Waited(..) => true,
+        }
+    }
+
+    /// What the one show of them all came to, where this listing asked
+    /// it and it got no answer, so a stop's record can keep that.
+    #[must_use]
+    pub fn waited(&self) -> Option<&str> {
+        match self {
+            Self::Waited(_, why) => Some(why),
+            Self::Names(_) | Self::Shown(_) => None,
         }
     }
 }
@@ -158,7 +172,18 @@ pub fn active_timers(plan: &Plan, runs: &mut dyn Runs) -> Result<Vec<String>, St
 /// to list: the work among the parts shown is answered, with the units
 /// that weren't and why; and where every part is shown, all of it is,
 /// with why the one show failed.
-pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Work, Unlisted> {
+///
+/// Where the one show is known to have got no answer of late, and
+/// `kept` says what it came to, the parts are asked at once and
+/// answered with that. The one show is asked after them only where
+/// each part was refused, which cost no wait, and in their place where
+/// so few run now that a part would be that show; where a part got no
+/// answer and none was shown, it isn't, as it would get none either.
+/// Where only some part is shown it isn't asked either, so work among
+/// the rest goes unlisted at that look though one show might by now
+/// have listed it: that is told, and it is listed at a look that
+/// shows its part, or asks the one show.
+pub fn agents_work(plan: &Plan, runs: &mut dyn Runs, kept: Option<&str>) -> Result<Work, Unlisted> {
     let listed = user(
         &[
             "list-units",
@@ -177,16 +202,29 @@ pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Work, Unlisted> {
     if units.is_empty() {
         return Ok(Work::default());
     }
-    let (all, parted) = match show(plan, runs, &units) {
-        Ok(all) => (all, None),
-        Err(why) => match in_parts(plan, runs, &units) {
-            Some((all, unshown)) => (all, Some(Parted { why, unshown })),
-            None if unanswered(&why) => {
-                let why =
-                    format!("systemd named the running units, and showing them all got {why}");
-                return Err(Unlisted::Shown(why));
-            }
-            None => return Err(Unlisted::Shown(why)),
+    let unlisted = |why: String| {
+        if unanswered(&why) {
+            let told = format!("systemd named the running units, and showing them all got {why}");
+            return Unlisted::Waited(told, why);
+        }
+        Unlisted::Shown(why)
+    };
+    let (all, parted) = match kept.map(|why| (why, in_parts(plan, runs, &units))) {
+        Some((why, Ok((all, unshown)))) => {
+            let why = why.to_owned();
+            (all, Some(Parted { why, unshown }))
+        }
+        Some((_, Err(Some(why)))) => {
+            let told = "systemd named the running units, and showing them in parts got";
+            return Err(Unlisted::Shown(format!("{told} {why}")));
+        }
+        _ => match show(plan, runs, &units) {
+            Ok(all) => (all, None),
+            Err(why) if kept.is_some() => return Err(unlisted(why)),
+            Err(why) => match in_parts(plan, runs, &units) {
+                Ok((all, unshown)) => (all, Some(Parted { why, unshown })),
+                Err(_) => return Err(unlisted(why)),
+            },
         },
     };
     let shown = all
@@ -203,18 +241,24 @@ pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Work, Unlisted> {
 /// one part after another, and those it wouldn't with why. A part it
 /// gives no answer ends the asking, as it would answer the next no
 /// sooner, and the units of every part after it go unshown with its
-/// own. None where a part would be the show of them all over again, or
-/// where no part is shown.
+/// own.
+///
+/// # Errors
+///
+/// Where a part would be the show of them all over again, or where no
+/// part is shown: with what the part that ended the asking came to,
+/// where one got no answer, and nothing where each was refused.
 fn in_parts(
     plan: &Plan,
     runs: &mut dyn Runs,
     units: &[String],
-) -> Option<(Vec<Shown>, Option<Unshown>)> {
+) -> Result<(Vec<Shown>, Option<Unshown>), Option<String>> {
     if units.len() <= PART {
-        return None;
+        return Err(None);
     }
     let mut all = Vec::new();
     let (mut answered, mut unshown) = (false, None::<Unshown>);
+    let mut ended = None;
     let mut parts = units.chunks(PART);
     for part in parts.by_ref() {
         match show(plan, runs, part) {
@@ -223,14 +267,14 @@ fn in_parts(
                 all.extend(shown);
             }
             Err(why) => {
-                let ends = unanswered(&why);
+                ended = unanswered(&why).then(|| why.clone());
                 let left = unshown.get_or_insert(Unshown {
                     why,
                     units: Vec::new(),
                     running: units.len(),
                 });
                 left.units.extend_from_slice(part);
-                if ends {
+                if ended.is_some() {
                     break;
                 }
             }
@@ -239,7 +283,11 @@ fn in_parts(
     if let Some(left) = unshown.as_mut() {
         left.units.extend(parts.flatten().cloned());
     }
-    answered.then_some((all, unshown))
+    if answered {
+        Ok((all, unshown))
+    } else {
+        Err(ended)
+    }
 }
 
 /// Each of `units` as systemd shows it.

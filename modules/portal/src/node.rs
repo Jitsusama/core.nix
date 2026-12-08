@@ -33,6 +33,14 @@ pub struct Node {
     pub realm: Option<String>,
 }
 
+/// Whether a realm's name is a plain one: some letters, figures, - and
+/// _ and nothing else, so it names one file in a folder, and neither
+/// the folder itself nor a path out of it.
+pub fn plain(realm: &str) -> bool {
+    let plain = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+    !realm.is_empty() && realm.chars().all(plain)
+}
+
 /// What names the node, each as the process was given it.
 #[derive(Clone, Debug, Default)]
 pub struct Named {
@@ -80,10 +88,7 @@ impl Named {
                 .try_this("portal --realm REALM CELL")
         };
         let realm = realm.ok_or_else(|| unnamed("nothing says which realm this is"))?;
-        let plain = realm
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-        if !plain {
+        if !plain(&realm) {
             return Err(unnamed("a realm's name is letters, figures, - and _"));
         }
         let runtime = self.runtime.ok_or_else(|| {
