@@ -1,7 +1,7 @@
 //! How evenly the realm's machines carry its work, as `mycelium balance`
 //! says it: each machine's load and whether it is over, how far the loads
 //! spread, and the flags that say placement went wrong, read from what
-//! every node already holds, so every node says the same.
+//! every node already holds, so nodes that hold the same say the same.
 //!
 //! A machine's load is its dominant share, the largest of the memory it
 //! uses, the share of its processors it spends and how long its work

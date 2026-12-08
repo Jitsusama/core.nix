@@ -10,11 +10,12 @@ use crate::record::{Session, State};
 
 /// The session a machine that is over would give up, and where to, as
 /// one reading alone can tell it: from the sessions the realm knows
-/// and each machine's row, so every node says the same of the same
-/// facts. Nothing carries it. A machine's own node judges what may
-/// leave it, knowing what no reading does (what is on the person's
-/// screen, what a session is part way through, how firm the ground
-/// it would go to is), so this names only where a move would begin.
+/// and each machine's row, so nodes that read the same sessions and
+/// rows at the same time, each by its own clock, say the same.
+/// Nothing carries it. A machine's own node judges what may leave
+/// it, knowing what no reading does (what is on the person's screen,
+/// what a session is part way through, how firm the ground it would
+/// go to is), so this names only where a move would begin.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WouldMove {
     /// The address of its session idle longest that leads no other:
@@ -29,12 +30,17 @@ pub struct WouldMove {
     /// of them in turn, the lightest first, so machines over
     /// together name different ones while they last. The turns go
     /// by the names of the machines over that name a session, so
-    /// nodes that hold the same rows say the same in whatever order
-    /// they hold them, and one with nothing to move names the
-    /// lightest and spends no turn. One new work is kept off, by the
-    /// cordon's key alone, is named only where no other has room;
-    /// only the node given a cordon marks its rows so, and it may
-    /// name another machine than the rest. None where there is none.
+    /// nodes that read the same rows and sessions at the same time
+    /// say the same in whatever order they hold them, and one with
+    /// nothing to move names the lightest and spends no turn.
+    /// One new work is kept off, by the cordon's key alone, is named
+    /// only where no other has room. A machine may say that key of
+    /// itself, which every node reads alike. A node also marks the
+    /// rows it answers with, and may hold no row of a machine that
+    /// another holds: a cordon, the node's own taints file and its
+    /// saying a machine it hasn't heard is out of reach are among
+    /// its marks. So it may name another machine than the rest.
+    /// None where there is none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to: Option<String>,
 }
