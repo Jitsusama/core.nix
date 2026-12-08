@@ -84,6 +84,15 @@ fn fed_before(one: Source, other: Source) -> bool {
 /// quest's README claiming a change, shows within this.
 const FEED_EVERY: Duration = Duration::from_secs(30);
 
+/// What a node says of the desks its table names as it starts: how
+/// many of them, and whether any can be fed, which wants a
+/// receptors' folder (`folder`) and a table saying a source fed from
+/// (`feeds`). None where the table names no desk.
+#[allow(clippy::missing_const_for_fn, dead_code)]
+fn desks_said(_desks: usize, _folder: bool, _feeds: bool) -> Option<String> {
+    None
+}
+
 impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// Feeds each item of a receptor the person's table names to the
     /// live cells whose quests claim it, as the receptors or the quests
@@ -722,6 +731,40 @@ mod tests {
             feeding_sources(|_| false).is_empty(),
             "a silent table feeds nothing"
         );
+    }
+
+    #[test]
+    fn a_node_says_the_desks_its_table_names_and_whether_any_is_fed() {
+        for (folder, feeds) in [(true, true), (true, false), (false, true), (false, false)] {
+            assert_eq!(
+                desks_said(0, folder, feeds),
+                None,
+                "a table naming no desk had a line said of its desks"
+            );
+        }
+        assert_eq!(
+            desks_said(1, true, true).as_deref(),
+            Some("desks the person's table names: 1, fed from what this node's receptors say"),
+            "a desk that can be fed isn't said so as the node starts"
+        );
+        assert_eq!(
+            desks_said(2, true, false).as_deref(),
+            Some(
+                "desks the person's table names: 2, and none is fed, since the table says no \
+                 source that feeds"
+            ),
+            "desks a table can't feed aren't said unfed, with why"
+        );
+        for feeds in [true, false] {
+            assert_eq!(
+                desks_said(3, false, feeds).as_deref(),
+                Some(
+                    "desks the person's table names: 3, and none is fed, since this node has no \
+                     receptors' folder"
+                ),
+                "desks of a node with no receptors' folder aren't said unfed, with why"
+            );
+        }
     }
 
     #[test]
