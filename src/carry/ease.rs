@@ -629,37 +629,35 @@ fn carry(
         Err(why) => return nothing(why),
     }
     // A carry to one where no carried session starts is refused as it
-    // is asked, so none is chosen for it.
+    // is asked, so none is chosen for it. Easing is there to move load
+    // into the cloud, so while one with room is set aside, none goes to
+    // a machine of the person's own in its place.
     let (silent, peers): (Vec<Machine>, Vec<Machine>) = peers(here, reading, history, now)
         .into_iter()
         .partition(ground::starts_no_carried);
-    if peers.is_empty() {
-        return nothing(starts_nowhere(&silent).unwrap_or_else(|| {
+    let aside = (!silent.is_empty()).then_some(STARTS_NOWHERE);
+    let peers: Vec<Machine> = peers
+        .into_iter()
+        .filter(|machine| aside.is_none() || ground::kept_as_lent(machine))
+        .collect();
+    if peers.is_empty() && aside.is_none() {
+        return nothing(
             "no machine with room is a peer or a worker named here taking carries it may carry \
              to, with facts fresh enough to place by, that no session came from within the hour"
-                .to_owned()
-        }));
+                .to_owned(),
+        );
     }
-    carried(here, cells, reading, history, &peers, now)
+    carried(here, cells, reading, history, &peers, aside, now)
 }
 
-/// Why nothing is carried to `silent`, machines with room that a carry
-/// is refused at since no carried session starts there
-/// ([`ground::starts_no_carried`]), the first by name and how many
-/// more; none where there are none.
-fn starts_nowhere(silent: &[Machine]) -> Option<String> {
-    let first = silent.iter().map(|machine| machine.name.as_str()).min()?;
-    Some(match silent.len() - 1 {
-        0 => format!(
-            "{first} has room, but it is a room or a worker where a carried session doesn't \
-             start yet, so nothing is carried there"
-        ),
-        more => format!(
-            "{first} and {more} more have room, but they are rooms or workers where a carried \
-             session doesn't start yet, so nothing is carried there"
-        ),
-    })
-}
+/// Why nothing is carried where a room or a worker with room was set
+/// aside: a carry is refused where no carried session starts
+/// ([`ground::starts_no_carried`]). It names none and counts none, so
+/// its words stand while rooms gain and lose room, and a look that says
+/// a reason once says this one once.
+const STARTS_NOWHERE: &str = "a room or a worker with room doesn't start a carried session yet, so \
+                              nothing is carried there, nor to the person's own machines while \
+                              that is so";
 
 /// Whether `reading` says `here` is over by its own pressure, whether or
 /// not another machine has room: it takes work, and its queue says it is
@@ -781,13 +779,15 @@ fn peers(here: &Here, reading: &Reading, history: &History, now: Timestamp) -> V
 /// The first of `cells` that may go to one of `peers`, placed as any work
 /// is and onto ground as firm, or why none may. The smallest go first,
 /// since they take least to carry; those whose size can't be told go
-/// last.
+/// last. Where machines with room were set aside before `peers`, `aside`
+/// says why, which is said once after each session's own reason.
 fn carried(
     here: &Here,
     cells: &[Cell],
     reading: &Reading,
     history: &History,
     peers: &[Machine],
+    aside: Option<&str>,
     now: Timestamp,
 ) -> Choice {
     // A session lasts as long as time can say, so no machine that leaves
@@ -809,7 +809,7 @@ fn carried(
     let (peers, left_out) = bringing_any_back(peers);
     // With none left, placement would say the realm knows no machine, so
     // the look says why each was left out instead.
-    if peers.is_empty() {
+    if peers.is_empty() && aside.is_none() {
         return nothing(told(&left_out));
     }
     let mut smallest_first: Vec<&Cell> = cells.iter().collect();
@@ -834,6 +834,10 @@ fn carried(
         }
         if history.pinned(&cell.session.id, now) {
             why_not.push(format!("{who} moved within {} hours", PIN.as_hours()));
+            continue;
+        }
+        // Each machine it could go to was set aside, as is said below.
+        if peers.is_empty() {
             continue;
         }
         let (peers, mut refused) = bringing_back(&peers, cell.fence);
@@ -871,14 +875,14 @@ fn carried(
             reading: reading.clone(),
         };
     }
-    nothing(if why_not.is_empty() {
-        format!("no session runs on {}", here.name)
-    } else {
-        if !left_out.is_empty() {
-            why_not.push(told(&left_out));
-        }
-        why_not.join("; ")
-    })
+    if cells.is_empty() {
+        return nothing(format!("no session runs on {}", here.name));
+    }
+    if !left_out.is_empty() {
+        why_not.push(told(&left_out));
+    }
+    why_not.extend(aside.map(str::to_owned));
+    nothing(why_not.join("; "))
 }
 
 /// Where `work` goes of `peers`, or why none takes it, tried in three
