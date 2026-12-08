@@ -186,8 +186,8 @@ async fn a_link_ended_at_a_move_says_in_the_log_that_its_path_is_taken_as_gone()
         said.iter().any(|line| {
             line.starts_with("the link over a provider's way in to wren failed: ")
                 && line.ends_with(
-                    "wren said nothing in the 10s after this machine's own addresses moved, \
-                     though asked for a word, so the path to it is taken as gone",
+                    "wren was asked for a word because this machine's own addresses moved, and \
+                     said nothing in the 10s after, so the path to it is taken as gone",
                 )
         }),
         "the link's end is said with its cause, where the log said {said:?}"

@@ -2,14 +2,16 @@
 //!
 //! A link's minding ([`super::Moved::minds`]) can't see into the
 //! link's own loop, so it stands at the two ends the loop holds: it
-//! counts what comes and what is written, and where it takes the
-//! path as gone, the link's next read or write that can't go on
-//! fails as a path that timed out.
+//! counts what comes, and where it takes the path as gone, the
+//! link's next read that finds nothing waiting fails as a path that
+//! timed out, and with it any write that can't go on.
 //!
-//! The path is judged where it is read, never by the minding alone.
-//! A node's one thread may stand a while, and a word that came
-//! meanwhile waits unread: so a read takes what waits first, and a
-//! path taken as gone before that word was counted is gone no more.
+//! The path is judged where it is read, never by the minding alone
+//! and never where it is written. A node's one thread may stand a
+//! while, and a word that came meanwhile waits unread: so a read
+//! takes what waits first, and a path taken as gone before that word
+//! was counted is gone no more. A write knows nothing of what waits
+//! to be read, so it fails only once a read has found nothing.
 
 use std::io;
 use std::pin::Pin;
@@ -18,18 +20,25 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll, Waker};
 
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
-use tokio::sync::watch;
+
+/// How a path a minding took as gone stands.
+#[derive(Debug)]
+enum Gone {
+    /// Taken as gone for this, when anything had come this many
+    /// times: it holds while that count does, and a read is to
+    /// judge it.
+    Taken(u64, String),
+    /// Judged gone for this by a read that found nothing waiting.
+    Judged(String),
+}
 
 /// What a link's minding shares with the two ends its link holds.
 #[derive(Debug, Default)]
 pub(super) struct Path {
     /// How many times anything came over the link.
     arrivals: AtomicU64,
-    /// How many times the link wrote anything.
-    writes: watch::Sender<u64>,
-    /// Why the path is taken as gone, and how many times anything
-    /// had come when it was: it holds while that count does.
-    gone: Mutex<Option<(u64, String)>>,
+    /// Whether the path is gone, and how far that is settled.
+    gone: Mutex<Option<Gone>>,
     /// The link, where it waits to read.
     reader: Mutex<Option<Waker>>,
     /// The link, where it waits to write.
@@ -42,45 +51,55 @@ impl Path {
         self.arrivals.load(Ordering::Relaxed)
     }
 
-    /// The count of the link's writes, which whoever holds it is
-    /// woken by.
-    pub(super) fn writes(&self) -> watch::Receiver<u64> {
-        self.writes.subscribe()
-    }
-
     /// Takes the path as gone for `why`, unless anything has come
-    /// since there were `arrivals`: the link's next read or write
-    /// that can't go on fails, and one waiting now is woken to.
+    /// since there were `arrivals`: the link's next read that finds
+    /// nothing waiting fails, and one waiting now is woken to.
     pub(super) fn taken_as_gone(&self, arrivals: u64, why: String) {
-        *self.gone.lock().unwrap_or_else(PoisonError::into_inner) = Some((arrivals, why));
-        for waiting in [&self.reader, &self.writer] {
-            let waiting = waiting
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .take();
-            if let Some(waiting) = waiting {
-                waiting.wake();
-            }
-        }
-    }
-
-    /// The failure of a read or a write that can't go on, where the
-    /// path is taken as gone and nothing has come since it was.
-    fn gone(&self) -> Option<io::Error> {
         let mut gone = self.gone.lock().unwrap_or_else(PoisonError::into_inner);
-        let (arrivals, why) = gone.as_ref()?;
-        if *arrivals == self.arrivals() {
-            return Some(io::Error::new(io::ErrorKind::TimedOut, why.clone()));
+        if !matches!(*gone, Some(Gone::Judged(_))) {
+            *gone = Some(Gone::Taken(arrivals, why));
         }
-        *gone = None;
-        None
+        drop(gone);
+        Self::woken(&self.reader);
     }
 
-    /// The failure of the read or write that waits as `waiting`,
-    /// which is woken where the path is taken as gone after this.
-    fn gone_to(&self, waiting: &Mutex<Option<Waker>>, cx: &Context<'_>) -> Option<io::Error> {
-        *waiting.lock().unwrap_or_else(PoisonError::into_inner) = Some(cx.waker().clone());
-        self.gone()
+    /// Wakes the read or write that waits as `waiting`, if one does.
+    fn woken(waiting: &Mutex<Option<Waker>>) {
+        let waiting = waiting
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        if let Some(waiting) = waiting {
+            waiting.wake();
+        }
+    }
+
+    /// The failure of a read that found nothing waiting, where the
+    /// path is taken as gone and nothing has come since it was. The
+    /// path is judged gone by it, and a write that waits is woken to
+    /// fail too.
+    fn read_as_gone(&self, cx: &Context<'_>) -> Option<io::Error> {
+        *self.reader.lock().unwrap_or_else(PoisonError::into_inner) = Some(cx.waker().clone());
+        let mut gone = self.gone.lock().unwrap_or_else(PoisonError::into_inner);
+        let why = match gone.take()? {
+            Gone::Taken(arrivals, why) if arrivals == self.arrivals() => why,
+            Gone::Taken(..) => return None,
+            Gone::Judged(why) => why,
+        };
+        *gone = Some(Gone::Judged(why.clone()));
+        drop(gone);
+        Self::woken(&self.writer);
+        Some(io::Error::new(io::ErrorKind::TimedOut, why))
+    }
+
+    /// The failure of a write that can't go on, where a read judged
+    /// the path gone.
+    fn written_as_gone(&self, cx: &Context<'_>) -> Option<io::Error> {
+        *self.writer.lock().unwrap_or_else(PoisonError::into_inner) = Some(cx.waker().clone());
+        match &*self.gone.lock().unwrap_or_else(PoisonError::into_inner) {
+            Some(Gone::Judged(why)) => Some(io::Error::new(io::ErrorKind::TimedOut, why.clone())),
+            _ => None,
+        }
     }
 }
 
@@ -103,7 +122,7 @@ impl<R: AsyncRead + Unpin> AsyncRead for Heard<R> {
         if buf.filled().len() > before {
             this.path.arrivals.fetch_add(1, Ordering::Relaxed);
         } else if read.is_pending()
-            && let Some(gone) = this.path.gone_to(&this.path.reader, cx)
+            && let Some(gone) = this.path.read_as_gone(cx)
         {
             return Poll::Ready(Err(gone));
         }
@@ -111,8 +130,7 @@ impl<R: AsyncRead + Unpin> AsyncRead for Heard<R> {
     }
 }
 
-/// What a minded link writes through: all it sends, each write
-/// counted.
+/// What a minded link writes through: all it sends, as it goes.
 pub(super) struct Said<W> {
     pub(super) writing: W,
     pub(super) path: Arc<Path>,
@@ -126,14 +144,10 @@ impl<W: AsyncWrite + Unpin> AsyncWrite for Said<W> {
     ) -> Poll<io::Result<usize>> {
         let this = &mut *self;
         let wrote = Pin::new(&mut this.writing).poll_write(cx, buf);
-        match &wrote {
-            Poll::Ready(Ok(_)) => this.path.writes.send_modify(|writes| *writes += 1),
-            Poll::Ready(Err(_)) => {}
-            Poll::Pending => {
-                if let Some(gone) = this.path.gone_to(&this.path.writer, cx) {
-                    return Poll::Ready(Err(gone));
-                }
-            }
+        if wrote.is_pending()
+            && let Some(gone) = this.path.written_as_gone(cx)
+        {
+            return Poll::Ready(Err(gone));
         }
         wrote
     }
