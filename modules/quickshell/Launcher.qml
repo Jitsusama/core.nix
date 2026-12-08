@@ -7334,7 +7334,15 @@ Scope {
         if (fresh && !holdingRows)
             search(typed);
         else
-            reshow(held.length);
+            reshow(held.length, !holdingRows && standsForItsAnswer() ? "afresh" : false);
+    }
+    // Whether the place held lists, while its answer is asked, only what
+    // stands for it (Provider's standsForItsAnswer). Its answer come late
+    // is then listed in the place's own order, the selection on the first
+    // row unless Joel moved it to one that still stands: kept in place,
+    // what stood for it stayed above it, gone, with the cursor on it.
+    function standsForItsAnswer() {
+        return held.length > 0 && held[held.length - 1].row.from?.standsForItsAnswer === true;
     }
 
     // Given `ordered`, a place's rows take its own order rather than the

@@ -1009,14 +1009,23 @@ def notices_daemon() -> int:
 
 
 @contextlib.contextmanager
-def notices_stopped() -> Iterator[None]:
-    """Hold the notices daemon stopped while what's done inside it runs, so it answers late."""
-    daemon = notices_daemon()
-    os.kill(daemon, signal.SIGSTOP)
+def stopped(process: int) -> Iterator[None]:
+    """Hold a process stopped while what's done inside it runs, and let it go on after."""
+    os.kill(process, signal.SIGSTOP)
     try:
         yield
     finally:
-        os.kill(daemon, signal.SIGCONT)
+        os.kill(process, signal.SIGCONT)
+
+
+def notices_stopped() -> contextlib.AbstractContextManager[None]:
+    """Hold the notices daemon stopped while what's done inside it runs, so it answers late."""
+    return stopped(notices_daemon())
+
+
+def history_stopped(shell: Shell) -> contextlib.AbstractContextManager[None]:
+    """Hold the clipboard's history stopped while what's done inside runs, so it answers late."""
+    return stopped(shell.daemons["clipboard-history"].pid)
 
 
 def niri_pid(socket: str) -> int:
@@ -1028,17 +1037,12 @@ def niri_pid(socket: str) -> int:
     return int(Path(socket).name.split(".")[-2])
 
 
-@contextlib.contextmanager
-def niri_held() -> Iterator[None]:
+def niri_held() -> contextlib.AbstractContextManager[None]:
     """Hold the nested niri stopped while what's done inside it runs, so it answers no frame."""
     held = niri_pid(os.environ["NIRI_SOCKET"])
     named = Path(f"/proc/{held}/comm").read_text().strip()
     assert named == "niri", f"NIRI_SOCKET names {held}, which is {named}, not niri"
-    os.kill(held, signal.SIGSTOP)
-    try:
-        yield
-    finally:
-        os.kill(held, signal.SIGCONT)
+    return stopped(held)
 
 
 @contextlib.contextmanager

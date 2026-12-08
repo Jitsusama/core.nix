@@ -191,6 +191,11 @@ Scope {
     // a key's search is when `fresh`, come so soon after the key that it
     // was hardly seen, else in place.
     signal foundMore(bool fresh)
+    // Whether what its place lists while its answer is asked only stands
+    // for that answer, as the emoji of Emoji's last one do
+    // (EmojiSearch.js's whileAsked). An answer come late then takes their
+    // place rather than coming in under them (Launcher.qml's moreFoundNow).
+    property bool standsForItsAnswer: false
     // Whether its search of these letters waits on an answer it asks a
     // daemon for, asked now if it isn't yet, so the launcher holds the
     // key's list for it a moment (Launcher.qml's answersWaitedFor) and
