@@ -6090,11 +6090,6 @@ Scope {
         // its own: timed as each, one walk said two steps, and the first
         // left out what the last took (a council, 2026-11-17).
         const { began, heard, pressed, collected, thread } = walk?.begun ?? stepBegun();
-        // A step reads its row's source before it's held, so a source still
-        // waiting to wake follows the open first (followRest), inside the
-        // step's own time. A key's or a click's has by then; a walk from
-        // outside comes here first.
-        followRest("a step");
         // The step's own parts are from its own start, and the places a
         // walk passed before it are said as passing (Stepped.stepped).
         const stepAt = Date.now();
@@ -14046,8 +14041,10 @@ Scope {
     // a binding hears only what it last read, in the order it first read
     // it, so one that stopped at a word typed would hear of a step anew
     // once the word went, after every source's `wanted` (a round's
-    // finding, 2026-12-08). A step follows by its own call, since it
-    // reads its row's source before it's held (enter).
+    // finding, 2026-12-08). A step reads its row's source before it's
+    // held (enter), and a place entered asks each where its name leads, so
+    // a key, a click and a place entered each have them follow first by
+    // their own call (keyPressing, the card's click, intoWhole).
     readonly property bool wantedEarly: [typing, held.length > 0, entering !== null,
         cataloguing, Object.keys(becoming).length > 0].some(wants => wants)
     onWantedEarlyChanged: {
@@ -15983,10 +15980,13 @@ Scope {
             // what it holds, this included, so filling that held the card at
             // its tallest, and a card kept on a screen that then shrank ran
             // off its foot (vm-desktop-says-what-happens, 2026-11-10).
+            // It stays on while sources still wake, so a click then has
+            // each still waiting follow the open before the row beneath
+            // acts on its source (a round's finding, 2026-12-08).
             MouseArea {
                 anchors.fill: cardBands
                 z: 1
-                enabled: root.opening || root.fillFinding
+                enabled: root.opening || root.fillFinding || root.waking
                 onPressed: mouse => {
                     root.filled("click");
                     root.followRest("a click");

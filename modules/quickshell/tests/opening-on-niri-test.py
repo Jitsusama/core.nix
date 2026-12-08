@@ -83,6 +83,10 @@ STEPPED_WAITING = re.compile(FOLLOWED_EARLY.pattern + rb"[^\n]*\bkeyboard\b")
 FOLLOWED_UNKEYED = re.compile(rb"followed its open before their turn to wake, for rows wanted")
 # The line where it was a place entered, as a chord or an ask from outside enters one.
 FOLLOWED_ENTERING = re.compile(rb"followed its open before their turn to wake, for a place")
+# The line where it was a click on the card.
+FOLLOWED_CLICKED = re.compile(rb"followed its open before their turn to wake, for a click")
+# How far down the card a click lands on home's first row, as a part of the card's height.
+FIRST_ROW = 8
 # The place stepped into for it, home's tenth row here, whose source is the twenty-sixth woken.
 STEPPED = "Keyboard"
 WANTED_UNFOLLOWED = b"rows were wanted before it followed the launcher's open"
@@ -2282,10 +2286,11 @@ def test_a_word_typed_as_a_kept_openings_sources_wake_has_each_follow_first(shel
 def test_a_step_into_a_place_whose_source_still_waits_has_it_follow_first(shell: Shell) -> None:
     """Return on a home row whose source still waits to wake has it follow the open first.
 
-    A step reads its row's source before the step is held, so that source follows before then
-    (Y2YBTS's read of the change and its round, 2026-12-08). Keyboard's is far down the waking
-    order, and the keys that reach its row and step in are sent with the shell held, so it
-    hears them in one turn, before that source's slice.
+    A step reads its row's source before the step is held, so the keys that reach the row have
+    every source still waiting follow before they act (Y2YBTS's read of the change and its
+    rounds, 2026-12-08). Keyboard's is far down the waking order, and the keys that reach its
+    row and step in are sent with the shell held, so it hears them in one turn, before that
+    source's slice.
     """
 
     def stepped_in() -> None:
@@ -2332,6 +2337,23 @@ def test_a_place_entered_as_a_kept_openings_sources_wake_has_each_follow_first(
         shell.as_account(shell.ipc("collection", "emoji"))
 
     wanted_as_sources_wake(shell, entered, lambda shown: len(shown["path"]) > 0, FOLLOWED_ENTERING)
+
+
+def test_a_click_as_a_kept_openings_sources_wake_has_each_follow_first(shell: Shell) -> None:
+    """A click on a row while sources still wait to wake has each follow the open first.
+
+    The card's own catching of a click, which fills an opening in before its first frame,
+    stays on while sources wake, so the row clicked acts on a source that has followed. The
+    click is sent with the shell held, so it's heard before the slices after it.
+    """
+
+    def clicked() -> None:
+        card = shell.showing()["card"]
+        down = (card["foot"] - card["top"]) // FIRST_ROW
+        with shell.frozen():
+            shell.click((card["left"] + card["right"]) // 2, int(card["top"] + down))
+
+    wanted_as_sources_wake(shell, clicked, lambda shown: bool(shown["open"]), FOLLOWED_CLICKED)
 
 
 def test_a_kept_opening_fills_in_on_its_first_frame(shell: Shell) -> None:
