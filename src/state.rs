@@ -449,4 +449,36 @@ mod tests {
             ]
         );
     }
+
+    // A judgement that gives only the sessions that moved is told as
+    // one that gives every session is: an event for each that went,
+    // changed or came, in that order, and none for one that stands
+    // and is not given.
+    #[test]
+    fn the_sessions_that_moved_alone_are_told_as_every_session_given_is() {
+        let idle = |id: &str| session(id, Standing::Idle);
+        let mut whole = State::default();
+        let mut moved = State::default();
+        whole.set_sessions(vec![idle("a"), idle("b"), idle("c")]);
+        moved.set_sessions(vec![idle("a"), idle("b"), idle("c")]);
+
+        // One changes, one goes and one comes; one stands.
+        let busy = session("b", Standing::Busy);
+        let by_whole = whole.set_sessions(vec![idle("a"), busy.clone(), idle("d")]);
+        let by_moved = moved.set_moved(|id| id != "c", vec![busy, idle("d")]);
+        assert_eq!(
+            by_moved.len(),
+            3,
+            "the one gone, the one changed, the one come"
+        );
+        assert_eq!(by_moved, by_whole, "told as when every session is given");
+        assert_eq!(moved.sessions(), whole.sessions(), "and held the same");
+        assert_eq!(
+            (moved.sessions_set(), whole.sessions_set()),
+            (2, 2),
+            "each counted as a setting of the sessions"
+        );
+        let stood = moved.set_moved(|_| true, Vec::new());
+        assert!(stood.is_empty(), "and nothing is told where none moved");
+    }
 }
