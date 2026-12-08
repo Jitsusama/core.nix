@@ -100,11 +100,11 @@ fn a_path_either_took_away_reaches_the_file_naming_it_and_only_moves_since_the_w
 }
 
 #[test]
-fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_and_what_no_crate_holds() {
+fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_a_lock_and_the_flake() {
     let (repo, main, head) = reaching("reached");
     // What main moves after the weighing's, and what of it reaches
     // the change.
-    let moves: [(&[&str], &[&str]); 17] = [
+    let moves: [(&[&str], &[&str]); 18] = [
         (&["c/src/lib.rs"], &[]),
         // The crate whose folder holds the list holds its own code.
         (&["tools/merge-net/src/x.rs"], &[]),
@@ -113,6 +113,7 @@ fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_and_what_no_cr
         (&["notes.txt"], &[]),
         (&["scripts/x.sh"], &[]),
         (&["c/checks.nix"], &[]),
+        (&["modules/clippy/clippy.nix"], &[]),
         (&["c/flake.nix"], &[]),
         (&["c/Cargo.LOCK"], &["c/Cargo.LOCK"]),
         // A list file of main's own judges nothing the change moved.

@@ -33,12 +33,14 @@
 //! pass is no weaker than it.
 //!
 //! So what it trusts is what every pass is trusted for, and no more:
-//! a nix file, a file no crate holds, a file of a crate apart from
-//! the change's that another module's check reads through nix, and
-//! Markdown a check reads as data, move on main and leave it
-//! speaking, as they leave a gate's pass standing. The checks that
-//! judge the whole tree are built at every merge, and the net checks
-//! main after each, telling whoever merged since its last pass.
+//! a file outside the crates beside the change's, a nix file among
+//! them, that another module's check reads through nix, a file no
+//! crate holds, and Markdown a check reads as data, move on main and
+//! leave it speaking, as they leave a gate's pass standing. A check
+//! main has added since the weighing isn't built either. The checks
+//! that judge the whole tree are built at every merge, and the net
+//! checks main after each, telling whoever merged since its last
+//! pass.
 //!
 //! The first take of this compared the files that left the pass stale
 //! at the two mains, and asked git of them by name from the folder
@@ -47,9 +49,10 @@
 //! check main added since as built, and let main move again what
 //! judges a list file the change added.
 //!
-//! The names kept are those asked for. One the merge lacked was
-//! passed over (`merged.rs`), and comes back only by a nix file
-//! moving, where it is the net's to run after the merge.
+//! The names kept are those asked for, so a weighing whose merge
+//! lacked one of them (`merged.rs`) is not kept: the check comes back
+//! by a nix file moving, which no longer ends a weighing's say, and
+//! nothing would have built it over main's moves.
 //!
 //! Whether a VM test's pass carries to the merge is still asked at
 //! each main (`carried.rs`): what builds a machine is wider than a
@@ -320,6 +323,12 @@ fn merges_by(
     let answer = weigh(named, said);
     IN_HAND.set(None);
     answer
+}
+
+/// Keep nothing of the weighing this thread's ask has in hand: its
+/// merge lacked a check asked for.
+pub fn keeps_none() {
+    IN_HAND.set(None);
 }
 
 /// Keep that the checks `built` passed at what `commit` lands on

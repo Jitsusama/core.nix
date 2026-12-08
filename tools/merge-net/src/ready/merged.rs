@@ -531,6 +531,8 @@ struct Limit<'a> {
     spent: &'a (dyn Fn() -> u64 + Sync),
     /// What each nix is given after its checks.
     also: Vec<String>,
+    /// Whether the flake there lacked a check asked for.
+    lacked: AtomicBool,
 }
 
 impl Limit<'_> {
@@ -620,6 +622,7 @@ fn built_in(
         whole: within(checks.len()),
         spent,
         also,
+        lacked: AtomicBool::new(false),
     };
     // Said here, where the limit is set, so the line and a stop can't
     // name two limits.
@@ -651,6 +654,9 @@ fn built_in(
             }
         })
     });
+    if limit.lacked.load(Ordering::Relaxed) {
+        super::weighed::keeps_none();
+    }
     most_said(failed).map_or(Ok(()), Err)
 }
 
@@ -714,6 +720,7 @@ fn built_by_one(
         checks.retain(|check| {
             let lacked = lacks(&said, check);
             if lacked {
+                limit.lacked.store(true, Ordering::Relaxed);
                 eprintln!(
                     "merge-net: {} has no check named {check}, so it isn't built there",
                     short(lands)
