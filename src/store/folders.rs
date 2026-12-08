@@ -9044,6 +9044,58 @@ mod tests {
         );
     }
 
+    // With no watch standing nothing tells of a message written, so
+    // each ask lists the disk, as every ask did before one was kept.
+    #[tokio::test(start_paused = true)]
+    async fn with_no_watch_standing_each_ask_lists_the_messages_anew() {
+        let (_dir, store) = store();
+        let first = kept_sent(&store, KEPT_AT, 0);
+        let listed = store.message_listings();
+        assert_eq!(store.message_ids(0), std::slice::from_ref(&first));
+        let laid = sent_at_the(KEPT_AT + 1000, 1);
+        fs::write(store.messages().join(format!("{laid}.json")), b"{}").expect("one laid");
+        assert_eq!(
+            store.message_ids(0),
+            [first, laid],
+            "one laid with no watch standing isn't named at the next ask"
+        );
+        assert_eq!(
+            store.message_listings() - listed,
+            2,
+            "two asks with no watch standing listed the messages other than twice"
+        );
+    }
+
+    // A message gone from the top, as one the mesh moves into its
+    // day's folder or lets go, is named no longer once the watch has
+    // seen it go, and one moved is named still.
+    #[tokio::test]
+    async fn a_message_gone_from_the_top_is_named_as_the_disk_holds_it() {
+        let (_dir, store) = store();
+        let _watch = store.changes().expect("the store tells its changes");
+        let sent: Vec<String> = (0..3)
+            .map(|nth| kept_sent(&store, KEPT_AT + 1000 * nth, nth))
+            .collect();
+        assert_eq!(store.message_ids(0), sent);
+
+        let top = store.messages();
+        let day = top.join(day_of(KEPT_AT).expect("a day"));
+        fs::create_dir_all(&day).expect("the day's folder");
+        let file = |id: &String| format!("{id}.json");
+        fs::rename(top.join(file(&sent[0])), day.join(file(&sent[0]))).expect("one moved");
+        fs::remove_file(top.join(file(&sent[1]))).expect("one let go");
+        let left = [sent[0].clone(), sent[2].clone()];
+        let until = Instant::now() + PATIENCE;
+        while store.message_ids(0) != left && Instant::now() < until {
+            tokio::task::yield_now().await;
+        }
+        assert_eq!(
+            store.message_ids(0),
+            left,
+            "one let go is named still {PATIENCE:?} on, or one moved into its day isn't"
+        );
+    }
+
     // What was let go stays in the record its week, 120 ids of one
     // room's and 6,589 of the largest record's (K205V7, 148b30e1),
     // and one more passes out of the hour about each minute: written
