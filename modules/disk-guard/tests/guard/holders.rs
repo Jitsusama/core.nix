@@ -1,10 +1,13 @@
 use disk_guard::activity::Use;
+use disk_guard::anchor::Dir;
 use disk_guard::config::Config;
 use disk_guard::holders::{
-    Kind, LastMeasure, MOVED, Offered, Offers, Place, SPARED, due, holders, mark, measure, places,
+    Kind, LastMeasure, MOVED, Offered, Offers, Place, SPARED, Sized, due, holders, mark, measure,
+    measure_kept, places,
 };
 use disk_guard::keeps::{Keep, Keeps};
 use disk_guard::ledger::{Grown, Growth};
+use disk_guard::subvolume::Stamp;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -76,7 +79,8 @@ fn a_place_is_sized_as_it_takes_the_disk() {
     let dir = tempfile::tempdir().unwrap();
     let root = fs::canonicalize(dir.path()).unwrap();
     let config = home(&root);
-    let measured = measure(places(&config));
+    let (measured, spared) = measure(places(&config), &mut Sized::default(), &|_, _| None);
+    assert_eq!(spared, 0, "nothing says a place is as it was");
     let size = |name: &str| {
         measured
             .iter()
@@ -87,6 +91,203 @@ fn a_place_is_sized_as_it_takes_the_disk() {
     assert!(size("fix-1") >= 65 * 1024, "{measured:?}");
     assert!(size("QEST-20261026-ABCDEF") >= 32 * 1024, "{measured:?}");
     assert!(size("fix-1") > size("QEST-20261026-ABCDEF"), "{measured:?}");
+}
+
+/// A subvolume's stamp, as Btrfs would tell it: the subvolume `id`, last
+/// changed in `transaction`.
+fn stamp(id: u64, transaction: u64) -> Stamp {
+    Stamp {
+        id,
+        transaction,
+        seconds: 1_796_688_000,
+        nanos: 0,
+    }
+}
+
+/// What tells each place's stamp from `stamps`, by the folder's name: none
+/// for a folder not named there, as for one that lies in no subvolume.
+fn told<'a>(stamps: &'a [(&'a str, Stamp)]) -> impl Fn(&Path, &Dir) -> Option<Stamp> + 'a {
+    |path, _| {
+        let name = path.file_name()?.to_str()?;
+        stamps
+            .iter()
+            .find(|(named, _)| *named == name)
+            .map(|(_, stamp)| *stamp)
+    }
+}
+
+/// What a measure said `name` takes.
+fn taken(measured: &[(Place, u64)], name: &str) -> u64 {
+    measured
+        .iter()
+        .find(|(place, _)| place.owner.name == name)
+        .map(|(_, bytes)| *bytes)
+        .unwrap()
+}
+
+#[test]
+fn a_place_whose_subvolume_is_as_it_was_is_sized_from_what_was_kept_and_not_walked() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(dir.path()).unwrap();
+    let config = home(&root);
+    let mut kept = Sized::default();
+    let stamps = [("fix-1", stamp(258, 40)), ("app", stamp(259, 40))];
+    let (first, spared) = measure(places(&config), &mut kept, &told(&stamps));
+    assert_eq!(spared, 0, "nothing was kept yet");
+    let tree = root.join("trees/fix-1");
+    assert_eq!(
+        kept.places.get(&tree),
+        Some(&(stamp(258, 40), taken(&first, "fix-1"))),
+        "kept by the stamp it was sized at"
+    );
+    assert_eq!(kept.places.len(), 2, "only what a stamp was told for");
+    // Written behind the stamp's back, as nothing on a real disk is, so
+    // a walk would show.
+    fs::write(tree.join("more"), vec![7u8; 256 * 1024]).unwrap();
+    fs::write(root.join("cache/sccache/more"), vec![7u8; 256 * 1024]).unwrap();
+    let (again, spared) = measure(places(&config), &mut kept, &told(&stamps));
+    assert_eq!(spared, 2, "the two whose stamps hold");
+    assert_eq!(
+        taken(&again, "fix-1"),
+        taken(&first, "fix-1"),
+        "nothing beneath it was read"
+    );
+    assert!(
+        taken(&again, "sccache") >= taken(&first, "sccache") + 256 * 1024,
+        "a place no stamp is told for is walked each time: {again:?}"
+    );
+    let moved = [("fix-1", stamp(258, 41)), ("app", stamp(259, 40))];
+    let (after, spared) = measure(places(&config), &mut kept, &told(&moved));
+    assert_eq!(spared, 1, "the one whose stamp still holds");
+    assert!(
+        taken(&after, "fix-1") >= taken(&first, "fix-1") + 256 * 1024,
+        "a stamp that moved has it walked: {after:?}"
+    );
+    assert_eq!(
+        kept.places.get(&tree),
+        Some(&(stamp(258, 41), taken(&after, "fix-1"))),
+        "kept by the stamp read before its walk"
+    );
+}
+
+#[test]
+fn a_folder_replaced_by_another_subvolume_at_the_same_change_is_walked() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(dir.path()).unwrap();
+    let config = home(&root);
+    let mut kept = Sized::default();
+    let (first, _) = measure(
+        places(&config),
+        &mut kept,
+        &told(&[("fix-1", stamp(258, 40))]),
+    );
+    fs::write(root.join("trees/fix-1/more"), vec![7u8; 256 * 1024]).unwrap();
+    // A snapshot carries its source's last change, under an id of its own.
+    let snapshot = [("fix-1", stamp(260, 40))];
+    let (after, spared) = measure(places(&config), &mut kept, &told(&snapshot));
+    assert_eq!(spared, 0, "another subvolume is another folder");
+    assert!(taken(&after, "fix-1") > taken(&first, "fix-1"), "{after:?}");
+}
+
+#[test]
+fn a_place_told_no_stamp_now_or_gone_or_named_no_more_is_kept_no_longer() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(dir.path()).unwrap();
+    let config = home(&root);
+    let mut kept = Sized::default();
+    let stamps = [
+        ("fix-1", stamp(258, 40)),
+        ("app", stamp(259, 40)),
+        ("sccache", stamp(261, 40)),
+    ];
+    let named = places(&config);
+    measure(named.clone(), &mut kept, &told(&stamps));
+    assert_eq!(kept.places.len(), 3, "{kept:?}");
+    fs::remove_dir_all(root.join("src/app")).unwrap();
+    let fewer: Vec<Place> = named
+        .into_iter()
+        .filter(|place| place.owner.name != "sccache")
+        .collect();
+    let (measured, spared) = measure(fewer, &mut kept, &told(&stamps[1..]));
+    assert_eq!(
+        spared, 0,
+        "none of the three is as it was and still told of"
+    );
+    assert_eq!(taken(&measured, "app"), 0, "a folder gone takes nothing");
+    assert!(
+        taken(&measured, "fix-1") >= 65 * 1024,
+        "one told no stamp now is walked: {measured:?}"
+    );
+    assert_eq!(
+        kept.places,
+        BTreeMap::new(),
+        "and none is kept by an old stamp"
+    );
+}
+
+#[test]
+fn sizes_kept_in_a_guards_state_spare_the_next_measure_within_the_same_boot_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(dir.path()).unwrap();
+    let config = home(&root);
+    let state = root.join("state");
+    fs::create_dir(&state).unwrap();
+    let stamps = [("fix-1", stamp(258, 40))];
+    let measure = |boot: Option<&str>| {
+        let boot = boot.map(str::to_owned);
+        measure_kept(&state, places(&config), boot, &told(&stamps)).1
+    };
+    assert_eq!(measure(Some("first")), 0, "a guard's first measure");
+    assert_eq!(measure(Some("first")), 1, "kept across guards in one boot");
+    assert_eq!(
+        measure(Some("second")),
+        0,
+        "a boot later the stamp may be the one of before a write that was synced"
+    );
+    assert_eq!(measure(Some("second")), 1, "kept afresh in the new boot");
+    assert_eq!(measure(None), 0, "a boot nobody can name keeps nothing");
+    assert_eq!(measure(None), 0, "nor does the one after it");
+    fs::write(state.join("sized.json"), "not a record").unwrap();
+    assert_eq!(
+        measure(Some("second")),
+        0,
+        "sizes that won't read are sized again"
+    );
+    assert_eq!(
+        measure(Some("second")),
+        1,
+        "and kept over what wouldn't read"
+    );
+}
+
+#[test]
+fn off_btrfs_no_stamp_is_told_and_every_place_is_walked_each_time() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(dir.path()).unwrap();
+    // Told only where the test's folder isn't on Btrfs, where a stamp is.
+    let on_btrfs = fs::read_to_string("/proc/self/mountinfo").is_ok_and(|mounts| {
+        mounts
+            .lines()
+            .filter(|line| line.contains(" - btrfs "))
+            .filter_map(|line| line.split(' ').nth(4))
+            .any(|mount| root.starts_with(mount))
+    });
+    if on_btrfs {
+        return;
+    }
+    let config = home(&root);
+    let state = root.join("state");
+    fs::create_dir(&state).unwrap();
+    let boot = || Some("boot".to_owned());
+    let stamped = &disk_guard::holders::stamped;
+    let (first, _) = measure_kept(&state, places(&config), boot(), stamped);
+    fs::write(root.join("trees/fix-1/more"), vec![7u8; 256 * 1024]).unwrap();
+    let (again, spared) = measure_kept(&state, places(&config), boot(), stamped);
+    assert_eq!(spared, 0, "nothing tells a folder here is as it was");
+    assert!(
+        taken(&again, "fix-1") >= taken(&first, "fix-1") + 256 * 1024,
+        "{again:?}"
+    );
 }
 
 fn place(path: &str, kind: Kind, name: &str) -> Place {

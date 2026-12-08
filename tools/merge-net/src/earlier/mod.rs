@@ -104,9 +104,17 @@ pub fn judged_among(
     // as it was until 8 December, let a pass stand that main's moves
     // in the change's own crate had left stale. No head is refused
     // for it, since a git that works but warns would be refused at
-    // every ask; and it is asked only once a pass may need it.
+    // every ask; and it is asked only once a pass may need it. Main's
+    // crates are read beside the head's: a crate main added since
+    // that reads the change's is no part of the head's own tree, and
+    // what main moved in it reached nothing by the head's alone. A
+    // clone cut without files is first given main's, which the search
+    // fetches none of: `needs` asks here with no fetch before it.
     let crates = LazyCell::new(|| {
-        Crates::read(repo, commit).inspect_err(|why| {
+        ready::partial::fetched(repo, main);
+        let both = Crates::read(repo, commit)
+            .and_then(|own| Crates::read(repo, main).map(|mains| (own, mains)));
+        both.inspect_err(|why| {
             eprintln!(
                 "merge-net: {why}; so whatever origin's main has moved since an earlier \
                  pass is taken to reach the change"
@@ -145,7 +153,7 @@ pub fn judged_among(
         let (at_base, checked) = (|f: &str| at(&base, f), |f: &str| at(candidate, f));
         shared.retain(|file| !ready::stands_apart(file, &rebased, &main_side, &at_base, &checked));
         let beside = match &*crates {
-            Ok(crates) => crates.beside(&files, &since),
+            Ok((own, mains)) => own.beside_in_either(mains, &files, &since),
             Err(_) => since.clone(),
         };
         shared.retain(|file| !beside.contains(file));
@@ -273,6 +281,98 @@ mod tests {
             "a head main moved nothing of, in no crate of its own, doesn't merge as it \
              stands; or one whose crates git couldn't read was refused, or judged as \
              though it had none"
+        );
+    }
+
+    // A crate main added since the pass, which reads the change's, is
+    // in main's tree and not in the head's own; a reading the head
+    // adds is in its own and not in main's. A crate main added that
+    // neither ties to the change reaches nothing.
+    #[test]
+    fn what_main_moved_in_a_crate_it_added_that_reads_the_changes_reaches_the_head() {
+        let repo = crate::tests::scratch("judged-lands");
+        let named = |name: &str| format!("[package]\nname = \"{name}\"\n");
+        for name in ["a", "c"] {
+            fs::create_dir(repo.join(name)).unwrap();
+            fs::write(repo.join(name).join("Cargo.toml"), named(name)).unwrap();
+            fs::write(repo.join(name).join("x.rs"), "x\n").unwrap();
+        }
+        git_in(&repo, &["add", "."]);
+        git_in(&repo, &["commit", "-qm", "a"]);
+        let base = git_in(&repo, &["rev-parse", "HEAD"]);
+        let reads_c = named("a") + "[dependencies]\nc = { path = \"../c\" }\n";
+        fs::write(repo.join("a/Cargo.toml"), reads_c).unwrap();
+        git_in(&repo, &["commit", "-qam", "gated"]);
+        let gated = git_in(&repo, &["rev-parse", "HEAD"]);
+        git_in(&repo, &["checkout", "-q", &base]);
+        fs::create_dir(repo.join("z")).unwrap();
+        let reads = "[package]\nname = \"z\"\n[dependencies]\na = { path = \"../a\" }\n";
+        fs::write(repo.join("z/Cargo.toml"), reads).unwrap();
+        fs::create_dir(repo.join("u")).unwrap();
+        fs::write(repo.join("u/Cargo.toml"), named("u")).unwrap();
+        fs::write(repo.join("c/x.rs"), "main's\n").unwrap();
+        git_in(&repo, &["add", "."]);
+        git_in(&repo, &["commit", "-qm", "main's"]);
+        let main = git_in(&repo, &["rev-parse", "HEAD"]);
+        let record = |_: &str| "{\"run\":[\"changed-checks\"]}\n".to_owned();
+        let recent = vec![gated.clone()];
+        // The gated commit itself, behind main.
+        let before = judged_among(&repo, &gated, &main, &|_| true, &recent, &record)
+            .map(|judged| judged.before);
+        fs::remove_dir_all(&repo).unwrap();
+        assert_eq!(
+            before,
+            Ok(ready::Before::Shares(
+                gated,
+                vec!["c/x.rs".to_owned(), "z/Cargo.toml".to_owned()]
+            )),
+            "a head behind main wasn't judged by its own crates and main's both: its own \
+             tree lacks the crate main added that reads its own, main's lacks the reading \
+             the head added, and neither ties main's other new crate to the change"
+        );
+    }
+
+    // A clone cut without files holds no manifest main added since,
+    // and the search fetches none: unless main's are fetched first,
+    // whatever main moved reaches every head there.
+    #[test]
+    fn a_clone_cut_without_files_is_given_mains_before_its_crates_are_read() {
+        let (from, clone) = ready::partial::tests::cut("judged-cut", "--filter=blob:none");
+        let named = |name: &str| format!("[package]\nname = \"{name}\"\n");
+        fs::create_dir(from.join("a")).unwrap();
+        fs::write(from.join("a/Cargo.toml"), named("a")).unwrap();
+        git_in(&from, &["add", "."]);
+        let base = crate::tests::commit(&from, "the base\n");
+        git_in(&clone, &["fetch", "-q", "origin", "main"]);
+        git_in(&clone, &["checkout", "-q", &base]);
+        fs::write(clone.join("a/x.rs"), "the change's\n").unwrap();
+        git_in(&clone, &["add", "."]);
+        git_in(&clone, &["commit", "-qm", "gated"]);
+        let gated = git_in(&clone, &["rev-parse", "HEAD"]);
+        for name in ["u", "z"] {
+            fs::create_dir(from.join(name)).unwrap();
+        }
+        fs::write(from.join("u/Cargo.toml"), named("u")).unwrap();
+        let reads = named("z") + "[dependencies]\na = { path = \"../a\" }\n";
+        fs::write(from.join("z/Cargo.toml"), reads).unwrap();
+        git_in(&from, &["add", "."]);
+        let main = crate::tests::commit(&from, "main's\n");
+        git_in(&clone, &["fetch", "-q", "origin", "main"]);
+        let record = |_: &str| "{\"run\":[\"changed-checks\"]}\n".to_owned();
+        let recent = vec![gated.clone()];
+        let before = judged_among(&clone, &gated, &main, &|_| true, &recent, &record)
+            .map(|judged| judged.before);
+        for repo in [&from, &clone] {
+            fs::remove_dir_all(repo).unwrap();
+        }
+        assert_eq!(
+            before,
+            Ok(ready::Before::Shares(
+                gated,
+                vec!["z/Cargo.toml".to_owned()]
+            )),
+            "in a clone cut without files, main's crates weren't read: the crate main \
+             added that reads the change's wasn't reached, or one nothing ties to it was"
         );
     }
 

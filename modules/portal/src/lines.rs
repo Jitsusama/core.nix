@@ -1,8 +1,9 @@
 //! What every cell says of itself, as one answer under the cells that
 //! say it: the three lines a session keeps above its prompt, what it
-//! asks of Joel, what he said to it from outside its window and what
+//! asks of Joel, what he said to it from outside its window, what
 //! it says it did lately, its commits, pushes and changes proposed
-//! and merged, each a row under its cell's. A word typed over them
+//! and merged, and what it murmured in its quest's web, each a row
+//! under its cell's. A word typed over them
 //! is so looked for across every cell at once, and what holds
 //! it is read under the cell that said it, as his editor lists what a
 //! search of every file found under each file's name.
@@ -52,6 +53,16 @@ const SAID: &str = "you said";
 /// keeps by the hundred, are found by a word of theirs.
 const HEARD: usize = 1;
 
+/// What a row calls a thing its cell murmured in its quest's web, by
+/// the node's word for it (mycelium's PROTOCOL.md, the `murmur`
+/// kind), and what opens such a record's key.
+const MURMURED: (&str, &str) = ("murmur:", "murmured");
+
+/// How many of the things a cell murmured are rows while nothing is
+/// typed: the last. A cell murmurs through a day, and the rest are
+/// found by a word of theirs.
+const ALOUD: usize = 1;
+
 /// How many of the things a cell did are rows while nothing is typed:
 /// a session says dozens, which would bury what the cells say now.
 /// The rest are found by a word of theirs.
@@ -75,8 +86,8 @@ pub struct Line {
     /// Where in `says` its words start, past what it's called.
     pub start: usize,
     /// Whether it's a thing its cell did before the latest it says,
-    /// or one he said to it before the last, which is a row only for
-    /// a word typed.
+    /// or one he said to it or it murmured before the last, which is
+    /// a row only for a word typed.
     pub older: bool,
 }
 
@@ -153,15 +164,32 @@ fn latest(lines: impl Iterator<Item = Line>, most: usize) -> impl Iterator<Item 
 }
 
 /// Each of `cells` that says something, in their order, with what it
-/// says: the lines `sessions` holds for its session, as the node
+/// says: the lines `listed` holds for its session, as the node
 /// lists them (`node::lines`), what it asks where it's among
 /// `wants`, what its session says it did, the newest first as its
-/// presence has them, and then what he said to it among `talks`,
-/// the newest first as they are: last, since they alone are many.
-/// A cell that says nothing and was told
+/// presence has them, then what he said to it among `talks` and
+/// what it murmured among `listed`, each the newest first as they
+/// are: last, since they alone are many, and a cell murmurs more
+/// than he says to it. A cell that says nothing and was told
 /// nothing is no row: there's nothing of its to find.
-pub fn among(cells: &[Cell], sessions: &[Value], wants: &Wants, talks: &[Talk]) -> Vec<Under> {
-    let by: HashMap<&str, &Value> = sessions.iter().filter_map(keyed).collect();
+pub fn among(cells: &[Cell], listed: &[Value], wants: &Wants, talks: &[Talk]) -> Vec<Under> {
+    let by: HashMap<&str, &Value> = listed.iter().filter_map(keyed).collect();
+    // What was murmured is told from a session by its key, and is
+    // the cell's that its record says wrote it.
+    let mut murmurs: HashMap<&str, Vec<(f64, &str, &str)>> = HashMap::new();
+    for (key, record) in listed.iter().filter_map(keyed) {
+        let said = (record["writer"].as_str(), record["text"].as_str());
+        if let (true, (Some(writer), Some(text))) = (key.starts_with(MURMURED.0), said) {
+            let at = record["at"].as_f64().unwrap_or_default();
+            murmurs.entry(writer).or_default().push((at, key, text));
+        }
+    }
+    // The node lists them newest first, and is held to it here by
+    // when each says it was said, since a cell's first is the one row
+    // of them with nothing typed; two of one second stay as listed.
+    for said in murmurs.values_mut() {
+        said.sort_by(|one, other| other.0.total_cmp(&one.0));
+    }
     let said = |cell: &Cell| {
         let session = by.get(format!("session:{}", cell.session).as_str());
         let strip = session.map(|session| &session["presence"]["strip"]);
@@ -183,9 +211,15 @@ pub fn among(cells: &[Cell], sessions: &[Value], wants: &Wants, talks: &[Talk]) 
             .iter()
             .find(|want| want.address == cell.address)
             .and_then(|want| line(cell, ASKS, &want.asks));
+        let murmured = murmurs.get(cell.address.as_str()).into_iter().flatten();
+        let murmured = murmured.filter_map(|(_, key, text)| {
+            let field = format!("murmured {key}");
+            line(cell, (&field, MURMURED.1), text)
+        });
         kept.chain(asked)
             .chain(latest(done, LATEST))
             .chain(latest(told, HEARD))
+            .chain(latest(murmured, ALOUD))
             .collect::<Vec<Line>>()
     };
     cells
@@ -203,7 +237,8 @@ pub fn among(cells: &[Cell], sessions: &[Value], wants: &Wants, talks: &[Talk]) 
 /// called. So a quest's name typed with a word narrows to that
 /// quest's cells that say the word, and a cell's name alone lists all
 /// that cell says. With nothing typed a cell lists of what it did
-/// only the latest (`LATEST`), and of what he said to it the last.
+/// only the latest (`LATEST`), and of what he said to it and of what
+/// it murmured the last.
 pub fn answering(all: Vec<Under>, typed: &str, quest: impl Fn(&Cell) -> String) -> Vec<Under> {
     let words: Vec<String> = typed.split_whitespace().map(str::to_lowercase).collect();
     let within = |(cell, lines): Under| {
@@ -457,6 +492,62 @@ mod tests {
         assert_eq!(both[2..4], over, "what it asks, then did");
         let last = "  did weighing in The gate's hinges  core.nix";
         assert_eq!(both[8..11], [last, gate[4], gate[5]], "then what he said");
+    }
+
+    /// What the node lists of what the cells murmured, each said at
+    /// the second its key ends in: two by one cell, the earlier
+    /// listed first as the node doesn't, one by a cell that says
+    /// nothing, one by a cell not here, one that names no writer and
+    /// one that says it has a writer and is no murmur by its key.
+    fn murmured() -> Vec<Value> {
+        let murmur = |by: &str, at: u32, text: &str| {
+            let key = format!("murmur:{by}:{at}");
+            json!({"key": key, "kind": "murmur", "writer": by, "text": text, "at": at})
+        };
+        vec![
+            murmur("GATE01", 10, "Opening the gate"),
+            murmur("ZONES1", 30, "Zones are cut"),
+            murmur("GONE00", 20, "Nobody hears this"),
+            murmur("GATE01", 40, "The hinge holds\nfor now"),
+            json!({"key": "murmur:GATE01:5", "text": "No writer said"}),
+            json!({"key": "said:GATE01:1", "writer": "GATE01", "text": "Not murmured"}),
+        ]
+    }
+
+    #[test]
+    fn what_a_cell_murmured_is_listed_last_under_it_the_latest_alone_until_a_word_is_typed() {
+        let find = |typed: &str| {
+            let listed = [listed(), murmured()].concat();
+            let all = among(&three(), &listed, &Wants::new(), &told());
+            rows(&answering(all, typed, quest))
+        };
+        let untyped = find("");
+        let gate = [
+            "  you said  Open the gate once more",
+            "  murmured  The hinge holds for now",
+        ];
+        assert_eq!(untyped[4..6], gate, "its last, after what he said");
+        // A cell that says nothing is a row for what it murmured.
+        let zones = [
+            "Zones",
+            "  you said  Cut the zones",
+            "  murmured  Zones are cut",
+        ];
+        assert_eq!(untyped[untyped.len() - 3..], zones, "a cell that says none");
+        assert_eq!(untyped.len(), 11, "no row for another's, or no cell's");
+        let older = ["Gate Keeper", "  murmured  Opening the gate"];
+        assert_eq!(find("opening"), older, "one before its last, by a word");
+        let named = [zones[0], zones[2]];
+        assert_eq!(find("murmured zones"), named, "by what the row is called");
+        // Each is known by the node's key for it, under its cell.
+        let all = among(&three(), &murmured(), &Wants::new(), &[]);
+        let keys: Vec<&str> = all[0].1.iter().map(|line| line.key.as_str()).collect();
+        let wanted = [
+            "GATE01 murmured murmur:GATE01:40",
+            "GATE01 murmured murmur:GATE01:10",
+        ];
+        assert_eq!(keys, wanted, "the gate's rows");
+        assert!(under(keys[0], "GATE01"), "a murmur isn't under its cell");
     }
 
     #[test]

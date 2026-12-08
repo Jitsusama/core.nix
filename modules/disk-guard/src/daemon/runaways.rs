@@ -395,7 +395,7 @@ impl Guard {
             return;
         }
         if let Some(thread) = self.measuring.take()
-            && let Ok(walked) = thread.join()
+            && let Ok((walked, spared)) = thread.join()
         {
             // Stamped when it began, as every other walk is, so it sorts
             // beside the pass it ran with rather than at this later step.
@@ -405,7 +405,7 @@ impl Guard {
             });
             // Saved at this step, since how long it took spaces the next.
             self.saved_at = None;
-            self.journal_walk(at, "holders", walked, None);
+            self.journal_walk(at, "holders", walked, Some(spared));
         }
         let budget = self.config.budget;
         let pressed = self.watched.values().any(|watched| {
@@ -474,7 +474,9 @@ impl Guard {
                 #[cfg(target_os = "linux")]
                 crate::commands::idle();
                 let walk = Walk::start();
-                let sized = crate::holders::measure(places);
+                let boot = crate::subvolume::boot();
+                let stamp = &crate::holders::stamped;
+                let (sized, spared) = crate::holders::measure_kept(&state, places, boot, stamp);
                 // A ledger that won't write leaves the holders unsaid only
                 // in how much they grew.
                 let grew = crate::ledger::record(&state, now, &sized).unwrap_or_else(|error| {
@@ -482,7 +484,7 @@ impl Guard {
                     crate::ledger::Grown::new()
                 });
                 *measured.lock().unwrap_or_else(PoisonError::into_inner) = Some((now, sized, grew));
-                walk.end()
+                (walk.end(), spared)
             });
         match started {
             Ok(thread) => self.measuring = Some(thread),

@@ -139,7 +139,23 @@ fn a_record_in_place_whose_folder_cant_be_synced_is_a_record_written() {
                 .is_some_and(|all| !all.is_empty()),
         "the record took its place, so the stop isn't said to have failed for a sync \
          that only keeps it through a power loss: {:?} {record}",
-        stopped.err()
+        stopped.as_ref().err()
+    );
+    let unsynced: Vec<String> = stopped
+        .into_iter()
+        .flat_map(|took| took.into_iter().take(1))
+        .flat_map(|here| here.failed)
+        .filter(|step| step.starts_with("couldn't sync"))
+        .collect();
+    assert_eq!(
+        unsynced,
+        [
+            "couldn't sync the folder of what it pauses, so it may not last: Permission \
+          denied (os error 13)"
+        ],
+        "and its answer says the one sync that failed, of the folder shut to it, as a \
+         step this machine couldn't take, with none said of the stop's own record, \
+         whose folder is open"
     );
     let _ = fs::remove_dir_all(&state);
 }

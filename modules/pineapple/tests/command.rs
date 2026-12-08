@@ -312,10 +312,10 @@ fn it_stops_all_and_resuming_undoes_it_out_of_pis_reach() {
     );
 }
 
-/// What a stop notes as it goes on to ask mycelium, after whether
-/// agents here are held.
-const WAITS: &str =
-    "; wait while mycelium is asked to refuse agents' starts and stop the other machines";
+/// What a stop notes as it goes on to sync its records and ask
+/// mycelium, after whether agents here are held.
+const WAITS: &str = "; wait while the stop is synced to disk and mycelium is asked to refuse \
+                     agents' starts and stop the other machines";
 
 /// What a stop's note says of agents here, held or not.
 const FROZEN: &str = "stopped and frozen";
@@ -372,8 +372,8 @@ fn a_stop_notes_whether_agents_here_are_held_before_it_asks_mycelium_a_thing() {
             "{name}: and a note taken at once costs the stop less than the second it \
              would wait on one: between its last ask of systemd and its first of \
              mycelium lay {waited:?}, unless the machine had no time to give the stop, \
-             its disk was slow to sync what the stop pauses, or its stand-ins couldn't \
-             read when they ran: {at:?}"
+             its disk was slow to sync the stop's record and what it pauses, each with \
+             its folder, or its stand-ins couldn't read when they ran: {at:?}"
         );
         if inked {
             // As the kit's own pen marks each where there is no theme,
@@ -415,7 +415,7 @@ fn a_stop_notes_whether_agents_here_are_held_before_it_asks_mycelium_a_thing() {
                 first.starts_with("agents' timers and work on ")
                     && first.ends_with(&format!(" are {FROZEN}{WAITS}\n")),
                 "{name}: the note says agents' timers and work here are held, and to \
-                 wait while mycelium is asked: {first:?}"
+                 wait while the stop is synced and mycelium is asked: {first:?}"
             );
         }
     }
@@ -454,8 +454,8 @@ fn a_stop_with_no_mycelium_to_ask_notes_nothing_ahead_of_its_own_line() {
     assert!(
         own.starts_with("stopping every session on ") && told.is_empty(),
         "where the plan's mycelium isn't on the machine nothing is asked after, so the \
-         stop's own line follows at once and nothing is noted ahead of it: {own:?}, \
-         {told:?}"
+         stop's own line follows once its records are synced and nothing is noted \
+         ahead of it: {own:?}, {told:?}"
     );
 }
 
@@ -519,12 +519,12 @@ fn a_note_never_taken_costs_a_stop_a_second_and_neither_its_asks_nor_its_end() {
          note, or its stand-ins couldn't read when they ran: {at:?}"
     );
     // Beside its second, between the two asks the stop sees one program
-    // end, syncs what it pauses and that file's folder, starts the
-    // note's thread and starts another program. Those are given a
-    // second more where the machine is idle, so that a wait of two
-    // seconds fails there, and three and a quarter more at its busiest:
-    // four and a quarter in all, short of the six one ask of mycelium
-    // is given.
+    // end, starts the note's thread, syncs its own record and what it
+    // pauses, each with its folder, and starts another program. Those
+    // are given a second more where the machine is idle, so that a wait
+    // of two seconds fails there, and three and a quarter more at its
+    // busiest: four and a quarter in all, short of the six one ask of
+    // mycelium is given.
     let allowed = Duration::from_secs(1) + pace.allowed(Duration::from_millis(750));
     assert!(
         waited.is_some_and(|waited| waited < allowed),
