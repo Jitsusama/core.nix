@@ -75,8 +75,10 @@ pub struct Talk {
     pub became: Became,
     /// Why it failed, where it did and the node says.
     pub why: String,
-    /// When he said it, as the node wrote it.
-    at: String,
+    /// When he said it, as `cells::instant` puts it, so that the later
+    /// of two sorts after whatever each was written to; none where the
+    /// node wrote what that can't read.
+    at: Option<String>,
     /// How long ago that was, as a wait is said; nothing where the
     /// instant can't be read.
     pub ago: String,
@@ -96,7 +98,8 @@ fn talk(
         said
     };
     let address = text(&record["address"]);
-    let at = text(&record["at"]);
+    let at = cells::instant(&text(&record["at"]));
+    let ago = at.as_deref().and_then(|at| cells::waited(at, now));
     (!words.is_empty() && !address.is_empty()).then(|| Talk {
         key: key.to_owned(),
         to: named(&address).unwrap_or_else(|| address.clone()),
@@ -104,13 +107,14 @@ fn talk(
         words,
         became: Became::of(record),
         why: text(&record["failed"]["why"]),
-        ago: cells::waited(&at, now).unwrap_or_default(),
+        ago: ago.unwrap_or_default(),
         at,
     })
 }
 
 /// Every talk among the records the node holds, the newest first, as
-/// a mailbox lists what was sent; `named` says what a cell at an
+/// a mailbox lists what was sent, and after them any whose instant
+/// can't be read; `named` says what a cell at an
 /// address is called, and `now` is in seconds since 1970.
 pub fn among<'a>(
     records: impl Iterator<Item = (&'a str, &'a Value)>,
@@ -163,6 +167,9 @@ mod tests {
         let mut answered = spoken("t1", "MIRROR", "rebuild the mirror", "2026-12-08T11:00:00Z");
         answered["taken_up"] = json!("2026-12-08T11:00:05Z");
         answered["answered"] = json!("2026-12-08T11:02:00Z");
+        // A turn that ended with no answer and a later one that gave
+        // one leave both marks, and the answer is what became of it.
+        answered["failed"] = json!({"at": "2026-12-08T11:01:00Z", "why": "the turn ended"});
         let mut failed = spoken("t2", "GATE01", "open the gate", "2026-12-08T11:30:00Z");
         failed["taken_up"] = json!("2026-12-08T11:30:01Z");
         failed["failed"] = json!({"at": "2026-12-08T11:31:00Z", "why": "the turn ended"});
@@ -209,6 +216,22 @@ mod tests {
             .map(|one| (&*one.words, &*one.to, &*one.ago))
             .collect();
         assert_eq!(drawn, [("first [31msecond", "The Mirror Builds", "")]);
+    }
+
+    #[test]
+    fn talks_said_within_a_second_are_ordered_whatever_each_instant_was_written_to() {
+        // By their letters as written the whole second would sort as
+        // the later, and what's no instant after both.
+        let whole = spoken("t1", "MIRROR", "first", "2026-12-08T11:00:00Z");
+        let parts = spoken("t2", "MIRROR", "second", "2026-12-08T11:00:00.250Z");
+        let undated = spoken("t3", "MIRROR", "undated", "last week");
+        let all = said(&json!([undated, whole, parts]));
+        let read: Vec<_> = all.iter().map(|one| (&*one.words, &*one.ago)).collect();
+        assert_eq!(
+            read,
+            [("second", "1 h"), ("first", "1 h"), ("undated", "")],
+            "the newest is first, and one with no instant read is last"
+        );
     }
 
     #[test]

@@ -306,7 +306,7 @@ def out_and_in(desk: Desk, pictures: Path) -> None:
     to_what_he_said(desk, pictures)
     press(":q")
     press("-k", "Return")
-    held(lambda: not shows(BROUGHT), ":q and Return hadn't put the finder away")
+    held(lambda: not shows(SPOKEN), ":q and Return hadn't put the finder away")
     held(lambda: opens(NORMAL), "the finder put away hadn't left Normal")
 
 

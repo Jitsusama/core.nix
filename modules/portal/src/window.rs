@@ -2035,8 +2035,15 @@ mod tests {
         // A row this narrow gives up the cell's name, which the
         // preview says, as the node now calls it.
         let rows = opened.rows();
-        let named = rows.iter().any(|row| row.contains("The Mirror Builds"));
+        let named = rows
+            .iter()
+            .any(|row| row.trim_end().ends_with("  The Mirror Builds"));
         assert!(named, "the cell his words went to isn't named: {rows:#?}");
+        let titled = rows.iter().any(|row| row.contains("\u{3c0} - The Mirror"));
+        assert!(
+            !titled,
+            "the cell is named by its window's title: {rows:#?}"
+        );
         opened.type_in("k");
         let newest = opened.rested_on();
         assert!(

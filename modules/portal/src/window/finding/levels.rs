@@ -32,8 +32,9 @@ impl<Out: Write> Window<Out> {
         // sessions, so the watch that holds them holds these.
         let sensing = || receptors::among(self.held.records().map(|(_, record)| record));
         // What he said is held by a watch of its own, each named by
-        // what the cell it went to is called now.
-        let named = |address: &str| cells::titled(&self.held, address);
+        // what the cell it went to is called now, as that cell's own
+        // row calls it.
+        let named = |address: &str| cells::at(&self.held, address).map(|cell| cell.name);
         let talked = || talks::among(self.said.records(), cells::now(), named);
         let holds = |lists: Lists| match lists {
             Lists::Needing => all.iter().filter(|cell| needs(cell)).count(),

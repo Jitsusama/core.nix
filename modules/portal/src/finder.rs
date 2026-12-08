@@ -145,7 +145,10 @@ impl Lists {
             Self::Quests => "no quest answers that",
             Self::Receptors if typed.trim().is_empty() => "the node says no receptor",
             Self::Receptors => "no receptor answers that",
-            Self::Said if typed.trim().is_empty() => "the node holds nothing you said",
+            // True as well of a node that hasn't answered yet, or
+            // that keeps no such kind: it doesn't say the node holds
+            // none, which he might take as a steer that never left.
+            Self::Said if typed.trim().is_empty() => "nothing you said has come from the node",
             Self::Said => "nothing you said answers that",
             Self::All => "nothing answers that",
         }
@@ -2284,7 +2287,7 @@ mod tests {
             ..shows
         };
         let (rows, _) = drawn(80, 24, &none);
-        assert_eq!(rows[6].trim(), "the node holds nothing you said");
+        assert_eq!(rows[6].trim(), "nothing you said has come from the node");
         let typed = Shows {
             typed: "pager",
             ..none
