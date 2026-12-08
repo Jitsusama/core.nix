@@ -6814,8 +6814,10 @@ type BookLine = (Option<String>, Option<starts::Naming>);
 /// that finds any moved makes it again.
 ///
 /// The body is held as its store shares it, so a presence stands only
-/// while its store reads it as the same body: one written again as it
-/// was is made again, and found the same.
+/// while its store reads it as the same body: one read as a body of
+/// its own is made again, though it says what it said, and found the
+/// same. The store a node runs on hands back the body it held for a
+/// presence laid again as it stood, so that one stands.
 struct KeptSession {
     body: Arc<serde_json::Value>,
     lives: bool,

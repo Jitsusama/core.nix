@@ -7,8 +7,9 @@
 
 use super::*;
 
-/// What the session `id` says on kestrel, titled `title`, written
-/// `second` seconds into these ten, each field a harness moves as a
+/// What the session `id` says on kestrel, titled `title`, written ten
+/// seconds before this is asked for less `second`, so a later
+/// `second` is a later writing, each field a harness moves as a
 /// session works saying `moving`.
 fn working(id: &str, title: &str, moving: &str, second: i64) -> Value {
     let at = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(10 - second);
@@ -26,11 +27,13 @@ fn working(id: &str, title: &str, moving: &str, second: i64) -> Value {
 // presences heard 46 lines a minute and read nothing of what had
 // moved, since a harness had come to say six fields its digest held.
 // The digest's own tests move each on a record made by hand, and the
-// watch's own move a step alone; this moves the six, and when each
-// was written, as a harness does, through a node, on a watch asked as
-// the shell asks one. A watch of every change beside it says when the
-// node has judged the work, so the shut one is known to have been
-// sent nothing of it.
+// watch's own move a step and its time alone; this moves the six, and
+// when each was written, as a harness does, through a node, on a
+// watch asked as the shell asks one. A watch of every change beside
+// it says the node judged the work before the title moved. That the
+// shut one was sent nothing of it is held by its next line, which
+// holds the one retitled and not the other, whose work was judged
+// first.
 #[tokio::test]
 async fn a_shut_launchers_watch_hears_nothing_of_what_a_session_says_as_it_works() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -49,9 +52,11 @@ async fn a_shut_launchers_watch_hears_nothing_of_what_a_session_says_as_it_works
     assert_eq!(stood["records"], json!([]), "no session runs yet");
     let mut open = watching_sessions(&socket).await;
     put("there", "one", "first", 1);
-    shut.next().await;
+    let began = shut.next().await;
+    assert_eq!(began["changed"][0]["key"], "session:there", "{began}");
     put("beside", "other", "first", 2);
-    shut.next().await;
+    let began = shut.next().await;
+    assert_eq!(began["changed"][0]["key"], "session:beside", "{began}");
 
     // Both work on, and the node judges it: an open launcher is sent
     // each.
@@ -85,10 +90,12 @@ async fn a_shut_launchers_watch_hears_nothing_of_what_a_session_says_as_it_works
 }
 
 // The fence a node saw a session in is its record's own word, laid
-// on from no presence. The digest is made once it is laid, so a shut
-// launcher is told of a session first seen fenced, and of no other.
+// on from no presence. The digest is made once it is laid, so the
+// record of a session first seen fenced says another digest, the one
+// a shut launcher's watch is told by, and no other's does. No watch
+// is asked here: that a moved digest is sent is the watch's own.
 #[tokio::test]
-async fn a_session_first_seen_in_a_fence_is_told_to_a_shut_launcher() {
+async fn the_record_of_a_session_first_seen_in_a_fence_says_another_digest() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let present = [
         ("s-kelp", "KELP01", json!({}), true),
@@ -105,6 +112,6 @@ async fn a_session_first_seen_in_a_fence_is_told_to_a_shut_launcher() {
 
     let seen = [("s-kelp".to_owned(), crate::declared::Kind::Fence)];
     assert!(shared.fences.raise(&seen.into()), "it was seen fenced");
-    assert_ne!(told("s-kelp"), before.0, "the one seen fenced is told");
+    assert_ne!(told("s-kelp"), before.0, "its record says another digest");
     assert_eq!(told("s-tern"), before.1, "and the other is not");
 }

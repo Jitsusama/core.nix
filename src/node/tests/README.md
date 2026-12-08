@@ -116,8 +116,9 @@ areas sharing one would hide one from a reader:
   running node of a session whose presence moves. Nothing while it
   moves only what a harness says as the session works; one line,
   holding the session as it stands, once it moves a field the
-  launcher reads shut. And a session the node first sees in a fence
-  is told to it, since the node lays that on the record itself.
+  launcher reads shut. And the record of a session the node first
+  sees in a fence says another digest, since the node lays that on
+  the record itself.
 - `every_end.rs`: every session a node saw end for good. One that
   ended here is kept whatever its quest, as first seen, past the
   node's own life and for thirty days; on a room, the session a hold

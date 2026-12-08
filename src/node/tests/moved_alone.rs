@@ -79,10 +79,12 @@ async fn a_judgement_makes_and_compares_only_the_session_whose_presence_moved() 
 
 // Each thing that shapes a session makes it again where it moves
 // alone, and no other session with it. First its presence's body: one
-// written again as it was is read as a body of its own, so it is made
-// and compared, and found the same.
+// its store reads as a body of its own is made and compared, and
+// found the same. The store here reads so every presence written,
+// though it says what it said; the one a node runs on hands back the
+// body it held for a presence laid again as it stood, which stands.
 #[tokio::test]
-async fn a_presence_written_again_as_it_was_is_made_again_and_no_other() {
+async fn a_presence_read_as_another_body_is_made_again_though_it_says_the_same() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     three(&store);
@@ -254,6 +256,64 @@ async fn a_session_whose_hold_a_window_joins_or_leaves_is_made_again_and_no_othe
     joined_by(dir.path(), "w2", &json!([]));
     assert_eq!(judged_again(&skiff), (1, 1), "and then left it");
     assert_eq!(held_as(&skiff, "s-2").window, None, "so it is in none");
+}
+
+// Another window joins its hold in place of the last: it is made
+// again by which window that is, not by whether one joined, and a
+// window leaving leaves it held.
+#[tokio::test]
+async fn a_session_whose_hold_another_window_joins_is_made_again_and_stays_held() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    three(&store);
+    holds(dir.path(), "w2", 7002, &["pi"]);
+    joined_by(dir.path(), "w2", &json!([{"terminal": "kitty", "id": "7"}]));
+    let skiff = judged(dir.path(), &store);
+    let window = |skiff: &Shared<Memory>| held_as(skiff, "s-2").window.map(|window| window.id);
+    assert_eq!(window(&skiff).as_deref(), Some("7"), "held in the one");
+
+    joined_by(dir.path(), "w2", &json!([{"terminal": "kitty", "id": "8"}]));
+    assert_eq!(judged_again(&skiff), (1, 1), "another joined in its place");
+    assert_eq!(window(&skiff).as_deref(), Some("8"), "so it is in that");
+
+    joined_by(dir.path(), "w2", &json!([]));
+    assert_eq!(judged_again(&skiff), (1, 1), "and then left it");
+    let held = held_as(&skiff, "s-2");
+    assert_eq!(
+        (held.held.as_deref(), held.window),
+        (Some("w2"), None),
+        "so it is in none, and held as it was"
+    );
+}
+
+// The link that reached a session elsewhere goes: the words that
+// joined it were that link's, so it is made again and nothing joins
+// it. The link here goes once it has taken a run.
+#[tokio::test]
+async fn a_session_elsewhere_whose_link_goes_is_made_again_and_joined_by_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let far = json!({"session": "0e51", "addresses": ["LANE01"], "groups": [],
+                     "state": "idle", "at": AT, "heldAs": "5e55aa01"});
+    store.start_elsewhere("0e51", "heron", far);
+    let skiff = judged(dir.path(), &store);
+    let taken = skiff.asks.taking_a_run("heron");
+    assert_eq!(judged_again(&skiff), (1, 1), "its link came");
+    assert!(held_as(&skiff, "0e51").attach.is_some(), "so words join it");
+
+    let ran = skiff.asks.run("heron", run_of("heron", "true")).await;
+    assert!(ran.is_ok(), "the link takes a run: {:?}", ran.err());
+    let took = tokio::time::timeout(PATIENCE, taken).await;
+    assert!(matches!(took, Ok(Ok(_))), "which it is handed");
+    let gone = async {
+        while skiff.asks.there("heron").is_some() {
+            tokio::task::yield_now().await;
+        }
+    };
+    (tokio::time::timeout(PATIENCE, gone).await).expect("and then it goes");
+    assert_eq!(judged_again(&skiff), (1, 1), "its link went");
+    assert_eq!(held_as(&skiff, "0e51").attach, None, "so nothing joins it");
+    assert_eq!(judged_again(&skiff), (0, 0), "and it stands so");
 }
 
 // A session elsewhere stands with the link that reaches it: the words
