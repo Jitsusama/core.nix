@@ -100,6 +100,12 @@ impl Hidden {
         line - self.0.iter().map(over).sum::<i32>()
     }
 
+    /// The first and last line of the closed fold a line is in.
+    pub fn fold(&self, line: i32) -> Option<(i32, i32)> {
+        let holds = |(from, to): &(i32, i32)| (*from..=*to).contains(&line);
+        self.0.iter().copied().find(holds)
+    }
+
     /// The first line shown on a row: a closed fold's first, for
     /// its row.
     pub fn line(&self, row: i32) -> i32 {
@@ -319,8 +325,12 @@ mod tests {
         assert_eq!(rows, [1, 2, 3, 4, 5, 5, 5, 6, 7, 8, 8, 9]);
         let lines: Vec<i32> = (1..=9).map(|row| hidden.line(row)).collect();
         assert_eq!(lines, [1, 2, 3, 4, 5, 8, 9, 10, 12]);
+        let folds: Vec<_> = [4, 5, 7, 8, 11].map(|line| hidden.fold(line)).into();
+        let held = [None, Some((5, 7)), Some((5, 7)), None, Some((10, 11))];
+        assert_eq!(folds, held, "the fold each line is in");
         let open = Hidden::default();
         assert_eq!((open.row(7), open.line(7)), (7, 7), "with none closed");
+        assert_eq!(open.fold(7), None, "with none closed");
         // And of five lines, the first two and the last two.
         let ends = Hidden::of([(0, 2), (3, 2)].into_iter());
         let rows: Vec<i32> = (1..=5).map(|line| ends.row(line)).collect();

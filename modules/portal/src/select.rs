@@ -7,9 +7,11 @@
 //! over them or clears them: what was selected is then no longer there
 //! to copy. A line is what the screen wrapped across its rows, as it
 //! is for Vim's words (words.rs), so a paragraph the window wrapped
-//! over three rows is one line selected, and copies as one.
+//! over three rows is one line selected, and copies as one. A closed
+//! fold an end of it is in is held whole, as Vim holds one (`whole`).
 
-use alacritty_terminal::index::{Boundary, Line, Point, Side};
+use alacritty_terminal::grid::Dimensions;
+use alacritty_terminal::index::{Boundary, Column, Line, Point, Side};
 use alacritty_terminal::selection::{Selection, SelectionRange, SelectionType};
 use alacritty_terminal::term::Term;
 use alacritty_terminal::term::cell::LineLength;
@@ -74,6 +76,28 @@ pub fn held<T>(screen: &Term<T>) -> bool {
         .is_some_and(|selection| selection.to_range(screen).is_some())
 }
 
+/// The screen's selection with a closed fold either end of it is in
+/// taken whole, as Vim's Visual area and what its operators take
+/// hold a closed fold: from the fold's first line where it starts in
+/// one, to the end of its last where it ends in one. `fold` says the
+/// first and last line of the closed fold a line is in.
+pub fn whole<T>(
+    screen: &Term<T>,
+    fold: impl Fn(Line) -> Option<(Line, Line)>,
+) -> Option<Selection> {
+    let held = screen.selection.as_ref()?;
+    let SelectionRange { start, end, .. } = held.to_range(screen)?;
+    let (over, under) = (fold(start.line), fold(end.line));
+    if over.is_none() && under.is_none() {
+        return Some(held.clone());
+    }
+    let from = over.map_or(start, |(first, _)| Point::new(first, Column(0)));
+    let to = under.map_or(end, |(_, last)| Point::new(last, screen.last_column()));
+    let mut whole = Selection::new(held.ty, from, Side::Left);
+    whole.update(to, Side::Right);
+    Some(whole)
+}
+
 /// Where his editor leaves the cursor once it has copied a selection:
 /// on its first square, or for one by lines on its first line, in the
 /// column the cursor stands in.
@@ -117,7 +141,6 @@ pub fn picked<T>(screen: &Term<T>) -> Option<Picked> {
 #[cfg(test)]
 mod tests {
     use alacritty_terminal::event::VoidListener;
-    use alacritty_terminal::index::Column;
 
     use super::*;
     use crate::written::screen;
@@ -126,6 +149,48 @@ mod tests {
     fn stand(screen: &mut Term<VoidListener>, line: i32, column: usize) {
         screen.vi_mode_cursor.point = Point::new(Line(line), Column(column));
         follow(screen);
+    }
+
+    #[test]
+    fn a_closed_fold_either_end_of_a_selection_is_in_is_held_whole() {
+        let mut screen = screen("one two\r\nthree four\r\nfive six\r\nseven");
+        stand(&mut screen, 1, 2);
+        begin(&mut screen, Span::Letters);
+        let ends = |screen: &Term<VoidListener>, held: Option<Selection>| {
+            let SelectionRange { start, end, .. } = held?.to_range(screen)?;
+            Some(((start.line.0, start.column.0), (end.line.0, end.column.0)))
+        };
+        // With no fold closed over an end, it's as he made it.
+        let open = whole(&screen, |_| None);
+        assert_eq!(ends(&screen, open), Some(((1, 2), (1, 2))), "with no fold");
+        // In a fold of the second and third lines, both are held.
+        let fold = |line: Line| (1..=2).contains(&line.0).then_some((Line(1), Line(2)));
+        let last = screen.last_column().0;
+        let both = whole(&screen, fold);
+        assert_eq!(ends(&screen, both), Some(((1, 0), (2, last))), "within one");
+        // From a line over it, its start is where he began.
+        stand(&mut screen, 0, 4);
+        let under = whole(&screen, fold);
+        assert_eq!(
+            ends(&screen, under),
+            Some(((0, 4), (2, last))),
+            "ending in one"
+        );
+        assert_eq!(
+            picked(&screen),
+            Some(Picked::Lines(2)),
+            "his own was changed"
+        );
+        // And to a line under it, from the fold's first.
+        stand(&mut screen, 3, 1);
+        let over = whole(&screen, fold);
+        assert_eq!(
+            ends(&screen, over),
+            Some(((1, 0), (3, 1))),
+            "starting in one"
+        );
+        screen.selection = None;
+        assert!(whole(&screen, fold).is_none(), "with nothing selected");
     }
 
     #[test]

@@ -24,6 +24,7 @@ use alacritty_terminal::event::{Event, EventListener, WindowSize};
 use alacritty_terminal::event_loop::{EventLoop, EventLoopSender, Msg};
 use alacritty_terminal::grid::{Dimensions, Scroll};
 use alacritty_terminal::index::{Boundary, Column, Line, Point};
+use alacritty_terminal::selection::Selection;
 use alacritty_terminal::term::cell::{Cell, Flags, LineLength};
 use alacritty_terminal::term::color::Colors;
 use alacritty_terminal::term::{Config, Term, TermMode};
@@ -714,7 +715,36 @@ impl Joined {
     /// How much the screen's selection holds, while it holds one: the
     /// cell takes it away by drawing over what was selected.
     pub fn picked(&self) -> Option<Picked> {
-        select::picked(&self.screen.lock())
+        let mut screen = self.screen.lock();
+        self.taking(&mut screen, select::picked)
+    }
+
+    /// The selection with each closed fold an end of it is in held
+    /// whole, which is what Vim's Visual area holds of a closed fold
+    /// and what its operators take.
+    fn taken(&self, screen: &Term<Listener>) -> Option<Selection> {
+        let hidden = self.hidden(screen);
+        let kept = screen.topmost_line().0;
+        select::whole(screen, |line| {
+            let (first, last) = hidden.fold(line.0 - kept + 1)?;
+            Some((Line(first + kept - 1), Line(last + kept - 1)))
+        })
+    }
+
+    /// Reads the screen with its selection holding those folds whole,
+    /// and leaves the selection as he made it: its ends are still
+    /// where it began and where the cursor is, so it goes on with
+    /// the cursor out of a fold as it came in.
+    fn taking<Read>(
+        &self,
+        screen: &mut Term<Listener>,
+        read: impl FnOnce(&Term<Listener>) -> Read,
+    ) -> Read {
+        let whole = self.taken(screen);
+        let made = std::mem::replace(&mut screen.selection, whole);
+        let read = read(screen);
+        screen.selection = made;
+        read
     }
 
     /// Whether the screen holds a selection.
@@ -724,16 +754,19 @@ impl Joined {
 
     /// What's selected, as his clipboard takes it, a line the screen
     /// wrapped as one and whole lines each with their end, with how
-    /// much that is; nothing where the screen holds no selection. The
+    /// much that is; nothing where the screen holds no selection. A
+    /// closed fold it starts or ends in is copied whole. The
     /// cursor goes to the selection's start, where his editor leaves
     /// one once it has copied, and what was selected stays held for
     /// the window to leave lit a moment.
     pub fn yanked(&self) -> Option<(String, Picked)> {
         let mut screen = self.screen.lock();
         let owed = self.hold(&mut screen, Instant::now());
-        let picked = select::picked(&screen)?;
-        let text = screen.selection_to_string()?;
-        let start = select::start(&screen)?;
+        let (picked, text, start) = self.taking(&mut screen, |screen| {
+            let text = screen.selection_to_string();
+            (select::picked(screen), text, select::start(screen))
+        });
+        let (picked, text, start) = (picked?, text?, start?);
         screen.vi_mode_cursor.point.line = start.line;
         settle(&mut screen, start.column.0);
         let hidden = self.hidden(&screen);
@@ -929,9 +962,8 @@ impl Joined {
         let found = self.seeking().lights(&screen, over.max(under).max(0));
         let stands = screen.mode().contains(TermMode::VI);
         let cursor = screen.vi_mode_cursor.point;
-        self.light_selected(&screen, frame, lit.selected, &rows);
         // A closed fold's row is said in the one style from edge to
-        // edge, as his editor's is.
+        // edge, as his editor's is, and lit over that where selected.
         let closed = |(_, row): &(u16, &Row)| matches!(row, Row::Closed { .. });
         for (row, _) in (0..self.size.rows).zip(&rows).filter(closed) {
             for column in 0..self.size.columns {
@@ -940,6 +972,7 @@ impl Joined {
                 frame.set(column, row, square);
             }
         }
+        self.light_selected(&screen, frame, lit.selected, &rows);
         for matched in found {
             let on_it = stands && matched.contains(&cursor);
             let style = if on_it { lit.current } else { lit.found };
@@ -969,7 +1002,8 @@ impl Joined {
     /// still shows what it found. A row is lit as far as its letters
     /// go and one square on, for the line's end, as his editor lights
     /// one: the screen would hold every blank square to the window's
-    /// edge selected.
+    /// edge selected. A closed fold the selection holds is lit from
+    /// edge to edge, as its row is said.
     fn light_selected(
         &self,
         screen: &Term<Listener>,
@@ -977,18 +1011,18 @@ impl Joined {
         ground: Color,
         rows: &[Row],
     ) {
-        let Some(range) = screen
-            .selection
-            .as_ref()
-            .and_then(|held| held.to_range(screen))
-        else {
+        let taken = self.taken(screen);
+        let Some(range) = taken.and_then(|held| held.to_range(screen)) else {
             return;
         };
         for (row, shown) in (0..self.size.rows).zip(rows) {
-            // A closed fold's lines aren't shown to be lit.
-            let Row::Line(line) = shown else { continue };
-            let line = Line(*line);
-            let ends = screen.grid()[line].line_length().0;
+            // A closed fold is held whole or not at all, so its first
+            // line says for its row.
+            let (line, ends) = match shown {
+                Row::Line(line) => (*line, screen.grid()[Line(*line)].line_length().0),
+                Row::Closed { from, .. } => (*from, usize::from(self.size.columns)),
+            };
+            let line = Line(line);
             for column in 0..self
                 .size
                 .columns
@@ -3301,6 +3335,68 @@ mod tests {
         assert_eq!(read(&joined)[1..4], ["$ ran this", "", "and this"]);
         joined.stand(true);
         assert_eq!(read(&joined)[1..3], [CLOSED, "two"]);
+    }
+
+    #[test]
+    fn a_selection_on_a_closed_fold_holds_the_fold_whole_and_copies_all_of_it() {
+        let joined = on_the_first_box();
+        assert!(joined.fold(Fold::Close), "a box was no fold to close");
+        // By lines on the fold's row alone it holds the fold's three,
+        // and its row is lit from edge to edge.
+        joined.select(Span::Lines);
+        assert_eq!(joined.picked(), Some(Picked::Lines(3)), "V on the fold");
+        let lit = selected(&joined);
+        let across = usize::from(SIZE.columns);
+        let on = |lit: &Squares, row: u16| lit.iter().filter(|square| square.1 == row).count();
+        assert_eq!(
+            (on(&lit, 1), lit.len()),
+            (across, across),
+            "the fold's row alone"
+        );
+        // Its ends are still his: down a line it holds the answer
+        // under the fold too, and up past where it began the line
+        // over it, the fold whole either way.
+        joined.go(Motion::Down, 1);
+        assert_eq!(joined.picked(), Some(Picked::Lines(4)), "down a line");
+        joined.go(Motion::Up, 2);
+        assert_eq!(joined.picked(), Some(Picked::Lines(4)), "up a line");
+        let (text, picked) = joined.yanked().expect("a selection to yank");
+        assert_eq!(picked, Picked::Lines(4), "the yank's own count");
+        assert_eq!(text, "one\n$ ran this\n\nand this\n", "what V copied");
+        assert_eq!(read(&joined)[1], CLOSED, "the copy opened the fold");
+        // Begun under the fold and taken up over it, it holds from
+        // where it began: reading it with the fold whole left his
+        // own ends be.
+        joined.unselect();
+        joined.go(Motion::Down, 2);
+        joined.select(Span::Lines);
+        joined.go(Motion::Up, 1);
+        assert_eq!(joined.picked(), Some(Picked::Lines(4)), "up onto the fold");
+        joined.go(Motion::Up, 1);
+        assert_eq!(joined.picked(), Some(Picked::Lines(5)), "up over the fold");
+        // By letters from the line over it, it ends at the end of
+        // the fold's last line.
+        joined.unselect();
+        joined.select(Span::Letters);
+        joined.go(Motion::Down, 1);
+        assert_eq!(joined.picked(), Some(Picked::Lines(4)), "v onto the fold");
+        assert_eq!(on(&selected(&joined), 1), across, "the fold's row under v");
+        let (text, _) = joined.yanked().expect("a selection to yank");
+        assert_eq!(
+            text.trim_end(),
+            "one\n$ ran this\n\nand this",
+            "what v copied"
+        );
+        // Open, a selection holds the lines it's on and no more.
+        joined.unselect();
+        assert!(joined.fold(Fold::OpenAll), "the folds weren't opened");
+        joined.go(Motion::Down, 1);
+        joined.select(Span::Lines);
+        assert_eq!(
+            joined.picked(),
+            Some(Picked::Lines(1)),
+            "with the fold open"
+        );
     }
 
     #[test]
