@@ -68,13 +68,11 @@ const WITHIN: Option<Duration> = if cfg!(debug_assertions) {
 /// busy moment slows each alike, and the fastest of each taken.
 const TIMINGS: usize = 5;
 
-/// How many times each build, and the lock's hold, is timed at most,
-/// while the growth or the hold isn't yet within its bar. A machine as
-/// loaded as a Mac at a load of 45 slows the cells past any cache more
-/// than those within it, so more turns find it a quieter moment for
-/// each (04TNWT, 2026-11-16: 3.34 times against 3, of the growth; the
-/// hold went past its bar on rooms at a load near their cores, 6
-/// December 2026: 5.40 ms and 6.28 ms against 5).
+/// How many times each build is timed at most, while the growth isn't
+/// yet within its bar. A machine as loaded as a Mac at a load of 45
+/// slows the cells past any cache more than those within it, so more
+/// turns find it a quieter moment for each (04TNWT, 2026-11-16: 3.34
+/// times against 3, of the growth).
 const MOST_TIMINGS: usize = 25;
 
 /// When the realm stands, in milliseconds since the epoch.
@@ -131,63 +129,6 @@ fn ten_thousand_cells_make_their_tie_records_within_the_bar() {
     assert!(
         memory < GROWS_AT_MOST,
         "the memory a cell grew {memory:.2} times from a thousand to ten thousand"
-    );
-}
-
-/// How many of those were sent in the last day, about as many as the
-/// busiest machine's mesh sends in one.
-const HELD_TODAY: usize = 12_000;
-
-/// The most the node's lock may be held, of the processor's time, while
-/// the fold takes all it holds to read once the lock is let go.
-const LOCKED_WITHIN: Duration = Duration::from_millis(5);
-
-#[test]
-fn the_fold_holds_the_nodes_lock_briefly_over_all_it_holds() {
-    let cells = 1_000;
-    let mut draws = Draws(7);
-    let mut messages: Vec<Message> = Vec::with_capacity(KEPT_MESSAGES);
-    for n in 0..KEPT_MESSAGES {
-        let (from, to) = (draws.cell(cells), draws.cell(cells));
-        let groups = [format!("peer.{}", address(to).to_lowercase())];
-        let re = (n % 2 == 1).then(|| n - 1);
-        let mut message = said(&mut draws, n, from, &groups, re, &messages);
-        if n >= HELD_TODAY {
-            let ago = DAY + draws.next() % (2 * DAY);
-            let ago = i64::try_from(ago).expect("three days fit");
-            message.at = jiff::Timestamp::from_millisecond(NOW - ago)
-                .expect("a time")
-                .to_string();
-        }
-        messages.push(message);
-    }
-    let mut state = State::default();
-    state.add_messages(messages);
-    let aliases: HashMap<String, String> = (0..cells).map(|n| (address(n), address(n))).collect();
-    let (mut locked, mut folded) = (Duration::MAX, Duration::MAX);
-    // The fastest of a few turns, and of more while the lock's hold
-    // isn't yet within its bar: on a machine running a whole suite
-    // beside this, a turn's own processor time grows with what the
-    // others push from its caches (FCF1K1, 2026-12-06: red in a whole
-    // run, green alone).
-    for turn in 0..MOST_TIMINGS {
-        if turn >= TIMINGS && locked < LOCKED_WITHIN {
-            break;
-        }
-        let begun = thread_time();
-        let shared = state.shared_messages();
-        let taken = thread_time();
-        let talk = talk(shared.iter().map(AsRef::as_ref), &aliases, NOW);
-        locked = locked.min(taken.saturating_sub(begun));
-        folded = folded.min(thread_time().saturating_sub(taken));
-        drop(talk);
-    }
-    eprintln!(
-        "{KEPT_MESSAGES} messages held, {HELD_TODAY} today: taken in {locked:?}, folded in {folded:?} once let go"
-    );
-    assert!(
-        locked < LOCKED_WITHIN,
-        "taking them held the lock {locked:?}"
     );
 }
 
@@ -318,4 +259,87 @@ impl Draws {
         let cell = usize::try_from((cubed * cells_wide) >> 63).expect("under the cells");
         cell.min(cells - 1)
     }
+}
+
+/// How many of the messages the node keeps were sent in the last day,
+/// about as many as the busiest machine's mesh sends in one.
+const HELD_TODAY: usize = 12_000;
+
+/// How many messages more than it keeps the node is given, so what the
+/// fold takes is seen to stop at what it keeps.
+const PAST_KEPT: usize = 500;
+
+// Until 8 December 2026 this held the taking to 5 ms of the
+// processor's time, which a room at a load near its cores went past
+// with nothing wrong (5.40 ms and 6.28 ms on 6 December, 5.89 ms on
+// 8 December, each failing a whole run). What the bar stood for is
+// held by what is done, which no load moves: with the node's lock
+// held the fold takes a pointer to each message the node keeps, at
+// most as many as it keeps, and copies none; and it reads them with
+// nothing of the node's state left to borrow. How long each took is
+// said and not held.
+//
+// By hand: with `State::shared_messages` making a message of its own
+// for each it holds, the taken are no longer the node's and this
+// fails; one answering what borrows the state doesn't build, at the
+// state's drop.
+#[test]
+fn the_fold_takes_a_pointer_to_each_message_and_reads_them_once_the_lock_is_let_go() {
+    let cells = 1_000;
+    let mut draws = Draws(7);
+    let mut messages: Vec<Message> = Vec::with_capacity(KEPT_MESSAGES + PAST_KEPT);
+    for n in 0..KEPT_MESSAGES + PAST_KEPT {
+        let (from, to) = (draws.cell(cells), draws.cell(cells));
+        let groups = [format!("peer.{}", address(to).to_lowercase())];
+        let re = (n % 2 == 1).then(|| n - 1);
+        let mut message = said(&mut draws, n, from, &groups, re, &messages);
+        if n >= HELD_TODAY {
+            let ago = DAY + draws.next() % (2 * DAY);
+            let ago = i64::try_from(ago).expect("three days fit");
+            message.at = jiff::Timestamp::from_millisecond(NOW - ago)
+                .expect("a time")
+                .to_string();
+        }
+        messages.push(message);
+    }
+    let mut state = State::default();
+    state.add_messages(messages);
+    let aliases: HashMap<String, String> = (0..cells).map(|n| (address(n), address(n))).collect();
+
+    // What the node does with its lock held.
+    let begun = thread_time();
+    let shared = state.shared_messages();
+    let locked = thread_time().saturating_sub(begun);
+    assert_eq!(
+        shared.len(),
+        KEPT_MESSAGES,
+        "it takes what the node keeps, and the node keeps no more than that"
+    );
+    let own = shared
+        .iter()
+        .zip(state.messages())
+        .filter(|(taken, held)| std::ptr::eq(taken.as_ref(), *held))
+        .count();
+    assert_eq!(
+        own, KEPT_MESSAGES,
+        "each taken is the node's own message, pointed to and not copied, in the node's order"
+    );
+    let held = tie_records(talk(state.messages(), &aliases, NOW));
+
+    // The lock let go: the fold has nothing of the state left to read.
+    drop(state);
+    let taken = thread_time();
+    let folded = tie_records(talk(shared.iter().map(AsRef::as_ref), &aliases, NOW));
+    let folding = thread_time().saturating_sub(taken);
+    assert!(
+        folded == held,
+        "what is folded once let go is what a fold with the state held says"
+    );
+    assert!(
+        !folded.is_empty(),
+        "and it says the day's ties, so the fold did read"
+    );
+    eprintln!(
+        "{KEPT_MESSAGES} messages held, {HELD_TODAY} today: taken in {locked:?}, folded in {folding:?} once let go"
+    );
 }
