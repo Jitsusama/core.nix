@@ -672,7 +672,7 @@ fn a_sibling_passes_on_no_way_to_the_machine_that_made_this_one() {
     let log = far.ended();
     assert!(
         !log.contains("skiff"),
-        "its log names the machine whose way it let go: {log}"
+        "its log names the machine whose way it let go, which tells it the record: {log}"
     );
 }
 
@@ -786,7 +786,7 @@ fn a_sibling_passes_on_no_way_to_its_maker_in_other_letters() {
     let log = far.ended();
     assert!(
         !log.to_lowercase().contains("skiff"),
-        "its log names the machine whose way it let go: {log}"
+        "its log names the machine whose way it let go, which tells it the record: {log}"
     );
 }
 
@@ -860,6 +860,50 @@ fn an_end_weighed_against_a_laid_record_hears_which_machine_made_this_one() {
         json!("skiff"),
         "its machine as its node measured it says which machine made it: {said}"
     );
+    let log = far.ended();
+    assert!(
+        log.contains("osprey says its way in releases this machine, whose record names another"),
+        "and it was an end weighed against the record that heard it: {log}"
+    );
+}
+
+// The other half of that (the council on 0a51bdfb, F6, 8 December
+// 2026): a record kept on an end's first word bears a mark, and the
+// node says its name to none, an end weighed against it least of
+// all. The pin above ran a laid record alone, so nothing held that
+// the marked one stays unsaid in the frame an end reads.
+#[test]
+fn an_end_weighed_against_a_record_kept_on_a_first_word_hears_no_maker() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, _ways) = kestrel(home);
+    // skiff says first that it made kestrel, and is kept on that word.
+    let maker = linked(home, "skiff", true);
+    assert_eq!(maker.ways(), [way("kestrel", "10.0.0.7")]);
+    let state = home.join("s").join("mycelium");
+    made(home, &state.join("made-by"), PATIENCE);
+    assert!(state.join("said-made-by").exists(), "kept with its mark");
+    // osprey says it made kestrel, against what the record names.
+    let far = linked(home, "osprey", true);
+    let by = Instant::now() + PATIENCE;
+    let said = loop {
+        let frame = far.next(by);
+        if frame["Machine"]["declared"].is_object() {
+            break frame;
+        }
+    };
+    assert_eq!(
+        said["Machine"]["made_by"],
+        Value::Null,
+        "its machine says which machine a first word named: {said}"
+    );
+    let log = far.ended();
+    assert!(
+        log.contains("osprey says its way in releases this machine, whose record names another"),
+        "and it was an end weighed against the record that heard none: {log}"
+    );
+    assert!(!log.contains("skiff"), "nor does its log name it: {log}");
 }
 
 // HBZALA, 7 December 2026: a way passed on under the name of the
@@ -935,4 +979,282 @@ fn a_way_that_differs_from_the_makers_own_is_refused_as_any_that_differs() {
         log.contains("its way to skiff differs from the one held, heard from skiff"),
         "it is refused in other words than any that differs: {log}"
     );
+}
+
+// What that silence doesn't hold (the council on 0a51bdfb: F1, F4,
+// F10, F11, F12, F15, 8 December 2026), pinned so that none reads it
+// as more than it is. An end whose own way is held is kept at its
+// word for any other name, so the maker's name tells by what it
+// leaves behind: a second way under another name differs from the
+// first and is refused so, and a second under the maker's is let go
+// as the first was.
+#[test]
+fn a_second_way_under_the_makers_name_is_let_go_as_the_first_was() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, ways) = kestrel(home);
+    let maker = linked(home, "skiff", true);
+    assert_eq!(maker.ways(), [way("kestrel", "10.0.0.7")]);
+    let mut far = linked(home, "osprey", false);
+    far.declares_as_it_does("osprey");
+
+    let minute = SignedDuration::from_mins(1);
+    far.say(&saying(&[
+        (way("osprey", "192.0.2.8"), minute),
+        (way("skiff", "192.0.2.66"), minute),
+        (way("skiff", "192.0.2.67"), minute),
+        (way("tern", "192.0.2.10"), minute),
+        (way("tern", "192.0.2.11"), minute),
+        (way("wren", "192.0.2.12"), minute),
+    ]));
+
+    // Kept in the order said, so each before it was judged.
+    assert_eq!(
+        kept(home, &ways.join("wren")),
+        ("osprey".to_owned(), way("wren", "192.0.2.12")),
+        "a way a sibling passed on after its own is kept"
+    );
+    assert_eq!(
+        kept(home, &ways.join("tern")),
+        ("osprey".to_owned(), way("tern", "192.0.2.10")),
+        "the first said under another name stands"
+    );
+    assert!(!ways.join("skiff").exists(), "neither under the maker's");
+    let log = far.ended();
+    assert!(
+        log.contains("its way to tern differs from the one held, heard from osprey"),
+        "the second under another name is refused as one that differs: {log}"
+    );
+    assert_eq!(
+        (log.matches(" is let go").count(), log.contains("skiff")),
+        (1, false),
+        "and the maker's draws no line, named or not: {log}"
+    );
+}
+
+// Nor does the maker's name take a place among the ways a node
+// holds: with the folder full, a way under any other name is refused
+// as one too many, and one under the maker's is let go with no line.
+#[test]
+fn a_way_under_the_makers_name_is_let_go_unsaid_where_no_more_are_held() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, ways) = kestrel(home);
+    let maker = linked(home, "skiff", true);
+    assert_eq!(maker.ways(), [way("kestrel", "10.0.0.7")]);
+    let mut far = linked(home, "osprey", false);
+    far.declares_as_it_does("osprey");
+    let minute = SignedDuration::from_mins(1);
+    far.say(&saying(&[(way("osprey", "192.0.2.8"), minute)]));
+    let own = ("osprey".to_owned(), way("osprey", "192.0.2.8"));
+    assert_eq!(kept(home, &ways.join("osprey")), own, "its own word");
+    // Kestrel's own and osprey's are held, and 254 more fill it.
+    for one in 0..254 {
+        let machine = format!("room{one:03}");
+        let address = format!("10.0.{}.{}", one / 200, one % 200 + 1);
+        heard(&ways, &machine, &way(&machine, &address), &machine, minute);
+    }
+
+    far.say(&saying(&[
+        (way("skiff", "192.0.2.66"), minute),
+        (way("tern", "192.0.2.10"), minute),
+    ]));
+
+    let log = far.ended();
+    assert!(
+        log.contains("its way to tern is one more than the 256 a node holds"),
+        "a way under another name is refused as one too many: {log}"
+    );
+    assert!(!ways.join("tern").exists(), "and isn't kept");
+    assert!(!ways.join("skiff").exists(), "nor is the maker's");
+    assert_eq!(
+        (log.matches(" is let go").count(), log.contains("skiff")),
+        (1, false),
+        "which draws no line, named or not: {log}"
+    );
+}
+
+// The maker's way is its own word alone in its time too (the same
+// council, F2 and F5): the same way said by a sibling as of later
+// moves the time of any other name's, and leaves the maker's as its
+// own link said it, so no sibling keeps a way to the maker from
+// lapsing.
+#[test]
+fn a_sibling_moves_no_time_of_the_way_the_maker_said() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, ways) = kestrel(home);
+    let mut maker = linked(home, "skiff", true);
+    assert_eq!(maker.ways(), [way("kestrel", "10.0.0.7")]);
+    let minute = SignedDuration::from_mins(1);
+    maker.say(&saying(&[(way("skiff", "10.0.0.1"), minute)]));
+    let own = ("skiff".to_owned(), way("skiff", "10.0.0.1"));
+    assert_eq!(kept(home, &ways.join("skiff")), own, "its own word");
+    let as_said = fs::read_to_string(ways.join("skiff")).expect("the maker's way");
+    let mut far = linked(home, "osprey", false);
+    far.declares_as_it_does("osprey");
+    far.say(&saying(&[
+        (way("osprey", "192.0.2.8"), minute),
+        (way("tern", "192.0.2.10"), minute),
+    ]));
+    let terns = ("osprey".to_owned(), way("tern", "192.0.2.10"));
+    assert_eq!(kept(home, &ways.join("tern")), terns, "a way passed on");
+    let terns_as_said = fs::read_to_string(ways.join("tern")).expect("the way to tern");
+
+    // Half an hour to come, which is within what a way may be said
+    // ahead by.
+    let later = SignedDuration::from_mins(-30);
+    far.say(&saying(&[
+        (way("skiff", "10.0.0.1"), later),
+        (way("tern", "192.0.2.10"), later),
+        (way("wren", "192.0.2.12"), minute),
+    ]));
+
+    // Kept in the order said, so those before it were judged.
+    assert_eq!(
+        kept(home, &ways.join("wren")),
+        ("osprey".to_owned(), way("wren", "192.0.2.12")),
+        "a way a sibling passed on after them is kept"
+    );
+    assert_eq!(
+        kept(home, &ways.join("tern")),
+        terns,
+        "the way to tern stands"
+    );
+    assert_ne!(
+        fs::read_to_string(ways.join("tern")).expect("the way to tern"),
+        terns_as_said,
+        "and its time moved to the later it was said as of"
+    );
+    assert_eq!(
+        fs::read_to_string(ways.join("skiff")).expect("the maker's way"),
+        as_said,
+        "the maker's way, its time with it, is as its own link said it"
+    );
+    let log = far.ended();
+    assert_eq!(
+        (log.matches(" is let go").count(), log.contains("skiff")),
+        (0, false),
+        "and neither draws a line: {log}"
+    );
+}
+
+// A name in other letters is another file where letters' case tells
+// files apart, so none is held under it and a way that differs from
+// the maker's own is let go unsaid there, where under the name as
+// the maker says it it is refused as one that differs (the same
+// council, F9). A volume that folds case reads the maker's own file
+// under either, and refuses a way in other letters, the maker's own
+// among them, as one whose way held stands unread, since that file
+// names it in the maker's letters (council 000013, F5 and F12). So
+// there this pin returns having held nothing, and the pin after it
+// holds that line on either kind of volume.
+#[test]
+fn a_way_under_the_makers_name_in_other_letters_is_let_go_unsaid_though_it_differs() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, ways) = kestrel(home);
+    let mut maker = linked(home, "skiff", true);
+    assert_eq!(maker.ways(), [way("kestrel", "10.0.0.7")]);
+    let minute = SignedDuration::from_mins(1);
+    maker.say(&saying(&[(way("skiff", "10.0.0.1"), minute)]));
+    let own = ("skiff".to_owned(), way("skiff", "10.0.0.1"));
+    assert_eq!(kept(home, &ways.join("skiff")), own, "its own word");
+    if ways.join("SKIFF").exists() {
+        // This volume folds case, as a Mac's does unless told not to.
+        return;
+    }
+    let mut far = linked(home, "osprey", false);
+    far.declares_as_it_does("osprey");
+
+    far.say(&saying(&[
+        (way("osprey", "192.0.2.8"), minute),
+        (way("Skiff", "192.0.2.66"), minute),
+        (way("tern", "192.0.2.10"), minute),
+    ]));
+
+    // Kept in the order said, so the one before it was judged.
+    assert_eq!(
+        kept(home, &ways.join("tern")),
+        ("osprey".to_owned(), way("tern", "192.0.2.10")),
+        "a way a sibling passed on after its own is kept"
+    );
+    assert_eq!(kept(home, &ways.join("skiff")), own, "the maker's stands");
+    let held = fs::read_dir(&ways).expect("the ways held");
+    let names: Vec<String> = held
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .filter(|name| name.eq_ignore_ascii_case("skiff"))
+        .collect();
+    assert_eq!(names, ["skiff"], "and none is kept in other letters");
+    let log = far.ended();
+    assert_eq!(
+        (
+            log.matches(" is let go").count(),
+            log.to_lowercase().contains("skiff")
+        ),
+        (0, false),
+        "and it draws no line, named or not: {log}"
+    );
+}
+
+// Council 000014 (F3, F6 and F12), 8 December 2026, the pin: what a
+// volume that folds case gives a name in other letters is the
+// maker's own file, whose way names it in the maker's letters. Laid
+// so here where the volume tells case apart (on one that folds the
+// maker's own word is that file already), a way in those letters is
+// refused as one whose way held stands unread, whether it differs
+// from the maker's own or is the same, and neither as one that
+// differs. A link says a refusal once, so each is said by an end of
+// its own (council 000016, F1, F4, F10 and F13).
+#[test]
+fn a_way_in_other_letters_over_a_file_in_the_makers_is_refused_as_held_unread() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, ways) = kestrel(home);
+    let mut maker = linked(home, "skiff", true);
+    assert_eq!(maker.ways(), [way("kestrel", "10.0.0.7")]);
+    let minute = SignedDuration::from_mins(1);
+    maker.say(&saying(&[(way("skiff", "10.0.0.1"), minute)]));
+    let own = ("skiff".to_owned(), way("skiff", "10.0.0.1"));
+    assert_eq!(kept(home, &ways.join("skiff")), own, "its own word");
+    if !ways.join("Skiff").exists() {
+        // This volume tells case apart: the file a folding one finds.
+        heard(&ways, "Skiff", &way("skiff", "10.0.0.1"), "skiff", minute);
+    }
+    let said = [
+        ("osprey", "192.0.2.8", "192.0.2.66", "tern"),
+        ("gannet", "192.0.2.9", "10.0.0.1", "shag"),
+    ];
+    for (end, its, skiffs, after) in said {
+        let mut far = linked(home, end, false);
+        far.declares_as_it_does(end);
+
+        far.say(&saying(&[
+            (way(end, its), minute),
+            (way("Skiff", skiffs), minute),
+            (way(after, "192.0.2.10"), minute),
+        ]));
+
+        // Kept in the order said, so the one before it was judged.
+        assert_eq!(
+            kept(home, &ways.join(after)),
+            (end.to_owned(), way(after, "192.0.2.10")),
+            "a way {end} passed on after its own is kept"
+        );
+        assert_eq!(kept(home, &ways.join("skiff")), own, "the maker's stands");
+        let log = far.ended();
+        assert!(
+            log.contains("the way held to Skiff stands unread: it names skiff"),
+            "{skiffs} is refused as one whose way held stands unread: {log}"
+        );
+        assert!(
+            !log.contains("differs"),
+            "and not as one that differs: {log}"
+        );
+    }
 }

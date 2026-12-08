@@ -2616,8 +2616,10 @@ The lines are:
     says as such a link opens, so that neither reads as telling
     an end what to say next. Nor does a way passed on under that
     name, let go with no line of its own (`Ways`, below), nor
-    why a told carry lets no arrival or whose word let one, which
-    say `the end that made HERE` and no name. The name isn't kept
+    why a told carry lets no arrival, which says `the end that
+    made HERE`, nor whose word let one, which says `the end that
+    made this machine`, or `the machine that made this one` of a
+    seat's own, and none a name. The name isn't kept
     from that end
     by this wherever HERE's node says it: one that reads its maker
     for itself, from a record laid as the machine was made on a
@@ -2903,11 +2905,59 @@ The lines are:
     end but that machine's: a maker that says no way of its own
     leaves its name free, and whatever lets keys in by these ways
     would let in as the maker the key a room said under it. It is
-    let go with no line of its own, and only past each refusal
-    said of any name, the one for a way that differs from the way
-    held among them: an end's lines go to the log of the machine
-    that dialled it, and a line for that name alone told that
-    machine which the record holds, by the names it tried. Where
+    let go with no line of its own, past each refusal said of any
+    name that is judged before a place is found for a way: for a
+    way or a record that can't be read, an end that hasn't said
+    its own way, a way that says no time or one more than an hour
+    to come, a way held that stands unread, and a way that
+    differs from the way held. An end's lines go to the log of
+    the machine that dialled it, and a line for that name alone
+    told that machine which the record holds, by the names it
+    tried. An end other than the maker's that hasn't said its
+    own way is refused whatever other machine's name it says,
+    before the name is weighed, so it reads nothing of which
+    name the record holds, silence or none.
+    The silence spares an end that has said its own way that one
+    line, and holds no more than that. An end whose own way is
+    held reads which name it is by what the name leaves. Where no
+    way is held under a name, one under any other name is kept,
+    so a second that differs is refused as one that differs, and
+    under this name neither is. One kept is said on as any way
+    held is, never to the end it names nor to the one it was
+    heard from, and whatever lets keys in by these ways lets its
+    key in under the name; under this name neither follows. It
+    takes no place among the 256
+    a node holds, so with those held a way under any other name
+    none is held for
+    is refused as one too many and under this name is let go
+    unsaid. A way too long to keep, under a name none is held
+    for, is refused by that name where a place is left, and
+    under this name is let go unsaid; one whose own line runs
+    past what a way's file is read within, said while an end's
+    ways wait, is let go as it is said, in a line that says who
+    said it and never which machine it is to, whichever that
+    is. The same way said as of
+    later moves the time of any
+    other name's and never this one's, and an end is told a
+    way's time at its next link where another end said the way.
+    And in letters of another case than the maker says its name
+    in, on a volume that tells such names apart, a way that
+    differs from the maker's own is let go unsaid where one in
+    the maker's letters is refused; on a volume that folds case
+    the maker's own file is read under those letters, and any
+    way so said, the maker's own among them, is refused as one
+    whose way held stands unread, as under any name held in
+    other letters. Such an end is any whose own way is
+    held as heard from it over a link ways cross: one a pinned
+    key let in, a hand's or one pinned from a way passed on, or
+    the far end of a line this machine dialled, which is said
+    no line, this machine's log being the dialler's, and reads
+    the name by what a way leaves and no line: whether one is
+    kept, said on and dialled, and a way's time. And where the
+    record was laid as the machine was made, on a machine that
+    declares itself a worker, its node says the name to every
+    end that takes facts (above), so there the silence keeps it
+    from none of them. Where
     `made-by` can't be read, or reads and names no machine, every way
     passed on is refused, as the log says; where no
     end has yet said it made this machine, or its node shares
@@ -3941,7 +3991,9 @@ Three seams shape a link:
   so how many start on one told carry is the two nodes' to bound,
   not this rule's. Such a start is handed to this machine's node
   as one relayed from that room, and the log names the room that
-  asked and the end whose word let it. Before it is, this end
+  asked and says on whose word it was let, as the end or the
+  machine that made this one and never by name. Before it is,
+  this end
   marks that quest as taken from that
   room for a carry (see A Shared Quest), so that room's handover
   of it crosses their own link. The mark is made
