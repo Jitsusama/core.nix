@@ -13,7 +13,9 @@ use std::process::{Command, ExitCode, Stdio};
 
 use crate::rules::lock;
 use crate::state::{self, short};
-use crate::{SYSTEM, comments, gated, git, macs, owners, ready, rules};
+use crate::{SYSTEM, gated, git, macs, owners, ready, rules};
+
+mod files;
 
 /// Say whether the branch's change runs VM tests before merging, and which,
 /// then each of a Mac's comparisons its gate passed without (`macs.rs`).
@@ -33,14 +35,7 @@ fn answer(base: &str) -> Result<ExitCode, String> {
     let began = state::now();
     let head = git(&["rev-parse", "HEAD"])?;
     let merge_base = git(&["merge-base", "HEAD", base])?;
-    let mut files: Vec<String> = git(&["diff", "--name-only", &merge_base])?
-        .lines()
-        .chain(git(&["ls-files", "--others", "--exclude-standard"])?.lines())
-        .map(str::to_owned)
-        .collect();
-    files.sort();
-    files.dedup();
-    let files = comments::reaching(files, |file| git(&["diff", &merge_base, "--", file]).ok());
+    let files = files::changed(Path::new("."), &merge_base)?;
     let areas = rules::areas();
     let known = known_vm_tests();
     let root = git(&["rev-parse", "--show-toplevel"])?;

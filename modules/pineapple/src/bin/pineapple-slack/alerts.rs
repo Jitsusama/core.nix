@@ -75,9 +75,9 @@ pub fn tell_through(gateway: &mut Gateway, state: &Path) {
 /// The alerts the launcher's daemon wrote down in the last ten minutes
 /// that Joel's phone wasn't told yet.
 fn untold(state: &Path) -> Vec<Value> {
-    let told = done(&lines(&state.join("phoned.jsonl")));
+    let told = done(&record::read(&state.join("phoned.jsonl")));
     let since = millis().saturating_sub(LOOK_BACK * MILLIS);
-    lines(&state.join("would-tell.jsonl"))
+    record::read(&state.join("would-tell.jsonl"))
         .into_iter()
         .filter(|line| line["at"].as_u64().unwrap_or(0) >= since && !told.contains(&told_as(line)))
         .collect()
@@ -110,7 +110,7 @@ pub fn give_up_through(state: &Path, from: u64) {
 pub fn let_go_from(state: &Path) -> u64 {
     let back = 2 * LOOK_BACK * MILLIS;
     let fresh = millis().saturating_sub(back);
-    lines(&state.join("phoned.jsonl"))
+    record::read(&state.join("phoned.jsonl"))
         .iter()
         .filter_map(|line| line["at"].as_u64())
         .max()
@@ -127,7 +127,7 @@ pub fn let_go_from(state: &Path) -> u64 {
 /// said once.
 fn give_up(state: &Path, im: Option<&str>, from: u64) {
     let phoned = state.join("phoned.jsonl");
-    let kept = lines(&phoned);
+    let kept = record::read(&phoned);
     let mut unsure: HashMap<String, usize> = HashMap::new();
     let mut told = HashSet::new();
     for line in &kept {
@@ -139,7 +139,7 @@ fn give_up(state: &Path, im: Option<&str>, from: u64) {
     }
     let now = millis();
     let since = now.saturating_sub(LOOK_BACK * MILLIS);
-    for line in lines(&state.join("would-tell.jsonl")) {
+    for line in record::read(&state.join("would-tell.jsonl")) {
         let at = line["at"].as_u64().unwrap_or(0);
         let named = told_as(&line);
         if at < from || at >= since || line["shadow"] != false || told.contains(&named) {
@@ -241,13 +241,4 @@ fn tell_each(
             eprintln!("<3>couldn't keep a phone alert's line: {error}");
         }
     }
-}
-
-/// The lines of a log kept as JSON lines, those that read.
-fn lines(path: &Path) -> Vec<Value> {
-    std::fs::read_to_string(path)
-        .unwrap_or_default()
-        .lines()
-        .filter_map(|line| serde_json::from_str(line).ok())
-        .collect()
 }

@@ -20,6 +20,7 @@
 //! - `line`: the one line under the cell.
 //! - `finder`: the float that finds a cell, and what it lists.
 //! - `quests`: the quests those cells work on, as the finder lists them.
+//! - `outline`: the parts a cell's screen falls into, as Vim's `gO` lists.
 //! - `reach`: what the window asks the node of a cell while it's open.
 //! - `seek`: what Vim's search finds on a cell's screen, and lights.
 //! - `select`: what Vim's `v` and `V` select on a cell's screen.
@@ -40,6 +41,7 @@ pub mod last;
 pub mod line;
 pub mod modes;
 pub mod node;
+pub mod outline;
 #[cfg(test)]
 mod pressed;
 mod pty;

@@ -36,7 +36,11 @@ Provider {
     // open, so Super+E opens on rows already made. Its answer to what's
     // typed, in Emoji, in a group or in Desktop's list, is searched again
     // once it comes (Launcher.qml's foundMore), ranked as the key's own
-    // search where it came within a frame of the key, as Code's are.
+    // search where it came within a frame of the key, as Code's are. One
+    // come later takes the place of the emoji that stood for it in Emoji
+    // or a group (standsForItsAnswer): taken in place, as one is at home,
+    // tada's Party popper came in thirty-third, under 32 emoji of t's
+    // answer gone and the first still selected (the net, 2026-12-06).
     ReadyRows {
         id: ready
         socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/clipboard-history.sock`
@@ -52,6 +56,7 @@ Provider {
     readonly property alias served: ready
     property real askedAt: 0
     readonly property int freshFor: 50
+    standsForItsAnswer: true
     // What an emoji's drawer names its lines, made from its row as it's drawn (EmojiDrawer.js).
     readonly property var drawerWords: ({
         keywords: Words.name("emoji:keywords"),

@@ -224,8 +224,8 @@ head=\$(git rev-parse HEAD)
 echo "merge-net \$* on \$(git rev-parse --abbrev-ref HEAD) at \$head" >>$here/net-said
 case \$1 in
 ready)
-  # Asked with no word to leave a draft one, the real one would mark
-  # a pull request someone turned to a draft ready again.
+  # Asked with no word to leave a draft one, the real one marks a
+  # draft ready, unless someone turned it back into one.
   if [ -z "\${MERGE_NET_LEAVES_DRAFTS-}" ]; then
     echo "not ready: asked with no word to leave a draft one"
     exit 1

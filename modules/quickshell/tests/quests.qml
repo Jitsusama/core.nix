@@ -175,6 +175,35 @@ ShellRoot {
     property int linesBefore: 0
     // What the last telling said moved, and whether it was out of sight.
     property var lastChange: null
+    // How many turns of the rows made shut left more owed. From the first,
+    // their while is an hour again, so the rest can only go a turn on.
+    property int shutTurnsOn: 0
+    Connections {
+        target: theQuests.served
+
+        function onAheadShutMoreChanged() {
+            if (!theQuests.served.aheadShutMore)
+                return;
+            root.shutTurnsOn += 1;
+            theQuests.served.aheadShutAfter = 3600000;
+        }
+
+        function onAheadShutWaitingChanged() {
+            if (!theQuests.served.aheadShutWaiting)
+                Qt.callLater(root.shutRested);
+        }
+    }
+    // The step waiting on the clock of the rows made shut coming to rest,
+    // run a turn after it stops with none started in its place, so the
+    // case waits on the clock itself and on no time of its own.
+    property var shutRests: null
+    function shutRested() {
+        if (theQuests.served.aheadShutWaiting || root.shutRests === null)
+            return;
+        const then = root.shutRests;
+        root.shutRests = null;
+        then();
+    }
     Connections {
         target: theQuests
 
@@ -945,32 +974,37 @@ ShellRoot {
             theLauncher.opening = true;
             theLauncher.afterFrame(() => ran = true);
             const heldBack = !ran;
+            const waitsBegun = served.aheadShutWaiting;
             theLauncher.opening = false;
             expect("the stand-in's opening holds what waits on a frame, run once it ends unopened",
                 heldBack && ran, JSON.stringify([heldBack, ran]));
-            // Open, the rows owed wait no while and a turn of the rows
-            // made shut makes none; shut again, they wait theirs, and a
-            // turn makes a turn's worth, one here, the rest still owed.
+            expect("an opening that ends unopened starts the owed rows' while again",
+                !waitsBegun && served.aheadShutWaiting,
+                JSON.stringify([waitsBegun, served.aheadShutWaiting]));
+            // An opening begun, not yet open, the rows owed wait no while
+            // and a turn of the rows made shut makes none, nor once it's
+            // open; shut again, they wait theirs from its start.
             served.aheadEachTurn = 1;
             theLauncher.opening = true;
+            const waitsOpening = served.aheadShutWaiting;
+            served.makeShut();
             theLauncher.open = true;
+            theLauncher.opening = false;
             const waitsOpen = served.aheadShutWaiting;
             served.makeShut();
             const whileOpen = theQuests.tally.rows - root.counted;
             theLauncher.open = false;
-            theLauncher.opening = false;
-            const waitsShut = served.aheadShutWaiting;
-            served.makeShut();
-            expect("the rows owed wait their while only shut, where a turn makes a turn's worth",
-                whileOpen === 0 && !waitsOpen && waitsShut
-                && theQuests.tally.rows - root.counted === 1
-                && Object.keys(served.owedAhead).length === 1,
-                `${whileOpen} open, ${theQuests.tally.rows - root.counted} shut, `
-                + `${Object.keys(served.owedAhead).join(", ")} owed, `
-                + `waiting ${waitsOpen} open and ${waitsShut} shut`);
-            // The rest goes by itself a turn on, not their while again.
+            expect("the rows owed wait their while only shut, none made as an opening begins",
+                whileOpen === 0 && !waitsOpening && !waitsOpen && served.aheadShutWaiting
+                && Object.keys(served.owedAhead).length === 2,
+                `${whileOpen} made, ${Object.keys(served.owedAhead).join(", ")} owed, waiting `
+                + JSON.stringify([waitsOpening, waitsOpen, served.aheadShutWaiting]));
+            // Their while up, the clock itself makes a turn's worth, one
+            // here, and the rest a turn on.
+            root.shutTurnsOn = 0;
             served.aheadShutTurn = 1;
-            root.settleThen(root.madeShut);
+            root.shutRests = root.madeShut;
+            served.aheadShutAfter = 1;
         } catch (error) {
             fail(error.message);
         }
@@ -981,12 +1015,13 @@ ShellRoot {
     function madeShut() {
         try {
             const served = theQuests.served;
-            expect("the rows owed at the close and told shut made shut, once their while is up",
-                theQuests.tally.rows - root.counted === 2
+            expect("the rows owed at the close and told shut made shut, once their while is up,"
+                + " a turn's worth and then the rest a turn on",
+                theQuests.tally.rows - root.counted === 2 && root.shutTurnsOn === 1
                 && "row:quests:QEST-20261003-PROMPT" in served.made
                 && "row:quests:QEST-20261001-LAPTOP" in served.made
                 && Object.keys(served.owedAhead).length === 0,
-                `${theQuests.tally.rows - root.counted} made, `
+                `${theQuests.tally.rows - root.counted} made, ${root.shutTurnsOn} turns on, `
                 + `${Object.keys(served.owedAhead).join(", ")} owed`);
             // None owed, none waits; the first row owed shut starts its
             // while, and its turn finds that one made already.

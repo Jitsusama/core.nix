@@ -37,6 +37,7 @@ use crate::networks;
 use crate::recent;
 use crate::reopen::{self, Kept};
 use crate::row::{self, Known, Row, Shown, Words};
+use crate::seen::Seen;
 use crate::served;
 use crate::session::{self, Lives, Session};
 use crate::shape;
@@ -162,6 +163,9 @@ pub struct Inputs {
     pub jobs: Held,
     /// The node's `landing` records, what the realm's sessions landed.
     pub landings: Held,
+    /// The landings seen in a session's presence, which outlive it
+    /// (seen.rs).
+    pub seen: Seen,
     /// The node's `quest` records, which say how a closed orchestrator
     /// reopens.
     pub quests: Held,
@@ -277,6 +281,7 @@ struct LandedMade {
 #[derive(PartialEq)]
 struct LandedFrom {
     landings: u64,
+    seen: u64,
     quests: u64,
     /// Read only while Joel's words were sent on a landing, else none.
     talks: u64,
@@ -636,6 +641,7 @@ impl Inputs {
             .collect();
         let from = LandedFrom {
             landings: self.landings.taken(),
+            seen: self.seen.moved(),
             quests: self.quests.taken(),
             talks: if self.fed_back.is_empty() {
                 0
@@ -676,6 +682,7 @@ impl Inputs {
             .landings
             .records()
             .map(|(_, one)| one)
+            .chain(self.seen.records())
             .chain(carried)
             .filter_map(|one| clock::ms_of(&one["at"]))
             .map(|at| at.saturating_add(landed::TRY_FOR_MS))
@@ -721,7 +728,10 @@ impl Inputs {
 
     fn landed_from(&self, live: &[Session], now: i64) -> (Vec<Value>, HashSet<String>) {
         let (mut records, held) = landed::landed(
-            self.landings.records().map(|(_, one)| one),
+            self.landings
+                .records()
+                .map(|(_, one)| one)
+                .chain(self.seen.records()),
             live,
             &self.read,
             now,
@@ -1195,6 +1205,41 @@ mod tests {
                 "at": NOON - landed::TRY_FOR_MS + 30_000}]});
         let change = json!({"changed": [{"key": "session:p", "presence": presence}]});
         inputs.sessions.took(&change);
+        inputs.landed_at(NOON);
+        assert_eq!(
+            inputs.landed_due(NOON),
+            Some(Duration::from_mins(1)),
+            "at the minute after it leaves"
+        );
+    }
+
+    // A session that's closed is none of those Landed reads the presence
+    // of, so only what's kept of its landings says one came.
+    #[test]
+    fn landed_is_made_again_once_a_landing_seen_in_a_presence_is_kept() {
+        let mut inputs = inputs();
+        let (before, _) = inputs.landed_at(NOON);
+        let closed = json!({"key": "session:x", "standing": "closed",
+            "presence": {"addresses": ["X"], "session": "s-x", "landings": [
+                {"ref": "o#9", "what": "Nine", "at": NOON - 30_000}]}});
+        inputs.seen.take(Session(&closed), NOON);
+        let (after, _) = inputs.landed_at(NOON);
+        assert_eq!(
+            (landings_in(&before), landings_in(&after)),
+            (0, 1),
+            "a landing kept in the minute Landed was made in waited for the next"
+        );
+    }
+
+    // One kept from a presence that says it no more (seen.rs) leaves To
+    // Try's day as any does.
+    #[test]
+    fn landed_is_due_again_as_a_landing_seen_in_a_presence_leaves_its_day() {
+        let mut inputs = inputs();
+        let said = json!({"key": "session:p", "standing": "running", "here": true,
+            "presence": {"addresses": ["P"], "session": "s-p", "landings": [
+                {"ref": "o#9", "what": "Nine", "at": NOON - landed::TRY_FOR_MS + 30_000}]}});
+        inputs.seen.take(Session(&said), NOON);
         inputs.landed_at(NOON);
         assert_eq!(
             inputs.landed_due(NOON),

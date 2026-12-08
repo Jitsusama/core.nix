@@ -1,0 +1,395 @@
+//! A cell's screen as an outline: the parts it falls into, as a list
+//! to go to one from, which Vim's `gO` gives of a page's headings.
+//!
+//! A session draws what it was told and what its tools did on grounds
+//! of their own, and what it answers on the screen's plain ground
+//! (pi's theme, modules/pi/home.nix). So the rows of a screen part by
+//! their ground alone, whatever drew them: a run of rows on the plain
+//! ground is one part, said by its first line, and a run of rows on
+//! grounds of their own is one part however many boxes it holds, said
+//! as Vim says a closed fold. Rows that hold nothing part nothing: an
+//! answer keeps its paragraphs, and boxes a blank row apart fold
+//! together. A row is on a ground of its own where its first square
+//! is, since a box is painted from the window's edge and a word lit
+//! within an answer isn't.
+//!
+//! What a session's own prompt draws under its last answer is on the
+//! plain ground too, and is read as the end of that answer, or after a
+//! box as a part of its own: nothing on the screen tells it apart.
+
+use std::collections::HashMap;
+
+use alacritty_terminal::event::EventListener;
+use alacritty_terminal::grid::{Dimensions, Scroll};
+use alacritty_terminal::index::{Column, Line, Point};
+use alacritty_terminal::term::Term;
+use alacritty_terminal::term::cell::Flags;
+use alacritty_terminal::vte::ansi::{Color, NamedColor};
+
+/// One part of what a cell's screen holds, with all that scrolled off
+/// it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Part {
+    /// What tells it from every other part: its first line, and how
+    /// many parts above it begin with the same. Lines scroll off the
+    /// top of a screen that keeps no more, so a row's number names no
+    /// part for long, and its words do.
+    pub key: String,
+    /// How many rows down from the first the screen keeps it begins.
+    pub down: usize,
+    /// How many rows it runs over, with those that hold nothing.
+    pub rows: usize,
+    /// Whether its rows are on grounds of their own, and so folded.
+    pub folded: bool,
+    /// What its row in the list says: its first line, after what Vim
+    /// says of a closed fold where it's folded.
+    pub says: String,
+    /// Each row of it that holds words, by how many rows down from
+    /// its first, without the blanks at the row's ends.
+    pub lines: Vec<(usize, String)>,
+}
+
+impl Part {
+    /// Which of its lines is the first to hold the first word typed,
+    /// whatever the case, and its first line where none does or
+    /// nothing is typed: what the preview shows it from, and where
+    /// Return goes.
+    pub fn from(&self, typed: &str) -> usize {
+        let Some(word) = typed.split_whitespace().next().map(str::to_lowercase) else {
+            return 0;
+        };
+        let holds = |(_, line): &(usize, String)| line.to_lowercase().contains(&word);
+        self.lines.iter().position(holds).unwrap_or(0)
+    }
+
+    /// The row that line is on, as many down from the first the
+    /// screen keeps.
+    pub fn row(&self, typed: &str) -> usize {
+        let within = self.lines.get(self.from(typed));
+        self.down + within.map_or(0, |(down, _)| *down)
+    }
+}
+
+/// What Vim says of a closed fold of so many lines, before the fold's
+/// first line. Vim sets the count in three squares; here it's as wide
+/// as it is, since this tree pads nothing to a width by hand
+/// (docs/commands.md), and a count of two figures reads the same.
+fn fold(rows: usize) -> String {
+    let lines = if rows == 1 { "line" } else { "lines" };
+    format!("+-- {rows} {lines}: ")
+}
+
+/// The parts a screen falls into, from the first row it keeps to its
+/// last, each named for the list.
+pub fn of<T>(screen: &Term<T>) -> Vec<Part> {
+    let grid = screen.grid();
+    let plain = Color::Named(NamedColor::Background);
+    let spacer = Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER;
+    let mut parts: Vec<Part> = Vec::new();
+    let kept = screen.topmost_line().0..=screen.bottommost_line().0;
+    for (down, line) in kept.enumerate() {
+        let squares = &grid[Line(line)];
+        let folded = squares[Column(0)].bg != plain;
+        let mut text = String::new();
+        for column in 0..grid.columns() {
+            let square = &squares[Column(column)];
+            if !square.flags.intersects(spacer) {
+                text.push(square.c);
+                text.extend(square.zerowidth().into_iter().flatten());
+            }
+        }
+        let text = text.trim();
+        if text.is_empty() && !folded {
+            continue;
+        }
+        // A row of the kind the last part is goes on with it, over
+        // any rows between that held nothing.
+        let Some(part) = parts.last_mut().filter(|part| part.folded == folded) else {
+            let lines = (!text.is_empty()).then(|| (0, text.to_owned()));
+            parts.push(Part {
+                key: String::new(),
+                down,
+                rows: 1,
+                folded,
+                says: String::new(),
+                lines: lines.into_iter().collect(),
+            });
+            continue;
+        };
+        part.rows = down - part.down + 1;
+        if !text.is_empty() {
+            part.lines.push((down - part.down, text.to_owned()));
+        }
+    }
+    let mut begun: HashMap<String, usize> = HashMap::new();
+    for part in &mut parts {
+        let first = part.lines.first().map_or("", |(_, line)| line.as_str());
+        let above = begun.entry(first.to_owned()).or_default();
+        part.key = format!("{first}\n{above}");
+        *above += 1;
+        let folds = part.folded.then(|| fold(part.rows));
+        part.says = format!("{}{first}", folds.unwrap_or_default());
+    }
+    parts
+}
+
+/// Whether a part answers what's typed: each word of it is in some
+/// line of the part, whatever the case.
+pub fn answers(part: &Part, typed: &str) -> bool {
+    let mut typed = typed.split_whitespace().map(str::to_lowercase).peekable();
+    if typed.peek().is_none() {
+        return true;
+    }
+    let lines: Vec<String> = part
+        .lines
+        .iter()
+        .map(|(_, line)| line.to_lowercase())
+        .collect();
+    typed.all(|word| lines.iter().any(|line| line.contains(&word)))
+}
+
+/// How many rows down from the first the screen keeps the window's
+/// own cursor stands.
+pub fn stands<T>(screen: &Term<T>) -> usize {
+    let down = screen.vi_mode_cursor.point.line.0 - screen.topmost_line().0;
+    usize::try_from(down).unwrap_or(0)
+}
+
+/// The part a row is in, or the nearest above it: the last that
+/// begins at that row or above, and none over the first part.
+pub fn holding(parts: &[Part], row: usize) -> Option<&Part> {
+    parts.iter().take_while(|part| part.down <= row).last()
+}
+
+/// Takes the window's own cursor to a row, as many down from the
+/// first the screen keeps, and to the first letter on it; a row past
+/// the last is the last. The view goes with it: the row is the first
+/// shown where the screen holds a window's rows from it on, as `zt`
+/// leaves a line, so a part gone to is read from its start, and the
+/// view is on the screen's newest where it doesn't.
+pub fn go<T: EventListener>(screen: &mut Term<T>, row: usize) {
+    let down = i32::try_from(row).unwrap_or(i32::MAX);
+    let line = Line(screen.topmost_line().0.saturating_add(down)).min(screen.bottommost_line());
+    let back = line.0.min(0).saturating_neg();
+    let now = i32::try_from(screen.grid().display_offset()).unwrap_or(i32::MAX);
+    screen.scroll_display(Scroll::Delta(back.saturating_sub(now)));
+    let squares = &screen.grid()[line];
+    let held = |column: &usize| !squares[Column(*column)].c.is_whitespace();
+    let first = (0..screen.columns()).find(held).unwrap_or(0);
+    screen.vi_mode_cursor.point = Point::new(line, Column(first));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::written::{goes_on, screen};
+
+    /// A row on a ground of its own from the screen's edge to the
+    /// edge, as a session paints a box, holding `words`.
+    fn boxed(words: &str) -> String {
+        format!("\x1b[48;5;236m{words:<20}\x1b[m")
+    }
+
+    /// What each part's row says, and where it begins and how far it
+    /// runs.
+    fn parted(parts: &[Part]) -> Vec<(&str, usize, usize)> {
+        let mut parted = Vec::new();
+        for part in parts {
+            parted.push((part.says.as_str(), part.down, part.rows));
+        }
+        parted
+    }
+
+    /// A screen of twenty squares by six that holds two answers with
+    /// three boxes between them, the first two a blank row apart, and
+    /// a row of the first answer scrolled off.
+    fn talked() -> String {
+        let rows = [
+            "I looked.".to_owned(),
+            String::new(),
+            "It is the key.".to_owned(),
+            boxed(" $ ls"),
+            boxed(" src"),
+            String::new(),
+            boxed(" $ wc -l"),
+            boxed(""),
+            "Done: it is Fixed.".to_owned(),
+        ];
+        rows.join("\r\n")
+    }
+
+    #[test]
+    fn a_screen_parts_where_its_ground_changes_and_boxes_fold_into_one_row() {
+        let screen = screen(&talked());
+        assert_eq!(
+            parted(&of(&screen)),
+            [
+                ("I looked.", 0, 3),
+                ("+-- 5 lines: $ ls", 3, 5),
+                ("Done: it is Fixed.", 8, 1),
+            ],
+            "an answer keeps its paragraphs, and boxes a blank row apart are one fold"
+        );
+    }
+
+    #[test]
+    fn a_row_lit_after_its_first_square_is_on_the_plain_ground() {
+        // A word a session lights within an answer is on a ground of
+        // its own, and the row it's in begins on the plain one.
+        let lit = "A\x1b[48;5;236m lit word \x1b[m in it.";
+        let screen = screen(&format!("{lit}\r\n{}\r\nAfter.", boxed(" $ ls")));
+        assert_eq!(
+            parted(&of(&screen)),
+            [
+                ("A lit word  in it.", 0, 1),
+                ("+-- 1 line: $ ls", 1, 1),
+                ("After.", 2, 1),
+            ],
+            "a row is a box's where its first square is"
+        );
+    }
+
+    #[test]
+    fn a_part_keeps_each_row_that_holds_words_by_how_far_down_it_is() {
+        let parts = of(&screen(&talked()));
+        let lines = |part: &Part| part.lines.clone();
+        assert_eq!(
+            lines(&parts[0]),
+            [
+                (0, "I looked.".to_owned()),
+                (2, "It is the key.".to_owned())
+            ]
+        );
+        assert_eq!(
+            lines(&parts[1]),
+            [
+                (0, "$ ls".to_owned()),
+                (1, "src".to_owned()),
+                (3, "$ wc -l".to_owned())
+            ],
+            "a box's blanks at its edges aren't its words, and a row of ground alone is none"
+        );
+    }
+
+    #[test]
+    fn a_fold_of_one_row_is_said_as_one_line_and_a_box_with_no_words_by_its_rows_alone() {
+        let screen = screen(&[boxed(" $ ls"), "ok".to_owned(), boxed("")].join("\r\n"));
+        assert_eq!(
+            parted(&of(&screen)),
+            [
+                ("+-- 1 line: $ ls", 0, 1),
+                ("ok", 1, 1),
+                ("+-- 1 line: ", 2, 1)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_word_lit_within_an_answer_folds_nothing() {
+        let screen = screen("see \x1b[41mthis\x1b[m word\r\nand on");
+        assert_eq!(parted(&of(&screen)), [("see this word", 0, 2)]);
+    }
+
+    #[test]
+    fn a_screen_that_holds_nothing_has_no_part() {
+        assert!(of(&screen("")).is_empty(), "a screen nothing is written on");
+        let blanks = of(&screen("\r\n\r\n  \r\n"));
+        assert!(blanks.is_empty(), "rows of blanks alone: {blanks:?}");
+    }
+
+    #[test]
+    fn parts_that_begin_alike_are_told_apart_by_how_many_are_above() {
+        let rows = [
+            boxed(" $ ls"),
+            "ok".to_owned(),
+            boxed(" $ ls"),
+            "ok".to_owned(),
+        ];
+        let parts = of(&screen(&rows.join("\r\n")));
+        let keys: Vec<&str> = parts.iter().map(|part| part.key.as_str()).collect();
+        assert_eq!(keys, ["$ ls\n0", "ok\n0", "$ ls\n1", "ok\n1"]);
+    }
+
+    #[test]
+    fn a_part_keeps_its_key_as_the_fold_it_is_grows_and_rows_scroll_off_above_it() {
+        let mut screen = screen(&["one".to_owned(), boxed(" $ ls")].join("\r\n"));
+        let before = of(&screen)[1].clone();
+        // Seven rows more, on a screen of six: the first rows scroll
+        // off it, and are kept.
+        goes_on(&mut screen, &format!("\r\n{}", boxed(" src")).repeat(7));
+        let after = of(&screen)[1].clone();
+        assert_eq!(after.key, before.key, "the fold's first line is its key");
+        assert_eq!((before.rows, after.rows), (1, 8), "and it grew by each row");
+        assert_eq!(after.says, "+-- 8 lines: $ ls");
+    }
+
+    #[test]
+    fn a_part_answers_where_each_word_typed_is_in_some_line_of_it_whatever_the_case() {
+        let parts = of(&screen(&talked()));
+        let answering = |typed: &str| -> Vec<usize> {
+            let answers = |(_, part): &(usize, &Part)| answers(part, typed);
+            let at = parts.iter().enumerate().filter(answers);
+            at.map(|(at, _)| at).collect()
+        };
+        assert_eq!(answering(""), [0, 1, 2], "nothing typed");
+        assert_eq!(answering("  "), [0, 1, 2], "blanks typed");
+        assert_eq!(answering("KEY looked"), [0], "words of two lines");
+        assert_eq!(answering("wc"), [1], "a word within a fold");
+        assert_eq!(answering("fixed"), [2], "a capital on the screen");
+        assert_eq!(answering("is"), [0, 2], "a word two parts hold");
+        assert_eq!(answering("key ls"), [] as [usize; 0], "words of two parts");
+    }
+
+    #[test]
+    fn a_part_is_shown_from_the_first_line_that_holds_the_first_word_typed() {
+        let parts = of(&screen(&talked()));
+        assert_eq!((parts[1].from(""), parts[1].row("")), (0, 3));
+        assert_eq!((parts[1].from("WC ls"), parts[1].row("WC ls")), (2, 6));
+        assert_eq!(
+            (parts[1].from("nowhere"), parts[1].row("nowhere")),
+            (0, 3),
+            "a word no line holds"
+        );
+        assert_eq!((parts[0].from("key"), parts[0].row("key")), (1, 2));
+    }
+
+    /// The row the window's own cursor is on, how far back the view
+    /// is, and the cursor's column.
+    fn left_at<T>(screen: &Term<T>) -> (usize, usize, usize) {
+        let column = screen.vi_mode_cursor.point.column.0;
+        (stands(screen), screen.grid().display_offset(), column)
+    }
+
+    #[test]
+    fn going_to_a_row_puts_it_first_in_view_and_the_cursor_on_its_first_letter() {
+        // Nine rows on a screen of six: three scrolled off.
+        let mut screen = screen(&talked());
+        go(&mut screen, 0);
+        assert_eq!(left_at(&screen), (0, 3, 0), "the first row kept");
+        go(&mut screen, 1);
+        assert_eq!(left_at(&screen), (1, 2, 0), "a row that holds nothing");
+        go(&mut screen, 3);
+        assert_eq!(left_at(&screen), (3, 0, 1), "a row on the screen's newest");
+        go(&mut screen, 2);
+        assert_eq!(left_at(&screen), (2, 1, 0), "back from the newest");
+        go(&mut screen, 8);
+        assert_eq!(left_at(&screen), (8, 0, 0), "the last row");
+        go(&mut screen, 400);
+        assert_eq!(left_at(&screen), (8, 0, 0), "a row past the last");
+    }
+
+    #[test]
+    fn the_part_a_row_is_in_is_the_last_that_begins_at_it_or_above() {
+        let rows = [String::new(), "one".to_owned(), boxed(" two")];
+        let parts = of(&screen(&rows.join("\r\n")));
+        let held = |row: usize| holding(&parts, row).map(|part| part.says.as_str());
+        assert_eq!(held(0), None, "a row over the first part");
+        assert_eq!(held(1), Some("one"));
+        assert_eq!(held(2), Some("+-- 1 line: two"));
+        assert_eq!(
+            held(5),
+            Some("+-- 1 line: two"),
+            "a row under the last part"
+        );
+    }
+}
