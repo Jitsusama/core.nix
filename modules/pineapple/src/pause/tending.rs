@@ -13,8 +13,8 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 
-use super::standing::{TIMERS, each_look, held_again, rests_on, starts_of};
-use super::{Plan, Runs, Tended, one_line, refused_again, said, tend};
+use super::standing::{TIMERS, each_look, held_again, rests_on, starts_of, told_beside};
+use super::{Plan, Runs, Tended, named, one_line, refused_again, said, tend};
 
 /// How long a failure that lasts goes untold once told, in milliseconds:
 /// an hour, so a machine gone that still lacks a standing stop, tried
@@ -231,30 +231,21 @@ impl Tending {
     /// time between two more than [`PASSED_GAP_MS`] apart. A tend that
     /// failed whole and was told is said over at the first look after
     /// that looked, and looks passed over that were told at the first
-    /// that wasn't, each as [`Lasting::ends`] words it.
+    /// that wasn't, each as [`Lasting::ends`] words it. An end that
+    /// tells of another thing failing still, as [`told_beside`] names
+    /// it, counts as that told, so its end is said in turn.
     pub fn lines(&mut self, tended: &Tended, at: u64) -> Vec<String> {
         self.stepped(at);
-        let mut lines = Vec::new();
         if tended.skipped {
-            let since = match self.passed {
-                Some(Passed { since, last }) if at.saturating_sub(last) > PASSED_GAP_MS => {
-                    since.saturating_add(at - last)
-                }
-                Some(Passed { since, .. }) => since.min(at),
-                None => at,
-            };
-            self.passed = Some(Passed { since, last: at });
-            if at - since >= PASSED_OVER_MS {
-                lines.extend(self.unlooked.tells(UNLOOKED.to_owned(), at));
-            }
-            return lines;
+            return self.passed_over(at).into_iter().collect();
         }
+        let mut lines = Vec::new();
         lines.extend(self.looked(at));
         lines.extend(self.failing.ends(TENDED, "its failing", at));
         if !tended.froze.is_empty() {
             lines.push(format!(
                 "paused agents' work started since: {}",
-                tended.froze.join(", ")
+                named(&tended.froze)
             ));
         }
         if !tended.stood.iter().any(|stop| self.stood.contains(stop)) {
@@ -267,17 +258,18 @@ impl Tending {
         self.stood.clone_from(&tended.stood);
         lines.extend(self.tells_found(tended, at));
         let fails = |what: &str| tended.unheld.iter().any(|one| one.what == what);
-        let mut over = Vec::new();
+        let (mut over, mut beside) = (Vec::new(), Vec::new());
         self.unheld.retain(|what, told| {
             let looked_at = (tended.asked_starts || each_look(what))
                 && !rests_on(what).iter().any(|on| fails(on));
             if !looked_at || fails(what) {
                 return true;
             }
-            let Some(held) = held_again(what) else {
+            let Some(held) = held_again(what, fails) else {
                 return false;
             };
             let ended = told.ends(&held, "that failing", at);
+            beside.extend(ended.iter().filter_map(|_| told_beside(what, fails)));
             over.extend(ended.map(|line| (what.clone(), line)));
             told.counts()
         });
@@ -322,6 +314,9 @@ impl Tending {
             let told = self.unheld.entry(unheld.what.clone()).or_default();
             lines.extend(told.tells(format!("<4>{}", unheld.why), at));
         }
+        for other in beside {
+            self.unheld.entry(other.to_owned()).or_default().told = true;
+        }
         for (stop, took) in &tended.took {
             let line = said("resuming", took, None);
             if took.iter().all(|one| one.failed.is_empty()) {
@@ -333,6 +328,23 @@ impl Tending {
             }
         }
         lines
+    }
+
+    /// What is told of a look passed over at `at`, as [`Tending::lines`]
+    /// counts those on end.
+    fn passed_over(&mut self, at: u64) -> Option<String> {
+        let since = match self.passed {
+            Some(Passed { since, last }) if at.saturating_sub(last) > PASSED_GAP_MS => {
+                since.saturating_add(at - last)
+            }
+            Some(Passed { since, .. }) => since.min(at),
+            None => at,
+        };
+        self.passed = Some(Passed { since, last: at });
+        if at - since >= PASSED_OVER_MS {
+            return self.unlooked.tells(UNLOOKED.to_owned(), at);
+        }
+        None
     }
 
     /// The lines for agents' timers the stop had noted that this look
@@ -373,13 +385,13 @@ impl Tending {
             .cloned()
             .partition(|timer| self.found_running.contains_key(timer));
         if !first.is_empty() {
-            lines.push(format!("{FOUND_RUNNING}: {}", first.join(", ")));
+            lines.push(format!("{FOUND_RUNNING}: {}", named(&first)));
         }
         if !again.is_empty() {
             let line = format!(
                 "<4>{FOUND_RUNNING}, as within the five minutes before: {}; something is \
                  starting what the stop stops, so a timer may fire between looks",
-                again.join(", ")
+                named(&again)
             );
             lines.extend(self.starting.tells(line, at));
         }

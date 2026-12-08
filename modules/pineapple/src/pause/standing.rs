@@ -12,7 +12,8 @@ use serde_json::{Value, json};
 
 use super::system::unanswered;
 use super::{
-    Plan, RETRY_MS, Runs, Tended, Unheld, couldnt, names, place_paused, reach, units, write_paused,
+    Plan, RETRY_MS, Runs, Tended, Unheld, couldnt, named, names, place_paused, reach, units,
+    write_paused,
 };
 
 /// What holding agents' work and timers again, while a stop stands,
@@ -50,7 +51,10 @@ pub(super) struct Held {
 /// aren't, since it would answer a hold no sooner, and each wait holds
 /// up the look and a resume waiting on the stop's folder. A systemd
 /// that named what runs and gave the show of it all no answer did
-/// answer, so the work the record names is frozen again. Each of
+/// answer, so the work the record names is frozen again; and where it
+/// then showed some parts of what runs and not others, the work among
+/// those shown is held with what the record names among the rest, and
+/// what the record doesn't name among the rest runs on. Each of
 /// those, and each timer systemd couldn't stop or unit it couldn't
 /// freeze, is answered as what couldn't be held and not as paused, each
 /// way of failing as a thing of its own, so that the journal rations
@@ -67,12 +71,11 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
     let froze = names(paused, "froze");
     let stopped = names(paused, "timers");
     let mut unheld = Vec::new();
-    let (mut listed, work) = match units::agents_work(plan, runs) {
-        Ok(work) => {
-            let listed: Vec<String> = work.into_iter().map(|unit| unit.id).collect();
-            let new = listed.iter().filter(|unit| !froze.contains(unit));
-            let new = new.cloned().collect();
-            (listed, new)
+    let (mut again, work) = match units::agents_work(plan, runs) {
+        Ok(found) => {
+            let (again, new, told) = shown_again(found, &froze);
+            unheld.extend(told);
+            (again, new)
         }
         Err(why) => {
             let unasked = (!why.answered()).then_some("what the stop froze isn't frozen again");
@@ -108,7 +111,7 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
         match write_paused(state, &id, &noted) {
             Ok(()) => *paused = noted,
             Err(error) => {
-                listed.retain(|unit| froze.contains(unit));
+                again.retain(|unit| froze.contains(unit));
                 timers.retain(|timer| stopped.contains(timer));
                 held.clear();
                 unheld.push(Unheld {
@@ -127,7 +130,7 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
     if !timers.is_empty()
         && let Some((running, why)) = units::stop(plan, runs, &timers)
     {
-        let told = couldnt(&format!("stop agents' timers {}", running.join(", ")), &why);
+        let told = couldnt(&format!("stop agents' timers {}", named(&running)), &why);
         unheld.push(Unheld {
             what: TIMERS.to_owned(),
             why: format!("{told}; they are stopped again at each look"),
@@ -135,8 +138,8 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
         held.retain(|one| !running.contains(one));
         found.retain(|one| !running.contains(one));
     }
-    if let Some((unfrozen, why)) = units::settle(plan, runs, "freeze", &listed) {
-        let told = couldnt(&format!("freeze {}", unfrozen.join(", ")), &why);
+    if let Some((unfrozen, why)) = units::settle(plan, runs, "freeze", &again) {
+        let told = couldnt(&format!("freeze {}", named(&unfrozen)), &why);
         unheld.push(Unheld {
             what: FROZEN.to_owned(),
             why: format!("{told}; it is frozen again at each look"),
@@ -147,6 +150,64 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
         paused: held,
         found,
         unheld,
+    }
+}
+
+/// The work to freeze again at a look that listed `found`, those of it
+/// new to the record, which names `froze`, and what is told of a show
+/// that took parts: where a part went unshown, that; and where every
+/// part was shown, that the one show failed and looks take longer,
+/// as a thing of its own, since all the work is listed. It says no
+/// more than that of the work, as it is worded before any of it is
+/// noted or frozen, which have lines of their own where they fail.
+fn shown_again(found: units::Work, froze: &[String]) -> (Vec<String>, Vec<String>, Option<Unheld>) {
+    let mut again: Vec<String> = found.shown.into_iter().map(|unit| unit.id).collect();
+    let new = again.iter().filter(|unit| !froze.contains(unit));
+    let new: Vec<String> = new.cloned().collect();
+    let told = found.parted.map(|parted| match parted.unshown {
+        Some(unshown) => {
+            // The record's work among the units not shown still runs,
+            // as systemd named it, so it is frozen again unseen.
+            let unseen = froze.iter().filter(|unit| unshown.units.contains(unit));
+            again.extend(unseen.cloned());
+            Unheld {
+                what: WORK_SHOWN.to_owned(),
+                why: part_shown(&unshown, true),
+            }
+        }
+        None => Unheld {
+            what: WORK_PARTED.to_owned(),
+            why: format!(
+                "{}, so each look shows them in parts and takes longer, though none of \
+                 agents' work goes unlisted; one ask is tried again at each look",
+                couldnt("show the running units in one ask", &parted.why)
+            ),
+        },
+    });
+    (again, new, told)
+}
+
+/// What is told where systemd showed some of the running units and
+/// not `left`. At a stop, how many of those running, since it is told
+/// once, and that agents' work among them isn't frozen until a look
+/// lists it; at a look, `looking`, that it runs on, but for what the
+/// stop's record names, which is frozen again shown or not, and no
+/// count, which would change from look to look and spend a line each.
+pub(super) fn part_shown(left: &units::Unshown, looking: bool) -> String {
+    if looking {
+        format!(
+            "{}, so agents' work among those not shown runs on, but for what the \
+             stop's record names; it is listed again at each look",
+            couldnt("show every running unit", &left.why)
+        )
+    } else {
+        let some = format!(
+            "show {} of {} running units",
+            left.units.len(),
+            left.running
+        );
+        let told = couldnt(&some, &left.why);
+        format!("{told}, so agents' work among them isn't frozen until a look lists it")
     }
 }
 
@@ -488,6 +549,12 @@ pub(super) const WORK: &str = "work";
 /// systemd couldn't list them.
 const WORK_LISTED: &str = "work's list";
 const TIMERS_LISTED: &str = "timers' list";
+/// What agents' work is told as being of where systemd showed some of
+/// the running units and not the rest: a thing of its own, so its words
+/// never spend the lines of work that couldn't be listed at all; and
+/// where it showed them all, but only in parts.
+const WORK_SHOWN: &str = "work's show";
+const WORK_PARTED: &str = "work's parts";
 /// What agents' timers are told as being of where systemd couldn't stop
 /// them, and their work where it couldn't freeze it.
 pub(super) const TIMERS: &str = "timers";
@@ -496,19 +563,38 @@ const FROZEN: &str = "work's freeze";
 /// Whether `what` couldn't be held is of agents' work or timers, which
 /// unlike the rest are looked at in every look.
 pub(super) fn each_look(what: &str) -> bool {
-    [WORK, WORK_LISTED, TIMERS_LISTED, TIMERS, FROZEN].contains(&what)
+    [
+        WORK,
+        WORK_LISTED,
+        WORK_SHOWN,
+        WORK_PARTED,
+        TIMERS_LISTED,
+        TIMERS,
+        FROZEN,
+    ]
+    .contains(&what)
 }
 
 /// Each thing whose failing at a look leaves that look saying nothing
 /// of `what` that couldn't be held: work that couldn't be listed leaves
 /// none to freeze, what couldn't be written down is left running, and
 /// starts whose asking couldn't be noted aren't asked, which leaves
-/// nothing said of the record's sync either, told only at an ask.
+/// nothing said of the record's sync either, told only at an ask. Work
+/// shown only in part leaves it unknown whether all of it is noted and
+/// frozen; and work that couldn't be listed, or was shown only in
+/// part, says nothing of whether systemd would show it all, in parts
+/// or in one ask. Work listed again rests on neither: a look that
+/// shows a part says the list's failing ended, in words of
+/// [`held_again`] that say a part still goes unshown, so that the
+/// list failing after is told again and the last word isn't of a
+/// part held.
 pub(super) fn rests_on(what: &str) -> &'static [&'static str] {
     match what {
-        WORK => &[WORK_LISTED, TIMERS_LISTED],
+        WORK => &[WORK_LISTED, WORK_SHOWN, TIMERS_LISTED],
         TIMERS => &[TIMERS_LISTED, WORK],
-        FROZEN => &[WORK_LISTED, WORK],
+        FROZEN => &[WORK_LISTED, WORK_SHOWN, WORK],
+        WORK_SHOWN => &[WORK_LISTED],
+        WORK_PARTED => &[WORK_LISTED, WORK_SHOWN],
         RECORD | WORK_LISTED | TIMERS_LISTED => &[],
         _ => &[RECORD],
     }
@@ -519,13 +605,24 @@ pub(super) fn rests_on(what: &str) -> &'static [&'static str] {
 /// claim no more than the look showed: a unit that wouldn't freeze may
 /// have ended, starts that couldn't be refused may have been refused by
 /// another, and a record written at this look is not each write that
-/// failed made again. None for a thing this doesn't know, which is
+/// failed made again. Work listed again at a look that showed only a
+/// part, which `fails` says of each thing that look couldn't hold, is
+/// said to be but for that part, whose own line may be held back and
+/// would leave this the last word; the part comes first, so that
+/// words put after are read of the list. None for a
+/// thing this doesn't know, which is
 /// neither of those nor a realm's starts as [`starts_of`] names them,
 /// so its end goes unsaid rather than said in words about another.
-pub(super) fn held_again(what: &str) -> Option<String> {
+pub(super) fn held_again(what: &str, fails: impl Fn(&str) -> bool) -> Option<String> {
     let held = match what {
         WORK => "none of agents' work or timers started since the stop is left unnoted",
+        WORK_LISTED if told_beside(what, fails).is_some() => {
+            "but for any among the running units systemd still doesn't show, agents' \
+             work is listed again"
+        }
         WORK_LISTED => "agents' work is listed again",
+        WORK_SHOWN => "systemd shows every running unit again",
+        WORK_PARTED => "systemd shows the running units in one ask again",
         TIMERS_LISTED => "agents' timers are listed again",
         TIMERS => "none of agents' timers is left running",
         FROZEN => "none of agents' work systemd lists as running is left unfrozen",
@@ -537,6 +634,15 @@ pub(super) fn held_again(what: &str) -> Option<String> {
         _ => return None,
     };
     Some(held.to_owned())
+}
+
+/// The other thing the end of `what` tells of as failing still, where
+/// [`held_again`] words it so at a look `fails` says of: a part of the
+/// running units not shown, beside work listed again. That counts as
+/// the other told, so its own end is said though its line was held
+/// back.
+pub(super) fn told_beside(what: &str, fails: impl Fn(&str) -> bool) -> Option<&'static str> {
+    (what == WORK_LISTED && fails(WORK_SHOWN)).then_some(WORK_SHOWN)
 }
 
 /// What the starts of `realm`, mycelium's own as the empty name, are

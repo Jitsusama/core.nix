@@ -62,7 +62,30 @@
 # then raised by 27 on 7 December for the disk guard's store test saying
 # why when its wait fails: it twice waited out five minutes on a loaded
 # machine with nothing in the log to tell a slow listing from a held path,
-# and what tells is read from the machine only then.
+# and what tells is read from the machine only then, then both raised that
+# day for the agents' download cap's VM test, the only proof a call stays
+# whole beside agents held to their cap: VM tests' lines by 310 for its
+# own, and duplicated lines by 18 for its machines' opening lines, router
+# and server, the same as the call's test's: folding them into a shared
+# file would change the call's test while a case of it is quarantined,
+# and VM tests' lines by 6 more: 5 for the call's test telling a second
+# held in Joel's CAKE from one passed by it, since the cap keeps the
+# download turned with nothing limiting it, 1 for the cap's test
+# waiting out an IFB not yet made rather than failing on it, and 19 for
+# it reading agents' policer, the one thing that holds the cap on an
+# empty line, and waiting for the line to be empty before it reads one,
+# and 2 for its downloads ending by a bound, since one waited 18 minutes
+# for good, and 11 for the network's test: a burst of a call's datagrams
+# on each try until the status says a call, since one burst in the second
+# the last test's typed turn ended in reads as the turn's, by design, and
+# twice failed its wait, and the bulk an IFB's CAKE takes past agents'
+# cap counted apart, so a cap that holds only part of a download fails,
+# then VM tests' lines by 17 more that day for the held arrow's test
+# saying how each turn went: where the selection began and ended and
+# which rows stood whole in view. Its frozen turn drew rows afresh on
+# the net with the list composed no times, the run said neither, and
+# only a VM's shell under niri lays the list out to be asked; the lines
+# come back out with that flake's mend.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -77,12 +100,12 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 10750;
+    duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 46020;
+    vm-test-lines = 46385;
   };
   setOn = {
-    duplicated-lines = "2026-12-06";
+    duplicated-lines = "2026-12-07";
     suppressions = "2026-11-30";
     vm-test-lines = "2026-12-07";
   };

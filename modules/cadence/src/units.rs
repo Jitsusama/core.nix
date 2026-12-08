@@ -305,7 +305,7 @@ fn seconds(span: &str) -> Option<i64> {
 }
 
 /// The value `key` has in `systemctl show`'s `Key=value` lines, or nothing.
-fn value<'a>(shown: &'a str, key: &str) -> &'a str {
+pub(crate) fn value<'a>(shown: &'a str, key: &str) -> &'a str {
     shown
         .lines()
         .find_map(|line| line.strip_prefix(key)?.strip_prefix('='))

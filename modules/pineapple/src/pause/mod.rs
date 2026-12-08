@@ -29,6 +29,7 @@ mod standing;
 mod system;
 mod tending;
 mod units;
+mod words;
 
 use std::fs::{self, File};
 use std::io::{self, Write as _};
@@ -40,8 +41,10 @@ pub use cgroup::agents_cgroup;
 pub use reach::{script, session_ids, sessions};
 pub use system::{Runs, System, unstarted};
 pub use tending::Tending;
+pub use words::{LINE_MOST, SAID_MOST, one_line};
 
 use reach::Reached;
+use words::{and, couldnt, cut, named};
 
 use crate::record;
 use crate::resume;
@@ -134,7 +137,8 @@ pub struct Tended {
     /// Whether the look was passed over, a stop or a resume under way
     /// holding the pause folder: nothing here says what stands.
     pub skipped: bool,
-    /// Agents' work started since the stop, frozen now.
+    /// Agents' work started since the stop, frozen now, each named
+    /// once though two stops froze it.
     pub froze: Vec<String>,
     /// Agents' timers a stop had noted, found running and stopped, each
     /// named once though two stops found it.
@@ -218,13 +222,17 @@ pub fn stop(
         failed.push(standing::unlisted_at_stop("timers", &why));
         Vec::new()
     });
-    let work: Vec<String> = units::agents_work(plan, runs).map_or_else(
-        |why| {
+    let work: Vec<String> = match units::agents_work(plan, runs) {
+        Ok(work) => {
+            let unshown = work.parted.and_then(|parted| parted.unshown);
+            failed.extend(unshown.map(|left| standing::part_shown(&left, false)));
+            work.shown.into_iter().map(|unit| unit.id).collect()
+        }
+        Err(why) => {
             failed.push(standing::unlisted_at_stop("work", why.why()));
             Vec::new()
-        },
-        |work| work.into_iter().map(|unit| unit.id).collect(),
-    );
+        }
+    };
     let machines = reach::others(plan, host, runs, &mut failed);
     paused["timers"] = json!(timers);
     paused["froze"] = json!(work);
@@ -260,7 +268,7 @@ pub fn stop(
         );
     }
     if let Some((running, why)) = units::settle(plan, runs, "freeze", &work) {
-        failed.push(couldnt(&format!("freeze {}", running.join(", ")), &why));
+        failed.push(couldnt(&format!("freeze {}", named(&running)), &why));
     }
     let mut took = vec![Took {
         machine: host.to_owned(),
@@ -321,11 +329,14 @@ fn undo(
         .collect();
     let mut failed = Vec::new();
     let frozen = units::settle(plan, runs, "thaw", &froze).map_or_else(Vec::new, |(left, why)| {
-        failed.push(couldnt(&format!("thaw {}", left.join(", ")), &why));
+        failed.push(couldnt(&format!("thaw {}", named(&left)), &why));
         left
     });
     let timers_left = units::start(plan, runs, &timers).map_or_else(Vec::new, |(left, why)| {
-        failed.push(couldnt("start agents' timers", &why));
+        failed.push(couldnt(
+            &format!("start agents' timers {}", named(&left)),
+            &why,
+        ));
         left
     });
     let starts_left = reach::resume_starts(plan, runs, &starts, &mut failed);
@@ -414,9 +425,15 @@ pub fn tend(
             // Frozen first, so nothing asked of mycelium holds that up
             // in this look. A node that never answers still holds up the
             // look after it, and a resume waiting on the pause folder,
-            // by up to three asks' wait once a minute, as it does a stop.
+            // by up to three asks' wait once a minute, as it does a stop;
+            // and a systemd that won't show the running units in one
+            // ask, by the wait of that ask and each part's at every look.
             let again = standing::hold(plan, state, &mut paused, runs);
-            tended.froze.extend(again.paused);
+            for unit in again.paused {
+                if !tended.froze.contains(&unit) {
+                    tended.froze.push(unit);
+                }
+            }
             for timer in again.found {
                 if !tended.found_running.contains(&timer) {
                     tended.found_running.push(timer);
@@ -571,77 +588,6 @@ pub fn refused_again(realms: &[String]) -> String {
     }
 }
 
-fn and(names: &[&str]) -> String {
-    let plain: Vec<String> = names.iter().map(|name| one_line(name, " ")).collect();
-    match plain.as_slice() {
-        [] => String::new(),
-        [one] => one.clone(),
-        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
-    }
-}
-
-/// The most characters of any one part another machine may shape, its
-/// name or its words, that a journal line keeps: well under journald's
-/// 48K a line, past which it cuts a record of its own.
-pub const SAID_MOST: usize = 400;
-
-/// How many of the last characters of a part cut to [`SAID_MOST`] are
-/// kept, since how a run ended, its exit status, is said last.
-const SAID_LAST: usize = 100;
-
-/// The most characters a line [`said`] keeps, however many machines it
-/// names: each part is cut to [`SAID_MOST`], and thirty-odd of them in
-/// characters four bytes wide would pass journald's 48K a line.
-pub const LINE_MOST: usize = 8_000;
-
-/// `said` on one short line, as the journal is told what another machine
-/// said or calls itself: each run of characters that [`breaks`] becomes
-/// `gap`, so its words can't write journal lines or priorities of their
-/// own or turn the line around as it's read, and past [`SAID_MOST`]
-/// characters only its start and its end are kept.
-#[must_use]
-pub fn one_line(said: &str, gap: &str) -> String {
-    let whole = said
-        .split(breaks)
-        .filter(|piece| !piece.is_empty())
-        .collect::<Vec<_>>()
-        .join(gap);
-    cut(whole, SAID_MOST)
-}
-
-/// Whether a character another machine says breaks its words rather than
-/// being shown: a control character, which can end a journal line or
-/// move a terminal's cursor, or one that is never drawn but changes how
-/// the rest reads, a direction mark, override or isolate, a zero-width
-/// one, a line or paragraph separator, or a tag.
-fn breaks(character: char) -> bool {
-    character.is_control()
-        || matches!(
-            character,
-            '\u{061C}'
-                | '\u{180E}'
-                | '\u{200B}'..='\u{200F}'
-                | '\u{2028}'..='\u{202E}'
-                | '\u{2060}'..='\u{206F}'
-                | '\u{FEFF}'
-                | '\u{FFF9}'..='\u{FFFB}'
-                | '\u{E0000}'..='\u{E007F}'
-        )
-}
-
-/// `whole` as it is when it holds at most `most` characters, and past
-/// that its start and its last [`SAID_LAST`] characters, counted by
-/// character so no cut lands inside one.
-fn cut(whole: String, most: usize) -> String {
-    let count = whole.chars().count();
-    if count <= most {
-        return whole;
-    }
-    let start: String = whole.chars().take(most - SAID_LAST).collect();
-    let end: String = whole.chars().skip(count - SAID_LAST).collect();
-    format!("{start} ... {end}")
-}
-
 /// Whether a stop-all stands under `state`: one whose record isn't resumed
 /// and whose pause isn't undone.
 #[must_use]
@@ -689,11 +635,6 @@ fn names(value: &Value, key: &str) -> Vec<String> {
         .filter_map(Value::as_str)
         .map(str::to_owned)
         .collect()
-}
-
-fn couldnt(what: &str, why: &str) -> String {
-    let why = one_line(why.lines().next().unwrap_or("it failed").trim(), " ");
-    format!("couldn't {what}: {why}")
 }
 
 /// Runs `program`, noting in `failed` that it couldn't `what` when it

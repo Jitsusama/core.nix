@@ -38,6 +38,15 @@ holding a space, as one broken across two lines does, is counted too.
 - Over costs him: nothing watches his apps, so a call or a window going slow under load goes
   unseen until he finds it himself.
 
+## The Test Call's Timer Off
+
+- Measures: `apps-under-load-timer`
+- Target: 10 minutes stopped or masked.
+- Joel, 19 Nov: "have everything be very quick to respond ... run insanely high quality video
+  and audio while the machine is totally under all the pressures"
+- Over costs him: no hour of his apps is measured while the timer is off, and nothing else says
+  so for two hours. On 7 December it lay stopped for most of seven.
+
 ## Joel Slowed
 
 - Measures: `joel-slowed`

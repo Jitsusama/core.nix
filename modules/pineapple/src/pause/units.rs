@@ -4,6 +4,7 @@
 
 use super::Plan;
 use super::system::{Runs, unanswered};
+use super::words::says;
 
 /// The slice agents' work runs in, and the slice beside it for their
 /// timed work. Joel's own terminal's work runs in another, the awaited
@@ -32,13 +33,62 @@ pub struct Shown {
     pub load: String,
 }
 
+/// The most units a show is asked of once one show of them all has
+/// failed. They are then shown in parts of this many, one part after
+/// another, each an ask given the runner's whole limit, so a systemd
+/// that needs longer than one limit to show them all still shows what
+/// it can part by part, and a unit it refuses to show costs only its
+/// part. The first part that gets no answer ends the asking, so a
+/// systemd that answers nothing costs one limit more than the one show
+/// did; one that answers every part costs what it takes to, at most a
+/// limit a part, and all of it is spent under the stop's lock.
+///
+/// Nothing is kept from one listing to the next, so that is paid at
+/// the stop and again at every look, for each stop that stands, in
+/// the daemon's one loop, for as long as the one show fails; and a
+/// look freezes nothing until its last part is asked. A look that had
+/// to show them in parts says so, though every part was shown.
+const PART: usize = 32;
+
+/// Agents' work among the running units systemd showed.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Work {
+    /// Each unit of agents' work among those shown.
+    pub shown: Vec<Shown>,
+    /// How they came to be shown in parts, where one show of them all
+    /// failed.
+    pub parted: Option<Parted>,
+}
+
+/// Running units shown in parts.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Parted {
+    /// Why the one show of them all failed.
+    pub why: String,
+    /// Those systemd wouldn't show in parts either, where it showed
+    /// some parts and not all.
+    pub unshown: Option<Unshown>,
+}
+
+/// The running units systemd named and wouldn't show.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unshown {
+    /// Why: what one part it wouldn't show came to.
+    pub why: String,
+    /// Each of them, agents' work or not: those of each part it
+    /// wouldn't show, and of each never asked once one got no answer.
+    pub units: Vec<String>,
+    /// How many units ran, shown or not.
+    pub running: usize,
+}
+
 /// Why agents' work couldn't be listed, in the words systemd or the run
 /// of it gave.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Unlisted {
     /// systemd wouldn't name what runs.
     Names(String),
-    /// systemd named what runs and wouldn't show it all.
+    /// systemd named what runs and would show none of it.
     Shown(String),
 }
 
@@ -102,7 +152,13 @@ pub fn active_timers(plan: &Plan, runs: &mut dyn Runs) -> Result<Vec<String>, St
 /// answer nothing, and a caller holding a few names again is asking
 /// far less of it. Its words don't count the units named, which change
 /// from look to look and would each spend a line of the hour's.
-pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Vec<Shown>, Unlisted> {
+///
+/// Where that one show fails and more than [`PART`] run, they are
+/// shown again in parts. Where some part is shown, that is no failure
+/// to list: the work among the parts shown is answered, with the units
+/// that weren't and why; and where every part is shown, all of it is,
+/// with why the one show failed.
+pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Work, Unlisted> {
     let listed = user(
         &[
             "list-units",
@@ -119,22 +175,71 @@ pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Vec<Shown>, Unlis
         .map(|text| first_words(&text))
         .map_err(Unlisted::Names)?;
     if units.is_empty() {
-        return Ok(Vec::new());
+        return Ok(Work::default());
     }
-    let shown = show(plan, runs, &units).map_err(|why| {
-        Unlisted::Shown(if unanswered(&why) {
-            format!("systemd named the running units, and showing them all got {why}")
-        } else {
-            why
-        })
-    })?;
-    Ok(shown
+    let (all, parted) = match show(plan, runs, &units) {
+        Ok(all) => (all, None),
+        Err(why) => match in_parts(plan, runs, &units) {
+            Some((all, unshown)) => (all, Some(Parted { why, unshown })),
+            None if unanswered(&why) => {
+                let why =
+                    format!("systemd named the running units, and showing them all got {why}");
+                return Err(Unlisted::Shown(why));
+            }
+            None => return Err(Unlisted::Shown(why)),
+        },
+    };
+    let shown = all
         .into_iter()
         .filter(|unit| {
             [JOBS, TIMED, SHARED].contains(&unit.slice.as_str()) || unit.slice.starts_with(WORK)
         })
         .filter(|unit| !plan.keep.iter().any(|kept| matches(kept, &unit.id)))
-        .collect())
+        .collect();
+    Ok(Work { shown, parted })
+}
+
+/// Each of `units` systemd shows when asked them in parts of [`PART`],
+/// one part after another, and those it wouldn't with why. A part it
+/// gives no answer ends the asking, as it would answer the next no
+/// sooner, and the units of every part after it go unshown with its
+/// own. None where a part would be the show of them all over again, or
+/// where no part is shown.
+fn in_parts(
+    plan: &Plan,
+    runs: &mut dyn Runs,
+    units: &[String],
+) -> Option<(Vec<Shown>, Option<Unshown>)> {
+    if units.len() <= PART {
+        return None;
+    }
+    let mut all = Vec::new();
+    let (mut answered, mut unshown) = (false, None::<Unshown>);
+    let mut parts = units.chunks(PART);
+    for part in parts.by_ref() {
+        match show(plan, runs, part) {
+            Ok(shown) => {
+                answered = true;
+                all.extend(shown);
+            }
+            Err(why) => {
+                let ends = unanswered(&why);
+                let left = unshown.get_or_insert(Unshown {
+                    why,
+                    units: Vec::new(),
+                    running: units.len(),
+                });
+                left.units.extend_from_slice(part);
+                if ends {
+                    break;
+                }
+            }
+        }
+    }
+    if let Some(left) = unshown.as_mut() {
+        left.units.extend(parts.flatten().cloned());
+    }
+    answered.then_some((all, unshown))
 }
 
 /// Each of `units` as systemd shows it.
@@ -191,11 +296,7 @@ pub fn settle(
     }
     let now = match show(plan, runs, units) {
         Ok(now) => now,
-        Err(unshown) => {
-            let (why, unshown) = (first(&why), first(&unshown));
-            let why = format!("{why}, and systemd wouldn't show which are left: {unshown}");
-            return Some((units.to_vec(), why));
-        }
+        Err(unshown) => return Some((units.to_vec(), unshown_too(&why, &unshown))),
     };
     let freezes = verb == "freeze";
     let unnamed = !units.iter().any(|unit| says_of(&why, unit));
@@ -251,9 +352,21 @@ fn says_of(why: &str, unit: &str) -> bool {
         })
 }
 
-/// The first line of what a run said.
+/// Why systemd refused, `why`, and that it then wouldn't show which
+/// are left, for `unshown`: the [`first`] line of each.
+fn unshown_too(why: &str, unshown: &str) -> String {
+    let (why, unshown) = (first(why), first(unshown));
+    format!("{why}, and systemd wouldn't show which are left: {unshown}")
+}
+
+/// The first line of what a run said that says something, as
+/// [`says`] has it, so a line of nothing drawn ahead of the cause
+/// isn't told in its place.
 fn first(said: &str) -> &str {
-    said.lines().next().unwrap_or_default().trim()
+    said.lines()
+        .map(str::trim)
+        .find(|line| says(line))
+        .unwrap_or_default()
 }
 
 /// Stops `timers`, and answers those still running with why where
@@ -262,15 +375,17 @@ fn first(said: &str) -> &str {
 /// the systemd read here, 262, stops several as one job, which a name
 /// it no longer knows fails for them all, so those still running are
 /// asked stopped once more without it, and why is what that came to.
-/// Where systemd won't say which run, or gave the stop no answer and so
+/// Where systemd won't say which run, every one is, and why says that
+/// it wouldn't show them too; where it gave the stop no answer and so
 /// isn't asked, every one is, and so is one it says nothing of.
 pub fn stop(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec<String>, String)> {
     let why = runs.run(&plan.systemctl, &user(&["stop"], timers)).err()?;
     if unanswered(&why) {
         return Some((timers.to_vec(), why));
     }
-    let Ok(now) = show(plan, runs, timers) else {
-        return Some((timers.to_vec(), why));
+    let now = match show(plan, runs, timers) {
+        Ok(now) => now,
+        Err(unshown) => return Some((timers.to_vec(), unshown_too(&why, &unshown))),
     };
     let stopped = |timer: &&String| {
         let shown = now.iter().find(|unit| unit.id == **timer);
@@ -297,11 +412,21 @@ pub fn stop(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec<
 /// masked since, is left, and why is what systemd says its unit is,
 /// since what the start said may be of another. The rest are asked
 /// started once more without any of those, and where that fails they
-/// are all left and why is what it came to. A timer systemd says
-/// nothing of is asked with the rest and left where they are, and where
-/// it won't say of any, or gave the start no answer and so isn't asked,
-/// every one is. What systemd shows is taken as it stands at that one
-/// look, so a timer it shows gone then isn't asked after again.
+/// are all left and why is what it came to, and what systemd says each
+/// unit it hasn't loaded is. A timer systemd says nothing of is asked
+/// with the rest and left where they are; where it won't say of any,
+/// every one is, and why says that it wouldn't show them too; and where
+/// it gave the start no answer and so isn't asked, every one is. What
+/// systemd shows is taken as it stands at that one look, so a timer it
+/// shows gone then isn't asked after again.
+///
+/// A timer that stays masked so keeps its resume unfinished, asked each
+/// minute and told as any failure that lasts, until it is unmasked. A
+/// switch that takes its unit away ends that only where systemd then
+/// shows it as not found, which a mask standing apart from the unit
+/// may keep it from. That is chosen over letting it go: a resume that
+/// read as whole would leave a timer the stop stopped stopped with
+/// nothing saying so.
 pub fn start(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec<String>, String)> {
     if timers.is_empty() {
         return None;
@@ -310,7 +435,10 @@ pub fn start(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec
     if unanswered(&why) {
         return Some((timers.to_vec(), why));
     }
-    let now = show(plan, runs, timers).unwrap_or_default();
+    let now = match show(plan, runs, timers) {
+        Ok(now) => now,
+        Err(unshown) => return Some((timers.to_vec(), unshown_too(&why, &unshown))),
+    };
     let said = |timer: &String| now.iter().find(|unit| unit.id == *timer);
     let done = |timer: &String| {
         said(timer).is_some_and(|unit| unit.load == "not-found" || unit.active == "active")
@@ -328,17 +456,16 @@ pub fn start(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec
     } else {
         runs.run(&plan.systemctl, &user(&["start"], &able))
     };
+    let states: Vec<String> = unable
+        .iter()
+        .filter_map(said)
+        .map(|unit| format!("{} is {}", unit.id, unit.load))
+        .collect();
     match started {
         Ok(_) if unable.is_empty() => None,
-        Ok(_) => {
-            let states: Vec<String> = unable
-                .iter()
-                .filter_map(said)
-                .map(|unit| format!("{} is {}", unit.id, unit.load))
-                .collect();
-            Some((unable, states.join(", ")))
-        }
-        Err(why) => Some((left, why)),
+        Ok(_) => Some((unable, states.join(", "))),
+        Err(why) if unable.is_empty() => Some((left, why)),
+        Err(why) => Some((left, format!("{}, and {}", first(&why), states.join(", ")))),
     }
 }
 

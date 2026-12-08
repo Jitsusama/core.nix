@@ -3,13 +3,14 @@
 
 use std::cell::RefCell;
 use std::env;
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 use crate::beside::Slots;
 use crate::checks::{self, Derivations};
 use crate::runs::{Evaluation, Run};
-use crate::{HERE, gating, refusing, run};
+use crate::{HERE, costs, gating, refusing, run};
 
 /// Each evaluation goes past nix's evaluation cache. Evaluated through
 /// `--apply`, a result can't be kept there, so the cache saved nothing (one
@@ -146,19 +147,25 @@ fn evaluated_sharing(
     (at_once, shared, refusing): (usize, Option<(&Slots, bool)>, Option<&str>),
 ) -> Result<Derivations, String> {
     let checks = format!("{flake}#checks.{system}");
-    let chunks = checks::chunks(names);
+    // Cut by weight, and by what each check cost at its last evaluation
+    // on this machine where that is kept (`costs.rs`).
+    let costing = costs::keeping(&crate::cache(), system);
+    let known = costs::kept(&costing);
+    let unkept = AtomicBool::new(false);
+    let chunks = costs::cut(names, &known);
     let side = shared.map(|(slots, first)| slots.side(first, chunks.len()));
     // Why this evaluation failed, once a chunk of it has: a worker takes
     // its chunk before it waits for a place, and one that waits as
     // another fails begins nothing more for a side that failed.
     let failed = OnceLock::new();
-    // The VM tests' chunks begin first, as they take longest, and the answers
+    // The costliest chunks begin first, the VM tests' where no cost is
+    // known, as they take longest, and the answers
     // stay in the names' order. A further chunk begins only while memory
     // isn't stalling: two at once while it was full stalled Joel's launcher
     // on 29 October.
     let evaluated = checks::each_at_once_in(
         &chunks,
-        &checks::begin_order(&chunks),
+        &costs::order(&chunks, &known),
         at_once,
         gating::may_evaluate,
         |chunk| {
@@ -177,7 +184,7 @@ fn evaluated_sharing(
             // there too, as this side's first worker asks nothing of it.
             let calm = gating::may_evaluate;
             let gone = || failed.get().cloned();
-            let _place = side
+            let place = side
                 .as_ref()
                 .map(|side| side.take(calm, gone))
                 .transpose()?;
@@ -211,6 +218,12 @@ fn evaluated_sharing(
             let derivations: Derivations = serde_json::from_str(&evaluated)
                 .map_err(|error| format!("nix gave the checks' derivations oddly: {error}"))
                 .map_err(said)?;
+            // Kept as each chunk ends, so a run stopped or failed part-way
+            // leaves the next what it measured; and with the place given
+            // back first, since nix is done and a keep waits for its turn
+            // and for the disk.
+            drop(place);
+            costs::take_in(&costing, &unkept, chunk, took);
             Ok::<_, String>((chunk.len(), took, derivations))
         },
     )?;

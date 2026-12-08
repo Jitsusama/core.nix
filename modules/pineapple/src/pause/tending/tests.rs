@@ -5,6 +5,7 @@ use super::*;
 use crate::pause::{Took, Unheld};
 
 mod held;
+mod named;
 mod stepped;
 mod timers;
 mod whole;
@@ -482,6 +483,11 @@ fn work_that_couldnt_be_held_is_rationed_through_the_looks_between_asks() {
             "none of agents' work or timers started since the stop is left unnoted",
         ),
         ("work's list", "agents' work is listed again"),
+        ("work's show", "systemd shows every running unit again"),
+        (
+            "work's parts",
+            "systemd shows the running units in one ask again",
+        ),
         ("timers' list", "agents' timers are listed again"),
         ("timers", "none of agents' timers is left running"),
         (

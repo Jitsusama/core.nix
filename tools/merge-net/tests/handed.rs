@@ -1,0 +1,259 @@
+//! merge-net asked `ready`, run whole in a repository of the case's
+//! own. Where origin's main holds another merge-net than the one it
+//! was built from (`src/ready/handed.rs`), it builds main's and hands
+//! it the ask, only in a checkout of the repository it watches, and
+//! never where it was handed the ask itself. Asked of a head main
+//! already holds, it says so. The cases take turns ([`ONE`]), since
+//! one writes a stand-in nix that is run by its name, and another
+//! starting a program meanwhile would leave it busy.
+
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
+use std::process::{Command, Output, Stdio};
+use std::sync::Mutex;
+
+/// Held by each case while it runs.
+static ONE: Mutex<()> = Mutex::new(());
+
+/// Git with no user's or system's config, and none of the names a hook
+/// sets for its own repository.
+fn plain_git() -> Command {
+    let mut git = Command::new("git");
+    for (name, value) in [
+        ("GIT_CONFIG_GLOBAL", "/dev/null"),
+        ("GIT_CONFIG_NOSYSTEM", "1"),
+        ("GIT_AUTHOR_NAME", "t"),
+        ("GIT_AUTHOR_EMAIL", "t@t"),
+        ("GIT_COMMITTER_NAME", "t"),
+        ("GIT_COMMITTER_EMAIL", "t@t"),
+    ] {
+        git.env(name, value);
+    }
+    for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"] {
+        git.env_remove(name);
+    }
+    git
+}
+
+fn git(folder: &Path, arguments: &[&str]) {
+    let ran = plain_git()
+        .arg("-C")
+        .arg(folder)
+        .args(arguments)
+        .output()
+        .expect("git ran");
+    assert!(ran.status.success(), "git {arguments:?}: {ran:?}");
+}
+
+/// What `ready HEAD` says and ends with in `tree`, with the stand-in
+/// nix of `folder` first on the path, watching `watched`, and told the
+/// ask was handed to it where `handed`.
+fn ready(folder: &Path, tree: &Path, watched: &Path, handed: bool) -> Output {
+    let path = std::env::var("PATH").expect("a path");
+    let mut asked = Command::new(env!("CARGO_BIN_EXE_merge-net"));
+    asked
+        .args(["ready", "HEAD"])
+        .current_dir(tree)
+        .env("NO_COLOR", "1")
+        .env("PATH", format!("{}:{path}", folder.join("bin").display()))
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        // Nothing of the account's own is read: no record of a run, no
+        // config.
+        .env("HOME", folder)
+        .env("XDG_STATE_HOME", folder.join("xdg"))
+        .env("MERGE_NET_STATE", folder.join("state"))
+        .env("MERGE_NET_REPOSITORY", watched)
+        .env_remove("MERGE_NET_HANDED")
+        .stdin(Stdio::null());
+    for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"] {
+        asked.env_remove(name);
+    }
+    if handed {
+        asked.env("MERGE_NET_HANDED", "1");
+    }
+    asked.output().expect("merge-net ran")
+}
+
+/// The lines `ran` said on stderr.
+fn said(ran: &Output) -> Vec<String> {
+    String::from_utf8_lossy(&ran.stderr)
+        .lines()
+        .map(str::to_owned)
+        .collect()
+}
+
+#[test]
+fn an_older_merge_net_builds_mains_only_in_its_own_repository_and_only_once() {
+    let _turn = ONE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let folder = std::env::temp_dir().join(format!("merge-net-hands-on-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&folder);
+    let (origin, tree) = (folder.join("origin"), folder.join("tree"));
+    fs::create_dir_all(origin.join("tools/merge-net/src")).expect("the origin's folders");
+    fs::create_dir_all(folder.join("bin")).expect("the stand-in's folder");
+    fs::write(
+        origin.join("tools/merge-net/src/main.rs"),
+        "another program\n",
+    )
+    .expect("main's merge-net");
+    git(&origin, &["init", "-q", "-b", "main"]);
+    git(&origin, &["add", "."]);
+    git(&origin, &["commit", "-qm", "main"]);
+    git(&folder, &["clone", "-q", "origin", "tree"]);
+    let nix = folder.join("bin/nix");
+    let asks = folder.join("asks");
+    fs::write(
+        &nix,
+        format!("#!/bin/sh\necho \"$*\" >> '{}'\nexit 1\n", asks.display()),
+    )
+    .expect("the stand-in nix");
+    fs::set_permissions(&nix, fs::Permissions::from_mode(0o755)).expect("it runs");
+    // Nix never asked kept nothing, which reads as no lines.
+    let builds = || fs::read_to_string(&asks).unwrap_or_default();
+
+    // The clone's head is main's: git says so, whatever main's rules.
+    let ran = ready(&folder, &tree, &origin, false);
+    let lines = said(&ran);
+    assert_eq!(
+        (ran.status.code(), builds().as_str()),
+        (Some(1), ""),
+        "an older merge-net built main's to say main holds the head: {lines:?}"
+    );
+    assert!(
+        lines.len() == 1 && lines[0].contains("already holds"),
+        "an older merge-net doesn't say main holds the head, and only that: {lines:?}"
+    );
+    fs::write(tree.join("w"), "the head's\n").expect("the head's file");
+    git(&tree, &["add", "."]);
+    git(&tree, &["commit", "-qm", "head"]);
+
+    let ran = ready(&folder, &tree, &origin, false);
+    let lines = said(&ran);
+    assert_eq!(
+        ran.status.code(),
+        Some(1),
+        "an ask whose build of main's failed didn't end as a refusal: {lines:?}"
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("main's is built and asked in its place")),
+        "an older merge-net in the repository it watches didn't hand the ask on: {lines:?}"
+    );
+    let built = builds();
+    assert!(
+        built.lines().count() == 1
+            && built.starts_with("build --no-link --print-out-paths --expr ")
+            && built.contains(&format!("git+file://{}?rev=", tree.display())),
+        "nix wasn't asked once, purely, for main's merge-net of the checkout: {built:?}"
+    );
+    assert!(
+        lines
+            .last()
+            .is_some_and(|line| line.contains("isn't the one origin's main")),
+        "a build that failed doesn't end on the refusal an older merge-net gave: {lines:?}"
+    );
+    assert!(
+        ran.stdout.is_empty(),
+        "the hand-over spoke where ready's own answer goes: {:?}",
+        String::from_utf8_lossy(&ran.stdout)
+    );
+
+    let ran = ready(&folder, &tree, &origin, true);
+    let lines = said(&ran);
+    assert_eq!(
+        (ran.status.code(), builds()),
+        (Some(1), built.clone()),
+        "one handed the ask built again, or didn't refuse: {lines:?}"
+    );
+    assert!(
+        lines.len() == 2
+            && lines[0].contains("isn't the one origin's main")
+            && lines[1].contains("is older than origin's main (")
+            && lines[1].contains("ask merge-net ready again, which builds main's"),
+        "one handed the ask doesn't refuse as an older one did, then say to ask again: {lines:?}"
+    );
+
+    let ran = ready(&folder, &tree, &folder.join("another"), false);
+    let lines = said(&ran);
+    assert_eq!(
+        (ran.status.code(), builds()),
+        (Some(1), built),
+        "a checkout of a repository that isn't watched had its main built: {lines:?}"
+    );
+    assert!(
+        lines[0].contains("not the repository merge-net watches")
+            && lines
+                .last()
+                .is_some_and(|line| line.contains("isn't the one origin's main")),
+        "a checkout of another repository isn't told why and then refused as before: {lines:?}"
+    );
+    let _ = fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_head_main_already_holds_is_said_as_merged_and_one_it_lacks_is_not() {
+    let _turn = ONE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let folder = std::env::temp_dir().join(format!("merge-net-merged-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&folder);
+    let (origin, tree) = (folder.join("origin"), folder.join("tree"));
+    fs::create_dir_all(&origin).expect("the origin's folder");
+    fs::create_dir_all(folder.join("bin")).expect("the folder first on the path");
+    // No merge-net in it, so the one asked is older than none.
+    fs::write(origin.join("w"), "main's\n").expect("main's file");
+    git(&origin, &["init", "-q", "-b", "main"]);
+    git(&origin, &["add", "."]);
+    git(&origin, &["commit", "-qm", "main"]);
+    git(&folder, &["clone", "-q", "origin", "tree"]);
+
+    let ran = ready(&folder, &tree, &origin, false);
+    let lines = said(&ran);
+    assert_eq!(
+        ran.status.code(),
+        Some(1),
+        "a head main already holds was told it may merge: {lines:?}"
+    );
+    assert!(
+        lines.len() == 1 && lines[0].contains("already holds"),
+        "a head main already holds isn't told that, and only that: {lines:?}"
+    );
+
+    // As on 7 December: main has moved past the head it took in.
+    fs::write(origin.join("m"), "main's next\n").expect("main's next file");
+    git(&origin, &["add", "."]);
+    git(&origin, &["commit", "-qm", "next"]);
+    let ran = ready(&folder, &tree, &origin, false);
+    let lines = said(&ran);
+    assert_eq!(
+        ran.status.code(),
+        Some(1),
+        "a head main has moved past was told it may merge: {lines:?}"
+    );
+    assert!(
+        lines.len() == 1 && lines[0].contains("already holds"),
+        "a head main has moved past isn't told main holds it, and only that: {lines:?}"
+    );
+
+    fs::write(tree.join("w"), "the head's\n").expect("the head's file");
+    git(&tree, &["commit", "-qam", "head"]);
+    let ran = ready(&folder, &tree, &origin, false);
+    let lines = said(&ran);
+    assert_eq!(
+        ran.status.code(),
+        Some(1),
+        "a head no run passed at was told it may merge: {lines:?}"
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("no changed-checks run that built what it named passed"))
+            && !lines.iter().any(|line| line.contains("already holds")),
+        "a head main lacks isn't judged as before, by the run it lacks: {lines:?}"
+    );
+    let _ = fs::remove_dir_all(&folder);
+}

@@ -12,6 +12,7 @@ mod beside;
 mod building;
 mod carrying;
 mod command;
+mod costing;
 mod evaluating;
 mod holding;
 mod keeping;
@@ -191,7 +192,8 @@ esac
 /// none, fails in the words Nix 2.35.6 said of such a read on 7
 /// December, after a line of its trace where that is asked for; a base's
 /// does once a test writes `base-reads-built`. A tree's chunk fails
-/// otherwise once a test writes `tree-chunk-fails`.
+/// otherwise once a test writes `tree-chunk-fails`, and once one writes
+/// `holds`, a chunk holding the words it gives waits for `let-go`.
 /// The flake's source is `source`, and evaluated from it as a plain path
 /// it gives the base's checks.
 const NIX: &str = r#"#!/bin/sh
@@ -329,6 +331,7 @@ case "$5" in
     cat "$STAND_IN/$side-names.json" ;;
   *)
     echo "$side" >> "$STAND_IN/chunks"
+    printf '%s %s\n' "$side" "$5" >> "$STAND_IN/chunks-asked"
     case " $* " in
       *" --option allow-import-from-derivation false "*)
         if [ "$side" = base ] && [ ! -e "$STAND_IN/reads-built" ]; then
@@ -352,6 +355,9 @@ case "$5" in
     esac
     if [ -e "$STAND_IN/tree-chunk-fails" ] && [ "$side" = working ]; then
       echo "the tree's chunk was killed" >&2; exit 1
+    fi
+    if [ -e "$STAND_IN/holds" ]; then
+      case "$5" in *"$(cat "$STAND_IN/holds")"*) awaited let-go ;; esac
     fi
     if [ -e "$STAND_IN/base-chunk-fails" ] && [ "$side" = working ]; then
       : > "$STAND_IN/tree-began"; awaited base-failed; sleep 0.3

@@ -1,7 +1,7 @@
 // Where Reopen Them All puts each session back, run in Qt's own JavaScript
 // engine, the one the shell runs it in, and how fast it may go. The
 // `reopening-finds-each-screen` check copies modules/quickshell/Places.js,
-// Reopening.js, GivingBack.js, Viewers.js and SessionLines.js beside this
+// Reopening.js, GivingBack.js, Viewers.js, SessionLines.js and SessionStarts.js beside this
 // file and runs `qml -platform offscreen places.qml`. Each case is one a
 // boot or a dock can make: the same monitor on another connector, a screen gone, and
 // a place kept before screens were named by what they are. Long because
@@ -13,6 +13,7 @@ import "GivingBack.js" as GivingBack
 import "Places.js" as Places
 import "Reopening.js" as Reopening
 import "SessionLines.js" as SessionLines
+import "SessionStarts.js" as SessionStarts
 import "Viewers.js" as Viewers
 
 QtObject {
@@ -2158,6 +2159,18 @@ QtObject {
             title: "Reef", fresh: true, afreshFor: "s-a" });
         expect("afresh leaves the one lost as it was", lost.id, "s-a");
 
+        // The word a login shell starts a session's pi by: its name where
+        // none is named, or the path the machine names as one word,
+        // whatever it holds, and what resumes a session with it.
+        expect("no pi named starts pi by its name",
+            [undefined, null, ""].map(named => SessionStarts.program(named)), ["pi", "pi", "pi"]);
+        expect("a named pi is one word to a shell, whatever it holds",
+            ["/run/sw/bin/pi", "/a/machine's own/$pi"].map(named => SessionStarts.program(named)),
+            ["'/run/sw/bin/pi'", "'/a/machine'\\''s own/$pi'"]);
+        expect("a session resumed by the pi named, a fresh one under its id, on its model",
+            [SessionStarts.resuming("'/a b/pi'", "s-1", false, ""),
+                SessionStarts.resuming("pi", "s-2", true, "m-1:high")],
+            ["'/a b/pi' --session s-1", "pi --session-id s-2 --model m-1:high"]);
         if (failures.length > 0) {
             for (const failure of failures)
                 console.warn(failure);

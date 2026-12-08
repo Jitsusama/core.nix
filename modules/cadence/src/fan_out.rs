@@ -8,11 +8,13 @@
 //! It reads records and asks no session anything: those sessions are
 //! busy, and a question to each would itself slow them. Each record is
 //! read apart, so one unread says so on stderr and leaves the rest
-//! standing, and one unread three runs running is told to cadence's
-//! keeper, once for as long as it stays so:
+//! standing, and one unread three reads running is asked of cadence's
+//! keeper, and again each time that many have doubled, in one question
+//! for all a read then asks of (keeper.rs):
 //!
 //! - how each room carries its work and where each session sits, from
-//!   the node (rooms.rs, led.rs);
+//!   the node (rooms.rs, led.rs), and a room gone not ready with
+//!   sessions on it (rooms/away.rs);
 //! - the seats asked for and not yet seated, from the record the rooms'
 //!   owner's queue keeps (seats.rs);
 //! - the questions put to a session outside the lead's own and left
@@ -30,9 +32,10 @@
 //! lead's own word, since below three a hub cures it sooner than the
 //! lead reads of it. Each is said once for its spell, kept in
 //! `fan-out-signal.json` in cadence's folder. Nothing is said while
-//! nothing slows them. A read of the node failing three runs running is
-//! said to cadence's keeper, once it can be, so its silence isn't
-//! read as all being well. A read that names no session at all is such a failure:
+//! nothing slows them. A read of the node failing three reads running is
+//! asked of cadence's keeper, and again each time that many have
+//! doubled, so its silence isn't read as all being well. A read that
+//! names no session at all is such a failure:
 //! taken as good, it would let go of every spell said.
 //!
 //! A line is told only to the lead or a session under it, to the
@@ -48,6 +51,8 @@
 //! again at every read until it goes, since the read kept it as said
 //! and no later one would find it due; unsent at three more reads it
 //! is given up, as its words say what cost a session then (owed.rs).
+//! A question to the keeper is never kept so: unsent, what it asked
+//! of is asked of anew at the next read, with the counts of then.
 //!
 //! A line's words hold what records say, and some are written on
 //! rooms by whoever keeps them: each line is cleaned of control
@@ -57,7 +62,7 @@
 //! `cadence fan-out --show` says what it would send now, a line owed
 //! from an earlier read among them, sends nothing and keeps nothing.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -73,6 +78,7 @@ use crate::whole::{read_kept, write_whole};
 use crate::{KEEPER, command, failed, folders, message, now_ms, wrongly};
 
 mod copies;
+mod keeper;
 mod led;
 mod merges;
 mod owed;
@@ -83,15 +89,14 @@ mod seats;
 mod tests;
 mod waits;
 
+use keeper::{Blind, asked_of, failing, last_asked_at, last_words};
 use led::Session;
 use owed::{Owed, sends};
+use rooms::away;
 
 /// How many of its sessions, seats, heads or changes one thing costs
 /// before the lead of them all hears of it, by that lead's own word.
 const COSTS_THE_LEAD_AT: usize = 3;
-/// How many reads of the node running may fail before the keeper is
-/// asked: one run is ten minutes, so half an hour of saying nothing.
-const FAILED_RUNNING: u32 = 3;
 /// How long a seat asked for, or an answer waited on, costs its asker
 /// nothing worth a line: one look of this signal, in seconds.
 const WAITED: i64 = 600;
@@ -102,11 +107,17 @@ const UNPROVEN: i64 = 86_400;
 /// it, so what that one said isn't said again by this.
 const KEPT: &str = "fan-out-signal.json";
 
-/// A line due: whom it goes to, and its words.
+/// A line due: whom it goes to, its words, and whether it asks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Line {
     pub to: String,
     pub text: String,
+    /// Whether it goes as a question, which starts the turn of a
+    /// session doing nothing, and not as word one reads with its next
+    /// turn: only what the signal says of its own reads asks, since a
+    /// keeper told so with nothing else to do would never read it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub asks: bool,
 }
 
 impl Line {
@@ -120,6 +131,15 @@ impl Line {
             to: address.to_owned(),
             // Most lines hold nothing to clean, and go as they came.
             text: if cleaned == text { text } else { cleaned },
+            asks: false,
+        }
+    }
+
+    /// A line to `address` that asks, cleaned as every line is.
+    fn asking(address: &str, text: String) -> Self {
+        Self {
+            asks: true,
+            ..Self::new(address, text)
         }
     }
 }
@@ -172,8 +192,18 @@ impl Look<'_> {
 pub struct State {
     #[serde(default)]
     failed: u32,
+    /// At how many reads of the node failed running the keeper was
+    /// last asked of them, in a question that went: one the mesh's
+    /// folder wouldn't take leaves this behind, and the next read that
+    /// fails asks with the count as it then stands.
+    #[serde(default)]
+    node_asked: u32,
     #[serde(default)]
     machines: BTreeMap<String, rooms::Spell>,
+    /// Who sat on each room when it last read ready, and its spell of
+    /// reading not ready since.
+    #[serde(default)]
+    away: BTreeMap<String, away::Sat>,
     #[serde(default)]
     asks: BTreeMap<String, Value>,
     #[serde(default)]
@@ -232,10 +262,30 @@ pub struct State {
     /// or isn't there, is no longer among them.
     #[serde(default)]
     blind: BTreeMap<String, u32>,
+    /// At how many reads running the keeper was last asked of each
+    /// record still unread, in a question that went.
+    #[serde(default)]
+    asked: BTreeMap<String, u32>,
+    /// The copies that have read, by file: one gone since is unread.
+    #[serde(default)]
+    copied: BTreeSet<String>,
+    /// How many reads running each of those has been gone, by file.
+    #[serde(default)]
+    gone: BTreeMap<String, u32>,
     /// What this read's rows unread held or let go, for the run's own
     /// line: never kept, and taken from here once the records are read.
     #[serde(skip)]
     noted: Vec<String>,
+}
+
+impl State {
+    /// The node answered: its count of reads failed ends, and with it
+    /// what the keeper was asked of them, so a later outage is asked
+    /// of anew and none that ended is.
+    fn node_read(&mut self) {
+        self.failed = 0;
+        self.node_asked = 0;
+    }
 }
 
 /// What `cadence fan-out` was asked.
@@ -512,7 +562,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), Failure> {
         let why = "the node named no session";
         return unread(&asked, &mut state, &kept_at, &mesh, why);
     }
-    state.failed = 0;
+    state.node_read();
     let before = state.clone();
     let leads = led::led(&cells, &asked.who.lead);
     let look = Look {
@@ -522,6 +572,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), Failure> {
         now,
     };
     let mut due = rooms::lines(&look, &machines, &mut state.machines, asked.show);
+    due.extend(away::lines(&look, &machines, &mut state.away, asked.show));
     let unanswered = node(&["unanswered", "-o", "json"]);
     let unanswered = unanswered.as_deref().map_err(String::as_str);
     let (more, read_as) = further(&asked, &look, &mut state, unanswered);
@@ -584,42 +635,52 @@ fn kept(kept_at: &Path, show: bool) -> Result<State, Failure> {
 }
 
 /// What the reads of the records beyond the node gather: the lines
-/// due, how each read went for the run's one line on stderr, and how
-/// many reads running each record had gone unread before this one.
+/// due, how each read went for the run's one line on stderr, how many
+/// reads running each record had gone unread before this one, and the
+/// records the keeper is asked of at this one.
 struct Gathered {
     due: Vec<Line>,
     read_as: Vec<String>,
     was_blind: BTreeMap<String, u32>,
+    blind: Vec<Blind>,
 }
 
 impl Gathered {
     /// A record, `what` as the run's own line calls it, that went
     /// unread at this read for `why`: said on that line, and counted
-    /// on from the reads running it had gone unread before. At the
-    /// [`FAILED_RUNNING`]th a line to cadence's keeper is due: the
-    /// signal says nothing that record would have it say, and its
-    /// silence would else read as all being well. A record that reads
-    /// is counted no more, so each spell of one unread is told once.
+    /// on from the reads running it had gone unread before. Once it
+    /// is past a count the keeper is asked at and wasn't yet asked of
+    /// it at ([`last_asked_at`]), cadence's keeper is asked
+    /// of it, in the read's one question ([`asked_of`]): the signal
+    /// says nothing that record would have it say, and its silence
+    /// would else read as all being well. A record that reads is
+    /// counted no more, so a later spell of it unread is asked of
+    /// anew. The count is of reads the node answered at: a run whose
+    /// read of the node fails reaches no record, and neither adds to
+    /// it nor ends it.
     fn went_unread(&mut self, state: &mut State, what: &str, why: &str) {
         self.read_as.push(format!("{what} went unread: {why}"));
         let before = self.was_blind.get(what).copied().unwrap_or(0);
         let running = before.saturating_add(1);
         state.blind.insert(what.to_owned(), running);
-        if running == FAILED_RUNNING {
-            let last = last_words(why);
-            let text = format!(
-                "Cadence signal: its read of {what} has failed {FAILED_RUNNING} runs running, \
-                 so it says nothing that record would have it say until it reads again. The \
-                 last: {last}"
-            );
-            self.due.push(Line::new(KEEPER, text));
+        if last_asked_at(running) > state.asked.get(what).copied().unwrap_or(0) {
+            state.asked.insert(what.to_owned(), running);
+            self.blind.push(Blind {
+                what: what.to_owned(),
+                running,
+                last: last_words(why),
+            });
         }
     }
 }
 
 /// What the records beyond the rooms give: the lines due, and how each
 /// read went, for the run's one line on stderr. Each record unread at
-/// this read is counted anew from what the state held of it before.
+/// this read is counted anew from what the state held of it before,
+/// and what the keeper was asked of a record is let go once it reads.
+/// A question to the keeper kept as owed by an earlier form of this
+/// is let go: each record is asked of by its own count, at this read
+/// where it is due.
 fn further(
     asked: &Asked,
     look: &Look,
@@ -630,6 +691,7 @@ fn further(
         due: Vec::new(),
         read_as: Vec::new(),
         was_blind: std::mem::take(&mut state.blind),
+        blind: Vec::new(),
     };
     match asked
         .seats
@@ -654,17 +716,7 @@ fn further(
     }
     let folder = asked.copies.as_deref();
     if let Some(folder) = folder {
-        for copy in copies::ALL {
-            match copies::copied(folder, copy.file, copy.first, look.now) {
-                Ok(None) => got.read_as.push(format!("no copy of the {}", copy.what)),
-                Ok(Some(rows)) => {
-                    let read = format!("{} {} read", rows.len(), copy.what);
-                    got.read_as.push(read);
-                    got.due.extend((copy.lines)(look, &rows, state));
-                }
-                Err(why) => got.went_unread(state, &format!("the {}", copy.what), &why),
-            }
-        }
+        copies::gathered(folder, look, state, &mut got);
     }
     if let Some(path) = asked.merges.as_deref() {
         let hubs = folder.map_or_else(BTreeMap::new, |folder| copies::hubs(folder, look.now));
@@ -692,40 +744,22 @@ fn further(
             Err(why) => got.went_unread(state, "the runs asked for", &why),
         }
     }
+    state.unsent.retain(|owed| !owed.line.asks);
+    state.asked.retain(|what, _| state.blind.contains_key(what));
+    got.due.extend(asked_of(&got.blind));
     got.read_as.append(&mut state.noted);
     (got.due, got.read_as)
 }
 
-/// The most of a failed read's last words the keeper is told.
-const FAULT_AT_MOST: usize = 300;
-
-/// A failed read's last words as the keeper is told them. They are
-/// another's: cleaned as every line's are, and cut to
-/// [`FAULT_AT_MOST`], with a mark where more of them followed.
-fn last_words(why: &str) -> String {
-    let cleaned = clean(why);
-    let mut last: String = cleaned.chars().take(FAULT_AT_MOST).collect();
-    if last.len() < cleaned.len() {
-        last.push('…');
-    }
-    last
-}
-
-/// What the keeper is asked once the node's read has failed
-/// [`FAILED_RUNNING`] runs running, with the node's [`last_words`].
-fn failing(why: &str) -> String {
-    let last = last_words(why);
-    format!(
-        "The fan-out signal's read of the node has failed {FAILED_RUNNING} runs running, so \
-         it says nothing of any room until it reads again. The last: {last}"
-    )
-}
-
 /// A read of the node that failed: said on stderr, counted, and the
-/// keeper asked ([`failing`]) once it has failed that many running.
-/// A question that doesn't go leaves that failure uncounted, so the
-/// next read that fails asks again: counted, the keeper would never
-/// hear of an outage whose third read found the mesh's folder shut.
+/// keeper asked ([`failing`]) once the count is past one it is asked
+/// at and wasn't yet ([`last_asked_at`]). A question that doesn't go
+/// leaves it unasked, and the next read that fails asks with the
+/// count as it then stands: unasked till the next doubling, the
+/// keeper would not hear of an outage whose third read found the
+/// mesh's folder shut until its sixth, and with that failure left
+/// uncounted every later question would say an outage shorter than
+/// it was.
 fn unread(
     asked: &Asked,
     state: &mut State,
@@ -738,11 +772,14 @@ fn unread(
         return Err(failed(why));
     }
     state.failed = state.failed.saturating_add(1);
-    if state.failed == FAILED_RUNNING
-        && let Err(unsent) = mesh.send(&message(KEEPER, "question", failing(why)))
-    {
-        eprintln!("cadence fan-out: its keeper wasn't asked, and is at the next: {unsent}");
-        state.failed -= 1;
+    if last_asked_at(state.failed) > state.node_asked {
+        let question = message(KEEPER, "question", failing(state.failed, why));
+        match mesh.send(&question) {
+            Ok(()) => state.node_asked = state.failed,
+            Err(unsent) => {
+                eprintln!("cadence fan-out: its keeper wasn't asked, and is at the next: {unsent}");
+            }
+        }
     }
     keep(kept_at, state)?;
     Err(failed(why))

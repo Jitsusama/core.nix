@@ -65,6 +65,11 @@
               "about": "every session, or what one is"
             },
             {
+              "name": "go",
+              "runs": ["portal"],
+              "about": "goes to a session here: one named, the first needing Joel, or the finder"
+            },
+            {
               "name": "new",
               "runs": ["mycelium", "sprout"],
               "about": "starts a session on a link or words"

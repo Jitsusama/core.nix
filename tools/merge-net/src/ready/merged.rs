@@ -25,9 +25,10 @@
 //! program main builds. Every other way the build fails refuses the
 //! head, and the refusal's last line says what to do on its own, since
 //! lock-follows keeps only that line. Where the build ended by itself
-//! main is then built too: where it fails as well the fault isn't the
-//! head's alone, and the line says so rather than sending each writer
-//! behind a red main to mend it, after what main's build said. A build
+//! main is then built too: a check that fails there as well is main's
+//! own red, which holds no head (`ready/merged/red.rs`), and a head
+//! that fails nothing else, and that the same way, merges, with main's
+//! red named. A build
 //! stopped at its limit, ended by a signal or never begun says nothing
 //! of the checks: it isn't followed by one at main, which would end
 //! the same way, and a main whose own build ends so is said as unknown,
@@ -154,13 +155,25 @@ pub fn weighed(commit: &str, main: &str, also: &[String]) -> Result<(), String> 
     }
     let top = git(&["rev-parse", "--show-toplevel"])?;
     weighed_by(Path::new("."), commit, main, also, &|lands, checks| {
-        eprintln!(
-            "merge-net: building {}, {} in all, at {}, here",
-            which(also).trim_end_matches(','),
-            checks.len(),
-            short(lands)
-        );
+        match checks {
+            [alone] => eprintln!(
+                "merge-net: building {} alone at {}, here",
+                super::plainly(alone),
+                short(lands)
+            ),
+            _ => eprintln!(
+                "merge-net: building {}, {} in all, at {}, here",
+                which(also).trim_end_matches(','),
+                checks.len(),
+                short(lands)
+            ),
+        }
         built(&bounded, &top, lands, checks)
+    })
+    .map(|red| {
+        if let Some(red) = red {
+            eprintln!("merge-net: {red}");
+        }
     })
 }
 
@@ -203,8 +216,14 @@ struct Unbuilt {
 /// anything of the checks, and only after one is main worth building.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Ended {
-    /// By itself: a check failed, or nix did.
+    /// By itself, naming no builder that failed: nix failed for a
+    /// reason of its own, or said a failure in words `red.rs` doesn't
+    /// know.
     Itself,
+    /// By itself, nix saying a builder failed with a code of its own:
+    /// a check, or what one is built from, with a mark of what the
+    /// builder said last (`red::builder`).
+    Builder(u64),
     /// Stopped at its limit.
     Stopped,
     /// Ended by a signal, as a kill of ready's own group ends it.
@@ -216,14 +235,15 @@ enum Ended {
 /// Builds the checks it is given at the commit it is given.
 type Build<'a> = &'a dyn Fn(&str, &[&str]) -> Result<(), Unbuilt>;
 
-/// [`weighed`] in the repository at `repo`, by `build`.
+/// [`weighed`] in the repository at `repo`, by `build`, with the line
+/// that names main's own red where that is all the merge failed.
 fn weighed_by(
     repo: &Path,
     commit: &str,
     main: &str,
     also: &[String],
     build: Build,
-) -> Result<(), String> {
+) -> Result<Option<String>, String> {
     let lands = lands_as(repo, main, commit)?;
     let mut checks: Vec<&str> = checks();
     for check in also {
@@ -231,77 +251,92 @@ fn weighed_by(
             checks.push(check);
         }
     }
-    build(&lands, &checks).map_err(|unbuilt| {
-        // Main is asked only once the head is refused, so a head that
-        // passes pays nothing for it, and not after a build stopped at
-        // its limit or never begun: one at main would wait as long
-        // again or fail to begin as well, and then say main fails for
-        // what was the machine's fault.
-        let mains = match unbuilt.ended {
-            Ended::Itself => build(main, &checks).err(),
-            Ended::Stopped | Ended::Killed | Ended::Unrun => None,
-        };
-        let (what, mend) = if lands == commit {
-            (short(commit).to_owned(), "mend it")
-        } else {
-            (
-                format!(
-                    "{} merged into origin's main, {},",
-                    short(commit),
-                    short(main)
-                ),
-                "take origin/main in, mend it there",
-            )
-        };
-        // What main's build said goes before the last line: without it
-        // a check failing at main reads as nix failing on the machine.
-        let at_main = mains.as_ref().map_or_else(String::new, |mains| {
+    let Err(mut unbuilt) = build(&lands, &checks) else {
+        return Ok(None);
+    };
+    // Main is asked only once the head is refused, so a head that
+    // passes pays nothing for it, and not after a build stopped at
+    // its limit or never begun: one at main would wait as long
+    // again or fail to begin as well, and then say main fails for
+    // what was the machine's fault.
+    let mut mains = match unbuilt.ended {
+        Ended::Itself | Ended::Builder(_) => build(main, &checks).err(),
+        Ended::Stopped | Ended::Killed | Ended::Unrun => None,
+    };
+    // A main where a builder fails too is asked which checks it
+    // fails alone: its own red holds no head.
+    let mut unknown = mains.as_ref().map(|mains| match mains.ended {
+        Ended::Itself | Ended::Builder(_) => red::NIXS_OWN.to_owned(),
+        Ended::Stopped | Ended::Killed | Ended::Unrun => {
+            "its build there didn't end by itself".to_owned()
+        }
+    });
+    let mut beside = String::new();
+    if let Some(Ended::Builder(_)) = mains.as_ref().map(|mains| mains.ended) {
+        match red::mains_own(main, &lands, &checks, build) {
+            red::Found::MainsAlone(red) => return Ok(Some(red::said(&red, commit, main))),
+            red::Found::Heads(held, by) => {
+                (beside, unbuilt, mains, unknown) = (held, by, None, None);
+            }
+            red::Found::Unknown(why) => unknown = Some(why),
+        }
+    }
+    let (what, mend) = if lands == commit {
+        (short(commit).to_owned(), "mend it")
+    } else {
+        (
             format!(
-                "\nand they weren't built at origin's main, {}, either: {}",
-                short(main),
-                mains.said
-            )
-        });
-        // The way round a named check that can't be built here: a
-        // head with a pass of its own is weighed without them. One on
-        // main has nothing to take in, and runs at the head it is.
-        let or_gated = match (also.is_empty(), lands == commit) {
-            (true, _) => "",
-            (false, false) => {
-                "; or take origin/main in and gate that head, which is weighed without what \
-                 the earlier pass named"
-            }
-            (false, true) => {
-                "; or run changed-checks at this head, which is then weighed without what \
-                 the earlier pass named"
-            }
-        };
-        format!(
-            "{} weren't built at what {what} lands as: {}{at_main}\n{} can't merge as it \
-             stands{}{or_gated}",
-            which(also),
-            unbuilt.said,
-            short(commit),
-            way_out(
-                unbuilt.ended,
-                mains.map(|mains| mains.ended),
-                mend,
+                "{} merged into origin's main, {},",
+                short(commit),
                 short(main)
-            )
+            ),
+            "take origin/main in, mend it there",
         )
-    })
+    };
+    // What main's build said goes before the last line: without it
+    // a check failing at main reads as nix failing on the machine.
+    let at_main = mains.as_ref().map_or_else(String::new, |mains| {
+        format!(
+            "\nand they weren't built at origin's main, {}, either: {}",
+            short(main),
+            mains.said
+        )
+    });
+    // The way round a named check that can't be built here: a
+    // head with a pass of its own is weighed without them. One on
+    // main has nothing to take in, and runs at the head it is.
+    let or_gated = match (also.is_empty(), lands == commit) {
+        (true, _) => "",
+        (false, false) => {
+            "; or take origin/main in and gate that head, which is weighed without what \
+                 the earlier pass named"
+        }
+        (false, true) => {
+            "; or run changed-checks at this head, which is then weighed without what \
+                 the earlier pass named"
+        }
+    };
+    Err(format!(
+        "{} weren't built at what {what} lands as: {}{at_main}\n{} can't merge as it \
+             stands{}{beside}{or_gated}",
+        which(also),
+        unbuilt.said,
+        short(commit),
+        way_out(unbuilt.ended, unknown.as_deref(), mend, short(main))
+    ))
 }
 
 /// The end of a refusal's last line, which is all some readers keep:
 /// what to do about a build that `ended` so, where main's own, built
-/// after one that failed by itself, failed as `mains` says. `mend`
-/// says where the head mends a check, and `main` names main's head.
-fn way_out(ended: Ended, mains: Option<Ended>, mend: &str, main: &str) -> String {
+/// after one that failed by itself, says nothing of the checks, as
+/// `unknown` says why. `mend` says where the head mends a check, and
+/// `main` names main's head.
+fn way_out(ended: Ended, unknown: Option<&str>, mend: &str, main: &str) -> String {
     let own = format!(
         ": where one of the checks failed, {mend} and ask again; where nix itself failed, \
          ask again once it builds"
     );
-    match (ended, mains) {
+    match (ended, unknown) {
         // Nothing says whether the machine was slow or a check at
         // this head never ends, so the line sends its reader to both.
         (Ended::Stopped, _) => ": the build was stopped at its limit, so nothing is known of \
@@ -314,18 +349,13 @@ fn way_out(ended: Ended, mains: Option<Ended>, mend: &str, main: &str) -> String
         (Ended::Unrun, _) => ": nix didn't run here, so nothing is known of the checks; ask \
                               again once it does"
             .to_owned(),
-        (Ended::Itself, None) => own,
-        (Ended::Itself, Some(Ended::Itself)) => format!(
-            ", and not for a fault of its own alone: they don't build at origin's main, \
-             {main}, either. Where main fails one, whoever broke it or this head mends it, \
-             and every head behind main waits; where nix itself failed, ask again once it \
-             builds"
-        ),
-        // A main stopped or never begun says nothing of its checks.
-        (Ended::Itself, Some(_)) => format!(
-            "{own}. Whether origin's main, {main}, builds them isn't known: its build \
-             there didn't end by itself"
-        ),
+        (Ended::Itself | Ended::Builder(_), None) => own,
+        // A main stopped or never begun says nothing of its checks,
+        // nor one nix fails at, or that fails them together and none
+        // alone.
+        (Ended::Itself | Ended::Builder(_), Some(unknown)) => {
+            format!("{own}. Whether origin's main, {main}, builds them isn't known: {unknown}")
+        }
     }
 }
 
@@ -479,13 +509,7 @@ fn lacks(said: &str, check: &str) -> bool {
 /// a space: the tree's text writes a check's log, and the refusal goes
 /// to whoever asked.
 fn failed(ran: &Output, said: &str, seconds: u64) -> Unbuilt {
-    let lines: Vec<String> = said
-        .lines()
-        .map(|line| {
-            let plain = |letter: char| if letter.is_control() { ' ' } else { letter };
-            line.chars().map(plain).collect()
-        })
-        .collect();
+    let lines: Vec<String> = said.lines().map(super::plainly).collect();
     let last = lines[lines.len().saturating_sub(SAID)..].join("\n");
     let (ended, how) = match ran.status.code() {
         Some(code) if STOPPED.contains(&code) => (
@@ -493,7 +517,10 @@ fn failed(ran: &Output, said: &str, seconds: u64) -> Unbuilt {
             format!("stopped, not done within {seconds} seconds"),
         ),
         Some(code) if UNRUN.contains(&code) => (Ended::Unrun, ran.status.to_string()),
-        Some(_) => (Ended::Itself, ran.status.to_string()),
+        Some(_) => (
+            red::builder(said).map_or(Ended::Itself, Ended::Builder),
+            ran.status.to_string(),
+        ),
         None => (Ended::Killed, ran.status.to_string()),
     };
     Unbuilt {
@@ -502,5 +529,6 @@ fn failed(ran: &Output, said: &str, seconds: u64) -> Unbuilt {
     }
 }
 
+mod red;
 #[cfg(test)]
 pub(super) mod tests;

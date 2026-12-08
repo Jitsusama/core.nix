@@ -194,6 +194,7 @@ in
         "Places.js"
         "Reopening.js"
         "SessionLines.js"
+        "SessionStarts.js"
         "Viewers.js"
       ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
@@ -533,6 +534,9 @@ in
       cp ${notices} Notices.qml
       export SPAWN_DECIDE=${../tests/stand-ins/spawn-decide.sh} DECIDED=$PWD/decided
       touch $DECIDED
+      # The pi the machine names, as the shell's unit tells it, with a
+      # quote and a space in it for the shell's quoting to carry.
+      export MACHINES_PI="/a/machine's own/pi"
       mkdir -p $HOME/.config/pi/agentic-harness.pi
       # The harness keeps each extension's settings under sections
       # (lib/internal/config/loader.ts), as Joel's own file does.

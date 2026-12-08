@@ -269,7 +269,13 @@ change to nix-offload, which moves none, sends one VM test's subtests
 through itself with `run-subtests --there` instead. `merge-net ready COMMIT`,
 asked before a head merges, refuses one at which no `changed-checks` run
 that built what it named passed, from nix-offload's record of what passed
-at each commit. A head behind origin's main merges as it stands where
+at each commit. Asked of a head origin's main already holds, it says so and
+ends 1, nothing being left to merge, before it asks whether it is main's own.
+A yes is said, printed and kept only where origin's main, read again, still
+stands where the head was weighed against it: where it moved, the head is
+weighed again at the main that is, three times at most, and then told to ask
+again (`tools/merge-net/src/ready/stands.rs`).
+A head behind origin's main merges as it stands where
 main has moved none of its files since. Where main has moved one, or one
 in a crate the change's crates read or are read by, `ready` builds again,
 at what the head lands as, each check the earlier pass's run named, VM
@@ -324,12 +330,17 @@ doesn't hold, and no `needs` there can name it. So a head whose files
 main's list has named more for since takes main in and is gated again,
 as does a lock change whose base holds another `lock-after.txt` than
 main's; for the rest, asking with a merge-net built from main and
-running what it names is enough. `ready` refuses before any of this when
+running what it names is enough. `ready` refuses before any of this, but
+for saying that main holds a head already, when
 the merge-net asked isn't the one main builds: the program knows each
 source file it was built from, as git names it, and says which main
 holds otherwise, so a lane landing its own change can't be answered by
-rules main has left; the refusal gives the `nix build` that builds
-main's. It then builds the checks `tools/merge-net/at-the-merge.txt` names
+rules main has left. An older merge-net builds main's with nix itself,
+asks it `needs` where the commit asked of is the one checked out, and
+hands it the ask, ending on its yes or no; where nix can't build it, or the
+merge-net handed the ask is older too, it refuses and gives the `nix
+build` that builds main's, and the one handed the ask says last to ask again.
+It then builds the checks `tools/merge-net/at-the-merge.txt` names
 at what the head lands as, the head itself where it holds main and else
 the commit merging it into main makes, and refuses a head they fail at:
 each judges the whole tree, so two changes that touch no file of each
@@ -348,11 +359,18 @@ only after a build that ended by itself: one stopped at its limit, ended
 by a signal or never begun says which on the refusal's last line, that
 nothing is known of the checks, and to ask again. A signal nix handles
 itself, as an interrupt, ends it with a failure of its own, which reads as
-a build that ended by itself. A main that fails them
-as well refuses every head behind it until it is mended, and the refusal
-says the fault isn't the head's alone, after what main's build said; a
-main whose build didn't end by itself is said as unknown, never as
-failing. What a build said is quoted with each control character made a
+a build that ended by itself. A check main fails as well is main's own
+red, which holds no head: each is built alone at main to find which fail
+there, a failure read as a check's only where nix says a builder failed, and
+a head merges where the rest pass at what it lands as and each of main's red
+fails there as it does at main, by the end of its log, with main's red named
+and quoted beside its yes (`tools/merge-net/src/ready/merged/red.rs`). Such
+a head isn't weighed for those checks: a fault of its own that leaves the end
+of their log as it was shows only once main is mended. A head that changes
+what main's red says adds to it or mends part of it, and waits for main's
+mend. A main whose build didn't end by itself, that nix failed at for a
+reason of its own, or that fails them together and none alone, is said as
+unknown, never as failing. What a build said is quoted with each control character made a
 space, so an escape a check's log carries reaches no terminal as one;
 other marks, and lines that read as merge-net's own, pass as they are.
 Two heads
@@ -619,6 +637,16 @@ whose own checks no builder took, or that the store shut any build of out, says
 so in its finding, and its test is listed the next time it is found flaky. A
 store that drops a connection mid-build says other
 words and fails as before.
+A round that fails before its tests run, as one does where main's checks
+can't be compared or main can't be fetched, blames no merge: it is said in the
+net's journal and tried again two minutes on. Two or more such rounds in a
+row, or rounds whose tests no builder took, are a finding of kind `unwatched`
+for the net itself once a quarter hour has gone by since the first began,
+since no round watches main while they last. It is written once for those
+rounds, and again if rounds stop ending again after one that ended. The rounds
+are counted in `~/.local/state/net/unwatched.json`, which is there for as long
+as they go on and so outlasts a net that restarts; a round a hold kept idle
+neither ends the count nor adds to it.
 A failure already found fixed forward at a head isn't searched again when a
 restarted round hears it. A round ends with its tests: its searches, and the
 PRs that list its flaky tests, settle beside the rounds after it, each kept in
@@ -732,7 +760,17 @@ helpers' names. `the-launcher-answers-whats-typed-on-niri` is the first, in
 seconds where the same cases took minutes in
 `vm-desktop-launcher-finds-by-name`.
 
-Two things it can't do, so they stay in a machine. Nested, niri has one
+A terminal is typed into there too. `portal-takes-keys-in-kitty-on-niri`
+opens the portal in the account's kitty, with its own configuration, and
+types with wtype, Shift+Escape with Shift held as a keyboard sends it, so
+what kitty makes of that chord and what it passes on from the program
+inside it are held as Joel meets them, where the portal's own tests type
+through a pseudo-terminal. It asserts through niri's windows, the desktop's
+clipboard and the text kitty says its screen holds, and waits on that text
+before each next key. Its output is the screen after each step, a picture
+each, kept for a person to look at; no step is held to what one shows.
+
+Two things a nested niri can't do, so they stay in a machine. Nested, niri has one
 output that never goes, so screens coming and going need a VM. And keys
 typed there with wtype never reached niri's binds, so a check runs what a
 bind runs rather than pressing it. A case needing the machine's battery,

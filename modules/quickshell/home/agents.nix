@@ -12,6 +12,7 @@
   "opens-in-sessions.sh"
   "SessionLines.js"
   "SessionTalks.js"
+  "SessionStarts.js"
   "SessionWindows.js"
   "TalkAttached.qml"
   "TalkCommands.qml"
