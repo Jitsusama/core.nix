@@ -231,6 +231,19 @@ pub struct Folders {
     /// reads the map as it stood and puts a new one in its place, so a
     /// read beside a scan still finds every presence kept.
     kept: Arc<Mutex<Arc<BTreeMap<String, Kept>>>>,
+    /// The `at` each far session's machine last said to this store,
+    /// with that machine, by its file's name: a word that moved its
+    /// stamp alone is kept here, unwritten ([`TICKS_FOR`]), and read
+    /// over what the file holds where it is the later. Let go once a
+    /// scan reads no such file. A mark of out of reach writes the one
+    /// it is made over. A process that ends holding one unwritten
+    /// loses it, so the next reads that `at` as written, up to five
+    /// minutes early, until its machine says it again, which one out
+    /// of reach doesn't until it is back.
+    said: Arc<Mutex<BTreeMap<String, (String, Value)>>>,
+    /// Whether this store writes each word of a far session whole
+    /// ([`Self::writing_each`]).
+    each: bool,
     /// The presence files the scans couldn't read, and when one last said
     /// why it came up short.
     patience: Arc<Mutex<Patience>>,
@@ -677,7 +690,11 @@ impl Folders {
     }
 
     /// The mesh kept in `dir`, its two folders made if they are missing,
-    /// with claims kept as locks in `claims`.
+    /// with claims kept as locks in `claims`. It is opened as a node's
+    /// own store, which keeps a far session's stamp unwritten: one
+    /// opened in any process but the node's is to be turned to writing
+    /// each ([`Self::writing_each`]), or its node reads such a stamp up
+    /// to five minutes behind.
     pub fn open(dir: &Path, claims: &Path) -> io::Result<Self> {
         fs::create_dir_all(dir.join("messages"))?;
         fs::create_dir_all(dir.join("presence"))?;
@@ -696,6 +713,8 @@ impl Folders {
             told: Arc::default(),
             watching: Arc::default(),
             kept: Arc::default(),
+            said: Arc::default(),
+            each: false,
             patience: Arc::default(),
             reading: Arc::default(),
             leased: Arc::default(),
@@ -940,7 +959,7 @@ impl Folders {
                     continue;
                 }
             };
-            if let Some(same) = kept.get(&name).filter(|one| one.stamp == stamp).cloned() {
+            if let Some(same) = self.kept_same(&kept, &name, stamp) {
                 seen.insert(name, same);
                 continue;
             }
@@ -969,7 +988,7 @@ impl Folders {
             .min();
         let read = read_of(&seen);
         let bodiless = seen.values().any(|one| one.body.is_none());
-        *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Arc::new(seen);
+        self.keeps_seen(seen, &unread);
         self.patience().unread = unread;
         if let Some(why) = &short {
             self.says_short(now, format_args!("{why}"));
@@ -1032,7 +1051,7 @@ impl Folders {
         let error = match read {
             Err(error) if !fails_for_the_file(&error) => Some(error),
             read => match kept_from(stamp, read) {
-                Some(kept) => return Tried::Kept(kept),
+                Some(kept) => return Tried::Kept(self.as_said(name, kept)),
                 None => None,
             },
         };
@@ -1104,6 +1123,130 @@ impl Folders {
         true
     }
 
+    /// This store as one that writes each word of a far session
+    /// whole, as every store but a node's own must ([`TICKS_FOR`]): a
+    /// dialled link's end and a command run in processes of their
+    /// own, whose node reads each presence through another store,
+    /// which holds nothing this one would keep unwritten.
+    #[must_use]
+    pub fn writing_each(mut self) -> Self {
+        self.each = true;
+        self
+    }
+
+    /// The `at` each far session's machine last said to this store.
+    fn said(&self) -> MutexGuard<'_, BTreeMap<String, (String, Value)>> {
+        // Each change to the map is whole whether or not its thread
+        // went on: an insert, a remove, a clear, or a keeping of names
+        // by a look in two maps, which can't stop part-way.
+        self.said.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Holds `said`, a machine and the `at` it said, of the presence
+    /// `file`, or none where `said` is none.
+    fn holds(&self, file: &str, said: Option<(String, Value)>) {
+        let mut held = self.said();
+        match said {
+            Some(said) => held.insert(file.to_owned(), said),
+            None => held.remove(file),
+        };
+    }
+
+    /// Begins a word of the presence `file` whose machine and `at` are
+    /// `now`, or none where none is to be held. An `at` later than the
+    /// one held is held only once the file has moved ([`Self::says`]),
+    /// so no reading made meanwhile takes an `at` that then isn't kept.
+    /// Any other, and none, is held from before the file moves, since
+    /// a reading only ever puts a held `at` over an earlier one.
+    fn saying(&self, file: &str, now: Option<(String, Value)>) -> Saying {
+        let before = self.said().get(file).cloned();
+        let later = match (&before, &now) {
+            (_, None) => false,
+            (None, Some(_)) => true,
+            (Some((_, was)), Some((_, at))) => matches!(
+                (time_of(Some(was)), time_of(Some(at))),
+                (Some(was), Some(at)) if at > was
+            ),
+        };
+        if !later {
+            self.holds(file, now.clone());
+        }
+        Saying { before, now, later }
+    }
+
+    /// Ends the word `saying` began of the presence `file`, whose file
+    /// `moved`, touched or written, or didn't: a later `at` is held
+    /// once it has, and what was held before goes back where it
+    /// hasn't, since the file then stands as it was.
+    fn says(&self, file: &str, saying: Saying, moved: bool) {
+        match (saying.later, moved) {
+            (true, true) => self.holds(file, saying.now),
+            (false, false) => self.holds(file, saying.before),
+            _ => {}
+        }
+    }
+
+    /// The `at` to put over `body`, read from the presence file `name`:
+    /// the one its machine last said to this store, where one is held
+    /// ([`TICKS_FOR`]) and is later than the file's. One held of a
+    /// machine whose word the file no longer is is let go.
+    fn said_over(&self, name: &str, body: &Value) -> Option<Value> {
+        let mut said = self.said();
+        let (machine, at) = said.get(name)?;
+        if body.get(MACHINE).and_then(Value::as_str) != Some(machine) {
+            said.remove(name);
+            return None;
+        }
+        let later = matches!(
+            (time_of(body.get("at")), time_of(Some(at))),
+            (Some(written), Some(said)) if said > written
+        );
+        later.then(|| at.clone())
+    }
+
+    /// What the last scan `kept` of the presence file `name`, where its
+    /// `stamp` stands, as its machine last said it: a stamp may stand
+    /// through a word that moved the `at` alone, where the file's time
+    /// is told coarsely.
+    fn kept_same(&self, kept: &BTreeMap<String, Kept>, name: &str, stamp: Stamp) -> Option<Kept> {
+        let same = kept.get(name).filter(|one| one.stamp == stamp)?;
+        Some(self.as_said(name, same.clone()))
+    }
+
+    /// Keeps what a scan read as `seen`, and lets go of each `at` held
+    /// of a file it neither read nor left `unread`: one that stands no
+    /// more, one that couldn't be looked at, or one laid since the
+    /// scan listed the folder. Of the last two the file's own `at` is
+    /// read until its machine says it again.
+    fn keeps_seen(&self, seen: BTreeMap<String, Kept>, unread: &BTreeMap<String, Unread>) {
+        (self.said()).retain(|name, _| seen.contains_key(name) || unread.contains_key(name));
+        *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Arc::new(seen);
+    }
+
+    /// `kept`, read from the presence file `name`, as its machine last
+    /// said it ([`Self::said_over`]).
+    fn as_said(&self, name: &str, mut kept: Kept) -> Kept {
+        if let Some(body) = kept.body.as_mut()
+            && let Some(at) = self.said_over(name, body)
+            && let Some(fields) = Arc::make_mut(body).as_object_mut()
+        {
+            fields.insert("at".to_owned(), at);
+        }
+        kept
+    }
+
+    /// The presence `file` as its machine last said it: what the file
+    /// holds, under the `at` said since ([`Self::said_over`]).
+    fn said_in(&self, presence: &Folder, file: &str) -> Option<Value> {
+        let mut body = read_in::<Value>(presence, file)?;
+        if let Some(at) = self.said_over(file, &body)
+            && let Some(fields) = body.as_object_mut()
+        {
+            fields.insert("at".to_owned(), at);
+        }
+        Some(body)
+    }
+
     /// What the scans keep of where they fell short.
     fn patience(&self) -> MutexGuard<'_, Patience> {
         self.patience.lock().unwrap_or_else(PoisonError::into_inner)
@@ -1124,6 +1267,7 @@ impl Folders {
         patience.unread.clear();
         drop(patience);
         *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Arc::default();
+        self.said().clear();
         if closed {
             let alone = self.alone();
             said!(
@@ -2224,8 +2368,14 @@ impl Store for Folders {
             }
             _ => super::Stubbed::Apart,
         };
+        // What is kept of it as `machine`'s own word, which a word that
+        // moved its stamp alone is not written over.
+        let mut kept = None;
         let whose = match (held, mine) {
-            (Some((held, _)), _) if held.machine.as_deref() == Some(machine) => None,
+            (Some((held, was)), _) if held.machine.as_deref() == Some(machine) => {
+                kept = Some(was);
+                None
+            }
             (Some((held, _)), _) if stubbed == super::Stubbed::Replaces => {
                 // What the stub's teller held with it goes with it,
                 // first, so the leases its machine says next are kept.
@@ -2257,7 +2407,27 @@ impl Store for Folders {
         fields.remove(UNREACHABLE_SEEN);
         fields.remove(UNREACHABLE_SEEN_FOR);
         fields.insert(MACHINE.to_owned(), Value::String(machine.to_owned()));
+        // A stamp alone is kept unwritten and vouched for by the file's
+        // time, as a link does for one it carried; one that can't be
+        // is written. So is each where this store isn't the node's
+        // that reads the folder, and each in a closed folder,
+        // where a write also makes the copy this account reads and
+        // lays the file again under it.
+        let keeps = !self.each && !presence.closed();
+        let at = body.get("at").filter(|_| keeps).cloned();
+        let saying = self.saying(&file, at.map(|at| (machine.to_owned(), at)));
+        if keeps
+            && kept.is_some_and(|kept| ticked(&kept, &body))
+            && presence.touch(&file, SystemTime::now()).is_ok()
+        {
+            self.says(&file, saying, true);
+            self.wrote(&file);
+            // No write follows for the watch to tell of.
+            self.tell_presence();
+            return Ok(());
+        }
         let written = write_presence(&presence, &file, &body);
+        self.says(&file, saying, written.is_ok());
         self.wrote(&file);
         written
     }
@@ -2272,7 +2442,7 @@ impl Store for Folders {
         let Some((presence, file)) = self.carried(session, machine)? else {
             return Ok(());
         };
-        let Some(mut body) = read_in::<Value>(&presence, &file) else {
+        let Some(mut body) = self.said_in(&presence, &file) else {
             return Ok(());
         };
         let Some(fields) = body.as_object_mut() else {
@@ -2304,7 +2474,7 @@ impl Store for Folders {
         let Some((presence, file)) = self.carried(session, machine)? else {
             return Ok(());
         };
-        let Some(mut body) = read_in::<Value>(&presence, &file) else {
+        let Some(mut body) = self.said_in(&presence, &file) else {
             return Ok(());
         };
         let Some(fields) = body.as_object_mut() else {
@@ -2342,12 +2512,15 @@ impl Store for Folders {
         };
         // Letting it go matters more than remembering it, so a record
         // that can't be written is told, never in the way.
-        if let Some(body) = read_in::<Value>(&presence, &file)
+        if let Some(body) = self.said_in(&presence, &file)
             && let Err(error) = self.keep_gone(session, machine, body)
         {
             said!("couldn't keep {session} from {machine} as gone: {error}");
         }
         let removed = presence.remove(&file);
+        if removed.is_ok() {
+            self.said().remove(&file);
+        }
         self.wrote(&file);
         removed?;
         // Leases another machine told of the session were never this
@@ -3207,6 +3380,50 @@ fn write_in(folder: &Folder, name: &str, body: &Value) -> io::Result<()> {
     folder.write_whole(name, &bytes)
 }
 
+/// How long a far session's `at` may stand unwritten in its file while
+/// nothing else it says moves, in milliseconds. What reads this store
+/// while it runs reads the `at` last said all the same
+/// ([`Folders::said_over`]), so only a store whose process is the
+/// folder's reader keeps one unwritten: the node's own, never a
+/// dialled link's or a command's ([`Folders::writing_each`]). The
+/// file itself is read by the node's next run, until each machine
+/// says its sessions again, and by this machine's sessions, whose
+/// harness takes a starting session's last presence as its own
+/// restart, and keeps its address, within ten minutes of that
+/// presence's `at`: five leaves that reading half its room where the
+/// file is one kept here of the session elsewhere.
+const TICKS_FOR: i64 = 5 * 60 * 1000;
+
+/// The time `at`, a presence's stamp, says, where it reads as one.
+fn time_of(at: Option<&Value>) -> Option<jiff::Timestamp> {
+    at.and_then(Value::as_str)?.parse().ok()
+}
+
+/// Whether `said`, a far session's presence as it would be written,
+/// moves no more of `kept`, what its file holds, than its stamp: the
+/// same in every other word, with the same `at` or one no earlier than
+/// the file's and under [`TICKS_FOR`] after it. Where they differ and
+/// either reads as no time it is more, and is written. Of 992
+/// presences one machine's node wrote in a minute on 8 December, 464
+/// were the size they had been, as one whose stamp alone moved is.
+fn ticked(kept: &Value, said: &Value) -> bool {
+    let (Some(kept), Some(said)) = (kept.as_object(), said.as_object()) else {
+        return false;
+    };
+    let (was, now) = (kept.get("at"), said.get("at"));
+    let on = |was: jiff::Timestamp, now: jiff::Timestamp| {
+        now.as_millisecond().saturating_sub(was.as_millisecond())
+    };
+    let stamped = was == now
+        || matches!(
+            (time_of(was), time_of(now)),
+            (Some(was), Some(now)) if now >= was && on(was, now) < TICKS_FOR
+        );
+    stamped
+        && kept.len() == said.len()
+        && (said.iter()).all(|(word, says)| word == "at" || kept.get(word) == Some(says))
+}
+
 /// The most a presence another end says may be, as written, in bytes:
 /// a mebibyte, where one is a few kilobytes. It is far under what a
 /// file of the mesh's is read to, 8 MiB, so nothing the node writes
@@ -3271,6 +3488,15 @@ fn read_of(kept: &BTreeMap<String, Kept>) -> Vec<(Arc<Value>, Option<Arc<Facts>>
     kept.values()
         .filter_map(|one| Some((one.body.clone()?, one.facts.clone())))
         .collect()
+}
+
+/// A word of a far presence under way: the machine and `at` held of
+/// it `before`, those it says `now`, and whether its `at` is the
+/// `later` ([`Folders::saying`]).
+struct Saying {
+    before: Option<(String, Value)>,
+    now: Option<(String, Value)>,
+    later: bool,
 }
 
 /// A session another machine ran, as kept once let go here.
@@ -7316,6 +7542,157 @@ mod tests {
             .mark_unreachable("there", "kestrel", 9, Some(3))
             .expect("seen by a clock behind");
         assert_eq!(marks(), (json!(7), json!(7)), "seen no sooner than it went");
+    }
+
+    // A far session's presence taken away behind the store and laid
+    // again is read as it then lies: nothing its machine said of the
+    // one before is read over it.
+    #[test]
+    fn a_far_presence_laid_again_is_read_as_it_lies() {
+        let (_dir, store) = store();
+        let read = || {
+            let all = store.presences();
+            all.first().map(|one| one.body["at"].clone())
+        };
+        for at in ["2026-12-08T11:00:00Z", "2026-12-08T11:01:00Z"] {
+            let says = json!({"session": "there", "at": at});
+            (store.put_presence("there", "kestrel", &says)).expect("its machine's word is kept");
+            assert_eq!(read(), Some(json!(at)), "read as its machine said it");
+        }
+        let file = store.presence().join("there.json");
+        fs::remove_file(&file).expect("taken away");
+        assert_eq!(read(), None, "taken away, it is read as none");
+        let earlier = "2026-12-08T10:00:00Z";
+        let laid = json!({"session": "there", "machine": "kestrel", "at": earlier});
+        fs::write(&file, laid.to_string()).expect("laid again");
+        assert_eq!(read(), Some(json!(earlier)), "laid again, as it lies");
+    }
+
+    // A far session's presence said again with its `at` alone moved is
+    // vouched for by its file's time and not written: of 992 presences
+    // one machine's node wrote in a minute on 8 December, 464 were the
+    // size they had been, as one whose stamp alone moved is. Anything
+    // else that moved is written whole, a word no longer said among
+    // it, as is an `at` five minutes on from the one written, one that
+    // went back, one that reads as no time, and one whose file can't
+    // be touched.
+    #[test]
+    fn a_far_presence_whose_stamp_alone_moved_is_vouched_for_unwritten() {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        let (_dir, store) = store();
+        let put = |at: &str, step: Option<&str>| {
+            let mut says = json!({"session": "there", "at": at});
+            if let Some(step) = step {
+                says["step"] = json!(step);
+            }
+            store
+                .put_presence("there", "kestrel", &says)
+                .expect("its machine's word of it is kept");
+        };
+        let file = store.presence().join("there.json");
+        // The file as it stands: which it is, and its `at` and `step`.
+        let written = || {
+            let body = fs::read(&file).expect("its file is there");
+            let body: Value = serde_json::from_slice(&body).expect("a presence");
+            let which = fs::metadata(&file).expect("its file is there").ino();
+            (which, body["at"].clone(), body["step"].clone())
+        };
+        put("2026-12-08T11:00:00Z", Some("a"));
+        let first = written();
+        age(&file);
+        put("2026-12-08T11:01:00Z", Some("a"));
+        assert_eq!(written(), first, "a stamp alone isn't written");
+        assert_ne!(time(&file), Some(aged()), "its file's time says it stands");
+        put("2026-12-08T11:04:59Z", Some("a"));
+        put("2026-12-08T11:04:59Z", Some("a"));
+        assert_eq!(written(), first, "nor one under five minutes on, twice");
+        put("2026-12-08T11:05:00Z", Some("a"));
+        let fifth = written();
+        assert_eq!(fifth.1, json!("2026-12-08T11:05:00Z"), "five minutes on");
+        assert_ne!(fifth.0, first.0, "is written, as another file");
+        put("2026-12-08T11:05:30Z", Some("b"));
+        let more = (json!("2026-12-08T11:05:30Z"), json!("b"));
+        assert_eq!((written().1, written().2), more, "more than its stamp");
+        put("2026-12-08T11:06:00Z", None);
+        let less = (json!("2026-12-08T11:06:00Z"), Value::Null);
+        assert_eq!((written().1, written().2), less, "a word said no more");
+        put("2026-12-08T11:05:00Z", None);
+        assert_eq!(written().1, json!("2026-12-08T11:05:00Z"), "one gone back");
+        put("no time", None);
+        assert_eq!(written().1, json!("no time"), "one that reads as no time");
+        put("2026-12-08T11:05:10Z", None);
+        assert_eq!(written().1, json!("2026-12-08T11:05:10Z"), "one over it");
+        // Root opens any file, so there it is touched as any is.
+        if !rustix::process::geteuid().is_root() {
+            fs::set_permissions(&file, fs::Permissions::from_mode(0o444)).expect("shut");
+            put("2026-12-08T11:06:10Z", None);
+            let shut = json!("2026-12-08T11:06:10Z");
+            assert_eq!(written().1, shut, "one whose file can't be touched");
+        }
+    }
+
+    // What reads this store reads the `at` a machine last said, written
+    // or not: the node dates a session's leaving by it and orders two
+    // machines' words of one session by it. Each such word is told, as a
+    // write is by the watch. The record kept as the session is let
+    // go holds it, a word refused after it leaving it so, and a mark
+    // of out of reach writes it. It is read over that machine's word
+    // alone, and a store opened over the folders again reads what
+    // was written.
+    #[test]
+    fn a_far_stamp_left_unwritten_is_read_as_it_was_said() {
+        let (dir, store) = store();
+        let put = |session: &str, at: &str| {
+            let says = json!({"session": session, "at": at});
+            (store.put_presence(session, "kestrel", &says)).expect("its machine's word is kept");
+        };
+        let file = |session: &str| store.presence().join(format!("{session}.json"));
+        let written = |session: &str| {
+            let body = fs::read(file(session)).expect("its file is there");
+            let body: Value = serde_json::from_slice(&body).expect("a presence");
+            body["at"].clone()
+        };
+        let read = |store: &Folders, session: &str| {
+            let all = store.presences();
+            let one = all.iter().find(|one| one.session == session);
+            one.expect("it is read").body["at"].clone()
+        };
+        let (first, said) = ("2026-12-08T11:00:00Z", "2026-12-08T11:04:00Z");
+        for session in ["gone", "marked", "stays"] {
+            put(session, first);
+            assert_eq!(read(&store, session), json!(first), "{session} as written");
+            put(session, "2026-12-08T11:02:00Z");
+            let next = json!("2026-12-08T11:02:00Z");
+            assert_eq!(read(&store, session), next, "then as said");
+            put(session, said);
+            assert_eq!(written(session), json!(first), "{session} is unwritten");
+            assert_eq!(read(&store, session), json!(said), "and read as said");
+        }
+        // Watched only from here. A touch is no change the watch
+        // tells, so where none from before the watch is told either,
+        // as on Linux, the change is the store's own word.
+        let mut changes = store.changes().expect("the store tells its changes");
+        put("stays", "2026-12-08T11:04:30Z");
+        let told = changes.changes.try_recv();
+        assert_eq!(told, Ok(Change::Presence), "a stamp alone is told");
+        let large = json!({"session": "gone", "at": "2026-12-08T11:04:30Z",
+                           "step": "x".repeat(PRESENCE_MOST)});
+        let refused = store.put_presence("gone", "kestrel", &large);
+        assert!(refused.is_err(), "a word too large is refused");
+        store.remove_presence("gone", "kestrel").expect("let go");
+        let gone = store.gone();
+        assert_eq!(gone.len(), 1, "one is kept as gone");
+        assert_eq!(gone[0].body["at"], json!(said), "dated by the last kept");
+        store
+            .mark_unreachable("marked", "kestrel", 7, None)
+            .expect("marked out of reach");
+        assert_eq!(written("marked"), json!(said), "a mark writes it");
+        let (mesh, claims) = (dir.path().join("mesh"), dir.path().join("claims"));
+        let again = Folders::open(&mesh, &claims).expect("the folders open again");
+        assert_eq!(read(&again, "stays"), json!(first), "what was written");
+        let anothers = json!({"session": "stays", "machine": "tern", "at": first});
+        fs::write(file("stays"), anothers.to_string()).expect("another's word");
+        assert_eq!(read(&store, "stays"), json!(first), "never over another's");
     }
 
     #[test]
