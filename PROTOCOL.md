@@ -7687,23 +7687,29 @@ session says of itself:
   `owner.startedAt` says, in milliseconds since 1970, and named `pi`
   whole; where no other such session claims that process; and where
   `lsof`, run from `/usr/sbin` and asked to look up no network name
-  and no port's, and to warn of nothing (`-n -P -w`), names the
-  session's log among the files it holds open. Each tool is given
+  and no port's, and to warn of nothing (`-n -P -w`, the last
+  changing nothing the node reads), names the session's log among
+  the files it holds open. Each tool is given
   five seconds, and one still running then is killed: a
   `ps` that can't be run, ends badly or goes on past that refuses the
   ask, and an `lsof` that does backs no claim. A killed tool is
   waited on one second more to end, so one the kernel can't end, as
   on a mount that answers nothing, holds the ask that much longer
-  and is then left where it is. The node counts each tool from
+  for each tool it runs, an `lsof` for each claim it backs among
+  them, and is then left where it is. The node counts each tool from
   before it starts until it was waited for and its output read to
   the end, a tool so left among them, `ps` and `lsof` each apart,
   and asks no more of one while 64 of it are counted. An ask that
   finds as many waits up to five seconds for a place, unless every
   one counted was left, so asks that come together take their
-  turn; one given no place is not asked, tells nothing as one cut
-  off does, and the log says so, once a minute at most: `this node
-  asks no TOOL just now`, with how many are counted, how many of
-  them were left, and the most.
+  turn; one given no place is not asked, and the log says so, once
+  a minute at most: `this node asks no TOOL just now`, with how
+  many are counted, how many of them were left, and the most. A
+  tool not asked is the node's own lack: an `lsof` not asked backs
+  no claim, and a `ps` not asked is read as the strictest fence
+  wherever an asker is judged by a listing, each as one cut off
+  is, but a `ps` not asked also refuses a steer said as the
+  person's, which one cut off doesn't, as said below.
   An `owner` that names a
   host proves nothing there, since no host's record is read. This
   fences habit alone, as it does for a session no fence holds
@@ -7727,10 +7733,12 @@ session says of itself:
   kept in `holders-<realm>.json` beside `carries.jsonl`, in the
   node's own state. A holder whose start couldn't be listed is kept
   with no start where its hold was started in a fence, and then
-  counts by its id alone, which tells whatever holds that id no
-  looser than the hold's fence and is forgotten once no process
-  holds the id; so is one in a file a node kept before it kept
-  starts. One started in no fence with no start is no hold. A
+  counts by its id alone: whatever holds that id, or runs below
+  it, is told no looser than the hold's fence where a session
+  claims it and as strict where none does, and the hold is
+  forgotten at the next held start once no process holds the id;
+  so is one in a file a node kept before it kept starts. One
+  started in no fence with no start is no hold. A
   start that fences itself tighter where the node doesn't read it,
   as inside a script of its own or after an option of `env`
   (`env -i PI_SANDBOX=strict pi`), is kept by the node's looser
@@ -7762,33 +7770,50 @@ session says of itself:
   start is placed in one, and as strict where such a hold is told
   by its holder's id alone, since that id may be a later
   process's and the asker must be judged no looser than with no
-  hold at all; a hold started in none, or a line that moved
-  between two listings that each told one, adds nothing there,
-  but a listing that isn't there does: never asked of `ps`, the
-  node's count of them being full, or asked and telling nothing,
-  it is read as strict, since a process of the account can fill
-  the count, or starve `ps`, for one listing and not the next. So
-  is the listing that tells which sessions claim the asker: never
-  asked, or asked and telling nothing of the asker, as a `ps`
-  that couldn't be started, ended badly, ran past its time or
-  left the asker itself out does, an empty listing among them,
-  the asker is judged under no fence, the strictest, and named as
-  claimed by none, where it would otherwise be judged without the
-  stricter word of a session above it. Who reads a cell's tray is
-  judged so too: an asker whose line wasn't listed is never the
-  person there, and what refuses it says why. The person's
-  own ask is judged so too where that listing fails once, so a
-  refusal that names how such an asker was judged says which of
-  the three made it strict and what mends it: `this node asked no
-  ps of the processes above it`, or `this machine's ps listed
-  nothing of the processes above it just now`, each with `asking
-  again`, or `hold "ID" is remembered by its holder's process id
-  N alone`, with that an ask from no process below that id isn't
-  judged so. The node's log says the same of each start so
-  judged: `the asker of a start, process N, is judged a strictly
-  fenced agent and claimed by no session`, and why. A start
-  nothing refuses is started strictly fenced, and only the log
-  says why. A process whose parent ended hangs off the first
+  hold at all; a hold started in none adds nothing there, and
+  neither does a doubt of a line the listings told: a process
+  left out of one, the asker among them, two listings that tell
+  two lines, a holder's start left out, more than 64 forebears.
+  Nor do holds the node can't tell at all. A listing that isn't
+  there does: never asked of `ps`, the node's count of them being
+  full or no thread to read it started, or asked and telling
+  nothing, it is read as strict, since a process of the account
+  can fill the count, or starve `ps`, for one listing and not the
+  next. So is the listing that tells which sessions claim the
+  asker: never asked, or asked and telling nothing of the asker,
+  as a `ps` that couldn't be started, ended badly, ran past its
+  time or left the asker itself out does, an empty listing among
+  them, the asker is judged under no fence, the strictest, and
+  named as claimed by none, where it would otherwise be judged
+  without the stricter word of a session above it. A listing that
+  holds the asker and leaves a forebear out ends its line there,
+  so a claim above the gap isn't read. Who reads a cell's tray is
+  judged by the same listing: an asker whose line wasn't listed
+  is never the person there, and what refuses it ends with why;
+  no hold's fence is read for it, so an asker no session claims
+  reads a tray as the names `ps` gives it and its forebears tell.
+  The person's own ask is judged so too where that listing fails
+  once, and an asker whose process is gone for good is told the
+  same, though asking again mends nothing for it. Four refusals
+  that name how an asker was judged, a relay's, a carry's, a
+  lend's and a starter's end's, and the tray's, say which of the
+  three made it strict and what mends it:
+  ``this node asked no `ps` of the processes above it``, or
+  ``this machine's `ps` listed nothing of the processes above it
+  just now``, each with `asking again`, or `hold "ID" is
+  remembered by its holder's process id N alone`, with that an
+  ask from no process below that id isn't judged so. The first
+  two are said of a holds' listing too, in the same words, though
+  those speak of a session's claim. A refusal reached another
+  way, a run's among them, says only how the asker was judged,
+  and one made strict by a `ps` that failed where the asker's own
+  name is read says no why. The node's log says why of each start
+  asked of this node so judged, and of each look ahead of one, as
+  often as its asker asks: `the asker of a start, process N, is
+  judged a strictly fenced agent and claimed by no session`, and
+  why. A start relayed from another node, and a fork, say no such
+  line. A start nothing refuses is started strictly fenced, and
+  only the log says why. A process whose parent ended hangs off the first
   process, on no holder's line, and is judged by what its session
   says, or as the person where none claims it. Where a Mac's pi
   lays its own profile round each command, the fence told is the
@@ -12392,10 +12417,12 @@ without that word, so it refuses all such steers from a node too old to
 say it. On a Mac no asker can be read while `ps` is missing, ends
 badly or runs past the five seconds it is given, which a loaded
 machine can bring on and a process of the account can at will. Nor
-can one `ps` lists with a forebear it doesn't, or one whose first 64
-forebears, itself counted, hold no pi and don't reach the first
-process, which an agent can make of itself while `ps` is in good
-health. So there an agent's steer marked as the person's can reach a
+can one `ps` doesn't list, one it lists with a forebear it doesn't
+before any pi or pi host on its line, or one whose first 64
+forebears, itself counted, hold no pi and no pi host and don't
+reach the first process, which an agent can make of itself while
+`ps` is in good health. So there an agent's steer marked as the
+person's can reach a
 session of that machine. It is kept as a habit there and not refused: a
 refusal would cost the person their own words while `ps` is slow and
 stop no agent, since a process an agent leaves behind already reads
@@ -12404,8 +12431,11 @@ doubt and refuses the steer, saying to ask again: the node counts 64
 `ps` asked and not yet done with and none gave its place back
 inside the wait for one, or it could start no thread to read what
 `ps` wrote. That is the node's own lack, which a process of the
-account could otherwise bring on to gain leave, and it lasts only
-until a tool left ends or a thread can be started. A steer from
+account could otherwise bring on to gain leave, though it gains
+the same still by ending `ps` badly, as above. It lasts until a
+tool left ends or a thread can be started; a place counted for a
+killed tool the node couldn't look at, or could start no thread to
+wait for, stays counted until the node is started again. A steer from
 anyone else, such as the node's own `machine`, goes as before. This
 keeps an agent from speaking as the person by habit or mistake, not
 one set on it, since a process of the person's account can move
