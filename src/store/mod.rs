@@ -520,7 +520,10 @@ pub type Claim = Box<dyn Send>;
 /// Where a node keeps the mesh's messages and presence.
 pub trait Store: Clone + Send + Sync + 'static {
     /// The ids of the messages held that were sent at or after `since`, in
-    /// milliseconds since the epoch.
+    /// milliseconds since the epoch, in the order of their ids: an id
+    /// starts with when it was sent, so the oldest first while each
+    /// stamp holds as many digits, which a reading of a day back leans
+    /// on to mark how far it went.
     fn message_ids(&self, since: i64) -> Vec<String>;
 
     /// The message `id` as it was put: as its sender wrote it, less a

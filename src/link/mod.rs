@@ -99,7 +99,7 @@ use std::fmt;
 use std::io;
 use std::marker::PhantomData;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
@@ -1560,8 +1560,12 @@ async fn run_paced(
     let mut writing = Counted::new(writing, now());
     let arrived = Arc::new(AtomicI64::new(now()));
     let skipped_shares = Arc::new(AtomicBool::new(false));
-    let (mut frames, _reader) =
-        read_frames(reading, Arc::clone(&arrived), Arc::clone(&skipped_shares));
+    let came = Arc::new(AtomicU64::new(0));
+    let (mut frames, _reader) = read_frames(
+        reading,
+        (Arc::clone(&arrived), Arc::clone(&came)),
+        Arc::clone(&skipped_shares),
+    );
 
     // The name the way's pin held before the other end said one: a
     // pin this hello fills holds only what it said.
@@ -1745,7 +1749,10 @@ async fn run_paced(
             Reached::by(worker),
         ),
         whole: Whole::default(),
-        day: DayRead::default(),
+        day: DayRead {
+            came,
+            ..DayRead::default()
+        },
         paths: Paths::default(),
         lender: lends_to(starting.as_ref(), worker || releases, name_booked),
         hand: hand_of(starting.as_ref()),
@@ -1860,7 +1867,6 @@ async fn run_paced(
             // At each turn, so what waited out an act is counted as the
             // act ends and not once the loop has heard it all.
             end.late.waiting(queued.frames.len() + frames.len());
-            end.day.waiting(queued.frames.len() + frames.len());
             let step = tokio::select! {
                 frame = pull(&mut queued, &mut frames, end.homed.unheard()) => match frame {
                     Some(Ok(frame)) => end.hear(frame, &mut writing).await,
@@ -2664,17 +2670,19 @@ impl Drop for Reader {
 }
 
 /// Reads the other end's frames in a task of their own, until it leaves or
-/// sends a line that isn't one, keeping in `arrived` when the last came:
-/// the other end is heard as its words arrive, not only once the link's
-/// own work reaches them, which may be held minutes behind a quest it
-/// shares. A frame after the hello of a kind this end doesn't know is
+/// sends a line that isn't one, keeping in `arrived` when the last came
+/// and how many frames have: the other end is heard as its words arrive,
+/// not only once the link's own work reaches them, which may be held
+/// minutes behind a quest it shares. Only a frame read whole is counted,
+/// never a read that failed, which is no word of the other end's. A
+/// frame after the hello of a kind this end doesn't know is
 /// skipped ([`unread`]), said once a link for each of the first
 /// [`SKIPS_SAID`] kinds, and a skipped share is kept in `skipped_shares`,
 /// since it may have named a file this end then never hears of. The first
 /// line is held to a most length and no line after it ([`line`]).
 fn read_frames(
     reading: Box<dyn AsyncRead + Unpin + Send>,
-    arrived: Arc<AtomicI64>,
+    (arrived, came): (Arc<AtomicI64>, Arc<AtomicU64>),
     skipped_shares: Arc<AtomicBool>,
 ) -> (mpsc::UnboundedReceiver<io::Result<Frame>>, Reader) {
     let (sender, frames) = mpsc::unbounded_channel();
@@ -2716,6 +2724,9 @@ fn read_frames(
                 });
             }
             let failed = frame.is_err();
+            if !failed {
+                came.fetch_add(1, Ordering::Relaxed);
+            }
             if sender.send(frame).is_err() || failed {
                 return;
             }
@@ -4732,12 +4743,13 @@ struct DayRead {
     unkept: bool,
     /// Each slice sent and not yet marked, the oldest first.
     slices: VecDeque<Slice>,
-    /// How many frames of the other end's this end has taken.
-    taken: u64,
-    /// How many had arrived, taken or still waiting untaken, as the
-    /// link's loop last turned.
-    arrived: u64,
-    /// How many had arrived as a keep last asked.
+    /// Whether a slice went since the last keep: one goes a keep,
+    /// however many catch-ups come between.
+    went: bool,
+    /// How many frames of the other end's have come, as the task
+    /// reading them counts each it reads whole ([`read_frames`]).
+    came: Arc<AtomicU64>,
+    /// How many had come as a keep last asked.
     asked: u64,
 }
 
@@ -4753,22 +4765,18 @@ struct Slice {
 }
 
 impl DayRead {
-    /// Notes that `frames` of the other end's wait here untaken now,
-    /// as the link's loop turns.
-    fn waiting(&mut self, frames: usize) {
-        let waiting = u64::try_from(frames).unwrap_or(u64::MAX);
-        self.arrived = self.taken.saturating_add(waiting);
-    }
-
-    /// Whether a frame of the other end's arrived since this was
-    /// last asked, as each keep asks. It goes by when a frame came
-    /// and not by when the link's loop took it, which may be minutes
+    /// Whether a frame of the other end's came since this was last
+    /// asked, as each keep asks. It goes by when a frame came and
+    /// not by when the link's loop took it, which may be minutes
     /// behind a quest it shares: a frame that waited since before a
     /// slice went says nothing of an end heard since (council
-    /// 000109, F56).
+    /// 000109, F56). The count is the reader's own, of frames read
+    /// whole: one kept here of frames taken and waiting took in a
+    /// read error waiting to end the link, and fell as older facts
+    /// were dropped untaken (council 000110, F1 and F5).
     fn heard_since(&mut self) -> bool {
-        let before = std::mem::replace(&mut self.asked, self.arrived);
-        self.arrived > before
+        let came = self.came.load(Ordering::Relaxed);
+        came > std::mem::replace(&mut self.asked, came)
     }
 
     /// Counts a keep past each slice sent, and answers the newest of
@@ -5858,7 +5866,6 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         self.hearing.heard = now();
-        self.day.taken = self.day.taken.saturating_add(1);
         let frame = self.counted(frame);
         let spoke = self.hears_a_worker() && self.spoke(&frame);
         self.held_back.judged = false;
@@ -10785,8 +10792,10 @@ impl<S: Store> End<S> {
         self.send_its_own_held(true, writing).await?;
         // Ahead of the catch-up, which may send a slice of a day's
         // reading: a keep counts as past a slice only where the
-        // slice went before it.
+        // slice went before it. And a slice goes a keep, so this
+        // keep's catch-up may send the next.
         self.mark_told_whole();
+        self.day.went = false;
         self.catch_up(writing).await?;
         self.keep_carried()?;
         self.keep_held_back(false);
@@ -11539,14 +11548,18 @@ impl<S: Store> End<S> {
     /// ([`Self::read_its_own_back`]): the oldest [`READ_BACK_A_KEEP`]
     /// of the lines left that the other end isn't known to hold. A
     /// day goes so over an hour of keeps and never as one burst at
-    /// the node every room's link ends at. Each slice is kept as
+    /// the node every room's link ends at: the first slice as the
+    /// reading begins, and one behind each keep's catch-up after,
+    /// none behind a catch-up a `Have` or a watch that overflowed
+    /// started between two keeps (council 000110). Each slice is kept as
     /// sent until the link has stood past it
     /// ([`Self::mark_told_whole`]), and the last says what the
     /// reading came to.
     async fn read_on(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
-        if self.day.whole {
+        if self.day.whole || self.day.went {
             return Ok(());
         }
+        self.day.went = true;
         let (mut slice, mut until) = (Vec::new(), None);
         while slice.len() < READ_BACK_A_KEEP {
             let Some(id) = self.day.left.pop_front() else {
@@ -28142,8 +28155,12 @@ mod tests {
         let (far, near) = tokio::io::duplex(1024);
         let (_, mut writing) = tokio::io::split(far);
         let arrived = Arc::new(AtomicI64::new(0));
-        let (mut frames, _reader) =
-            read_frames(Box::new(near), Arc::clone(&arrived), Arc::default());
+        let came = Arc::new(AtomicU64::new(0));
+        let (mut frames, _reader) = read_frames(
+            Box::new(near),
+            (Arc::clone(&arrived), Arc::clone(&came)),
+            Arc::default(),
+        );
         let before = now();
         writing
             .write_all(b"{\"Ended\":{\"session\":\"s1\"}}\n")
@@ -28155,6 +28172,14 @@ mod tests {
             arrived.load(Ordering::Relaxed) >= before,
             "its arrival is kept"
         );
+        assert_eq!(came.load(Ordering::Relaxed), 1, "and counted");
+        // A line that is no frame ends the reading and is no word of
+        // the other end's: it is passed on as the error and not
+        // counted.
+        writing.write_all(b"no frame\n").await.expect("written");
+        let failed = frames.recv().await.expect("the reading's end");
+        assert!(failed.is_err(), "{failed:?}");
+        assert_eq!(came.load(Ordering::Relaxed), 1, "a failed read is none");
     }
 
     /// What `read_frames` gives for `lines`, each frame or the kind of error
@@ -28171,7 +28196,7 @@ mod tests {
         let skipped_shares = Arc::new(AtomicBool::new(false));
         let (mut frames, _reader) = read_frames(
             Box::new(near),
-            Arc::new(AtomicI64::new(0)),
+            (Arc::new(AtomicI64::new(0)), Arc::default()),
             Arc::clone(&skipped_shares),
         );
         writing
@@ -52725,6 +52750,57 @@ mod tests {
             said_read_back(before),
             [wanted],
             "the log says the reading once, as its last line went"
+        );
+    }
+
+    // Council 000110 (F2, F13, F24 and F26), 8 December 2026: a
+    // slice went behind every catch-up, and a keep is one of three
+    // things that start one. A watch that overflows, as a busy
+    // room's does, and a Have said again each drew the next two
+    // hundred at once, so the burst could come back under the load
+    // the pace was for; and the bound above could not fail for a
+    // day of 450 (F3, F10). Here the watch overflows twice before
+    // any keep, and a line said after is waited on, which the link
+    // takes up behind both: one slice has gone and no more. The log
+    // says the reading as it begins (F6, F14).
+    #[tokio::test(start_paused = true)]
+    async fn a_slice_of_a_days_reading_goes_at_a_keep_and_at_no_catch_up_between() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        made_by_tern(&room);
+        let skiff = skiff_among_rooms();
+        let own = own_said_since(&skiff, 3 * HOUR, 450);
+        let before = crate::lines::said().len();
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+
+        skiff.overflow();
+        skiff.overflow();
+        let after = own_said_ago(&skiff, 0, 9_000);
+        let heard = heard_until(&mut lines, |frame| message_of(frame, &after)).await;
+
+        assert_eq!(
+            own_among(&heard, &own),
+            (0..200).collect::<Vec<_>>(),
+            "a catch-up that was no keep's sent more of its day, or the first slice never went"
+        );
+        let begun = "skiff reads back 450 of its own sessions' lines from before this link's reach \
+                     for tern, a day back at most, 200 a keep";
+        let said: Vec<String> = (crate::lines::said().into_iter().skip(before))
+            .filter(|line| line.starts_with("skiff reads back "))
+            .collect();
+        assert_eq!(
+            said,
+            [begun],
+            "the log says a reading of more than a slice as it begins"
+        );
+
+        // A machine said ahead of a keep may still wait to be read,
+        // so the keeps are read until one sends any of the day.
+        let heard = keeps_until(&mut lines, |heard| !own_among(heard, &own).is_empty()).await;
+        assert_eq!(
+            own_among(&heard, &own),
+            (200..400).collect::<Vec<_>>(),
+            "the keep after sent other than the next slice"
         );
     }
 

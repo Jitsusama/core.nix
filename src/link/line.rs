@@ -179,7 +179,11 @@ mod tests {
                 std::future::pending::<()>().await;
             }
         });
-        read_frames(Box::new(near), Arc::default(), Arc::default())
+        read_frames(
+            Box::new(near),
+            (Arc::default(), Arc::default()),
+            Arc::default(),
+        )
     }
 
     /// What a reading says next of `frames`, a frame read told only as
