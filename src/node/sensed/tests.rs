@@ -17,6 +17,7 @@ mod behind;
 mod bounds;
 mod links;
 mod named;
+mod passed;
 mod refusals;
 mod rest;
 mod rooms;
