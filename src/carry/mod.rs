@@ -2334,6 +2334,17 @@ mod tests {
         ForAnswer,
     }
 
+    /// How the link to the machine a carry goes to serves a handover.
+    #[derive(Clone, Copy, Default, PartialEq, Eq)]
+    enum Far {
+        /// At once, as a quest shared with it crosses.
+        #[default]
+        Serves,
+        /// Only once its end let an arrival of the carry: a worker
+        /// beside this one.
+        Beside,
+    }
+
     /// What this machine's node does once the starts there are waited for.
     #[derive(Clone, Copy, Default, PartialEq, Eq)]
     enum Node {
@@ -2361,6 +2372,14 @@ mod tests {
         /// goes to, in turn, the last for every look after; nothing can
         /// be told where there is none.
         owed: Vec<Uncrossed>,
+        /// How the link to the machine it goes to serves a handover.
+        far: Far,
+        /// The sessions, by id, whose done file each look finds the
+        /// machine it goes to yet to hold, in turn, the last for every
+        /// look after: it holds each where there is none.
+        done_owed: Vec<Vec<String>>,
+        /// What the carry said as a log line too.
+        noted: Vec<String>,
         /// How many looks at the sessions pass after a start before the
         /// sessions here end, where they do.
         ends_after: usize,
@@ -4987,6 +5006,89 @@ mod tests {
             owed_said(QUEST, small),
             format!("at most 3 files of {QUEST}, 1 kB in all,")
         );
+    }
+
+    // KP0L6A's 262fc126, 8 December 2026: a start was asked the
+    // moment its quest was shared, whatever had crossed. Where the
+    // link there never served the handover, each session had ended
+    // here and its arrival waited on files that never came.
+    #[test]
+    fn a_carry_starts_no_session_until_the_machine_it_goes_to_holds_each_done_file() {
+        let mut realm = realm();
+        realm.done_owed = vec![vec!["s-naps02".to_owned()]];
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(done, Err(Failed { step: Step::Share }), "{lines:?}");
+        assert!(
+            realm.started.is_empty(),
+            "nothing was started there: {:?}",
+            realm.started
+        );
+        let said = last_said(&lines);
+        assert!(
+            said.starts_with(
+                "tern hasn't said it holds the done file of NAPS02 as it stands here, so no \
+                 session was started there; each waits in the handover here."
+            ),
+            "it says which done file never got there, and where the sessions wait: {said}"
+        );
+        assert!(
+            said.ends_with(
+                "take a session up here again with `PI_CARRIED_OPEN_HERE=ID pi --session \
+                 ID`, by its id: s-busy01, s-naps02"
+            ),
+            "and the person's way back, with each session's id: {said}"
+        );
+    }
+
+    #[test]
+    fn a_carry_waits_for_each_done_file_to_be_held_and_then_starts() {
+        let mut realm = realm();
+        realm.done_owed = vec![
+            vec!["s-busy01".to_owned(), "s-naps02".to_owned()],
+            vec!["s-naps02".to_owned()],
+            Vec::new(),
+        ];
+        let (done, lines) = carried(&mut realm, "tern");
+        done.unwrap_or_else(|_| panic!("carried once tern holds each: {lines:?}"));
+        let sharing: Vec<&str> = lines
+            .iter()
+            .filter(|line| line["step"] == "share" && line["state"] == "doing")
+            .filter_map(|line| line["said"].as_str())
+            .collect();
+        assert_eq!(
+            sharing,
+            [
+                format!("sharing {QUEST} with its handover").as_str(),
+                "waiting for tern to say it holds the done file of BUSY01, NAPS02",
+            ],
+            "what it waits for is said once, before any start"
+        );
+        assert_eq!(
+            realm.started.len(),
+            4,
+            "and each then starts there, the quest's trees and an ended session's too"
+        );
+    }
+
+    // The same ruling, for a worker beside this one: its end takes a
+    // handover only once it let an arrival, so the start is asked
+    // first, and a done file it never came to hold is said after.
+    #[test]
+    fn a_carry_to_a_worker_beside_starts_first_and_says_a_done_file_never_held() {
+        let mut realm = realm();
+        realm.far = Far::Beside;
+        realm.done_owed = vec![vec!["s-naps02".to_owned()]];
+        realm.silent = ["s-naps02"].map(str::to_owned).into();
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(done, Err(Failed { step: Step::Answer }), "{lines:?}");
+        assert_eq!(realm.started.len(), 4, "each start was asked first");
+        let unheld = "tern hasn't said it holds the done file of NAPS02 as it stands here, so \
+                      its arrival there has nothing whole to begin from; should it never \
+                      run, take the session up here again with `PI_CARRIED_OPEN_HERE=ID pi \
+                      --session ID`, by its id: s-naps02";
+        let said = last_said(&lines);
+        assert!(said.contains(unheld), "the carry's line says so: {said}");
+        assert_eq!(realm.noted, [unheld], "and the log does");
     }
 
     // A hub's carry of 7 December 2026: its last step failed after five

@@ -523,6 +523,59 @@ mod tests {
         places
     }
 
+    /// The sessions among `sessions` whose done file skiff owes `to`.
+    fn done_owed_of(
+        places: &Places,
+        quest: &str,
+        to: &str,
+        sessions: &[&str],
+    ) -> Option<Vec<String>> {
+        let _ = (places, quest, to, sessions);
+        None
+    }
+
+    // KP0L6A's 262fc126, 8 December 2026: a carry asks no start until
+    // the machine it goes to says it holds each done file as it
+    // stands here.
+    #[test]
+    fn a_done_file_is_owed_a_machine_until_it_says_it_holds_it_as_it_stands_here() {
+        let quest = "QEST-20261115-OWED02";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = skiff(dir.path(), quest);
+        assert_eq!(
+            done_owed_of(&places, quest, "tern", &["one"]),
+            None,
+            "nothing can be told of a machine that said nothing of the quest"
+        );
+        let says_tern_holds = |files| {
+            let mut held = places.ledgers().hold(quest).expect("held");
+            held.ledger.theirs.insert("tern".to_owned(), files);
+            held.keep().expect("kept");
+        };
+        says_tern_holds(std::collections::BTreeMap::new());
+        assert_eq!(
+            done_owed_of(&places, quest, "tern", &["one", "two"]),
+            Some(vec!["one".to_owned(), "two".to_owned()]),
+            "one it doesn't hold, and one this machine's ledger never saw"
+        );
+        let all = places.ledgers().look(quest).expect("looked").states();
+        says_tern_holds(all);
+        assert_eq!(
+            done_owed_of(&places, quest, "tern", &["one"]),
+            Some(Vec::new()),
+            "none once it says it holds it as it stands here"
+        );
+        // Written again since this machine's ledger last looked, as a
+        // second carry's is: what tern holds is the older one.
+        let handover = places.scratch.join(quest).join("handover/skiff");
+        put(&handover.join("one.done.json"), "{\"again\": true}\n");
+        assert_eq!(
+            done_owed_of(&places, quest, "tern", &["one"]),
+            Some(vec!["one".to_owned()]),
+            "one written again since the ledger looked is owed whatever tern holds"
+        );
+    }
+
     #[test]
     fn what_a_machine_hasnt_said_it_holds_is_owed_it_with_how_far_it_was_asked() {
         // A name of its own, as every test in this process shares what
