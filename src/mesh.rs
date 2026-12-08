@@ -1600,6 +1600,53 @@ mod tests {
         );
     }
 
+    // This change's council (8 December): a parked presence still names the
+    // process of the pi that parked, a number another holder's program
+    // may have been given since. The holder whose program has it was
+    // taken first, so the node woke and recorded that holder for a carry
+    // of a session it never held, and the session's own was never woken.
+    #[test]
+    fn a_parked_session_is_held_by_its_wake_files_holder_whoever_has_its_number() {
+        let held = |id: &str, pid, parked| Held {
+            id: id.to_owned(),
+            command: vec!["pi".to_owned()],
+            folder: "/home/jitsusama".into(),
+            holder: 1,
+            pid,
+            parked,
+            since: "2026-10-28T23:00:00Z".to_owned(),
+            windows: Vec::new(),
+        };
+        let presence = |state: &str| Presence {
+            session: "01a1".to_owned(),
+            body: json!({
+                "session": "01a1", "state": state, "owner": {"pid": 4242},
+                "wake": "/run/user/1000/mycelium/work.held/685a586d.wake",
+            })
+            .into(),
+            elsewhere: None,
+            lives: true,
+            unreachable_since: None,
+        };
+        let here = [held("5b992038", 4242, false), held("685a586d", 0, true)];
+        assert_eq!(
+            held_by(&presence("parked"), &here).map(|one| one.id.as_str()),
+            Some("685a586d"),
+            "parked, it is its wake file's holder's, though another's program has its number"
+        );
+        assert_eq!(
+            held_by(&presence("parked"), &here[..1]).map(|one| one.id.as_str()),
+            Some("5b992038"),
+            "where its wake file's holder isn't held here, it is its process's, as one \
+             whose pi is yet to go is"
+        );
+        assert_eq!(
+            held_by(&presence("listening"), &here).map(|one| one.id.as_str()),
+            Some("5b992038"),
+            "one that runs is its process's holder's, as before"
+        );
+    }
+
     #[test]
     fn a_hosted_session_is_in_the_window_whose_holder_joins_it() {
         let hosted = |elsewhere: Option<&str>| Presence {

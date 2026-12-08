@@ -30331,10 +30331,11 @@ esac
         let dir = tempfile::tempdir().expect("a temporary folder");
         let mut stand_ins = LetGo::default();
         let mut carried = Vec::new();
-        for (case, wakes, parked) in [
-            ("parked", true, true),
-            ("woken", true, false),
-            ("unkept", false, false),
+        for (case, wakes, program) in [
+            ("parked", true, Some(None)),
+            ("woken", true, None),
+            ("quitting", true, Some(Some(P7003.cast_unsigned()))),
+            ("unkept", false, None),
         ] {
             let socket = dir.path().join(case).join("work.sock");
             let held = held_of(&socket);
@@ -30344,8 +30345,8 @@ esac
                 stand_ins.0.extend([holder, program]);
                 presence["wake"] = json!(hold::wake(&held, "5e551011"));
             }
-            if parked {
-                records(&held, "5e551011", None);
+            if let Some(program) = program {
+                records(&held, "5e551011", program);
             }
             let shared =
                 easing_skiff_with(&socket, &["remote"], &presence, &harbour_quests()).await;
@@ -30365,6 +30366,11 @@ esac
                     false
                 ),
                 (
+                    "quitting",
+                    Err("HARBOR is still going to sleep, so it isn't carried".to_owned()),
+                    false
+                ),
+                (
                     "unkept",
                     Err(
                         "HARBOR is parked where no holder or host would wake it, so it isn't \
@@ -30375,7 +30381,47 @@ esac
                 ),
             ],
             "one its holder keeps parked is told to go as it wakes; one whose holder runs \
-             its program again, or that no holder keeps, stays, and nothing is kept of it"
+             its program again, or whose pi is yet to go, or that no holder keeps, stays, \
+             and nothing is kept of it"
+        );
+    }
+
+    // This change's council (8 December): the act asked the wake file's
+    // holder whether the park stood, then woke the holder the node saw,
+    // which is another where that one's program has since been given the
+    // number the parked presence still names. The session's own holder
+    // was never woken, and the other's next park read as a start.
+    #[tokio::test]
+    async fn a_carry_wakes_a_parked_sessions_own_holder_whoever_has_its_number() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let held = held_of(&socket);
+        let mut stand_ins = LetGo::default();
+        for (id, program) in [
+            ("5e551011", None),
+            ("0b0e0a0f", Some(P7003.cast_unsigned())),
+        ] {
+            let (holder, stand_in) = holds_for_real(&held, id);
+            stand_ins.0.extend([holder, stand_in]);
+            records(&held, id, program);
+        }
+        let presence = json!({"state": "parked", "wake": hold::wake(&held, "5e551011")});
+        let shared = easing_skiff_with(&socket, &["remote"], &presence, &harbour_quests()).await;
+        let done = shared
+            .carry_to_ease(&chose("s-harbour", "tern"), None)
+            .await;
+        assert_eq!(
+            done,
+            Ok(()),
+            "its own holder keeps it parked, so it is told to go"
+        );
+        assert_eq!(
+            (
+                hold::wake(&held, "5e551011").exists(),
+                hold::wake(&held, "0b0e0a0f").exists()
+            ),
+            (true, false),
+            "its own holder is woken, and never the one whose program has its number"
         );
     }
 
@@ -30704,6 +30750,60 @@ esac
             lines.extend(line);
         }
         lines
+    }
+
+    // #1689's council (8 December): the act refuses a parked session
+    // whose holder runs its program, woken since or still quitting to
+    // park, but the look had chosen it by then. The ask cost the day's
+    // count and the cooldown, and the session was passed over for a day.
+    // A park its holder doesn't keep says nothing of the person's
+    // screen, so the look keeps the session and spends nothing.
+    #[tokio::test]
+    async fn a_look_chooses_a_parked_session_only_while_its_holder_keeps_it_parked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut stand_ins = LetGo::default();
+        let left = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(30);
+        let mut looked = Vec::new();
+        // What the holder's record says its program is: none while it
+        // keeps the session parked, another once it was started again,
+        // and the pid the presence still names while its pi quits.
+        for (case, program) in [
+            ("parked", None),
+            ("woken", Some(P4242)),
+            ("quitting", Some(P7003.cast_unsigned())),
+        ] {
+            let socket = dir.path().join(case).join("work.sock");
+            let held = held_of(&socket);
+            let (holder, stand_in) = holds_for_real(&held, "5e551011");
+            stand_ins.0.extend([holder, stand_in]);
+            records(&held, "5e551011", program);
+            // Its park closed its window, as its harness says of one.
+            let presence = json!({
+                "state": "parked", "wake": hold::wake(&held, "5e551011"),
+                "screen": {"focused": false, "since": left.to_string()},
+                "driven": false, "leases": {"background": true},
+            });
+            let shared =
+                easing_skiff_with(&socket, &["remote"], &presence, &harbour_quests()).await;
+            let lines = looks_while_over(&shared, &socket).await;
+            let carried = lines.iter().any(|line| line["choice"] == "carry");
+            let why = lines.last().and_then(|line| line["why"].as_str());
+            looked.push((case, carried, why.map(str::to_owned)));
+        }
+        assert!(
+            looked[0].1,
+            "one its holder keeps parked is chosen: {looked:?}"
+        );
+        let kept = "whether harbor is on the person's screen can't be told";
+        assert_eq!(
+            looked[1..],
+            [
+                ("woken", false, Some(kept.to_owned())),
+                ("quitting", false, Some(kept.to_owned())),
+            ],
+            "one whose holder runs a program, started again or not yet gone, is kept, \
+             and no carry is spent"
+        );
     }
 
     // PR 567's review, F1: where the carries kept here can't be read, the
