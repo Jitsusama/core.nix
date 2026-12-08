@@ -1,0 +1,207 @@
+//! Undoing what a resumed stop paused, and minding what an undo left
+//! where its record couldn't be written.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+use serde_json::{Value, json};
+
+use super::reach::{self, Reached};
+use super::words::{couldnt, named};
+use super::{Plan, RETRY_MS, Runs, Took, file_of, names, units, write_paused};
+
+/// Undoes what the stop `paused` records paused here and on each
+/// machine it reached, once its record is resumed, and marks what it
+/// paused undone; what it couldn't undo is kept, to be tried again
+/// after a minute. A record that can't be written after is one more
+/// step this machine couldn't take, said last: nothing keeps what was
+/// undone then, so the next undo starts from the record as it was.
+pub(super) fn undo(
+    plan: &Plan,
+    state: &Path,
+    paused: &mut Value,
+    host: &str,
+    at: u64,
+    runs: &mut dyn Runs,
+) -> Vec<Took> {
+    let mut took = steps(plan, state, paused, host, at, runs);
+    if let Err(why) = write_paused(state, &id_of(paused), paused) {
+        took[0].failed.push(mark_unwritten(&why.to_string()));
+    }
+    took
+}
+
+/// What each resumed stop's record would say had its last undo been
+/// written, by the stop's id, with the record that undo read and when
+/// it was, as the daemon minds it from one look to the next. Where a
+/// record can't be written this stands for it until it can: what was
+/// undone isn't undone again, what was left is tried again each
+/// minute, and so is the writing. It stands only while the record
+/// still reads as that undo read it: one written since, as by a resume
+/// typed or by the daemon once it can, is taken as it is, and what
+/// was held of it stays, unread, while the daemon runs. Nor does it
+/// stand once a look finds the stop standing, which holds again what
+/// it names and writes nothing where it can't. Kept in memory only: a
+/// restart undoes what the record still says once more.
+#[derive(Default)]
+pub(super) struct Unmarked(BTreeMap<String, Left>);
+
+/// What one undo left unwritten.
+struct Left {
+    /// The record as that undo read it.
+    read: Value,
+    /// The record as that undo would have written it.
+    unwritten: Value,
+    /// When that undo was, in milliseconds.
+    tried: u64,
+}
+
+impl Unmarked {
+    /// Undoes as [`undo`] does, from what the last undo here left of
+    /// `paused` where that couldn't be written: nothing more than the
+    /// writing where it undid everything. Answers none while that
+    /// undo's minute waits; one minded ahead of a clock since stepped
+    /// back doesn't wait here, though a look still waits for a retry
+    /// the record itself names.
+    pub(super) fn undo(
+        &mut self,
+        plan: &Plan,
+        state: &Path,
+        paused: &mut Value,
+        host: &str,
+        at: u64,
+        runs: &mut dyn Runs,
+    ) -> Option<Vec<Took>> {
+        let id = id_of(paused);
+        let read = paused.clone();
+        if let Some(left) = self.0.get(&id).filter(|left| left.read == read) {
+            if left.tried <= at && at < left.tried.saturating_add(RETRY_MS) {
+                return None;
+            }
+            paused.clone_from(&left.unwritten);
+        }
+        let mut took = if paused["undone"].is_null() {
+            steps(plan, state, paused, host, at, runs)
+        } else {
+            vec![here(host, Vec::new())]
+        };
+        if let Err(why) = write_paused(state, &id, paused) {
+            took[0].failed.push(mark_unwritten(&why.to_string()));
+            let left = Left {
+                read,
+                unwritten: paused.clone(),
+                tried: at,
+            };
+            self.0.insert(id, left);
+        }
+        Some(took)
+    }
+
+    /// Forgets what was minded of the stop `id`, found standing: what
+    /// it holds again is owed an undo whole, whatever was undone at a
+    /// look that took it for resumed, as one that couldn't read the
+    /// stop's own record does.
+    pub(super) fn forget(&mut self, id: &str) {
+        self.0.remove(id);
+    }
+}
+
+/// The id of the stop `paused` records.
+fn id_of(paused: &Value) -> String {
+    paused["id"].as_str().unwrap_or_default().to_owned()
+}
+
+/// How this machine, `host`, took an undo whose steps in `failed` it
+/// couldn't take.
+fn here(host: &str, failed: Vec<String>) -> Took {
+    Took {
+        machine: host.to_owned(),
+        failed,
+        recorded: true,
+        reached: true,
+        realm: None,
+    }
+}
+
+/// That a record of what was undone couldn't be written, and `why`.
+fn mark_unwritten(why: &str) -> String {
+    couldnt("write down what was undone", why)
+}
+
+/// Takes each step of the undo of what `paused` records, this machine
+/// first, and leaves in `paused` what its record is to say: that all
+/// was undone at `at`, or what is left and when it is tried again.
+fn steps(
+    plan: &Plan,
+    state: &Path,
+    paused: &mut Value,
+    host: &str,
+    at: u64,
+    runs: &mut dyn Runs,
+) -> Vec<Took> {
+    let id = id_of(paused);
+    let (froze, timers, starts) = (
+        names(paused, "froze"),
+        names(paused, "timers"),
+        names(paused, "starts"),
+    );
+    let machines: Vec<Reached> = paused["machines"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Reached::from_kept)
+        .collect();
+    let mut failed = Vec::new();
+    let frozen = units::settle(plan, runs, "thaw", &froze).map_or_else(Vec::new, |(left, why)| {
+        failed.push(couldnt(&format!("thaw {}", named(&left)), &why));
+        left
+    });
+    let timers_left = units::start(plan, runs, &timers).map_or_else(Vec::new, |(left, why)| {
+        failed.push(couldnt(
+            &format!("start agents' timers {}", named(&left)),
+            &why,
+        ));
+        left
+    });
+    let starts_left = reach::resume_starts(plan, runs, &starts, &mut failed);
+    let mut took = vec![here(host, failed)];
+    // A record here that can't be read is said of each machine below,
+    // which can't be asked without it, and each is kept to try again.
+    let said = fs::read_to_string(state.join("stops").join(format!("{}.json", file_of(&id))))
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok());
+    let mut machines_left = Vec::new();
+    for machine in &machines {
+        let one = match &said {
+            Some(said) => reach::elsewhere(plan, runs, machine, said, "resume"),
+            None => Took {
+                machine: machine.machine.clone(),
+                failed: vec!["its stop's record here can't be read".to_owned()],
+                recorded: false,
+                reached: true,
+                realm: machine.realm.clone(),
+            },
+        };
+        if one.failed.is_empty() {
+            took.push(one);
+        } else if one.reached || machine.asked {
+            machines_left.push(machine.kept());
+            took.push(one);
+        }
+        // Otherwise the resume never ran there, and nothing says the stop
+        // did, as a stop kept before it was asked can't: there is nothing
+        // to undo, so it isn't tried again.
+    }
+    if took.iter().all(|one| one.failed.is_empty()) {
+        paused["undone"] = json!(at);
+        paused["retry_at"] = Value::Null;
+    } else {
+        paused["froze"] = json!(frozen);
+        paused["timers"] = json!(timers_left);
+        paused["starts"] = json!(starts_left);
+        paused["machines"] = json!(machines_left);
+        paused["retry_at"] = json!(at + RETRY_MS);
+    }
+    took
+}

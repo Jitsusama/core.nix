@@ -238,8 +238,8 @@ pub(super) struct Asked {
 /// refused; one whose node then says it refused nothing is taken out
 /// again at an ask whose record can be written, whenever it was
 /// written, so a stop or a tend cut off leaves a refusing realm kept
-/// only until the next such ask. A resume that comes first asks that
-/// node each minute, which Joel is told.
+/// only until the next such ask that lists it open. A resume that
+/// comes first asks that node each minute, which Joel is told.
 ///
 /// The realms are asked a minute after the stop and each minute after,
 /// as a resume is tried again, rather than at each look; a stop kept
