@@ -21,6 +21,7 @@ a folder.
 | `firmware-asks.nix`, `-vm-test.py`               | writing firmware asking an administrator, even at the seat       |
 | `libvirt.nix`, `-vm-test.py`                     | libvirt's daemon stopping at once while its udev thread waits    |
 | `memory-tune.nix`, `-vm-test.py`                 | nine memory settings set with no password; a busy account's new pipe whole |
+| `memory-tune-pipes.py`                           | that test's stand-in account, holding pipes open and asking for one more |
 | `niri-off-cpu.nix`, `-vm-test.py`                | an account in wheel tracing its own niri, and nobody else        |
 | `offload-lines.nix`, `-vm-test.py`               | root's Nix given only the builders nix-offload's lines trust     |
 | `offload-lines-gcloud.sh`                        | that test's stand-in gcloud, saying what it lent                 |

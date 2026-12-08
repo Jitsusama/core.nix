@@ -6,8 +6,8 @@ swappiness, swap's read-ahead, proactive compaction, the free memory floor, defr
 zswap's shrinker to a listed value, as an agent measuring them under load would, outside any
 session. An account outside wheel can't, and an administrator can't set a value the rules
 don't list.
-An account holding two thousand pipes still gets a new one at its whole size, where the
-kernel's own limit would hand it a small one.
+An account holding two thousand pipes still gets a new one at its whole size, and may grow
+it, where the kernel's own limit would hand it a small one that can't grow.
 Each test puts what it changed back as it ends, so any runs alone.
 """
 
@@ -33,14 +33,8 @@ DEFRAG = "/proc/sys/vm/defrag_mode"
 ZSWAP_SHRINKER = "/sys/module/zswap/parameters/shrinker_enabled"
 PIPE_ROOM = "/proc/sys/fs/pipe-user-pages-soft"
 
-# Opens two thousand pipes as the account running it, and prints the bytes one more holds
-# (1032 is F_GETPIPE_SZ). Each pipe is two descriptors, so the limit on those is raised.
-NEW_PIPE = (
-    "import fcntl, os, resource; "
-    "resource.setrlimit(resource.RLIMIT_NOFILE, (8192, 8192)); "
-    "held = [os.pipe() for _ in range(2000)]; "
-    "print(fcntl.fcntl(os.pipe()[0], 1032))"
-)
+# The stand-in that holds pipes open as the account running it, where memory-tune.nix puts it.
+PIPES = "/etc/memory-tune/pipes.py"
 
 
 def start(machine: BaseMachine, account: str, unit: str) -> tuple[int, str]:
@@ -53,9 +47,9 @@ def read(machine: BaseMachine, file: str) -> str:
     return machine.succeed(f"cat {file}").strip()
 
 
-def new_pipe(machine: BaseMachine, account: str) -> str:
-    """Give the bytes a new pipe holds for an account that has two thousand open."""
-    return machine.succeed(f'runuser -u {account} -- python3 -c "{NEW_PIPE}"').strip()
+def new_pipe(machine: BaseMachine, account: str) -> list[str]:
+    """Give a new pipe's bytes, as made and as grown, for an account with two thousand open."""
+    return machine.succeed(f"runuser -u {account} -- python3 {PIPES} 2000").split()
 
 
 def chosen(setting: str) -> str:
@@ -174,9 +168,16 @@ def test_an_administrator_turns_zswaps_shrinker_on_and_off_without_a_password(
         assert shrinker == said_back, f"zswap's shrinker read {shrinker} after {given}"
 
 
+def test_the_machine_boots_with_room_for_65536_pipes(reverted: BaseMachine) -> None:
+    # Not 0, no limit: a program that opens pipes without end still gets small ones.
+    room = read(reverted, PIPE_ROOM)
+    assert room == "1048576", f"booted with room for {room} pages of an account's pipes"
+
+
 def test_an_account_with_two_thousand_pipes_gets_a_new_one_whole(reverted: BaseMachine) -> None:
-    whole = new_pipe(reverted, "other")
-    assert whole == "65536", f"a new pipe held {whole} bytes with two thousand open"
+    made, grown = new_pipe(reverted, "other")
+    assert made == "65536", f"a new pipe held {made} bytes with two thousand open"
+    assert grown == "1048576", f"asked to grow to 1 MiB, it answered {grown}"
 
 
 def test_the_kernels_own_limit_would_hand_that_account_a_small_pipe(
@@ -184,8 +185,9 @@ def test_the_kernels_own_limit_would_hand_that_account_a_small_pipe(
 ) -> None:
     # The ruler measures: at the kernel's 16,384 pages the same account's new pipe is small.
     reverted.succeed("sysctl -w fs.pipe-user-pages-soft=16384")
-    small = new_pipe(reverted, "other")
-    assert small == "8192", f"a new pipe held {small} bytes at the kernel's own limit"
+    made, grown = new_pipe(reverted, "other")
+    assert made == "8192", f"a new pipe held {made} bytes at the kernel's own limit"
+    assert grown == "refused", f"asked to grow at the kernel's own limit, it answered {grown}"
 
 
 def test_an_account_outside_wheel_is_refused(reverted: BaseMachine) -> None:

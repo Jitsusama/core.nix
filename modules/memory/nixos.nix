@@ -88,17 +88,19 @@ in
     # the tools that walk them depend on.
     "vm.vfs_cache_pressure" = 50;
 
-    # Let an account's pipes hold 4 GiB of room between them, by the
-    # kernel's count, before it makes each new one small. Past this limit
-    # a new pipe holds two pages rather than sixteen and none may grow, so
-    # every writer blocks eight times as often. The kernel's 16,384 pages
-    # are 1,024 pipes at their usual size: on 8 December the account held
-    # 1,298, most of them links' and tunnels', a new pipe read 8,192
-    # bytes, and a call's recorder lost its sound to a pipe it couldn't
-    # grow. The count is of room, not memory: a pipe's pages are taken as
-    # they're written and charged to the writer's group, whose ceiling
-    # stands. It isn't 0, no limit, since a program that opens pipes
-    # without end should still get small ones.
+    # Let an account hold 65,536 pipes at their usual sixteen pages before
+    # the kernel makes each new one small. Past this limit a new pipe
+    # holds two pages and none may grow, so every writer blocks eight
+    # times as often. The kernel's own 16,384 pages are 1,024 pipes: on
+    # 8 December the account held 1,298, most of them links' and tunnels',
+    # a new pipe read 8,192 bytes, and a call's recorder lost its sound to
+    # a pipe it couldn't grow. The count is in pages of room, 4 GiB at
+    # 4 KiB a page and 16 GiB at 16 KiB, not of memory: a pipe's pages
+    # are taken as they're written, and counted against the writer's
+    # memory group. It's a fence against a slip, never one against a
+    # program that means harm, which the small pipes didn't stop either.
+    # It isn't 0, no limit, so a program that opens pipes without end is
+    # still handed small ones.
     "fs.pipe-user-pages-soft" = 1048576;
 
     # Wake kswapd 0.25% of memory before it runs out, so it frees pages
