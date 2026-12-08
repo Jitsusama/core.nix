@@ -7567,32 +7567,51 @@ so a reader of any age takes it for no carry.
 
 At its `push` or `share` step no start was asked on the machine the
 carry went to, so nothing of it runs there, and the node brings its
-sessions back. For every session with a done file in the handover
-that nothing has started from, those it was told and those at rest
-alike, whenever each file was written, since the carry pushed them
-all, it writes `<session>.carry-failed.json` beside that done file:
+sessions back. It writes `<session>.carry-failed.json` beside the
+done file of each session in the handover that nothing has started
+from, where its own record says so: that session's newest carry from
+here is kept as failed at its `push` or `share` step, the done file
+says the session left since that carry was ordered, and the node
+sees the session on no other machine. Those are the sessions the
+failed carry was told, and any at rest whose own earlier carry
+failed so. A done file alone earns no word: its session's carry may
+be on its way yet, about to start it where it goes, or may have
+failed at its `start` step, by which it may run there. The word is
 `{"session", "carry", "to", "step", "done", "at"}`, whole, written
-aside and renamed, where `done` is that done file's `at` as the file
-writes it. The harness, which refuses the log of a session it holds
-as carried away, opens it on that word only where `done` is the `at`
-of the done file beside it. A done file that says no `at` gets no
-word. Every carry a node carries on takes each such word in its
-handover away before it pushes, since it pushes a done file at rest
-again as it stands, and the word would answer that file still once
-its session ran where it went. Then, for each session it was told
-that left and has ended here, it waits up to a minute. Where the
+aside and renamed, where `carry`, `to` and `step` are that session's
+own carry's and `done` is the done file's `at` as the file writes
+it. The harness, which refuses the log of a session it holds as
+carried away, opens it on that word only where `done` is the `at` of
+the done file beside it. A done file that says no `at` gets no word.
+A carry that starts all that rests in the handover, as one the
+person types does, takes every such word away before it pushes,
+since it starts a done file at rest as it stands, and the word would
+answer that file still once its session ran where it went. A carry
+that starts only the sessions it was told, as one a node carries on
+does, takes away theirs alone. Then, for each session it was told
+that left and has ended here, and for which it left the word, it
+waits up to a minute, judging the sessions here anew as the wait
+starts and once more before it believes what it sees. Where the
 session runs here again by then, the node starts nothing. Where no
 hold here names it, the node starts it held, as `pi --session <id>`
 in the realm's agent, asked as who asked the carry is judged, so it
-is counted and placed as that start is. That start declares at least
-the fence its carry was told in, raised by what the session was seen
-in or claimed since and strict where none can be read, as the start
-of its arrival would have. Where the person asked the carry and the
-session ran in a fence, the start is judged an agent's in that fence,
-since the node fences no start of the person's own: it comes back no
-looser than it ran, and not at all where this machine can't run that
-fence. Where a hold here still names it, nothing is started and
-nothing tried again. A session
+is counted and placed as that start is; unless by then the session
+is seen on another machine or a start was made from its done file,
+as a carry the person made meanwhile does, or the sessions here
+couldn't be judged anew, so whether it runs is unknown: then nothing
+is started. That start declares at least the fence the session ran
+in here, which the carry's line keeps as `ran` beside the `fence`
+the start of its arrival would declare, a room's floor and the agent
+fence where no person works among what raises that one. It is raised
+by what the session was seen in or claimed since, is the line's
+`fence` where the line keeps no `ran`, and strict where none can be
+read. Where the session ran in a fence, the start is judged an
+agent's in that fence, shown unfenced by nothing, whoever asked the
+carry, since the node fences no start of the person's own and
+starts an agent shown unfenced in no fence: it comes back no looser
+than it ran, and not at all where this machine can't run that fence.
+Where a hold here still names it, nothing is started and nothing
+tried again. A session
 back here is asked once, as a question from `mycelium@<machine>`,
 which starts its turn: that its carry failed at that step and why, to
 go on here, and

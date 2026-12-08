@@ -1067,13 +1067,13 @@ impl Hands for Through {
         left(&self.handover, session, self.began)
     }
 
-    fn forget_failed(&mut self) {
-        match forget_failed(&self.handover) {
+    fn forget_failed(&mut self, of: Option<&BTreeSet<&str>>) {
+        match forget_failed(&self.handover, of) {
             Ok(gone) => {
                 for session in gone {
                     said!(
                         "took away the word that an earlier carry of {} failed, left in {}, \
-                         since this carry pushes what is there again",
+                         since this carry may start it where it goes",
                         escaped_and_cut(&session, STRAY_NAMED),
                         self.handover.display()
                     );
@@ -1081,7 +1081,7 @@ impl Hands for Through {
             }
             Err(error) => said!(
                 "the words an earlier carry that failed left couldn't be taken away, so one \
-                 may answer a done file this carry pushes again: {error}"
+                 may answer a done file this carry starts from: {error}"
             ),
         }
     }
@@ -2409,18 +2409,22 @@ fn mark_started(
 /// ([`mark_failed`]), after the session's id, as its done file's does.
 pub const CARRY_FAILED: &str = ".carry-failed.json";
 
-/// Takes away every word of a failed carry in `handover`
-/// ([`mark_failed`]), and answers the sessions they were of, in order.
-/// A carry does so before it pushes: it pushes again, as it stands,
-/// the done file of a session at rest that a failed carry left, whose
-/// word would still answer that file once this carry went through and
-/// the session ran where it went (PPXNM0, 8 December 2026). A folder
+/// Takes away each word of a failed carry in `handover`
+/// ([`mark_failed`]), of the sessions `of` where it names some, and
+/// answers the sessions they were of, in order. A carry does so
+/// before it pushes: one that starts all that is there starts, as it
+/// stands, the done file of a session at rest that a failed carry
+/// left, whose word would still answer that file once this carry
+/// went through and the session ran where it went (8 December 2026).
+/// One that starts only what it told takes away only theirs, since
+/// another session's word still says what is so, and the failure
+/// that left it may be bringing that session back by it. A folder
 /// at a word's name is passed over, since nothing reads it as one.
 ///
 /// # Errors
 ///
 /// Where the handover can't be listed or a word can't be taken away.
-pub fn forget_failed(handover: &Path) -> Result<Vec<String>, String> {
+pub fn forget_failed(handover: &Path, of: Option<&BTreeSet<&str>>) -> Result<Vec<String>, String> {
     let entries = match fs::read_dir(handover) {
         Ok(entries) => entries,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -2436,6 +2440,9 @@ pub fn forget_failed(handover: &Path) -> Result<Vec<String>, String> {
             continue;
         };
         if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            continue;
+        }
+        if of.is_some_and(|of| !of.contains(session)) {
             continue;
         }
         match fs::remove_file(entry.path()) {
@@ -8025,7 +8032,7 @@ mod tests {
     /// Has `hands` take away the words an earlier carry that failed
     /// left, as a carry does before it pushes.
     fn words_forgotten(hands: &mut super::Through) {
-        super::Hands::forget_failed(hands);
+        super::Hands::forget_failed(hands, None);
     }
 
     // 8 December 2026: a second carry pushes again the done
@@ -8070,7 +8077,8 @@ mod tests {
     /// left for the sessions `told`, as a carry that starts only what
     /// it told does before it pushes.
     fn words_forgotten_of(hands: &mut super::Through, told: &[&str]) {
-        let _ = (hands, told);
+        let told: BTreeSet<&str> = told.iter().copied().collect();
+        super::Hands::forget_failed(hands, Some(&told));
     }
 
     #[test]

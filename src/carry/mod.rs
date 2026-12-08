@@ -331,8 +331,11 @@ pub trait Hands {
     /// Takes away what an earlier carry that failed left in the
     /// handover for the harness, the word that nothing of a session
     /// started where it went, before this carry pushes what is there
-    /// again ([`gathered`]).
-    fn forget_failed(&mut self) {}
+    /// again ([`gathered`]): every such word, or where `of` names
+    /// sessions, theirs alone.
+    fn forget_failed(&mut self, of: Option<&BTreeSet<&str>>) {
+        let _ = of;
+    }
     /// The sessions whose refusals [`Hands::refused`] last found in
     /// the handover and couldn't open or read, each with why: nothing
     /// is known of what such a session meant, so it refuses nothing
@@ -844,7 +847,7 @@ fn rest<F: FnMut(&Value)>(
     let gathering = gathered(
         hands,
         (quest, here, to),
-        (sessions, whole),
+        (sessions, whole, own),
         &mut |waiting| said.line(Step::Push, Stood::Doing, waiting),
     );
     let mut done = said.or_failed(Step::Push, gathering)?;
@@ -1871,11 +1874,13 @@ fn tell(
 
 /// Waits until each of `sessions`, told, has carried its work, then,
 /// where `whole`, carries what none of them held, and answers everything
-/// carried. A session that refuses stops it at once.
+/// carried. A session that refuses stops it at once. Where `own`, the
+/// carry starts only what it told, so it takes away the words of a
+/// failed carry for those alone ([`Hands::forget_failed`]).
 fn gathered(
     hands: &mut impl Hands,
     (quest, here, to): (&str, &str, &str),
-    (sessions, whole): (&[Session], bool),
+    (sessions, whole, own): (&[Session], bool, bool),
     say_waiting: &mut impl FnMut(String),
 ) -> Result<Vec<Done>, String> {
     let waiting: BTreeSet<&str> = sessions.iter().filter_map(session_id).collect();
@@ -1922,10 +1927,14 @@ fn gathered(
             return Err(not_in_time(hands, sessions, &left));
         }
     }
-    // A done file at rest here from a carry that failed is pushed
-    // again as it stands, so the word that failure left for it goes
-    // first: nothing may say nothing started once this one starts it.
-    hands.forget_failed();
+    // A done file at rest here from a carry that failed is started
+    // from, as it stands, by a carry that starts all that is here, so
+    // the word that failure left for it goes first: nothing may say
+    // nothing started once this one starts it. A carry that starts
+    // only what it told takes away theirs alone: another's word still
+    // says what is so, and the failure that left it may be bringing
+    // its session back by it this minute.
+    hands.forget_failed(own.then_some(&waiting));
     // What none of them held stays with the sessions that stay.
     if whole {
         hands.carry_rest(quest, to)?;
@@ -3205,8 +3214,10 @@ mod tests {
         fn left_since_told(&mut self, session: &str) -> bool {
             !self.earlier.iter().any(|one| one == session)
         }
-        fn forget_failed(&mut self) {
+        fn forget_failed(&mut self, of: Option<&BTreeSet<&str>>) {
             self.forgot_before_rest = Some(self.rest.is_none());
+            self.forgot_of
+                .push(of.map(|of| of.iter().map(|one| (*one).to_owned()).collect()));
         }
         fn started(&mut self, one: &Done, to: &str) -> Result<(), String> {
             if self.unmarkable.as_deref() == Some(one.session.as_str()) {
@@ -6654,7 +6665,7 @@ mod tests {
             .cloned()
             .collect();
         let named = (QUEST, "skiff", "tern");
-        super::gathered(realm, named, (&told, whole), &mut |_| {}).map(|done| done.len())
+        super::gathered(realm, named, (&told, whole, false), &mut |_| {}).map(|done| done.len())
     }
 
     /// A session's id and why nothing starts from its done file.
@@ -7228,7 +7239,14 @@ mod tests {
     /// As [`gathered_of`], of a carry that starts only what it told
     /// and carries nothing more.
     fn gathered_own_of(realm: &mut Realm, addresses: &[&str]) -> Result<usize, String> {
-        gathered_of(realm, addresses, false)
+        let told: Vec<Session> = realm
+            .sessions
+            .iter()
+            .filter(|one| addresses.contains(&one.address.as_str()))
+            .cloned()
+            .collect();
+        let named = (QUEST, "skiff", "tern");
+        super::gathered(realm, named, (&told, false, true), &mut |_| {}).map(|done| done.len())
     }
 
     // A carry of one session took away the word a sibling's failed

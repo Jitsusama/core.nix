@@ -466,12 +466,14 @@ pub fn heard(told: &Value) -> Option<(Kept, Seen)> {
         left: told.get("left").and_then(Value::as_bool).unwrap_or(false),
         ..Seen::default()
     };
-    let kept = Kept {
-        id: format!("{session}:{said}"),
-        at,
-        line: told.clone(),
-    };
-    Some((kept, seen))
+    // What another machine tells is its own word, as a carry's own
+    // line is its asker's: neither says a carry failed ([`read`]).
+    let mut line = told.clone();
+    if let Some(told) = line.as_object_mut() {
+        told.remove(FAILED);
+    }
+    let id = format!("{session}:{said}");
+    Some((Kept { id, at, line }, seen))
 }
 
 /// The most lines one answer keeps ([`asked`]), of the sessions it
