@@ -3428,6 +3428,7 @@ Three seams shape a link:
   ([A Shared Quest](#a-shared-quest)), and run as
   `PROGRAM run PLACE -- WORDS` from a terminal, it runs `WORDS` there,
   and run as `PROGRAM release PLACE` once that machine has handed over,
+  a word it says only to an end so let in,
   it lets the machine go, as its provider destroys a machine it lent;
   a release that fails leaves the machine dialled again, so the
   program keeps its own pace. An end over SSH has 30 seconds to say
@@ -5662,7 +5663,22 @@ link itself, with no SSH between, starts the far end as
 `mycelium link --realm REALM`, in `SSH_ORIGINAL_COMMAND`, as SSH
 sets it for a key's line; one that starts plain `mycelium link`
 there is told of no handover, so the machine it made stands past
-its work's handing over. And a record, an older
+its work's handing over, and where that machine and its maker each
+declare a worker, the maker's starts, steers, updates, carries and
+ends there are refused.
+The name
+after `--from` is that program's word: it is as strong as whatever
+let the program's caller reach the far account and no stronger, so
+`--from` proves nothing in itself. It is the name the node that
+dials says in its hello, and an end that says another is refused,
+as one that came in by that name's key and so can't be another;
+the node runs its program with no word of that name, so the
+program holds it by its own means. And the program takes
+`MYCELIUM_FROM_A_WAY` out of what it starts the far end with, as
+the node runs it with the node's own environment whole: set, it
+marks the key that let the link in there as pinned from a way
+passed on, whose word that it made a machine is unsaid too.
+And a record, an older
 build's or one a machine's making wrote, makes an end the maker
 only over a link a key pinned to the name it holds let in. The name
 is written through to
@@ -5837,7 +5853,8 @@ heard nothing of what that machine holds.
 Here alone an end takes the other end's word for what it is, where
 everywhere else a machine is a worker by its way in. That is bounded
 by the link's key, which lets the end in, and by nothing more. An end
-saying falsely to a worker that it is no worker, or that it made the
+saying falsely to a worker that it is no worker, or, over a link a
+key a hand pinned to the name it says let in, that it made the
 worker where that worker's record names no other, is heard as the
 worker's home is: it reads the quests that
 worker shares and writes into them, as the home does, and the worker
