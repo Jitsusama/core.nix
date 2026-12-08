@@ -33,8 +33,10 @@ file to an area, each a module of `tests.rs` that shares its helpers:
   it. A mark a reader of some wider line ends sees is a mark on this
   machine's disk; a return with no line fed after it ends no line to
   some; a braille cell with no dot raised and a line set apart hide
-  no mark; and below a front matter that closes with no such line
-  end through its closing line nothing is read for the mark.
+  no mark; below a front matter that closes with no such line end
+  through its closing line nothing is read for the mark; and an
+  opening or a closing line cut by what is read says nothing
+  certain.
 - `record.rs`: a quest's record asked for alone, with no document
   named: answered less the document, and refused, logged and given
   its turn as a document's ask is.

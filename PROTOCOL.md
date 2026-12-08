@@ -5185,9 +5185,9 @@ end one, as this machine's is ([One Document of a
 Quest](#one-document-of-a-quest)): it crosses on to machines that
 may read no such mark. One said another way is a mark kept. Only a
 mark said counts, on either side, and the two are read apart where a
-README is cut short. This machine's says the mark wherever a whole line read after
-its front matter opens says it, as one cut short after its mark
-does; and where it
+README is cut short. This machine's says the mark wherever a whole
+line read after its front matter opens says it, as one cut short
+after its mark does; and where it
 runs past what an answer reads with nothing certain in that, since
 what lies past can't be known to hold no mark. One that holds a byte
 of nothing is no text, and no line of it is trusted to open or close
@@ -18509,7 +18509,8 @@ one is asked for:
   paragraph set apart (U+2028, U+2029); and some end none at a
   return with no line fed after it. Where one of those stands in
   what was read, the README is read again with lines ended at each
-  of the first, and again with lines ended where a line is fed
+  of the first, again with lines ended where a line is fed alone,
+  and again with lines ended at each of the first and at no return
   alone, and a front matter or a mark under any reading stands. So
   a letter nobody sees above or on the opening hides no front
   matter, and a mark laid in it after is a mark. A reader may keep
@@ -18531,8 +18532,10 @@ one is asked for:
   the line below its key is a mark still, so any word said for
   `documents` keeps them; only a quest that says none, or null, sends
   them. So does a README whose front matter doesn't close in its
-  first 1 MiB, or closes there on a line that is the last thing read
-  with no line end after it, which may be cut short, one that holds
+  first 1 MiB; one that runs past that whose front matter closes on
+  the last line read, or whose first line that isn't blank is the
+  last line read, with no line end read after it, since that line
+  may be cut short; one that holds
   nothing, as one caught being written does, and one written two
   bytes a letter, since what each would have said can't be known.
 - A document that holds anything shaped like a token isn't sent: one
