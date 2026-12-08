@@ -1817,8 +1817,9 @@ mod tests {
         // over it and no session watched.
         opened.type_in("-");
         assert_eq!(opened.asked(), ["look away"]);
-        assert!(row(&opened, "Portal  ").ends_with("  2 of 2"));
-        assert!(row(&opened, "Needs you  ").ends_with("  1"));
+        let (titled, needing) = (row(&opened, "Portal  "), row(&opened, "Needs you  "));
+        assert!(titled.ends_with("  2 of 2"), "two lists: {titled}");
+        assert!(needing.ends_with("  1"), "one needs him: {needing}");
         assert!(
             chosen(&opened).starts_with("Cells  "),
             "{}",
@@ -1851,7 +1852,8 @@ mod tests {
         let went = Instant::now();
         opened.returns(went);
         assert_eq!(opened.asked(), ["look MIRROR"]);
-        assert!(row(&opened, "Needs you  ").ends_with("  1 of 1"));
+        let titled = row(&opened, "Needs you  ");
+        assert!(titled.ends_with("  1 of 1"), "one needs him: {titled}");
         let asking = chosen(&opened);
         assert_eq!(asking, "W The Mirror Builds  Merge it?  not read yet");
         let rows = opened.rows();
