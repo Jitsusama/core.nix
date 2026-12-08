@@ -24,7 +24,8 @@ record is, and one dated before this program or ahead of this machine's clock ar
 away. The last whole record is kept, with the time it came, in a file of this program's own:
 where the record is turned away or gone the page is laid from that, so it shows what it
 showed, says why the one sent since can't be shown, and comes to say that none has come
-since. Where none was ever kept, the page says that no record can be shown, and why.
+since. Where none was ever kept, the page says that no record can be shown, and why. Where
+one was kept and can't be read, the page says that beside it, and the pass fails.
 """
 
 import argparse
@@ -84,6 +85,10 @@ class UnlaidError(Exception):
 
 class GoneError(UnlaidError):
     """No record is there, which is no fault of one."""
+
+
+class KeptUnreadError(UnlaidError):
+    """The record can't be shown, and neither can the last one kept, which is there."""
 
 
 class UnkeptError(Exception):
@@ -174,7 +179,8 @@ def no_record(why: UnlaidError) -> bytes:
 def lay(path: pathlib.Path, holds: bytes, at: float | None = None) -> bool:
     """Write a file whole or not at all, through no link, and say whether it changed.
 
-    Given a time, the file is dated at it before it takes its place.
+    Given a time, a file written anew is dated at it before it has its name. One whose words
+    stand already is left as it is, time and all.
     """
     with contextlib.suppress(OSError):
         about = os.lstat(path)
@@ -189,8 +195,10 @@ def lay(path: pathlib.Path, holds: bytes, at: float | None = None) -> bool:
     try:
         with os.fdopen(opened, "wb") as file:
             file.write(holds)
-        if at is not None:
-            os.utime(new, (at, at))
+            file.flush()
+            if at is not None:
+                # Through the handle, so no name is followed to another file.
+                os.utime(file.fileno(), (at, at))
         new.replace(path)
     except BaseException:
         # A write that failed leaves no half of itself beside the page.
@@ -206,7 +214,7 @@ def keep(path: pathlib.Path, holds: bytes, came: float) -> None:
         # The words and their time in one step, so a pass stopped midway keeps no record
         # dated at the pass; the same words that came again take their new time alone.
         if not lay(path, holds, came):
-            os.utime(path, (came, came))
+            os.utime(path, (came, came), follow_symlinks=False)
     except OSError as why:
         raise UnkeptError(why.strerror) from why
 
@@ -224,7 +232,7 @@ def laid(told: argparse.Namespace, now: float) -> UnlaidError | None:
             # None kept is no fault. One kept that can't be read is, and is said beside the
             # record's own, so a record that is gone doesn't pass as one that never came.
             both = f"{why}, and {KEPT_UNREAD}: {unkept}"
-            none = why if isinstance(unkept, GoneError) else UnlaidError(both)
+            none = why if isinstance(unkept, GoneError) else KeptUnreadError(both)
             changed = lay(told.into / PAGE, no_record(none))
             print(
                 "a page that shows no record is laid" if changed else "the page stands: no record"
@@ -281,6 +289,8 @@ def main() -> int:
         print(f"no record is at {told.record}")
         return 0
     print(f"open-work-page: {told.record} can't be read: {why}", file=sys.stderr)
+    if isinstance(why, KeptUnreadError):
+        print(f"open-work-page: the last one kept is {told.kept}", file=sys.stderr)
     return 1
 
 

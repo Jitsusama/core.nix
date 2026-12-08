@@ -224,23 +224,31 @@ def a_record_turned_away_with_none_kept_lays_a_page_that_says_why(sent: Sent) ->
     sent.kept.symlink_to(private)
     both = sent.run()
     unread = f"{NOT_WHOLE}, and {KEPT_UNREAD}: {A_LINK}"
+    where = f"open-work-page: the last one kept is {sent.kept}\n"
     assert (both.returncode, both.stderr) == (
         1,
-        f"open-work-page: {sent.record} can't be read: {unread}\n",
+        f"open-work-page: {sent.record} can't be read: {unread}\n{where}",
     )
     assert sent.page.read_text().count("kept here") == 0
+    # A whole record takes the link's place, and is written through none.
+    sent.came(RECORD)
+    assert (sent.run().returncode, sent.kept.is_symlink()) == (0, False)
+    assert (sent.kept.read_text(), private.read_text()) == (RECORD, f"kept here\n{ENDS}")
     # With the record gone too the pass still fails, where one that never came would pass.
     sent.record.unlink()
-    sent.kept.unlink()
     sent.kept.write_text(RECORD[:60])
     gone = sent.run()
     unread = f"it is not there, and {KEPT_UNREAD}: {NOT_WHOLE}"
     assert (gone.returncode, gone.stderr) == (
         1,
-        f"open-work-page: {sent.record} can't be read: {unread}\n",
+        f"open-work-page: {sent.record} can't be read: {unread}\n{where}",
     )
     shown = html.escape(f"The record of open work sent to this machine can't be shown: {unread}.")
     assert f"<body>\n<p>{shown}</p>\n</body>\n" in sent.page.read_text()
+    # The next whole record is shown and kept, and the fault is over.
+    sent.came(RECORD)
+    assert (sent.run().returncode, sent.kept.read_text()) == (0, RECORD)
+    assert f"{said(CAME)}.</p>\n<pre>\n{RECORD}</pre>" in sent.page.read_text()
 
 
 def a_record_that_is_gone_has_stopped_coming(sent: Sent) -> None:
