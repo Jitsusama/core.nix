@@ -450,8 +450,12 @@ mod tests {
                 // four were was refused, so one let begin beside four
                 // is counted: a worker refused asks again a second on.
                 // Four that left as soon as four were seen left a fifth
-                // nanoseconds to be counted in.
-                while !refused.load(Ordering::Relaxed) && began.elapsed() < limit {
+                // nanoseconds to be counted in. More than four seen is
+                // the case failed already, and waits for nothing.
+                while !refused.load(Ordering::Relaxed)
+                    && most.load(Ordering::Relaxed) <= 4
+                    && began.elapsed() < limit
+                {
                     std::thread::sleep(Duration::from_millis(5));
                 }
                 under_way.fetch_sub(1, Ordering::Relaxed);
@@ -459,19 +463,58 @@ mod tests {
             },
         )
         .expect("traced");
-        assert!(
-            refused.into_inner(),
-            "beside a gate, no trace asked while four were under way, or none was refused"
-        );
         assert_eq!(
-            most.into_inner(),
-            4,
-            "beside a gate, the most traces under way at once wasn't 4"
+            (most.into_inner(), refused.into_inner()),
+            (4, true),
+            "beside a gate, the most traces under way at once wasn't 4, or no trace that \
+             asked beside four was refused"
         );
         assert!(
             !paced.may_begin(3),
             "beside a gate, a fifth trace was let begin beside four"
         );
+    }
+
+    #[test]
+    fn asks_made_together_take_the_last_place_once() {
+        // Every thread reads the places taken as it asks, and the
+        // answer here is slow, so without their lock each reads none
+        // taken before the first is answered, and all take the place.
+        let asked = Asked::default();
+        let together = std::sync::Barrier::new(6);
+        let yeses = AtomicUsize::new(0);
+        std::thread::scope(|scope| {
+            for _ in 0..6 {
+                scope.spawn(|| {
+                    together.wait();
+                    let yes = asked.ask(|under_way| {
+                        std::thread::sleep(Duration::from_millis(20));
+                        under_way < 1
+                    });
+                    yeses.fetch_add(usize::from(yes), Ordering::Relaxed);
+                });
+            }
+        });
+        assert_eq!(
+            yeses.into_inner(),
+            1,
+            "six threads asking together for one place weren't given it once"
+        );
+    }
+
+    #[test]
+    fn a_trace_that_ends_gives_its_place_back() {
+        // A place kept by a trace that ended leaves a keep beside a
+        // gate tracing one at a time after its first few.
+        let asked = Asked::default();
+        let free = |under_way: usize| under_way == 0;
+        assert!(asked.ask(free), "a free place was refused");
+        let begun = asked.begun();
+        assert!(!asked.ask(free), "a place taken was given twice");
+        drop(begun);
+        assert!(asked.ask(free), "a trace that ended kept its place");
+        drop(asked.begun());
+        assert!(asked.ask(free), "a second trace that ended kept its place");
     }
 
     #[test]
