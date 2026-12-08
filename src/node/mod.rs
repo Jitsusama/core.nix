@@ -32578,16 +32578,9 @@ esac
         easing_skiff_sharing(socket, builders, also, quests, None).await
     }
 
-    /// As [`easing_skiff_with`], sharing the places `sharing` names,
-    /// where it names any, so its carries' handovers are read.
-    async fn easing_skiff_sharing(
-        socket: &Path,
-        builders: &[&str],
-        also: &Value,
-        quests: &Value,
-        sharing: Option<Places>,
-    ) -> Shared<Memory> {
-        let store = Memory::default();
+    /// What HARBOR's session says of itself now at skiff, strictly
+    /// fenced, listening, with `also` too.
+    fn harbour_with(also: &Value) -> Value {
         let at = jiff::Timestamp::now().to_string();
         let mut presence = json!({
             "session": "s-harbour", "addresses": ["harbor"], "groups": [],
@@ -32598,7 +32591,20 @@ esac
         if let (Some(presence), Some(also)) = (presence.as_object_mut(), also.as_object()) {
             presence.extend(also.clone());
         }
-        store.start_here("s-harbour", presence, true);
+        presence
+    }
+
+    /// As [`easing_skiff_with`], sharing the places `sharing` names,
+    /// where it names any, so its carries' handovers are read.
+    async fn easing_skiff_sharing(
+        socket: &Path,
+        builders: &[&str],
+        also: &Value,
+        quests: &Value,
+        sharing: Option<Places>,
+    ) -> Shared<Memory> {
+        let store = Memory::default();
+        store.start_here("s-harbour", harbour_with(also), true);
         store
             .put_machine(&fenced("tern", builders))
             .expect("what it said is kept");
@@ -33756,17 +33762,9 @@ esac
         looks_over_onto(shared, socket, (&onto, None)).await
     }
 
-    /// As [`looks_while_over`], its node told to ease `onto` the workers
-    /// that names and, where it is held to a file, only the machines
-    /// that names.
-    async fn looks_over_onto(
-        shared: &Shared<Memory>,
-        socket: &Path,
-        onto: (
-            &std::collections::BTreeSet<String>,
-            Option<&std::collections::BTreeSet<String>>,
-        ),
-    ) -> Vec<Value> {
+    /// Has the kernel of the node at `socket` say it is over its
+    /// processor, with memory to spare.
+    fn over_its_processor(socket: &Path) {
         let pressure = procs_of(socket).join("pressure");
         fs::create_dir_all(&pressure).expect("its pressure");
         for (name, avg10) in [("cpu", "86.00"), ("memory", "0.00"), ("io", "1.00")] {
@@ -33781,6 +33779,140 @@ esac
             "MemTotal: 65536000 kB\nMemAvailable: 50000000 kB\n",
         )
         .expect("written");
+    }
+
+    /// A node on skiff at `socket`, over its processor, told one carry
+    /// a day, its one session s-harbour parked in the background, so a
+    /// look may carry it to tern; with what its looks begin from.
+    async fn easing_skiff_over(socket: &Path) -> (Shared<Memory>, Easing) {
+        let shared = easing_skiff_with(socket, &["remote"], &parked_off(), &harbour_quests()).await;
+        over_its_processor(socket);
+        (shared, Easing::after(&[], Vec::new(), 1))
+    }
+
+    /// What a session parked in the background, off the person's screen,
+    /// says of itself besides.
+    fn parked_off() -> Value {
+        json!({
+            "state": "parked",
+            "hosted": {"host": "work-background", "conversation": "c-harbour"},
+            "driven": false, "leases": {"background": true},
+        })
+    }
+
+    /// The lines skiff's node, `shared`, keeps of a look a minute by
+    /// `easing`, from `from` minutes after `began` up to but not
+    /// `until`, tern saying it has room each minute; it stops at the
+    /// first that chooses a carry, where `to_carry`.
+    async fn looks_from(
+        shared: &Shared<Memory>,
+        easing: &mut Easing,
+        began: jiff::Timestamp,
+        (from, until): (i64, i64),
+        to_carry: bool,
+    ) -> Vec<Value> {
+        let onto = std::collections::BTreeSet::new();
+        let mut lines = Vec::new();
+        for minute in from..until {
+            let at = began + jiff::SignedDuration::from_mins(minute);
+            shared
+                .store
+                .put_machine(&tern_with_room(at))
+                .expect("what it said is kept");
+            let (line, _) = shared
+                .look_to_ease(easing, (&onto, None), easing::Sampler::default(), at)
+                .await;
+            let chose = line.as_ref().is_some_and(|line| line["choice"] == "carry");
+            lines.extend(line);
+            if chose && to_carry {
+                break;
+            }
+        }
+        lines
+    }
+
+    /// What a look says once the day's one carry is spent.
+    const DAYS_ONE: &str = "it carried 1 sessions within the day, and carries at most 1 a day";
+
+    // Our council on five heads of row A9 (8 December) found no test
+    // that drove a refusal from the node's act to its next look, and
+    // held each cut that reached a carry KEPT. This drives one kept
+    // and then refused, by an inbox that can't be written, through the
+    // loop's own steps: the record holds it, so it counts against the
+    // day and its session is asked no more.
+    #[tokio::test]
+    async fn a_carry_kept_and_then_refused_still_counts_at_the_node() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (shared, mut easing) = easing_skiff_over(&socket).await;
+        fs::create_dir_all(inboxes(&socket)).expect("the inboxes");
+        fs::write(inboxes(&socket).join("HARBOR"), "").expect("no folder may stand here");
+        let began = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(12);
+        let mut lines = looks_from(&shared, &mut easing, began, (0, 13), true).await;
+        let chosen = lines.pop().expect("a line");
+        assert_eq!(chosen["choice"], json!("carry"), "{chosen}");
+        let acted = shared.acts_to_ease(&mut easing, true, chosen).await;
+        assert!(
+            acted["refused"]
+                .as_str()
+                .is_some_and(|why| why.starts_with("its inbox refused it: ")),
+            "{acted}"
+        );
+        let record = fs::read_to_string(socket.with_file_name("carries.jsonl")).expect("kept");
+        assert_eq!(record.lines().count(), 1, "its record stands: {record}");
+        let after = looks_from(&shared, &mut easing, began, (13, 50), false).await;
+        assert!(
+            after.iter().all(|line| line["choice"] != "carry"),
+            "none is asked past the day's one: {after:?}"
+        );
+        assert_eq!(after.last().expect("a line")["why"], json!(DAYS_ONE));
+    }
+
+    // #1872's council (8 December): nothing held the order of the two
+    // reasons a node's looks can't begin. Why the carries kept here
+    // can't be read comes first; why its own lines can't comes where
+    // the carries can.
+    #[tokio::test]
+    async fn a_node_that_cant_begin_to_ease_says_why_of_the_carries_first() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let shared = easing_skiff(&socket, &["remote"]).await;
+        let folder = dir.path().join("eases");
+        fs::write(&folder, "no folder").expect("a file where its lines would be");
+        let eases = Eases {
+            folder,
+            every: Duration::from_millis(10),
+            carries: true,
+            sleeps: None,
+            onto: std::collections::BTreeSet::new(),
+            daily: 1,
+        };
+        let now = jiff::Timestamp::now();
+        let why = shared.eases_after(&eases, now).await.expect_err("unread");
+        assert!(
+            why.ends_with("so how many skiff carried within the day can't be told"),
+            "its own lines: {why}"
+        );
+        fs::create_dir_all(socket.with_file_name("carries.jsonl")).expect("no file may be here");
+        let why = shared.eases_after(&eases, now).await.expect_err("unread");
+        assert!(
+            why.starts_with("the carries kept here can't be read ("),
+            "the carries first: {why}"
+        );
+    }
+
+    /// As [`looks_while_over`], its node told to ease `onto` the workers
+    /// that names and, where it is held to a file, only the machines
+    /// that names.
+    async fn looks_over_onto(
+        shared: &Shared<Memory>,
+        socket: &Path,
+        onto: (
+            &std::collections::BTreeSet<String>,
+            Option<&std::collections::BTreeSet<String>>,
+        ),
+    ) -> Vec<Value> {
+        over_its_processor(socket);
         let mut easing = Easing::default();
         let start = jiff::Timestamp::now() - ease::HOT_FOR - jiff::SignedDuration::from_mins(2);
         let mut lines = Vec::new();
