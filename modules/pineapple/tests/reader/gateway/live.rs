@@ -18,8 +18,8 @@ use serde_json::{Value, json};
 
 use super::cut::{a_gap, nothing, result, stop};
 use super::{
-    OWN, PATIENCE, an_alert_waits, decisions_in, each, gateway, home, journal, kept_stops, reading,
-    said, serving, sign_in, stand_in, tools, until_decided_in,
+    OWN, PATIENCE, an_alert_waits, decisions_in, each, gateway, holds_a_line, home, journal,
+    kept_stops, reading, said, serving, sign_in, stand_in, tools, until_decided_in,
 };
 
 mod let_go;
@@ -54,7 +54,7 @@ fn a_reader_over_a_gateway_live_stops_agents_and_tells_joel_alone() {
     let kept = home.join("state/pineapple");
     until_decided_in(&kept, 1);
     let began = test_pace::Timed::start();
-    while !kept.join("phoned.jsonl").exists() {
+    while !holds_a_line(&kept.join("phoned.jsonl")) {
         assert!(
             began.within(PATIENCE),
             "Joel's phone was never told: it {}; the journal: {}",
@@ -711,7 +711,7 @@ fn an_alert_the_gateway_refuses_goes_again_with_its_words_left_at_the_link() {
     let mut reader = live(&home, &origin, &url);
     let phoned = home.join("state/pineapple/phoned.jsonl");
     let began = test_pace::Timed::start();
-    while !phoned.exists() {
+    while !holds_a_line(&phoned) {
         assert!(
             began.within(PATIENCE),
             "Joel's phone was never told: it {}; the journal: {}",

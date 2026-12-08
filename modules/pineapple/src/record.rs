@@ -117,6 +117,9 @@ pub fn stop(source: &Source<'_>, decision: &Decision, heard_at: u64, shadow: boo
 }
 
 /// Adds a line to the log at `path`, making its folder if it has none.
+/// The line goes in one write, not a piece at a time as its JSON is
+/// formed, so two writers' lines don't mix piece by piece and a writer
+/// stopped between pieces leaves none half written.
 ///
 /// # Errors
 ///
@@ -126,7 +129,7 @@ pub fn append(path: &Path, line: &Value) -> std::io::Result<()> {
         fs::create_dir_all(folder)?;
     }
     let mut log = OpenOptions::new().create(true).append(true).open(path)?;
-    writeln!(log, "{line}")
+    log.write_all(format!("{line}\n").as_bytes())
 }
 
 /// Writes a record whole, through a file beside it renamed into place, so
@@ -207,5 +210,45 @@ mod tests {
             }],
             "the whole line is read and the torn one skipped"
         );
+    }
+
+    #[test]
+    fn lines_added_by_many_at_once_are_each_kept_whole() {
+        let log = std::env::temp_dir()
+            .join(format!("pineapple-record-whole-{}", std::process::id()))
+            .join("decisions.jsonl");
+        let _ = fs::remove_dir_all(log.parent().expect("its folder"));
+        let line = |writer: u64, at: u64| {
+            json!({"writer": writer, "at": at, "reaches": ["a", "b", "c"], "words": "a b c",
+                "shadow": false, "resumed": null, "where": {"link": "x", "thread": "y"}})
+        };
+        let writers: Vec<_> = (0..8)
+            .map(|writer| {
+                let log = log.clone();
+                std::thread::spawn(move || {
+                    for at in 0..200 {
+                        append(&log, &line(writer, at)).expect("a line is added");
+                    }
+                })
+            })
+            .collect();
+        for writer in writers {
+            writer.join().expect("a writer ends");
+        }
+        let kept = fs::read_to_string(&log).expect("the log is read");
+        let mut read: Vec<String> = kept.lines().map(str::to_owned).collect();
+        let mut added: Vec<String> = (0..8)
+            .flat_map(|writer| (0..200).map(move |at| line(writer, at).to_string()))
+            .collect();
+        read.sort();
+        added.sort();
+        assert!(
+            read == added,
+            "each line added stands whole on a line of its own, none mixed into another: {}",
+            kept.lines()
+                .find(|kept| serde_json::from_str::<Value>(kept).is_err())
+                .unwrap_or("each is JSON, yet they aren't those added")
+        );
+        let _ = fs::remove_dir_all(log.parent().expect("its folder"));
     }
 }

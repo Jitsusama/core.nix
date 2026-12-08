@@ -11,8 +11,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde_json::{Value, json};
 
 use super::{
-    PATIENCE, a_stop, answer, answering, decisions, each, home, joel_resumes, reader_with, resumed,
-    the_one_reply, until_decided,
+    PATIENCE, a_stop, answer, answering, decisions, each, holds_a_line, home, joel_resumes,
+    reader_with, resumed, the_one_reply, until_decided,
 };
 
 /// What Slack would answer with the reader let go live: a post taken, and
@@ -78,10 +78,10 @@ fn decoded(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// Waits until `path` is there, or says what never came.
+/// Waits until the log at `path` holds a line, or says what never came.
 fn until_there(path: &Path, what: &str) {
     let began = test_pace::Timed::start();
-    while !path.exists() {
+    while !holds_a_line(path) {
         assert!(
             began.within(PATIENCE),
             "{what}: it {}",

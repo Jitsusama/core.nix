@@ -598,6 +598,12 @@ fn until(stuck: &str, mut done: impl FnMut() -> bool) {
     }
 }
 
+/// Whether the log at `path` ends on a whole line. A reader makes a log
+/// and then writes its first line, so one that is there may hold none yet.
+fn holds_a_line(path: &Path) -> bool {
+    std::fs::read_to_string(path).is_ok_and(|kept| kept.ends_with('\n'))
+}
+
 /// Waits until the reader has written `count` decisions, or says it's stuck.
 fn until_decided(home: &Path, count: usize) {
     until_decided_in(&home.join("state/pineapple"), count);
