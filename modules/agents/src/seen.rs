@@ -412,23 +412,66 @@ mod tests {
             Session(&session(&[landing(3), landing(2), landing(1)])),
             now,
         );
-        let mut closed = session(&[landing(1)]);
-        closed["standing"] = json!("closed");
+        let standing = |standing: Value, landings: &[Value]| {
+            let mut record = session(landings);
+            record["standing"] = standing;
+            record
+        };
+        let closed = standing(json!("closed"), &[landing(1)]);
+        let unsaid = standing(Value::Null, &[landing(1)]);
         let moved = [
             seen.take(Session(&closed), now),
-            seen.take(Session(&session(&[landing(3), landing(1)])), now),
+            seen.take(Session(&unsaid), now),
+        ];
+        assert_eq!(
+            (moved, refs(&seen).len(), seen.moved()),
+            ([false, false], 7, 3),
+            "a closed record, or one the node says no standing of, took back what its \
+             session landed since"
+        );
+        let parked = standing(json!("parked"), &[landing(3), landing(1)]);
+        let moved = [
+            seen.take(Session(&parked), now),
             seen.take(Session(&session(&[landing(3), landing(1)])), now),
         ];
         assert_eq!(
-            (moved, refs(&seen)),
+            (moved, refs(&seen), seen.moved()),
             (
-                [false, true, false],
+                [true, false],
                 ["o#1", "o#11", "o#12", "o#21", "o#22", "o#3"]
                     .map(str::to_owned)
-                    .to_vec()
+                    .to_vec(),
+                4
             ),
-            "a closed record took back what its session landed since, or a session took back \
-             another's, or one taken back was told twice"
+            "a parked session took nothing back, or took back another's, or one taken back \
+             was told twice"
+        );
+    }
+
+    // A file from before, or one written by hand, may hold more than the
+    // most: the first landing said after cuts it, which is a move though
+    // the landing said has no room either.
+    #[test]
+    fn a_file_holding_more_than_the_most_is_cut_as_a_landing_is_said() {
+        let most = i64::try_from(MOST).expect("a count");
+        let now = NOON + (most + 2) * 60_000;
+        let mut seen = Seen {
+            by: (1..=most + 2)
+                .map(|number| (key_of("s-p", &landing(number)), landing(number)))
+                .collect(),
+            moved: 0,
+        };
+        // Said by another session, so it's no taking back of these.
+        let mut says = session(&[landing(0)]);
+        says["presence"]["session"] = json!("s-q");
+        let moved = [
+            seen.take(Session(&says), now),
+            seen.take(Session(&says), now),
+        ];
+        assert_eq!(
+            (moved, seen.records().count(), seen.moved()),
+            ([true, false], MOST, 1),
+            "those past the most stayed, or cutting them wasn't told once as a move"
         );
     }
 
