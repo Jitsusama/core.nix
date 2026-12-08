@@ -66,6 +66,7 @@ mod late;
 mod left_out;
 mod line;
 pub mod membership;
+pub mod moved;
 mod outbox;
 mod paced;
 mod patch;

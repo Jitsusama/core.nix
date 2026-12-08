@@ -484,6 +484,9 @@ pub struct Refusals {
     /// The machines that hold this one off now, one for the node as
     /// what is carried is.
     pub holds: Holds,
+    /// How often this machine's own addresses have moved, one for the
+    /// node as what is carried is.
+    pub moved: super::moved::Moved,
 }
 
 impl Default for Refusals {
@@ -495,6 +498,7 @@ impl Default for Refusals {
             carried: Carried::default(),
             bringing: Bringing::default(),
             holds: Holds::default(),
+            moved: super::moved::Moved::default(),
         }
     }
 }

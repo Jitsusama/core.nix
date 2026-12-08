@@ -2672,6 +2672,9 @@ where
         receptors: keeping_receptors,
         mut judged,
     } = kept;
+    // Watched for as long as the node runs, so a move is in its log
+    // and counted for its ways in ([`link::moved`]).
+    let _watching_moves = refusals.moved.watch();
     let (_watching_held, mut held) = watch(&shared.held, "what is held");
     let (_watching_parks, mut parks) = watch(&shared.parked, "what is parked");
     // The quests' record says whose sessions' ends are told, and to whom.
