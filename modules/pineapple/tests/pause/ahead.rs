@@ -206,7 +206,129 @@ fn a_stop_that_cant_write_down_what_it_pauses_here_fails_with_none_of_it_done() 
          freezes or asks a thing: {stop:?}, {:?}",
         here.machine.asked
     );
+    let why = stop.expect_err("the stop fails").to_string();
+    assert!(
+        why.contains(
+            "the stop itself is written and stands with nothing stopped or frozen, so \
+             sessions park, and each look freezes agents' work once it can write that \
+             down, and pineapple resume all ends it"
+        ),
+        "the failure says what it leaves standing: {why}"
+    );
+    assert_eq!(
+        pause::stands(&state).as_deref(),
+        Some("stop-all-1"),
+        "the stop it failed to write what it pauses for stands, as it said"
+    );
+    fs::remove_dir(state.join("paused/stop-all-1.new")).expect("the record's way is cleared");
+    let look = tended(&plan(), &state, 2, &mut here.machine);
+    assert_eq!(
+        asked_with(&here.machine, " freeze ").len(),
+        1,
+        "a look that can write freezes agents' work, as it said: {look:?}"
+    );
+    resumed(&state, 3);
+    assert_eq!(pause::stands(&state), None, "and a resume ends it");
     let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_stop_that_never_wrote_what_it_pauses_says_it_stands_and_that_no_look_freezes() {
+    let state = scratch("ahead-unnoted");
+    let way = state.join("paused/stop-all-1.new");
+    fs::create_dir_all(&way).expect("a folder in the record's way");
+    let mut here = machine();
+    let stop = pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here);
+    let why = stop.expect_err("the stop fails").to_string();
+    assert!(
+        why.contains(
+            "the stop itself is written and stands with nothing stopped or frozen, so \
+             sessions park, and no look freezes agents' work for it: a stop said again \
+             does once that can be written, and pineapple resume all ends each"
+        ),
+        "the failure says what it leaves standing: {why}"
+    );
+    let standing = || {
+        let stops = pineapple::resume::standing(&state.join("stops"));
+        stops.into_iter().map(|stop| stop.id).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        (standing(), pause::stands(&state), here.asked.len()),
+        (vec!["stop-all-1".to_owned()], None, 0),
+        "its own record stands, nothing says a stop on everything does, and \
+         nothing was asked: {:?}",
+        here.asked
+    );
+    let look = tended(&plan(), &state, 2, &mut here);
+    assert_eq!(
+        asked_with(&here, " freeze "),
+        Vec::<String>::new(),
+        "no look freezes for a stop that never wrote what it pauses: {look:?}"
+    );
+    fs::remove_dir(&way).expect("the record's way is cleared");
+    pause::stop(&plan(), &state, "stop-all-2", "here", 3, &mut here).expect("it stops");
+    assert_eq!(
+        (asked_with(&here, " freeze ").len(), standing().len()),
+        (1, 2),
+        "a stop said again freezes, and both stand: {:?}",
+        here.asked
+    );
+    resumed(&state, 4);
+    assert_eq!(standing(), Vec::<String>::new(), "a resume ends each");
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_stops_last_line_ends_as_the_stop_was_taken_with_a_session_mid_turn_or_none() {
+    let took = |machine: &str, recorded: bool, failed: &[&str]| Took {
+        machine: machine.to_owned(),
+        failed: failed.iter().map(|why| (*why).to_owned()).collect(),
+        recorded,
+        reached: true,
+        realm: None,
+    };
+    let whole = [took("here", true, &[]), took("mac", true, &[])];
+    let part = [took("here", true, &["couldn't freeze jobs.service"])];
+    let there = ", the other machines' sessions park there and start no more";
+    let mid = "still mid-turn after a minute, its writes refused";
+    let held = "nothing starts until pineapple resume all";
+    for (name, parked, left, took, line) in [
+        (
+            "parked",
+            2,
+            0,
+            &whole[..],
+            format!("2 parked here{there}; {held}\n"),
+        ),
+        (
+            "mid-turn",
+            1,
+            2,
+            &whole[..],
+            format!("1 parked here, 2 {mid}{there}; {held}\n"),
+        ),
+        (
+            "parked-left",
+            3,
+            0,
+            &part[..],
+            format!("3 parked here; {LEFT}\n"),
+        ),
+        (
+            "mid-turn-left",
+            0,
+            1,
+            &part[..],
+            format!("0 parked here, 1 {mid}; {LEFT}\n"),
+        ),
+    ] {
+        assert_eq!(
+            pause::last(parked, left, "here", took),
+            line,
+            "{name}: the line ends on what the stop left whether or not a session is \
+             still mid-turn, and names the other machines only where one keeps the stop"
+        );
+    }
 }
 
 /// What Joel is told where the record couldn't name the machines a

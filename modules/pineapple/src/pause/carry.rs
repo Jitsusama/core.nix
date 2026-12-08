@@ -128,7 +128,8 @@ pub const AGAIN_MS: u64 = 60_000;
 pub const AGAIN_MOST_MS: u64 = 3_600_000;
 
 /// The ids Joel's stop on everything goes by (src/pause/mod.rs), which
-/// reaches the other machines itself.
+/// reaches the other machines itself, or says that it asked none where
+/// it couldn't note them (src/pause/beyond.rs): nothing here asks them.
 const STOP_ALL: &str = "stop-all-";
 
 /// What a machine is given of a stop.

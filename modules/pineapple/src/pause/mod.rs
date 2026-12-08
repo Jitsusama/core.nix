@@ -25,6 +25,7 @@
 mod beyond;
 pub mod carry;
 mod cgroup;
+mod last;
 mod reach;
 mod standing;
 mod system;
@@ -39,6 +40,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 
 pub use cgroup::agents_cgroup;
+pub use last::{ends, last};
 pub use reach::{script, session_ids, sessions};
 pub use system::{Runs, System, unstarted};
 pub use tending::Tending;
@@ -200,8 +202,10 @@ pub fn id(at: u64) -> String {
 /// # Errors
 ///
 /// Why the record or what it pauses here couldn't be written, with
-/// nothing stopped or frozen yet; the steps after are taken whether or
-/// not each succeeds, and each one that fails is said in the answer.
+/// nothing stopped or frozen yet, and what stands all the same where
+/// the stop's own record was kept ([`stood`]); the steps after are
+/// taken whether or not each succeeds, and each one that fails is said
+/// in the answer.
 pub fn stop(
     plan: &Plan,
     state: &Path,
@@ -228,7 +232,7 @@ pub fn stop(
     // having listed neither agents' work nor their timers yet, so a stop
     // cut off here leaves a record that doesn't read as having.
     paused[standing::UNLISTED] = json!(["timers", "work"]);
-    write_paused(state, id, &paused)?;
+    write_paused(state, id, &paused).map_err(|error| stood(&error, false))?;
     let mut failed = Vec::new();
     let (timers, work, unlisted, parted) = listed(plan, runs, &mut failed);
     standing::note_parted(&mut paused, parted.as_deref(), false, at);
@@ -243,7 +247,7 @@ pub fn stop(
     }
     // Written down, then done at once, with nothing asked of mycelium
     // between: each ask of it may wait its whole limit.
-    write_paused(state, id, &paused)?;
+    write_paused(state, id, &paused).map_err(|error| stood(&error, true))?;
     if !timers.is_empty() {
         let asked = units::user(&["stop"], &timers);
         step(
@@ -587,18 +591,6 @@ pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
     cut(line, LINE_MOST)
 }
 
-/// How the last line Joel is told of a stop ends: that nothing starts
-/// until its resume only where each machine in `took` took it whole,
-/// and otherwise that the line before says what it couldn't do.
-#[must_use]
-pub fn ends(took: &[Took]) -> &'static str {
-    if took.iter().all(|one| one.failed.is_empty()) {
-        "nothing starts until pineapple resume all"
-    } else {
-        "what it couldn't do is said above, and the rest holds until pineapple resume all"
-    }
-}
-
 /// The line Joel is told when agents' starts in `realms`, found open
 /// while a stop stands, were refused again.
 #[must_use]
@@ -711,6 +703,29 @@ fn lock_file(state: &Path) -> io::Result<File> {
         .truncate(false)
         .write(true)
         .open(folder.join(".lock"))
+}
+
+/// Why a stop failed once its own record was kept, and what that leaves:
+/// the stop stands, so sessions park on it though nothing was stopped
+/// or frozen, and "couldn't write the stop" alone would read as none.
+/// Where what it pauses was `noted` once, a look goes on to freeze
+/// agents' work when it can write; where it never was, no look knows of
+/// the stop, and nothing here says one stands, so it can be said again.
+fn stood(error: &io::Error, noted: bool) -> io::Error {
+    let after = if noted {
+        "each look freezes agents' work once it can write that down, and pineapple resume \
+         all ends it"
+    } else {
+        "no look freezes agents' work for it: a stop said again does once that can be \
+         written, and pineapple resume all ends each"
+    };
+    io::Error::new(
+        error.kind(),
+        format!(
+            "what it pauses here ({error}); the stop itself is written and stands with \
+             nothing stopped or frozen, so sessions park, and {after}"
+        ),
+    )
 }
 
 fn paused_file(state: &Path, id: &str) -> PathBuf {

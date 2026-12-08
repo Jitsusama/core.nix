@@ -256,20 +256,7 @@ fn stop_all(context: &terminal_kit::Context) -> Result<(), Failure> {
     let left = here.map_or(0, |ids| {
         ids.iter().filter(|one| !named.contains(one)).count()
     });
-    let there = if took.iter().any(|one| one.recorded && one.machine != host) {
-        ", the other machines' sessions park there and start no more"
-    } else {
-        ""
-    };
-    let ends = pause::ends(&took);
-    let last = if left == 0 {
-        format!("{parked} parked here{there}; {ends}\n")
-    } else {
-        format!(
-            "{parked} parked here, {left} still mid-turn after a minute, its writes refused\
-             {there}; {ends}\n"
-        )
-    };
+    let last = pause::last(parked, left, &host, &took);
     context.say(&last).map_err(|error| couldnt_write(&error))
 }
 

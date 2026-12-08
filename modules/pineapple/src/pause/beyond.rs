@@ -112,6 +112,13 @@ fn refuse(
              look asks to refuse those mycelium lists open in about a minute at most, once \
              it can note them: {why}"
         ));
+        // A look leaves the starts mycelium couldn't list, so each is
+        // said here as a look says it, where the stop would have asked.
+        let unlisted = open.iter().filter_map(|(realm, listed)| {
+            let why = listed.as_ref().err()?;
+            Some(reach::unlisted(realm, why))
+        });
+        failed.extend(unlisted);
         paused["starts"] = json!([]);
         // They weren't asked, so a note of this stop's that lands after
         // has the next look ask them. Where none does, the record in
@@ -148,25 +155,28 @@ mod tests {
     use super::asked;
     use crate::pause::{Plan, Runs};
 
-    /// A machine whose every ask is refused, keeping what was asked.
-    struct Refusing(Vec<String>);
+    /// A machine whose node lists agents' starts as open where `1` says
+    /// so, and refuses every other ask, keeping what was asked.
+    struct Refusing(Vec<String>, bool);
 
     impl Runs for Refusing {
         fn run(&mut self, _: &Path, args: &[String]) -> Result<String, String> {
             let asked = args.join(" ");
-            self.0.push(
-                asked
-                    .split(" -- sh -c ")
-                    .next()
-                    .unwrap_or_default()
-                    .to_owned(),
-            );
+            let asked = asked.split(" -- sh -c ").next().unwrap_or_default();
+            self.0.push(asked.to_owned());
+            if self.1 && asked == "starts list" {
+                return Ok(r#"{"Ok":{"Starts":{"stopped":false}}}"#.to_owned());
+            }
             Err("refused here".to_owned())
         }
     }
 
-    #[test]
-    fn the_machines_note_landing_on_its_second_try_has_the_next_look_ask_the_starts() {
+    /// What a stop asks beyond this machine where its node lists agents'
+    /// starts as open, or refuses that too where `lists` is false, and
+    /// the machines' note and the starts' note fail while each after
+    /// lands: what it says it left, each note as it was tried, how many
+    /// machines answered, and what was asked here.
+    fn twice_unkept(lists: bool) -> (Vec<String>, Vec<Option<Value>>, usize, Vec<String>) {
         let plan = Plan {
             systemctl: PathBuf::from("systemctl"),
             mycelium: Some(PathBuf::from("mycelium")),
@@ -175,7 +185,6 @@ mod tests {
             realms: Vec::new(),
             keep: Vec::new(),
         };
-        // The machines' note and the starts' note fail, and each after lands.
         let notes: RefCell<Vec<Option<Value>>> = RefCell::new(Vec::new());
         let keep = |paused: &Value| {
             let mut notes = notes.borrow_mut();
@@ -187,7 +196,7 @@ mod tests {
             Ok(())
         };
         let mut paused = json!({"id": "stop-all-1", "starts_asked": 1, "starts": []});
-        let (mut failed, mut here) = (Vec::new(), Refusing(Vec::new()));
+        let (mut failed, mut here) = (Vec::new(), Refusing(Vec::new(), lists));
         let said = json!({"id": "stop-all-1"});
         let took = asked(
             &plan,
@@ -198,40 +207,51 @@ mod tests {
             &mut failed,
             &mut here,
         );
-        let opens: Vec<&str> = failed
-            .iter()
-            .map(|why| why.split(": ").next().unwrap_or_default())
-            .collect();
-        assert_eq!(
-            opens,
-            [
-                "couldn't list the sessions",
-                "couldn't note whose starts it refuses, so agents' starts weren't refused, \
-                 and a look asks to refuse those mycelium lists open in about a minute at \
-                 most, once it can note them"
-            ],
-            "only the starts are said left, the machines' note having landed: {failed:?}"
-        );
-        let notes = notes.borrow();
-        assert_eq!(
-            (notes.len(), &notes[2], took.len()),
-            (
-                4,
-                &Some(json!({
-                    "id": "stop-all-1",
-                    "starts_asked": null,
-                    "starts": [],
-                    "machines": [{"machine": "mac", "realm": null, "asked": true}],
-                })),
-                1
-            ),
-            "the second try lands, naming the Mac as asked and the starts as not asked, \
-             so the next look asks them, and the Mac is asked: {notes:?}"
-        );
-        assert_eq!(
-            here.0,
-            ["sessions", "starts list", "run --need machine=mac"],
-            "agents' starts aren't asked refused, and the Mac is asked to stop"
-        );
+        (failed, notes.into_inner(), took.len(), here.0)
+    }
+
+    #[test]
+    fn the_machines_note_landing_on_its_second_try_has_the_next_look_ask_the_starts() {
+        let unnoted = "couldn't note whose starts it refuses, so agents' starts weren't refused, \
+                       and a look asks to refuse those mycelium lists open in about a minute at \
+                       most, once it can note them";
+        for (name, lists, unlisted) in [
+            ("listed open", true, None),
+            ("unlisted", false, Some("couldn't list agents' starts")),
+        ] {
+            let (failed, notes, took, here) = twice_unkept(lists);
+            let opens: Vec<&str> = failed
+                .iter()
+                .map(|why| why.split(": ").next().unwrap_or_default())
+                .collect();
+            let mut left = vec!["couldn't list the sessions", unnoted];
+            left.extend(unlisted);
+            assert_eq!(
+                opens, left,
+                "{name}: the sessions' list and the starts are said left, and no machine, \
+                 its note having landed; starts mycelium couldn't list are said so too, \
+                 since a look leaves those: {failed:?}"
+            );
+            assert_eq!(
+                (notes.len(), notes.get(2), took),
+                (
+                    4,
+                    Some(&Some(json!({
+                        "id": "stop-all-1",
+                        "starts_asked": null,
+                        "starts": [],
+                        "machines": [{"machine": "mac", "realm": null, "asked": true}],
+                    }))),
+                    1
+                ),
+                "{name}: the second try lands, naming the Mac as asked and the starts as \
+                 not asked, so the next look asks them, and the Mac is asked: {notes:?}"
+            );
+            assert_eq!(
+                here,
+                ["sessions", "starts list", "run --need machine=mac"],
+                "{name}: agents' starts aren't asked refused, and the Mac is asked to stop"
+            );
+        }
     }
 }
