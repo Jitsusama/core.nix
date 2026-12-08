@@ -10,6 +10,7 @@ use crate::finder::{self, Found, Lists};
 use crate::modes::Step;
 use crate::quests::{self, Quest};
 use crate::receptors;
+use crate::talks;
 
 impl<Out: Write> Window<Out> {
     /// Finds again over what's typed and what the node now holds, in
@@ -30,12 +31,17 @@ impl<Out: Write> Window<Out> {
         // The node keeps a receptor among its cells, beside the
         // sessions, so the watch that holds them holds these.
         let sensing = || receptors::among(self.held.records().map(|(_, record)| record));
+        // What he said is held by a watch of its own, each named by
+        // what the cell it went to is called now.
+        let named = |address: &str| cells::titled(&self.held, address);
+        let talked = || talks::among(self.said.records(), cells::now(), named);
         let holds = |lists: Lists| match lists {
             Lists::Needing => all.iter().filter(|cell| needs(cell)).count(),
             Lists::Cells => all.len(),
             Lists::Quests => grouped().len(),
             Lists::Quest => all.iter().filter(|cell| works(cell)).count(),
             Lists::Receptors => sensing().len(),
+            Lists::Said => talked().len(),
             Lists::All => Lists::WITHIN.len(),
         };
         let lists = self.finding.lists;
@@ -55,6 +61,11 @@ impl<Out: Write> Window<Out> {
                 let answering = |receptor: &_| receptors::answers(receptor, typed);
                 let answering = sensing().into_iter().filter(answering);
                 answering.map(Found::Receptor).collect()
+            }
+            Lists::Said => {
+                let answering = |talk: &_| talks::answers(talk, typed);
+                let answering = talked().into_iter().filter(answering);
+                answering.map(Found::Said).collect()
             }
         };
         // A quest's name follows its cells, so the title over them

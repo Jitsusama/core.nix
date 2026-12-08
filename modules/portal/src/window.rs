@@ -185,6 +185,9 @@ pub struct Window<Out: Write> {
     theme: Theme,
     cell: Cell,
     held: Held,
+    /// What he said to cells through the node, as its watch says it;
+    /// nothing until the node first answers that watch.
+    said: Held,
     /// Whether the node is answering, so the counts are now's.
     answering: bool,
     joined: Joined,
@@ -320,6 +323,7 @@ impl<Out: Write> Window<Out> {
             theme: opens.theme,
             cell: opens.cell,
             held: opens.held,
+            said: Held::default(),
             answering: true,
             joined,
             modes: Modes::default(),
@@ -505,6 +509,10 @@ impl<Out: Write> Window<Out> {
                 }
                 self.order.turns = cells::turns(&self.held);
                 self.read_waits();
+                self.found_again();
+            }
+            Told::Node(Heard::Said(answer)) => {
+                self.said.took(&answer);
                 self.found_again();
             }
             Told::Node(Heard::Silent) => {
@@ -1826,7 +1834,7 @@ mod tests {
         opened.type_in("-");
         assert_eq!(opened.asked(), ["look away"]);
         let (titled, needing) = (row(&opened, "Portal  "), row(&opened, "Needs you  "));
-        assert!(titled.ends_with("  4 of 4"), "four lists: {titled}");
+        assert!(titled.ends_with("  5 of 5"), "five lists: {titled}");
         assert!(needing.ends_with("  1"), "one needs him: {needing}");
         assert!(
             chosen(&opened).starts_with("Cells  "),
@@ -1990,6 +1998,69 @@ mod tests {
             both.starts_with("W The Mirror Builds  ") && both.ends_with("  2"),
             "the quest lacks a cell, or isn't called what its worst is: {both}"
         );
+    }
+
+    #[test]
+    fn what_he_said_is_a_list_a_level_in_and_return_on_one_opens_the_cell_it_went_to() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 24));
+        opened.until("ready");
+        let says = |opened: &mut Opened, talk: &str, to: &str, text: &str, minute: u8| {
+            let changed = json!({"key": format!("said:{talk}"), "kind": "said", "address": to,
+                "text": text, "at": format!("2026-12-08T11:{minute:02}:00Z")});
+            let heard = Told::Node(Heard::Said(json!({"changed": [changed]})));
+            opened.window.hear(heard).expect("it hears");
+        };
+        says(&mut opened, "t1", "MIRROR", "rebuild it", 0);
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("-/said");
+        let went = Instant::now();
+        opened.returns(went);
+        let titled = opened.starting("Said  ");
+        assert!(titled.ends_with("  1 of 1"), "one thing said: {titled}");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // The list follows the node while it floats: what he says
+        // next is its first row, and the choice stays on its own.
+        says(&mut opened, "t2", "GONE99", "are you there", 5);
+        let titled = opened.starting("Said  ");
+        assert!(
+            titled.ends_with("  2 of 2"),
+            "the newer isn't listed: {titled}"
+        );
+        let kept = opened.rested_on();
+        assert!(
+            kept.starts_with("rebuild it  "),
+            "the choice left his words: {kept}"
+        );
+        // A row this narrow gives up the cell's name, which the
+        // preview says, as the node now calls it.
+        let rows = opened.rows();
+        let named = rows.iter().any(|row| row.contains("The Mirror Builds"));
+        assert!(named, "the cell his words went to isn't named: {rows:#?}");
+        opened.type_in("k");
+        let newest = opened.rested_on();
+        assert!(
+            newest.starts_with("are you there  ") && newest.ends_with("  GONE99"),
+            "the newest isn't first, by its address: {newest}"
+        );
+        // Return on words that went to a cell the node holds no more
+        // opens nothing, which the line says.
+        opened.asked();
+        opened.returns(went + Duration::from_secs(2));
+        assert_eq!(opened.asked(), [""; 0], "a cell that's gone was asked for");
+        let rows = opened.rows();
+        assert!(
+            rows[23].ends_with("nothing to open: GONE99 is gone"),
+            "{:?}",
+            rows[23]
+        );
+        // What's typed finds by his words or their cell, and Return
+        // on one opens the cell it went to.
+        opened.type_in("/mirror");
+        let titled = opened.starting("Said  ");
+        assert!(titled.ends_with("  1 of 2"), "one answers: {titled}");
+        opened.returns(went + Duration::from_secs(4));
+        assert_eq!(opened.asked(), ["join MIRROR"]);
     }
 
     #[test]
