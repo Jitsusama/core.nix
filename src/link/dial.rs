@@ -557,8 +557,8 @@ impl Dial for Way {
 /// holds it under the time it gives a way in to finish saying why
 /// its link ended, which such a process holds open, and to half the
 /// least it waits before it dials again, so the process is stopped
-/// a wait of this length ahead of the next dial however late the
-/// wait on it began. A release, and a dial
+/// ahead of the next dial though the wait on it began up to a wait
+/// of this length late. A release, and a dial
 /// after a refusal or a name read afresh, wait on neither: one that
 /// closed its error output too and runs on may still run, this long
 /// at most, beside the next.

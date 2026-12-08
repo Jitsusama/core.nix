@@ -984,10 +984,10 @@ closes its input, so one that ends as its input closes says nothing.
 A dial that never linked says its process's end as a link's is said.
 The line is the node's own word and never starts with the link's name,
 which what the process itself says on its error output is relayed
-behind, the far machine's words among it. So a line that starts
-`link to PLACE:` holds the process's words and no other line holds
-any, and the node's own word of a link is found only at a line's
-start, since the process can say the same words within a line. What
+behind, the far machine's words among it. A line that starts
+`link to PLACE:` so holds the process's words, as far as it was
+kept; where the node acts on one, it quotes it in brackets within
+a line of its own. What
 the node says of that reading is its own word too, a line of its own
 that names the link within it: `the line before this from the link
 to PLACE is cut short: it ran past 4096 bytes`, behind a line of
