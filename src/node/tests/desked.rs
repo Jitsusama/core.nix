@@ -43,6 +43,12 @@ struct Machine {
 /// keep their records in `hosts` there and the machine tells of its
 /// processes in `proc`, neither there until a test makes it.
 fn node_over(receptors: &Path) -> Shared<Memory> {
+    node_given(receptors, |given| given)
+}
+
+/// The node [`node_over`] says, given what `more` makes of what that
+/// one is given.
+fn node_given(receptors: &Path, more: impl FnOnce(Given) -> Given) -> Shared<Memory> {
     let beside = receptors.parent().expect("a folder");
     // By its real path, as a host's record is read by no other.
     let beside = fs::canonicalize(beside).expect("it is there");
@@ -54,14 +60,14 @@ fn node_over(receptors: &Path) -> Shared<Memory> {
     let (shared, _) = Shared::of(
         Memory::default(),
         (membership.hello(), "/nowhere/node".into()),
-        Given {
+        more(Given {
             receptors: Some(receptors.to_owned()),
             parked: receptors.with_file_name("parked"),
             held: receptors.with_file_name("own.held"),
             hosts: beside.join("hosts"),
             processes: Processes::Folder(beside.join("proc")),
             ..bare("/nowhere/steer".into(), None)
-        },
+        }),
         to_dial,
     );
     shared
@@ -652,7 +658,55 @@ async fn a_node_says_as_it_starts_whether_its_tables_desks_can_be_fed() {
     );
 }
 
-// Under a runtime as the test above is; nothing here waits.
+// The clock stands still, so the wait for a feeding that never ends
+// is no real one.
+#[tokio::test(start_paused = true)]
+async fn a_nodes_feeding_says_its_tables_desks_as_it_starts_by_its_own_table_and_folder() {
+    let stood = desk_alone();
+    let file = stood.dir.path().join("stimuli.json");
+    let fed = "fed from what this node's receptors say";
+    let unfed = "and none is fed, since the table says no source a desk is fed from";
+    let bare = "and none is fed, since this node has no receptors' folder";
+    // What the table says, whether the node has a folder, what its
+    // feeding says of the desk, and whether the feeding goes on.
+    let cases = [
+        (r#"["github"]"#, true, fed, true),
+        (r#"["slack"]"#, true, unfed, true),
+        ("[]", true, unfed, false),
+        (r#"["github"]"#, false, bare, false),
+    ];
+    for (say, folder, said, goes_on) in cases {
+        stood.table(&desk_for("osprey-dev").replace(r#"["github"]"#, say));
+        let node = node_given(&stood.receptors, |given| Given {
+            receptors: given.receptors.filter(|_| folder),
+            stimuli: Some(file.clone()),
+            runs: runs_of(&stood.receptors.with_file_name("node")),
+            ..given
+        });
+        let before = crate::lines::said().len();
+        let ended = tokio::time::timeout(Duration::from_secs(1), node.feed_cells()).await;
+        let of_desks: Vec<String> = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("desks the person's table names"))
+            .cloned()
+            .collect();
+        assert_eq!(
+            of_desks,
+            [format!(
+                "mycelium: desks the person's table names: 1, {said}"
+            )],
+            "a node's feeding by a table saying {say}, with a folder: {folder}"
+        );
+        assert_eq!(
+            ended.is_err(),
+            goes_on,
+            "a node's feeding by a table saying {say} goes on, with a folder: {folder}"
+        );
+    }
+}
+
+// Under a runtime only since a node's standing up starts its
+// receptors' keeping; nothing here waits.
 #[tokio::test]
 async fn a_desk_is_said_fed_only_where_its_table_says_a_source_that_says_its_author() {
     let stood = desk_alone();
