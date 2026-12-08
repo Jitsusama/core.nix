@@ -60,11 +60,17 @@ ShellRoot {
         target: theEmoji
         function onFoundMore(itsOwn) {
             root.fresh = root.fresh.concat([itsOwn]);
+            root.ended = root.ended.concat(["found"]);
         }
         function onAnswerDropped(came) {
             root.dropped = root.dropped.concat([came]);
         }
+        function onLeftUnanswered() {
+            root.ended = root.ended.concat(["left"]);
+        }
     }
+    // How each ask Emoji told the launcher of ended, in order: found more, or left unanswered.
+    property var ended: []
     // Each answer Emoji told the launcher it dropped, by whether the history gave one.
     property var dropped: []
 
@@ -107,13 +113,24 @@ ShellRoot {
 
             theLauncher.open = true;
             Expect.expect("open, its rows are drawn", served.drawn === true, root.said());
+            root.ended = [];
             theEmoji.search("tur");
             Expect.expect("open, a search gone unanswered is kept to ask once the history's back",
                 served.lost?.words === "tur", root.said());
+            // Emoji says so, nothing else telling the launcher that ask ended: a key held for
+            // it ran out its bound, and the mark that left stood till the history next answered.
+            Expect.expect("and is said as left unanswered, nothing found",
+                JSON.stringify(root.ended) === '["left"]', JSON.stringify(root.ended));
+            root.ended = [];
             theEmoji.typedInGroup(root.group, "smi");
             Expect.expect("and so is one typed inside a group",
                 served.typedLost?.within === root.group && served.typedLost?.words === "smi",
                 root.said());
+            // Inside a group the rows are said changed too, the letters listed as refused,
+            // and after the ask is said left: said first, the launcher took it as an answer
+            // come and journalled the history's going as one come late.
+            Expect.expect("said as left unanswered before its rows are said changed",
+                JSON.stringify(root.ended) === '["left","found"]', JSON.stringify(root.ended));
 
             theLauncher.open = false;
             Expect.expect("the launcher shut, its rows aren't drawn, and both are let go",

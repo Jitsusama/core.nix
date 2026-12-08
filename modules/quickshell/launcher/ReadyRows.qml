@@ -648,6 +648,12 @@ Scope {
     // made before the last says nothing, since the last one's is still to come and says it,
     // and neither does one asked before the search ended: nobody waits past a closing.
     signal typedDropped(bool came)
+    // Said as an ask still awaited ends with no answer, the daemon gone, in the search and
+    // inside a row alike: the search's says nothing else, and inside a row `searched`
+    // follows to list the words as refused, which reads as an answer come. So whoever
+    // marked a key as waiting on this place ends the mark here, with nothing called late,
+    // and holds no key for an answer that isn't on its way till the daemon's next hello.
+    signal leftUnanswered
     // How many asks for words typed inside a row were made or ended, which tells the last.
     // Counted in place, so no binding a listing runs inside is made again by a count.
     readonly property var typedAsks: ({ made: 0 })
@@ -749,6 +755,8 @@ Scope {
                 console.warn(`launcher: ${place}'s search went unanswered again once asked `
                     + "again, left for the next key");
             }
+            if (awaited)
+                leftUnanswered();
             return;
         }
         // Answered once asked again, its words get one more asking again if lost later. Nothing
@@ -909,6 +917,8 @@ Scope {
         }
         Object.assign(typedHeld, records);
         typing = { within, words, keys: refused ? [] : answer.keys ?? [], refused };
+        if (answer === null)
+            leftUnanswered();
         searched(words);
     }
 

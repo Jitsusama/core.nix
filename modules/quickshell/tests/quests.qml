@@ -262,8 +262,14 @@ ShellRoot {
 
     // The case waiting on an answer said as dropped, and what it does then.
     property var whenDropped: null
+    // How many asks Quests said its daemon left unanswered.
+    property int leftSaid: 0
     Connections {
         target: theQuests
+
+        function onLeftUnanswered() {
+            root.leftSaid += 1;
+        }
 
         function onAnswerDropped(came) {
             const then = root.whenDropped;
@@ -530,6 +536,14 @@ ShellRoot {
                     root.whenDropped = came => {
                         expect("an answer typed back from is said as dropped", came === true,
                             came);
+                        // An ask the daemon went from, which the rows say (documents.qml
+                        // holds when), is passed on, so a key held for Quests or listed
+                        // without it waits on it no longer. The daemon here is the real
+                        // one and stays, so the rows' word is said for it.
+                        const leftBefore = root.leftSaid;
+                        theQuests.served.leftUnanswered();
+                        expect("an ask the rows say was left unanswered is passed on",
+                            root.leftSaid === leftBefore + 1, root.leftSaid - leftBefore);
                         root.acts(laptop, prompt);
                     };
                 });

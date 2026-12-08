@@ -602,12 +602,19 @@ Provider {
     // it waits on it no longer (Launcher.qml's answerDropped); one to words
     // typed over says nothing, the answer to what was asked after still to
     // come. One the daemon couldn't give is let go, to be asked again by the
-    // next search.
+    // next search, and said as left unanswered where it was for what was
+    // searched last, or was typed back from with nothing asked since, so a
+    // key held for it or listed without it waits on it no longer
+    // (Launcher.qml's leftUnanswered): unsaid, the mark stood till the
+    // daemon next answered anything, which was then called late.
     function searchAnswered(asked, answer) {
         const at = answers.asking[asked];
         delete answers.asking[asked];
-        if (!Array.isArray(answer?.keys))
+        if (!Array.isArray(answer?.keys)) {
+            if (answers.wanted === asked || Object.keys(answers.asking).length === 0)
+                provider.leftUnanswered();
             return;
+        }
         answers.kept = answers.kept.filter(one => one.words !== asked)
             .concat([{ words: asked, keys: answer.keys, rows: answer.rows ?? {}, made: {},
                 found: answer.found ?? answer.keys.length, at: at }]).slice(-answersKept);

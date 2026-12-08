@@ -485,6 +485,42 @@ ShellRoot {
             Expect.expect("an ask let go that the daemon went from is said as not come",
                 dropped === 4 && cameLast === false && link.asked === awaitedFrom + 16,
                 JSON.stringify([dropped, cameLast, link.asked - awaitedFrom]));
+            // An ask still awaited that the daemon went from is said as left unanswered
+            // (leftUnanswered), and before its rows are said changed, which lists the words
+            // as refused: said after, whoever marked a key as waiting took `searched` as an
+            // answer come, and the daemon's going was journalled as one come late.
+            let ends = [];
+            const leftSaid = () => {
+                ends = ends.concat(["left"]);
+            };
+            const rowsSaid = () => {
+                ends = ends.concat(["searched"]);
+            };
+            borrower.leftUnanswered.connect(leftSaid);
+            borrower.searched.connect(rowsSaid);
+            borrower.typedAwaits(move, "soonish");
+            const soonish = `find-${link.asked}`;
+            link.awaited[soonish](null);
+            Expect.expect("an ask awaited that the daemon went from is said left, then its rows",
+                JSON.stringify(ends) === '["left","searched"]' && dropped === 4
+                    && borrower.typing.refused && link.asked === awaitedFrom + 17,
+                JSON.stringify([ends, dropped, borrower.typing, link.asked - awaitedFrom]));
+            // One typed over says nothing as the daemon goes from it, the ask after still to
+            // end, and one answered was never left.
+            ends = [];
+            borrower.typedAwaits(move, "soonishe");
+            const soonishe = `find-${link.asked}`;
+            borrower.typedAwaits(move, "soonisher");
+            const soonisher = `find-${link.asked}`;
+            link.awaited[soonishe](null);
+            Expect.expect("an ask typed over that the daemon went from is said by nothing",
+                ends.length === 0 && dropped === 4, JSON.stringify([ends, dropped]));
+            link.awaited[soonisher]({ id: soonisher, keys: [], rows: {} });
+            Expect.expect("and one answered tells of its rows alone",
+                JSON.stringify(ends) === '["searched"]' && link.asked === awaitedFrom + 19,
+                JSON.stringify([ends, link.asked - awaitedFrom]));
+            borrower.leftUnanswered.disconnect(leftSaid);
+            borrower.searched.disconnect(rowsSaid);
             borrower.typedDropped.disconnect(gone);
             borrower.ended();
             link.wire = null;
@@ -496,7 +532,7 @@ ShellRoot {
                 !borrower.typedAwaits(move, "lunches"), borrower.typedAsking);
             borrower.searched.disconnect(counted);
             Expect.expect("and weighing them asks nothing and tells of no rows changed",
-                link.asked === awaitedFrom + 16 && toldOf === 0 && borrower.typedAsking === "",
+                link.asked === awaitedFrom + 19 && toldOf === 0 && borrower.typedAsking === "",
                 JSON.stringify([link.asked - awaitedFrom, toldOf, borrower.typedAsking]));
             // One the daemon couldn't answer, gone or not yet there, is
             // asked again once it says hello, since nothing else asks it
@@ -583,11 +619,22 @@ ShellRoot {
             // connection: two here and one after it goes again are said
             // twice in the log, which checks/documents.nix counts.
             borrower.drawn = true;
+            // The search's ask says nothing else as it ends unanswered, so it's said as left
+            // (leftUnanswered), once, for the words asked last: unsaid, a key held for it ran
+            // out its bound and was marked late till the daemon next answered anything.
+            let searchLeft = 0;
+            const searchLeftSaid = () => {
+                searchLeft += 1;
+            };
+            borrower.leftUnanswered.connect(searchLeftSaid);
+            borrower.search("rid");
             borrower.search("ride");
             link.gone();
             Expect.expect("a connection gone with the search asked, it waits for the next",
                 borrower.asking === "" && borrower.searchState().lost === "ride",
                 JSON.stringify(borrower.searchState()));
+            Expect.expect("and is said as left unanswered, once, the words typed over unsaid",
+                searchLeft === 1, searchLeft);
             link.said("{\"id\": \"find-");
             link.said("{\"id\": \"find-");
             Expect.expect("a line that isn't JSON is said", link.unreadSaid, "");
@@ -600,6 +647,9 @@ ShellRoot {
             link.gone();
             Expect.expect("gone again, the next line that isn't JSON is said too",
                 !link.unreadSaid, "");
+            Expect.expect("and the search lost again is said as left again", searchLeft === 2,
+                searchLeft);
+            borrower.leftUnanswered.disconnect(searchLeftSaid);
             link.said("{\"id\": \"find-");
             // Lost again once it was asked again, it waits for the next key, so a search that
             // is what takes the daemon down isn't asked at every restart till systemd gives up.

@@ -230,6 +230,7 @@ Scope {
             source.changed.connect(() => root.refreshed(source));
             source.foundMore.connect(fresh => root.foundMore(fresh, source));
             source.answerDropped.connect(came => root.answerDropped(source, came));
+            source.leftUnanswered.connect(() => root.leftUnanswered(source));
             source.thingsChanged.connect(root.stale);
             // Counted, so a closing can say which sources changed since
             // the last (madeSaid).
@@ -7346,6 +7347,32 @@ Scope {
         if (came)
             lateTold(took.late, source);
         answersLate = took.lateLeft;
+    }
+
+    // A source's daemon went, or wouldn't answer, with the ask for what's
+    // typed still awaited (Provider's leftUnanswered): no answer is on its
+    // way, so a key held for that source waits on it no longer, listed once
+    // it waits on none, and a key listed without it is late for nothing.
+    // The journal says the ask was left, never that an answer came late.
+    // Unsaid, a search's ask ended in silence: a key held ran out its bound
+    // and was marked late, or one marked stayed so, till that source next
+    // answered anything, which was then called late by all the time since;
+    // and inside a row the daemon's going was itself journalled as an
+    // answer come late (councils, 2026-12-08).
+    function leftUnanswered(source) {
+        const took = Awaited.answerTakes(answersAwaited, answersLate, source);
+        if (took.late !== null) {
+            const place = source.settings?.name ?? "";
+            console.info(`launcher: ${Presented.leftUnansweredSaid(place, took.late.text, {
+                after: Date.now() - took.late.began, whole: Options.reports })}`);
+            Report.say(`left unanswered ${place}`);
+        }
+        answersLate = took.lateLeft;
+        if (answersAwaited === null || took.waiting === null)
+            return;
+        answersAwaited.sources = took.waiting;
+        if (took.waiting.length === 0)
+            searchAwaited();
     }
 
     // What sources found after a key's search is taken in once, all
