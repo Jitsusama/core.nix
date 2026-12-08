@@ -1,42 +1,45 @@
-// For You's in-tray in the margin, the one mark for what waits on Joel:
-// true while For You holds anything that waits on him now, a session's
-// want, a to-do, a look, what a source gives him to do, a critical
-// notice unread or a session's own notice standing under it in What Needs
-// Me, and nothing while it holds none, so a calm margin has no
-// empty tray (Joel's pick, VKCF3Z, 2026-11-09). The bell and pi's want
-// left the margin for it, since both are among what For You holds. It
-// reads the count For You's own row reads (ForYouHolds.qml), so the two
-// say one number; landings to try join once the to-do daemon streams
-// them. Pressing it opens For You itself (`opens`). Now has no row of its
-// own for it: it's For You's (launcher/Now.qml's above).
+// For You's in-tray in the margin, the one mark for what needs Joel now:
+// true while For You holds anything that does, a session's want, a
+// to-do, what a source gives him to do, a critical notice unread, a
+// session's own notice standing under it in What Needs Me, the sessions
+// to reopen, or a look or a thing to try lifted among them by its
+// deadline or by blocking a session; and nothing while it holds none,
+// so a calm margin has no empty tray (Joel's pick, VKCF3Z, 2026-11-09).
+// A look or a thing to try that only waits lights nothing: the margin
+// is always in his eye, and what stands there demands him, so it has to
+// be something that needs him (Joel, 2026-12-06; until then it was lit
+// while anything waited, and one landing to try lit it). Those still
+// count in For You's own row and in what home's Now row says at its
+// right. The bell and pi's want left the margin for it, since both are
+// among what For You holds. It says how many need him now, the number
+// For You's row says are to do (ForYouHolds.qml's needs). Pressing it
+// opens For You itself (`opens`). Now has no row of its own for it: it's
+// For You's (launcher/Now.qml's above).
 import qs
 import QtQuick
-import "Holding.js" as Holding
 
 Piece {
-    readonly property var holds: ForYouHolds.holds
+    // How many need him now, from one banding of all For You holds, so
+    // it's never lit by a count read a moment before its bands.
+    readonly property int needs: ForYouHolds.needs
 
-    // Set together as what it holds changes, so the margin never reads it
-    // wanting and not lit, or lit and not wanting: two bindings would come
-    // true in whichever order Qt notifies them. It waits for no card: a
-    // session's want posts none (Sessions.qml), and a session's own notice
-    // counts while its card is up, its row standing under its cell all the
-    // while (Holding.js's joined). Counted here, not read from the count, which Qt may not have
-    // made again yet.
+    // Set together as that changes, so the margin never reads it wanting
+    // and not lit, or lit and not wanting: two bindings would come true
+    // in whichever order Qt notifies them. It waits for no card: a
+    // session's want posts none (Sessions.qml), and a session's own
+    // notice counts while its card is up, its row standing under its cell
+    // all the while (Holding.js's joined).
     function hold() {
-        const any = Holding.count(holds, out) > 0;
+        const any = needs > 0;
         wants = any;
         active = any;
     }
-    onHoldsChanged: hold()
-    // What sits inside rows he took out of For You, which lights nothing.
-    readonly property int out: ForYouHolds.out
-    onOutChanged: hold()
+    onNeedsChanged: hold()
     Component.onCompleted: hold()
     hue: "voice"
     opens: "forYou"
-    // How many, as For You's row counts them.
-    value: String(ForYouHolds.count)
+    // How many, as For You's row says are to do.
+    value: String(needs)
     title: Words.name("on:waiting")
     actions: [{
         glyph: Words.glyph("on:waiting"),

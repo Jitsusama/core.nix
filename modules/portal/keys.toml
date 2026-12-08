@@ -348,7 +348,7 @@ group = "selecting"
 
 [[key]]
 chord = "Return"
-does = "Open the cell chosen"
+does = "Open the cell chosen, or go in to the list chosen"
 when = "in the finder"
 act = "open"
 group = "finder"
@@ -475,6 +475,13 @@ chord = "N"
 does = "Choose the cell before, round to the last"
 when = "in the finder's list"
 act = "previous"
+group = "finder/list"
+
+[[key]]
+chord = "-"
+does = "Go out to everything the finder lists"
+when = "in the finder's list"
+act = "out"
 group = "finder/list"
 
 [[key]]

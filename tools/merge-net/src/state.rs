@@ -38,6 +38,9 @@
 //! - `pin-caches/`: a fetcher cache for each ask `ready` makes of Nix
 //!   about a pin, gone when the ask ends; one an ask ended early left
 //!   goes at the next ask or round, an hour on (`earlier/pins/afresh.rs`).
+//! - `first-weighed/`: when `ready` first weighed the pace test's pass
+//!   at a head behind main, a file for each head; one goes three hours
+//!   on, as the next head's is kept (`ready/carried.rs`).
 //! - `pause`: while it's there, the net starts nothing.
 //! - `at-once.json`: the count of VM tests the net last started at, and
 //!   what was wrong with the count its environment said, for `status`.

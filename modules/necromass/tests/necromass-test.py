@@ -357,7 +357,7 @@ def a_landed_cell_leaves_everything(machine: Machine) -> None:
     assert counted["ended"] == counted["written"] == counted["wrote"] == 1, counted
     [line] = machine.humus()
     assert line == {
-        "v": 2,
+        "v": 3,
         "cell": "SJ9KW9",
         "session": session,
         "machine": "a-machine",
@@ -676,13 +676,21 @@ def a_tree_asked_for_by_a_path_is_one_tree_and_says_where_it_is(machine: Machine
     keyed, world = "/trees/keyed", "/world/trees/quest"
     machine.log(
         "pathed",
-        # Cut by a call that names its repository and branch, and answered by its key.
+        # Cut by a call that names its repository and branch, and answered by its key, with
+        # its path beside the answer's words as the work tool gives it.
         assistant(
             "2026-11-29T20:00:00.000Z",
             0.1,
             call("w1", "work", action="tree", repo="a:keyed", branch="of-the-ask"),
         ),
-        result("2026-11-29T20:00:01.000Z", "w1", f"■ keyed\n   at {keyed}"),
+        result(
+            "2026-11-29T20:00:01.000Z",
+            "w1",
+            "■ keyed\n   ~/trees/keyed · git · at 1111111aaaaa",
+            ok=True,
+            path=keyed,
+            key="keyed",
+        ),
         # An answer that names no tree leaves it under the path asked by,
         assistant(
             "2026-11-29T20:01:00.000Z",
@@ -703,7 +711,7 @@ def a_tree_asked_for_by_a_path_is_one_tree_and_says_where_it_is(machine: Machine
             commit="2",
         ),
         # Asked for by a path inside it and answered by its key, the first is one tree
-        # still, at the path cut where its key ends, on the branch the call made.
+        # still, at the path it was cut at, on the branch the call made.
         assistant(
             "2026-11-29T20:03:00.000Z",
             0.1,
@@ -735,6 +743,182 @@ def a_tree_asked_for_by_a_path_is_one_tree_and_says_where_it_is(machine: Machine
         | {"path": world, "repo": "a:world"},
     ], line
     assert line["tip"] == {"tree": "keyed", "branch": "of-the-call", "commit": None}, line
+
+
+def a_trees_path_is_said_only_where_the_answer_says_it(machine: Machine) -> None:
+    twice, unsaid = "/home/x/world/trees/world/src", "/trees/unsaid/inner"
+    machine.log(
+        "guessed",
+        # Answered by a key that is a part of the path asked by twice: the first is a
+        # folder above the tree, so the path is cut at neither.
+        assistant(
+            "2026-11-29T20:00:00.000Z",
+            0.1,
+            call("w1", "work", action="branch", tree=twice, name="of-a"),
+        ),
+        result(
+            "2026-11-29T20:00:01.000Z",
+            "w1",
+            "■ world is on of-a, at 1111111 from origin/main.",
+        ),
+        # Answered by a key that is no part of the path asked by, which may be a folder
+        # inside the tree as well as its root.
+        assistant(
+            "2026-11-29T20:01:00.000Z",
+            0.1,
+            call("w2", "work", action="record", tree="/trees/elsewhere/inner"),
+        ),
+        result(
+            "2026-11-29T20:01:01.000Z",
+            "w2",
+            "▫ Recorded 1 path in keyless at 2222222.",
+            commit="2",
+        ),
+        # An answer that names no tree leaves it under the path asked by, at no path, and
+        # what it quotes below its first line names none either.
+        assistant(
+            "2026-11-29T20:02:00.000Z",
+            0.1,
+            call("w3", "work", action="rebase", tree=unsaid, onto="origin/main"),
+        ),
+        result(
+            "2026-11-29T20:02:01.000Z",
+            "w3",
+            "■ of-b replayed onto origin/main.\n   What it left is in stray at 3333333.",
+        ),
+        # A cut says where its tree is, beside its words,
+        assistant(
+            "2026-11-29T20:03:00.000Z",
+            0.1,
+            call("w4", "work", action="tree", repo="a:cut", branch="of-the-cut"),
+        ),
+        result(
+            "2026-11-29T20:03:01.000Z",
+            "w4",
+            "■ cut\n   ~/trees/cut · git · at 4444444aaaaa",
+            ok=True,
+            path="/trees/cut",
+            key="cut",
+        ),
+        # and that stands when a later call asks for it by a path its key is no part of.
+        assistant(
+            "2026-11-29T20:04:00.000Z",
+            0.1,
+            call("w5", "work", action="record", tree="/links/to-it/inner"),
+        ),
+        result(
+            "2026-11-29T20:04:01.000Z",
+            "w5",
+            "▫ Recorded 1 path in cut at 5555555.",
+            commit="5",
+        ),
+    )
+    # A presence names a tree by its folder's last part, which may be another tree's, so a
+    # path it holds is no tree's here: the harness writes none there.
+    held = [{"key": "keyless", "path": "/trees/elsewhere"}]
+    machine.keep("mesh-workflow/presence", "guessed", {"session": "guessed", "trees": held})
+    machine.keep("quest-workflow/sessions", "guessed", {})
+    assert machine.sweep()["wrote"] == 1, "an ended cell left no line"
+    [line] = machine.humus()
+    nowhere = {"machine": "a-machine", "path": None, "repo": None}
+    assert line["trees"] == [
+        nowhere | {"tree": "world", "branch": "of-a", "commit": None},
+        nowhere | {"tree": "keyless", "branch": None, "commit": "2"},
+        nowhere | {"tree": unsaid, "branch": None, "commit": None},
+        nowhere
+        | {"tree": "cut", "branch": "of-the-cut", "commit": "5"}
+        | {"path": "/trees/cut", "repo": "a:cut"},
+    ], line
+    assert line["tip"] == {"tree": "cut", "branch": "of-the-cut", "commit": "5"}, line
+
+
+def only_a_cut_or_a_tree_named_by_a_path_says_where_it_is(machine: Machine) -> None:
+    world = "/world/trees/quest"
+    machine.log(
+        "said",
+        # A branch answer with no commit names its tree too, and a key that is one part of
+        # the path asked by, once, still cuts no path from it: the key may name a folder
+        # above the tree or inside it.
+        assistant(
+            "2026-11-29T20:00:00.000Z",
+            0.1,
+            call("w1", "work", action="branch", tree="/trees/once/inner", name="of-once"),
+        ),
+        result("2026-11-29T20:00:01.000Z", "w1", "■ once is on of-once."),
+        # A cut's key beside its words names the tree, whatever its first line reads, and
+        # its path beside that says where it is.
+        assistant(
+            "2026-11-29T20:01:00.000Z",
+            0.1,
+            call("w2", "work", action="tree", repo="a:late", branch="of-late"),
+        ),
+        result(
+            "2026-11-29T20:01:01.000Z",
+            "w2",
+            "■ Cut for a:late.\n   ~/trees/late",
+            ok=True,
+            path="/trees/late",
+            key="late",
+        ),
+        # Another action's path is no tree's, though the tree's key is beside it,
+        assistant("2026-11-29T20:02:00.000Z", 0.1, call("w3", "work", action="carry", tree="late")),
+        result(
+            "2026-11-29T20:02:01.000Z",
+            "w3",
+            "▫ Carried what late holds to a bundle.",
+            ok=True,
+            path="/handover/late.bundle",
+            key="late",
+        ),
+        # and another action's key renames none.
+        assistant(
+            "2026-11-29T20:03:00.000Z", 0.1, call("w4", "work", action="release", tree="late")
+        ),
+        result("2026-11-29T20:03:01.000Z", "w4", "▫ Released elsewhere.", ok=True, key="elsewhere"),
+        # A cut whose path isn't whole is its own tree still, by its key, at no path: its
+        # branch and repository aren't the tree's before it.
+        assistant(
+            "2026-11-29T20:03:30.000Z",
+            0.1,
+            call("w4b", "work", action="snapshot", repo="a:tilde", branch="of-tilde"),
+        ),
+        result(
+            "2026-11-29T20:03:31.000Z",
+            "w4b",
+            "■ Pinned for a:tilde.",
+            ok=True,
+            path="~/trees/tilde",
+            key="tilde",
+        ),
+        # A tree the answer names by a path is at that path, not at the one asked by.
+        assistant(
+            "2026-11-29T20:04:00.000Z",
+            0.1,
+            call("w5", "work", action="record", tree=f"{world}/src"),
+        ),
+        result(
+            "2026-11-29T20:04:01.000Z",
+            "w5",
+            f"▫ Recorded 2 paths in {world} at 6666666.",
+            commit="6",
+        ),
+    )
+    machine.keep("mesh-workflow/presence", "said", {"session": "said", "trees": []})
+    machine.keep("quest-workflow/sessions", "said", {})
+    assert machine.sweep()["wrote"] == 1, "an ended cell left no line"
+    [line] = machine.humus()
+    here = {"machine": "a-machine"}
+    assert line["trees"] == [
+        here | {"tree": "once", "branch": "of-once", "commit": None} | {"path": None, "repo": None},
+        here
+        | {"tree": "late", "branch": "of-late", "commit": None}
+        | {"path": "/trees/late", "repo": "a:late"},
+        here
+        | {"tree": "tilde", "branch": "of-tilde", "commit": None}
+        | {"path": None, "repo": "a:tilde"},
+        here | {"tree": world, "branch": None, "commit": "6"} | {"path": world, "repo": None},
+    ], line
+    assert line["tip"] == {"tree": world, "branch": None, "commit": "6"}, line
 
 
 def a_forked_cell_counts_only_its_own(machine: Machine) -> None:
@@ -976,7 +1160,7 @@ def it_answers_as_a_command_does(machine: Machine) -> None:
     assert (helped.returncode, helped.stderr) == (0, ""), helped
     assert helped.stdout.startswith("necromass  "), helped.stdout
     assert all(len(line) <= WIDEST for line in helped.stdout.splitlines()), helped.stdout
-    assert machine.run("--version").stdout == "necromass 2\n"
+    assert machine.run("--version").stdout == "necromass 3\n"
     wrong = machine.run("--sideways")
     assert wrong.returncode == USAGE, wrong
     assert wrong.stderr.startswith("x necromass was asked wrongly\n"), wrong.stderr
@@ -1005,7 +1189,7 @@ def a_line_an_older_version_wrote_is_written_anew(machine: Machine) -> None:
     assert (counted["wrote"], counted["ended"], counted["written"]) == (1, 1, 1), counted
     newest = machine.humus()[-1]
     # It is of the same end, so it names no line before it.
-    assert (newest["v"], newest["how"], newest["earlier"]) == (2, "ended by tending", None), newest
+    assert (newest["v"], newest["how"], newest["earlier"]) == (3, "ended by tending", None), newest
     # An address the older line only worked out gives way to the hypha's.
     assert newest["cell"] == "SJ9KW9", newest
     assert machine.sweep()["wrote"] == 0, "a line this version wrote is written again"
@@ -1035,11 +1219,42 @@ def a_line_written_anew_keeps_what_the_older_held(machine: Machine) -> None:
     assert machine.sweep()["wrote"] == 1
     # Filed under the day the older was, it is the newest of the two.
     newest = machine.humus()[-1]
-    assert {name: newest[name] for name in held} == held, newest
+    # All of it but where its tree was: a version before the third may have guessed that,
+    # so it is left unsaid rather than carried on.
+    unsaid = [tree | {"machine": "a-room", "path": None, "repo": "a:repo"}]
+    assert {name: newest[name] for name in held} == held | {"trees": unsaid}, newest
     # What it landed says how it ended, and the end before this one is named, in this
     # version's words: the first's word for what it couldn't tell is left unsaid.
-    assert (newest["v"], newest["how"]) == (2, "landed"), newest
+    assert (newest["v"], newest["how"]) == (3, "landed"), newest
     assert newest["earlier"] == {"ended": "2026-11-28T09:00:00+00:00", "how": None}, newest
+
+
+def an_older_lines_path_is_kept_only_from_this_version(machine: Machine) -> None:
+    tree = {"tree": "a-tree", "branch": "a-branch", "commit": "4444444"}
+    placed = tree | {"machine": MACHINE, "path": "/trees/a-tree", "repo": "a:repo"}
+    paths: dict[int, object] = {}
+    # Of each session the humus holds a line of this end that says where its tree was: one
+    # the second version wrote, which may have guessed it, and one this version wrote.
+    for version in (2, 3):
+        session = f"aged{version}"
+        log = machine.log(session, assistant("2026-11-29T20:00:00.000Z", 0.1))
+        machine.keep("quest-workflow/sessions", session, {})
+        # Its presence holds the tree at another path, which is never taken.
+        held = [{"key": "a-tree", "path": "/a/guess"}]
+        machine.keep("mesh-workflow/presence", session, {"session": session, "trees": held})
+        older: dict[str, object] = {"v": version, "session": session, "how": None}
+        older |= {"log": str(log), "log_bytes": log.stat().st_size}
+        older |= {"ended": "2026-11-29T20:00:00+00:00", "tip": tree, "trees": [placed]}
+        day = machine.root / f"humus/{MACHINE}/2026-11-29.jsonl"
+        day.parent.mkdir(parents=True, exist_ok=True)
+        with day.open("a") as humus:
+            humus.write(json.dumps(older) + "\n")
+        # Written over whatever the humus holds, as a sweep writes an older version's.
+        wrote = machine.run("write", str(log), "--json")
+        assert wrote.returncode == 0, wrote.stderr
+        [named] = json.loads(wrote.stdout)["line"]["trees"]
+        paths[version] = named["path"]
+    assert paths == {2: None, 3: "/trees/a-tree"}, paths
 
 
 def a_days_count_is_of_cells_that_left_their_own_words(machine: Machine) -> None:
@@ -1292,6 +1507,8 @@ def main() -> None:
         a_tip_is_of_one_tree,
         every_tree_a_cell_worked_in_or_held_is_named,
         a_tree_asked_for_by_a_path_is_one_tree_and_says_where_it_is,
+        a_trees_path_is_said_only_where_the_answer_says_it,
+        only_a_cut_or_a_tree_named_by_a_path_says_where_it_is,
         a_forked_cell_counts_only_its_own,
         only_an_ended_cell_leaves_one,
         a_torn_roster_ends_nothing_a_host_owns,
@@ -1303,6 +1520,7 @@ def main() -> None:
         a_cell_resumed_and_ended_again_leaves_a_newer_one,
         a_line_an_older_version_wrote_is_written_anew,
         a_line_written_anew_keeps_what_the_older_held,
+        an_older_lines_path_is_kept_only_from_this_version,
         a_days_count_is_of_cells_that_left_their_own_words,
         a_log_from_elsewhere_gets_its_line_when_asked,
         a_log_from_elsewhere_is_carried_on_by_one_beside_it,

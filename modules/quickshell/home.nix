@@ -1817,9 +1817,10 @@ in
         label = "notices";
         tier = "when";
       };
-      # The one mark for what waits on Joel, while For You holds any: a
-      # session wanting him, a to-do, a look, a landing to try or a
-      # critical notice (pieces/ForYou.qml).
+      # The one mark for what needs Joel now, while anything does: a
+      # session wanting him, a to-do, a critical notice, sessions to
+      # reopen, or a look or landing to try once it presses
+      # (pieces/ForYou.qml).
       forYou = {
         order = 55;
         source = "forYou";
