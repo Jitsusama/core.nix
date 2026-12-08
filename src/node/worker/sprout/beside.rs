@@ -377,8 +377,8 @@ pub(in crate::node::worker) fn said_looser<S>(
 /// room whose node says no person works there keeps it only as one
 /// opening nothing of the person's over a link its key proved, and
 /// one its maker's record names declares that fence opening nothing
-/// ([`Known::lacks`]); and here, where no person works on
-/// this machine and its agent fence opens nothing of theirs
+/// ([`Known::lacks`]); and here, where this machine is such a room
+/// ([`is_a_room`]) and its agent fence opens nothing of the person's
 /// ([`Shared::opens_nothing`]). Only a hold this node itself says it
 /// started looser than strict sprouts so ([`said_looser`]), so no
 /// lane is looser than its asker's: any other sprouts strict here.
@@ -403,12 +403,34 @@ pub(super) fn fenced_as<S: Store>(
             )
         });
     }
-    let a_room = shared.processes.is_unattended() && shared.opens_nothing();
-    Ok(if looser.is_ok() && a_room {
+    let a_room = looser.is_ok() && shared.opens_nothing() && is_a_room(shared);
+    Ok(if a_room {
         FenceKind::Fence
     } else {
         FenceKind::Strict
     })
+}
+
+/// Whether this machine is a room, for the fence a lane sprouted
+/// below a hold here declares ([`fenced_as`]), by any of three words,
+/// each its node's or its machine's own. Its node was started as one
+/// no person works on. Or its node reads for itself the machine that
+/// made it ([`Shared::reads_its_maker`]), the reading it grants that
+/// maker's relay on, never the stricter one that only denies: no
+/// node runs unattended yet, so by the first alone a seat's lane
+/// below itself was declared strict on every room, whose image
+/// starts none so, and never stood. Or the machine declares that its
+/// strict fence holds no session of the agent's
+/// ([`crate::declared::Declared::holds_no_agent`]), as a room's image
+/// does: a strict lane there is refused every time, so the choice is
+/// that or the level of its asker's hold, which the node already
+/// says is no stricter. A declaration that can't be read says no
+/// such thing.
+fn is_a_room<S: Store>(shared: &Shared<S>) -> bool {
+    shared.processes.is_unattended()
+        || shared.reads_its_maker().is_ok()
+        || crate::declared::read(&shared.declared)
+            .is_some_and(|said| said.holds_no_agent(Kind::Strict))
 }
 
 /// What `room` lacks to be a room beside this one that what `asks`
