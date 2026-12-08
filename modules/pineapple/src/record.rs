@@ -275,9 +275,12 @@ fn put(log: &mut impl Write, line: &Value, torn: bool) -> std::io::Result<()> {
     log.write_all(format!("{fresh}{line}\n").as_bytes())
 }
 
-/// Writes a record whole, through a file beside it renamed into place, so
-/// nothing reading the folder finds one half written. A record already
-/// there is left as it stands, since a stop said again is the same stop.
+/// Writes a record whole, through a file beside it synced and renamed
+/// into place ([`crate::placed`]), so nothing reading the folder finds
+/// one half written and a power loss leaves none empty. A record
+/// already there that reads is left as it stands, since a stop said
+/// again is the same stop; one that can't be read stands for no stop,
+/// so the stop said is kept over it.
 ///
 /// # Errors
 ///
@@ -285,12 +288,10 @@ fn put(log: &mut impl Write, line: &Value, torn: bool) -> std::io::Result<()> {
 pub fn keep(folder: &Path, name: &str, record: &Value) -> std::io::Result<bool> {
     fs::create_dir_all(folder)?;
     let path = folder.join(format!("{}.json", file_name(name)));
-    if path.exists() {
+    if crate::placed::reads(&path) {
         return Ok(false);
     }
-    let written = path.with_extension("new");
-    fs::write(&written, format!("{record:#}\n"))?;
-    fs::rename(&written, &path)?;
+    crate::placed::place(&path, record)?;
     Ok(true)
 }
 

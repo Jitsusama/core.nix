@@ -15,7 +15,6 @@
 //!
 //! Every press is written to acted.jsonl, which hides what it answered.
 
-use std::fs;
 use std::io;
 use std::path::Path;
 
@@ -166,7 +165,9 @@ fn ended(resumed: resume::Resumed) -> Vec<String> {
 }
 
 /// Makes the stop `id` reach everything, keeping what it reached before
-/// and when it was widened, written whole and renamed into place.
+/// and when it was widened, written whole, synced and renamed into
+/// place, so a power loss leaves the stop as it was or widened, never
+/// a record that can't be read, which would end it.
 fn widen(stops: &Path, id: &str, now: u64) -> io::Result<()> {
     let stop = resume::standing(stops)
         .into_iter()
@@ -179,14 +180,13 @@ fn widen(stops: &Path, id: &str, now: u64) -> io::Result<()> {
         fields.insert("reaches".to_owned(), json!(["everything"]));
         fields.insert("widened".to_owned(), json!({"at": now, "by": BY}));
     }
-    let written = stop.file.with_extension("new");
-    fs::write(&written, format!("{record:#}\n"))?;
-    fs::rename(&written, &stop.file)
+    crate::placed::place(&stop.file, &record)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
     use std::path::PathBuf;
 
     fn state(name: &str) -> PathBuf {

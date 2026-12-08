@@ -130,7 +130,7 @@ pub struct Resumed {
 }
 
 /// Marks each stop `scope` names resumed at `at` (milliseconds since the
-/// epoch) by `by`, written whole and renamed into place, and answers the
+/// epoch) by `by`, written whole, synced and renamed into place, and answers the
 /// ids it resumed; none when the scope names none standing. Once they're
 /// all marked, the resume is kept beside them as the scope it named, so a
 /// stop of Joel's that scope names, said before it and heard late, is
@@ -243,9 +243,7 @@ pub fn resume_only(
         if let Some(fields) = record.as_object_mut() {
             fields.insert("resumed".to_owned(), json!({ "at": at, "by": by }));
         }
-        let written = stop.file.with_extension("new");
-        fs::write(&written, format!("{record:#}\n"))?;
-        fs::rename(&written, &stop.file)?;
+        crate::placed::place(&stop.file, &record)?;
         resumed.push(stop.id);
     }
     Ok(resumed)
