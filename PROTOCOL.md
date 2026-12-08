@@ -3600,7 +3600,26 @@ Three seams shape a link:
   key a hand pinned`. An attach by a hold's id, or within a pi host,
   is answered over such a line as over any: a room joins a session on
   the room beside it by those, under its own link key, where its
-  maker asks through it. That link
+  maker asks through it. A line for a machine that keeps copies of the
+  quests shared with it, for this one to read a quest from where the
+  quest's home can't be asked, says so in the words it runs, as
+  `mycelium --realm REALM ssh --from NAME --keeps-copies` does, which
+  its end says on its error output as it opens: `NAME's link here was
+  started with the word that NAME keeps copies of the quests shared
+  with it: the word of whoever started this end as NAME's, as a line
+  of HERE's file of keys does`. It is read in those words alone, and
+  nothing in what the end is run with says it; a build from before it
+  refuses the words, so such a line lets no link in there. A line that
+  says a way is a way's whatever else it says, and says so, `NAME's
+  line here says both that NAME keeps copies of the quests shared with
+  it and that its key came from a way passed on: a way's key is never
+  read as that of a machine that keeps copies`. No machine says it in
+  its hello or in what it declares. It is the word of whoever starts
+  this end as this machine's node's account: whoever writes its file
+  of keys, and a program that carries the link itself ([A Shared
+  Quest](#a-shared-quest)), whose words are as strong as whatever let
+  its caller reach that account and no stronger. As of 8 December 2026
+  nothing but that line reads it. That link
   admits only NAME, since the key proved it, and refuses an end saying
   it is another; anything else asked is refused, said to the asker, and
   kept as a JSON line in `refused-keys.jsonl` in mycelium's folder.

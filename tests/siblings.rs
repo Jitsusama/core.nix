@@ -7,6 +7,8 @@
 //! their sessions themselves, so home tells it no stub of one. And
 //! which of them a room says it asks nothing of how a take went: one
 //! whose key was pinned from a way passed on, never one a hand pinned.
+//! And which of them a room says keeps copies of quests: one whose
+//! line says so in its own words, never a way's.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -196,10 +198,17 @@ fn said_by(home: &Path, machine: &str) -> PathBuf {
 /// with each of `told` in its environment besides, as the line of a
 /// file of keys that lets it in may set them.
 fn linked_as(home: &Path, machine: &str, told: &[(&str, &str)]) -> Far {
+    linked_saying(home, machine, &[], told)
+}
+
+/// A link's end as [`linked_as`] has it, whose line says each of
+/// `words` besides, after the machine it names.
+fn linked_saying(home: &Path, machine: &str, words: &[&str], told: &[(&str, &str)]) -> Far {
     let socket = home.join("r").join("mycelium").join("work.sock");
     made(&home.join("r"), &socket, PATIENCE);
+    let line = [&["ssh", "--from", machine], words].concat();
     let mut end = Running(
-        mycelium(home, &["ssh", "--from", machine])
+        mycelium(home, &line)
             // Whatever runs the tests may say it; a link here says
             // only what it is `told`.
             .env_remove("MYCELIUM_FROM_A_WAY")
@@ -500,4 +509,88 @@ fn a_link_let_in_by_a_line_that_says_a_way_in_no_word_is_a_ways_all_the_same() {
         said.contains("wren is asked nothing of how its take went over it"),
         "let in by a line that sets the variable to nothing, it said: {said}"
     );
+}
+
+/// What kestrel's end says as it opens of `machine`, whose line says
+/// it keeps copies of quests.
+fn keeps_copies(machine: &str) -> String {
+    format!(
+        "{machine}'s link here was started with the word that {machine} keeps copies of the \
+         quests shared with it: the word of whoever started this end as {machine}'s, as a \
+         line of kestrel's file of keys does"
+    )
+}
+
+// The person, 8 December 2026: "we should not be relying on my
+// laptop". A room reads a quest from its home alone, so a machine
+// beside home is to keep copies a room may read where home can't be
+// asked. Which machine that is no machine says in its hello or in
+// what it declares: the line that lets its key in says it, in the
+// words it runs, which whoever writes this machine's file of keys
+// writes. The end says as it opens that its link was started so, and
+// that is all this holds: nothing else reads the word yet.
+#[test]
+fn a_link_whose_line_says_its_machine_keeps_copies_says_so_as_it_opens() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let _node = kestrel(home);
+    let _far = linked_saying(home, "wren", &["--keeps-copies"], &[]);
+    let said = fs::read_to_string(said_by(home, "wren")).expect("what it said is read");
+    assert!(
+        said.contains(&keeps_copies("wren")),
+        "let in by a line that says it keeps copies, it said: {said}"
+    );
+}
+
+// A way is the word of whichever machine passed it on, so a key a
+// way pinned is never one of a machine that keeps copies, whatever
+// its line says: the word raises what a link is held to be, where a
+// way's lowers it. The end says which it read and why, so a line
+// written wrongly is found in the log and not when home is down.
+#[test]
+fn a_line_that_says_a_way_keeps_no_copies_whatever_else_it_says() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let _node = kestrel(home);
+    for (machine, word) in [("wren", "1"), ("osprey", "")] {
+        let told = [("MYCELIUM_FROM_A_WAY", word)];
+        let _far = linked_saying(home, machine, &["--keeps-copies"], &told);
+        let said = fs::read_to_string(said_by(home, machine)).expect("what it said is read");
+        let both = format!(
+            "{machine}'s line here says both that {machine} keeps copies of the quests shared \
+             with it and that its key came from a way passed on: a way's key is never read \
+             as that of a machine that keeps copies"
+        );
+        assert!(
+            said.contains(&both) && !said.contains(&keeps_copies(machine)),
+            "{machine}, let in by a way's line ({word:?}) that says it keeps copies, said: {said}"
+        );
+        assert!(
+            said.contains(&format!(
+                "{machine} is asked nothing of how its take went over it"
+            )),
+            "and its link is a way's still: {said}"
+        );
+    }
+}
+
+// The word is read in the line's own words alone: a variable of the
+// like name, which more than the line may set, says nothing.
+#[test]
+fn a_link_whose_line_does_not_say_so_keeps_no_copies() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let _node = kestrel(home);
+    for (machine, told) in [
+        ("tern", vec![]),
+        ("heron", vec![("MYCELIUM_KEEPS_COPIES", "1")]),
+        ("egret", vec![("MYCELIUM_KEEPS_COPIES", "")]),
+    ] {
+        let _far = linked_as(home, machine, &told);
+        let said = fs::read_to_string(said_by(home, machine)).expect("what it said is read");
+        assert!(
+            !said.contains("keeps copies of the quests shared with it"),
+            "{machine}, let in by a line that says nothing of it ({told:?}), said: {said}"
+        );
+    }
 }

@@ -241,6 +241,17 @@ pub trait Membership: Send + Sync + 'static {
         Pinned::ByAHand
     }
 
+    /// Whether the other end is a machine that keeps copies of the
+    /// quests shared with it, for this one to read a quest from
+    /// where the quest's home can't be asked. None is, unless the
+    /// membership says so ([`KeepsCopies`]). It says nothing of
+    /// which machine, nor that it is the only one: whoever reads it
+    /// holds it to the machine the link admitted, and to there
+    /// being one.
+    fn keeps_copies(&self) -> bool {
+        false
+    }
+
     /// Why the end this membership admitted is admitted no longer, if
     /// it isn't, for a link that stands to end saying it. None is
     /// turned away once admitted, unless the membership says so.
@@ -439,6 +450,10 @@ impl<M: Membership> Membership for Holding<M> {
         self.by.pinned()
     }
 
+    fn keeps_copies(&self) -> bool {
+        self.by.keeps_copies()
+    }
+
     fn withdrawn(&self) -> Option<String> {
         (self.other.get())
             .and_then(|other| self.held_off(other))
@@ -606,6 +621,57 @@ impl<M: Membership> Membership for FromAWay<M> {
     fn withdrawn(&self) -> Option<String> {
         self.0.withdrawn()
     }
+}
+
+/// A membership whose far end a key proves ([`Proven`]), where what
+/// started this end said its machine keeps copies of the quests
+/// shared with it. No machine says that in its hello or in what it
+/// declares: it is the word of whoever started this end as that
+/// machine's, in the words it was started with, as the line of the
+/// file of keys that lets a link in is. So it holds only of an end
+/// started as one machine's, by no way passed on: a way is the word
+/// of whichever machine passed it on, and says this of no machine.
+/// All else it admits and proves as `by` does.
+#[derive(Debug, Clone)]
+pub struct KeepsCopies<M>(pub M);
+
+impl<M: Membership> Membership for KeepsCopies<M> {
+    fn hello(&self) -> Hello {
+        self.0.hello()
+    }
+
+    fn admit(&self, other: &Hello) -> Result<(), String> {
+        self.0.admit(other)
+    }
+
+    fn proves(&self) -> bool {
+        self.0.proves()
+    }
+
+    fn pinned(&self) -> Pinned {
+        self.0.pinned()
+    }
+
+    fn keeps_copies(&self) -> bool {
+        self.0.proves() && self.0.pinned() == Pinned::ByAHand
+    }
+
+    fn withdrawn(&self) -> Option<String> {
+        self.0.withdrawn()
+    }
+}
+
+/// What `here`'s end of a link says as it opens, where it was
+/// started with the word that `other` keeps copies of the quests
+/// shared with it ([`KeepsCopies`]), so which link was started so,
+/// and whose word that is, is read from the log.
+#[must_use]
+pub fn said_to_keep_copies(here: &str, other: &str) -> String {
+    format!(
+        "{other}'s link here was started with the word that {other} keeps copies of the \
+         quests shared with it: the word of whoever started this end as {other}'s, as a \
+         line of {here}'s file of keys does"
+    )
 }
 
 #[cfg(test)]

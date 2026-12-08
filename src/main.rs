@@ -30,7 +30,9 @@ use mycelium::hold::start::{Scope, Starter, login_shell};
 use mycelium::lend::lender::{LENDS_DRAIN_WITHIN, Lender};
 use mycelium::link::dial::{Connection, Dial as _, Program, Ssh, Way};
 use mycelium::link::discovery::{Filed, READ_EVERY, SshFile};
-use mycelium::link::membership::{FromAWay, HeldOff, Holding, Membership, Proven, Realm};
+use mycelium::link::membership::{
+    FromAWay, HeldOff, Holding, KeepsCopies, Membership, Proven, Realm,
+};
 use mycelium::link::refused::Refusals;
 use mycelium::link::share_pace;
 use mycelium::placement::{Need, Work};
@@ -162,6 +164,10 @@ enum Action {
     /// nothing of how that machine's take went, and that machine is
     /// never taken as the one that made this, since the key is
     /// pinned by the word of whichever machine passed the way on.
+    ///
+    /// A line for a machine that keeps copies of the quests shared
+    /// with it says so with `--keeps-copies`, which is read of no
+    /// line that says a way.
     #[command(after_help = "Example:\n  mycelium ssh --acts")]
     Ssh {
         #[command(flatten)]
@@ -173,6 +179,10 @@ enum Action {
             conflicts_with_all = ["acts", "runs"]
         )]
         from: Option<String>,
+        /// Says the machine whose key this is keeps copies of the
+        /// quests shared with it.
+        #[arg(long, requires = "from")]
+        keeps_copies: bool,
         /// Lists each kind of act a key so pinned reaches here, a line
         /// each: the asks it may make, the kinds of frame its link may
         /// carry and the kinds of word of a quest shared over it, but not
@@ -3877,8 +3887,9 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Ssh {
             here,
             from: Some(from),
+            keeps_copies,
             ..
-        } => return run_asked(here, realm, socket, from),
+        } => return run_asked(here, realm, socket, (from, keeps_copies)),
         Action::Ssh { from: None, .. } => {
             unreachable!("clap asks --from unless --acts or --runs, each answered before the realm")
         }
@@ -5259,6 +5270,10 @@ fn run_link(
             let pinned = FromAWay(proven(far));
             serve_link(store, &Holding::new(pinned, holds), shares, starting)
         }
+        Keyed::KeepsCopies(far) => {
+            let pinned = KeepsCopies(proven(far));
+            serve_link(store, &Holding::new(pinned, holds), shares, starting)
+        }
         Keyed::ByNone => serve_link(store, &Holding::new(membership, holds), shares, starting),
     }
 }
@@ -5271,6 +5286,15 @@ fn run_link(
 /// it did, whichever of the two is newer.
 const FROM_A_WAY: &str = "MYCELIUM_FROM_A_WAY";
 
+/// What a link's end says, after the machine its line names, where
+/// that line says both that the machine keeps copies of the quests
+/// shared with it and that its key came from a way passed on
+/// ([`Keyed::pinned`]): which of the two it read, and why, so a line
+/// written wrongly is found in the log.
+const WAY_KEEPS_NO_COPIES: &str = " keeps copies of the quests shared with it and that its key \
+                                   came from a way passed on: a way's key is never read as that \
+                                   of a machine that keeps copies";
+
 /// What pinned the key a link was let in by to the machine it names.
 #[derive(Debug, PartialEq, Eq)]
 enum Keyed {
@@ -5280,16 +5304,22 @@ enum Keyed {
     ByAHand(String),
     /// A way another machine passed on, so that machine's word.
     FromAWay(String),
+    /// A hand, on a line that says the machine keeps copies of the
+    /// quests shared with it.
+    KeepsCopies(String),
 }
 
 impl Keyed {
     /// A key pinned to `far`, by a way where its line `says` so in
     /// any word at all or in none, so one that says it otherwise
     /// than it should is no hand's: a hand's line doesn't say it.
-    fn pinned(far: String, says: Option<&std::ffi::OsStr>) -> Self {
-        match says {
-            Some(_) => Self::FromAWay(far),
-            None => Self::ByAHand(far),
+    /// A hand's line says its machine keeps `copies` in its own
+    /// words, which a way's line says of none.
+    fn pinned(far: String, says: Option<&std::ffi::OsStr>, copies: bool) -> Self {
+        match (says, copies) {
+            (Some(_), _) => Self::FromAWay(far),
+            (None, true) => Self::KeepsCopies(far),
+            (None, false) => Self::ByAHand(far),
         }
     }
 }
@@ -5467,11 +5497,20 @@ fn serve_link(
 
 /// Runs what `from`'s link key asked, as `SSH_ORIGINAL_COMMAND` says, or
 /// refuses it, keeping the refusal.
-fn run_asked(here: Here, realm: String, socket: PathBuf, from: String) -> io::Result<ExitCode> {
+fn run_asked(
+    here: Here,
+    realm: String,
+    socket: PathBuf,
+    (from, copies): (String, bool),
+) -> io::Result<ExitCode> {
     let original = std::env::var("SSH_ORIGINAL_COMMAND").ok();
     match mycelium::ssh::asked(original.as_deref(), &realm) {
         Ok(KeyAsked::Link) => {
-            let keyed = Keyed::pinned(from, std::env::var_os(FROM_A_WAY).as_deref());
+            let way = std::env::var_os(FROM_A_WAY);
+            if copies && way.is_some() {
+                tell!("{from}'s line here says both that {from}{WAY_KEEPS_NO_COPIES}");
+            }
+            let keyed = Keyed::pinned(from, way.as_deref(), copies);
             run_link(here, realm, socket, &keyed, REALM_AWAITED).map(|()| ExitCode::SUCCESS)
         }
         Ok(KeyAsked::Attach(id)) => {
