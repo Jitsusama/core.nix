@@ -385,3 +385,12 @@ session says it did: a change merged, proposed and pushed, the
 latest three while nothing is typed. From the kept check as it
 stands at that commit, run once. Its own README has the table,
 the keys and what the run doesn't show.
+
+## search-said-1
+
+Core's branch `jitsusama/portal-search-said` at 6b5d5a359c58:
+the finder's Search list holds, under each cell, what he said to
+it from outside its window, and a word typed finds a cell by
+what he told it as by what it says. From the kept check as it
+stands at that commit, run once. Its own README has the table,
+the keys and what the run doesn't show.
