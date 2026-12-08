@@ -134,7 +134,8 @@ pub struct Resumed {
 /// answers the ids it resumed; none when the scope names none standing.
 /// A record that only couldn't be synced is put in place all the same,
 /// which is said on the error output: the stop is ended as asked, and
-/// what a power loss leaves of it stands again or for no stop. Once
+/// what a power loss leaves of it stands again or for no stop here,
+/// a copy another machine was given standing on there. Once
 /// they're all marked, the resume is kept beside them as the scope it
 /// named, so a stop of Joel's that scope names, said before it and
 /// heard late, is ended too. A resume of one stop by its id names no
