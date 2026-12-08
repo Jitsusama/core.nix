@@ -97,6 +97,12 @@ pub fn judged_among(
         Some((since, taken_away))
     };
     let id_of = |base: &str, candidate: &str| patch_id(repo, base, candidate);
+    // A head behind main is judged apart by what merging it makes of each
+    // file, as a rebased head's own files are: its own lack main's moves,
+    // so on 16 November 42 heads behind main were sent to build a check
+    // for each description main added beside theirs.
+    // It merges only once a shared file is judged.
+    let merged = LazyCell::new(|| behind.then(|| merged_tree(repo, main, commit)).flatten());
     // What main moved in a crate the change's crates are in, read or are
     // read by, no run of an earlier base speaks for. Where git can't
     // say which crates the head has, whatever main moved is taken to
@@ -104,9 +110,14 @@ pub fn judged_among(
     // as it was until 8 December, let a pass stand that main's moves
     // in the change's own crate had left stale. No head is refused
     // for it, since a git that works but warns would be refused at
-    // every ask; and it is asked only once a pass may need it.
+    // every ask; and it is asked only once a pass may need it. They
+    // are the crates of what the head lands as, where it is behind
+    // main and merges: a crate main added since that reads the
+    // change's is no part of the head's own tree, and what main moved
+    // in it reached nothing by the head's.
     let crates = LazyCell::new(|| {
-        Crates::read(repo, commit).inspect_err(|why| {
+        let lands = merged.as_deref().unwrap_or(commit);
+        Crates::read(repo, lands).inspect_err(|why| {
             eprintln!(
                 "merge-net: {why}; so whatever origin's main has moved since an earlier \
                  pass is taken to reach the change"
@@ -118,12 +129,6 @@ pub fn judged_among(
         gone: &renamed,
         text: &at_head,
     };
-    // A head behind main is judged apart by what merging it makes of each
-    // file, as a rebased head's own files are: its own lack main's moves,
-    // so on 16 November 42 heads behind main were sent to build a check
-    // for each description main added beside theirs.
-    // It merges only once a shared file is judged.
-    let merged = LazyCell::new(|| behind.then(|| merged_tree(repo, main, commit)).flatten());
     let at_merged = |file: &str| {
         merged
             .as_deref()
@@ -273,6 +278,51 @@ mod tests {
             "a head main moved nothing of, in no crate of its own, doesn't merge as it \
              stands; or one whose crates git couldn't read was refused, or judged as \
              though it had none"
+        );
+    }
+
+    // A crate main added since the pass, which reads the change's, is
+    // in the tree the head lands as and not in the head's own; a
+    // reading the head adds is in that tree and not in main's.
+    #[test]
+    fn what_main_moved_in_a_crate_it_added_that_reads_the_changes_reaches_the_head() {
+        let repo = crate::tests::scratch("judged-lands");
+        let named = |name: &str| format!("[package]\nname = \"{name}\"\n");
+        for name in ["a", "c"] {
+            fs::create_dir(repo.join(name)).unwrap();
+            fs::write(repo.join(name).join("Cargo.toml"), named(name)).unwrap();
+            fs::write(repo.join(name).join("x.rs"), "x\n").unwrap();
+        }
+        git_in(&repo, &["add", "."]);
+        git_in(&repo, &["commit", "-qm", "a"]);
+        let base = git_in(&repo, &["rev-parse", "HEAD"]);
+        let reads_c = named("a") + "[dependencies]\nc = { path = \"../c\" }\n";
+        fs::write(repo.join("a/Cargo.toml"), reads_c).unwrap();
+        git_in(&repo, &["commit", "-qam", "gated"]);
+        let gated = git_in(&repo, &["rev-parse", "HEAD"]);
+        git_in(&repo, &["checkout", "-q", &base]);
+        fs::create_dir(repo.join("z")).unwrap();
+        let reads = "[package]\nname = \"z\"\n[dependencies]\na = { path = \"../a\" }\n";
+        fs::write(repo.join("z/Cargo.toml"), reads).unwrap();
+        fs::write(repo.join("c/x.rs"), "main's\n").unwrap();
+        git_in(&repo, &["add", "."]);
+        git_in(&repo, &["commit", "-qm", "main's"]);
+        let main = git_in(&repo, &["rev-parse", "HEAD"]);
+        let record = |_: &str| "{\"run\":[\"changed-checks\"]}\n".to_owned();
+        let recent = vec![gated.clone()];
+        // The gated commit itself, behind main.
+        let before = judged_among(&repo, &gated, &main, &|_| true, &recent, &record)
+            .map(|judged| judged.before);
+        fs::remove_dir_all(&repo).unwrap();
+        assert_eq!(
+            before,
+            Ok(ready::Before::Shares(
+                gated,
+                vec!["c/x.rs".to_owned(), "z/Cargo.toml".to_owned()]
+            )),
+            "a head behind main wasn't judged by the crates of what it lands as: its own \
+             tree lacks the crate main added that reads its own, and main's lacks the \
+             reading the head added"
         );
     }
 

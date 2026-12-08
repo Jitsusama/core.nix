@@ -65,6 +65,28 @@ fn reached(repo: &Path, head: &str, at: &str, from: &str) -> Result<Vec<String>,
 }
 
 #[test]
+fn a_crate_main_added_that_reads_the_changes_reaches_it() {
+    let (repo, main, head) = reaching("added-reader");
+    git_in(&repo, &["checkout", "-q", "--detach", &main]);
+    let reads = "[package]\nname = \"d\"\n[dependencies]\na = { path = \"../a\" }\n";
+    put(&repo, "d/Cargo.toml", reads);
+    let moved = put(&repo, "c/src/lib.rs", "main's\n");
+    // The head comes to read `c`, which main's `a` doesn't.
+    git_in(&repo, &["checkout", "-q", &head]);
+    let reads = "[package]\nname = \"a\"\n[dependencies]\nc = { path = \"../c\" }\n";
+    let reading = put(&repo, "a/Cargo.toml", reads);
+    let reached = reached(&repo, &reading, &moved, &main);
+    fs::remove_dir_all(&repo).unwrap();
+    assert_eq!(
+        reached,
+        Ok(files(&["c/src/lib.rs", "d/Cargo.toml"])),
+        "what main moved wasn't judged by the crates of what the head lands as: the \
+         head's own tree lacks a crate main added that reads the change's, and main's \
+         lacks a reading the head added"
+    );
+}
+
+#[test]
 fn a_path_either_took_away_reaches_the_file_naming_it_and_only_moves_since_the_weighing_count() {
     let (repo, main, head) = reaching("gone");
     // Main takes away a path the head's file names.

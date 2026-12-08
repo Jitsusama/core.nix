@@ -228,8 +228,12 @@ fn reached_since(repo: &Path, commit: &str, main: &str, from: &str) -> Result<Ve
     // Both sides' edits to one file are never read as standing apart
     // here: the weighing was made with main's side of them as it was.
     let mut reached = super::shared(&branch, &mains);
-    // Crates git couldn't read are no tree without crates.
-    let crates = Crates::read(repo, commit)?;
+    // Crates git couldn't read are no tree without crates. They are
+    // read at what the head lands as, where it merges: a crate main
+    // added since that reads the change's isn't in the head's own
+    // tree.
+    let lands = crate::earlier::merged_tree(repo, main, commit);
+    let crates = Crates::read(repo, lands.as_deref().unwrap_or(commit))?;
     let judged = quarantine_list::judged_anew(&files, &since).cloned();
     // Every check's derivation is read from the flake's own file and
     // its lock, and a crate's from its lock: no crate's reach says so.
