@@ -16,9 +16,10 @@
 # what a line that passed leaves behind is held off the line after
 # it, and one source said twice, where the second saying is kept in no
 # file, fails saying so, so the files a line that passed kept aren't
-# read as the next line's. A table of no line fails, saying it asked
-# nothing, and one that isn't there fails without the script saying
-# so, by no exit it names. Every saying is run with its home, state
+# read as the next line's. A table whose last line ends in no newline
+# has that line asked as any other. A table of no line fails, saying
+# it asked nothing, and one that isn't there fails without the script
+# saying so, by no exit it names. Every saying is run with its home, state
 # and runtime folders under the temporary folder the script was
 # given, each holding nothing a saying before it left, and at each end
 # made here, a pass, a failure, a table of no line and one that isn't
@@ -268,6 +269,20 @@ runs forgets-later twice
 
 runs whole twice
 [[ ${ended} == 0 ]] || wrong+=("a mycelium that keeps a source's two sayings whole failed: ${said}")
+
+# A last line that ends in no newline is a saying all the same.
+unended=$(line github reading "${login}")
+printf '%s' "${unended}" >"${work}/unended"
+runs whole unended
+[[ ${ended} == 0 ]] || wrong+=("a table whose last line ends in no newline failed: ${said}")
+folders=$(wc -l <"${work}/seen")
+[[ ${folders} -eq 3 ]] ||
+  wrong+=("a table's last line that ends in no newline wasn't asked: ${said}")
+runs none unended
+[[ ${ended} != 0 ]] ||
+  wrong+=("an unended last line of which nothing is kept of who wrote it passed")
+[[ ${said} == *"took ${login} and didn't keep who wrote it"* ]] ||
+  wrong+=("an unended last line's item isn't named: ${said}")
 
 : >"${work}/empty"
 runs whole empty
