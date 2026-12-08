@@ -419,3 +419,62 @@ async fn a_stub_listed_after_a_going_of_its_machine_moves_no_look() {
         "heron's is known as it was"
     );
 }
+
+/// Keeps in `dir`, as skiff's file of relayed ends, an end of `t1`
+/// on tern noted `minutes` ago by a node that first kept the file
+/// three days ago.
+fn relayed_ago(dir: &Path, minutes: i64) {
+    let now = jiff::Timestamp::now();
+    let first = now - jiff::SignedDuration::from_hours(72);
+    let at = now - jiff::SignedDuration::from_mins(minutes);
+    let first = json!({"first": first.to_string()});
+    let end = json!({"machine": "tern", "held": "t1", "at": at.to_string()});
+    let kept = dir.join("lost-asked-work.jsonl");
+    fs::write(kept, format!("{first}\n{end}\n")).expect("kept");
+}
+
+/// Whether the lane's loss is told once it goes from tern and that
+/// has settled.
+fn told_once_gone(skiff: &Shared<Memory>, store: &Memory) -> bool {
+    store.remove_presence("0c01", "tern").expect("let go");
+    looks_in(skiff, 1);
+    looks_in(skiff, 12);
+    told_lost(store).len() == 1
+}
+
+// Our council 000151, 8 December 2026: how old an end this node
+// relayed is was read only as another was noted, so on a node that
+// relays few a note outlasted the two days it is kept for, and its
+// hold, lost long after, was told to nobody.
+#[tokio::test]
+async fn an_end_relayed_more_than_two_days_ago_hushes_no_loss() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    relayed_ago(dir.path(), 49 * 60);
+    booked(dir.path(), "tern", "t1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    // Gone before this node started, so no look of its saw it run.
+    let none = json!({});
+    lane_saying(&store, ("0c01", "LANE01"), ("tern", "t1"), 11, &none);
+    store.remove_presence("0c01", "tern").expect("let go");
+    let _skiff = started(dir.path(), &store);
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "its loss is told: {told:?}");
+}
+
+// The same council: nor was a note let go where its hold ran on. An
+// end the link dropped, or one its machine refused too late to be
+// heard, took nothing, and that hold's loss within two days was
+// hushed as an end asked.
+#[tokio::test]
+async fn an_end_relayed_whose_hold_runs_ten_minutes_on_hushes_no_loss() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    // A look sees it run twenty minutes after its end was noted.
+    relayed_ago(dir.path(), 20);
+    let (skiff, store, _) = carried(dir.path(), ("tern", "t1"));
+    looks_in(&skiff, 0);
+    assert!(told_once_gone(&skiff, &store), "its loss is told");
+    let kept = dir.path().join("lost-asked-work.jsonl");
+    let kept = fs::read_to_string(kept).expect("its file");
+    assert!(!kept.contains("\"t1\""), "its note let go: {kept}");
+}
