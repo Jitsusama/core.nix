@@ -230,3 +230,13 @@ level by `-` to the list that names what it lists, and in again by
 Return to Needs you, whose one row says what the mirror asks him.
 From the kept check as it stands at that commit, run once; nothing
 was changed by hand. Its own README has the table and the keys.
+
+## finder-quests-1
+
+Core's branch `jitsusama/finder-quests` at cd1a5b5c7e36 (pull request
+8823): the portal's finder in the account's kitty on niri, gone out a
+level to a list that now names Quests too, in to Quests, a row for
+each quest that has a cell, and in again to the first quest's two
+cells. From the kept check as it stands at that commit, run once;
+nothing was changed by hand. Its own README has the table and the
+keys.
