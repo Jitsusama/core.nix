@@ -134,7 +134,7 @@ impl Rosters {
 
 /// What the group an orchestrator's sessions hear is named by, before
 /// its address.
-const ORCHESTRATION: &str = "#orchestration/";
+pub(crate) const ORCHESTRATION: &str = "#orchestration/";
 
 /// The most letters and digits an address has.
 const LONGEST_ADDRESS: usize = 8;
