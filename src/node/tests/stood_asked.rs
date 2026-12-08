@@ -51,7 +51,7 @@ fn runs(socket: &Path, build: &Path) {
 }
 
 /// A session held in `held` as `id`, by a holder that runs.
-fn holds(held: &Path, id: &str) {
+pub(super) fn holds(held: &Path, id: &str) {
     fs::create_dir_all(held).expect("its held sessions' folder");
     let record = json!({"id": id, "command": ["pi"], "folder": "/",
         "holder": std::process::id(), "pid": std::process::id(),
