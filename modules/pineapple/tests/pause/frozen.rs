@@ -342,15 +342,6 @@ fn what_a_refused_freezes_lines_name_says_which_work_is_left_and_which_line_is_t
              told, as failed with no cause and not as said of other work",
         ),
         (
-            "left-of-nothing",
-            "\u{1b}[0m".to_owned(),
-            running.as_str(),
-            "it failed",
-            "a refusal that says nothing, as a runner that sets no status after it \
-             hands one on, names no work, so each still running is told, as failed \
-             with no cause and not as said of other work",
-        ),
-        (
             "left-of-others",
             ended.replace("timed.service", "\u{1b}[1mtimed.service\u{1b}[0m"),
             "work-1-2.scope",

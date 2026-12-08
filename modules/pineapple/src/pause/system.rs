@@ -204,18 +204,26 @@ impl Running {
             return Ok(out);
         }
         let err = String::from_utf8_lossy(&self.err.join().unwrap_or_default()).into_owned();
-        let said = if spoken(&err).is_empty() { &out } else { &err };
-        Err(format!("{} ({status})", spoken(said)))
+        // Errors that say nothing give way to what it printed, and
+        // are kept after it for what they may name.
+        let said = if err.lines().any(says) {
+            err
+        } else {
+            format!("{out}\n{err}")
+        };
+        Err(format!("{} ({status})", spoken(&said)))
     }
 }
 
-/// What a failed run said, up to the end of its last line that says
-/// something. How it ended is set after that: set after a line that
-/// draws nothing, a colour's end or a title on a line of its own, it
-/// would make of that one a line that says something, of no work or of
-/// whatever its title names, and so change which work is told as left
-/// (src/pause/units.rs).
-fn spoken(said: &str) -> &str {
+/// What a failed run said, ending on its last line that says something:
+/// each line after that one is set ahead of the rest. How it ended is
+/// set after this: set after a line that draws nothing, a colour's end
+/// or a title on a line of its own, it would make of that one a line
+/// that says something, of no work or of whatever its title names, and
+/// so change which work is told as left (src/pause/units.rs). Such a
+/// line is moved and not dropped, since a title still names its work,
+/// and where it stands among the lines is nothing that reading goes by.
+fn spoken(said: &str) -> String {
     let (mut end, mut at) = (0, 0);
     for line in said.split_inclusive('\n') {
         at += line.len();
@@ -223,7 +231,11 @@ fn spoken(said: &str) -> &str {
             end = at;
         }
     }
-    said[..end].trim()
+    let (told, after) = said.split_at(end);
+    let after = after.lines().map(str::trim);
+    let mut lines: Vec<&str> = after.filter(|line| !line.is_empty()).collect();
+    lines.push(told.trim());
+    lines.join("\n")
 }
 
 /// Reads all a pipe gives, on a thread of its own, or why no thread could
@@ -385,21 +397,45 @@ mod tests {
         for (name, script, said, holds) in [
             (
                 "a colour's end",
-                r"printf 'a cause\n\033[0m\n' >&2; exit 1",
-                "a cause (exit status: 1)",
-                "a line that only ends a colour is left out, so the status joins the cause",
+                r"printf 'caf\303\251s \303\251t\303\251\n\033[0m\n' >&2; exit 1",
+                "\u{1b}[0m\ncaf\u{e9}s \u{e9}t\u{e9} (exit status: 1)",
+                "a line that only ends a colour is set ahead, so the status joins the \
+                 cause, whose wide characters are cut nowhere",
+            ),
+            (
+                "a title after a cause",
+                "printf 'Failed to freeze unit timed.service: Device or resource busy\\n\
+                 \\033]0;freeze work-1-2.scope\\007\\n' >&2; exit 1",
+                "\u{1b}]0;freeze work-1-2.scope\u{7}\n\
+                 Failed to freeze unit timed.service: Device or resource busy (exit status: 1)",
+                "a title after the cause is kept, ahead of it, so the work it names is \
+                 still named and the status joins the cause: what the case of work named \
+                 by a line that says nothing reads in tests/pause/frozen.rs",
             ),
             (
                 "a title",
                 r"printf '\033]0;freeze timed.service\007' >&2; exit 3",
+                "\u{1b}]0;freeze timed.service\u{7}\n (exit status: 3)",
+                "a title alone says nothing, so the status stands on a line of its own \
+                 that names no work",
+            ),
+            (
+                "nothing",
+                "exit 3",
                 " (exit status: 3)",
-                "a title alone says nothing, so the status stands alone and names no work",
+                "a run that said nothing is told by its status alone",
             ),
             (
                 "a title over words printed",
                 r"printf 'listed\n'; printf '\033]0;x\007\n' >&2; exit 1",
-                "listed (exit status: 1)",
-                "errors that say nothing give way to what it printed",
+                "\u{1b}]0;x\u{7}\nlisted (exit status: 1)",
+                "errors that say nothing give way to what it printed, and are kept",
+            ),
+            (
+                "a cause over words printed",
+                r"printf 'listed\n'; printf 'a cause\n' >&2; exit 1",
+                "a cause (exit status: 1)",
+                "errors that say something are told, and what it printed isn't",
             ),
             (
                 "a coloured cause",
