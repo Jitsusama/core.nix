@@ -3876,7 +3876,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             carry(&socket, (shares, &timings), carrying, asked)
         }
         Action::Sessions(Lines) => print_read(reads, &Request::Sessions),
-        Action::Unanswered(output) => unanswered(&socket, &output),
+        Action::Unanswered(output) => unanswered(reads, &output),
         Action::Said(Lines) => print_records(&socket, mycelium::words::KIND),
         Action::Health { here, lines: Lines } => health(reads, roomed.is_some(), here, realm),
         Action::HoldOff {
@@ -3893,7 +3893,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         } => in_swarm(&socket, &realm, &words, output.json(), names),
         Action::Networks(asked) => networks(&socket, worker.as_deref(), &realm, &asked),
         Action::Cells(asked) => cells(&socket, worker.as_deref(), &realm, &asked),
-        Action::Forage(asked) => forage(&socket, &asked),
+        Action::Forage(asked) => forage(reads, &asked),
         Action::Hyphae(HyphaeAsked { act }) => hyphae(&socket, roomed, act),
         Action::Receptors(ReceptorsAsked { act }) => match act {
             ReceptorAct::Say(said) => receptor_said(said, realm),
@@ -3983,7 +3983,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             groups,
             limit,
             lines: Lines,
-        } => print_reply(&socket, &Request::Messages { groups, limit }),
+        } => print_read(reads, &Request::Messages { groups, limit }),
         Action::Send(sending) => {
             let (draft, text) = sending.drafted();
             send(&socket, draft, text)
@@ -6620,6 +6620,9 @@ fn read_roomed(action: &Action) -> bool {
             | Action::Stood { .. }
             | Action::Health { .. }
             | Action::Hyphae(_)
+            | Action::Messages { .. }
+            | Action::Unanswered(_)
+            | Action::Forage(_)
             | Action::Receptors(ReceptorsAsked {
                 act: ReceptorAct::Wants(_) | ReceptorAct::Found(_)
             })
