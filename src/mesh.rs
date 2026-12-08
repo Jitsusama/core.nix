@@ -1773,10 +1773,51 @@ mod tests {
         );
     }
 
+    // Our council on that pin (8 December): its one holder was both
+    // the wake file's and the number's, so it passed with the first
+    // arm kept to a living process, which gives a settled park to
+    // whoever's program has its number. Here they are two holders.
+    #[test]
+    fn a_parked_session_whose_process_has_gone_is_its_wake_files_holders_alone() {
+        let (mut presence, [numbered]) = parked_by_number(
+            Some(json!("/run/user/1000/mycelium/personal.held/685a586d.wake")),
+            false,
+        );
+        let woken = Held {
+            id: "685a586d".to_owned(),
+            pid: 0,
+            parked: true,
+            ..numbered.clone()
+        };
+        let here = [numbered, woken];
+        assert_eq!(
+            held_by(&presence, &here).map(|one| one.id.as_str()),
+            Some("685a586d"),
+            "its wake file's holder, though another's program has its number now"
+        );
+        assert_eq!(
+            held_by(&presence, &here[..1]).map(|one| one.id.as_str()),
+            None,
+            "and nobody's where that holder isn't held here"
+        );
+        let mut body = (*presence.body).clone();
+        body["wake"] = json!("");
+        presence.body = body.into();
+        assert_eq!(
+            held_by(&presence, &here).map(|one| one.id.as_str()),
+            None,
+            "one naming no file, its process gone, is neither's"
+        );
+    }
+
     // And the arm is a park's alone. A session that ended without
-    // parking is read as ended either way, nothing wakes or carries
-    // through its hold, and its holder's record names its process
-    // until the holder sees it go, so it stays in that holder's window.
+    // parking is read as ended, and nothing wakes through its hold. Its
+    // holder's record names its process until the holder sees it go, so
+    // it stays in that holder's window, and a start carried here that
+    // died is told by it from one never seen. The same reading shows a
+    // pi that died unparked, its number since given to another holder's
+    // program, in that holder's window: shown there, and woken by
+    // nothing.
     #[test]
     fn a_session_that_ended_without_parking_is_its_processs_holders_still() {
         let (mut presence, here) = parked_by_number(None, false);
