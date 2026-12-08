@@ -91,6 +91,7 @@ mod meet;
 mod meeting;
 mod naming;
 mod notices;
+mod pipe;
 mod presence;
 mod private;
 mod receptor;
