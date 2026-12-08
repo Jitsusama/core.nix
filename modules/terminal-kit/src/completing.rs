@@ -16,6 +16,11 @@
 //! kubectl's and docker's, where any local process may read it, so a
 //! secret typed on a line Tab completes is that exposed.
 //!
+//! A command that reads where its line goes before the kit does, as
+//! omni does, reads the asking by `tab_line`, and hands a line that is
+//! another command's to that command by `tab_asking`, so the names come
+//! from the one program that knows them.
+//!
 //! Long because each kind of line Tab may be asked about, and each way a
 //! command may ask to complete and can't, has a case here.
 
@@ -71,15 +76,44 @@ pub(crate) fn leaf(command: &str) -> Help {
 /// What the script is answered, where `args` is its asking: each offer
 /// on a line. None where the command doesn't complete or wasn't asked.
 pub(crate) fn answered(root: &Help, args: &[String]) -> Option<String> {
-    let (asks, words) = args.split_first()?;
-    if root.tab == Tab::Unanswered || asks != ASKS {
+    if root.tab == Tab::Unanswered {
         return None;
     }
-    let words = match words.split_first() {
+    let words = asked_about(args)?;
+    Some(offers(root, words).iter().fold(String::new(), said))
+}
+
+/// The line's words up to the one being typed, where `args` is the
+/// script's asking; none where it isn't.
+fn asked_about(args: &[String]) -> Option<&[String]> {
+    let (asks, words) = args.split_first()?;
+    if asks != ASKS {
+        return None;
+    }
+    Some(match words.split_first() {
         Some((dashes, rest)) if dashes == "--" => rest,
         _ => words,
-    };
-    Some(offers(root, words).iter().fold(String::new(), said))
+    })
+}
+
+/// The line Tab was pressed on, where `args` is the script's asking:
+/// its words before the one being typed, and that one. None where
+/// `args` isn't the asking, or asks about no word.
+pub fn tab_line(args: &[String]) -> Option<(&[String], &str)> {
+    let (typed, before) = asked_about(args)?.split_last()?;
+    Some((before, typed))
+}
+
+/// The script's asking about a line, as `tab_line` reads it back: the
+/// words a command is run with to answer Tab where `before` is the
+/// line's words before the one being typed, `typed`.
+pub fn tab_asking(before: &[String], typed: &str) -> Vec<String> {
+    let line = before.iter().map(String::as_str).chain([typed]);
+    [ASKS, "--"]
+        .into_iter()
+        .chain(line)
+        .map(str::to_owned)
+        .collect()
 }
 
 /// An offer added as a line the script reads, or left out where its
@@ -1270,6 +1304,23 @@ mod tests {
         let ending = ran_as(&help, "__complete -- ");
         assert_eq!(ending.exit, Exit::Done, "{}", ending.stderr);
         assert_eq!(ending.stdout, "/[<name>...]/\twhere it stood\n");
+    }
+
+    #[test]
+    fn an_asking_written_for_a_line_reads_back_as_that_line() {
+        let before = typed("--realm home gate");
+        let asking = tab_asking(&before, "ro");
+        assert_eq!(asking, typed("__complete -- --realm home gate ro"));
+        assert_eq!(tab_line(&asking), Some((&before[..], "ro")));
+        // The script's asking is answered as the script itself asks.
+        let named = offers(&lone(), asked_about(&asking).expect("it's the asking"));
+        assert_eq!(named[0].word, "/[<name>...]/gate");
+        // A line with nothing typed asks about one empty word; anything
+        // but the asking, and an asking about no word, is no line.
+        assert_eq!(tab_line(&tab_asking(&[], "")), Some((&[][..], "")));
+        for line in ["gate ro", "__complete", "__complete --"] {
+            assert_eq!(tab_line(&typed(line)), None, "{line}");
+        }
     }
 
     #[test]

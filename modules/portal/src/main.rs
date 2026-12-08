@@ -131,12 +131,7 @@ fn cells_offered(stood: &terminal_kit::Asked) -> Vec<(String, String)> {
 /// `--realm` or `--socket` before the name says whose cells are meant.
 /// None where the words before the one typed can't be read.
 fn node_tabbed_at(line: &[String]) -> Option<Named> {
-    let words = line.get(1..)?;
-    let words = match words.split_first() {
-        Some((dashes, rest)) if dashes == "--" => rest,
-        _ => words,
-    };
-    let (_typed, before) = words.split_last()?;
+    let (before, _typed) = terminal_kit::tab_line(line)?;
     // A line entered reaches the portal with the kit's shared flags
     // taken out, so one before the name comes out here too.
     let (_shared, before) = flags::take(before.to_vec(), &[]).ok()?;
