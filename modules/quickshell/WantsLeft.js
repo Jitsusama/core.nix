@@ -125,6 +125,40 @@ function unvisited(was) {
     return Object.keys(was ?? {}).filter(at => entryOf(was[at])?.visited === false);
 }
 
+// What to ask the agents daemon now. It holds an ask put off for an hour
+// (modules/agents/src/wants.rs) and past it served the session as needing
+// him again: Agents' own row for it stood in alert and its orchestration
+// counted it, while For You stayed quiet and no key was left to quiet it,
+// the row he put off being gone (a review round's finding, 2026-12-07).
+// So once the daemon says the ask he put off is put off no longer, the
+// shell asks it to put that ask off again: his own ask, said again, and
+// no word the daemon doesn't know. Only the ask of the very name kept is
+// asked for, so one its session raised anew shows in Agents, which is
+// the place that says what is so.
+//
+// `was` the asks he put off; `records` the daemon's want records by
+// address; `asked` the names asked for and not yet said put off, by
+// address. Gives `ask`, each { address, known } to ask not-now of, and
+// `asked` as it stands after: one the daemon says is put off, or whose
+// session asks something else or nothing, is forgotten, so its next
+// letting go is asked of anew, and one the daemon refuses is asked once.
+function again(was, records, asked) {
+    const next = {};
+    const ask = [];
+    for (const address of Object.keys(was ?? {})) {
+        const known = entryOf(was[address])?.known ?? "";
+        const one = records?.[address];
+        const stands = one !== undefined && known !== "" && String(one.known ?? "") === known;
+        if (stands && one.putOff !== true) {
+            next[address] = known;
+            if (asked?.[address] !== known) {
+                ask.push({ address, known });
+            }
+        }
+    }
+    return { ask, asked: next };
+}
+
 // The asks put off as their file keeps them; anything else there, or a
 // file that isn't one, is none.
 function read(text) {

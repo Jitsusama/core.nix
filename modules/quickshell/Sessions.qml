@@ -919,6 +919,21 @@ Singleton {
         wantsLeave(WantsLeft.left(wantsLeft, address, { known: known,
             wants: String(stands?.known ?? "") === String(known ?? "") ? stands?.wants : "" },
             wantsClock()));
+        // Asked just now, so not again until the daemon has said it's put off.
+        if (String(known ?? "") !== "")
+            wantsAgain = Object.assign({}, wantsAgain,
+                { [String(address).toUpperCase()]: String(known) });
+    }
+    // The asks he put off that the daemon was asked to put off and hasn't
+    // yet said are, a name by address: once its hour for one is over it
+    // says so, and is asked again, so Agents' own row for that ask stays
+    // as quiet as For You is (WantsLeft.js's again says why).
+    property var wantsAgain: ({})
+    function wantsRenew() {
+        const due = WantsLeft.again(wantsLeft, wantRecords, wantsAgain);
+        wantsAgain = due.asked;
+        for (const one of due.ask)
+            reopenKind.ask({ ask: "not-now", address: one.address, known: one.known });
     }
     // The time an ask is put off at: now, but for a case that says its own.
     property var wantsClock: () => Date.now()
@@ -942,7 +957,10 @@ Singleton {
         wantsLeft = left;
         wantsKeep();
     }
-    onWantRecordsChanged: wantsLeave(WantsLeft.standing(wantsLeft, wantRecords))
+    onWantRecordsChanged: {
+        wantsLeave(WantsLeft.standing(wantsLeft, wantRecords));
+        wantsRenew();
+    }
     // Written one at a time, so no key waits on the disk, the last asked
     // for landing last, and a write that fails said once a shell (Kept.js
     // says why).
