@@ -427,6 +427,17 @@ async fn a_room_besides_run_begins_nowhere_without_a_scratch_of_its_quests_own()
 // it was opened is refused in the same words as a link followed, so
 // it is asked on past the first refusal: what holds is that none
 // taken began anywhere else.
+//
+// A swap is refused in one of three sentences, by where the node met
+// it ([`Met`]), and which one is a race inside the node, so all three
+// count toward the twenty. Until 8 December 2026 only the read-back's
+// did, and a loaded Mac, refusing 110 asks for a swap in its thirty
+// seconds, said that one 19 times (DU4LUY's reading of the run). Only
+// the read-back's shows a swap landed between the node's making the
+// scratch and the run's entering it, so the asking goes on until it
+// was met once, and until one run was taken: twenty refusals as the
+// scratch was opened would else pass a node that never read back, or
+// one that took nothing.
 #[tokio::test]
 async fn a_room_besides_run_enters_the_scratch_of_its_quest_itself() {
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -454,23 +465,24 @@ async fn a_room_besides_run_enters_the_scratch_of_its_quest_itself() {
             }
         })
     };
+    let met = std::cell::RefCell::new(Met::default());
     // Where one taken began, if anywhere but its scratch: said once
     // the swapping has ended, so a failure leaves no thread going.
     let strayed = async {
-        let mut swapped = 0;
-        while swapped < 20 {
+        while !met.borrow().enough() {
             match link.run(handed_on(BESIDE, "pwd -P")).await {
                 Ok((_, said)) => {
                     // One whose folder was swapped away under it says
                     // nothing of where it is.
                     let (out, _) = heard(said).await;
                     let began = String::from_utf8_lossy(&out).trim().to_owned();
-                    if !began.is_empty() && !Path::new(&began).starts_with(&within) {
+                    if Path::new(&began).starts_with(&within) {
+                        met.borrow_mut().began += 1;
+                    } else if !began.is_empty() {
                         return Some(began);
                     }
                 }
-                Err(why) if why.contains("isn't the scratch of its quest itself") => swapped += 1,
-                Err(_) => {}
+                Err(why) => met.borrow_mut().refused(why),
             }
             tokio::task::yield_now().await;
         }
@@ -479,11 +491,60 @@ async fn a_room_besides_run_enters_the_scratch_of_its_quest_itself() {
     let strayed = tokio::time::timeout(PATIENCE, strayed).await;
     done.store(true, Ordering::Relaxed);
     swaps.join().expect("the swapping ends");
-    let strayed = strayed.expect("ones whose folder was swapped are refused, saying so");
+    let met = met.into_inner();
+    let Ok(strayed) = strayed else {
+        panic!("the asks met too little of the swapping in {PATIENCE:?}: {met:?}");
+    };
     assert_eq!(
         strayed, None,
-        "one taken begins in the scratch of its quest"
+        "one taken begins in the scratch of its quest: {met:?}"
     );
+}
+
+/// What a room beside's asks met while the scratch of their quest was
+/// swapped for a link and back: each refusal a swap earns, counted by
+/// where the node met the swap, the runs taken, and what was refused
+/// in any other words, which no swap earns. Said whole where the case
+/// fails, so a wait that runs out says what it heard.
+#[derive(Debug, Default)]
+struct Met {
+    /// Refused as the node opened the scratch: a link stood where the
+    /// folder was, or nothing did.
+    opening: u32,
+    /// Refused as the folder was opened to be judged, nothing standing
+    /// at its name just then.
+    judging: u32,
+    /// Refused as the folder entered was read back: another than the
+    /// scratch, swapped in since the node opened it.
+    read_back: u32,
+    /// Taken, and begun in the scratch.
+    began: u32,
+    /// Refused in other words, and the first of those.
+    otherwise: u32,
+    first_otherwise: Option<String>,
+}
+
+impl Met {
+    /// Counts a refusal by the sentence `why` holds.
+    fn refused(&mut self, why: String) {
+        if why.contains("is no folder of its own") {
+            self.opening += 1;
+        } else if why.contains("can't be opened to be judged") {
+            self.judging += 1;
+        } else if why.contains("isn't the scratch of its quest itself") {
+            self.read_back += 1;
+        } else {
+            self.otherwise += 1;
+            self.first_otherwise.get_or_insert(why);
+        }
+    }
+
+    /// Whether the swapping was met enough to show it refused: twenty
+    /// times in all, once at least where only reading back catches it,
+    /// and a run taken all the same.
+    fn enough(&self) -> bool {
+        self.opening + self.judging + self.read_back >= 20 && self.read_back >= 1 && self.began >= 1
+    }
 }
 
 // KP0L6A, 6 December 2026 (f551b967), on the same bar: the scratch of
