@@ -546,9 +546,9 @@ fn memory_kept(path: &Path) -> io::Result<(Memory, bool, Option<f64>)> {
     Ok((memory, damaged, unfinished))
 }
 
-/// The listing of Nix's garbage the last guard kept at `path`; one that
-/// can't be read is listed afresh.
+/// The listing of Nix's garbage the last guard kept at `path`, or none.
 fn listing_kept(path: &Path) -> Option<Listing> {
+    // One that can't be read is listed afresh.
     let bytes = fs::read(path).ok()?;
     serde_json::from_slice(&bytes).ok()
 }
