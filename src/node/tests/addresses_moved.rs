@@ -551,11 +551,11 @@ async fn an_address_that_flaps_on_has_a_way_dialled_little_more_than_its_waits_l
         moves_at(&way, began, 500 + flap * 3000).await;
     }
     tokio::time::sleep_until(began + Duration::from_millis(591_500)).await;
-    let dialled = way.dialled();
-    assert!(
-        (12..=20).contains(&dialled),
+    assert_eq!(
+        way.dialled(),
+        18,
         "a move each three seconds for ten minutes hurries the way three times, so it is \
-         dialled eighteen times where its waits alone dial it ten, and it was {dialled}"
+         dialled eighteen times where its waits alone dial it ten"
     );
 }
 
@@ -711,5 +711,48 @@ async fn a_node_says_what_its_machine_sends_from_as_it_starts() {
     assert!(
         said.is_ok(),
         "a node that starts watches its addresses, and says so"
+    );
+}
+
+// Pins of what stands. The twenty-four dials in ten minutes of a
+// way that came up before, its moves some three minutes apart, were
+// true by arithmetic and held by no test; and the nine of a way
+// never reached were taken for the most, where moves unevenly
+// apart reach ten.
+#[tokio::test(start_paused = true)]
+async fn a_way_that_fails_is_dialled_twenty_four_times_in_ten_minutes_by_moves_minutes_apart() {
+    let began = tokio::time::Instant::now();
+    let mut way = undialled().await;
+    for millis in [250_500, 451_500, 652_500] {
+        moves_at(&way, began, millis).await;
+    }
+    tokio::time::sleep_until(began + Duration::from_secs(852)).await;
+    assert_eq!(
+        dialled_at(&mut way, began),
+        [
+            251, 253, 257, 265, 281, 313, 373, 433, 452, 454, 458, 466, 482, 514, 574, 634, 653,
+            655, 659, 667, 683, 715, 775, 835
+        ],
+        "three moves 201 seconds apart each have its waits start over and run in full: \
+         eight dials each in the ten minutes from the first"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_way_never_reached_is_dialled_ten_times_in_ten_minutes_by_moves_unevenly_apart() {
+    let began = tokio::time::Instant::now();
+    let mut way = kept(Fails::Unheard);
+    for millis in [1_100_500, 1_521_500, 1_703_500, 1_885_500] {
+        moves_at(&way, began, millis).await;
+    }
+    tokio::time::sleep_until(began + Duration::from_secs(2120)).await;
+    let dialled = dialled_at(&mut way, began);
+    assert_eq!(
+        dialled[10..],
+        [
+            1101, 1161, 1281, 1521, 1523, 1583, 1703, 1705, 1765, 1885, 1887, 1947, 2067
+        ],
+        "a move seen just after the dial seven minutes on from a hurry has it dialled \
+         two seconds after, so the ten from 1521 on fall within ten minutes"
     );
 }
