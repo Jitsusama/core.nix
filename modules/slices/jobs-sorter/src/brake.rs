@@ -44,7 +44,8 @@
 //! the brake's it holds at once, and over it the slice is braked again
 //! till then. The brake's own is told by the quotas it gave the slice,
 //! kept rather than worked out again, which another count of processors
-//! would move; one equal to them can't be told from it, and goes with it.
+//! would move; a quota equal to one of them can't be told from the
+//! brake's, and goes with it.
 //! A quota that stood and is cleared mid-call is laid on again, since
 //! nothing says who cleared it, in the wait after a let-go that failed
 //! too: a hand lifts its own outside a call.
@@ -176,9 +177,10 @@ pub struct Brake {
     /// end puts back: none where it held none or couldn't be read, and
     /// where a sorter before this one braked it.
     stood: [Option<u64>; BRAKED.len()],
-    /// The quotas the brake has given each slice since it last stood let
-    /// go or held somebody's, landed or not, which its cpu.max is read
-    /// against: more than one only where the processors' count moved.
+    /// The quotas the brake has given each slice since a set of its was
+    /// last said to land, that one too, or since the slice stood let go
+    /// or held somebody's: what its cpu.max is read against, and more
+    /// than one only where the processors' count moved and a set failed.
     laid: [Vec<u64>; BRAKED.len()],
 }
 
@@ -223,7 +225,8 @@ impl Brake {
     /// somebody's, laid through the call, and is kept instead. No quota
     /// read isn't taken so, since nothing says who cleared it, and one
     /// the brake gave is its own whether its set was said to land or
-    /// failed, since a set that failed can land late.
+    /// failed, since a set that failed can land late. One read that is
+    /// what stood already changes nothing.
     pub fn stood(
         &mut self,
         slice: usize,
@@ -233,28 +236,35 @@ impl Brake {
     ) -> Option<u64> {
         let reads = cpu_max.and_then(per_second);
         let laid = &mut self.laid[slice];
-        let would = quota_for(true, quota, self.stood[slice]);
-        let ours = |reads| laid.contains(&reads) || (laid.is_empty() && reads == would);
         let fresh = calling && self.stands[slice] == Some(false);
-        if fresh || reads.is_some_and(|reads| !ours(reads)) {
+        let another = reads.is_some_and(|reads| !laid.contains(&reads));
+        if fresh || (another && reads != self.stood[slice]) {
             self.stood[slice] = reads;
             laid.clear();
         }
-        let lays = quota_for(true, quota, self.stood[slice]);
-        if calling && !laid.contains(&lays) {
+        if calling {
+            let lays = quota_for(true, quota, self.stood[slice]);
+            laid.retain(|&given| given != lays);
             laid.push(lays);
         }
         self.stood[slice]
     }
 
-    /// The slice at `slice` now stands as `calling` asks. Let go, it
-    /// holds what stood again, which is kept no longer.
+    /// The slice at `slice` now stands as `calling` asks. Braked, it
+    /// holds the quota last given it, and one given before is the
+    /// brake's no longer. Let go, it holds what stood again, which is
+    /// kept no longer.
     pub fn set(&mut self, slice: usize, calling: bool) {
         self.stands[slice] = Some(calling);
         self.failed[slice] = None;
-        if !calling {
+        let laid = &mut self.laid[slice];
+        if calling {
+            let landed = laid.pop();
+            laid.clear();
+            laid.extend(landed);
+        } else {
             self.stood[slice] = None;
-            self.laid[slice].clear();
+            laid.clear();
         }
     }
 
@@ -449,9 +459,8 @@ mod tests {
         }
     }
 
-    // A hand that loosens its own hold mid-call, or lays one over the
-    // brake's, means it for after the call: the first holds at once, the
-    // second is braked again, and the call's end leaves either.
+    // A hand that loosens its own hold mid-call means it for after the
+    // call too: it holds at once, and the call's end leaves it.
     #[test]
     fn a_quota_changed_mid_call_is_what_the_calls_end_leaves() {
         let mut brake = let_go();
@@ -467,6 +476,8 @@ mod tests {
         );
     }
 
+    // One laid over the brake's mid-call is meant for after it as well:
+    // the slice is braked again, and the call's end puts that one back.
     #[test]
     fn a_quota_laid_over_the_brakes_mid_call_is_put_back_at_its_end() {
         let mut brake = let_go();
@@ -539,6 +550,59 @@ mod tests {
         assert_eq!(
             found, None,
             "a brake found at the start was kept as another's"
+        );
+    }
+
+    // A slice that held somebody's quota since the brake gave it one
+    // holds none of the brake's: the 2 processors a hand held jobs to
+    // before a call, laid again after 8 were, aren't taken for its own.
+    #[test]
+    fn a_quota_the_brake_gave_before_somebodys_is_its_own_no_longer() {
+        let now = Instant::now();
+        let mut brake = let_go();
+        brake.stood(0, true, 4_000_000, Some("200000 100000\n"));
+        brake.set(0, true);
+        let over = || Some("800000 100000\n".to_owned());
+        assert_eq!(brake.check(|_| over(), ALL, QUOTAS, now), [0]);
+        brake.stood(0, true, 4_000_000, over().as_deref());
+        brake.failed(0, true, now);
+        let back = brake.stood(0, false, 4_000_000, Some("200000 100000\n"));
+        assert_eq!(
+            back,
+            Some(2_000_000),
+            "the 2 processors laid again were taken for the brake's own"
+        );
+    }
+
+    // Fewer processors set the brake again at a smaller quota, and once
+    // that set lands the larger one is the brake's no longer; more of
+    // them again, after a set that failed, and the larger one is the
+    // one that lands.
+    #[test]
+    fn only_the_quota_a_set_landed_stays_the_brakes_own() {
+        let now = Instant::now();
+        let mut brake = let_go();
+        brake.stood(0, true, 8_000_000, Some("max 100000\n"));
+        brake.set(0, true);
+        brake.stood(0, true, 4_000_000, Some("800000 100000\n"));
+        brake.set(0, true);
+        let hands = brake.stood(0, false, 4_000_000, Some("800000 100000\n"));
+        assert_eq!(
+            hands,
+            Some(8_000_000),
+            "8 processors read after the brake fell to 4 were taken for its own"
+        );
+        let mut brake = let_go();
+        brake.stood(0, true, 8_000_000, Some("max 100000\n"));
+        brake.set(0, true);
+        brake.stood(0, true, 4_000_000, Some("800000 100000\n"));
+        brake.failed(0, true, now);
+        brake.stood(0, true, 8_000_000, Some("800000 100000\n"));
+        brake.set(0, true);
+        let back = brake.stood(0, false, 8_000_000, Some("800000 100000\n"));
+        assert_eq!(
+            back, None,
+            "the brake's 8 processors, given twice, were taken for another's"
         );
     }
 
