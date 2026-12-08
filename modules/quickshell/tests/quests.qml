@@ -969,11 +969,11 @@ ShellRoot {
             const waitsOpening = served.aheadShutWaiting;
             served.makeShut();
             theLauncher.open = true;
+            theLauncher.opening = false;
             const waitsOpen = served.aheadShutWaiting;
             served.makeShut();
             const whileOpen = theQuests.tally.rows - root.counted;
             theLauncher.open = false;
-            theLauncher.opening = false;
             expect("the rows owed wait their while only shut, none made as an opening begins",
                 whileOpen === 0 && !waitsOpening && !waitsOpen && served.aheadShutWaiting
                 && Object.keys(served.owedAhead).length === 2,
