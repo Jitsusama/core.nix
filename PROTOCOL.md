@@ -17956,9 +17956,13 @@ the hosts' folder couldn't be listed or the record named for a
 process that runs couldn't be taken, the host may run all the
 same, and the log says `a desk cell a host parked was passed over
 as one whose host is gone, and of the hosts' records in FOLDER,
-WHY`, once while that stays so and again once it was otherwise
-between. The folder is listed once a pass, and only where a
-marker is a host's. Of a
+WHY`. WHY names the record, where it was one, and then why; it
+is said once while the why stays the same from pass to pass,
+whichever record it was met at, so a fault of the folder itself
+is said once as hosts come and go, and again after any pass with
+none to say: one that passed no such cell over, asked of no
+host, or read every record it had to. The folder is listed once
+a pass, and only where a marker is a host's. Of a
 desk's several the one whose presence was written last is taken,
 then the least by its session's id, and no other is fed. The wake is
 written by the marker of the session taken, so of the sessions
