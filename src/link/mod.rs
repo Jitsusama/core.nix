@@ -7774,7 +7774,9 @@ impl<S: Store> End<S> {
     /// same where the same machine made both rooms
     /// ([`Self::made_alike`]), marked as that and for no quest; why
     /// it isn't goes to the log alone, and the room is told only
-    /// that it was given no part.
+    /// that it was given no part. It is let so too where the room
+    /// was given the quest and this machine doesn't share it itself
+    /// ([`Self::given_or_made_alike`]).
     fn lets_a_run(&self, run: &Run) -> Result<LetBy, String> {
         use crate::placement::Need;
         let (room, here) = (&self.other, &self.here);
@@ -7808,7 +7810,7 @@ impl<S: Store> End<S> {
             format!("this link shares no quests, so {here} keeps no word of what {room} was given")
         })?;
         match places.sibling_given(room, quest) {
-            Ok(true) => Ok(LetBy::Given(quest.to_owned())),
+            Ok(true) => Ok(self.given_or_made_alike(places, quest)),
             Ok(false) => self.made_alike(places).map_err(|why| {
                 said!(
                     "run: {room}, given no part in {quest}, isn't let on which machine made \
@@ -7829,6 +7831,33 @@ impl<S: Store> End<S> {
                 ))
             }
         }
+    }
+
+    /// How a run is let for `quest`, which this machine's maker said
+    /// the room at the other end was given. Its node runs one let as
+    /// given only for a quest this machine shares itself, read here
+    /// as that node reads it ([`crate::node::shared_here`]), and
+    /// refuses it otherwise; the machine that makes rooms shares a
+    /// seat's quest with that seat's room alone, so the room beside
+    /// seldom does. So where this machine doesn't share it, or its
+    /// ledger can't be read, the run is let on which machine made
+    /// both rooms where that holds ([`Self::made_alike`]), for no
+    /// quest; where it doesn't, it goes on as given, as it did before
+    /// there was a second word, and the node says what it said then.
+    fn given_or_made_alike(&self, places: &Places, quest: &str) -> LetBy {
+        let (room, here) = (&self.other, &self.here);
+        let unshared = match crate::node::shared_here(places, quest) {
+            Ok(Some(_)) => return LetBy::Given(quest.to_owned()),
+            Ok(None) => format!("{here} doesn't share {quest} itself"),
+            Err(error) => format!("{here}'s ledger of {quest} can't be read ({error})"),
+        };
+        self.made_alike(places).unwrap_or_else(|why| {
+            said!(
+                "run: {room} was given {quest} and {unshared}, and it isn't let on which \
+                 machine made it: {why}"
+            );
+            LetBy::Given(quest.to_owned())
+        })
     }
 
     /// Lets the room at the other end run on the word of which

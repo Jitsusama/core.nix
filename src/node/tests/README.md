@@ -96,7 +96,7 @@ module of its `tests` that shares its helpers:
   end, where the room shares it itself. The room says in its own facts
   how many go for each room beside and how many it has taken.
 - `runs_made_alike.rs`: a run a room beside asks naming a quest it was
-  given no part in, let by the link's
+  given no part in, or one this room doesn't share, let by the link's
   end on the word of which machine made both rooms. It is taken where
   the node reads its own maker for itself, never marked as given too,
   begun in a scratch kept for the asking room alone and nowhere else,

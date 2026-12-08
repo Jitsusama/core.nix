@@ -731,22 +731,38 @@ fn counts_here(
                 format!("{quest} isn't shared with {far:?}")
             }
         };
-        let ledger = match shares.map(|places| places.ledgers().read(quest)) {
-            Some(Ok(ledger)) => ledger,
-            None => return Err(unshared()),
-            Some(Err(error)) if error.kind() == io::ErrorKind::NotFound => {
-                return Err(unshared());
-            }
+        let ledger = match shares.map(|places| shared_here(places, quest)) {
+            Some(Ok(Some(ledger))) => ledger,
+            None | Some(Ok(None)) => return Err(unshared()),
             Some(Err(error)) => {
                 return Err(format!("{quest}'s ledger couldn't be read: {error}"));
             }
         };
-        let theirs = beside || ledger.theirs.contains_key(far);
-        if ledger.aside || ledger.above || !theirs {
+        if !beside && !ledger.theirs.contains_key(far) {
             return Err(unshared());
         }
     }
     Ok(())
+}
+
+/// The ledger of `quest` where this machine shares it itself, not
+/// aside and not only as one above another, and `None` where it
+/// doesn't; an error where its ledger is there and can't be read, so
+/// can't show it shared. A run asked from another machine counts for
+/// a quest only by this ([`counts_here`]), and a link's end reads
+/// the very same before it hands one on as a room beside's for that
+/// quest ([`crate::link`]), so the end never says for a quest what
+/// this node then refuses as not shared.
+pub(crate) fn shared_here(
+    places: &Places,
+    quest: &str,
+) -> io::Result<Option<Arc<crate::share::ledger::Ledger>>> {
+    match places.ledgers().read(quest) {
+        Ok(ledger) if ledger.aside || ledger.above => Ok(None),
+        Ok(ledger) => Ok(Some(ledger)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
 /// Refuses a room beside's run, asked `from` it, that would begin

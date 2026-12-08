@@ -4252,8 +4252,9 @@ Three seams shape a link:
   seat's quest to that seat's room alone, so by that word a room
   ran nothing for the room beside it. So a run is taken on a
   second word as well, the sibling's own: where its maker gave the
-  sibling no part in the quest it names,
-  the run is taken all the same where one machine made
+  sibling no part in the quest it names, or gave it one in a quest
+  this machine doesn't share itself, as its node reads that
+  (below), the run is taken all the same where one machine made
   both rooms. This machine keeps a record of the machine that made
   it, laid as it was made and not kept on the first word of an end
   that said it did; that machine isn't the sibling, whose run
@@ -4265,7 +4266,9 @@ Three seams shape a link:
   never `proven`, and runs for no quest (below). A node from
   before the second mark reads such a run as one no end marked.
   The log says which word let a run, and of one let on the second
-  names no quest. One that misses any of these is
+  names no quest. A sibling given a quest this machine doesn't
+  share, which the second word doesn't let, is handed on as given,
+  as before there was a second. One that misses any of these is
   refused saying which, a record that can't be read said only as
   that with the fault in the log, and none is run narrower; a
   sibling given no part in the quest is told that alone, and why
