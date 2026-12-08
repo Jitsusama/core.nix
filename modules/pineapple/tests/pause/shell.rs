@@ -2,7 +2,7 @@
 //! under the shell the cases are run with, against a fake mycelium.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use pineapple::pause;
 use serde_json::Value;
@@ -218,6 +218,14 @@ pub(super) fn script_bare(home: &Path, said: &Value, act: &str, mycelium: Option
     script_bare_with(home, said, act, None, &made)
 }
 
+/// Where `program` is on the path the cases themselves run with.
+pub(super) fn on_path(program: &str) -> PathBuf {
+    std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
+        .map(|dir| dir.join(program))
+        .find(|path| path.exists())
+        .expect("the program on the path")
+}
+
 /// As [`script_bare`], for the stop's `realm`, with each of `made` a
 /// program on that path by its name and script, in place of the real
 /// one where it names one the script needs, and one made with no script
@@ -247,11 +255,7 @@ pub(super) fn script_bare_with(
         } else {
             program.to_owned()
         };
-        let found = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
-            .map(|dir| dir.join(&named))
-            .find(|path| path.exists())
-            .expect("the program on the path");
-        let _ = std::os::unix::fs::symlink(found, bin.join(program));
+        let _ = std::os::unix::fs::symlink(on_path(&named), bin.join(program));
     }
     for (name, script) in id.iter().chain(made) {
         if script.is_empty() {
