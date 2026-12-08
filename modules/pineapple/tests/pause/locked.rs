@@ -85,14 +85,16 @@ fn held(state: &Path) -> fs::File {
     lock
 }
 
-/// The pause folder shut to writing, and its lock with it where there
-/// is one, as on a disk gone read-only, until this goes.
+/// The pause folder shut to writing until this goes, and its lock with
+/// it where there is one, as on a disk gone read-only, unless a case
+/// leaves the lock one that writes.
 struct Shut {
     folder: PathBuf,
-    /// How opening the lock for writing is refused here. A disk gone
-    /// read-only refuses it another way, which no case can make, so
-    /// none names the way: the lock is opened for reading whatever the
-    /// refusal.
+    /// How a write is refused here: opening the lock for writing, or
+    /// making a file in the folder where the lock is left one that
+    /// writes. A disk gone read-only refuses it another way, which no
+    /// case can make, so none names the way: the lock is opened for
+    /// reading whatever the refusal.
     refused: ErrorKind,
 }
 
@@ -367,6 +369,49 @@ fn a_resumed_stop_past_a_lock_held_for_reading_is_undone_and_answered_as_failed(
         "a look, and a resume typed, each thaw what the stop froze and then answer \
          that the record couldn't be written, its mark unwritten, as wherever a \
          record can't be: {look:?} {typed:?} {:?}",
+        here.asked
+    );
+    drop(shut);
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn of_two_resumed_stops_whose_marks_cant_be_written_one_is_undone_and_the_other_waits() {
+    let state = scratch("locked-read-only-two");
+    let mut here = machine();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    resumed(&state, 2);
+    // Its timers refused, the first is thawed and left to be tried
+    // again a minute on, which its record says.
+    here.refusing = Some("start -- cadence");
+    pause::settle(&plan(), &state, "here", 3, &mut here).expect("settles");
+    here.refusing = None;
+    pause::stop(&plan(), &state, "stop-all-2", "here", 4, &mut here).expect("stops again");
+    resumed(&state, 5);
+    let Some(shut) = Shut::at(&state) else {
+        return;
+    };
+    // The first has only its timers left to start and the second only
+    // work to thaw, so what is asked says which was undone.
+    let mut undone = |look: Option<u64>| {
+        here.asked.clear();
+        let failed = match look {
+            Some(at) => looked(&state, at, &mut here).is_err(),
+            None => pause::settle(&plan(), &state, "here", 7, &mut here).is_err(),
+        };
+        let (starts, thaws) = (
+            asked_with(&here, "--user start -- cadence").len(),
+            asked_with(&here, "--user thaw").len(),
+        );
+        (failed, starts, thaws)
+    };
+    let (early, typed, late) = (undone(Some(6)), undone(None), undone(Some(3 + 60_000)));
+    assert!(
+        early == (true, 0, 1) && typed == (true, 1, 0) && late == (true, 1, 0),
+        "a look while the first's retry is still to come undoes the second alone; a \
+         resume typed, and a look once that retry is due, undo the first by its \
+         record's name, and its mark unwritten ends each there, so the second waits: \
+         {early:?} {typed:?} {late:?} {:?}",
         here.asked
     );
     drop(shut);
