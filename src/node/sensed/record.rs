@@ -50,6 +50,9 @@ pub(super) struct Record {
     /// The count it last moved at.
     pub(super) seq: u64,
     told: BTreeMap<Unit, Told>,
+    /// Whether a read of its cell's own session showed it since it
+    /// last moved.
+    read: bool,
 }
 
 impl Record {
@@ -69,6 +72,7 @@ impl Record {
             ended: false,
             seq,
             told: BTreeMap::new(),
+            read: false,
         };
         // How a change stands is judged by the sense's terms for what
         // it holds alone: `on` asks what moves, and nothing has.
@@ -105,7 +109,33 @@ impl Record {
             ended: false,
             seq,
             told: BTreeMap::new(),
+            read: false,
         }
+    }
+
+    /// Marks this record as shown to a read of its cell's own
+    /// session; whether it was not so marked before.
+    pub(super) fn read_now(&mut self) -> bool {
+        !std::mem::replace(&mut self.read, true)
+    }
+
+    /// Whether a read of its cell's own session showed it since it
+    /// last moved.
+    pub(super) fn was_read(&self) -> bool {
+        self.read
+    }
+
+    /// This record as it stands again, `next` being the node's next
+    /// count: as it stood where its cell read it, and at `next`,
+    /// told as it was, where none did. A reader goes on from the
+    /// highest count it was shown, which may be past the count a
+    /// record it has not read last moved at, so at that count it
+    /// would never be read.
+    pub(super) fn standing_again(mut self, next: u64) -> Self {
+        if !self.read {
+            self.seq = next;
+        }
+        self
     }
 
     /// Whether this is a sense taken of `unit`, or of one above it.
@@ -155,6 +185,7 @@ impl Record {
         }
         if moved {
             self.seq = seq;
+            self.read = false;
         }
         moved
     }
@@ -199,6 +230,7 @@ impl Record {
     /// `want`, in a node that has counted to `reached`: that count,
     /// the count the record moved at, and of each unit it told the
     /// unit, the count, when and the names of the fields that moved,
+    /// and whether its cell read it since it last moved (`read`),
     /// all in plain beside the session and the want. Its cell's
     /// address and its sense's words rest only within a digest of
     /// whose it is ([`ours`]), which hides neither from one who can
@@ -227,6 +259,7 @@ impl Record {
             "seq": self.seq,
             "as": reached,
             "told": told,
+            "read": self.read,
         })
     }
 
@@ -296,6 +329,7 @@ impl Record {
             ended: units.get(sense.unit()).is_some_and(|kept| kept.ended),
             seq,
             told,
+            read: read_as(rested),
         })
     }
 
@@ -311,8 +345,19 @@ impl Record {
     ) -> Option<Self> {
         let named = refused.named.as_deref().unwrap_or_default();
         let (seq, _) = counted(rested, cell, &[&refused.why, named], count)?;
-        Some(Self::refused(cell, refused, seq))
+        let read = read_as(rested);
+        Some(Self {
+            read,
+            ..Self::refused(cell, refused, seq)
+        })
     }
+}
+
+/// Whether `rested` says its record was read: as it says, and read
+/// where it says nothing, as one a node built before records said so
+/// rested, which that node took up at its count whoever read it.
+fn read_as(rested: &Value) -> bool {
+    rested.get("read").and_then(Value::as_bool).unwrap_or(true)
 }
 
 /// Whose a record is, as it rests: a digest of its cell's address and

@@ -44,9 +44,9 @@ fn a_start_counts_on_once_for_each_record_it_takes_up() {
     let both = cells(&[("aaaaaa", cell("AAAAAA", &[&sense()])), other(&sense())]);
     tray.stand(&both, 1_000);
     found(&tray, &[line(12, json!({"state": "open"}))], 2);
+    let rested = [read(&tray, 0), of_other(&tray, 0)].map(|told| told[0]["seq"].clone());
     let behind = rested_now(&dir, &tray);
     let count = tray.seq();
-    let rested = [read(&tray, 0), of_other(&tray, 0)].map(|told| told[0]["seq"].clone());
     // One move more is told both cells, each at a count of its own,
     // and the node is stopped before it rests.
     found(&tray, &[line(12, json!({"checks": "failing"}))], 3);

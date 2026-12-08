@@ -1,0 +1,195 @@
+//! What a record does as it stands again, by whether its cell read
+//! it: at its count where it did, and told as it was at the node's
+//! next count where it didn't, so a cell that read on meanwhile
+//! reads it.
+
+use super::again::{resting_tray, started_again};
+use super::*;
+
+/// The senses these cases say: of change 12's state, and of change
+/// 13's.
+fn senses() -> [String; 2] {
+    [12, 13].map(|number| format!("{TERN}/{number} on=state"))
+}
+
+/// AAAAAA saying both senses, and saying its second alone, as a cell
+/// does whose first is yet to be taken: each by the id it goes by.
+fn both_and_second() -> [BTreeMap<String, Cell>; 2] {
+    let [first, second] = senses();
+    let both = cell("AAAAAA", &[&first, &second]);
+    let mut alone = both.clone();
+    alone.taken.remove(0);
+    [both, alone].map(|cell| cells(&[("aaaaaa", cell)]))
+}
+
+/// A tray that rests, whose one cell said both senses and was told
+/// that change 12 opened, at the count 3, and then that change 13
+/// did, at 4; with its folder.
+fn told_of_both() -> (tempfile::TempDir, Tray) {
+    let (dir, tray) = resting_tray();
+    let [both, _] = both_and_second();
+    tray.stand(&both, 1_000);
+    found(&tray, &[line(12, json!({"state": "open"}))], 2);
+    found(&tray, &[line(13, json!({"state": "open"}))], 3);
+    assert_eq!(tray.seq(), 4, "two senses taken and two moves");
+    (dir, tray)
+}
+
+/// The count AAAAAA's record of its first sense stands at.
+fn first_at(tray: &Tray) -> Value {
+    let told = read(tray, 0);
+    let first = told.iter().find(|record| record["want"] == "sense@1");
+    first.expect("its first sense's record")["seq"].clone()
+}
+
+#[test]
+fn a_record_that_rested_read_stands_at_its_count_though_its_cell_reads_on_meanwhile() {
+    let (dir, tray) = told_of_both();
+    let [both, second] = both_and_second();
+    assert_eq!(read(&tray, 0).len(), 2, "its cell read both");
+
+    let again = started_again(&dir, &tray, |_| {});
+    again.stand(&second, 61_000);
+    found(&again, &[line(13, json!({"state": "closed"}))], 62);
+    let on = read(&again, 4);
+    assert_eq!(on.len(), 1, "its cell reads on, past its first: {on:?}");
+    again.stand(&both, 63_000);
+    assert_eq!(
+        first_at(&again),
+        json!(3),
+        "a record its cell read is no word to it: it stands at its count"
+    );
+}
+
+#[test]
+fn a_record_that_rested_under_a_node_that_said_no_read_of_it_stands_at_its_count() {
+    let (dir, tray) = told_of_both();
+    let [both, _] = both_and_second();
+    let unsaid = |rested: &mut Value| {
+        for record in rested["records"].as_array_mut().expect("its records") {
+            record.as_object_mut().expect("a record").remove("read");
+        }
+    };
+    let again = started_again(&dir, &tray, unsaid);
+    again.stand(&both, 61_000);
+    assert_eq!(
+        first_at(&again),
+        json!(3),
+        "what an older node rested stands as that node would have had it"
+    );
+}
+
+/// The key AAAAAA's first sense goes by, as a gathering judges it
+/// wanted though no cell holds it.
+fn first_asked() -> BTreeSet<(String, String)> {
+    BTreeSet::from([("aaaaaa".to_owned(), "sense@1".to_owned())])
+}
+
+#[test]
+fn a_record_that_rested_unread_stands_past_the_count_its_cell_read_to_meanwhile() {
+    let (dir, tray) = told_of_both();
+    let [both, second] = both_and_second();
+
+    let again = started_again(&dir, &tray, |_| {});
+    again.stand(&second, 61_000);
+    let shown = read(&again, 0);
+    assert_eq!(shown.len(), 1, "its second sense alone stands: {shown:?}");
+    let top = shown[0]["seq"].as_u64().expect("a count");
+    again.stand(&both, 62_000);
+    let told = read(&again, top);
+    assert_eq!(
+        told.len(),
+        1,
+        "the record it had not read is past the count it read to: {told:?}"
+    );
+    assert_eq!(
+        (&told[0]["want"], &told[0]["told"][0]["fields"]["state"]),
+        (&json!("sense@1"), &json!("open")),
+        "and tells the move it had not read"
+    );
+}
+
+#[test]
+fn a_record_its_cell_read_stands_at_its_count_though_it_reads_from_nought_meanwhile() {
+    let (_dir, tray) = told_of_both();
+    let [both, second] = both_and_second();
+    let before = read(&tray, 0);
+    assert_eq!(before.len(), 2, "its cell read both");
+
+    tray.stand_asked(&second, &first_asked(), 4_000);
+    let meanwhile = read(&tray, 0);
+    assert_eq!(meanwhile.len(), 1, "its first is set aside: {meanwhile:?}");
+    tray.stand(&both, 5_000);
+    assert_eq!(
+        read(&tray, 0),
+        before,
+        "a read from nought is no reason to tell a cell what it read: each stands as it stood"
+    );
+}
+
+#[test]
+fn a_record_set_aside_unread_stands_again_told_as_it_was_at_the_nodes_next_count() {
+    let (_dir, tray) = told_of_both();
+    let [both, second] = both_and_second();
+    found(&tray, &[line(12, json!({"state": "closed"}))], 4);
+    let count = tray.seq();
+
+    tray.stand_asked(&second, &first_asked(), 5_000);
+    tray.stand(&both, 6_000);
+    assert_eq!(
+        (first_at(&tray), tray.seq()),
+        (json!(count + 1), count + 1),
+        "one its cell had not read takes the next count, so a wait after any count is answered"
+    );
+    let told = read(&tray, count);
+    assert_eq!(
+        told[0]["told"][0]["changed"],
+        json!(["state"]),
+        "and is told what moved, as it was: {told:?}"
+    );
+}
+
+#[test]
+fn a_record_that_moved_since_its_cell_read_it_stands_again_as_one_unread() {
+    let (_dir, tray) = told_of_both();
+    let [both, second] = both_and_second();
+    assert_eq!(read(&tray, 0).len(), 2, "its cell read both");
+    found(&tray, &[line(12, json!({"state": "closed"}))], 4);
+    let count = tray.seq();
+
+    tray.stand_asked(&second, &first_asked(), 5_000);
+    tray.stand(&both, 6_000);
+    assert_eq!(
+        first_at(&tray),
+        json!(count + 1),
+        "what its cell read of it was before the move, so it takes the next count"
+    );
+}
+
+#[test]
+fn a_refusal_that_rested_unread_is_told_at_the_nodes_next_count() {
+    let (dir, tray) = resting_tray();
+    let refused = Refused {
+        id: "sense@1".to_owned(),
+        why: "no row of the table opens it".to_owned(),
+        named: None,
+    };
+    let cell = Cell {
+        address: "AAAAAA".to_owned(),
+        taken: Vec::new(),
+        refused: vec![refused],
+        unshown: Vec::new(),
+    };
+    let refusing = cells(&[("aaaaaa", cell)]);
+    tray.stand(&refusing, 1_000);
+
+    let again = started_again(&dir, &tray, |_| {});
+    again.stand(&refusing, 61_000);
+    let told = read(&again, 1);
+    assert_eq!(told.len(), 1, "past the count it was refused at: {told:?}");
+    assert_eq!(
+        (&told[0]["state"], &told[0]["seq"], again.seq()),
+        (&json!("refused"), &json!(2), 2),
+        "a refusal its cell had not read is told as any record unread is"
+    );
+}
