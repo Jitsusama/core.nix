@@ -9771,7 +9771,8 @@ impl<S: Store> End<S> {
     /// any of these, or whose mark can't be made, is refused saying
     /// which, never started narrower,
     /// and the log says either way, naming the room that asked and,
-    /// where it is let, the end whose word let it. The log's words are
+    /// where it is let, on whose word, as the end or the machine
+    /// that made this one and never by name. The log's words are
     /// this end's own but for a quest, a session and a cell, each held
     /// to an id's letters; what this machine's node then answers of
     /// one let goes to the room that asked.
@@ -51019,11 +51020,14 @@ mod tests {
         let let_in = |line: &&String| {
             line.starts_with("carry: let tern, a sibling room, ask the arrival of ")
         };
-        let by_kestrel = "on the word of the end that made this machine, which told of its carry";
+        let by_its_maker = "on the word of the end that made this machine, which told of its carry";
         let let_in: Vec<&String> = said.iter().filter(let_in).collect();
         assert!(
-            let_in.len() == 2 && let_in.iter().all(|line| line.ends_with(by_kestrel)),
-            "the log says each with the room that asked and the end whose word let it: {said:?}"
+            let_in.len() == 2
+                && (let_in.iter())
+                    .all(|line| line.ends_with(by_its_maker) && !line.contains("kestrel")),
+            "the log says each with the room that asked and that its maker's word let it, \
+             naming no maker: {said:?}"
         );
     }
 
@@ -51573,10 +51577,11 @@ mod tests {
         assert_eq!(handed, vec![as_handed], "handed on whole, its mark with it");
         let logged = crate::lines::said();
         let let_in = "carry: let tern, a sibling room, ask the arrival of s1 in \
-                      QEST-20261124-SKIFF1, on the word of the end that made this machine, which told of its carry";
+                      QEST-20261124-SKIFF1, on the word of the end that made this machine, \
+                      which told of its carry";
         assert!(
             logged.iter().any(|line| line == let_in),
-            "the log names the end whose word let it: {logged:?}"
+            "the log says its maker's word let it, and names no maker: {logged:?}"
         );
         // One told more than an hour before is refused for that, in
         // the words that say nothing started, the mark unmade.

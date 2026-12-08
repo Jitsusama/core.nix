@@ -7,9 +7,13 @@
 //! made this one or from one that has said its own, only where none
 //! is held for its name, and never for that maker's name from
 //! another, so no machine's way is written over by another's word.
-//! A way under the maker's name is let go unsaid, after every refusal
-//! that is said whatever name a way bears: a line of its own would
-//! tell the end that said it which machine this one's record names.
+//! A way under the maker's name is let go unsaid, past each refusal
+//! said of any name that is judged before a place is found for a
+//! way. An end other than the maker's that hasn't said its own way
+//! is refused before the name is weighed, so it reads nothing of
+//! which machine this one's record names; the silence spares an end
+//! that has said its own the one line that would say the name
+//! outright, and no more.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -300,11 +304,18 @@ impl Passing {
         }
         // The maker's way is its own word alone: what lets keys in by
         // these ways would let in, as the maker, a key said under it.
-        // One passed on under its name is let go unsaid, and only past
-        // every refusal said of any name: this end's lines go to the
-        // log of the machine that dialled it, and one for this name
-        // alone told that machine which the record holds, by the names
-        // it tried.
+        // One passed on under its name is let go unsaid, past each
+        // refusal said of any name that is judged before a place is
+        // found for a way: this end's lines go to the log of the
+        // machine that dialled it, and one for this name alone told
+        // that machine which the record holds, by the names it tried.
+        // An end other than the maker's that isn't vouched is
+        // refused before this whatever other machine's name it says.
+        // One that is still reads which name it is, by what is kept,
+        // counted and dated under every other, and by a way too long
+        // to keep, refused by name under every other but where its
+        // line alone ran past the bound as it waited (PROTOCOL.md,
+        // `Ways`).
         let makers = matches!(maker, Maker::Another(by) if by.eq_ignore_ascii_case(&name));
         if matches!(maker, Maker::Unknown) {
             self.tell(format!(
