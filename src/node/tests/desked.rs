@@ -246,6 +246,16 @@ fn desk_for(by: &str) -> String {
     )
 }
 
+/// A table saying `say` and naming a desk of the desk's quest for
+/// each of `desks`, a list of authors as the table writes one.
+fn desks_for(say: &str, desks: &[&str]) -> String {
+    let desks: Vec<String> = desks
+        .iter()
+        .map(|by| format!(r#"{{"quest": "{DESK}", "reason": "review-asked", "by": {by}}}"#))
+        .collect();
+    format!(r#"{{"say": {say}, "desks": [{}]}}"#, desks.join(", "))
+}
+
 /// The desk's quest with one live cell, `DESK01`, and no claim.
 fn desk_alone() -> Machine {
     machine(
@@ -640,6 +650,50 @@ async fn a_node_says_as_it_starts_whether_its_tables_desks_can_be_fed() {
         crate::lines::said()[before..].is_empty(),
         "a table naming no desk had a line said of its desks"
     );
+}
+
+// Under a runtime as the test above is; nothing here waits.
+#[tokio::test]
+async fn a_desk_is_said_fed_only_where_its_table_says_a_source_that_says_its_author() {
+    let stood = desk_alone();
+    let given = Some(stood.receptors.clone());
+    let login = r#"["osprey-dev"]"#;
+    let address = r#"["heron@harbour.example"]"#;
+    let other = r#"["egret@harbour.example"]"#;
+    let either = r#"["osprey-dev", "heron@harbour.example"]"#;
+    let all = "fed from what this node's receptors say";
+    let none = "and none is fed, since no source the table says can say an author a desk names";
+    let one = "1 of them fed from what this node's receptors say, the rest naming no author a \
+               source the table says can say";
+    // What the table says, each desk's authors, and what is said.
+    let cases: [(&str, &[&str], &str); 9] = [
+        (r#"["github"]"#, &[address], none),
+        (r#"["reviews"]"#, &[login], none),
+        (r#"["github", "slack"]"#, &[address, other], none),
+        (r#"["github"]"#, &[login, address], one),
+        (r#"["calls", "reviews"]"#, &[login, address], one),
+        (r#"["github"]"#, &[either], all),
+        (r#"["reviews"]"#, &[either, address], all),
+        (r#"["github", "reviews"]"#, &[login, address], all),
+        (r#"["slack", "github"]"#, &[login], all),
+    ];
+    for (say, desks, said) in cases {
+        let table = stood.table(&desks_for(say, desks));
+        let before = crate::lines::said().len();
+        let from = feeding::fed_from(&table, given.clone());
+        assert_eq!(
+            crate::lines::said()[before..],
+            [format!(
+                "mycelium: desks the person's table names: {}, {said}",
+                desks.len()
+            )],
+            "a table saying {say} names desks for {desks:?}"
+        );
+        assert_eq!(
+            from, given,
+            "a table saying {say} feeds its cells, whichever desk it can feed"
+        );
+    }
 }
 
 /// What the desk's one cell was said so far: how many fyis, each
