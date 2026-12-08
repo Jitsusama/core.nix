@@ -9286,10 +9286,12 @@ onLinux {
     # the item, as it does naming the saying on one that refuses an
     # address's item, keeps another state or another of the three counts
     # than the table's, or keeps no file, a source's second saying
-    # among them. Each saying's home, state and runtime go under the
-    # folder the script was given, empty of what a saying before it
+    # among them. A last line that ends in no newline is asked, alone
+    # or after another. Each saying's home, state and runtime go under
+    # the folder the script was given, empty of what a saying before it
     # left, and none of the script's work is left there once it
-    # passed, failed, was asked nothing or was given no table.
+    # passed, failed, was asked nothing or was given no table. The
+    # stand-in's own marks, which those cases lean on, are held too.
     mycelium-fails-a-saying-kept-wrong =
       pkgs.runCommandLocal "mycelium-fails-a-saying-kept-wrong" { }
         ''

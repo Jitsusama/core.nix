@@ -17,21 +17,25 @@
 # it, and one source said twice, where the second saying is kept in no
 # file, fails saying so, so the files a line that passed kept aren't
 # read as the next line's. A table whose last line ends in no newline
-# has that line asked as any other. A table of no line fails, saying
-# it asked nothing, and one that isn't there fails without the script
-# saying so, by no exit it names. Every saying is run with its home,
+# has that line asked as any other, alone or after a line that ends.
+# A table of no line fails, saying it asked nothing, and one that
+# isn't there fails without the script saying so, by no exit it
+# names. Every saying is run with its home,
 # state and runtime folders under the folder `TMPDIR` names to the
 # script, each holding nothing a saying before it left, and at each end
 # made here, a pass, a failure, a table of no line and one that isn't
 # there, the script leaves none of its own work in that folder. The
-# stand-in's own marks are held too: it ends 65 in a folder holding
-# any of the three it leaves, and 66, writing nothing, in one outside
-# the folder it is told. The stand-in can't show whether the locked
+# stand-in's own marks are held too: it leaves three in each folder,
+# ends 65 in one holding any of them, and ends 66, writing nothing,
+# where any of its folders is outside the one it is told. The stand-in can't show whether the locked
 # mycelium parts a say where the script does: the rows in checks.nix
 # passing on the lock show that.
 #
 #   tests/takes-each-receptor-s-say.sh TAKES-EACH-RECEPTOR-S-SAY
 set -euo pipefail
+# The shell's own words for a file that isn't there are held below, so
+# they are asked in the one tongue every machine has.
+export LC_ALL=C
 
 script=$1
 work=$(mktemp -d)
@@ -305,6 +309,17 @@ runs none unended
   wrong+=("an unended last line of which nothing is kept of who wrote it passed")
 [[ ${said} == *"took ${login} and didn't keep who wrote it"* ]] ||
   wrong+=("an unended last line's item isn't named: ${said}")
+# So is one that follows a line that ends: the first passing must not
+# pass for the table.
+{
+  line reviews reading "${address}"
+  printf '%s' "${unended}"
+} >"${work}/unended-last"
+runs whole unended-last
+[[ ${ended} == 0 ]] || wrong+=("a table of two whose last line is unended failed: ${said}")
+folders=$(wc -l <"${work}/seen")
+[[ ${folders} -eq 6 ]] ||
+  wrong+=("the unended last line of a table of two wasn't asked: ${said}")
 
 : >"${work}/empty"
 runs whole empty
@@ -321,38 +336,51 @@ runs whole missing
   wrong+=("a table that isn't there isn't named by the shell that ended it: ${said}")
 
 # The stand-in's own marks, which every case above leans on. Run in
-# three folders of which one holds a mark, it ends 65, whichever mark
-# and whichever folder; run outside the folder it is told, it ends 66
-# and writes nothing.
+# three empty folders it leaves each of its three marks in each; run
+# in three of which one holds a mark, it ends 65, whichever mark and
+# whichever folder; run with any one of the three outside the folder
+# it is told, it ends 66 and writes nothing, in that one or the rest.
 stands() {
   ended=0
-  KEEPS=whole SEEN=/dev/null UNDER=$1 HOME=${work}/trip/home \
-    XDG_STATE_HOME=${work}/trip/state XDG_RUNTIME_DIR=${work}/trip/runtime \
+  KEEPS=whole SEEN=/dev/null UNDER=${work}/trip HOME=$1 \
+    XDG_STATE_HOME=$2 XDG_RUNTIME_DIR=$3 \
     "${work}/mycelium" receptors say github --state reading --item "${login}" \
     >/dev/null 2>&1 || ended=$?
 }
+inside=("${work}/trip/home" "${work}/trip/state" "${work}/trip/runtime")
 laid() {
   rm -rf "${work}/trip"
   mkdir -p "${work}/trip/home" "${work}/trip/state" "${work}/trip/runtime"
 }
 laid
-stands "${work}/trip"
+stands "${inside[@]}"
 [[ ${ended} == 0 ]] || wrong+=("the stand-in, run in three empty folders, ended ${ended}")
 for mark in stood-in .stood-in stood-in.d; do
   for folder in home state runtime; do
+    [[ -e ${work}/trip/${folder}/${mark} ]] ||
+      wrong+=("the stand-in left no ${mark} in the ${folder} it ran in")
     laid
     mkdir "${work}/trip/${folder}/${mark}"
-    stands "${work}/trip"
+    stands "${inside[@]}"
     [[ ${ended} == 65 ]] ||
       wrong+=("the stand-in ran in a ${folder} holding ${mark}: it ended ${ended}")
+    laid
+    stands "${inside[@]}"
   done
 done
-laid
-stands "${work}/elsewhere"
-[[ ${ended} == 66 ]] || wrong+=("the stand-in ran outside the folder it was told: ${ended}")
-left=$(find "${work}/trip" -mindepth 2)
-[[ -z ${left} ]] ||
-  wrong+=("the stand-in wrote before it judged where its folders were: ${left}")
+mkdir "${work}/elsewhere"
+for outside in 0 1 2; do
+  laid
+  given=("${inside[@]}")
+  given[outside]=${work}/elsewhere
+  stands "${given[@]}"
+  [[ ${ended} == 66 ]] ||
+    wrong+=("the stand-in ran with ${inside[outside]} outside the folder it was told: ${ended}")
+  left=$(find "${work}/trip" -mindepth 2)
+  strayed=$(find "${work}/elsewhere" -mindepth 1)
+  [[ -z ${left}${strayed} ]] ||
+    wrong+=("the stand-in wrote before it judged where its folders were: ${left} ${strayed}")
+done
 
 if [[ ${#wrong[@]} -gt 0 ]]; then
   printf 'FAIL: %s\n' "${wrong[@]}" >&2
