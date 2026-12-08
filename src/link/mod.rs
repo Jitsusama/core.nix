@@ -57133,6 +57133,47 @@ mod tests {
         );
     }
 
+    // Council 000136 (F1, F15, F19): the line filed says it was, and
+    // the worker's own words again were weighed against it with that
+    // word in, so each said again read as other words and was a line
+    // in the log. A reading back cut short says its day again, and on
+    // 8 December 2026 one room's day was 2,895 lines. What a worker
+    // says again of a line filed here is let go unsaid, as any of
+    // its own words held already are, whether or not it says the
+    // line was filed.
+    #[tokio::test(start_paused = true)]
+    async fn a_filed_line_its_worker_says_again_fills_no_log() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_end, _lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        let said =
+            |id: &str| json!({"id": id, "from": "GULL02", "to": ["@HERN01"], "text": "a line"});
+        let older = [
+            recent(75 * 60_000, "GULL02", 0),
+            recent(76 * 60_000, "GULL02", 1),
+        ];
+        let fresh = [recent(0, "GULL02", 2), recent(0, "GULL02", 3)];
+        for id in older.iter().chain([&fresh[0]]) {
+            says_pathed(&mut writing, id, json!({"body": said(id)})).await;
+        }
+        until(&skiff, |store| store.message(&fresh[0]).is_some()).await;
+        let before = crate::lines::said().len();
+        let mut labelled = said(&older[1]);
+        labelled["filed"] = json!(true);
+        says_pathed(&mut writing, &older[0], json!({"body": said(&older[0])})).await;
+        says_pathed(&mut writing, &older[1], json!({"body": labelled})).await;
+        says_pathed(&mut writing, &fresh[1], json!({"body": said(&fresh[1])})).await;
+        until(&skiff, |store| store.message(&fresh[1]).is_some()).await;
+        let of_either: Vec<String> = (crate::lines::said().into_iter().skip(before))
+            .filter(|line| older.iter().any(|id| line.contains(id.as_str())))
+            .collect();
+        assert_eq!(
+            (of_either, skiff.filed().len()),
+            (vec![], 2),
+            "both older lines were filed, and neither said again is a line of any wording"
+        );
+    }
+
     // Council 000130 (F19): a line's age was read off whatever number
     // its id opened with, so an id stamped in seconds, or one that
     // merely opens with a count, was filed under January 1970, where

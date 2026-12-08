@@ -179,3 +179,63 @@ fn a_message_held_already_is_filed_no_second_time_and_one_held_nowhere_is() {
         "it lies at the top, or not in its day's folder"
     );
 }
+
+// Council 000136 (F2, F20): what says a line was filed is a word only
+// a node writes, as where it was said or heard is, and the closed
+// folder took it from any account: a seat's line laid at the top
+// saying so was heard on its own machine and sent by no link.
+#[test]
+fn a_file_another_account_laid_saying_it_was_filed_is_no_message() {
+    let (_dir, store, messages, _own) = room();
+    hold_here(&store, "s-osprey", "OSPREY01");
+    let plain = sent_by("OSPREY01", 8_000, "f0");
+    let id = sent_by("OSPREY01", 8_000, "f1");
+    let mut said = says(&id, "OSPREY01", "word");
+    said["filed"] = json!(true);
+    lay(&messages, &id, &said, true);
+    lay(&messages, &plain, &says(&plain, "OSPREY01", "word"), true);
+    assert_eq!(
+        (store.message(&id), store.message_ids(0)),
+        (None, vec![plain]),
+        "the word that it was filed is no worker's to say, and the same line without it is"
+    );
+}
+
+// Council 000136 (F10, F21): a link files a line saying it was filed,
+// and the closed folder weighed those words, that one among them,
+// against a file standing there with no copy, which never says it:
+// the line was written a second time, into its day's folder. The
+// word is no part of what is weighed, so the words are kept as the
+// copy of the file that stands and nothing more is written.
+//
+// Council 000137 (F1, F6, F12, F14): a file that stands with no
+// copy is one this store took from nobody, here one of a sender
+// held by no presence, so the line is told to nobody still. Its
+// copy says it was filed, as the link filed it.
+#[test]
+fn a_file_with_no_copy_that_says_a_filed_lines_words_is_filed_once_and_filed_still() {
+    let (_dir, store, messages, own) = room();
+    let before = sent_by("OSPREY01", HOURS, "f2");
+    let said = says(&before, "OSPREY01", "laid before the link said it");
+    lay(&messages, &before, &said, true);
+    assert_eq!(
+        store.message(&before),
+        None,
+        "a file of a sender nobody holds here is no message"
+    );
+    let mut filed = said.clone();
+    filed["filed"] = json!(true);
+    assert!(
+        !store.file_message(&before, &filed).expect("asked"),
+        "words a file there says already aren't new, said as filed or not"
+    );
+    assert_eq!(
+        (
+            lies_in(&own, &before),
+            lies_in(&day_folder(&messages, &before), &before),
+            store.message(&before)
+        ),
+        (Some(filed.clone()), None, Some(filed)),
+        "they are kept as its copy, filed, and no second file is written"
+    );
+}
