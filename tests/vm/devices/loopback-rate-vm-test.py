@@ -178,7 +178,9 @@ def test_a_check_restarted_as_it_runs_is_not_said_failed(machine: BaseMachine) -
     # Only what follows the check's last line counts: a second can hold the last test's run.
     last = machine.succeed(f"journalctl -u {CHECK} -n 1 -q --show-cursor").rpartition("cursor: ")
     try:
-        machine.succeed("systemctl daemon-reload", f"systemctl restart --no-block {CHECK}")
+        # systemd starts a unit five times in ten seconds at most; the cases before start it too.
+        machine.succeed("systemctl daemon-reload", f"systemctl reset-failed {CHECK}")
+        machine.succeed(f"systemctl restart --no-block {CHECK}")
         # is-active ends 3 while it starts, which the driver's pipefail reads as a failure.
         running = f"systemctl show -P ActiveState {CHECK} | grep -qx activating"
         machine.wait_until_succeeds(running, WITHIN)
@@ -190,7 +192,8 @@ def test_a_check_restarted_as_it_runs_is_not_said_failed(machine: BaseMachine) -
         loud = machine.succeed(f"{read} -p warning").strip()
         assert not loud, f"a check a restart stopped was warned of: {loud}"
     finally:
-        machine.succeed(f"rm {held}", "systemctl daemon-reload", f"systemctl restart {CHECK}")
+        machine.succeed(f"rm {held}", "systemctl daemon-reload", f"systemctl reset-failed {CHECK}")
+        machine.succeed(f"systemctl restart {CHECK}")
 
 
 @pytest.mark.usefixtures("camera")
