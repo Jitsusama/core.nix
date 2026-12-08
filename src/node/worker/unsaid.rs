@@ -30,8 +30,10 @@
 //! one held back may be the last word on its hold, its park: the
 //! last finding held back of a hold is told as that hold's pace
 //! ends, at the look the node already makes or as the next finding
-//! of it comes, saying that it was held back and how many before it
-//! are in the log alone.
+//! of it comes, saying from when it was held back and how many
+//! before it were told to nobody, which the log counts: it names the
+//! first held back of a minute alone. It is told so whether its hold
+//! then lives or not.
 //!
 //! It is told to the orchestrator its last presence names, where that
 //! reads as an address other than its own; else to the cells the book
@@ -74,7 +76,9 @@
 //! is said in the log alone. An orchestrator that has itself ended is
 //! told all the same, and the book's cells are not. A seat that turns
 //! to another session of its own accord is told as one whose start
-//! came up as another. And a machine whose sessions run as its node's
+//! came up as another. A finding still held back as the node stops
+//! is told to nobody, and one held back is told to the cells chosen
+//! as it was written. And a machine whose sessions run as its node's
 //! own account has no connection to stand, so nothing here reads it.
 
 use std::collections::{BTreeSet, HashMap};
@@ -86,13 +90,14 @@ use std::time::Duration;
 use tokio::time::Instant;
 
 use super::Present;
+use super::holding::Holding;
 use super::stands::{Paced, read_all, says_parked};
 use crate::forage;
 use crate::node::Shared;
 use crate::node::ended::lost::plain_id;
 use crate::node::stood;
 use crate::record::{Intent, Session};
-use crate::store::{Presence, Reading, Store};
+use crate::store::{Reading, Store};
 use crate::wire::Draft;
 
 /// How long a presence stands, its hold living and nothing presenting
@@ -174,27 +179,33 @@ struct Pace {
     owed: Option<(Finding, u32)>,
 }
 
-/// A finding of a seat: the cells it is told, its words, and the seat
-/// as the log says it.
+/// A finding of a seat: the cells it is told, its words, the seat as
+/// the log says it, and when it was written, by the clock.
 struct Finding {
     cells: BTreeSet<String>,
     text: String,
     of: String,
+    at: jiff::Timestamp,
 }
 
 impl Finding {
     /// Says it to each of its cells as the node of `shared`, and how
-    /// many the store took it for. One a pace held back says so,
-    /// and how many of its hold `held_back` before it.
+    /// many the store took it for. One a pace held back says so and
+    /// from when, since it is told as it was written then, and how
+    /// many of its hold `held_back` before it, told to nobody.
     fn say<S: Store>(mut self, shared: &Shared<S>, held_back: Option<u32>) -> usize {
         if let Some(more) = held_back {
-            self.text
-                .push_str("\nThis node held this back: of one hold it tells one finding in 5 min.");
+            // Writing to a string can't fail.
+            let _ = write!(
+                self.text,
+                "\nThis node held this back from {}: of one hold it tells one finding in 5 min.",
+                self.at.strftime("%Y-%m-%dT%H:%M:%SZ")
+            );
             if more > 0 {
-                // Writing to a string can't fail.
                 let _ = write!(
                     self.text,
-                    " {more} more of that hold, held back before it, are in its log alone."
+                    " Held back before it and told to nobody: {more} more of that hold, \
+                     which this node counts in its log."
                 );
             }
         }
@@ -239,8 +250,11 @@ impl Paces {
     }
 
     /// Takes each finding held back whose hold's pace is over, with
-    /// how many were held back before it, counting it told now.
+    /// how many were held back before it, counting it told now. Each
+    /// hold whose pace is over and that is owed nothing is forgotten
+    /// first, so one of which no finding comes again is not kept.
     fn due(&mut self) -> Vec<(Finding, u32)> {
+        (self.holds).retain(|_, pace| pace.owed.is_some() || pace.told.elapsed() < UNSAID_AFTER);
         let mut due = Vec::new();
         for pace in self.holds.values_mut() {
             if pace.told.elapsed() >= UNSAID_AFTER
@@ -397,23 +411,24 @@ impl<S: Store> Present<'_, S> {
         }
     }
 
-    /// The session this connection stands for, its hold's wake and
-    /// its close, where `became` of it is to be told now: it closed
+    /// The session this connection stands for and the names it
+    /// answered to, its hold's wake and its close, where `became` of
+    /// it is to be told now: it closed
     /// under a hold the node kept, nothing was told of that close yet,
     /// and for [`Became::Unsaid`] its wait is over ([`Closed::due`])
     /// and so is its hold's pace, which it waits out as it stands.
-    fn owed(&self, became: &Became) -> Option<(String, String, Closed)> {
+    fn owed(&self, became: &Became) -> Option<(Holding, String, Closed)> {
         let mut held = self.holdings.lock();
         let held = &mut *held;
         let connection = held.connections.get_mut(&self.id)?;
-        let session = connection.holding.as_ref()?.session.clone();
+        let seat = connection.holding.clone()?;
         let wake = connection.wake.clone()?;
         let closed = connection.closed.as_mut()?;
         let owed = match became {
             Became::Unsaid => closed.due() && held.told.free(&wake),
             Became::Another(_) | Became::Parked => !closed.told,
         };
-        owed.then_some((session, wake, *closed))
+        owed.then_some((seat, wake, *closed))
     }
 
     /// Tells whoever leads the session this connection stands for
@@ -424,9 +439,10 @@ impl<S: Store> Present<'_, S> {
     /// never saw. `read` is the presences the store holds, read once
     /// a look and only here.
     pub(super) fn tell(&self, became: &Became, read: &mut Option<Arc<Reading>>) {
-        let Some((session, wake, closed)) = self.owed(became) else {
+        let Some((answered, wake, closed)) = self.owed(became) else {
             return;
         };
+        let session = answered.session;
         let Some(held) = Path::new(&wake)
             .file_stem()
             .and_then(std::ffi::OsStr::to_str)
@@ -451,7 +467,7 @@ impl<S: Store> Present<'_, S> {
             return;
         }
         let last = own.and_then(|one| crate::mesh::session(one, &shared.machine));
-        let (cells, lead_named) = self.led_by(own, last.as_ref(), held);
+        let (cells, lead_named) = self.led_by(&answered.names, last.as_ref(), held);
         let seat = Seat {
             session: &session,
             machine: &shared.machine,
@@ -462,10 +478,13 @@ impl<S: Store> Present<'_, S> {
         };
         let of = format!("{session}, which hung up in the hold {held}, was not said again there");
         let spent = if cells.is_empty() {
-            said!(
-                "nobody is told that {of}: its last presence names no orchestrator but \
-                 itself and the book no starter or owner of its hold"
-            );
+            // What it named is known only of a presence that reads.
+            let why = if own.is_some() {
+                "its last presence names no orchestrator but itself and the book"
+            } else {
+                "this node can't read its last presence and the book names"
+            };
+            said!("nobody is told that {of}: {why} no starter or owner of its hold");
             true
         } else {
             let text = seat.told(became);
@@ -473,6 +492,7 @@ impl<S: Store> Present<'_, S> {
                 cells,
                 text,
                 of: of.clone(),
+                at: jiff::Timestamp::now(),
             };
             let (now, held_back) = self.holdings.lock().told.turn(&wake, new);
             if held_back {
@@ -497,22 +517,23 @@ impl<S: Store> Present<'_, S> {
     /// The cells told of a seat whose presence last said `last`, held
     /// here as `held`, and whether that is the orchestrator it named:
     /// that one, where it reads as an address that is none of the
-    /// seat's own as its presence `presence` lists them, else its hold's starter and owner by the book of starts,
-    /// and never the seat itself.
+    /// seat's own, else its hold's starter and owner by the book of
+    /// starts, and never the seat itself. Its own are what its
+    /// connection `answers` to, its session's id and each address its
+    /// presence listed, which stand where the store reads no
+    /// presence of it.
     fn led_by(
         &self,
-        presence: Option<&Presence>,
+        answers: &[String],
         last: Option<&Session>,
         held: &str,
     ) -> (BTreeSet<String>, bool) {
         let shared = self.shared;
         let address = |said: &str| forage::is_address(said).then(|| said.to_ascii_uppercase());
-        // Each address its presence lists is its own, not the first
-        // alone.
-        let own: BTreeSet<String> = (presence.and_then(|said| said.body["addresses"].as_array()))
-            .into_iter()
-            .flatten()
-            .filter_map(|one| one.as_str().and_then(address))
+        // Each name it answered to is its own, not its first address
+        // alone: a finding to `peer.<name>` reaches it by any.
+        let own: BTreeSet<String> = (answers.iter())
+            .filter_map(|name| address(name))
             .chain(last.and_then(|last| address(&last.address)))
             .collect();
         let lead = last
