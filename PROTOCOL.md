@@ -3847,6 +3847,22 @@ Three seams shape a link:
   `"worker"`, the
   machine's name, both from the link's own name for it, never from
   what the worker says, so each session reads it as the worker's word.
+  One whose id says it was sent over 70 minutes before this link's
+  reach is kept so too, but straight in its day's folder, never at
+  the top of `messages/`: nobody is told of it, so no session here
+  wakes for it and no other link sends it on as new, and a put of it
+  after answers that it is held. A worker passes on no word but its
+  own sessions', so its link brings what they said since its reach,
+  what it held back, an hour at most by when it was sent, and what a
+  first reading reads back, as far; the ten minutes more are for two
+  clocks and the two ends' marks. One older comes of a reading from
+  a mark kept long before, or from a build that read a day back,
+  and on one home a day of each room's lines came so and seats woke
+  to answer talk a day old. The log counts what was filed, once a
+  minute and as the link ends. Nothing an end that is no worker
+  sends is judged so, since it passes on other machines' lines as
+  old as their own links brought them, nor is an id that says no
+  time.
   One this node holds already is never written over: other words
   under its id are let go and named in the log, and the words it
   holds under that id as the worker's, said again, are let go unsaid,
