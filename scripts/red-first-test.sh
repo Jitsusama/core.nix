@@ -3388,8 +3388,8 @@ kept 0 "red: holds" built-for "--lib" \
   "a folder's README.md no Rust names, edited by a test commit, asks for no target"
 git checkout -q -b note-read-base older
 echo 'What this crate holds.' > src/README.md
-echo '#![doc = include_str!("README.md")]' > src/said.rs
-commit 'feat: say what the crate holds, in its own words'
+echo 'const SAID: &str = include_str!("README.md");' >> src/tests.rs
+commit 'feat: say what the crate holds, where its tests read it'
 git checkout -q -b note-read-edited note-read-base
 add_test holds '#[test]'
 echo 'What this crate holds, and more.' > src/README.md
@@ -3398,7 +3398,23 @@ echo 'plain weak holds' > src/lib.rs
 commit 'fix(src): make it hold'
 kept_run "${work}/tree" note-read-base note-read-edited
 kept 0 "red: holds" built-for "every target" \
-  "a README.md Rust takes in whole, edited by a test commit, has every target built"
+  "a README.md a test's own Rust takes in whole, edited by a test commit, has every target built"
+# Where main's Rust names a file for the compiler in words this
+# can't read, the list of what Rust names isn't whole, so no note is
+# passed by.
+git checkout -q -b note-unread-base older
+echo 'const FAR: &str = include_str!(concat!());' >> src/tests.rs
+commit 'feat: take in a file named by no string'
+git checkout -q -b note-unread-edited note-unread-base
+add_test holds '#[test]'
+mkdir -p src/deep
+echo 'What this folder holds.' > src/deep/README.md
+commit 'test(src): hold it, and say so beside a name none can read'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+kept_run "${work}/tree" note-unread-base note-unread-edited
+kept 0 "red: holds" built-for "every target" \
+  "a README.md is passed by only where every file Rust names could be read"
 
 # A build folder named from a folder under the top is the one cargo
 # itself would read those words as, asked there.
