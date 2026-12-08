@@ -7,7 +7,7 @@
 //! minutes: a merge then waited an hour to be judged, against the half
 //! hour the net is held to.
 //!
-//! A test whose newest pass took `FROM` seconds or more is handed to
+//! A test that runs `FROM` seconds or more (`State::lasted`) is handed to
 //! the settler as its round begins. It runs beside the round's other
 //! tests, as it would have, but the round ends without it and says
 //! which tests go on behind it. What the test comes to is settled as a
@@ -41,31 +41,43 @@ use super::{
 };
 use crate::state::{State, now, short};
 
-/// How long a test's newest pass took, in seconds, from which it runs
-/// behind its round: fifteen minutes. It was twenty until 8 December,
-/// when vm-desktop-looks, at 1165 s, kept the round at 953f2a19 going
-/// six minutes past its next longest test, 795 s, and a merge waited
-/// 38 minutes to be judged. Not ten: eight tests of that round's 117
-/// took ten to fourteen minutes, more than run behind a round at once,
-/// so their runs would end later than the round did. The time holds a
-/// test's wait for a builder, and one of the eight had taken 890 s
-/// that evening.
+/// How long a test runs (`State::lasted`), in seconds, from which it
+/// runs behind its round: fifteen minutes. It was twenty until 8 December, when
+/// vm-desktop-looks, at 1165 s, kept the round at 953f2a19 going six
+/// minutes past its next longest test, 795 s, and a merge waited 38
+/// minutes to be judged. Not ten: eight tests of that round's 117 took
+/// ten to fourteen minutes, more than run behind a round at once. The
+/// time holds a test's wait for a builder, and one of the eight had
+/// taken 890 s that evening.
 pub const FROM: u64 = 15 * 60;
 
 /// How many tests run behind their rounds at once, over the count a
 /// round runs at, beside a round of more tests than that count from
-/// its start. On 8 December four tests' newest passes took fifteen
+/// its start; and so how many a round leaves behind it, its longest
+/// first. On 8 December four tests' newest passes took fifteen
 /// minutes or more (1960, 1450, 920 s, and 1095 s for vm-desktop-looks
-/// in the round after the one above) and no round had moved all four;
-/// another, given no place, would begin as the first of them
-/// ended, and end later than its round would have. It was three while
-/// two tests ran past twenty minutes.
+/// in the round after the one above) and no round had moved all four.
+/// It was three while two tests ran past twenty minutes.
+///
+/// A test with no place here is left to its round, which says so.
+/// The round at bb3dd6d8 that day ran on a machine whose load reached
+/// 168, and fourteen tests passed in fifteen minutes or more; the
+/// round after left all fourteen behind it, four at a time, where its
+/// own sixteen at once would have judged them sooner.
+///
+/// A place is kept by the test that has it: one with a run behind an
+/// earlier round follows it there whatever its length, so a round's
+/// longest test may be the one with no place. And the bound is on
+/// who comes in: a net that takes up more kept runs than this, as one
+/// handed over by a build without the bound, runs them this many at a
+/// time, and holds them for as long as rounds keep moving their tests.
 pub const AT_ONCE: usize = 4;
 
 /// Hand each of `tests` that runs long, or has a run behind an earlier
 /// round, to `settler`, to run at `head` behind the round that compares
 /// it with `base`, unless it is `left_be`: those it took, and the rest,
-/// which the round runs.
+/// which the round runs. The longest is handed first, as the settler
+/// takes only as many tests new to it as run behind a round at once.
 pub fn hand(
     state: &State,
     settler: &Settler,
@@ -74,17 +86,39 @@ pub fn hand(
     left_be: &dyn Fn(&str) -> bool,
 ) -> (Vec<String>, Vec<String>) {
     let lasted = state.lasted();
-    let taken = |test: &String| {
-        (lasted.get(test).is_some_and(|&seconds| seconds >= FROM) || settler.trails(test))
-            && !left_be(test)
-            && settler.trail(Job::Trail {
-                base: base.to_owned(),
-                head: head.to_owned(),
-                test: test.clone(),
-                beside: tests.to_vec(),
-            })
-    };
-    tests.iter().cloned().partition(taken)
+    let took = |test: &String| lasted.get(test).copied().unwrap_or(0);
+    let mut long: Vec<&String> = tests
+        .iter()
+        .filter(|test| (took(test) >= FROM || settler.trails(test)) && !left_be(test))
+        .collect();
+    long.sort_by_key(|test| std::cmp::Reverse(took(test)));
+    let mut unplaced = Vec::new();
+    long.retain(|test| {
+        let taken = settler.trail(Job::Trail {
+            base: base.to_owned(),
+            head: head.to_owned(),
+            test: (*test).clone(),
+            beside: tests.to_vec(),
+        });
+        // Refused for a search or a flake's list that waits for it,
+        // the test is held; and where no test runs behind a round, as
+        // in a watch of one, no place was asked for. A job that ends
+        // between the two looks is told as a place refused.
+        if !taken && settler.leaves_behind() && !settler.holds(test) {
+            unplaced.push(test.as_str());
+        }
+        taken
+    });
+    if !unplaced.is_empty() {
+        unplaced.sort_unstable();
+        state.say(&format!(
+            "running long with no place behind the round, where {} tests' runs wait or go \
+             and {AT_ONCE} go at once, these run in it: {}",
+            settler.behind(),
+            unplaced.join(", ")
+        ));
+    }
+    tests.iter().cloned().partition(|test| long.contains(&test))
 }
 
 /// What a round that passed at `head` says, naming each test that goes

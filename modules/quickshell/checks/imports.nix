@@ -96,6 +96,7 @@
     "SessionWindows.js"
     "Viewers.js"
     "Waiting.js"
+    "WantsLeft.js"
     "launcher/Order.js"
   ];
   "SessionLines.js" = [ "Viewers.js" ];

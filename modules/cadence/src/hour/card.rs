@@ -96,6 +96,12 @@ pub struct Kept {
     /// them, by id, so a move spares a quest one read and no more.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cell_less: Vec<String>,
+    /// The quests meant to move that a cell of their own ran or was
+    /// parked on when the hour last read them, by id, so one whose cell
+    /// is listed nowhere since, its machine starting again, is spared
+    /// one read and no more.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub with_cells: Vec<String>,
     /// When a build last left this machine for a builder, and when one
     /// last asked to and didn't, as the hour last saw: it reads the end
     /// of the sends' record alone, which the last can leave.
@@ -388,6 +394,7 @@ pub fn compose(
         notes: kept.notes.clone(),
         core_held: kept.core_held.clone(),
         cell_less: kept.cell_less.clone(),
+        with_cells: kept.with_cells.clone(),
         sends: kept.sends,
         heavy_through: kept.heavy_through,
         unread: None,
@@ -1156,7 +1163,8 @@ mod tests {
     }
 
     /// What the hour saw of a hold on core's switches, of the quests no
-    /// cell ran, of when a build last left for a builder and of where it
+    /// cell ran and those one sat on, of when a build last left for a
+    /// builder and of where it
     /// stopped counting heavy runs goes on to the next through
     /// `hour.json`.
     #[test]
@@ -1171,6 +1179,7 @@ mod tests {
                 },
             )),
             cell_less: vec!["QEST-20261205-AAAAAA".to_owned()],
+            with_cells: vec!["QEST-20261205-BBBBBB".to_owned()],
             sends: super::super::measures::queues::Sent {
                 left: Some(1_796_427_688),
                 away: Some(1_796_500_000),
@@ -1184,38 +1193,38 @@ mod tests {
         assert_eq!(
             (
                 &next.core_held,
-                &next.cell_less,
+                (&next.cell_less, &next.with_cells),
                 next.sends,
                 next.heavy_through
             ),
             (
                 &kept.core_held,
-                &kept.cell_less,
+                (&kept.cell_less, &kept.with_cells),
                 kept.sends,
                 kept.heavy_through
             ),
             "the hour forgot what it saw of a hold on core's switches, of the quests no \
-             cell ran, of when a build last left for a builder, or where it stopped \
-             counting heavy runs"
+             cell ran or those one sat on, of when a build last left for a builder, or \
+             where it stopped counting heavy runs"
         );
         let written = serde_json::to_string(&next).expect("the hour is written");
         let read: Kept = serde_json::from_str(&written).expect("the hour is read back");
         assert_eq!(
             (
                 &read.core_held,
-                &read.cell_less,
+                (&read.cell_less, &read.with_cells),
                 read.sends,
                 read.heavy_through
             ),
             (
                 &kept.core_held,
-                &kept.cell_less,
+                (&kept.cell_less, &kept.with_cells),
                 kept.sends,
                 kept.heavy_through
             ),
-            "hour.json lost what the hour saw of a hold, of the quests no cell ran, of \
-             when a build last left for a builder, or where it stopped counting heavy \
-             runs"
+            "hour.json lost what the hour saw of a hold, of the quests no cell ran or \
+             those one sat on, of when a build last left for a builder, or where it \
+             stopped counting heavy runs"
         );
         // An hour.json already on the machine still names what the hour
         // once saw of the asks list, which is read past, not refused.

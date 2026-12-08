@@ -43,6 +43,7 @@ import "SessionWindows.js" as SessionWindows
 import "SessionStarts.js" as SessionStarts
 import "Viewers.js" as Viewers
 import "Waiting.js" as Waiting
+import "WantsLeft.js" as WantsLeft
 import "launcher/Order.js" as Order
 
 Singleton {
@@ -904,27 +905,44 @@ Singleton {
 
     // Joel puts off what a session asks him, until it asks anew. The
     // daemon holds it an hour (wants.rs's PutOff), and the ask he saw, by
-    // its name (`known`), is kept here beside that (wantsLeft), so it
-    // stays out of For You, the tray and the bell while the same ask
-    // stands, however long, and a new one needs him at once: what he took
-    // out of what needs him came back each hour unchanged (Joel,
-    // 2026-12-06). A newer ask the session makes meanwhile is refused by
-    // the daemon and never held here, being named otherwise.
+    // its name (`known`) and kind, is kept here beside that (wantsLeft),
+    // so it stays out of For You, the tray and the bell while the same ask
+    // stands, however long and however often its session raises it again,
+    // and a new one needs him at once: what he took out of what needs him
+    // came back each hour unchanged (Joel, 2026-12-06). A newer ask the
+    // session makes meanwhile is refused by the daemon; its kind is kept
+    // only where the ask he names is the one standing, so one named
+    // otherwise is held to that name alone.
     function putOffWant(address, known) {
         reopenKind.ask({ ask: "not-now", address: String(address), known: String(known ?? "") });
-        wantsLeave(Waiting.wantLeft(wantsLeft, address, known));
+        const stands = wantRecords[String(address).toUpperCase()];
+        wantsLeave(WantsLeft.left(wantsLeft, address, { known: known,
+            wants: String(stands?.known ?? "") === String(known ?? "") ? stands?.wants : "" },
+            wantsClock()));
     }
-    // The asks Joel put off, the name of each by its session's address in
-    // capitals (Waiting.js's wantIsLeft), kept through the shell's restarts
-    // and let go as a session asks something else.
+    // The time an ask is put off at: now, but for a case that says its own.
+    property var wantsClock: () => Date.now()
+    // The asks Joel put off, each by its session's address in capitals
+    // (WantsLeft.js says what one holds), kept through the shell's
+    // restarts and let go as a session asks something else.
     property var wantsLeft: ({})
+    // The addresses of those whose session he hasn't been to since, which
+    // what follows the keys looks for (launcher/Now.qml).
+    readonly property var wantsUnvisited: WantsLeft.unvisited(wantsLeft)
+    // Joel was at the session `address`, until `at` where that is known:
+    // the ask it stands on then is the one put off from here on, and what
+    // it asks after needs him (WantsLeft.js's visited).
+    function wantSeen(address, at) {
+        const upper = String(address ?? "").toUpperCase();
+        wantsLeave(WantsLeft.visited(wantsLeft, upper, wantRecords[upper], at));
+    }
     function wantsLeave(left) {
         if (JSON.stringify(left) === JSON.stringify(wantsLeft))
             return;
         wantsLeft = left;
         wantsKeep();
     }
-    onWantRecordsChanged: wantsLeave(Waiting.wantsStanding(wantsLeft, wantRecords))
+    onWantRecordsChanged: wantsLeave(WantsLeft.standing(wantsLeft, wantRecords))
     // Written one at a time, so no key waits on the disk, the last asked
     // for landing last, and a write that fails said once a shell (Kept.js
     // says why).
@@ -962,7 +980,7 @@ Singleton {
         // this once: read behind the shell's back, every ask put off needed
         // him again until it landed, and one put off before then was
         // written over what the file held.
-        Component.onCompleted: root.wantsLeft = Waiting.wantsRead(wantsLeftFile.text())
+        Component.onCompleted: root.wantsLeft = WantsLeft.read(wantsLeftFile.text())
         // As the shell stops, a write still going or owed is written
         // before it goes.
         Component.onDestruction: {
@@ -993,7 +1011,7 @@ Singleton {
         const by = {};
         for (const address of Object.keys(wantRecords)) {
             const one = wantRecords[address];
-            if (one.putOff === true || Waiting.wantIsLeft(wantsLeft, address, one.known))
+            if (one.putOff === true || WantsLeft.isLeft(wantsLeft, address, one))
                 by[address] = true;
         }
         return by;
@@ -4998,7 +5016,7 @@ Singleton {
             // One Joel put off rings for nothing while its ask stands,
             // past the daemon's hour too (putOffWant).
             if (one.kind === "want" && one.rings === true
-                && !Waiting.wantIsLeft(wantsLeft, one.address, one.known))
+                && !WantsLeft.isLeft(wantsLeft, one.address, one))
                 by[String(one.address).toUpperCase()] = one;
         }
         return by;
@@ -5729,12 +5747,15 @@ Singleton {
     // Joel was at the session `address` from here: he went to it, or said
     // or answered something to it. What he took out of For You for it is
     // held to the ask that stood then, and no longer to any it raises
-    // (Now.qml's cellVisited).
+    // (Now.qml's cellVisited), and so is an ask of its he put off
+    // (wantSeen).
     signal visited(string address)
     function visit(address) {
         const upper = String(address ?? "").toUpperCase();
-        if (upper !== "")
-            visited(upper);
+        if (upper === "")
+            return;
+        wantSeen(upper);
+        visited(upper);
     }
     // Whether `session` sleeps in pi's host with no window, which only
     // viewing it wakes.

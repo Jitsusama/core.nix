@@ -283,6 +283,7 @@ fn unfetched(
 /// the account, and gives the flake reference to build.
 pub fn prepare(config: &Config, hosted: &Hosted, commit: &str) -> Result<String, Failure> {
     let account = run::account(&hosted.user)?;
+    mend(config, hosted, &account, commit);
     let folder = unpack(config, hosted, commit)?;
     if !hosted.inputs.is_empty() {
         let lock = folder.join("flake.lock");
@@ -295,6 +296,27 @@ pub fn prepare(config: &Config, hosted: &Hosted, commit: &str) -> Result<String,
         }
     }
     Ok(format!("path:{}#{}", folder.display(), config.output))
+}
+
+/// Fills in from the host's API, where there is one, what root's copy lacks
+/// of the folder at `commit`, and says how much it filled. Where that fails
+/// it says why and leaves the unpack to say which object it couldn't read.
+fn mend(config: &Config, hosted: &Hosted, account: &Account, commit: &str) {
+    let (Some(api), Some(tree)) = (&hosted.api, folder(config, hosted, commit)) else {
+        return;
+    };
+    match crate::mend::mend(config, api, || token(hosted, account), &tree) {
+        Ok(0) => {}
+        Ok(filled) => eprintln!(
+            "update-to-main: root's copy lacked {filled} of the objects in main's folder at {}, \
+             so they were read from the host",
+            git::short(commit)
+        ),
+        Err(failure) => eprintln!(
+            "{}",
+            fell_back(&failure, "so main's files are unpacked as they are")
+        ),
+    }
 }
 
 /// The folder's tree at `commit`, from root's copy, or from what a read of
