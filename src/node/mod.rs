@@ -3218,10 +3218,14 @@ async fn keep_linked(
     };
     let (named, described) = (named.clone(), dial.describe());
     let (ending, marking) = (Arc::clone(&dial), store.clone());
+    let resting = carries.2.clone();
     tokio::select! {
         linked = linking(dial, store, membership, carries, &whose, kept) => linked,
         () = named.unnamed() => {
             said!("nothing names {described} now, so its link ends");
+            // What its way in said that rested it goes with what named
+            // it: a line put back names it afresh, and is dialled.
+            rest_ended(&*ending, &resting, &ending.there(&[]));
             // The link was dropped mid-run, so it never marked itself
             // left, and its machine would stand ready with nothing
             // carrying it; the claim it held went with it.
@@ -3633,7 +3637,7 @@ async fn turned_away_before(dial: &impl Dial, refusals: &Refusals, words: &[Stri
 
 /// Waits, where the way in `dial` dials by `words` said before this
 /// node started that its machine is stopped or gone, a machine `whose`
-/// says the node was given, until what names it names it afresh or
+/// says a file names, until what names it names it afresh or
 /// [`refused::looked_after`] has passed, saying so first: what
 /// [`linking`] does before its first dial, once any refusal kept is
 /// withdrawn ([`turned_away_before`]). So a
@@ -3641,7 +3645,9 @@ async fn turned_away_before(dial: &impl Dial, refusals: &Refusals, words: &[Stri
 /// each is still dialled once, since it may have been started again
 /// by a hand that left what names it as it was. Meanwhile one said
 /// stopped reads stopped on the words kept, as it did before the node
-/// stopped ([`stood_aside`]).
+/// stopped ([`stood_aside`]). The word kept is dropped as the wait
+/// ends ([`rest_ended`]). One given for good waits for nothing: the
+/// node's start is all that names it afresh.
 async fn rested_before(
     dial: &impl Dial,
     store: &impl Store,
@@ -3652,7 +3658,7 @@ async fn rested_before(
     let Whose::Given(named) = whose else {
         return;
     };
-    let Some(rests) = refusals.rested(words) else {
+    let Some(rests) = refusals.rested(words).filter(|_| named.by_a_file()) else {
         return;
     };
     let after = refused::looked_after(words);
@@ -3667,11 +3673,29 @@ async fn rested_before(
     );
     let aside = stood_aside(dial, store, whose, whose.write(), &rests);
     let _ = tokio::time::timeout(after, aside).await;
+    rest_ended(dial, refusals, words);
+}
+
+/// Forgets, as the rest of the way in `dial` dials by `words` ends,
+/// what it said its machine rests by ([`Refusals::unrest`]): it is
+/// dialled next, so a link that comes up and stands leaves no word
+/// that its machine is stopped for a node that starts again to read
+/// a living machine by.
+fn rest_ended(dial: &impl Dial, refusals: &Refusals, words: &[String]) {
+    if let Err(error) = refusals.unrest(words) {
+        said!(
+            "what {} said of its machine wasn't forgotten: {error}",
+            dial.describe()
+        );
+    }
 }
 
 /// Keeps, for a node that starts again, that the way in `dial` dials
-/// by `words` said its machine `rests`, and waits as [`stood_aside`]
-/// does for the machine `whose` says, named by `write`.
+/// by `words` said its machine `rests`, where a file names the
+/// machine `whose` says, and waits as [`stood_aside`] does for that
+/// machine, named by `write`, the word kept dropped once it is named
+/// afresh ([`rest_ended`]). Of one given for good none is kept: only
+/// the node's start names it afresh, and it is dialled then.
 async fn rested(
     dial: &impl Dial,
     store: &impl Store,
@@ -3679,13 +3703,16 @@ async fn rested(
     (whose, write): (&Whose, u64),
     rests: &refused::Rests,
 ) {
-    if let Err(error) = refusals.rest(words, rests) {
+    if by_a_file(whose)
+        && let Err(error) = refusals.rest(words, rests)
+    {
         said!(
             "what {} said of its machine isn't remembered past this node: {error}",
             dial.describe()
         );
     }
     stood_aside(dial, store, whose, write, rests).await;
+    rest_ended(dial, refusals, words);
 }
 
 /// Waits while the room beside this one that `dial` reaches carries its
@@ -4257,10 +4284,15 @@ fn hold_noted(
     }
 }
 
-/// Marks the machine `dial` reaches, where a link has named it, as no
-/// longer stopped, since its way in said otherwise.
+/// Marks the machine `dial` reaches as no longer stopped, since its
+/// way in said otherwise: by the name a link over it said since the
+/// node started, or else the one kept when a link last did
+/// ([`Store::named_over`]), the name [`stood_aside`] reads it stopped
+/// by, so a stop a node lays as it starts, of a machine no link has
+/// named since, ends as any other does.
 fn said_otherwise(dial: &impl Dial, store: &impl Store) {
-    if let Some(machine) = dial.machine() {
+    let kept = || dial.lasting().and_then(|way| store.named_over(&way));
+    if let Some(machine) = dial.machine().or_else(kept) {
         store::no_longer_stopped(store, &machine);
     }
 }

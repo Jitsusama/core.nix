@@ -666,8 +666,15 @@ impl Refusals {
     }
 
     /// Forgets what the way in dialled by `words` said its machine
-    /// rests by.
-    fn unrest(&self, words: &[String]) -> io::Result<()> {
+    /// rests by, as its rest ends: it is dialled then, and what it
+    /// says next is kept anew where that rests it again. So the word
+    /// stands only while its way rests, and a node that starts again
+    /// never reads by it a machine whose link came up since.
+    ///
+    /// # Errors
+    ///
+    /// When the record can't be removed.
+    pub fn unrest(&self, words: &[String]) -> io::Result<()> {
         match self.resting(words).map(fs::remove_file) {
             Some(Err(error)) if error.kind() != io::ErrorKind::NotFound => Err(error),
             _ => Ok(()),
