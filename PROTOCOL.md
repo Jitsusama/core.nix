@@ -2165,7 +2165,10 @@ The lines are:
    it is written the far machine is asked nothing. An ask the link
    lets go unwritten or unanswered is put once more and no third
    time; one its end refuses, or keeps behind an ask said before
-   it, is put no second time. A link whose ask is never said to be
+   it, is put no second time. What the link's own end refuses, it
+   refuses at once: a refusal that comes in the ten seconds to an
+   ask never said to be written is the far machine's, and a word
+   as any answer is. A link whose ask is never said to be
    written is judged by none of this, and ends as above: one held
    in a write as the move comes, and one whose ask waits behind an
    ask said before it. A far node held more than ten seconds behind
@@ -2176,9 +2179,10 @@ The lines are:
    A link it may not ask so, or whose end knows no `Stood`, or
    that is not yet up, stands as it did, as does one the other
    machine dialled; one asked and not judged says so in its node's
-   log, once for each reason until it is judged again, as `the link
-   to M is not judged at this move of this machine's own addresses,
-   and ends only as any link does: WHY`.
+   log, once for each reason until it is judged again and for eight
+   reasons at most, as `the link to M is not judged at this move of
+   this machine's own addresses, and ends only as any link does:
+   WHY`.
 8. `{"Start": {"ask", "start"}}`: start a session held on the other
    end's machine, as a `"Start"` request says it. The other end hands it
    to its own node's socket as `{"Relayed": {"from", "start",
