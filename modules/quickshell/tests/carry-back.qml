@@ -84,9 +84,9 @@ QtObject {
     }
 
     // A shell's calls recorded in order, and the node's answer held to be
-    // given when a case says.
+    // given when a case says, the Return Joel's own unless a case says not.
     function recording() {
-        const shell = { told: [], until: null, answer: null };
+        const shell = { told: [], until: null, answer: null, own: () => true };
         shell.becomes = (shown, side, name, doing, until) => {
             shell.told.push(["becomes", shown, side, name, doing]);
             shell.until = until;
@@ -117,7 +117,7 @@ QtObject {
 
         const home = recording();
         const went = [];
-        home.carried = where => went.push(where);
+        home.says = tells => went.push(tells);
         CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask }, words, home);
         Expect.same("its row reads as carrying home under the key the shell made it with",
             home.told, [["becomes", "agent:P", side, "Harbour", "carry back"], ["find", ask]]);
@@ -125,16 +125,36 @@ QtObject {
         home.answer({ id: 3, carried: { step: "carried", state: "done", machine: "skiff",
             sessions: [{ address: "P", held: "h-1", attach: [] }] } });
         Expect.same("and once carried, where it went is said, as the node names it",
-            [home.until.done(), went], [true, ["carried home to skiff"]]);
+            [home.until.done(), went], [true, [[["Harbour", "carried home to skiff"]]]]);
+
+        // Only his own Return carries: a walk from outside, which any
+        // program of his can ask, sends the node nothing and is told why,
+        // and so is a shell that doesn't say whose Return it was.
+        const walked = recording();
+        const walkedAsking = {};
+        const refusals = [];
+        walked.own = () => false;
+        walked.outside = why => refusals.push(why);
+        CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask, asking: walkedAsking },
+            Object.assign({ outside: "a quest is carried only from your own Return" }, words),
+            walked);
+        Expect.same("a walk from outside carries nothing, and is told why",
+            [walked.told, refusals, Object.keys(walkedAsking)],
+            [[], ["a quest is carried only from your own Return"], []]);
+        const unsaid = recording();
+        delete unsaid.own;
+        CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask }, words, unsaid);
+        Expect.same("and a shell that doesn't say whose Return it was carries nothing",
+            unsaid.told, []);
 
         const unnamed = recording();
         const nowhere = [];
-        unnamed.carried = where => nowhere.push(where);
+        unnamed.says = tells => nowhere.push(tells);
         CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask }, words, unnamed);
         unnamed.answer({ id: 3, carried: { step: "carried", state: "done",
             machine: "skiff\u001b[2J" } });
         Expect.same("a machine's name it can't be is never said",
-            [unnamed.until.done(), nowhere], [true, [""]]);
+            [unnamed.until.done(), nowhere], [true, []]);
 
         const unserved = recording();
         CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P",
@@ -154,12 +174,14 @@ QtObject {
         // Home is this machine as the node names it, and a row naming any
         // other sends nothing, whatever made the row.
         const away = recording();
-        CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask, home: ["tern"] },
+        const unsent = {};
+        CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask, home: ["tern"],
+            asking: unsent },
             Object.assign({ elsewhere: "its row named another machine than this one" }, words),
             away);
-        Expect.same("a Carry Home to any machine but this one is never sent",
-            away.told, [["becomes", "agent:P", side, "Harbour", "carry back"],
-                ["refused", "agent:P", "its row named another machine than this one"]]);
+        Expect.same("a Carry Home to any machine but this one is never sent, nor held as asked",
+            [away.told, Object.keys(unsent)], [[["becomes", "agent:P", side, "Harbour", "carry back"],
+                ["refused", "agent:P", "its row named another machine than this one"]], []]);
         const here = recording();
         CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask,
             home: ["tern", "skiff"] }, words, here);
@@ -188,8 +210,9 @@ QtObject {
             unanswered);
         Expect.same("and one the node never answered is asked again after them",
             unanswered.told.slice(1), [["find", ask]]);
-        first.answer({ id: 3, refused: true, error: { message: "skiff is out of reach" } });
+        unanswered.answer({ id: 3, refused: true, error: { message: "skiff is out of reach" } });
         const later = recording();
+        later.now = () => 16 * minutes + 1;
         CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask, asking }, words, later);
         Expect.same("and once answered, refused or carried, it can be asked again",
             later.told.slice(1), [["find", ask]]);

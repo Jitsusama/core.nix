@@ -6,6 +6,9 @@
   back until then, and has a refusal said on it, under the key ReadyRows made it with, its thing
   or else its record's key, kept under row: where its thing claims a kind of the launcher's own;
   a session's own row carries its quest home by the ask its row was served, under the key the
-  shell made it with, says where it went once carried, as the node names the machine, and one
-  served no carry asks the node nothing and says so on its row
+  shell made it with, tells the foot where it went once carried, as the node names the machine,
+  and one served no carry asks the node nothing and says so on its row; only his own Return
+  carries, a walk from outside sending nothing and told why; a Carry Home naming any machine but
+  this one is never sent; and a carry is asked once, its row given fifteen minutes to read as
+  carrying, after which one never answered can be asked again
 ''

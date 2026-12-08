@@ -229,14 +229,18 @@ QtObject {
         // Carry Home's own wiring is the view's alone to hold, as no check
         // lays a session on a second machine: it takes the act where the
         // daemon serves it on a row of its own too, sends it only to this
-        // machine as the node names it on the sessions here, and asks a
-        // carry once, as its source says each.
+        // machine as the node names it, only from his own Return, the
+        // ask its row said, once, and tells the foot where it went, as
+        // its source says each.
         const carried = ["one.key !== \"verb:carry:back\" && one.key !== \"verb:agent:carry\"",
             "one.key === \"verb:agent:carry\" ? { home: homes() } : {}",
             "home: homes()\n        }, \"verb:agent:carry\");",
             "Object.assign({ asking: carriesAsked }, served)",
-            "Sessions.running.filter(one => one.here).map(one => String(one.machine))",
-            "note: CarryBack.sends(provider.carryServed(session),"]
+            "const home = Sessions.machineByNode();",
+            "own: () => Sprouting.fromJoel(provider.launcher ?? null),",
+            "says: tells => provider.launcher?.tellOnOpen(tells)",
+            "note: CarryBack.sends(served, Words.of(\"verb:agent:carry\").said ?? {}),",
+            "run: () => provider.carryHome(current(), served)", "ask: served,"]
             .filter(said => !view.includes(said)).join(" | ");
         if (carried !== "")
             failures.push(`the view sends a carry home only home, once, saying it: ${carried}`);

@@ -531,6 +531,46 @@ impl Row {
     }
 }
 
+/// The quest a session's Carry Home carries and the machine it goes to,
+/// `home`, this machine as the node names it: for one the node says runs
+/// elsewhere, on a machine in reach, of a quest. None for any other, and
+/// for a quest or a machine whose name isn't shaped as one, which the
+/// shell would send nowhere (CarryBack.js's asked): a session elsewhere
+/// says its own quest, so its row never offers, nor says in its note,
+/// what isn't a quest's id.
+fn carries_home(session: Session, home: Option<&str>) -> Option<(String, String)> {
+    let (quest, home) = (session.quest(), home?);
+    (!session.here() && session.reachable() && quest_shaped(quest) && machine_shaped(home))
+        .then(|| (quest.to_owned(), home.to_owned()))
+}
+
+/// Whether `id` is shaped as a quest's id, whole or bare, as the shell
+/// holds one to (modules/quickshell/QuestId.js's shaped): six capitals
+/// or digits, after `QEST-`, eight digits and a hyphen or after nothing.
+fn quest_shaped(id: &str) -> bool {
+    let short = id.strip_prefix("QEST-").map_or(Some(id), |dated| {
+        let (date, short) = dated.split_at_checked(9)?;
+        let dated = date.ends_with('-') && date.bytes().take(8).all(|one| one.is_ascii_digit());
+        dated.then_some(short)
+    });
+    short.is_some_and(|short| {
+        short.len() == 6
+            && short
+                .bytes()
+                .all(|one| one.is_ascii_uppercase() || one.is_ascii_digit())
+    })
+}
+
+/// Whether `name` is shaped as a machine's, as the shell holds one to
+/// (CarryBack.js's MACHINE): a letter or digit, then those, dots, hyphens
+/// and underscores.
+fn machine_shaped(name: &str) -> bool {
+    name.bytes()
+        .enumerate()
+        .all(|(at, one)| one.is_ascii_alphanumeric() || (at > 0 && b"._-".contains(&one)))
+        && !name.is_empty()
+}
+
 /// A cell's place on the realm's map, as the map reads one from its
 /// address (modules/mycelium/site/view.js's fromHash): the cell's address
 /// after `#cell=`, encoded as the map's own links encode one
@@ -538,13 +578,6 @@ impl Row {
 /// own, a receptor's name with a space or a slash, still names that cell.
 /// None where the daemon was told of no map, or for one with no address,
 /// which is no cell the map could find.
-fn carries_home(session: Session, home: Option<&str>) -> Option<(String, String)> {
-    let (quest, home) = (session.quest(), home?);
-    let away = !session.here() && session.machine() != home;
-    (away && session.reachable() && !quest.is_empty() && !home.is_empty())
-        .then(|| (quest.to_owned(), home.to_owned()))
-}
-
 fn on_map(map: Option<&str>, address: &str) -> Option<String> {
     const HEX: &[u8; 16] = b"0123456789ABCDEF";
     let map = map.filter(|_| !address.is_empty())?;
@@ -1160,13 +1193,42 @@ mod tests {
             "switch talk pause stop",
             "its machine out of reach, the node has no link to carry it by"
         );
+        // A session elsewhere says its own quest, and this machine's name
+        // is the node's: neither reaches a row unless shaped as one.
+        for unshaped in [
+            "",
+            "QEST-20261115-HARBOR; rm",
+            "harbor",
+            "QEST-2026111-HARBOR",
+        ] {
+            let mut odd = record.clone();
+            odd["presence"]["questInfo"]["id"] = json!(unshaped);
+            odd["presence"]["quest"] = json!(unshaped);
+            assert_eq!(
+                acts(&odd, &home),
+                "switch talk pause stop",
+                "a quest named {unshaped:?} is no quest's id to carry"
+            );
+        }
+        record["presence"]["questInfo"]["id"] = json!("HARBOR");
+        assert_eq!(
+            made(&record, Place::default(), &home).act("carry")["ask"]["quest"],
+            "HARBOR",
+            "a quest minted bare is carried too"
+        );
+        for unshaped in ["", "-skiff", "skiff tern"] {
+            let nowhere = Given {
+                home: Some(unshaped),
+                ..given()
+            };
+            assert_eq!(
+                acts(&record, &nowhere),
+                "switch talk pause stop",
+                "a machine named {unshaped:?} is none to carry it to"
+            );
+        }
         record["presence"]["questInfo"] = json!({});
         record["presence"]["quest"] = json!("");
-        assert_eq!(
-            acts(&record, &home),
-            "switch talk pause stop",
-            "the node carries a quest, and one on none has nothing to carry"
-        );
         assert_eq!(
             made(&record, Place::default(), &home).act("carry"),
             json!({"key": "verb:agent:carry", "ask": {"ask": "carry", "address": "P"}}),

@@ -70,6 +70,21 @@ function placed(key, session) {
 // changed for one ended. A stopgap: Agents takes its rows ready from the
 // agents daemon, and the daemon's ready rows take over this sorting for
 // Now and the windows' readers too, with the session acts, Thu 12 Nov.
+// This machine as the node itself names it: the machine of a session, of
+// those it holds, `held`, that it says is here, or "" where it holds none
+// here. The kernel's hostname is another name, which a node told its own
+// doesn't go by.
+function machineByNode(held) {
+    for (const key of Object.keys(held)) {
+        const one = held[key];
+        if (SESSION_KEY.test(key) && one?.here === true && typeof one.machine === "string"
+            && one.machine !== "") {
+            return one.machine;
+        }
+    }
+    return "";
+}
+
 function sorted(held) {
     return resorted(held, Object.create(null), Object.keys(held));
 }

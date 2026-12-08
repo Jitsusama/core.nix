@@ -203,6 +203,14 @@ mod tests {
             None,
             "the daemon's other asks are answered as they were"
         );
+        assert_eq!(
+            steer_of(
+                &json!({"ask": "carry", "quest": "QEST-20261115-HARBOR", "to": "skiff"}),
+                7
+            ),
+            None,
+            "a carry is the shell's to ask the node, so asked of the daemon it steers nothing"
+        );
     }
 
     #[test]

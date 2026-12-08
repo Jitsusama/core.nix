@@ -254,7 +254,7 @@ fn act_rows<'a>(
             "hue": "action", "side": [], "acts": [row.act(id)],
         });
         // Carry Home says the quest and the machine it sends.
-        if let Some(sends) = row.carry_sends(words).filter(|_| id == "carry") {
+        if let Some(sends) = (id == "carry").then(|| row.carry_sends(words)).flatten() {
             act["note"] = json!(sends);
         }
         act

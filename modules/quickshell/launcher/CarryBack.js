@@ -36,14 +36,21 @@ function keyed(row, key, daemon) {
 // `said`'s words until the node says the carry has ended, and a refusal is
 // said on it in the node's own words. A session's own row, which the shell keys itself, says
 // its key as `shown`, and carries its quest home by the same ask (Agents.qml's carryHome). Once
-// carried, `shell.carried`, where it has one, is told where it went. Only the ask asked
-// rebuilds is sent;
+// carried, `shell.says`, where it has one, is given the row's name and where it went, for
+// the foot. Only his own Return carries (`shell.own`): a walk from outside, which any program
+// of his can ask, an agent's among them, sends nothing and is told so (`shell.outside`),
+// since the node takes whatever the shell asks for his own. Only the ask asked rebuilds is
+// sent;
 // one that isn't a carry is never sent, and is refused on the row in
 // `said`'s words, since only a row carrying back has a refusal said on it.
 // All of it is here, where carry-back.qml reaches it, so Agents.qml
 // only hands over the provider's becomes and refused and the node's find;
 // left in Agents.qml, the key it chose went unchecked (core.nix#7099's round).
 function carry(served, said, shell) {
+    if (shell.own?.() !== true) {
+        shell.outside?.(said.outside ?? "");
+        return;
+    }
     const { row, key, daemon } = served;
     const shown = served.shown ?? keyed(row, key, daemon);
     const ask = asked(served.ask);
@@ -81,7 +88,10 @@ function carry(served, said, shell) {
         const end = ended(answer, said);
         if (end.done) {
             answered = true;
-            shell.carried?.(landed(answer, said));
+            const where = landed(answer, said);
+            if (where !== "") {
+                shell.says?.([[row.name ?? "", where]]);
+            }
         } else {
             shell.refused(shown, end.why);
         }

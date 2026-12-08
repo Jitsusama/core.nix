@@ -322,10 +322,13 @@ Provider {
         });
     }
 
-    // This machine, as the node names it on each session it says is here:
-    // where Carry Home may send a quest, and nowhere else (CarryBack.carry).
+    // This machine, as the node names it on a session it says is here,
+    // read from the shell's own watch of the node: where Carry Home may
+    // send a quest, and nowhere else (CarryBack.carry). None where the
+    // node holds no session here, so nothing is carried.
     function homes() {
-        return Sessions.running.filter(one => one.here).map(one => String(one.machine));
+        const home = Sessions.machineByNode();
+        return home === "" ? [] : [home];
     }
 
     // The carries asked of the node and not yet answered, by quest and
@@ -334,18 +337,24 @@ Provider {
 
     // `served` carried as its act `verb` words it: Carry Back on a carry,
     // or Carry Home on a session of a quest on another machine, whose
-    // foot says where it went once the node has carried it.
+    // foot says where it went once the node has carried it, as the
+    // launcher next opens if it's shut by then. Only Joel's own Return
+    // carries, as only his starts new work (Sprouting.fromJoel): the node
+    // takes whatever the shell asks for his own, so a walk from outside
+    // is told why and only the journal says it.
     function carryBack(served, verb) {
         const asked = Object.assign({ asking: carriesAsked }, served);
         CarryBack.carry(asked, Words.of(verb).said ?? {}, {
+            own: () => Sprouting.fromJoel(provider.launcher ?? null),
+            outside: why => {
+                provider.launcher?.walkRefused?.(why);
+                console.info(`launcher: a quest wasn't carried: ${why}`);
+            },
             becomes: (shown, side, name, doing, until) =>
                 provider.becomes(shown, side, name, doing, until),
             refused: (shown, why) => provider.refused(shown, why),
             find: (asked, answered) => node.find(asked, answered),
-            carried: where => {
-                if (where !== "")
-                    provider.told = where;
-            }
+            says: tells => provider.launcher?.tellOnOpen(tells)
         });
     }
 
@@ -357,11 +366,13 @@ Provider {
     // as Carry Back's is, and its row reads as carrying home until the
     // node answers, a refusal said on it in the node's own words: a quest
     // whose sessions run on two machines is the node's to refuse.
-    function carryHome(session) {
+    // `served` is the ask its act was made with, so what its row said it
+    // sends is what goes.
+    function carryHome(session, served) {
         carryBack({
             row: { name: session.title },
             shown: `agent:${session.address}`,
-            ask: carryServed(session),
+            ask: served,
             home: homes()
         }, "verb:agent:carry");
     }
@@ -2055,12 +2066,14 @@ Provider {
             // sessions there and start them here.
             // It says the quest and the machine it sends, so what he
             // presses is what goes.
-            carry: () => act("carry", {
-                stays: true,
-                note: CarryBack.sends(provider.carryServed(session),
-                    Words.of("verb:agent:carry").said ?? {}),
-                run: () => provider.carryHome(current())
-            }),
+            carry: () => {
+                const served = provider.carryServed(session);
+                return act("carry", {
+                    stays: true,
+                    note: CarryBack.sends(served, Words.of("verb:agent:carry").said ?? {}),
+                    run: () => provider.carryHome(current(), served)
+                });
+            },
             resume: () => act("resume", { run: steered("resume") }),
             // Stop ends the turn under way, which nothing puts back, so it's
             // an ending: Return writes :interrupt and a second runs it, as d
