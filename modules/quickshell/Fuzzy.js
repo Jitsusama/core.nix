@@ -148,13 +148,23 @@ const APOSTROPHE = 39;
 // curled, where each was a mark of its own, the word after it found and
 // the word across it missed. One for one, so the letters' places stand.
 // The daemons' matcher reads the same (modules/ready-rows/src/fuzzy.rs).
+// twinOf alone says which ASCII one each is, so the list is kept once.
 const ALIKE = /[\u2010\u2011\u2019]/g;
 function twinOf(code) {
     if (code === 0x2010 || code === 0x2011) return HYPHEN;
     return code === 0x2019 ? APOSTROPHE : 0;
 }
 function twinned(text) {
-    return text.replace(ALIKE, one => one === "\u2019" ? "'" : "-");
+    return text.replace(ALIKE, one => String.fromCharCode(twinOf(one.charCodeAt(0))));
+}
+
+// A word of a text made ready, as its text writes it: each hyphen or
+// apostrophe past ASCII put back where the word, read at `at`, has
+// ASCII's. The word shown after a row's name is drawn so, or a row's own
+// "what's", written curled, would be shown with a typewriter's.
+function untwinned(item, at, word) {
+    return word.replace(/['-]/g, (one, i) =>
+        twinOf(item.text.charCodeAt(at + i)) > 0 ? item.text[at + i] : one);
 }
 
 // What kindOf and lower case say of each ASCII character, worked out once,
@@ -463,11 +473,12 @@ function saidAs(typed, name, keywords) {
     }).filter(inOwn => inOwn.includes(true));
     if (lands.length === 0)
         return "";
+    const written = one => untwinned(row, one.at, one.word);
     for (let at = 0; at + lands.length <= own.length; at++) {
         if (lands.every((inOwn, i) => inOwn[at + i]))
-            return own.slice(at, at + lands.length).map(one => one.word).join(" ");
+            return own.slice(at, at + lands.length).map(written).join(" ");
     }
-    return own[lands[0].indexOf(true)].word;
+    return written(own[lands[0].indexOf(true)]);
 }
 
 // What match answers for an item that doesn't match, shared so a miss
