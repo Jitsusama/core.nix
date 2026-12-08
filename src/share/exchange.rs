@@ -33240,6 +33240,40 @@ mod tests {
         }
     }
 
+    // Machine security's ruling on a row of our council's: a letter
+    // that can't be seen above or on the line that opens the front
+    // matter, or a line ended as only some readers end one, made this
+    // machine's README one with no front matter, which said no mark.
+    // A worker may write such a README of a quest that keeps nothing
+    // home; once the person lays the mark in the front matter they
+    // see, the worker's next README, whole and without the mark,
+    // isn't taken over it.
+    #[test]
+    fn a_workers_readme_is_not_taken_over_a_mark_behind_what_cant_be_seen() {
+        let marked = readme_marked("documents: home\n", "");
+        for hidden in [
+            format!("\u{200b}{marked}"),
+            format!("\u{1}\n{marked}"),
+            marked.replacen("---", "---\u{200d}", 1),
+            marked.replacen("documents", "docu\u{200b}ments", 1),
+            format!("\u{2028}{marked}"),
+            marked.replacen("---\n", "---\u{2028}", 1),
+        ] {
+            let (skiff, kestrel, mut near, mut far) = lent_marked(&hidden);
+            kestrel.write("README.md", &readme_marked("", "more\n"));
+            talked_out(&mut near, &mut far);
+            assert_eq!(
+                skiff.read("README.md").as_deref(),
+                Some(hidden.as_str()),
+                "the README that says the mark stands: {hidden:?}"
+            );
+            assert!(
+                skiff.read(&theirs_beside("README.md", "kestrel")).is_some(),
+                "and the worker's is beside it: {hidden:?}"
+            );
+        }
+    }
+
     // One that is no text and holds no line that says the mark says
     // nothing certain, and none a worker could take off: the worker's
     // whole README mends it, and the log says that mend.
