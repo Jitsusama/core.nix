@@ -4780,6 +4780,8 @@ struct DayRead {
     sent: usize,
     /// How many messages of that time couldn't be read.
     unread: usize,
+    /// What of that time was left to other machines.
+    elsewhere: Elsewhere,
     /// Whether the last of them went, so no slice is left to send.
     whole: bool,
     /// Whether a mark of a slice couldn't be kept, which is said
@@ -4797,6 +4799,23 @@ struct DayRead {
     asked: u64,
 }
 
+/// What a reading left to other machines of the lines of its time
+/// ([`said_elsewhere_alone`]).
+#[derive(Debug, Clone, Copy)]
+enum Elsewhere {
+    /// How many lines it left out as a session's of another
+    /// machine.
+    Left(usize),
+    /// None could be left out so, the presences held not all read.
+    Untold,
+}
+
+impl Default for Elsewhere {
+    fn default() -> Self {
+        Self::Left(0)
+    }
+}
+
 /// A slice of a reading, sent ([`End::read_on`]).
 #[derive(Debug, Clone, Copy)]
 struct Slice {
@@ -4809,6 +4828,27 @@ struct Slice {
 }
 
 impl DayRead {
+    /// What a reading that is whole says it left out, and why:
+    /// what couldn't be read, then what was left to other machines
+    /// or why nothing was.
+    fn left_out(&self) -> String {
+        let unread = match self.unread {
+            0 => String::new(),
+            unread => format!("; {unread} more of that time couldn't be read and are left out"),
+        };
+        let elsewhere = match self.elsewhere {
+            Elsewhere::Untold => "; none of that time was left to another machine, since the \
+                                  presences held here weren't all read"
+                .to_owned(),
+            Elsewhere::Left(0) => String::new(),
+            Elsewhere::Left(elsewhere) => format!(
+                "; {elsewhere} more of that time were said by sessions of other machines, as \
+                 the presences held here say, and are left to those machines"
+            ),
+        };
+        unread + &elsewhere
+    }
+
     /// Whether a frame of the other end's came since this was last
     /// asked, as each keep asks. It goes by when a frame came and
     /// not by when the link's loop took it, which may be minutes
@@ -11542,10 +11582,15 @@ impl<S: Store> End<S> {
     /// machine a person works at is told what a link holds and no
     /// more.
     ///
+    /// A line a session of another machine said is no line of this
+    /// machine's own, and is left to that machine, where the
+    /// presences held can tell it ([`Self::its_own_between`]).
+    ///
     /// Each goes as a frame of its own, as a catch-up's do, and the
-    /// log says how many were read and went, and how many messages
-    /// of that time couldn't be read and so are left out, once the
-    /// last went; a reading of more than one slice says as it begins
+    /// log says how many were read and went, how many messages of
+    /// that time couldn't be read and so are left out, and how many
+    /// were left to other machines, once the last went; a reading
+    /// of more than one slice says as it begins
     /// how many it is of. The other end keeps each as any line of
     /// this machine's and sends it on where it can be used: a
     /// session the line never reached takes it up to a day late. A
@@ -11593,9 +11638,21 @@ impl<S: Store> End<S> {
             });
             return Ok(());
         }
-        let (own, unread) = self.its_own_between(from, self.reach);
+        // A reading that fails tells no more of a sender than one
+        // that came up short.
+        let elsewhere = (self.reading().await.ok())
+            .filter(|reading| reading.whole && !reading.left_out)
+            .map(|reading| said_elsewhere_alone(&reading));
+        let told = elsewhere.is_some();
+        let elsewhere = elsewhere.unwrap_or_default();
+        let (own, unread, left) = self.its_own_between(from, self.reach, &elsewhere);
         self.day.read = own.len();
         self.day.unread = unread;
+        self.day.elsewhere = if told {
+            Elsewhere::Left(left)
+        } else {
+            Elsewhere::Untold
+        };
         self.day.left = own.into();
         if self.day.read > READ_BACK_A_KEEP {
             said!(
@@ -11643,10 +11700,7 @@ impl<S: Store> End<S> {
             self.day.slices.push_back(Slice { until, keeps: 0 });
         }
         if self.day.whole {
-            let left_out = match self.day.unread {
-                0 => String::new(),
-                unread => format!("; {unread} more of that time couldn't be read and are left out"),
-            };
+            let left_out = self.day.left_out();
             said!(
                 "{} read back {} of its own sessions' lines from before this link's reach, a \
                  day back at most, and sent {} the {} of them it isn't known to hold{left_out}",
@@ -11660,11 +11714,32 @@ impl<S: Store> End<S> {
     }
 
     /// The lines this machine's own sessions said from `from` to
-    /// before `reach` that don't stay here, by id, and how many
-    /// messages of that time couldn't be read to tell.
-    fn its_own_between(&self, from: i64, reach: i64) -> (Vec<String>, usize) {
+    /// before `reach` that don't stay here, by id, how many
+    /// messages of that time couldn't be read to tell, and how many
+    /// were left out as said under a name of `elsewhere`, each in
+    /// lower case: one only sessions of other machines answer to.
+    ///
+    /// A line kept with no word of a link it was heard over is this
+    /// machine's own by that alone, and an end of an older build
+    /// kept so what its home's and its sibling rooms' sessions
+    /// said, reading its machine as no worker: on 8 December 2026 a
+    /// day's reading said each of those to its home as the room's
+    /// own, 2,895 of one room's day, and its home refused them in
+    /// bursts. The sender's own machine sends such a line itself.
+    /// One that names no sender goes, and one whose sender nothing
+    /// in `elsewhere` names.
+    fn its_own_between(
+        &self,
+        from: i64,
+        reach: i64,
+        elsewhere: &BTreeSet<String>,
+    ) -> (Vec<String>, usize, usize) {
         let store = &self.store;
-        let (mut own, mut unread) = (Vec::new(), 0);
+        let (mut own, mut unread, mut left) = (Vec::new(), 0, 0);
+        let said_elsewhere = |body: &Value| {
+            (body.get("from").and_then(Value::as_str))
+                .is_some_and(|from| elsewhere.contains(&from.to_ascii_lowercase()))
+        };
         for id in store.message_ids(from) {
             if store::folders::sent_at(&id).is_none_or(|at| at >= reach) {
                 continue;
@@ -11673,10 +11748,11 @@ impl<S: Store> End<S> {
                 None => unread += 1,
                 Some(body) if heard_over_a_link(&body) => {}
                 Some(body) if mesh::stays_here(&body, |earlier| store.message(earlier)) => {}
+                Some(body) if said_elsewhere(&body) => left += 1,
                 Some(_) => own.push(id),
             }
         }
-        (own, unread)
+        (own, unread, left)
     }
 
     /// Marks the machine that made this one as sent every line this
@@ -13459,6 +13535,27 @@ fn linked_sessions(mut presences: Vec<store::Presence>, there: &str) -> Vec<stor
             && one.elsewhere.as_deref().is_some_and(|on| on != there)
     });
     presences
+}
+
+/// The names only sessions of other machines answer to, as `reading`
+/// holds them, each in lower case: those a presence held as another
+/// machine's answers to, living or ended, and no presence of this
+/// machine's does ([`names`]). A name a session here shares with one
+/// elsewhere, as two lanes of one quest do, is none of them: what
+/// was said under it may be this machine's own. Nor is one no
+/// presence held answers to, as a session swept since.
+fn said_elsewhere_alone(reading: &Reading) -> BTreeSet<String> {
+    let (mut here, mut elsewhere) = (BTreeSet::new(), BTreeSet::new());
+    for presence in &reading.presences {
+        let names = names(&presence.session, &presence.body);
+        let names = names.iter().map(|name| name.to_ascii_lowercase());
+        if presence.elsewhere.is_some() {
+            elsewhere.extend(names);
+        } else {
+            here.extend(names);
+        }
+    }
+    elsewhere.difference(&here).cloned().collect()
 }
 
 /// Whether `presence`'s session answers to `name`, as [`names`] says.
@@ -53053,6 +53150,113 @@ mod tests {
             [wanted],
             "the log says the reading once, as its last line went"
         );
+    }
+
+    /// A line `from` said to wren's session three hours ago, the `n`th
+    /// and `n` seconds after the first, kept as a session's own
+    /// machine keeps one: with no word of a link it was heard over.
+    fn raw_said(skiff: &Memory, from: &str, n: usize) -> String {
+        let later = 1_000 * i64::try_from(n).expect("a small count");
+        let id = recent(3 * HOUR - later, from, n);
+        let body = json!({"id": id, "from": from, "to": ["@WREN09"], "text": "a line"});
+        skiff.send_here(&id, body);
+        id
+    }
+
+    // KP0L6A's ruling (22c6add3), 8 December 2026, on the lines its
+    // home refused in bursts that morning: a link's end of an older
+    // build, on eleven rooms, read its machine as no worker, so it
+    // kept what its home's and its sibling rooms' sessions said
+    // with no word of where each was heard, and a day's reading
+    // said each to its home as the room's own: 2,895 of one room's
+    // day, counted on it. A reading leaves out a line whose sender
+    // answers to a session held as another machine's and to none
+    // of this machine's. One a session here answers to as well
+    // goes, as two lanes of one quest say one name, and so does
+    // one no presence held answers to, as a session swept since.
+    #[tokio::test(start_paused = true)]
+    async fn a_days_reading_leaves_out_what_a_session_of_another_machine_said() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        made_by_tern(&room);
+        let skiff = skiff_among_rooms();
+        let lane = |session: &str| json!({"session": session, "addresses": ["QUEST1"]});
+        skiff.start_here("tide02", lane("tide02"), true);
+        skiff
+            .put_presence("lane-8", "wren", &lane("lane-8"))
+            .expect("a memory store puts");
+        let said = [
+            raw_said(&skiff, "TIDE01", 0),
+            raw_said(&skiff, "WREN09", 1),
+            raw_said(&skiff, "QUEST1", 2),
+            raw_said(&skiff, "wren09", 3),
+            raw_said(&skiff, "G0NE01", 4),
+            own_said_ago(&skiff, 3 * HOUR - 5_000, 5),
+        ];
+        let before = crate::lines::said().len();
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        // The oldest goes first, so each has gone that goes at all
+        // once the newest has.
+        let read = |heard: &[Frame]| times(heard, &said[5]) > 0;
+        let heard = keeps_until(&mut lines, read).await;
+        assert_eq!(
+            own_among(&heard, &said),
+            [0, 2, 4, 5],
+            "its own, one of a name shared, one of a session gone and one that names no \
+             sender go, the oldest first, and neither that wren's session said: {heard:?}"
+        );
+        let wanted = "skiff read back 4 of its own sessions' lines from before this link's \
+                      reach, a day back at most, and sent tern the 4 of them it isn't known to \
+                      hold; 2 more of that time were said by sessions of other machines, as \
+                      the presences held here say, and are left to those machines";
+        assert_eq!(
+            said_read_back(before),
+            [wanted],
+            "the log says how many it left to other machines"
+        );
+    }
+
+    // What tells a sender as another machine's is the presences
+    // held, so a reading of them that came up short, or that left
+    // a file out, tells of none: the session it left out may be
+    // this machine's own, answering to the name. Each line then
+    // goes as it did, and the log says why none was left out.
+    #[tokio::test(start_paused = true)]
+    async fn a_days_reading_leaves_out_none_where_the_presences_held_were_not_all_read() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        for (which, refused) in [("refused", true), ("given-up", false)] {
+            let room = dir.path().join(which);
+            made_by_tern(&room);
+            let skiff = skiff_among_rooms();
+            let gull = json!({"session": "lane-7", "addresses": ["GU11ED"]});
+            skiff
+                .put_presence("lane-7", "osprey", &gull)
+                .expect("a memory store puts");
+            let said = [raw_said(&skiff, "TIDE01", 0), raw_said(&skiff, "WREN09", 1)];
+            if refused {
+                skiff.refuse_presences(&["lane-7"]);
+            } else {
+                skiff.give_up_presences(&["lane-7"]);
+            }
+            let before = crate::lines::said().len();
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+            let read = |heard: &[Frame]| times(heard, &said[1]) > 0;
+            let heard = keeps_until(&mut lines, read).await;
+            assert_eq!(
+                own_among(&heard, &said),
+                [0, 1],
+                "a line went other than once with a presence {which}: {heard:?}"
+            );
+            let wanted = "skiff read back 2 of its own sessions' lines from before this \
+                          link's reach, a day back at most, and sent tern the 2 of them it \
+                          isn't known to hold; none of that time was left to another machine, \
+                          since the presences held here weren't all read";
+            assert_eq!(
+                said_read_back(before),
+                [wanted],
+                "the log says why none was left out, with a presence {which}"
+            );
+        }
     }
 
     // Council 000110 (F2, F13, F24 and F26), 8 December 2026: a
