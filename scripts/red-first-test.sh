@@ -43,7 +43,7 @@ while IFS= read -r git_name; do
   [[ -z ${git_name} ]] || unset "${git_name}"
 done <<< "${git_own}"
 unset git_own git_name
-unset CARGO_TARGET_DIR
+unset CARGO_TARGET_DIR RUSTC_WORKSPACE_WRAPPER RED_FIRST_THREADS CARGO_BUILD_JOBS CARGO_TERM_COLOR
 failed=0
 
 # As cargo says a run: each filter after `--` a test, `ok` where the code
@@ -57,6 +57,8 @@ failed=0
 # build: the debug lines and the units, and the program the compiler
 # is run through with that program's last line; a file `breaks` has
 # its compiler break wherever it is run through such a program; a
+# file `aborts` has its tests die by a signal, as cargo says that;
+# asked for colour, it says in colour that it compiled; a
 # file `silent` has it run no test, and a test listed in `elsewhere` is
 # named only where every target is built;
 # a file `broken` stops it compiling, a test listed in
@@ -108,7 +110,18 @@ if [[ -e breaks && -n ${RUSTC_WORKSPACE_WRAPPER:-} ]]; then
   exit 101
 fi
 if [[ -z ${BUILT_BEFORE:-} ]]; then
-  echo "   Compiling stand-in v0.1.0 ($(pwd -P))"
+  if [[ ${CARGO_TERM_COLOR:-} == always ]]; then
+    printf '\033[1m\033[32m   Compiling\033[0m stand-in v0.1.0 (%s)\n' "$(pwd -P)"
+  else
+    echo "   Compiling stand-in v0.1.0 ($(pwd -P))"
+  fi
+fi
+if [[ -e aborts ]]; then
+  echo 'error: test failed, to rerun pass `--lib`'
+  echo
+  echo 'Caused by:'
+  echo "  process didn't exit successfully: \`$(pwd -P)/deps/stand_in-0123\` (signal: 6, SIGABRT: process abort signal)"
+  exit 101
 fi
 if [[ -e silent ]]; then
   echo "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out"
@@ -3127,6 +3140,98 @@ fi
 BUILT_AS="${work}/built-as" RED_FIRST_THREADS=4 kept_run "${work}/tree" compiles fixed-build
 as_built "debug=0 units=10000 through=${through}: ${on_threads}4" \
   "code that doesn't compile is built once, threads or none"
+
+# What is built is every target a `test` commit touches, not only
+# those it adds a test to: an old test changed to ask what only the
+# fix adds doesn't build on main's code, and until the change after
+# 8 December 2026's second its target went unbuilt, so the run ended
+# well where it had ended "doesn't compile" while every target was
+# built. What tests share, in a folder under `tests`, or what the
+# crate is built by, has every target built.
+git checkout -q -b older main
+mkdir -p tests/shared
+echo '// an old test' > tests/old.rs
+echo '// what old tests share' > tests/shared/mod.rs
+commit 'feat: an old test, and what such tests share'
+git checkout -q -b old-edited older
+add_test holds '#[test]'
+echo '// an old test, asking what only the fix adds' > tests/old.rs
+commit 'test(src): hold it, and ask more of an old test'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+kept_run "${work}/tree" older old-edited
+kept 0 "red: holds" built-for "--lib --test old" \
+  "a program a test commit edits, adding no test to it, is built too"
+git checkout -q -b shared-edited older
+add_test holds '#[test]'
+echo '// shared, asking what only the fix adds' > tests/shared/mod.rs
+commit 'test(src): hold it, and ask more of what tests share'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+kept_run "${work}/tree" older shared-edited
+kept 0 "red: holds" built-for "every target" \
+  "what tests share, edited by a test commit, has every target built"
+git checkout -q -b built-by older
+add_test holds '#[test]'
+echo '# what the crate is built by' > Cargo.toml
+commit 'test(src): hold it, with what its test is built by'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+kept_run "${work}/tree" older built-by
+kept 0 "red: holds" built-for "every target" \
+  "what the crate is built by, edited by a test commit, has every target built"
+
+# The kept place lies straight above the tree cargo runs in, and
+# outlives every run, so a config another laid in it is looked for
+# as one above it is. Until that change the look began a folder up,
+# as it could while the folder was this run's own.
+mkdir -p "${shared}/red-first-kept/1/.cargo"
+touch "${shared}/red-first-kept/1/.cargo/config.toml"
+kept_run "${work}/tree" main red
+kept 2 "/red-first-kept/1/.cargo/config.toml, which lies above the folder this check clones" \
+  built-for "" "a cargo config in the kept place itself is judged past by no run"
+kept 2 "name a build folder by CARGO_TARGET_DIR with none such above it" built-for "" \
+  "and the run says to name another build folder"
+rm -r "${shared}/red-first-kept/1/.cargo"
+
+# A test that dies by a signal is no compiler breaking on its
+# threads, though cargo says both in the same words: it is built
+# once, and nothing is said of the compiler.
+git checkout -q -b aborts main
+add_test holds '#[test]'
+touch aborts
+commit 'test(src): hold it where the test dies by a signal'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+RED_FIRST_THREADS=4 kept_run "${work}/tree" main aborts
+kept 2 "said no test's result" built-for "--lib"$'\n'"every target" \
+  "a test that dies by a signal is built once for each run of it"
+if [[ ${said} == *"the compiler broke"* ]]; then
+  echo "FAIL and isn't laid to the compiler: ${said}" >&2
+  failed=1
+fi
+
+# A build folder named from where the run is asked, with no place
+# held, is the same folder to cargo, which runs in the clone: the
+# program the compiler is run through is named whole, and is there.
+got=0
+rm -f "${work}/built-as"
+said=$(cd "${work}/tree" && BUILT_AS="${work}/built-as" RED_FIRST_THREADS=4 \
+  RED_FIRST_FLOCK="${work}/no-such-flock" CARGO_TARGET_DIR=built-here \
+  bash "${check}" main red 2>&1) || got=$?
+read=""
+[[ ! -e ${work}/built-as ]] || read=$(< "${work}/built-as")
+if ((got != 0)) || [[ ${read} != "debug=0 units=10000 through=/"*"/red-first-compiler: ${on_threads}4" ]]; then
+  echo "FAIL a build folder named from the tree is named whole to cargo: it exited ${got}," \
+    "cargo was asked: ${read}, and it said: ${said}" >&2
+  failed=1
+fi
+rm -rf "${work}/tree/built-here" "${work}/built-as"
+
+# Cargo's words are read as plain ones, whatever colour the shell
+# asks them in.
+CARGO_TERM_COLOR=always expect 0 main red "red: holds" \
+  "a shell that asks cargo's words in colour is judged all the same"
 
 # With the flock a host has, where it has one: a place another shell
 # holds is passed over for as long as that shell holds it, and taken
