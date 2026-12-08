@@ -1621,7 +1621,7 @@ pub fn round_beside(
 }
 
 /// The indices of `checks` in the order they start: those that took
-/// longest at their newest pass first, and before them those never seen
+/// longest (`State::lasted`) first, and before them those never seen
 /// to pass, which may be as long. A round takes as long as its last test to end,
 /// and started by name, on 14 November the round from 05:18 began
 /// vm-guide-installs, 26 minutes long, 46 minutes in, and ended with it.
@@ -5906,7 +5906,8 @@ mod tests {
         assert!(state.settling().is_empty(), "a job settled is still kept");
     }
 
-    /// Keep that `test`'s newest pass took `seconds`.
+    /// Keep one more pass of `test`, which took `seconds`: how long a
+    /// test runs is read from its newest few (`State::lasted`).
     fn lasting(state: &State, test: &str, seconds: u64) {
         let log = state.log("s", test, 1);
         state
@@ -5914,7 +5915,18 @@ mod tests {
             .unwrap();
     }
 
-    /// A state in which vm-long's newest pass took long enough to go on
+    /// As many tests as `count`, the first just long enough to run
+    /// behind its round and each a second longer than the one before,
+    /// by one pass kept in `state`.
+    fn longs(state: &State, count: usize) -> Vec<String> {
+        let tests: Vec<String> = (0..count).map(|n| format!("vm-long-{n}")).collect();
+        for (longer, test) in (0..).zip(&tests) {
+            lasting(state, test, trailing::FROM + longer);
+        }
+        tests
+    }
+
+    /// A state in which vm-long's one pass took long enough to go on
     /// behind its round, and vm-a's a second less.
     fn long(name: &str) -> Scratch {
         let state = state(name);
@@ -5992,8 +6004,14 @@ mod tests {
         // 1165 s and the next longest test 795 s. From twenty minutes
         // the round waited for the first; from ten the second and seven
         // like it would go behind a round, where four run at once.
+        // Passes a builder already held make the first no shorter:
+        // that day vm-desktop-keeps-pace passed in 5 s so, ran in the
+        // next round as its shortest test, began last, and the round
+        // stood 22 minutes for it alone.
         let state = state("trails-eighth");
         lasting(&state, "vm-long", 1165);
+        lasting(&state, "vm-long", 5);
+        lasting(&state, "vm-long", 5);
         lasting(&state, "vm-a", 795);
         let world = long_at("h");
         let settler = Settler::new(&world, &state);
@@ -6011,7 +6029,8 @@ mod tests {
                 true,
                 false
             ),
-            "a round waited for a test of 1165 s, or left one of 795 s behind it"
+            "a round waited for a test of 1165 s, though its newest passes took 5 s, or \
+             left one of 795 s behind it"
         );
         settled(&settler);
     }
@@ -6160,26 +6179,44 @@ mod tests {
         );
     }
 
+    /// What a stand-in does as it builds so that its run goes on until
+    /// `handed` is set, and a case races no window: ten seconds bound a
+    /// machine too loaded to set it, where the case fails.
+    fn until(handed: &std::sync::Arc<AtomicBool>) -> Box<dyn Fn() + Send + Sync> {
+        let waits = std::sync::Arc::clone(handed);
+        Box::new(move || {
+            for _ in 0..2000 {
+                if waits.load(Ordering::Relaxed) {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        })
+    }
+
+    /// Whether `began` within moments of a settler's start: ten seconds
+    /// allow for a loaded machine, and a case fails rather than waits on
+    /// where it never does.
+    fn begins(began: impl Fn() -> bool) -> bool {
+        (0..2000).any(|_| {
+            let began = began();
+            if !began {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            began
+        })
+    }
+
     /// What comes of two later rounds' runs of vm-long, handed while
     /// its run at h, which exits as `exits`, is under way: the job kept
     /// as they are handed, the heads run, and the job kept at the end.
     fn handed_while_under_way(name: &str, exits: &[i32]) -> (Vec<Value>, Vec<String>, Vec<Value>) {
         let state = long(name);
         let handed = std::sync::Arc::new(AtomicBool::new(false));
-        let waits = std::sync::Arc::clone(&handed);
-        // No builder takes the run at k, so its job is kept past its end.
+        // The run at h goes on until both later runs are handed. No
+        // builder takes the run at k, so its job is kept past its end.
         let world = Stand {
-            as_it_builds: Some(Box::new(move || {
-                // The run at h goes on until both later runs are handed,
-                // so the case races no window; ten seconds bound a
-                // machine too loaded to hand them, where the case fails.
-                for _ in 0..2000 {
-                    if waits.load(Ordering::Relaxed) {
-                        break;
-                    }
-                    std::thread::sleep(Duration::from_millis(5));
-                }
-            })),
+            as_it_builds: Some(until(&handed)),
             ..long_at("h")
         }
         .exits("h", "vm-long", exits)
@@ -6189,16 +6226,7 @@ mod tests {
         let (mut under_way, mut taken, mut kept) = (false, Vec::new(), Vec::new());
         std::thread::scope(|scope| {
             settler.start(scope);
-            // The run at h begins within moments of the workers' start;
-            // ten seconds allow for a loaded machine, and the case fails
-            // rather than waits on where it never begins.
-            under_way = (0..2000).any(|_| {
-                let began = !world.built().is_empty();
-                if !began {
-                    std::thread::sleep(Duration::from_millis(5));
-                }
-                began
-            });
+            under_way = begins(|| !world.built().is_empty());
             taken = vec![
                 settler.trail(behind("h", "j")),
                 settler.trail(behind("j", "k")),
@@ -6276,7 +6304,9 @@ mod tests {
         let world = long_at("k");
         let settler = Settler::new(&world, &state);
         assert!(settler.trail(behind("s", "h")), "a run was refused");
-        lasting(&state, "vm-long", trailing::FROM - 1);
+        for _ in 0..crate::state::NEWEST {
+            lasting(&state, "vm-long", trailing::FROM - 1);
+        }
         round_beside(&world, &state, "h", &settler).unwrap();
         let kept = state.settling();
         assert_eq!(
@@ -6326,38 +6356,205 @@ mod tests {
             "a watch of one round left a test behind it, or passed a round whose long test \
              failed twice"
         );
+        let told = said(&state);
+        assert!(
+            !told.contains("no place behind the round"),
+            "a watch of one round said its long test was refused a place: {told}"
+        );
     }
 
     #[test]
     fn no_more_run_behind_their_rounds_at_once_than_the_bound() {
+        // More runs than go at once are kept where a net that left
+        // every long test behind its round hands over to this one.
         let state = state("trails-at-once");
         let tests: Vec<String> = (0..=trailing::AT_ONCE)
             .map(|n| format!("vm-long-{n}"))
             .collect();
         for test in &tests {
-            lasting(&state, test, trailing::FROM);
+            let job = Job::Trail {
+                base: "s".into(),
+                head: "h".into(),
+                test: test.clone(),
+                beside: tests.clone(),
+            };
+            state.keep_settling(test, &job.to_json()).unwrap();
         }
+        let handed = std::sync::Arc::new(AtomicBool::new(false));
+        let world = Stand {
+            head: "h".into(),
+            merges: names("h"),
+            as_it_builds: Some(until(&handed)),
+            ..Stand::default()
+        };
+        let settler = Settler::new(&world, &state);
+        settler.take_up();
+        let (mut began, mut more) = (false, true);
+        std::thread::scope(|scope| {
+            settler.start(scope);
+            began = begins(|| world.built().len() == trailing::AT_ONCE);
+            // A run begun beside as many as go at once would begin
+            // within moments, as the others did: it is looked for a
+            // fifth of a second, which load can only make too short
+            // to see one, never long enough to fail the case.
+            more = (0..40).any(|_| {
+                std::thread::sleep(Duration::from_millis(5));
+                world.built().len() > trailing::AT_ONCE
+            });
+            handed.store(true, Ordering::Relaxed);
+            settler.close();
+        });
+        assert!(began, "the runs kept never began as many as go at once");
+        assert_eq!(
+            (more, world.built().len()),
+            (false, tests.len()),
+            "more runs went behind their rounds at once than the bound, or a test kept \
+             didn't run once"
+        );
+    }
+
+    #[test]
+    fn a_round_leaves_behind_it_only_the_longest_tests_that_have_a_place() {
+        // 8 December, the round at 0ab2fb2f: fourteen tests had passed
+        // in fifteen minutes or more on a loaded machine the round
+        // before, and all fourteen were left behind the round, four at
+        // a time, so the last of them was judged later than its round
+        // would have judged it.
+        let state = state("trails-places");
+        let tests = longs(&state, trailing::AT_ONCE + 2);
+        lasting(&state, "vm-b", trailing::FROM + 9);
+        let world = Stand {
+            head: "h".into(),
+            merges: names("h"),
+            changed: changed(&format!("vm-b {}", tests.join(" "))),
+            ..Stand::default()
+        };
+        let settler = Settler::new(&world, &state);
+        // A search that waits is no run behind a round, and takes no
+        // place of theirs; its test, the longest here, is refused for
+        // the search and not for want of a place.
+        settler.hand(search_for("vm-b"));
+        let round = round_beside(&world, &state, "s", &settler);
+        let behind: Vec<bool> = tests.iter().map(|test| settler.holds(test)).collect();
+        let mut built = world.built();
+        built.sort();
+        assert_eq!(
+            (round, built, behind),
+            (
+                Ok(Round::Passed("h".into())),
+                vec![
+                    ("h".into(), "vm-b".into()),
+                    ("h".into(), "vm-long-0".into()),
+                    ("h".into(), "vm-long-1".into())
+                ],
+                vec![false, false, true, true, true, true]
+            ),
+            "a round left more tests behind it than run there at once, or not its longest"
+        );
+        let told = said(&state);
+        assert!(
+            told.contains(
+                "running long with no place behind the round, where 4 tests' runs wait or \
+                 go and 4 go at once, these run in it: vm-long-0, vm-long-1"
+            ),
+            "a round that ran its long tests with no place didn't say which: {told}"
+        );
+        settled(&settler);
+        let long = |(_, test): &(String, String)| test.starts_with("vm-long");
+        assert_eq!(
+            world.built().into_iter().filter(long).count(),
+            tests.len(),
+            "a test left behind its round, or one the round ran, didn't run once"
+        );
+    }
+
+    #[test]
+    fn a_long_test_with_no_place_that_fails_in_its_round_is_searched() {
+        // Refused its place, the test has no job in the way of the
+        // search its round hands for it.
+        let state = state("trails-unplaced");
+        let tests = longs(&state, trailing::AT_ONCE + 1);
         let world = Stand {
             head: "h".into(),
             merges: names("h"),
             changed: changed(&tests.join(" ")),
-            // Long enough that each worker begins its run while the
-            // first still goes, on a loaded machine too.
-            runs_for: Duration::from_millis(300),
+            ..Stand::default()
+        }
+        .exits("h", "vm-long-0", &[1, 1]);
+        let settler = Settler::new(&world, &state);
+        let round = round_beside(&world, &state, "s", &settler);
+        settled(&settler);
+        let held = state.hold().map(|hold| hold["test"].clone());
+        assert_eq!(
+            (round, blamed(&state), held, settler.error()),
+            (
+                Ok(Round::Failed("h".into())),
+                names("h"),
+                Some(json!("vm-long-0")),
+                None
+            ),
+            "a long test with no place behind its round failed twice in it and wasn't \
+             searched for and held"
+        );
+    }
+
+    #[test]
+    fn runs_under_way_behind_a_round_leave_no_place_for_another_test() {
+        let state = state("trails-full");
+        let tests: Vec<String> = (0..trailing::AT_ONCE + 2)
+            .map(|n| format!("vm-long-{n}"))
+            .collect();
+        let run = |test: &String, head: &str| Job::Trail {
+            base: "s".into(),
+            head: head.into(),
+            test: test.clone(),
+            beside: tests.clone(),
+        };
+        let (under, rest) = tests.split_at(trailing::AT_ONCE - 1);
+        // A run no builder took is kept though no settler holds it:
+        // its test goes behind a round whatever places are taken, as
+        // what the test came to in the round would find that job in
+        // its way.
+        state
+            .keep_settling(&rest[2], &run(&rest[2], "g").to_json())
+            .unwrap();
+        let handed = std::sync::Arc::new(AtomicBool::new(false));
+        let world = Stand {
+            head: "h".into(),
+            merges: names("h"),
+            as_it_builds: Some(until(&handed)),
             ..Stand::default()
         };
         let settler = Settler::new(&world, &state);
-        round_beside(&world, &state, "s", &settler).unwrap();
-        assert!(
-            world.built().is_empty(),
-            "a round ran a test that runs long"
-        );
-        settled(&settler);
-        let most = world.going.lock().unwrap().1;
+        let first: Vec<bool> = under
+            .iter()
+            .map(|test| settler.trail(run(test, "h")))
+            .collect();
+        let (mut under_way, mut later) = (false, Vec::new());
+        std::thread::scope(|scope| {
+            settler.start(scope);
+            under_way = begins(|| world.built().len() == under.len());
+            later = vec![
+                // A place is a test's: the run that follows one under
+                // way takes none, so the last is free for another.
+                settler.trail(run(&under[0], "j")),
+                settler.trail(run(&rest[0], "h")),
+                settler.trail(run(&rest[1], "h")),
+                settler.trail(run(&rest[2], "h")),
+            ];
+            handed.store(true, Ordering::Relaxed);
+            settler.close();
+        });
+        assert!(under_way, "the runs at h never all began");
         assert_eq!(
-            (world.built().len(), most),
-            (tests.len(), trailing::AT_ONCE),
-            "each test behind its round didn't run once, or {most} ran at once"
+            (first, later),
+            (
+                vec![true; trailing::AT_ONCE - 1],
+                vec![true, true, false, true]
+            ),
+            "a test was refused a free place behind a round, a run that follows one under \
+             way took a place, one more was taken than run there at once, or a test with \
+             a run kept was refused"
         );
     }
 
