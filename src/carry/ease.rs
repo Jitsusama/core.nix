@@ -187,8 +187,17 @@ impl Cell {
         match self.session.state {
             State::Idle => {}
             // A session put to sleep has ended its process, to start
-            // again where a carry takes it.
-            State::Ended if self.asleep => {}
+            // again where a carry takes it. It is told to go as it wakes,
+            // so one that neither a holder nor a host keeps would be told
+            // into an inbox nothing reads, its carry standing asked while
+            // it holds back every other.
+            State::Ended if self.asleep => {
+                if self.session.held.is_none() && self.session.host.is_none() {
+                    return Some(format!(
+                        "{who} is parked where no holder or host would wake it"
+                    ));
+                }
+            }
             State::Busy => return Some(format!("{who} is in a turn")),
             State::Ended | State::Unreachable => return Some(format!("{who} isn't running")),
         }
