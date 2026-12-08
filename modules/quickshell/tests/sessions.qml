@@ -266,6 +266,17 @@ ShellRoot {
         Sessions.wantsLeave(earlier(true));
         const raisedAfter = [Sessions.putOff.LIVE01 === true, Sessions.rang(live) === null];
         Sessions.wantsLeave({});
+        // Put off by the name of an ask its row showed, which the session
+        // has since left for another: held to that name alone, the kind
+        // standing now being none of its, so the one standing needs him.
+        Sessions.putOffWant("live01", "LIVE01 question-0");
+        const namedEarlier = [Sessions.wantsLeft.LIVE01, Sessions.putOff.LIVE01 === true];
+        Sessions.wantsLeave({});
+        expect("an ask put off by a name its session no longer stands on keeps no kind, "
+            + "and the one standing needs him",
+            JSON.stringify(namedEarlier) === JSON.stringify([
+                { known: "LIVE01 question-0", kind: "", visited: false }, false]),
+            JSON.stringify(namedEarlier));
         expect("an ask put off stays out as its session raises it anew, and through his going "
             + "there, and the next it raises after that needs him",
             JSON.stringify([raisedAnew, beenTo, raisedAfter]) === JSON.stringify([
