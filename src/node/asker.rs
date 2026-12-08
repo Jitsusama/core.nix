@@ -68,10 +68,12 @@ const PS: &str = "bin/ps";
 /// Where `lsof` is found under the folder a machine's tools are in.
 const LSOF: &str = "usr/sbin/lsof";
 
-/// How long a machine's tool is waited on. `ps` and `lsof` answer in
-/// well under a second, and one that answers nothing, as `lsof` may
-/// of a file on a mount that answers nothing, would hold the thread
-/// that asked for as long as it ran.
+/// How long a machine's tool is given before it is killed. `ps` and
+/// `lsof` answer in well under a second, and one that answers
+/// nothing would hold the thread that asked for as long as it ran.
+/// It bounds a tool a kill ends, and not one the kernel can't end,
+/// as `lsof` may be on a mount that answers nothing: the wait after
+/// the kill has no bound ([`ran`]).
 const PATIENCE: Duration = Duration::from_secs(5);
 
 /// How often a tool that has said all it will is looked at for
@@ -1679,13 +1681,19 @@ fn tool(root: &Path, name: &str) -> Option<Command> {
 /// was still running or still writing when that time was up, in
 /// which case it is killed and waited for, so the tool itself is not
 /// left running. What it started may be, and while that holds the
-/// tool's output open it keeps the thread that reads it and nothing
-/// more. The wait after the kill has no bound of its own, so a tool
+/// tool's output open it keeps the thread that reads it, the end of
+/// the pipe that thread holds, and whatever it goes on to write,
+/// held with no bound. The wait after the kill has no bound of its
+/// own, so a tool
 /// the kernel can't end still holds whoever asked; and what a tool
 /// writes inside its time is read whole, whatever its size.
 /// It is given no input, and what it says of its errors goes nowhere.
-/// A `ps` so cut off tells nothing of any process, and of what reads
-/// that, one takes doubt as leave: [`may_say`], which see.
+/// A `ps` so cut off tells nothing of any process. Of what reads
+/// that, [`may_say`] takes doubt as leave, which see; and two that
+/// prove nothing read an asker with no forebear seen as one with
+/// none: [`charged`], so a start asked below a pi then counts toward
+/// no cell's limit, and [`claimed_above`], so no claim above the
+/// asker limits it.
 fn ran(mut tool: Command) -> Option<Vec<u8>> {
     use std::io::Read as _;
     let asked = Instant::now();
@@ -1843,10 +1851,13 @@ fn second_of(month: &str, day: &str, time: &str, year: &str) -> Option<i64> {
 /// Whether process `pid` holds open the log pi keeps of `session` in
 /// `logs`, as `lsof -n -P -w -p PID -Fn` under `root` names each file
 /// it holds open, on a line that begins `n`, and ends well in its
-/// time ([`holds_log`], [`ran`]). It is asked for no host's name
-/// (`-n`), no port's (`-P`) and no warning (`-w`): a file's line is
-/// the same without them, and a lookup for each socket the process
-/// holds is time a slow resolver could stretch past what is waited.
+/// time ([`holds_log`], [`ran`]). It is asked to look up no network
+/// name (`-n`) and no port's (`-P`): a log's line is the same
+/// without them, and a lookup for each socket the process holds is
+/// time a slow resolver could stretch past what is waited, which
+/// was reasoned and not seen. It is asked for no warning too
+/// (`-w`), which changes nothing read here, since what a tool says
+/// of its errors goes nowhere ([`ran`]).
 fn lists_log(root: &Path, pid: i32, logs: &Path, session: &str) -> bool {
     let Some(held) = tool(root, LSOF).and_then(|mut lsof| {
         lsof.args(["-n", "-P", "-w", "-p", &pid.to_string(), "-Fn"]);
