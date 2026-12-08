@@ -688,8 +688,9 @@ enum Action {
     /// Each is a JSON line, the newest last.
     #[command(after_help = "Example:\n  mycelium messages quest.* --limit 5")]
     Messages {
-        /// Which groups, such as `quest.*`.
-        #[arg(default_value = ">")]
+        /// Which groups, such as `quest.*`, or as the mesh writes them:
+        /// `@4UHC5Q`, `#quest/*`.
+        #[arg(default_value = ">", value_parser = Pattern::said)]
         groups: Pattern,
         /// At most this many.
         #[arg(long, default_value_t = 20)]
@@ -938,8 +939,9 @@ enum Action {
     /// Each is a JSON line, the latest messages first.
     #[command(after_help = "Example:\n  mycelium watch quest.*")]
     Watch {
-        /// Which groups' messages, such as `quest.*`.
-        #[arg(default_value = ">")]
+        /// Which groups' messages, such as `quest.*`, or as the mesh
+        /// writes them: `@4UHC5Q`, `#quest/*`.
+        #[arg(default_value = ">", value_parser = Pattern::said)]
         groups: Pattern,
         /// How many of the latest messages come first.
         #[arg(long, default_value_t = 20)]
@@ -1068,8 +1070,9 @@ struct Sending {
     /// or pivot.
     #[arg(long, value_parser = intent)]
     intent: Option<Intent>,
-    /// The groups it goes to, such as `peer.4uhc5q`.
-    #[arg(required = true)]
+    /// The groups it goes to, such as `peer.4uhc5q`, or as the mesh
+    /// writes them: `@4UHC5Q`, `#quest/4uhc5q`.
+    #[arg(required = true, value_parser = Group::said)]
     groups: Vec<Group>,
     /// What is said, or `-` to read it from standard input, so it
     /// never sits in a command line every process here can read.

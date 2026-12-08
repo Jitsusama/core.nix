@@ -28,6 +28,32 @@ impl fmt::Display for InvalidName {
 
 impl std::error::Error for InvalidName {}
 
+impl InvalidName {
+    /// This refusal, of the word as it was `said` rather than as the node
+    /// would write it.
+    fn of(self, said: &str) -> Self {
+        Self {
+            name: said.to_owned(),
+            ..self
+        }
+    }
+}
+
+/// How the node writes the group or pattern `said` names: the mesh's
+/// `@4UHC5Q` as `peer.4uhc5q`, its `#quest/4uhc5q` as `quest.4uhc5q`, and
+/// the node's own spelling in whatever case as it is in lower, since the
+/// mesh shows an address in capitals.
+fn written(said: &str) -> String {
+    let named = if let Some(address) = said.strip_prefix('@') {
+        format!("peer.{address}")
+    } else if let Some(group) = said.strip_prefix('#') {
+        group.replace('/', ".")
+    } else {
+        said.to_owned()
+    };
+    named.to_lowercase()
+}
+
 /// A group's name: dot-separated tokens of lowercase letters, digits, `-`
 /// and `_`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -40,6 +66,15 @@ impl Group {
         let name = name.into();
         check(&name, false)?;
         Ok(Self(name))
+    }
+
+    /// The group `said` names as a person or a session types it: the
+    /// node's own spelling in any case, or the mesh's, `@4UHC5Q` for the
+    /// peer's own group and `#quest/4uhc5q` for a quest's. A command takes
+    /// its groups so, since the mesh's are the spellings a session is
+    /// shown; what the node keeps and is sent is [`Group::new`]'s.
+    pub fn said(said: &str) -> Result<Self, InvalidName> {
+        Self::new(written(said)).map_err(|refused| refused.of(said))
     }
 
     /// The name as written.
@@ -92,6 +127,13 @@ impl Pattern {
         let pattern = pattern.into();
         check(&pattern, true)?;
         Ok(Self(pattern))
+    }
+
+    /// The pattern `said` names as a person or a session types it, read
+    /// as [`Group::said`] reads a group: `#quest/*` hears what `quest.*`
+    /// hears.
+    pub fn said(said: &str) -> Result<Self, InvalidName> {
+        Self::new(written(said)).map_err(|refused| refused.of(said))
     }
 
     /// The pattern that hears every group.

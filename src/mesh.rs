@@ -130,12 +130,10 @@ pub fn carried_leases(holdings: &[Value], session: &str) -> Vec<Value> {
 /// The group a mesh target names: `@4UHC5Q` is the peer's own group
 /// `peer.4uhc5q`, and `#quest/4uhc5q` is `quest.4uhc5q`.
 pub fn group_for(target: &str) -> Option<Group> {
-    let name = if let Some(address) = target.strip_prefix('@') {
-        format!("peer.{address}")
-    } else {
-        target.strip_prefix('#')?.replace('/', ".")
-    };
-    Group::new(name.to_lowercase()).ok()
+    target
+        .starts_with(['@', '#'])
+        .then(|| Group::said(target).ok())
+        .flatten()
 }
 
 /// The mesh target a group is written as: the peer's own group
