@@ -152,6 +152,69 @@ async fn an_end_answered_as_another_of_its_machines_own_holds_is_noted_of_neithe
     );
 }
 
+/// What skiff answers OAR001, asking as a session, of the end of
+/// `a1`, which its book says that cell started on tern, where tern
+/// holds it and `says` what tern answers or `refusing` why not.
+async fn oar_ends_a1(says: Option<(&str, &str)>, refusing: Option<&str>) -> Reply {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "a1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    lane_on(&store, ("0a01", "LANE01"), ("tern", "a1"), 0);
+    let skiff = started(dir.path(), &store);
+    let _ends = match says {
+        Some(says) => skiff.asks.ending_another_as("tern", "a1", says),
+        None => skiff.asks.ending_as("tern", "a1", refusing),
+    };
+    let sessions = skiff.lock().state.sessions();
+    let asker = hold::end::Asker::Session("OAR001".to_owned());
+    skiff.end_away("a1", asker, (None, None), &sessions).await
+}
+
+// Our council 000145, 8 December 2026: a session that ended its
+// start on another machine at the node's own socket was handed that
+// machine's answer whole, as a cell at the worker socket was until
+// that day. It is answered of the machine and hold this node asked,
+// and refused where the answer is of another hold, naming the hold
+// asked alone.
+#[tokio::test]
+async fn a_session_is_answered_of_the_hold_this_node_asked_to_end_away() {
+    match oar_ends_a1(Some(("osprey", "a1")), None).await {
+        Ok(Response::Ended { machine, held, .. }) => assert_eq!(
+            (machine.as_str(), held.as_str()),
+            ("tern", "a1"),
+            "the machine this node asked, whatever name it gave itself"
+        ),
+        other => panic!("tern takes the end its starter asks: {other:?}"),
+    }
+    let refused = oar_ends_a1(Some(("osprey", "b1")), None).await;
+    let why = refused.expect_err("an answer of another hold is refused");
+    assert!(
+        why.starts_with("tern answered the end of a1 as an end of another hold"),
+        "the lane asked may still run: {why}"
+    );
+    assert!(
+        !why.contains("b1") && !why.contains("osprey"),
+        "nothing tern named reaches the session: {why}"
+    );
+}
+
+// The same council: why that machine refused went back whole, any
+// length and any character, as this node's refusal. It is said after
+// this node's words of the hold and machine asked, as that machine's
+// or the link's to it, since a link that failed refuses here too.
+#[tokio::test]
+async fn why_an_end_away_was_refused_reaches_a_session_plain_and_bounded() {
+    let chosen = format!("b1 ended\non osprey\u{1b}[2J{}", "x".repeat(2000));
+    let refused = oar_ends_a1(None, Some(&chosen)).await;
+    let why = refused.expect_err("tern refuses");
+    let opens = "a1 wasn't ended on tern, as it or the link to it said: ";
+    assert!(why.starts_with(opens), "this node's words first: {why}");
+    let its = why.strip_prefix(opens).unwrap_or_default();
+    let plain = format!("b1 ended on osprey [2J{} (cut short)", "x".repeat(578));
+    assert_eq!(its, plain, "one line, and 600 characters of it");
+}
+
 /// Whether skiff's file of relayed ends in `dir` keeps any going as
 /// a move on.
 fn keeps_a_move_on(dir: &Path) -> bool {

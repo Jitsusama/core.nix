@@ -190,7 +190,8 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
     }
     assert_eq!(ended_for(&ends).len(), 1, "and tern is asked no more");
 
-    // Why its room refuses the end is said as that room's own words.
+    // Why its room refuses the end is said as that room's or the
+    // link's to it, after this node's words.
     let wren = room
         .asks
         .ending_as("wren", "3e3e3e3e", Some("3e3e3e3e isn't held here"));
@@ -198,9 +199,9 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
     sprouts(&room, asked).await.expect("it sprouts on wren");
     assert_eq!(
         asks_socket(&room, &end("3e3e3e3e")).await,
-        json!({"Err": "wren refused the end of 3e3e3e3e, in its own words: \
+        json!({"Err": "3e3e3e3e wasn't ended on wren, as it or the link to it said: \
                        3e3e3e3e isn't held here"}),
-        "as wren refused it, said as wren's"
+        "as wren refused it, said as no word of this node's"
     );
     assert_eq!(ended_for(&wren).len(), 1, "asked of wren once");
 
@@ -427,7 +428,7 @@ async fn why_a_room_refused_an_end_reaches_its_cell_as_that_rooms_plain_and_boun
     answers_to(&room, "4UHC5Q");
     let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
     let why = ended["Err"].as_str().unwrap_or_default();
-    let opens = "tern refused the end of 7e7e7e7e, in its own words: ";
+    let opens = "7e7e7e7e wasn't ended on tern, as it or the link to it said: ";
     assert!(
         why.starts_with(opens),
         "this node's words come first: {why}"

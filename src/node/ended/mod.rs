@@ -251,6 +251,32 @@ pub fn coming_back<'a>(
     carried
 }
 
+/// What a session is told where `machine`, asked by this node to
+/// end the hold `held`, answered of another hold: the hold asked
+/// alone, since that one may still run and the other is no word of
+/// this node's. The log names the hold it answered of
+/// ([`lost::Telling::end_answered`]).
+pub(in crate::node) fn answered_another(machine: &str, held: &str) -> String {
+    format!(
+        "{machine} answered the end of {held} as an end of another hold, so {held} may \
+         still run there: this node's log names the hold it answered of"
+    )
+}
+
+/// What a session is told where the end of the hold `held` this
+/// node asked of `machine` came back refused: this node's words of
+/// the hold and machine it asked, and then `why`, which that machine
+/// chose, or this node's link to it where the end never reached it,
+/// plain and bounded as a refusal passed on is
+/// ([`super::stood::plain`]), so it moves no terminal and is read as
+/// no word of this node's.
+pub(in crate::node) fn unended(machine: &str, held: &str, why: &str) -> String {
+    format!(
+        "{held} wasn't ended on {machine}, as it or the link to it said: {}",
+        super::stood::plain(why)
+    )
+}
+
 /// The records `ended` makes, by key.
 pub fn records(ended: Vec<(String, i64, Value)>) -> BTreeMap<String, Value> {
     ended
