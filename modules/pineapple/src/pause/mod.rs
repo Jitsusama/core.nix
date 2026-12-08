@@ -278,7 +278,8 @@ fn undo(
 /// resume is under way: while a stop-all stands, freezes agents' work and
 /// stops agents' timers started since, and each minute refuses agents'
 /// starts found open, adding each to what it paused so its resume undoes
-/// them too; once its record is resumed, however that was, undoes what
+/// them too, or where its record can't be written those it names
+/// already; once its record is resumed, however that was, undoes what
 /// it paused, as [`settle`] does, but never while a newer stop-all
 /// stands, whose hold that undo would let go. It holds this machine
 /// alone: one the stop reached keeps nothing a look there reads, so
@@ -292,6 +293,21 @@ pub fn tend(
     state: &Path,
     host: &str,
     at: u64,
+    runs: &mut dyn Runs,
+) -> io::Result<Tended> {
+    let mut unnoted = standing::Unnoted::default();
+    tend_minding(plan, state, host, (at, &mut unnoted), runs)
+}
+
+/// Tends as [`tend`] does, minding in `unnoted` when each standing
+/// stop's starts were asked with its record unwritten, which only a
+/// caller that keeps it from look to look paces to each minute: `tend`
+/// keeps none, so asks at each look.
+fn tend_minding(
+    plan: &Plan,
+    state: &Path,
+    host: &str,
+    (at, unnoted): (u64, &mut standing::Unnoted),
     runs: &mut dyn Runs,
 ) -> io::Result<Tended> {
     let Some(_held) = try_lock(state)? else {
@@ -343,7 +359,7 @@ pub fn tend(
                 }
             }
             tended.unheld.extend(again.unheld);
-            if let Some(asked) = standing::hold_starts(plan, state, paused, at, runs) {
+            if let Some(asked) = standing::hold_starts(plan, state, paused, at, unnoted, runs) {
                 starts.gather(&mut tended, asked);
             }
             tended.stood.push(id);

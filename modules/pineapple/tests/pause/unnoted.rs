@@ -1,0 +1,217 @@
+//! What a standing stop asks of agents' starts where its record can't
+//! be written: the realms the record names already are asked refused
+//! all the same, each minute by what the daemon holds from look to
+//! look, and no other realm is.
+
+use std::fs;
+use std::path::Path;
+
+use pineapple::pause::{self, Plan, Runs, Tending};
+
+use super::reach::joining;
+use super::standing::{Blocked, whys};
+use super::{FORKS, Machine, asked_with, json, machine, scratch};
+
+/// The journal's lines for a look at `at` by the one `tending`, after
+/// something let the realm `work`'s starts go.
+fn looked(
+    tending: &mut Tending,
+    realms: &Plan,
+    state: &Path,
+    at: u64,
+    here: &mut Machine,
+) -> Vec<String> {
+    let _held = FORKS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    here.asked.clear();
+    here.held.remove("work");
+    tending.tend(realms, state, "here", at, here)
+}
+
+const UNNOTED: &str = "<4>couldn't note that agents' starts are asked refused again, so only \
+                       those the stop's record names already are asked: ";
+const OTHERS: &str = "; where others stand open agents may start through the stop, and the \
+                      note is tried again at each look; told again hourly while it fails the \
+                      same way, line 1 of at most 4 in the last hour";
+
+#[test]
+fn a_record_that_cant_be_written_has_the_starts_it_names_refused_again_each_minute() {
+    let state = scratch("unnoted-named");
+    let mut here = machine();
+    // The stop refuses the one realm's starts, and the other's node
+    // refuses its hold, so the record names the one.
+    let realms = joining(&["work", "late"]);
+    pause::stop(&realms, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let record = state.join("paused/stop-all-1.json");
+    assert_eq!(
+        json(&record)["starts"],
+        serde_json::json!(["work"]),
+        "the stop keeps the realm whose starts it refused"
+    );
+    fs::create_dir_all(state.join("paused/stop-all-1.new")).expect("a folder in the way");
+    let mut tending = Tending::default();
+    let asks = |here: &Machine| asked_with(here, "mycelium starts");
+    let again = [
+        "mycelium starts list --realm work",
+        "mycelium starts list --realm late",
+        "mycelium starts stop --realm work",
+    ];
+    let first = looked(&mut tending, &realms, &state, 60_001, &mut here);
+    assert!(
+        asks(&here) == again
+            && first.len() == 2
+            && first[0] == "refused agents' starts again in work, open while a stop stands"
+            && first[1].starts_with(UNNOTED)
+            && first[1].ends_with(OTHERS),
+        "a realm the record names is asked refused though nothing can be noted, as its \
+         resume lets it go already, and one it doesn't name is left unasked and told \
+         as that: {:?} {first:?}",
+        asks(&here)
+    );
+    for at in [60_003, 120_000] {
+        let waiting = looked(&mut tending, &realms, &state, at, &mut here);
+        assert!(
+            asks(&here).is_empty() && waiting.is_empty(),
+            "a look at {at}, within the minute, asks nothing of starts though the record \
+             holds no time of the ask, and tells nothing again: {:?} {waiting:?}",
+            asks(&here)
+        );
+    }
+    // A minute on, and then at once after a clock stepped back.
+    for at in [120_001, 90_000] {
+        let minute = looked(&mut tending, &realms, &state, at, &mut here);
+        assert!(
+            asks(&here) == again && minute.iter().all(|line| !line.starts_with(UNNOTED)),
+            "a look at {at} asks them again, the note's failure told already: {:?} {minute:?}",
+            asks(&here)
+        );
+    }
+    assert!(
+        json(&record)["starts"] == serde_json::json!(["work"])
+            && json(&record)["starts_asked"] == 1,
+        "the record is as the stop wrote it: {}",
+        json(&record)
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_look_that_keeps_nothing_between_looks_asks_named_starts_at_each() {
+    let state = scratch("unnoted-unminded");
+    let mut here = machine();
+    let realms = joining(&["work"]);
+    pause::stop(&realms, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    fs::create_dir_all(state.join("paused/stop-all-1.new")).expect("a folder in the way");
+    for at in [60_001, 60_003] {
+        here.held.remove("work");
+        let tended = super::standing::tended(&realms, &state, at, &mut here);
+        assert!(
+            tended.refused == ["work"] && tended.asked_starts,
+            "a tend alone holds no time of the ask, so at {at} it asks: {:?}",
+            here.asked
+        );
+    }
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_realm_found_open_that_cant_be_kept_leaves_those_the_record_names_asked() {
+    let state = scratch("unnoted-unkept");
+    let realms = joining(&["work", "late"]);
+    let mut here = Blocked {
+        machine: machine(),
+        way: state.join("paused/stop-all-1.new"),
+        at: "starts list",
+    };
+    pause::stop(&realms, &state, "stop-all-1", "here", 1, &mut here.machine).expect("stops");
+    here.machine.late_takes = true;
+    here.machine.held.remove("work");
+    here.machine.asked.clear();
+    let unkept = {
+        let _held = FORKS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        pause::tend(&realms, &state, "here", 60_001, &mut here).expect("tends")
+    };
+    let told = whys(&unkept);
+    assert!(
+        asked_with(&here.machine, "mycelium starts stop") == ["mycelium starts stop --realm work"]
+            && unkept.refused == ["work"]
+            && told.len() == 1
+            && told[0].starts_with(
+                "couldn't note that agents' starts are asked refused again, so only those \
+                 the stop's record names already are asked: "
+            )
+            && told[0].ends_with(
+                "; where others stand open agents may start through the stop, and they are \
+                 listed again in a minute"
+            ),
+        "the realm the record names is asked refused, and the one it couldn't keep isn't, \
+         though its node would take the hold: {:?} {told:?}",
+        here.machine.asked
+    );
+    let record = json(&state.join("paused/stop-all-1.json"));
+    assert!(
+        record["starts"] == serde_json::json!(["work"]) && record["starts_asked"] == 60_001,
+        "the record names what it did, and when it was asked: {record}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+/// The stand-in machine, where something lets the realm `work`'s
+/// starts go ahead of each list of them.
+struct LetGo(Machine);
+
+impl Runs for LetGo {
+    fn run(&mut self, program: &Path, args: &[String]) -> Result<String, String> {
+        if args.join(" ") == "starts list --realm work" {
+            self.0.held.remove("work");
+        }
+        self.0.run(program, args)
+    }
+}
+
+#[test]
+fn a_realm_left_unasked_beside_one_asked_isnt_told_as_refused_by_a_stop_before() {
+    const OPEN: &str = r#"{"Ok":{"Starts":{"stopped":false,"newest":[]}}}"#;
+    const HELD: &str = r#"{"Ok":{"Starts":{"stopped":true,"newest":[]}}}"#;
+    let state = scratch("unnoted-beside");
+    let realms = joining(&["reads", "work"]);
+    let mut here = LetGo(machine());
+    pause::stop(&realms, &state, "stop-all-1", "here", 1, &mut here.0).expect("stops");
+    pause::stop(&realms, &state, "stop-all-2", "here", 2, &mut here.0).expect("stops again");
+    // The second stop's record names the one realm and takes nothing
+    // more; each realm's starts are let go ahead of each stop's list.
+    let record = state.join("paused/stop-all-2.json");
+    let mut names_one = json(&record);
+    names_one["starts"] = serde_json::json!(["work"]);
+    fs::write(&record, names_one.to_string()).expect("a record naming one realm");
+    fs::create_dir_all(state.join("paused/stop-all-2.new")).expect("a folder in the way");
+    here.0.says.insert("list", vec![OPEN.to_owned()]);
+    here.0.says.insert("stop", vec![HELD.to_owned()]);
+    here.0.asked.clear();
+    let look = {
+        let _held = FORKS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        pause::tend(&realms, &state, "here", 60_003, &mut here).expect("tends")
+    };
+    let stops = asked_with(&here.0, "mycelium starts stop");
+    assert!(
+        stops
+            == [
+                "mycelium starts stop --realm reads",
+                "mycelium starts stop --realm work",
+                "mycelium starts stop --realm work",
+            ]
+            && look.refused == ["work"]
+            && whys(&look).len() == 1,
+        "the first stop's ask refuses both, and the second's, which can't be noted, lists \
+         both open again and asks only the one its record names: the other stands open \
+         with no ask after, so it isn't told as refused: {stops:?} {:?} {:?}",
+        look.refused,
+        whys(&look)
+    );
+    let _ = fs::remove_dir_all(&state);
+}
