@@ -56,3 +56,36 @@ async fn a_worker_asks_how_sessions_stand_by_the_line_the_nodes_own_socket_takes
     drop(stop);
     node.await.expect("the node ended").expect("it ended well");
 }
+
+// Our round on this change (F1, F14, F18, F23): the log's line said
+// how many ids an ask named, and a line is left unsaid for a minute
+// by its whole text, so an asker that named another count each time
+// had a line written at every ask and pushed every other reader's
+// line out of what the log remembers having said.
+#[tokio::test]
+async fn the_log_says_a_worker_asked_once_however_many_each_ask_names() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
+    tokio::task::spawn_blocking(move || {
+        for most in [7, 9, 11] {
+            let many: Vec<String> = (0..most).map(|n| format!("0f{n:04}")).collect();
+            let said = Client::connect(&worker).ask(&json!({"Stands": many}));
+            let stands = said["Ok"]["Stands"].as_object().map(serde_json::Map::len);
+            assert_eq!(stands, Some(most), "each id is answered: {said}");
+        }
+    })
+    .await
+    .expect("the worker's side ran");
+    drop(stop);
+    node.await.expect("the node ended").expect("it ended well");
+    let lines: Vec<String> = (crate::lines::said().into_iter())
+        .filter(|line| line.contains("asked how"))
+        .collect();
+    assert!(
+        lines.len() <= 1,
+        "three asks of three counts within a minute are one line at most: {lines:?}"
+    );
+}

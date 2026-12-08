@@ -7,7 +7,7 @@
 //! record wouldn't tell as it is asked.
 
 use super::every_end::{began, ended, looks, session};
-use super::told_lost::started;
+use super::told_lost::{ended_here, started};
 use super::*;
 
 /// A quest a session here works on.
@@ -335,5 +335,116 @@ async fn an_ask_names_two_hundred_and_fifty_six_ids_at_most() {
         twice,
         json!({"Ok": {"Stands": {"0e52": {"is": "runs"}}}}),
         "an id named twice is answered once"
+    );
+}
+
+// Our round on this change (F3, F10, F26): a room's node lets a
+// seat's presence go as its hold ends, so the session a tree there
+// was cut for is in no list of sessions, and no case asked of one.
+// It is answered as the record keeps it, and not at all while the
+// marks of parks can't be read, a look or none: nothing here says
+// then that it isn't parked to be woken.
+#[tokio::test]
+async fn a_seat_whose_hold_is_over_is_answered_with_no_presence_of_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    let held = dir.path().join("held");
+    let mut let_go = LetGo::default();
+    for (id, hold) in [("0e71", "5e551071"), ("0e72", "5e551072")] {
+        let (holder, program) = holds_for_real(&held, hold);
+        let_go.0.extend([holder, program]);
+        let says = json!({"session": id, "addresses": [id.to_ascii_uppercase()],
+                          "groups": [], "busy": false, "state": "listening",
+                          "at": jiff::Timestamp::now().to_string(),
+                          "owner": {"pid": std::process::id()},
+                          "wake": held.join(format!("{hold}.wake"))});
+        store.start_here(id, says, true);
+    }
+    let skiff = started(dir.path(), &store);
+    let ids = ["0e71", "0e72"];
+    let seats = stands(&skiff, &ids);
+    for id in ids {
+        assert_eq!(seats[id], json!({"is": "runs"}), "{id}: {seats}");
+    }
+
+    // Each hold ends as asked, and the node lets its presence go;
+    // the second seat stands on kestrel after, as one that went on.
+    for (id, hold) in [("0e71", "5e551071"), ("0e72", "5e551072")] {
+        fs::remove_file(held.join(format!("{hold}.json"))).expect("its record goes");
+        ended_here(dir.path(), hold, 0, &json!({"code": 0, "asked": true}));
+        store.remove_own_presence(id).expect("its presence goes");
+    }
+    let later = jiff::Timestamp::now() + jiff::SignedDuration::from_secs(5);
+    let there = json!({"session": "0e72", "addresses": ["0E72"], "groups": [],
+                       "busy": false, "state": "listening", "at": later.to_string()});
+    store.start_elsewhere("0e72", "kestrel", there);
+    looks(&skiff);
+    let seats = stands(&skiff, &ids);
+    assert_eq!(seats["0e71"]["is"], "ended", "its hold is over: {seats}");
+    assert_eq!(
+        seats["0e72"],
+        json!({"is": "unknown"}),
+        "the one that went on is that machine's to say: {seats}"
+    );
+    assert_eq!(
+        said_ended(&skiff, &ids),
+        ended(&skiff),
+        "as the record tells"
+    );
+
+    let mark = held.join("5e551053.kept");
+    fs::write(&mark, "0".repeat(4097)).expect("a mark past what one holds");
+    let seats = stands(&skiff, &ids);
+    assert_eq!(
+        seats["0e71"],
+        json!({"is": "unknown"}),
+        "none is ended while a mark can't be read, before any look: {seats}"
+    );
+    fs::remove_file(&mark).expect("the mark goes");
+    assert_eq!(stands(&skiff, &ids)["0e71"]["is"], "ended", "and is again");
+}
+
+// The same round (F12, F13): a line the file keeps says what was so
+// when a node last looked, which may be one that ran before this
+// one, so none is answered ended until this node has looked; and
+// since when is the record's own word, the time it first saw the
+// end.
+#[tokio::test]
+async fn none_is_answered_ended_before_the_node_looked_and_since_is_the_records() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ago = |days: i64| {
+        let at = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(24 * days);
+        at.to_string()
+    };
+    let day = ago(1);
+    let lines = [
+        json!({"began": ago(2)}),
+        json!({"session": "0e58", "since": day, "at": day, "why": "ended"}),
+        json!({"session": "0e59", "since": day, "at": day, "until": day, "to": "kestrel"}),
+    ];
+    let said: String = lines.iter().map(|line| line.to_string() + "\n").collect();
+    fs::write(dir.path().join("ends-work.jsonl"), said).expect("the file");
+    let store = Memory::default();
+    let processes = Processes::Folder("/nowhere/proc".into()).unattended();
+    let skiff = holding_skiff(dir.path(), store.clone(), None, processes);
+    let ids = ["0e58", "0e59"];
+    let before = stands(&skiff, &ids);
+    assert_eq!(
+        before["0e58"],
+        json!({"is": "unknown"}),
+        "not ended before this node looked: {before}"
+    );
+    assert_eq!(
+        before["0e59"],
+        json!({"is": "carried", "to": "kestrel"}),
+        "one kept as carried keeps what was held for it, a look or none: {before}"
+    );
+    looks(&skiff);
+    let after = stands(&skiff, &ids);
+    assert_eq!(
+        after["0e58"],
+        json!({"is": "ended", "since": day}),
+        "once it has looked, since when the record first saw it ended: {after}"
     );
 }
