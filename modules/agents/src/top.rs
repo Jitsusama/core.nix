@@ -247,12 +247,17 @@ fn act_rows<'a>(
     let address = address(row);
     let parent = key_of(address);
     ids.map(|id| {
-        json!({
+        let mut act = json!({
             "key": format!("{parent}:{id}"), "thing": format!("verb:agent:{id}"),
             "place": PLACE, "parent": parent, "kind": "act", "depth": depth,
             "name": words.acts.word(id), "glyph": words.act_glyphs.word(id),
             "hue": "action", "side": [], "acts": [row.act(id)],
-        })
+        });
+        // Carry Home says the quest and the machine it sends.
+        if let Some(sends) = row.carry_sends(words).filter(|_| id == "carry") {
+            act["note"] = json!(sends);
+        }
+        act
     })
     .collect()
 }
@@ -819,6 +824,15 @@ mod tests {
         let rows = top(&[away("HARBOR", 0), away("TIDES1", 1)]);
         let carry = found(&rows, "row:agents-top:HARBOR:carry");
         assert_eq!(carry["name"], "Carry Home", "named by the words: {carry}");
+        assert_eq!(
+            carry["note"], "QEST-20261115-HARBOR to skiff",
+            "it says the quest and the machine that go: {carry}"
+        );
+        assert_eq!(
+            found(&rows, "row:agents-top:HARBOR:pause").get("note"),
+            None,
+            "no other act says so"
+        );
         assert_eq!(
             carry["acts"],
             json!([{"key": "verb:agent:carry",

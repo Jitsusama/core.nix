@@ -142,6 +142,43 @@ QtObject {
         Expect.same("a row served no carry asks the node nothing, and says so on its row",
             unserved.told, [["becomes", "agent:P", side, "Harbour", "carry back"],
                 ["refused", "agent:P", "its row named no carry to send"]]);
+
+        // What he presses is what goes: its row says the quest and the
+        // machine the rebuilt ask names, and nothing for what's never sent.
+        const says = { sends: "{quest} to {machine}" };
+        Expect.same("a Carry Home says the quest and the machine it sends",
+            [CarryBack.sends(ask, says), CarryBack.sends({ ask: "update", quest: ask.quest,
+                to: "skiff" }, says), CarryBack.sends(undefined, says)],
+            ["QEST-20261115-HARBOR to skiff", "", ""]);
+
+        // Home is this machine as the node names it, and a row naming any
+        // other sends nothing, whatever made the row.
+        const away = recording();
+        CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask, home: ["tern"] },
+            Object.assign({ elsewhere: "its row named another machine than this one" }, words),
+            away);
+        Expect.same("a Carry Home to any machine but this one is never sent",
+            away.told, [["becomes", "agent:P", side, "Harbour", "carry back"],
+                ["refused", "agent:P", "its row named another machine than this one"]]);
+        const here = recording();
+        CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask,
+            home: ["tern", "skiff"] }, words, here);
+        Expect.same("and one to this machine is", here.told.slice(1), [["find", ask]]);
+
+        // Asked once: a Return held, or pressed again while the node
+        // carries, asks no second carry until the first is answered.
+        const asking = {};
+        const first = recording();
+        const again = recording();
+        CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask, asking }, words, first);
+        CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask, asking }, words, again);
+        Expect.same("a carry still unanswered is not asked again, nor its row drawn again",
+            [first.told.length, again.told], [2, []]);
+        first.answer({ id: 3, refused: true, error: { message: "skiff is out of reach" } });
+        const later = recording();
+        CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask, asking }, words, later);
+        Expect.same("and once answered, refused or carried, it can be asked again",
+            later.told.slice(1), [["find", ask]]);
     }
 
     function carrying() {

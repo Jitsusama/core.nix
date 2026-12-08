@@ -515,6 +515,8 @@
       "said": {
         "carrying": "carrying home",
         "carried": "carried home to {machine}",
+        "sends": "{quest} to {machine}",
+        "elsewhere": "its row named another machine than this one",
         "unanswered": "its machine didn't answer",
         "unread": "its refusal couldn't be read",
         "unasked": "its row named no carry to send"

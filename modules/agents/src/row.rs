@@ -43,6 +43,8 @@ pub struct Words {
     /// A session's acts' names and marks, by their ids (`talk` is Talk).
     pub acts: Said,
     pub act_glyphs: Said,
+    /// What Carry Home's row says it sends.
+    pub carry: Said,
     /// How a talk went, by its stage, and its parts' names (talks.rs).
     pub talk_stages: Said,
     pub talk_parts: Said,
@@ -65,6 +67,7 @@ impl Words {
             starts_tell: Said::tells_of(text, "agents:starts-stopped")?,
             acts: Said::names_under(text, "verb:agent")?,
             act_glyphs: Said::glyphs_under(text, "verb:agent")?,
+            carry: Said::of_thing(text, "verb:agent:carry")?,
             talk_stages: Said::of_thing(text, "orchestrators:talk")?,
             talk_parts: Said::names_under(text, "orchestrators:talk")?,
         })
@@ -490,6 +493,19 @@ impl Row {
             act["costly"] = json!(standing::closing_costs(self.state));
         }
         act
+    }
+
+    /// What its Carry Home sends, said on the row he presses so what he
+    /// presses is what goes: the quest and the machine its ask names. None
+    /// where it offers no carry.
+    #[must_use]
+    pub fn carry_sends(&self, words: &Words) -> Option<String> {
+        let (quest, home) = self.carries_home.as_ref()?;
+        Some(
+            words
+                .carry
+                .fill("sends", &[("quest", quest), ("machine", home)]),
+        )
     }
 
     /// Says first at its right that it answered a talk Joel hasn't read,

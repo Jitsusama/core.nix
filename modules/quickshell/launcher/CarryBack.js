@@ -40,6 +40,13 @@ function carry(served, said, shell) {
     const { row, key, daemon } = served;
     const shown = served.shown ?? keyed(row, key, daemon);
     const ask = asked(served.ask);
+    const once = ask === null ? "" : `${ask.quest} ${ask.to}`;
+    // Asked once: a carry takes the node minutes, and a Return held down or pressed again
+    // meanwhile would ask it the same carry again, so one still unanswered, kept in the
+    // caller's `asking`, is not asked twice.
+    if (served.asking?.[once] === true) {
+        return;
+    }
     let answered = false;
     shell.becomes(shown, {
         side: said.carrying ?? "",
@@ -49,7 +56,20 @@ function carry(served, said, shell) {
         shell.refused(shown, said.unasked ?? "");
         return;
     }
+    // Carry Home goes to this machine alone, as the node itself names it (`home`, the
+    // machines of the sessions it says are here): a row naming any other sends nothing, so
+    // no row, whatever another machine said to make it, carries a quest anywhere but home.
+    if (Array.isArray(served.home) && !served.home.includes(ask.to)) {
+        shell.refused(shown, said.elsewhere ?? "");
+        return;
+    }
+    if (served.asking) {
+        served.asking[once] = true;
+    }
     shell.find(ask, answer => {
+        if (served.asking) {
+            delete served.asking[once];
+        }
         const end = ended(answer, said);
         if (end.done) {
             answered = true;
@@ -66,6 +86,15 @@ function landed(answer, said) {
     const machine = answer?.carried?.machine;
     return typeof machine === "string" && MACHINE.test(machine)
         ? String(said.carried ?? "").replace("{machine}", machine) : "";
+}
+
+// What a carry's row says beside its name, so what Joel presses is what goes: the quest and
+// the machine the ask rebuilt from `served` names, in `said`'s words; "" for anything but a
+// carry, which is never sent.
+function sends(served, said) {
+    const ask = asked(served);
+    return ask === null ? ""
+        : String(said.sends ?? "").replace("{quest}", ask.quest).replace("{machine}", ask.to);
 }
 
 // The ask a session's row was served with its act `key` (modules/agents/src/row.rs's act), or
