@@ -38,7 +38,10 @@ fn home() -> tempfile::TempDir {
 struct Serving(Option<Child>);
 
 impl Serving {
-    /// What the system knows the node by.
+    /// What the system knows the node by. It is read only where the
+    /// system says, under `/proc`, what a program was started with,
+    /// so it is built only there, as what reads it is.
+    #[cfg(target_os = "linux")]
     fn id(&self) -> u32 {
         self.0.as_ref().expect("a node that serves").id()
     }
