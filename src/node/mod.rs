@@ -7633,6 +7633,9 @@ impl<S: Store> Shared<S> {
         }
         let quests = sharing.as_ref().map(|places| places.quests.clone());
         let hyphae = Arc::new(hyphae::Hyphae::at(quests.clone()));
+        // Told its realm, so it builds the words that join what another
+        // machine starts for it itself and takes none from that machine.
+        let asks = Asks::in_realm(&hello.realm);
         let shared = Self {
             run: given::Run::now(),
             holds: refusals.holds.clone(),
@@ -7716,7 +7719,7 @@ impl<S: Store> Shared<S> {
             }),
             starts_apart,
             rousing: Arc::default(),
-            asks: Asks::default(),
+            asks,
             said,
             flows: Arc::new(flows),
             measured: Arc::default(),

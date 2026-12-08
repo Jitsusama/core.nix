@@ -68,6 +68,10 @@ areas sharing one would hide one from a reader:
   no session of it is ever present there, the node that asked it says
   so once on its own log, a sprout's patience on, naming the machine,
   the hold and the quest, and ends nothing.
+- `joined_there.rs`: the words that join a start another machine's
+  node answered as started. This node builds them, in its own realm
+  and by the hold's id, the same whatever that machine said joins it,
+  and a start held as something other than an id comes back with none.
 - `fold_unlocked.rs`: the node's lock while the day's messages are
   folded into ties. Another reader takes it within the node's fold
   about as often as while the same messages are folded with no lock

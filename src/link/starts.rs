@@ -310,6 +310,10 @@ pub struct Asks(Arc<Mutex<Links>>);
 #[derive(Default)]
 struct Links {
     next: u64,
+    /// The realm of the node these are the asks of, where it said one
+    /// ([`Asks::in_realm`]): the realm the words that join what another
+    /// machine starts for it are built in ([`Asks::joined_from_here`]).
+    realm: Option<String>,
     by_machine: HashMap<String, Reaches>,
     /// How many links the node keeps in its own process to each
     /// machine now ([`Asks::keep`]), whoever carries its asks of it:
@@ -402,6 +406,41 @@ async fn waited(
 }
 
 impl Asks {
+    /// The asks of a node in `realm`, which builds the words that join
+    /// what another machine starts for it in that realm
+    /// ([`Self::joined_from_here`]).
+    #[must_use]
+    pub fn in_realm(realm: &str) -> Self {
+        let asks = Self::default();
+        asks.lock().realm = Some(realm.to_owned());
+        asks
+    }
+
+    /// The words that join, from a terminal here, what `machine`
+    /// answered as `started`: built here, as a hold on this machine is
+    /// joined in this node's realm by its id
+    /// ([`crate::hold::start::attach_here`]), and wrapped as `there`
+    /// runs words on `machine`. None of the words `machine` says join
+    /// it is among them, since whoever joins the start runs them on
+    /// this machine, so a machine this one dials would choose a command
+    /// run here. Only whether it said any is read: a start it says
+    /// nothing joins, as a gate's has no hold, is joined by nothing.
+    /// None either where the hold is no id a holder gives, letters and
+    /// digits alone, which could name words of its own in the command,
+    /// or where no realm was said, as by a test's asks.
+    fn joined_from_here(&self, there: &There, machine: &str, started: &Started) -> Vec<String> {
+        let held = started.held.as_str();
+        let an_id =
+            (1..=64).contains(&held.len()) && held.bytes().all(|byte| byte.is_ascii_alphanumeric());
+        let realm = self.lock().realm.clone();
+        match realm {
+            Some(realm) if an_id && !started.attach.is_empty() => {
+                there(machine, &crate::hold::start::attach_here(&realm, held))
+            }
+            _ => Vec::new(),
+        }
+    }
+
     /// Asks `machine` to start `start`, through the link reaching it,
     /// answering as its node does, with words that join it from here, or
     /// why no answer came. It goes without the tools it would rather have
@@ -486,7 +525,7 @@ impl Asks {
                     started.machine
                 )),
                 Ok(Response::Started(started)) => Ok(Response::Started(Started {
-                    attach: there(machine, &started.attach),
+                    attach: self.joined_from_here(&there, machine, &started),
                     ..started
                 })),
                 other => other,
