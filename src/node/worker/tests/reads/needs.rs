@@ -7,6 +7,7 @@
 
 use std::collections::BTreeSet;
 use std::io::BufRead as _;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use serde_json::{Value, json};
 
@@ -26,10 +27,13 @@ fn talked(room: &Shared<Memory>) {
     asks(room, "KESTRL", "@OTHER1");
 }
 
-/// Has `from` put a question to `to`, which the node reads.
+/// Has `from` put a question to `to`, which the node reads, each
+/// under an id of its own.
 fn asks(room: &Shared<Memory>, from: &str, to: &str) {
+    static ASKED: AtomicU32 = AtomicU32::new(1);
+    let nth = ASKED.fetch_add(1, Ordering::Relaxed);
     let now = jiff::Timestamp::now();
-    let id = format!("{}-{from}-1-00000001", now.as_millisecond());
+    let id = format!("{}-{from}-1-{nth:08}", now.as_millisecond());
     let body = json!({
         "v": 1, "id": id, "at": now.to_string(), "from": from,
         "to": [to], "intent": "question", "text": "which build is yours?",
@@ -37,6 +41,16 @@ fn asks(room: &Shared<Memory>, from: &str, to: &str) {
     });
     room.store.send_here(&id, body);
     room.read_message(&id);
+}
+
+/// The ties `room`'s node holds, those of what was found and those
+/// of talk.
+fn held(room: &Shared<Memory>) -> (BTreeSet<String>, BTreeSet<String>) {
+    room.records("tie")
+        .map(|ties| ties.into_keys().collect::<BTreeSet<String>>())
+        .unwrap_or_default()
+        .into_iter()
+        .partition(|tie| tie.contains("receptor:"))
 }
 
 /// The keys of the records `listed`, a list's answer, holds.
@@ -108,11 +122,11 @@ async fn a_fenced_hold_on_a_room_lists_the_cells_ties_and_hubs_a_need_reads() {
 
 // A fenced hold on a room was handed, with the ties a need walks, the
 // ties of what was found: which source's finds reach which cell, when
-// and how often, of every cell there. The door keeps that from such a
-// hold wherever else it is said (the kinds of what was fed and wanted
-// aren't listed, and a lane reads its own cell's tray alone), and a
-// need's walk reads ties between cells, so the door hands it no tie a
-// receptor ends, listed or got, and every tie of talk as before.
+// and how often, of every cell there. That is the node's count of its
+// finds, which a need's walk of ties between cells doesn't read, so
+// the door hands such a hold no tie a receptor ends, listed or got,
+// and every tie of talk as before. Which source a cell wants is said
+// in its presence all the same, and is no part of what this keeps.
 #[tokio::test]
 async fn a_fenced_hold_on_a_room_is_handed_no_tie_a_receptor_ends() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -120,12 +134,7 @@ async fn a_fenced_hold_on_a_room_is_handed_no_tie_a_receptor_ends() {
     talked(&room);
     let now = jiff::Timestamp::now().as_millisecond();
     room.tie_fed("slack", &BTreeSet::from(["EASES1".to_owned()]), now);
-    let held: BTreeSet<String> = room
-        .records("tie")
-        .map(|ties| ties.into_keys().collect())
-        .unwrap_or_default();
-    let (found, talk): (BTreeSet<String>, BTreeSet<String>) =
-        held.into_iter().partition(|tie| tie.contains("receptor:"));
+    let (found, talk) = held(&room);
     assert!(
         found.len() == 2
             && found
@@ -150,8 +159,10 @@ async fn a_fenced_hold_on_a_room_is_handed_no_tie_a_receptor_ends() {
 
 // The council on that cut: a list and a get read a kind one way and a
 // watch the other, and only the first was shown to hand no tie of a
-// find. A watch is woken by a find that counts and is sent nothing of
-// it, at its opening or after, and still every tie of talk.
+// find. A watch is sent nothing of a find that counts, at its opening
+// or after, and still every tie of talk. The find after and the talk
+// after reach it as one build here: a watch woken by a find alone is
+// sent no line, which nothing here could wait on.
 #[tokio::test]
 async fn a_watch_of_the_ties_at_a_rooms_door_is_sent_no_tie_a_receptor_ends() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -159,22 +170,31 @@ async fn a_watch_of_the_ties_at_a_rooms_door_is_sent_no_tie_a_receptor_ends() {
     talked(&room);
     let now = jiff::Timestamp::now().as_millisecond();
     room.tie_fed("slack", &BTreeSet::from(["EASES1".to_owned()]), now);
+    let (found, talk) = held(&room);
+    assert!(
+        !found.is_empty() && !talk.is_empty(),
+        "the node holds a find's ties and ties of talk: {found:?} {talk:?}"
+    );
     let watching = client_of(&room);
     let mut watching = tokio::task::spawn_blocking(move || {
         let mut watching = watching;
         watching.ask(&json!({"id": 1, "ask": "hello"}));
         let first = keys(&watching.ask(&json!({"id": 2, "ask": "watch", "kind": "tie"})));
-        assert!(
-            !first.is_empty() && first.iter().all(|tie| !tie.contains("receptor:")),
-            "the ties of talk, watched, and no tie of a find: {first:?}"
+        assert_eq!(
+            first, talk,
+            "every tie of talk, watched, and no tie of a find"
         );
         watching
     })
     .await
     .expect("the watcher's run");
-    // A find feeds another cell, which every watch of the ties is told,
-    // and then a cell talks.
+    // A find feeds another cell, which the node counts, and then a cell
+    // talks, which every watch of the ties is told.
     room.tie_fed("forge", &BTreeSet::from(["OTHER1".to_owned()]), now);
+    assert!(
+        held(&room).0.len() > found.len(),
+        "the node holds the later find's tie too"
+    );
     asks(&room, "EASES1", "@KESTRL");
     tokio::task::spawn_blocking(move || {
         let mut next = String::new();
@@ -189,4 +209,32 @@ async fn a_watch_of_the_ties_at_a_rooms_door_is_sent_no_tie_a_receptor_ends() {
     })
     .await
     .expect("the watcher's run");
+}
+
+// The council on the door's words: they say a tie of talk with an end
+// under `receptor:` in any case is left out with those of what was
+// found, and nothing asked that of the door.
+#[tokio::test]
+async fn a_tie_of_talk_named_as_a_receptor_in_capitals_is_handed_to_no_hold() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    talked(&room);
+    asks(&room, "RECEPTOR:X", "@KESTRL");
+    let (_, talk) = held(&room);
+    assert!(
+        talk.contains("tie:KESTRL~RECEPTOR:X"),
+        "the node holds the talk of a sender so named as talk: {talk:?}"
+    );
+    let lists = client_of(&room);
+    tokio::task::spawn_blocking(move || {
+        let mut lists = lists;
+        lists.ask(&json!({"id": 1, "ask": "hello"}));
+        let ties = keys(&lists.ask(&json!({"id": 2, "ask": "list", "kind": "tie"})));
+        assert!(
+            ties.contains("tie:KESTRL~OTHER1") && ties.iter().all(|tie| !tie.contains("RECEPTOR:")),
+            "the talk between cells, and no tie so named: {ties:?}"
+        );
+    })
+    .await
+    .expect("the reader's run");
 }
