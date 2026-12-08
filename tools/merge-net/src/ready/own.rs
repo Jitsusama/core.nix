@@ -24,7 +24,7 @@ use crate::state::{State, short};
 /// What the steps ask of `ready` and its machine.
 pub trait Own {
     /// What this ask makes of the head's pull request as a draft, or
-    /// what its writer is told where GitHub couldn't be asked.
+    /// why GitHub couldn't be asked.
     fn drafted(&self) -> Result<Draft, String>;
     /// What `needs` answered of the change, or what its writer is told
     /// where it was never asked.
@@ -79,12 +79,12 @@ pub fn standing(own: &dyn Own) -> Stands {
     // GitHub failing to say reads as no draft, since it merges none all
     // the same, but is said: the ask goes to it up to three times, and
     // a failure of any hid a draft with no word.
-    let drafted = own.drafted().unwrap_or_else(|unasked| {
-        own.tell(&unasked);
+    let drafted = own.drafted().unwrap_or_else(|why| {
+        own.tell(&draft::unasked(&why));
         Draft::No
     });
     let (draft, lifts) = match drafted {
-        Draft::No => (false, None),
+        Draft::No | Draft::Ready(_) => (false, None),
         Draft::Lifts(number) => (false, Some(number)),
         Draft::Held(said) => {
             own.tell(&said);
@@ -256,7 +256,7 @@ mod tests {
     impl Own for Head {
         fn drafted(&self) -> Result<Draft, String> {
             Ok(match (self.drafted.clone()?, self.lifts) {
-                (false, _) => Draft::No,
+                (false, _) => Draft::Ready(7),
                 (true, Some(number)) => Draft::Lifts(number),
                 (true, None) => Draft::Held("a draft".to_owned()),
             })
@@ -314,7 +314,13 @@ mod tests {
             head.judged(),
             (
                 true,
-                did(&["tell: GitHub wasn't reached", "each passed", "mark macs"])
+                did(&[
+                    "tell: GitHub couldn't be asked whether the head's pull request is a \
+                     draft, so that isn't said here; GitHub merges no draft all the same: \
+                     GitHub wasn't reached",
+                    "each passed",
+                    "mark macs"
+                ])
             ),
             "a draft step GitHub couldn't be asked of went unsaid, or held the head"
         );
