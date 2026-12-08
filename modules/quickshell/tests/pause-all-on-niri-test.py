@@ -174,6 +174,22 @@ def test_pause_all_agents_says_why_the_daemon_stopped_nothing(
     shell.close_launcher()
 
 
+def test_pause_all_agents_says_a_stop_already_stands_and_no_more(
+    shell: Shell, stand_in: StandIn
+) -> None:
+    """A stop that stands may have frozen nothing, so the foot never says agents are stopped."""
+    stand_in.asked.clear()
+    # What a serve from before the word changed still answers, which mustn't reach the foot.
+    already = "agents are already stopped, by stop-all-7"
+    stand_in.answer = {"error": {"code": "paused-already", "message": already}}
+    pressed_twice(shell, stand_in)
+    shell.launcher_until(
+        lambda shown: f"{NAME} didn't take: a stop on everything already stands" in foot(shown)
+    )
+    assert "already stopped" not in foot(shell.showing()), shell.showing()
+    shell.close_launcher()
+
+
 def test_pause_all_agents_says_a_serve_that_cant_pause_cant_yet(
     shell: Shell, stand_in: StandIn
 ) -> None:

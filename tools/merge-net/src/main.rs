@@ -747,18 +747,23 @@ mod tests {
         let passed = commit(&repo, "a\nb\n");
         git_in(&repo, &["checkout", "-q", &base]);
         let other = commit(&repo, "a\nc\n");
+        // Main moves another file, and the change is made again on it.
         git_in(&repo, &["checkout", "-q", &base]);
-        fs::write(repo.join("w"), "a\nb\n").unwrap();
-        git_in(&repo, &["commit", "-qam", "again"]);
-        let head = git_in(&repo, &["rev-parse", "HEAD"]);
-        let kept = carried_of(&repo, &base, &head, vec![other, passed.clone()]);
+        fs::write(repo.join("moved"), "since\n").unwrap();
+        git_in(&repo, &["add", "moved"]);
+        let main = commit(&repo, "a\n");
+        let head = commit(&repo, "a\nb\n");
+        let kept = carried_of(&repo, &main, &head, vec![other.clone(), passed.clone()]);
+        // Told the base as main, the head is read as cut from there,
+        // moving main's file itself, and is no one's change made again.
+        let older = carried_of(&repo, &base, &head, vec![other, passed.clone()]);
         fs::remove_dir_all(&repo).unwrap();
-        assert_ne!(head, passed, "the case made the commit that passed again");
         assert_eq!(
-            kept,
-            [passed],
-            "a needs answer wasn't carried to the same change committed again, or was \
-             carried to a commit that makes another tree"
+            [kept, older],
+            [vec![passed], Vec::new()],
+            "a needs answer wasn't carried to the same change made again on a main that \
+             moved, was carried to a commit that makes another tree, or each commit's \
+             base wasn't read against the main handed on"
         );
     }
 

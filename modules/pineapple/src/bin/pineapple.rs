@@ -233,7 +233,7 @@ fn stop_all(context: &terminal_kit::Context) -> Result<(), Failure> {
     if let Some(id) = pause::stands(&state()) {
         return context
             .say(&format!(
-                "agents are already stopped, by {id}; pineapple resume all ends it\n"
+                "a stop on everything already stands, by {id}; pineapple resume all ends it\n"
             ))
             .map_err(|error| couldnt_write(&error));
     }
@@ -242,7 +242,7 @@ fn stop_all(context: &terminal_kit::Context) -> Result<(), Failure> {
     let id = pause::id(at);
     let mut runs = pause::System { limit: STEP };
     let took = pause::stop(&plan, &state(), &id, &host(), at, &mut runs).map_err(|error| {
-        Failure::new(Exit::Failed, "couldn't write the stop").because(error.to_string())
+        Failure::new(Exit::Failed, pause::unwritten(&state(), &id)).because(error.to_string())
     })?;
     let sessions = pause::sessions(&plan, &pause::recorded(&took), &mut runs);
     context
@@ -256,19 +256,7 @@ fn stop_all(context: &terminal_kit::Context) -> Result<(), Failure> {
     let left = here.map_or(0, |ids| {
         ids.iter().filter(|one| !named.contains(one)).count()
     });
-    let there = if took.iter().any(|one| one.recorded && one.machine != host) {
-        ", the other machines' sessions park there and start no more"
-    } else {
-        ""
-    };
-    let last = if left == 0 {
-        format!("{parked} parked here{there}; nothing starts until pineapple resume all\n")
-    } else {
-        format!(
-            "{parked} parked here, {left} still mid-turn after a minute, its writes refused\
-             {there}; nothing starts until pineapple resume all\n"
-        )
-    };
+    let last = pause::last(parked, left, &host, &took);
     context.say(&last).map_err(|error| couldnt_write(&error))
 }
 

@@ -49,10 +49,12 @@
   in as many by the name alone, so that none is called in a line more with a word of its own,
   nor taken under another name where its name is no plain word, the three of them that are the
   folder's own beginning as lines read whole, so that none is called from outside it, the word
-  a link tells the lender said in ten lines of the link's main file and no other, each read
-  whole, the first setting it from a name a make booked that the way's pin held ahead, that
-  file calling the lender's answer in one line, with that word, and the file that hands a
-  machine its look calling the look in one, what carries the word between them read above
+  a link tells the lender said in eleven lines of the link's main file and no other, each read
+  whole, the first setting it from a name a make booked that the way's pin held ahead, the
+  holder one of them keeps it in for carries back made in one run, named in the lines of
+  that file's code this check reads and in no other file of the link's, and its word read in
+  two, that file calling the lender's answer in one line, with that word, and the file that
+  hands a machine its look calling the look in one, what carries the word between them read above
   each file's tests, two of the three functions it passes through as runs and the third down
   to the arm that refuses, each line that names the two read whole, the one that lends for a
   room beside or the file that hands, each that says the bracket or the full name that makes
