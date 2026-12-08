@@ -2511,7 +2511,14 @@ fn a_machine_over_says_what_it_would_move_and_that_nothing_carries_it() {
     use serde_json::json;
     let shown = |would: &serde_json::Value| {
         let hot = moving(&machine("osprey", 0.9, 28, 1.75), would);
-        let read = reading(vec![hot, cool("kestrel", 0.2)], None, vec![]);
+        // Kestrel has room only where it is named, as a reading says
+        // it: one that names no machine holds none with room.
+        let beside = if would.get("to").is_some() {
+            cool("kestrel", 0.2)
+        } else {
+            machine("kestrel", 0.2, 1, 0.1)
+        };
+        let read = reading(vec![hot, beside], None, vec![]);
         said(&read, "work", crate::swarm::WHOLE, false)
     };
     for (would, sentence) in [
