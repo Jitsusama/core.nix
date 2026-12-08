@@ -163,3 +163,19 @@ async fn a_session_held_as_no_id_is_listed_with_no_words_to_join_it() {
     let built = built.map(str::to_owned).to_vec();
     assert_eq!(joined, Some(built), "one held as an id is joined by it");
 }
+
+// What holds through that: a session here is joined by its hold's
+// id in this node's own words, with no link and none of a dial's.
+#[tokio::test]
+async fn a_session_here_held_as_an_id_is_joined_by_it_in_this_nodes_own_words() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let processes = Processes::Folder("/nowhere/proc".into());
+    let skiff = holding_skiff(dir.path(), Memory::default(), None, processes);
+    let mut here = held_on_heron("5e55aa01");
+    here.machine = "skiff".to_owned();
+    let built = ["mycelium", "--realm", "work", "attach", "5e55aa01"];
+    let built = built.map(str::to_owned).to_vec();
+    assert_eq!(skiff.attach(&here), Some(built), "by its id, as it is");
+    let there = skiff.attach(&held_on_heron("5e55aa01"));
+    assert_eq!(there, None, "and one elsewhere by nothing, with no link");
+}
