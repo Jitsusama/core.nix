@@ -394,3 +394,65 @@ async fn a_way_that_fails_is_dialled_again_as_the_machines_addresses_move() {
         last = next;
     }
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_move_counted_while_a_dial_hangs_hurries_the_wait_after_it() {
+    let began = tokio::time::Instant::now();
+    let mut way = kept(Fails::Dialling(Duration::from_secs(30)));
+    // Each dial hangs thirty seconds before it fails: the sixth
+    // starts at 212 seconds, and the seventh is due a minute after
+    // it fails, at 302.
+    tokio::time::sleep(Duration::from_secs(215)).await;
+    assert_eq!(way.dialled(), 6, "the sixth dial hangs now");
+    *way.sends.lock().expect("what it sends from") = at(5);
+    let again = tokio::time::timeout(Duration::from_secs(40), way.dials.recv()).await;
+    assert_eq!(
+        again.ok().flatten().map(|dialled| dialled - began),
+        Some(Duration::from_secs(244)),
+        "the dial that hung was over the network skiff has left, so the next comes two \
+         seconds after it fails, not a minute"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_wait_a_move_ends_is_no_shorter_than_the_first() {
+    let mut way = kept(Fails::Dialling(Duration::ZERO));
+    // The sixth dial comes at 62 seconds, and the address moves in
+    // the second before it, to be counted as its wait starts.
+    tokio::time::sleep(Duration::from_millis(61_500)).await;
+    assert_eq!(way.dialled(), 5, "the sixth dial is half a second off");
+    *way.sends.lock().expect("what it sends from") = at(5);
+    let sixth = tokio::time::timeout(Duration::from_secs(1), way.dials.recv()).await;
+    let sixth = sixth.ok().flatten();
+    let seventh = tokio::time::timeout(Duration::from_secs(5), way.dials.recv()).await;
+    let seventh = seventh.ok().flatten();
+    assert_eq!(
+        sixth.zip(seventh).map(|(sixth, seventh)| seventh - sixth),
+        Some(Duration::from_secs(2)),
+        "what the last dial started is given its two seconds to end, however soon the move"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_address_that_flaps_hurries_a_way_once_a_minute() {
+    let mut way = undialled().await;
+    for flap in 0..19 {
+        let last = if flap % 2 == 0 { 5 } else { 9 };
+        *way.sends.lock().expect("what it sends from") = at(last);
+        tokio::time::sleep(Duration::from_secs(3)).await;
+    }
+    let dialled = way.dialled();
+    assert!(
+        (1..=6).contains(&dialled),
+        "nineteen moves in a minute start the waits over once, where they dialled {dialled} \
+         times"
+    );
+    tokio::time::sleep(Duration::from_secs(8)).await;
+    way.dialled();
+    *way.sends.lock().expect("what it sends from") = at(9);
+    let again = tokio::time::timeout(Duration::from_secs(2), way.dials.recv()).await;
+    assert!(
+        matches!(again, Ok(Some(_))),
+        "a move more than a minute after the one that hurried it hurries it again: {again:?}"
+    );
+}
