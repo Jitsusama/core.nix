@@ -21,7 +21,10 @@
 //! weighed: on 8 December three asks for one change ended on it, 1, 9
 //! and 14 minutes in, the last two with the whole-tree checks built
 //! and thrown away. So it hands the ask on as an older one does, up to
-//! [`MOST`] times in one ask, and refuses as before past that.
+//! [`MOST`] times in one ask, and refuses as before past that. It is
+//! told the main it was built at too ([`BUILT_AT`]), and one older than
+//! that very main refuses at once: building again gives the same
+//! program, so the cause is no move of main's.
 //!
 //! The program run is one nix built from what the checkout calls
 //! origin's main, so the hand-over is made only where origin is the
@@ -42,6 +45,10 @@ use crate::state::short;
 /// Set for the merge-net an ask is handed to, to how many times the
 /// ask was handed on by then.
 pub const HANDED: &str = "MERGE_NET_HANDED";
+
+/// Set beside [`HANDED`] to the main the merge-net handed the ask was
+/// built at.
+const BUILT_AT: &str = "MERGE_NET_HANDED_AT";
 
 /// How many times one ask is handed on. Main moved merge-net three
 /// times in twenty-five minutes on 8 December, under asks that each
@@ -74,6 +81,20 @@ fn again(main: &str) -> String {
          origin's main ({}) too, as where main's merge-net moves faster than a head is \
          weighed: ask merge-net ready again, which builds main's as it is then, unless \
          {HANDED} was set by hand",
+        short(main)
+    )
+}
+
+/// What a merge-net handed the ask says last where it was built at
+/// `main` itself and isn't the one main builds all the same. Building
+/// again gives the same program, so the ask ends here and not three
+/// builds later on a line that blames a main that never moved. What
+/// it gives the asker: the true cause, at once.
+fn unmended(main: &str) -> String {
+    format!(
+        "the merge-net handed this ask was built at origin's main ({}) and still isn't the \
+         one it builds, which building it again wouldn't mend: a fault in how merge-net \
+         knows the files it was built from, unless {HANDED} or {BUILT_AT} was set by hand",
         short(main)
     )
 }
@@ -149,6 +170,9 @@ pub struct Hand<'a> {
     /// How many times the ask was handed on before this merge-net
     /// was run ([`times`]).
     pub handed: u8,
+    /// The main the merge-net handed the ask was built at, where it
+    /// was told one ([`BUILT_AT`]).
+    pub built_at: Option<String>,
     /// Why the ask isn't handed on from this checkout, where it isn't
     /// ([`elsewhere`]).
     pub elsewhere: Option<String>,
@@ -288,6 +312,11 @@ pub fn handed(commit: &str, main: &str, refusal: &str, hand: &Hand) -> u8 {
         (hand.say)(&again(main));
         return 1;
     }
+    if hand.built_at.as_deref() == Some(main) {
+        (hand.say)(refusal);
+        (hand.say)(&unmended(main));
+        return 1;
+    }
     if let Some(why) = &hand.elsewhere {
         (hand.say)(why);
         (hand.say)(refusal);
@@ -327,6 +356,7 @@ pub fn handed(commit: &str, main: &str, refusal: &str, hand: &Hand) -> u8 {
     let ended = (hand.run)(&program)
         .args(["ready", commit])
         .env(HANDED, (hand.handed + 1).to_string())
+        .env(BUILT_AT, main)
         .status();
     match ended {
         Ok(status) => {
@@ -368,6 +398,9 @@ pub fn on(commit: &str, main: &str, refusal: &str) -> ExitCode {
                 .map(|says| says.to_string_lossy().into_owned())
                 .as_deref(),
         ),
+        // One told no main, or one that is no text, was built at none
+        // this can compare, and goes by the count alone.
+        built_at: std::env::var(BUILT_AT).ok(),
         elsewhere: elsewhere(origin.as_deref().ok(), &watched),
         unasked: unasked(
             commit,

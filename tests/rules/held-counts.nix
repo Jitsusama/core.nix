@@ -115,7 +115,7 @@
 # checks.nix holds core to `held` at each change, and code-health's hour
 # reads both from this file as the ref it counts holds it, where a
 # machine names it as the repository's `heldIn`, so the hour holds core
-# where its own check does from the hour a raise here is merged. Given
+# where its own check does from the read after a raise here is merged. Given
 # only as `core.lib.heldCounts`, they reached the hour as a copy from the
 # machine's last build, which a raise here left behind. code-health reads
 # the file line by line rather than as Nix does, so each figure and day

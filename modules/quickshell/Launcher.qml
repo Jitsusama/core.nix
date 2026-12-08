@@ -7297,25 +7297,24 @@ Scope {
     // unless what's shown only stood for the answer (standsForItsAnswer).
     // A key held for this source's answer (awaits) is searched once every
     // source it waits on has answered; one that answers after its key was
-    // searched without it says so in the journal, with how late.
+    // searched without it says so in the journal, with how late, whether
+    // or not another key is held by then (Awaited.answerTakes says why).
     function foundMore(fresh, source) {
+        const took = Awaited.answerTakes(answersAwaited, answersLate, source);
+        if (took.late !== null) {
+            const late = Date.now() - took.late.began;
+            console.info(`launcher: ${Presented.answeredLateSaid(source.settings?.name ?? "",
+                took.late.text, { late, waited: answersWaitedFor, whole: Options.reports })}`);
+            Report.say(`answered late ${source.settings?.name ?? ""}`);
+        }
+        answersLate = took.lateLeft;
         if (answersAwaited !== null) {
-            const waiting = answersAwaited.sources.filter(one => one !== source);
-            if (waiting.length === answersAwaited.sources.length)
+            if (took.waiting === null)
                 return;
-            answersAwaited.sources = waiting;
-            if (waiting.length === 0)
+            answersAwaited.sources = took.waiting;
+            if (took.waiting.length === 0)
                 searchAwaited();
             return;
-        }
-        if (answersLate !== null && answersLate.sources.includes(source)) {
-            const late = Date.now() - answersLate.began;
-            console.info(`launcher: ${Presented.answeredLateSaid(source.settings?.name ?? "",
-                answersLate.text, { late, waited: answersWaitedFor, whole: Options.reports })}`);
-            Report.say(`answered late ${source.settings?.name ?? ""}`);
-            answersLate.sources = answersLate.sources.filter(one => one !== source);
-            if (answersLate.sources.length === 0)
-                answersLate = null;
         }
         if (!open || asking || typed.trim() === "")
             return;
@@ -7355,8 +7354,7 @@ Scope {
     // The source of the place held: the deepest step's that has one, or
     // null at home.
     function sourceHeld() {
-        const sources = held.map(step => step.row.from ?? null).filter(from => from !== null);
-        return sources[sources.length - 1] ?? null;
+        return Awaited.deepestSource(held);
     }
 
     // Given `ordered`, a place's rows take its own order rather than the
@@ -9171,24 +9169,11 @@ Scope {
         searchedNow(waited.due, waited);
     }
     // The sources whose search of `text` awaits an answer, each asked now:
-    // every source at home, as a search there gathers each collection, or
-    // inside a place, the place's own. Inside a row of a place that finds
-    // what's typed itself (`finds`), as a group of Emoji does, the row
-    // says whether that waits (`awaits`) and its place's source says when
-    // it's answered (foundMore): asked of a source alone, no key in a
-    // group was held, so each listed what stood for its answer and then,
-    // a frame on, the answer.
+    // at home, inside a place and inside a row of one, which
+    // Awaited.awaitedOf tells apart, so each is held by a case in Qt's own
+    // engine rather than on niri alone.
     function awaitedFor(text) {
-        if (held.length === 0) {
-            if (text.replace(/\s+/g, "").length < 2)
-                return [];
-            return sources.filter(source => source.awaits?.(text) === true);
-        }
-        const row = held[held.length - 1].row;
-        if (row.from)
-            return row.from.awaits?.(text) === true ? [row.from] : [];
-        const place = sourceHeld();
-        return place !== null && row.awaits?.(text) === true ? [place] : [];
+        return Awaited.awaitedOf(held, sources, text);
     }
     // How many searches of what's typed have run, refreshes aside, for the
     // check that a burst is searched once.

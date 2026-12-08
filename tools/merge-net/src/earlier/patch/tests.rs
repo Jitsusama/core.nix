@@ -113,3 +113,28 @@ fn a_pin_past_two_changes_a_line_apart_is_read_whatever_context_the_asker_sets()
          gives hunks a line of context between them"
     );
 }
+
+// With `diff.noprefix` set git names a file with no `a/` and `b/`
+// before it, and a file under a folder named `b` would read as one at
+// the top. The patch is asked for with both prefixes whatever is set.
+#[test]
+fn a_file_is_named_past_the_prefixes_whatever_the_asker_sets() {
+    let repo = scratch("pin-prefix");
+    git_in(&repo, &["config", "diff.noprefix", "true"]);
+    git_in(&repo, &["config", "diff.mnemonicPrefix", "true"]);
+    fs::create_dir_all(repo.join("b")).unwrap();
+    fs::write(repo.join("b/f.nix"), "a\n").unwrap();
+    git_in(&repo, &["add", "-A"]);
+    let base = commit(&repo, "one");
+    fs::write(repo.join("b/f.nix"), format!("a\n{PIN}\n")).unwrap();
+    git_in(&repo, &["add", "-A"]);
+    let head = commit(&repo, "two");
+    let pins = added_pins(&repo, &base, &head);
+    fs::remove_dir_all(&repo).unwrap();
+    assert_eq!(
+        pins,
+        Ok(vec![("b/f.nix".to_owned(), PIN.to_owned())]),
+        "a pin in a file under a folder named as a prefix wasn't booked to that file \
+         where the asker's config names files with no prefix"
+    );
+}

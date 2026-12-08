@@ -131,7 +131,8 @@ and the head passes unweighed. On any machine, a `merge-net` older than the one
 origin's main builds, asked of a head main doesn't hold yet, first builds main's and hands
 it the ask
 (`tools/merge-net/src/ready/handed.rs`): one crate, in seconds where the store
-holds it and minutes where it doesn't, stopped at fifteen, and only in a checkout
+holds it and minutes where it doesn't, stopped at fifteen, again where main moves
+merge-net under the ask, four times at the most, and only in a checkout
 whose origin is the repository merge-net watches. Where no `needs` line kept names what
 a head runs, it asks `merge-net needs` of the head itself, stopped at a minute
 (`tools/merge-net/src/ready/own/asks.rs`). Asked of a head whose run of changed-checks

@@ -170,9 +170,8 @@ pub(super) fn pins_by_name(file: &str) -> bool {
 /// `repo`, that sets a pin, with its file, or nothing; why not, when git
 /// can't read the change, which is taken as a pin, since what can't be
 /// read can't be vouched for ([`added_pins`]). A head that meets main at
-/// more than one commit is one such ([`under::base`]): from the base
-/// git likes, what the head kept over main's can show as no change at
-/// all, so it waits for a round at itself, which reads what it lands.
+/// more than one commit is judged by what it lands before it comes
+/// here ([`under::crossed`]), and would wait if it did.
 fn added_pin(repo: &Path, commit: &str, main: &str) -> Result<Option<String>, String> {
     let base = under::base(repo, main, commit)?;
     let first = added_pins(repo, &base, commit)?.into_iter().next();
@@ -223,6 +222,11 @@ fn judged_in_repo(
     mirrors: impl FnOnce() -> seen::Mirrored,
     asks: &impl pins::Asks,
 ) -> Result<(), Unread> {
+    // Asked before any round is: a round reads the head from one of
+    // the commits it meets main at, as git does. What this gives its
+    // writer: a pin the head kept over main's, which shows as no
+    // change from the other, doesn't merge as read or as ours.
+    let crossed = under::crossed(repo, main, commit).map_err(Unread::Held)?;
     // This machine's rounds, kept where they read nothing for the head,
     // for a commit under it that one of them read. A mirror's aren't: it
     // carries no findings, so what its round objected to can't be asked
@@ -249,6 +253,15 @@ fn judged_in_repo(
     let Err(unread) = read else {
         return Ok(());
     };
+    // It lands nothing that pins or judges, whatever its change reads
+    // as from the one commit git would take for its base.
+    if crossed {
+        return Err(Unread::Told(format!(
+            "{unread}; {} meets main at more than one commit and lands nothing that pins \
+             or judges",
+            short(commit)
+        )));
+    }
     match pins::ours_alone(repo, commit, main, asks) {
         Some(pins::Pinned::Alone(said)) => {
             eprintln!("merge-net: {said}");
@@ -418,7 +431,9 @@ pub(super) fn in_full<'a>(
 }
 
 /// Whether a range round of a commit, from a base, read that commit's
-/// whole change, in the repo at `repo`: from a base on `main`, or from one
+/// whole change, in the repo at `repo`: from a base on `main` that held
+/// what the commit pins or judges by as main did where the commit left
+/// it ([`under::shown_from`]), or from one
 /// whose diff to the commit is, by `id`, the very patch from the commit's
 /// base on main. A base off main, as a stacked change's parent left behind
 /// once the parent merged, still shows a reviewer the diff that merges; a
@@ -434,9 +449,6 @@ pub(super) fn whole_at<'a>(
     let mut changes: HashMap<String, Option<String>> = HashMap::new();
     let mut known = HashMap::new();
     move |commit: &str, base: &str| {
-        if on_main(base) {
-            return true;
-        }
         // One git would read as an option is no base, nor no commit.
         if [commit, base]
             .iter()
@@ -447,6 +459,9 @@ pub(super) fn whole_at<'a>(
         *known
             .entry((commit.to_owned(), base.to_owned()))
             .or_insert_with(|| {
+                if on_main(base) {
+                    return under::shown_from(repo, main, commit, base);
+                }
                 let change = changes.entry(commit.to_owned()).or_insert_with(|| {
                     let from = git_at(repo, &["merge-base", main, commit]).ok()?;
                     id(repo, &from, commit)
