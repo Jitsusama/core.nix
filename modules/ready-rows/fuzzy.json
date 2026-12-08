@@ -49,7 +49,7 @@
     "\u2039Back\u203a \u00a7Rules \u00b6Notes\u00b7more",
     "e\u2010mail hy\u2027phen 5\u2030off a\u205eedge",
     "zero\u200bwidth a\u200db rtl\u200fmark left\u202aover word\u2060joiner",
-    "\ud83d\udc69\u200d\ud83d\udcbb coder",
+    "👩\u200d💻 coder",
     "line\u2028sep narrow\u202fspace math\u205fgap"
   ],
   "found": {
@@ -202,7 +202,7 @@
     "mark": [],
     "over": [],
     "joiner": [],
-    "\ud83d\udcbb": [],
+    "💻": [],
     "sep": [[50, 96, [5, 6, 7]]],
     "space": [[33, 140, [1, 2, 3, 4, 5]], [50, 148, [16, 17, 18, 19, 20]]],
     "gap": [[50, 96, [27, 28, 29]]]
