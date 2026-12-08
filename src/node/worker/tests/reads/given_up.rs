@@ -4,7 +4,7 @@
 
 use serde_json::json;
 
-use super::stood::{asked, beside, handed_nothing, soon, unanswered, went};
+use super::stood::{asked, beside, handed_nothing, next, soon, unanswered, went};
 use super::{client_of, room};
 use crate::node::tests::carried::{carried, handed, said};
 
@@ -27,8 +27,18 @@ async fn a_seat_that_hangs_up_while_it_waits_leaves_its_place_to_the_next() {
         "wigeon's link is handed the first seat's ask"
     );
     // Six, one after another, each hanging up as it waits: more than
-    // a room's places behind the first, were any kept.
-    for _ in 0..6 {
+    // a room's places behind the first, were any kept. A seventh is
+    // kept: it is taken only once the node has heard the sixth hang
+    // up, so what is handed on after the first is its ask, and never
+    // that of a seat gone the node is yet to hear of. The seat after
+    // them was asked only once the first was answered, and on a busy
+    // machine the sixth's ask was handed on in its place, its answer
+    // went to nobody, and the seat after waited out the node's bound
+    // (8 December 2026, three whole gates lost to it).
+    let mut last = None;
+    for _ in 0..7 {
+        // The seat before hangs up as it waits.
+        drop(last.take());
         let waits = soon(async {
             loop {
                 let mut seat = client_of(&room);
@@ -45,11 +55,11 @@ async fn a_seat_that_hangs_up_while_it_waits_leaves_its_place_to_the_next() {
             }
         })
         .await;
-        drop(waits);
+        last = Some(waits);
     }
     said(&mut writing, &json!({"ask": 0, "reply": went("wigeon")})).await;
     assert_eq!(first.await.expect("the seat's run"), went("wigeon"));
-    let mut after = asked(&room, of_wigeon);
+    let mut after = next(last.expect("the seventh seat"));
     assert_eq!(
         handed(&mut lines, &mut after).await,
         json!({"ask": 1, "asked": "Stood"}),
