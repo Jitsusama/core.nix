@@ -836,3 +836,57 @@ async fn where_a_machines_processes_cant_be_read_a_hosts_file_is_taken_by_its_sh
         "the cell is woken by the file its mark names, no host looked for"
     );
 }
+
+#[tokio::test]
+async fn a_hosts_cell_passed_over_while_the_records_cant_be_read_is_said_once() {
+    let stood = machine(
+        &[(DESK, "work", &[], &["s-desk"])],
+        vec![parked("s-desk", "DESK01", DESK)],
+    );
+    // Its mark names a host's file for it, and the machine has no
+    // folder of hosts' records at all.
+    let wake = stood.hosted("background", "s-desk", "DESK01");
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    let later = |seconds: i64| now + jiff::SignedDuration::from_secs(seconds);
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+
+    stood.feeds(&table, now).await;
+    stood.feeds(&table, later(30)).await;
+
+    let told = logged();
+    assert_eq!(told.len(), 1, "it is said once while it stays so: {told:?}");
+    assert!(
+        told[0].contains("passed over as one whose host is gone")
+            && told[0].ends_with("the folder can't be listed"),
+        "the log is told the cell was passed over and what couldn't be read: {told:?}"
+    );
+
+    // Its host runs, and keeps a record its group may read too.
+    let record = stood.keeps_host(HOST, "background", HOST);
+    fs::set_permissions(&record, fs::Permissions::from_mode(0o640)).expect("loosened");
+    stood.runs(HOST.0, HOST.1);
+    stood.feeds(&table, later(60)).await;
+    stood.feeds(&table, later(90)).await;
+
+    let told = logged();
+    assert_eq!(told.len(), 2, "what is unread now is said, once: {told:?}");
+    assert!(
+        told[1].contains("4242-77.json: "),
+        "the record refused is named: {told:?}"
+    );
+    assert_eq!(woken_for(&wake), None, "and the cell stays unwoken");
+
+    // The record is its account's alone again: the cell is woken,
+    // and nothing more is said of the hosts.
+    fs::set_permissions(&record, fs::Permissions::from_mode(0o600)).expect("kept");
+    stood.feeds(&table, later(120)).await;
+
+    assert_eq!(
+        woken_for(&wake),
+        Some(("s-desk".to_owned(), stood.asked_of("@DESK01"))),
+        "the cell is woken once its host's record reads"
+    );
+    let of_hosts = |line: &String| line.contains("passed over");
+    assert_eq!(logged().into_iter().filter(of_hosts).count(), 2);
+}
