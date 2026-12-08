@@ -63848,6 +63848,68 @@ esac
         );
     }
 
+    // Our council on the wait beside (2026-12-08): who asks was read
+    // again once the wait was over, up to a quarter of an hour after
+    // the ask, by when the asker's process has most often ended. Read
+    // then, the person's own start was told as one nobody known asks,
+    // and refused the person's room it had waited for. Who asks is
+    // read as the start is asked and held through its wait. Osprey
+    // here is the person's own, no room for agents to share, and the
+    // person asks, as the stand-in for /proc says until it is gone.
+    #[tokio::test]
+    async fn a_start_that_waited_beside_is_placed_as_whoever_asked_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let own = dir.path().join("own");
+        fs::create_dir(&own).expect("a folder with no rooms named");
+        let book = Book::at(own.join("made.jsonl")).of_realm("work");
+        let later = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+        let made = Made {
+            asker: Some(made::PERSON.to_owned()),
+            ..made_by(&skiff.providers[0], "osprey", later)
+        };
+        book.made(&made).expect("the make is booked");
+        skiff.book = book;
+        let socket = dir.path().join("node.sock");
+        asks_as_person(&socket);
+        skiff.processes = Arc::new(Processes::Folder(procs_of(&socket)));
+        skiff.client = Some(i32::try_from(std::process::id()).expect("a process id"));
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut first =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut first, &mut dials).await;
+        // Booked for the person as the node's loop books a machine it
+        // is told to dial, which nothing here stands in for.
+        let _dial = skiff.book_for(&made);
+        osprey_links_lacking(&skiff, &["delta"]);
+        let fed = async {
+            while !told("so the start it linked for waits 900s at most") {
+                let answered = turn(&mut first).await;
+                assert!(
+                    answered.is_none(),
+                    "the start osprey linked for waits for its room to be fed: {answered:?}"
+                );
+                tokio::task::yield_now().await;
+            }
+        };
+        tokio::time::timeout(PATIENCE, fed)
+            .await
+            .expect("the log is told the start osprey linked for waits to be fed");
+        let mut second =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_beside(&mut second).await;
+        fs::remove_dir_all(procs_of(&socket)).expect("the asker's process ends");
+        osprey_links_lacking(&skiff, &[]);
+        let asked = tokio::time::timeout(PATIENCE, &mut second)
+            .await
+            .expect("its room fed, it waits no longer")
+            .expect_err("no link reaches osprey in this test");
+        assert!(
+            asked.contains(ASKED_OF_OSPREY),
+            "fed, it is placed on the person's room as the person's, who asked it: {asked}"
+        );
+    }
+
     // Our council on what a room lacks (2026-12-07): the wait ended the
     // moment the room's link dropped, as one out of reach lays no taint
     // for what it lacks, and the start was refused for being out of
