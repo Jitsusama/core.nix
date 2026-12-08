@@ -409,4 +409,85 @@ mod tests {
             "each given and not yet said is forgotten by a link that ends now, and was owed"
         );
     }
+
+    // Council 000146, three readers: nothing held what `put_back`
+    // is for. A line put back keeps the hour it first went by, so
+    // a sayer that ends and returns restarts no line's hour: with
+    // a time taken anew at each putting back, one could reach the
+    // far end as live long after it first went.
+    #[tokio::test(start_paused = true)]
+    async fn a_line_put_back_keeps_the_hour_it_first_went_by() {
+        let mut ahead = Ahead::default();
+        let old = said_at(NOW, 0);
+        ahead.went("EBB002", &old);
+        ahead.behind(&ebb());
+        tokio::time::advance(SHORT_OF_AN_HOUR).await;
+        assert_eq!(
+            ahead.next(),
+            std::slice::from_ref(&old),
+            "it is given to be said"
+        );
+        ahead.put_back("EBB002", &old);
+        assert!(ahead.waits(), "put back, it waits for its sayer");
+        tokio::time::advance(MINUTE).await;
+        ahead.keep(0);
+        ahead.behind(&ebb());
+        assert!(
+            ahead.next().is_empty(),
+            "a line put back a minute short of its hour went again after it"
+        );
+    }
+
+    // And it gives its place in the keep's worth to another, so
+    // an ended sayer's lines hold up no living sayer's until the
+    // next keep.
+    #[test]
+    fn a_line_put_back_gives_its_place_in_the_keeps_worth_to_another() {
+        let mut ahead = Ahead::default();
+        let ids = went(&mut ahead, A_KEEP + 1);
+        ahead.behind(&ebb());
+        assert_eq!(ahead.next(), ids[..A_KEEP], "a keep's worth is given");
+        ahead.put_back("EBB002", &ids[0]);
+        assert_eq!(
+            ahead.next(),
+            ids[A_KEEP..],
+            "the one past the keep's worth goes in the place given back"
+        );
+        assert!(ahead.next().is_empty(), "and no more than that one");
+    }
+
+    // One the last giving didn't give is put back by none, and
+    // gives no place.
+    #[test]
+    fn a_line_the_last_giving_gave_not_is_put_back_by_none() {
+        let mut ahead = Ahead::default();
+        ahead.put_back("EBB002", &said_at(NOW, 0));
+        assert!(!ahead.waits(), "a line never given is remembered");
+        let ids = went(&mut ahead, A_KEEP + 1);
+        ahead.behind(&ebb());
+        assert_eq!(
+            ahead.next(),
+            ids[..A_KEEP],
+            "a line never given gave a place in the keep's worth"
+        );
+    }
+
+    // The day by a line's id stands beside the hour by when it
+    // went: a keep lets go of one its id says was sent before the
+    // time it keeps by, though it went just now.
+    #[test]
+    fn a_keep_lets_go_a_line_its_id_says_was_sent_before_the_time_it_keeps_by() {
+        let mut ahead = Ahead::default();
+        let day = 24 * 60 * 60 * 1_000;
+        let (old, young) = (said_at(NOW - 2 * day, 0), said_at(NOW, 1));
+        ahead.went("EBB002", &old);
+        ahead.went("EBB002", &young);
+        ahead.keep(NOW - day);
+        ahead.behind(&ebb());
+        assert_eq!(
+            ahead.next(),
+            [young],
+            "a line sent two days ago is kept past a keep that keeps by a day"
+        );
+    }
 }
