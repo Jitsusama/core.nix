@@ -389,7 +389,7 @@ pub(super) fn lands_as(repo: &Path, main: &str, commit: &str) -> Result<String, 
             .output()
             .map_err(|error| format!("git didn't run: {error}"))
     };
-    let merged = ran(Command::new("git").arg("-C").arg(repo).args([
+    let merged = ran(crate::gits::git().arg("-C").arg(repo).args([
         "merge-tree",
         "--write-tree",
         &main,
@@ -416,7 +416,7 @@ pub(super) fn lands_as(repo: &Path, main: &str, commit: &str) -> Result<String, 
     }
     // Never signed: nothing reads it but nix, and a key asked for here
     // would hold `ready` on a prompt.
-    let made = ran(Command::new("git")
+    let made = ran(crate::gits::git()
         .arg("-C")
         .arg(repo)
         .args(["commit-tree", "--no-gpg-sign", tree, "-p", &main, "-p"])
