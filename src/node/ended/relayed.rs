@@ -1,6 +1,7 @@
-//! The ends of lanes elsewhere a node relayed, kept past its own life
-//! in a file, so a node started again tells of none of them as a lane
-//! lost ([`crate::node::ended::lost`]).
+//! The ends of lanes elsewhere a node relayed, and the goings it saw
+//! were a move on, kept past its own life in one file, so a node
+//! started again tells of neither as a lane lost
+//! ([`crate::node::ended::lost`]).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -13,6 +14,10 @@ use crate::forage;
 /// as an end may still be told, so none it relayed is told by a node
 /// started since.
 pub const RELAYED_FOR: jiff::SignedDuration = jiff::SignedDuration::from_hours(48);
+
+/// How long a going kept as a move on is kept: eight days, past the
+/// week a store keeps what a session last said as it went.
+const WENT_FOR: jiff::SignedDuration = jiff::SignedDuration::from_hours(192);
 
 /// The most the file of relayed ends is read to, in bytes.
 const RELAYED_MOST: u64 = 8 << 20;
@@ -29,6 +34,10 @@ const RELAYED_MOST: u64 = 8 << 20;
 pub struct Relayed {
     first: jiff::Timestamp,
     ends: Mutex<HashMap<(String, String), jiff::Timestamp>>,
+    /// The goings that were a move on, by machine and session: the
+    /// `at` of what the session last said there, and when it was
+    /// seen standing on another machine after.
+    went: Mutex<HashMap<(String, String), (String, jiff::Timestamp)>>,
     /// Where they are kept.
     kept: Option<PathBuf>,
 }
@@ -45,6 +54,14 @@ enum Line {
         held: String,
         at: jiff::Timestamp,
     },
+    /// A going that was a move on: the session, the machine it left,
+    /// the `at` of what it last said there, and when it was seen.
+    Went {
+        machine: String,
+        session: String,
+        said: String,
+        at: jiff::Timestamp,
+    },
 }
 
 impl Relayed {
@@ -55,6 +72,7 @@ impl Relayed {
         Self {
             first: now,
             ends: Mutex::default(),
+            went: Mutex::default(),
             kept: file,
         }
     }
@@ -96,7 +114,7 @@ impl Relayed {
                 _ => Err(unread(&file, "is no plain file of eight mebibytes at most")),
             };
         };
-        let (mut first, mut ends) = (None, HashMap::new());
+        let (mut first, mut ends, mut went) = (None, HashMap::new(), HashMap::new());
         let lines = bytes
             .split(|byte| *byte == b'\n')
             .filter(|line| !line.trim_ascii().is_empty());
@@ -106,6 +124,14 @@ impl Relayed {
                 Ok(Line::End { machine, held, at }) => {
                     ends.insert((machine, held), at);
                 }
+                Ok(Line::Went {
+                    machine,
+                    session,
+                    said,
+                    at,
+                }) => {
+                    went.insert((machine, session), (said, at));
+                }
                 Err(_) => {}
             }
         }
@@ -113,6 +139,7 @@ impl Relayed {
         Ok(Self {
             first,
             ends: Mutex::new(ends),
+            went: Mutex::new(went),
             kept: Some(file),
         })
     }
@@ -150,6 +177,44 @@ impl Relayed {
             .contains_key(&(machine.to_owned(), held.to_owned()))
     }
 
+    /// Notes at `now` that `session`, which last said `said` on
+    /// `machine` as it went from there, stands on another machine, so
+    /// that going was a move on. Those older than [`WENT_FOR`] are let
+    /// go, and the rest written where this one is new.
+    ///
+    /// # Errors
+    ///
+    /// Where the file can't be written, naming it: the going is kept
+    /// for this node's life all the same.
+    pub fn went_on(
+        &self,
+        (machine, session): (&str, &str),
+        said: &str,
+        now: jiff::Timestamp,
+    ) -> io::Result<()> {
+        {
+            let mut went = self.went.lock().unwrap_or_else(PoisonError::into_inner);
+            let key = (machine.to_owned(), session.to_owned());
+            if went.get(&key).is_some_and(|(kept, _)| kept == said) {
+                return Ok(());
+            }
+            went.retain(|_, (_, at)| now.duration_since(*at).abs() <= WENT_FOR);
+            went.insert(key, (said.to_owned(), now));
+        }
+        self.write()
+    }
+
+    /// Whether `session`'s going from `machine`, where it last said
+    /// `said`, is kept as a move on.
+    #[must_use]
+    pub fn moved_on(&self, machine: &str, session: &str, said: &str) -> bool {
+        self.went
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&(machine.to_owned(), session.to_owned()))
+            .is_some_and(|(kept, _)| kept == said)
+    }
+
     /// Writes all it keeps to its file, where it names one, whole and
     /// then in its place ([`crate::carry::settle::put_whole`]).
     fn write(&self) -> io::Result<()> {
@@ -157,14 +222,23 @@ impl Relayed {
             return Ok(());
         };
         let ends = self.ends.lock().unwrap_or_else(PoisonError::into_inner);
+        let went = self.went.lock().unwrap_or_else(PoisonError::into_inner);
         let first = Line::First { first: self.first };
         let ends = ends.iter().map(|((machine, held), at)| Line::End {
             machine: machine.clone(),
             held: held.clone(),
             at: *at,
         });
+        let went = went
+            .iter()
+            .map(|((machine, session), (said, at))| Line::Went {
+                machine: machine.clone(),
+                session: session.clone(),
+                said: said.clone(),
+                at: *at,
+            });
         let mut lines = String::new();
-        for line in std::iter::once(first).chain(ends) {
+        for line in std::iter::once(first).chain(ends).chain(went) {
             lines.push_str(&serde_json::to_string(&line).map_err(io::Error::other)?);
             lines.push('\n');
         }

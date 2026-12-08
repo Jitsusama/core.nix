@@ -10835,13 +10835,21 @@ for ten minutes, where its presence didn't say `parked`, carries no
 `unreachableSince` (a session given up after its link dropped, which
 nothing said ended), its id is present on no machine, no later
 presence of its id went from another machine (a lane carried on is
-judged where it went last), and no node here relayed an end of its
-hold in the last two days. The ends a node relays, by a person's or
-a starter's ask or a cell's end of the lane it sprouted beside, are
-kept in `lost-asked-<realm>.jsonl` beside `starts.jsonl`, a line each
-of `machine`, `held` and `at`, after a first line whose `first` says
-when a node here first kept the file; it is written whole and read
-where it is a plain file of eight mebibytes at most. Nothing that
+judged where it went last), no node here saw its id stand on another
+machine after it went, this node's own among them (a lane that moved
+on is no loss where it left, though it ends where it went), and no
+node here relayed an end of its hold in the last two days. The ends
+a node relays, by a person's or a starter's ask or a cell's end of
+the lane it sprouted beside, are kept in `lost-asked-<realm>.jsonl`
+beside `starts.jsonl`, a line each of `machine`, `held` and `at`,
+the machine and hold asked whatever that machine answered, after a
+first line whose `first` says when a node here first kept the file.
+A going seen to be a move on is kept there too, for eight days, a
+line of `machine`, `session`, `said` (the `at` of the presence that
+went) and `at`, so a later going from that machine is judged afresh;
+one that stood elsewhere for less than a look is never seen so. The
+file is written whole and read where it is a plain file of eight
+mebibytes at most. Nothing that
 ended before `first` is told, a lane here by its outcome's `at` and
 one elsewhere by the count below, so a node that first runs this
 tells of no lane already ended; a file that can't be read is said in

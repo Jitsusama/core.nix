@@ -38,9 +38,12 @@
 //! node started again tells of none of them. One whose session stands
 //! again is forgotten, and judged afresh should it go again; one
 //! whose session went again later from another machine was carried
-//! on, and is judged there alone. One given up after its link dropped
-//! is not told: nothing said it ended. Nor is one parked, which its
-//! presence's own word says.
+//! on, and is judged there alone. One this node saw standing on
+//! another machine after it went, its own among them, moved on: that
+//! is kept in the same file, so its end where it went, which no store
+//! says of this node's own machine, is no loss where it left. One
+//! given up after its link dropped is not told: nothing said it
+//! ended. Nor is one parked, which its presence's own word says.
 //!
 //! Nothing older than [`LOST_WITHIN`] is told: a lane here by when
 //! its holder let it go, one elsewhere by when this node first knew
@@ -193,13 +196,39 @@ impl Telling {
     }
 
     /// Each of `gone` that stands nowhere among `sessions`, with when
-    /// this node first knew it gone ([`Noticed::since`]).
+    /// this node first knew it gone ([`Noticed::since`]). One whose
+    /// session stands on another machine than it went from went on
+    /// from there, which is kept ([`Relayed::went_on`]) and leaves it
+    /// out from then on, though that session ends where it went: on
+    /// this node's own machine no store says it went, and until 8
+    /// December 2026 its starter was told it was lost on the machine
+    /// it had left.
     pub fn gone_since(
         &self,
         gone: Vec<Session>,
         sessions: &[Session],
         now: jiff::Timestamp,
     ) -> Vec<(Session, jiff::Timestamp)> {
+        for one in &gone {
+            let moved = sessions
+                .iter()
+                .any(|other| other.id == one.id && other.machine != one.machine);
+            if !moved {
+                continue;
+            }
+            if let Err(error) = self.relayed.went_on((&one.machine, &one.id), &one.at, now) {
+                said!(
+                    "that {} went on from {} can't be kept, so this node started again may \
+                     tell of it as ended there with no end asked: {error}",
+                    one.id.escape_debug(),
+                    one.machine.escape_debug()
+                );
+            }
+        }
+        let gone: Vec<Session> = gone
+            .into_iter()
+            .filter(|one| !self.relayed.moved_on(&one.machine, &one.id, &one.at))
+            .collect();
         let stands = |id: &str| sessions.iter().any(|one| one.id == id);
         self.noticed
             .lock()
