@@ -10555,6 +10555,72 @@ mod tests {
         );
     }
 
+    // The mesh shows a session `@KELP01` and `#quest/4uhc5q`, and those
+    // are what it types back: each names the group the node writes
+    // `peer.kelp01` and `quest.4uhc5q`, as does an address in the case
+    // the mesh shows it. A word that is no group's name either way is
+    // refused as it was.
+    #[test]
+    fn a_group_said_as_the_mesh_writes_it_is_the_one_the_node_names() {
+        let asked = |words: &[&str]| {
+            Command::try_parse_from([["mycelium"].as_slice(), words].concat())
+                .map(|parsed| match parsed.action {
+                    Some(Action::Send(sending)) => sending
+                        .groups
+                        .iter()
+                        .map(ToString::to_string)
+                        .collect::<Vec<_>>(),
+                    Some(Action::Messages { groups, .. } | Action::Watch { groups, .. }) => {
+                        vec![groups.to_string()]
+                    }
+                    _ => panic!("{words:?} names no group"),
+                })
+                .map_err(|error| error.kind())
+        };
+        let send = ["send", "--from", "HARBOR", "--text", "merged"];
+        for (said, named) in [
+            ("@KELP01", "peer.kelp01"),
+            ("peer.KELP01", "peer.kelp01"),
+            ("#quest/4UHC5Q", "quest.4uhc5q"),
+            ("#harness", "harness"),
+            ("quest.4uhc5q", "quest.4uhc5q"),
+        ] {
+            assert_eq!(
+                asked(&[send.as_slice(), &[said]].concat()),
+                Ok(vec![named.to_owned()]),
+                "send to {said}"
+            );
+            for hears in ["messages", "watch"] {
+                assert_eq!(
+                    asked(&[hears, said]),
+                    Ok(vec![named.to_owned()]),
+                    "{hears} of {said}"
+                );
+            }
+        }
+        for hears in ["messages", "watch"] {
+            for (said, named) in [("#quest/*", "quest.*"), ("#QUEST/>", "quest.>"), (">", ">")] {
+                assert_eq!(
+                    asked(&[hears, said]),
+                    Ok(vec![named.to_owned()]),
+                    "{hears} of the pattern {said}"
+                );
+            }
+            for said in ["@", "#", "@kelp 01", "quest..4uhc5q"] {
+                assert_eq!(
+                    asked(&[hears, said]),
+                    Err(clap::error::ErrorKind::ValueValidation),
+                    "{hears} of {said:?}, which names no group"
+                );
+            }
+        }
+        assert_eq!(
+            asked(&[send.as_slice(), &["#quest/*"]].concat()),
+            Err(clap::error::ErrorKind::ValueValidation),
+            "a message goes to groups, never to a pattern of them"
+        );
+    }
+
     // A share takes the writing back only when asked by name, so the
     // name is a flag of its own: it can't be said with `--write`, which
     // gives the writing, nor with no machine to take it from.

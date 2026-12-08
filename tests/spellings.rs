@@ -90,3 +90,53 @@ fn a_read_that_prints_only_json_lines_takes_the_words_that_ask_for_them() {
         }
     }
 }
+
+// The mesh writes a peer's own group `@4UHC5Q` and a quest's
+// `#quest/4uhc5q`, and those are the spellings a session is shown and
+// types back. `send`, `messages` and `watch` refused each, "is not a
+// group's name: a token holds only a-z, 0-9, `-` and `_`", and an
+// address in the case the mesh shows it, `peer.4UHC5Q`, with them, though
+// the node reads all three as one group wherever the mesh hands it one.
+// Each is taken and asks what the node's own spelling asks.
+#[test]
+fn a_group_is_named_as_the_mesh_writes_it_too() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let send = "send --from HARBOR --text merged";
+    for (mesh, node) in [
+        (format!("{send} @KELP01"), format!("{send} peer.kelp01")),
+        (format!("{send} peer.KELP01"), format!("{send} peer.kelp01")),
+        (
+            format!("{send} #quest/4UHC5Q"),
+            format!("{send} quest.4uhc5q"),
+        ),
+        (
+            "messages @KELP01".to_owned(),
+            "messages peer.kelp01".to_owned(),
+        ),
+        (
+            "messages #quest/4uhc5q".to_owned(),
+            "messages quest.4uhc5q".to_owned(),
+        ),
+        (
+            "messages #quest/*".to_owned(),
+            "messages quest.*".to_owned(),
+        ),
+        ("watch @KELP01".to_owned(), "watch peer.kelp01".to_owned()),
+        (
+            "watch peer.KELP01".to_owned(),
+            "watch peer.kelp01".to_owned(),
+        ),
+        (
+            "watch #quest/4uhc5q".to_owned(),
+            "watch quest.4uhc5q".to_owned(),
+        ),
+    ] {
+        let (mesh_said, node_said) = (run(dir.path(), &mesh), run(dir.path(), &node));
+        assert_eq!(
+            (&mesh_said.status, &mesh_said.stdout, &mesh_said.stderr),
+            (&node_said.status, &node_said.stdout, &node_said.stderr),
+            "{mesh} and {node}: {:?}",
+            String::from_utf8_lossy(&mesh_said.stderr)
+        );
+    }
+}

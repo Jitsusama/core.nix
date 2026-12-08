@@ -211,7 +211,10 @@ reader.
   is no owner and name, each ending 64
 - `spellings.rs`: each old spelling of a command, and each silent alias
   such as `network` or `--json`, saying byte for byte what the tree
-  that took it in says
+  that took it in says; each read that prints only JSON lines asked
+  for them with `-o json`, saying what it says without; and a group
+  named as the mesh writes it, `@KELP01` or `#quest/4uhc5q`, asking
+  what the node's own spelling asks
 - `ssh.rs`: what another machine's link key may run, as SSH runs it,
   a host its key asks for that isn't one, or a realm, or a word after
   `ssh`, its pinned line gets wrong, failing rather than asked wrongly
