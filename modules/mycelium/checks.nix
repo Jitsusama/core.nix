@@ -6244,7 +6244,18 @@ onLinux {
           # in src/node/demand/mod.rs, none of them a way. A way
           # made by a call that never says `booked` would not be
           # found so. What calls `dialled` was not read again
-          # there. What
+          # there. The lock after that, 2e5b12ae, changes neither
+          # again, and was held beside 18b1dd1a's the same way:
+          # src/link/dial.rs, src/link/hands.rs and every file of
+          # src/lend are unchanged; `pinned`, `lend_beside` and
+          # `dialled` are the same line for line; `run_paced` is
+          # the same from its first line to its call of
+          # `lends_to`, and past that call it gains two lines,
+          # `last_words` and `ahead`, each a holder the link's
+          # end starts empty; and the two searches, made again at
+          # 2e5b12ae, find the lines they found at 18b1dd1a and
+          # no other. What calls `dialled` was not read again
+          # there either. What
           # else is held is which calls hand the
           # word as true unasked: the test's answer below and the
           # two read after it, each from the last line of the
@@ -8998,6 +9009,26 @@ onLinux {
         "ask attach-on"
         "frame Hello"
         "frame Have"
+        # Another machine saying a message. What this machine's
+        # end takes of one is not read here but for one thing the
+        # lock at 2e5b12ae brought, read in `message_refused` of
+        # src/link/mod.rs and in src/link/last_words.rs. From a
+        # worker, a line whose sender holds no presence through
+        # the link waited for one and was taken only once it
+        # stood. Now one signed by a name that a session gone
+        # from that worker answered to, among those this
+        # machine's store still keeps as gone, is taken as it
+        # comes, as that session's last words, and the log says
+        # the first such line of each name. It is weighed last:
+        # a line this machine already holds, one that steers its
+        # sessions, one that goes beyond a worker, one that
+        # withdraws another's and one signed by a name a session
+        # living elsewhere answers to are each refused before
+        # it, in the order they were. The names are read from
+        # the store no more than once a minute for each link,
+        # and anew once the link lets a session go. How long the
+        # store keeps a session as gone, a week by the comment
+        # there, was not read.
         "frame Message"
         "frame Presence"
         "frame Patch"
@@ -9049,7 +9080,13 @@ onLinux {
         # person so. Read
         # at 18b1dd1a in `carried_back`, `asks_no_carry_back`
         # and `starts_nowhere_back` of src/link/mod.rs and in the
-        # comment over `answer_back`.
+        # comment over `answer_back`. At 2e5b12ae, the lock core
+        # took after 18b1dd1a, those three runs and `answer_back`
+        # are the same line for line, the comments over the four
+        # are the same, and src/link/membership.rs, which holds
+        # `homes`, is unchanged. That lock brings mends of the
+        # carry back, in the node and the carry: what they
+        # change outside these runs was not read here.
         "frame Start"
         "frame Steer"
         "frame Update"
@@ -9169,7 +9206,23 @@ onLinux {
         # machine to no name before it said one, an `--ssh` word
         # among them, the ask is refused unwritten or the link is
         # not minded at all, and that link is ended for no
-        # silence after a move.
+        # silence after a move. Read again at 2e5b12ae, the lock
+        # core took after 18b1dd1a: src/link/stood.rs and
+        # src/link/brake.rs are unchanged, `pinned` is the same
+        # line for line, and what the answer holds was not read
+        # again there. No asker more came in, by the same search:
+        # it finds the lines it found at 18b1dd1a, `stood` and
+        # `word` of src/link/starts.rs the same line for line,
+        # and the line of the run that weighs this ask the same.
+        # The asker of src/link/moved.rs changed in three things.
+        # A kernel that can't be asked which address the machine
+        # would send from, as on a machine out of files, tells
+        # of no move: what it said last stands. A link left
+        # unjudged says no more than eight reasons in the log
+        # until it is judged again. And a refusal of an ask
+        # whose signal alone was let go leaves the link unjudged
+        # whichever end gave it. It still asks at most twice a
+        # move and still waits ten seconds.
         "frame Stood"
         # Another machine asking that this machine stay on the build it
         # runs, taking none a room beside it passes on, or stop staying:
@@ -9212,7 +9265,9 @@ onLinux {
         # mark holds off while it stands was not read again there.
         # At 18b1dd1a, the lock core took after 05ee3dd0, both
         # files are unchanged again, and nothing else said here
-        # was read again.
+        # was read again. At 2e5b12ae, the lock core took after
+        # 18b1dd1a, the same: both files unchanged, nothing else
+        # read again.
         "frame Stays"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.
@@ -9281,7 +9336,10 @@ onLinux {
         # same, by a search made once for this record, which no
         # check repeats. What `homes` lets is said with the
         # start it bears on, above; nothing else said here was
-        # read again there.
+        # read again there. At 2e5b12ae, the lock core took
+        # after 18b1dd1a, src/link/membership.rs is unchanged
+        # and the same search finds the same ten lines, each
+        # the same; nothing else said here was read again.
         "frame Ways"
         # Another machine, a worker of this one or a machine this node
         # made, whose name the key its link came in by or the way it was
