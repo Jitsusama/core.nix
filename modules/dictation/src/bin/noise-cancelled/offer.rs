@@ -22,11 +22,12 @@
 //! `from`, its pick's floor.
 //! `offer-made`, beside it, keeps when each offer was first made, a line
 //! for a microphone at a spot: the time in milliseconds since the epoch,
-//! what it's for, the node and the spot's key. Withdrawn while something
+//! what it's for, the spot's key and the node. Withdrawn while something
 //! records and stood again after, or made again by the next call there,
 //! after calls elsewhere or a restart between, it's the same offer and as
 //! old: `offer` is written again after every recording, so its own time
-//! never said how long the offer had waited. Settled, its line goes.
+//! never said how long the offer had waited. Its line goes once the
+//! service sees the offer waiting settled; the service alone writes it.
 //! The trial tells it to the launcher as it comes and goes, with when it
 //! was made, and For You shows it as a thing to try for a day from then.
 
@@ -222,7 +223,6 @@ pub fn taken(chosen: &Chosen) -> Result<(), String> {
     match standing_offer(chosen) {
         Some(offer) if matches!(offer.why, Why::Noise { .. }) => {
             room::nudged(chosen, &offer.node, &offer.spot.key)?;
-            forgotten(chosen, &offer.node, &offer.spot.key);
             removed(chosen);
             Ok(())
         }
@@ -243,7 +243,6 @@ pub fn settled(chosen: &Chosen, node: &str, key: &str) -> Result<(), String> {
         let _ = writeln!(lines, "{node} {key}");
         written(&kept, &lines)?;
     }
-    forgotten(chosen, node, key);
     if standing_offer(chosen).is_some_and(|offer| offer.node == node && offer.spot.key == key) {
         removed(chosen);
     }
@@ -268,9 +267,8 @@ fn offered(chosen: &Chosen, node: &str, key: &str) -> bool {
 }
 
 /// The offer standing beside `chosen`'s picks, as the trial tells it,
-/// with `since`, when it was first made, in milliseconds since the epoch:
-/// never later than its file, which is written at its making or after,
-/// and the file's own time where no making is kept; null while none
+/// with `since`, when it was first made, in milliseconds since the epoch,
+/// or its file's own time where no making is kept; null while none
 /// stands.
 pub fn standing(chosen: &Chosen) -> Value {
     let Some(file) = chosen.beside("offer") else {
@@ -282,13 +280,8 @@ pub fn standing(chosen: &Chosen) -> Value {
     else {
         return Value::Null;
     };
-    let written = written_at(&file);
-    let made = first_made(chosen, &offer);
     let mut told = told(&offer);
-    told["since"] = json!(match (made, written) {
-        (Some(made), Some(written)) => Some(made.min(written)),
-        (made, written) => made.or(written),
-    });
+    told["since"] = json!(first_made(chosen, &offer).or_else(|| written_at(&file)));
     told
 }
 
@@ -302,8 +295,9 @@ fn makings(chosen: &Chosen) -> String {
     std::fs::read_to_string(file).unwrap_or_default()
 }
 
-/// One line of `offer-made`: when an offer was first made, what for, and
-/// its microphone's node and its spot's key, which is the rest of it.
+/// One line of `offer-made`: when an offer was first made, what for, its
+/// spot's key and its microphone's node, which is the rest of it, since
+/// a node's name may hold a space and none of the others does.
 fn making(line: &str) -> Option<(u64, &str, &str, &str)> {
     let mut said = line.splitn(4, ' ');
     let made = said.next()?.parse().ok()?;
@@ -313,7 +307,7 @@ fn making(line: &str) -> Option<(u64, &str, &str, &str)> {
 /// `kept`'s makings but the one for `node` at the spot `key`.
 fn but(kept: &str, node: &str, key: &str) -> String {
     kept.lines()
-        .filter(|line| making(line).is_some_and(|(_, _, its, spot)| (its, spot) != (node, key)))
+        .filter(|line| making(line).is_some_and(|(_, _, spot, its)| (its, spot) != (node, key)))
         .fold(String::new(), |lines, line| lines + line + "\n")
 }
 
@@ -323,15 +317,18 @@ fn first_made(chosen: &Chosen, offer: &Offer) -> Option<u64> {
     makings(chosen)
         .lines()
         .filter_map(making)
-        .find(|&(_, its, node, key)| its == kind && node == offer.node && key == offer.spot.key)
+        .find(|&(_, its, key, node)| its == kind && node == offer.node && key == offer.spot.key)
         .map(|(made, ..)| made)
 }
 
 /// Keeps `offer` as first made `when`, unless when it was is kept
 /// already, in place of any other kept for its microphone at its spot: a
-/// nudge from a pick made since, say.
+/// nudge from a pick made since, say. One whose line wouldn't read back,
+/// its key holding a space or either a line's end, is kept nowhere, and
+/// is told as old as its file.
 fn keep_made(chosen: &Chosen, offer: &Offer, when: impl FnOnce() -> Option<u64>) {
-    if first_made(chosen, offer).is_some() {
+    let unread = offer.spot.key.contains(char::is_whitespace) || offer.node.contains(['\n', '\r']);
+    if unread || first_made(chosen, offer).is_some() {
         return;
     }
     let (Some(file), Some(when)) = (chosen.beside("offer-made"), when()) else {
@@ -339,14 +336,15 @@ fn keep_made(chosen: &Chosen, offer: &Offer, when: impl FnOnce() -> Option<u64>)
     };
     let mut lines = but(&makings(chosen), &offer.node, &offer.spot.key);
     let kind = offer.why.kind();
-    let _ = writeln!(lines, "{when} {kind} {} {}", offer.node, offer.spot.key);
+    let _ = writeln!(lines, "{when} {kind} {} {}", offer.spot.key, offer.node);
     if let Err(why) = written(&file, &lines) {
         eprintln!("noise-cancelled: when Choose by Ear was offered wasn't kept: {why}");
     }
 }
 
 /// Forgets when Choose by Ear was first offered for `node` at the spot
-/// `key`, once it's settled there, so one offered there after is new.
+/// `key`, once the service sees it settled there, so one offered there
+/// after is new: a nudge from a later pick made in a room as quiet, say.
 fn forgotten(chosen: &Chosen, node: &str, key: &str) {
     let Some(file) = chosen.beside("offer-made") else {
         return;
