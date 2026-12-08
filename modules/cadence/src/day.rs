@@ -450,12 +450,17 @@ pub fn failed_units(
     named
 }
 
+/// A unit's name with each part that is a number said as `*`, so the
+/// instances of one template are one name. A part of digits joined by
+/// underscores is a number too: a socket's service for one connection
+/// is named by pids and by a pair so joined.
 pub(crate) fn without_pids(unit: &str) -> String {
     let mut name = String::new();
     let mut part = String::new();
     for c in unit.chars().chain(std::iter::once('\0')) {
         if c == '-' || c == '.' || c == '@' || c == '\0' {
-            let digits = !part.is_empty() && part.chars().all(|d| d.is_ascii_digit());
+            let digits = part.chars().any(|d| d.is_ascii_digit())
+                && part.chars().all(|d| d.is_ascii_digit() || d == '_');
             name.push_str(if digits { "*" } else { &part });
             if c != '\0' {
                 name.push(c);
@@ -645,6 +650,30 @@ mod tests {
             named.len(),
             3,
             "a line that isn't a unit was counted: {named:?}"
+        );
+    }
+
+    // On 7 December one socket's service for each connection left 24
+    // names in a day, each said as new: its third part is two numbers
+    // joined by an underscore.
+    #[test]
+    fn a_connections_service_is_one_name_whatever_numbers_it_carries() {
+        let lines = concat!(
+            r#"{"UNIT":"offload-agents@5953-1823279-490593_277026338-1000.service"}"#,
+            "\n",
+            r#"{"UNIT":"offload-agents@5954-1823280-3673857_275996553-1000.service"}"#,
+            "\n",
+            r#"{"UNIT":"keeps_its_name-_-a_1.service"}"#,
+        );
+        let named = failed_units(lines, &holders::Runs::new(), &|_| false);
+        assert_eq!(
+            named.get("offload-agents@*-*-*-*.service"),
+            Some(&2),
+            "two connections' services weren't one name: {named:?}"
+        );
+        assert!(
+            named.contains_key("keeps_its_name-_-a_1.service"),
+            "a part with letters, or of underscores alone, was said as a number: {named:?}"
         );
     }
 

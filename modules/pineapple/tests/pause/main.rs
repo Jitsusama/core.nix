@@ -21,6 +21,7 @@ mod held;
 mod locked;
 mod look;
 mod named;
+mod parts;
 mod reach;
 mod realms;
 mod script;
