@@ -12,17 +12,20 @@
 # that keeps another state than was said, or other counts than the
 # table gives every line, fails naming the saying and showing what was
 # kept, each of the three counts apart, and one that keeps no file
-# fails saying so. The two-line cases run in both orders, so what a
-# line that passed leaves behind is held off the line after it, and
-# one source said twice, where the second saying is kept in no file,
-# fails saying so, so the files a line that passed kept aren't read as
-# the next line's. A table of no line fails, saying it asked nothing,
-# and one that isn't there fails too. Every saying is run with its
-# state under the temporary folder the script was given, and however a
-# run ends, an end the script names no exit for among them, it leaves
-# none of its own work there. The stand-in can't show whether the
-# locked mycelium parts a say where the script does: the rows in
-# checks.nix passing on the lock show that.
+# fails saying so. The cases of two sources run in both orders, so
+# what a line that passed leaves behind is held off the line after
+# it, and one source said twice, where the second saying is kept in no
+# file, fails saying so, so the files a line that passed kept aren't
+# read as the next line's. A table of no line fails, saying it asked
+# nothing, and one that isn't there fails without the script saying
+# so, by no exit it names. Every saying is run with its home, state
+# and runtime folders under the temporary folder the script was
+# given, each holding nothing a saying before it left, and at each end
+# made here, a pass, a failure, a table of no line and one that isn't
+# there, the script leaves none of its own work in that folder. The
+# stand-in can't show whether the locked mycelium parts a say where
+# the script does: the rows in checks.nix passing on the lock show
+# that.
 #
 #   tests/takes-each-receptor-s-say.sh TAKES-EACH-RECEPTOR-S-SAY
 set -euo pipefail
@@ -43,8 +46,10 @@ wrong=()
 # under another count of that name than the table's, `forgets` keeps
 # each author whole and no file of the state said, and
 # `forgets-later` keeps a change numbered 1 whole and no file at all
-# of any other. It writes where each saying's state was to go on a
-# line of the file SEEN names.
+# of any other. It writes where each saying's home, state and
+# runtime were to go on a line of the file SEEN names, leaves a file
+# of its own in each of the three, and ends 65 where one is there
+# already, as a saying before it would have left it.
 printf '#!%s\n' "${BASH}" >"${work}/mycelium"
 cat >>"${work}/mycelium" <<'EOF_STAND_IN'
 set -euo pipefail
@@ -61,7 +66,14 @@ done
 author=${item#*@}
 keeps=${KEEPS}
 hour=1 today=2 addressed=0
-echo "${XDG_STATE_HOME}" >>"${SEEN}"
+for given in "${HOME}" "${XDG_STATE_HOME}" "${XDG_RUNTIME_DIR}"; do
+  echo "${given}" >>"${SEEN}"
+  if [ -e "${given}/stood-in" ]; then
+    echo "${given} holds what a saying before this one left" >&2
+    exit 65
+  fi
+  : >"${given}/stood-in"
+done
 case ${KEEPS}:${author} in
   refuses:*@*)
     echo "an item's author is a login" >&2
@@ -145,17 +157,17 @@ elsewhere='how this script reads who wrote it'
 
 # Runs the script on the table named, the stand-in keeping what is
 # named, and keeps what it said and how it ended. The script's own
-# work goes under this test's: each saying's state must have gone
-# there, and it must hold none of it once the script ends, however
-# it ended.
+# work goes under this test's: each saying's home, state and runtime
+# must have gone there, and it must hold none of it once the script
+# ends, however it ended.
 runs() {
   ended=0
   : >"${work}/seen"
   said=$(KEEPS=$1 SEEN=${work}/seen TMPDIR=${work}/given \
     "${BASH}" "${script}" "${work}/mycelium" "${work}/$2" 2>&1) || ended=$?
-  while read -r state; do
-    [[ ${state} == "${work}/given/"* ]] ||
-      wrong+=("run on $2 keeping $1, a saying's state went to ${state}, outside what was given")
+  while read -r went; do
+    [[ ${went} == "${work}/given/"* ]] ||
+      wrong+=("run on $2 keeping $1, a saying's folder was ${went}, outside what was given")
   done <"${work}/seen"
   left=$(find "${work}/given" -mindepth 1 -maxdepth 1)
   [[ -z ${left} ]] || wrong+=("run on $2 keeping $1, the script left its own behind: ${left}")
@@ -166,8 +178,10 @@ mkdir "${work}/given"
 
 runs whole both
 [[ ${ended} == 0 ]] || wrong+=("a mycelium that keeps each author whole failed: ${said}")
-[[ $(wc -l <"${work}/seen") -eq 2 ]] ||
-  wrong+=("of two sayings, the stand-in wasn't run twice: $(cat "${work}/seen")")
+folders=$(wc -l <"${work}/seen")
+were=$(cat "${work}/seen")
+[[ ${folders} -eq 6 ]] ||
+  wrong+=("of two sayings, the stand-in wasn't run twice, with three folders each: ${were}")
 
 for keeps in none host name longer later dotless; do
   runs "${keeps}" both
@@ -264,6 +278,8 @@ runs whole empty
 # No exit of the script's own names this end: the shell ends it.
 runs whole missing
 [[ ${ended} != 0 ]] || wrong+=("a table that isn't there passed")
+[[ ${said} != *"no receptor's saying was given"* && ${said} != *"Move core's mycelium lock"* ]] ||
+  wrong+=("a table that isn't there ended by an exit the script names: ${said}")
 
 if [[ ${#wrong[@]} -gt 0 ]]; then
   printf 'FAIL: %s\n' "${wrong[@]}" >&2
