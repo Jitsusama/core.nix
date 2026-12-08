@@ -12,10 +12,20 @@
 //! rows under its newest and none over the oldest it keeps, so a line
 //! near either end is put as near the row asked for as those let it
 //! be, where his editor would show rows of nothing.
+//!
+//! A closed fold is one line to these rules, as it is to Vim's: the
+//! lines are counted with what folds hide left out (`folds::Hidden`),
+//! and a count is turned back to a line of the screen only where
+//! the view or the cursor is moved.
+//!
+//! Long because each rule is held here to what Neovim answered,
+//! case by case.
 
 use alacritty_terminal::grid::{Dimensions, Scroll};
+use alacritty_terminal::index::Line;
 use alacritty_terminal::term::Term;
 
+use crate::folds::Hidden;
 use crate::modes::Put;
 
 /// The lines his Neovim keeps over and under its cursor, its
@@ -23,8 +33,9 @@ use crate::modes::Put;
 /// reader and the launcher's drawers write it down.
 const MARGIN: i32 = 4;
 
-/// A window over a screen's lines as Vim counts them, from 1: the rows
-/// it shows, the lines there are, and the first line it shows.
+/// A window over a screen's lines as Vim counts them, from 1, a
+/// closed fold one line: the rows it shows, the lines there are,
+/// and the first line it shows.
 #[derive(Clone, Copy)]
 struct Window {
     rows: i32,
@@ -32,18 +43,35 @@ struct Window {
     first: i32,
 }
 
+/// How many lines have scrolled off a screen's top.
+fn gone<T>(screen: &Term<T>) -> i32 {
+    i32::try_from(screen.history_size()).unwrap_or(i32::MAX)
+}
+
+/// The first line a screen shows, as the screen counts its lines
+/// from 1.
+fn top<T>(screen: &Term<T>) -> i32 {
+    let back = i32::try_from(screen.grid().display_offset()).unwrap_or(i32::MAX);
+    gone(screen) - back + 1
+}
+
 impl Window {
-    /// The window a screen shows, and the line its own cursor is on.
-    fn of<T>(screen: &Term<T>) -> (Self, i32) {
+    /// The window a screen shows with those lines hidden, and the
+    /// line its own cursor is on.
+    fn of<T>(screen: &Term<T>, hidden: &Hidden) -> (Self, i32) {
         let count = |lines: usize| i32::try_from(lines).unwrap_or(i32::MAX);
-        let gone = count(screen.history_size());
-        let back = count(screen.grid().display_offset());
         let window = Self {
             rows: count(screen.screen_lines()),
-            lines: count(screen.total_lines()),
-            first: gone - back + 1,
+            lines: hidden.row(count(screen.total_lines())),
+            first: 1,
         };
-        (window, gone + screen.vi_mode_cursor.point.line.0 + 1)
+        // A screen on its newest shows fewer rows than the window has
+        // once a fold is closed among them, and the window is filled
+        // from over them: it shows from no line past the last that
+        // fills it, wherever the screen shows from.
+        let window = window.from(hidden.row(top(screen)).min(window.last()));
+        let line = gone(screen) + screen.vi_mode_cursor.point.line.0 + 1;
+        (window, hidden.row(line))
     }
 
     /// The same window showing from another line.
@@ -252,19 +280,58 @@ impl Window {
 /// The grid is moved and not the screen asked to, which would take
 /// a selection's end to the cursor and tell the window to look
 /// again: the cell decides both, and the rules here leave the cursor
-/// on a row that's shown.
-fn show<T>(screen: &mut Term<T>, first: i32) {
-    let (window, _) = Window::of(screen);
-    screen
-        .grid_mut()
-        .scroll_display(Scroll::Delta(window.first - first));
+/// on a row that's shown. A view that's to stay is left as it is,
+/// which may be showing from a line within a closed fold; and one
+/// to show from the last line that fills it is the screen on its
+/// newest, from where a cell is followed.
+fn show<T>(screen: &mut Term<T>, hidden: &Hidden, first: i32) {
+    let (window, _) = Window::of(screen, hidden);
+    if first >= window.last() {
+        screen.grid_mut().scroll_display(Scroll::Bottom);
+    } else if first != window.first {
+        let by = top(screen) - hidden.line(first);
+        screen.grid_mut().scroll_display(Scroll::Delta(by));
+    }
+}
+
+/// The first line of the screen a window shows with those lines
+/// hidden, as the screen counts its lines from 1: the one the screen
+/// shows from, or one over it where closed folds leave the screen's
+/// own rows too few to fill the window.
+pub fn first<T>(screen: &Term<T>, hidden: &Hidden) -> i32 {
+    hidden.line(Window::of(screen, hidden).0.first)
+}
+
+/// How many rows back from the cell's newest the window shows, as
+/// it counts them: none where its last row is the screen's last
+/// line, however many lines closed folds hide between.
+pub fn back<T>(screen: &Term<T>, hidden: &Hidden) -> usize {
+    let (window, _) = Window::of(screen, hidden);
+    usize::try_from(window.last() - window.first).unwrap_or(0)
+}
+
+/// Leaves the grid as the window it shows is to be kept once a key
+/// of his has ended: on its newest where he `follows` the cell from
+/// the window's last line, and else showing from the window's first
+/// line, which the screen itself holds still as the cell goes on. A
+/// window filled from over the screen's own view is the screen on
+/// its newest, and left so would go on with the cell a row for each
+/// line the cell adds, out from over the lines he's reading.
+pub fn rests<T>(screen: &mut Term<T>, hidden: &Hidden, follows: bool) {
+    let (window, _) = Window::of(screen, hidden);
+    let scroll = if follows && window.first >= window.last() {
+        Scroll::Bottom
+    } else {
+        Scroll::Delta(top(screen) - hidden.line(window.first))
+    };
+    screen.grid_mut().scroll_display(scroll);
 }
 
 /// Puts the line the window's own cursor is on at a row of the view,
 /// the cursor left where it is on it: first or last but for the
 /// margin, or in the middle.
-pub fn put<T>(screen: &mut Term<T>, at: Put) {
-    let (window, line) = Window::of(screen);
+pub fn put<T>(screen: &mut Term<T>, hidden: &Hidden, at: Put) {
+    let (window, line) = Window::of(screen, hidden);
     let first = match at {
         // As Vim scrolls up to a line over the view: the margin is
         // left over it, or the line is centred where the rows can't
@@ -277,38 +344,39 @@ pub fn put<T>(screen: &mut Term<T>, at: Put) {
         Put::Bottom => line - (window.rows - 1),
     };
     let first = first.clamp(1, window.last());
-    show(screen, window.from(first).settles(line));
+    show(screen, hidden, window.from(first).settles(line));
 }
 
 /// Brings the view after a cursor that a key took to another line, as
 /// Neovim's own window goes after its cursor: not at all while the
 /// line is shown with its margin, the least that shows it so where
 /// it's near, and with the line in the middle where it's far off.
-pub fn bring<T>(screen: &mut Term<T>) {
-    let (window, line) = Window::of(screen);
-    show(screen, window.settles(line));
+pub fn bring<T>(screen: &mut Term<T>, hidden: &Hidden) {
+    let (window, line) = Window::of(screen, hidden);
+    show(screen, hidden, window.settles(line));
 }
 
 /// Brings the view after the cursor from where it showed before a key
 /// moved the cursor, `back` lines from the newest: the screen's own
 /// motions take the view with them a row at a time, where his editor's
 /// window looks once at where its cursor ended.
-pub fn bring_from<T>(screen: &mut Term<T>, back: usize) {
+pub fn bring_from<T>(screen: &mut Term<T>, hidden: &Hidden, back: usize) {
     let count = |lines: usize| i32::try_from(lines).unwrap_or(i32::MAX);
     let by = count(back) - count(screen.grid().display_offset());
     screen.grid_mut().scroll_display(Scroll::Delta(by));
-    bring(screen);
+    bring(screen, hidden);
 }
 
 /// Moves the view so many lines back, or on where that's under
 /// nothing, as his editor's Ctrl+Y and Ctrl+E do: the window's own
 /// cursor stays on its line while that keeps the margin from the
 /// view's edges, and else goes to the nearest that does.
-pub fn lines<T>(screen: &mut Term<T>, back: i32) {
-    let (window, line) = Window::of(screen);
+pub fn lines<T>(screen: &mut Term<T>, hidden: &Hidden, back: i32) {
+    let (window, line) = Window::of(screen, hidden);
     let first = (window.first - back).clamp(1, window.last());
     turn(
         screen,
+        hidden,
         window.from(first),
         line.clamp(first, first + window.rows - 1),
     );
@@ -317,22 +385,23 @@ pub fn lines<T>(screen: &mut Term<T>, back: i32) {
 /// Turns the view a page on, or back, and takes the window's own
 /// cursor with it, as his editor's Ctrl+F and Ctrl+B do, in the
 /// column it was in.
-pub fn page<T>(screen: &mut Term<T>, back: bool) {
-    let (window, line) = Window::of(screen);
+pub fn page<T>(screen: &mut Term<T>, hidden: &Hidden, back: bool) {
+    let (window, line) = Window::of(screen, hidden);
     let (first, to) = window.pages(line, back);
-    turn(screen, window.from(first), to);
+    turn(screen, hidden, window.from(first), to);
 }
 
 /// Turns the view half a page on, or back, and the window's own
 /// cursor as many lines with it, as his editor's Ctrl+D and Ctrl+U
 /// do: at an end of the screen, where the view stops, the cursor
 /// goes on alone.
-pub fn half<T>(screen: &mut Term<T>, back: bool) {
-    let (window, line) = Window::of(screen);
+pub fn half<T>(screen: &mut Term<T>, hidden: &Hidden, back: bool) {
+    let (window, line) = Window::of(screen, hidden);
     let by = (window.rows / 2).max(1) * if back { -1 } else { 1 };
     let first = (window.first + by).clamp(1, window.last());
     turn(
         screen,
+        hidden,
         window.from(first),
         (line + by).clamp(1, window.lines),
     );
@@ -340,11 +409,17 @@ pub fn half<T>(screen: &mut Term<T>, back: bool) {
 
 /// Shows the screen as a window that a key moved shows it, the
 /// window's own cursor gone to a line of it, or to the nearest that
-/// keeps the margin from its edges.
-fn turn<T>(screen: &mut Term<T>, window: Window, to: i32) {
-    let (_, line) = Window::of(screen);
-    screen.vi_mode_cursor.point.line += window.keeps(to) - line;
-    show(screen, window.first);
+/// keeps the margin from its edges: a closed fold's first, where
+/// that's one. A cursor kept on its row stays on its own line,
+/// which may be the last of a closed fold that ends the screen,
+/// from where the cell is followed.
+fn turn<T>(screen: &mut Term<T>, hidden: &Hidden, window: Window, to: i32) {
+    let (_, line) = Window::of(screen, hidden);
+    let kept = window.keeps(to);
+    if kept != line {
+        screen.vi_mode_cursor.point.line = Line(hidden.line(kept) - gone(screen) - 1);
+    }
+    show(screen, hidden, window.first);
 }
 
 #[cfg(test)]
@@ -359,19 +434,28 @@ mod tests {
     /// A screen of twenty squares that was written thirty rows, each
     /// its number from 0, and then made so many rows high.
     fn long(rows: usize) -> Term<VoidListener> {
-        let said: Vec<String> = (0..30).map(|row| row.to_string()).collect();
+        written(30, rows)
+    }
+
+    /// A screen of twenty squares that was written so many rows, each
+    /// its number from 0, and then made `rows` high.
+    fn written(count: usize, rows: usize) -> Term<VoidListener> {
+        let said: Vec<String> = (0..count).map(|row| row.to_string()).collect();
         let mut screen = screen(&said.join("\r\n"));
         screen.resize(TermSize::new(20, rows));
         screen
     }
 
-    /// How many rows have scrolled off the screen: the number of the
-    /// first row of its newest screenful.
-    fn gone(screen: &Term<VoidListener>) -> i32 {
-        i32::try_from(screen.history_size()).unwrap_or(i32::MAX)
+    type Screen = Term<VoidListener>;
+
+    /// A key as Neovim's answers for it are held to: with no fold
+    /// closed.
+    fn bared(key: fn(&mut Screen, &Hidden, bool)) -> impl Fn(&mut Screen, bool) {
+        move |screen, back| key(screen, &Hidden::default(), back)
     }
 
-    /// Shows the screen from the row of that number.
+    /// Shows the screen from the row of that number: as many as have
+    /// scrolled off it is the first of its newest screenful.
     fn from(screen: &mut Term<VoidListener>, first: i32) {
         screen.scroll_display(Scroll::Bottom);
         screen.scroll_display(Scroll::Delta(gone(screen) - first));
@@ -649,7 +733,7 @@ mod tests {
                     "{rows} rows from {first}"
                 );
                 stand(&mut screen, row);
-                bring(&mut screen);
+                bring(&mut screen, &Hidden::default());
                 assert_eq!(
                     first_and_cursor(&screen),
                     (answer, row),
@@ -670,7 +754,7 @@ mod tests {
         stand(&mut screen, 17);
         screen.scroll_display(Scroll::Delta(-8));
         assert_eq!(first_and_cursor(&screen), (8, 17), "the motion's own view");
-        bring_from(&mut screen, back);
+        bring_from(&mut screen, &Hidden::default(), back);
         assert_eq!(first_and_cursor(&screen), (13, 17), "as from row 0");
         assert_eq!(screen.vi_mode_cursor.point.column, Column(3), "its column");
     }
@@ -682,7 +766,7 @@ mod tests {
                 let mut screen = long(rows);
                 from(&mut screen, (row - 6).clamp(0, 17));
                 stand(&mut screen, row);
-                put(&mut screen, at);
+                put(&mut screen, &Hidden::default(), at);
                 assert_eq!(
                     first_and_cursor(&screen),
                     (answer, row),
@@ -693,7 +777,7 @@ mod tests {
                     Column(3),
                     "{at:?}'s column"
                 );
-                put(&mut screen, at);
+                put(&mut screen, &Hidden::default(), at);
                 assert_eq!(first_and_cursor(&screen), (answer, row), "{at:?} again");
             }
         }
@@ -705,7 +789,7 @@ mod tests {
         rows: usize,
         answers: &[Moved],
         what: &str,
-        key: fn(&mut Term<VoidListener>, bool),
+        key: impl Fn(&mut Term<VoidListener>, bool),
     ) {
         for &(back, first, row, shown, stood) in answers {
             let mut screen = long(rows);
@@ -729,8 +813,100 @@ mod tests {
     #[test]
     fn a_cursor_is_kept_from_the_edges_of_a_view_that_moved_as_neovim_keeps_it() {
         moves_as(10, &SCROLLED, "a line", |screen, back| {
-            lines(screen, if back { 1 } else { -1 });
+            lines(screen, &Hidden::default(), if back { 1 } else { -1 });
         });
+    }
+
+    type Key = fn(&mut Screen, &Hidden);
+
+    /// Every key that moves the view, and a jump of the cursor that
+    /// the view is brought after.
+    const KEYS: [(&str, Key); 10] = [
+        ("zt", |screen, hidden| put(screen, hidden, Put::Top)),
+        ("zz", |screen, hidden| put(screen, hidden, Put::Middle)),
+        ("zb", |screen, hidden| put(screen, hidden, Put::Bottom)),
+        ("a line on", |screen, hidden| lines(screen, hidden, -1)),
+        ("a line back", |screen, hidden| lines(screen, hidden, 1)),
+        ("a half on", |screen, hidden| half(screen, hidden, false)),
+        ("a half back", |screen, hidden| half(screen, hidden, true)),
+        ("a page on", |screen, hidden| page(screen, hidden, false)),
+        ("a page back", |screen, hidden| page(screen, hidden, true)),
+        ("a jump", bring),
+    ];
+
+    #[test]
+    fn a_closed_fold_is_one_line_to_every_key_whatever_the_window_s_height() {
+        // Rows 10 to 14 of thirty are one closed fold and rows 27 and
+        // 28 another, which leaves twenty-five rows to show: a key
+        // does to that screen what it does to one of twenty-five rows
+        // with no fold, each row counted as the window shows it.
+        let hidden = Hidden::of([(10, 5), (27, 2)].into_iter());
+        let line = |shown: i32| hidden.line(shown + 1) - 1;
+        for rows in [1, 4, 7, 10, 12] {
+            let (mut folded, mut bare) = (long(rows), written(25, rows));
+            let last = 25 - i32::try_from(rows).unwrap_or(i32::MAX);
+            for (first, row) in (0..=last).flat_map(|first| (0..25).map(move |row| (first, row))) {
+                let jumped = !(first..=first + 24 - last).contains(&row);
+                for (what, key) in KEYS {
+                    if jumped && what != "a jump" {
+                        continue;
+                    }
+                    from(&mut bare, first);
+                    stand(&mut bare, row);
+                    key(&mut bare, &Hidden::default());
+                    from(&mut folded, line(first));
+                    // A window on the last line that fills it is on
+                    // its newest as often as it shows from that
+                    // line, the rows the folds leave filled from
+                    // over the screen's own.
+                    if first == last && row % 2 == 0 {
+                        folded.grid_mut().scroll_display(Scroll::Bottom);
+                    }
+                    stand(&mut folded, line(row));
+                    key(&mut folded, &hidden);
+                    let stands = folded.vi_mode_cursor.point.line.0 + gone(&folded) + 1;
+                    let shows = hidden.row(super::first(&folded, &hidden));
+                    assert_eq!(
+                        (shows - 1, hidden.row(stands) - 1),
+                        first_and_cursor(&bare),
+                        "{what} in {rows} rows from {first} on {row}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_window_at_rest_is_held_on_its_lines_or_left_on_the_newest_to_follow_from() {
+        // Rows 20 to 27 of thirty are one closed fold: a window of
+        // ten rows on the newest shows from row 13, seven over the
+        // screen's own view.
+        let hidden = Hidden::of([(20, 8)].into_iter());
+        let mut screen = long(10);
+        let shows = |screen: &Screen| (super::first(screen, &hidden), back(screen, &hidden));
+        assert_eq!(shows(&screen), (14, 0), "on the newest");
+        // Followed, the screen stays on its newest; held, it shows
+        // from the window's first line, and the window shows the
+        // same rows, none of them back.
+        rests(&mut screen, &hidden, true);
+        assert_eq!(screen.grid().display_offset(), 0, "followed");
+        rests(&mut screen, &hidden, false);
+        assert_eq!(screen.grid().display_offset(), 7, "held");
+        assert_eq!(shows(&screen), (14, 0), "held on the newest");
+        // From there it's followed again, and from no row further
+        // back, which counts the rows it's back and not the lines.
+        rests(&mut screen, &hidden, true);
+        assert_eq!(screen.grid().display_offset(), 0, "followed again");
+        from(&mut screen, 3);
+        rests(&mut screen, &hidden, true);
+        assert_eq!(shows(&screen), (4, 10), "ten rows back");
+        // A cursor that a line on leaves on its row keeps its line,
+        // the last of the fold.
+        from(&mut screen, 12);
+        stand(&mut screen, 27);
+        lines(&mut screen, &hidden, -1);
+        let stands = screen.vi_mode_cursor.point.line.0 + gone(&screen);
+        assert_eq!((stands, back(&screen, &hidden)), (27, 0), "a line on");
     }
 
     #[test]
@@ -738,32 +914,19 @@ mod tests {
         // Nothing but these rules keeps the cursor in a view moved on
         // the grid, and a short window takes turns of them that no
         // table here reaches: reading the cursor fails where one slips.
-        type Key = fn(&mut Term<VoidListener>);
-        let keys: [(&str, Key); 10] = [
-            ("zt", |screen| put(screen, Put::Top)),
-            ("zz", |screen| put(screen, Put::Middle)),
-            ("zb", |screen| put(screen, Put::Bottom)),
-            ("a line on", |screen| lines(screen, -1)),
-            ("a line back", |screen| lines(screen, 1)),
-            ("half a page on", |screen| half(screen, false)),
-            ("half a page back", |screen| half(screen, true)),
-            ("a page on", |screen| page(screen, false)),
-            ("a page back", |screen| page(screen, true)),
-            ("a jump", bring),
-        ];
         for rows in 1..=12 {
             let mut screen = long(rows);
             let last = 30 - i32::try_from(rows).unwrap_or(i32::MAX);
             for (first, row) in (0..=last).flat_map(|first| (0..30).map(move |row| (first, row))) {
                 // Only a jump finds the cursor on a row out of view.
                 let jumped = !(first..=first + 29 - last).contains(&row);
-                for (what, key) in keys {
+                for (what, key) in KEYS {
                     if jumped && what != "a jump" {
                         continue;
                     }
                     from(&mut screen, first);
                     stand(&mut screen, row);
-                    key(&mut screen);
+                    key(&mut screen, &Hidden::default());
                     let (shows, _) = first_and_cursor(&screen);
                     assert!(
                         (0..=last).contains(&shows),
@@ -776,14 +939,14 @@ mod tests {
 
     #[test]
     fn a_page_is_turned_as_neovim_turns_one_and_the_cursor_goes_with_it() {
-        moves_as(10, &PAGED, "a page", page);
-        moves_as(7, &PAGED_OF_SEVEN, "a page", page);
+        moves_as(10, &PAGED, "a page", bared(page));
+        moves_as(7, &PAGED_OF_SEVEN, "a page", bared(page));
     }
 
     #[test]
     fn half_a_page_is_turned_as_neovim_turns_it_and_the_cursor_goes_as_far() {
-        moves_as(10, &HALVED, "half a page", half);
-        moves_as(9, &HALVED_OF_NINE, "half a page", half);
-        moves_as(7, &HALVED_OF_SEVEN, "half a page", half);
+        moves_as(10, &HALVED, "half a page", bared(half));
+        moves_as(9, &HALVED_OF_NINE, "half a page", bared(half));
+        moves_as(7, &HALVED_OF_SEVEN, "half a page", bared(half));
     }
 }
