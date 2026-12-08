@@ -1235,7 +1235,11 @@ held_names=$(sort -u <<< "${held_names}" | sed '/^$/d')
 # as has what names no one target: a file under `src` or `tests`
 # that is no Rust, which a test of any target may take in whole, a
 # name git quotes, and a program main's code here no longer holds,
-# which cargo can't be asked for by name.
+# which cargo can't be asked for by name. A folder's README.md that
+# no Rust names for the compiler is read by no build, as the pins'
+# reading has it, and asks for no target: until the change after
+# 8 December 2026's fourth it had every target built, and it is
+# what a `test` commit here most often touches beside its tests.
 touched=$(git -c core.quotePath=false diff --no-color --no-ext-diff --no-renames \
   --name-only "${base}" "${main_code}") || every=1
 while IFS= read -r file; do
@@ -1258,7 +1262,11 @@ while IFS= read -r file; do
         *) every=1 ;;
       esac
       ;;
-    src/* | tests/*) every=1 ;;
+    src/* | tests/*)
+      if [[ ${file##*/} != README.md ]] || grep -qxF -e "${file}" <<< "${read_by_rust}"; then
+        every=1
+      fi
+      ;;
     *) ;;
   esac
 done <<< "${touched}"
@@ -1296,7 +1304,8 @@ run() {
     { [[ ${ran} == *"error: could not compile"* ]] && grep -qE "${died}" <<< "${ran}"; }; }; then
     echo "red-first: the compiler broke building main's code on ${threads} threads, saying:" >&2
     grep -E "${broke}|${died}" <<< "${ran}" | sed -n '1,3p' >&2
-    echo "red-first: so it is built once more on one, which takes some minutes longer." >&2
+    echo "red-first: so it is built once more on one, which takes some minutes longer;" \
+      "RED_FIRST_THREADS=1 asks for one from the start." >&2
     through=""
     unset RUSTC_WORKSPACE_WRAPPER
     ran=$(CARGO_TERM_QUIET=false CARGO_TERM_COLOR=never "${cargo}" test --no-fail-fast "$@" \

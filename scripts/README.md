@@ -194,8 +194,10 @@ Programs run beside the repository rather than built into the command:
   whether a test is added there or an old one changed: the library's
   tests for Rust under `src`, `tests/NAME.rs` for that file, and
   every target for Rust anywhere else, for a file under `src` or
-  `tests` that is no Rust, for a program the commits remove, for
-  `Cargo.toml`, or for a test those targets never name. So a `test`
+  `tests` that is no Rust (a folder's `README.md` no Rust names for
+  the compiler aside, which asks for none), for a name git quotes,
+  for a program the commits remove, for `Cargo.toml`, or for a test
+  those targets never name. So a `test`
   commit that changes the library's own code, breaking a program it
   doesn't touch, is no longer said not to compile; the suite at
   HEAD builds every target. Main's code is so judged by a
