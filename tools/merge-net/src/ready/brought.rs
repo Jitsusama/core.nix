@@ -159,9 +159,9 @@ pub fn bring(asked: &Asked, run: &dyn Fn(&str) -> (bool, Option<String>)) -> Bro
         going: asked.going,
         leaves: asked.leaves,
     };
-    // Every tree is left until the step that takes main in lands.
     let branch = match held(&tree) {
-        Ok(_) | Err(_) => return Brought::Left(None),
+        Ok(branch) => branch,
+        Err(why) => return Brought::Left(why),
     };
     let subject = format!("chore: take main in at {}", short(asked.main));
     let merged = git(&["merge", "--no-ff", "--no-edit", "-m", &subject, asked.main])
