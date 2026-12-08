@@ -129,19 +129,19 @@ mod tests {
     fn a_quest_is_called_what_most_of_its_cells_are_and_answers_by_name_or_id() {
         let cells = [
             working("STEW01", "Steward", Standing::Moving, "QEST-C"),
-            working("WORK01", "Aquifer Flows", Standing::Quiet, "QEST-C"),
-            working("WORK02", "Aquifer Flows", Standing::Quiet, "QEST-C"),
+            working("WORK01", "Harbour Opens", Standing::Quiet, "QEST-C"),
+            working("WORK02", "Harbour Opens", Standing::Quiet, "QEST-C"),
         ];
         let quests = among(&cells);
-        assert_eq!(quests[0].name, "Aquifer Flows");
+        assert_eq!(quests[0].name, "Harbour Opens");
         // Of names as many go by, the one its first cell does, which
         // is the one its mark stands for.
         assert_eq!(among(&cells[..2])[0].name, "Steward");
         let quest = &quests[0];
         assert!(answers(quest, "  "), "nothing typed is answered by all");
-        assert!(answers(quest, "FLOWS aqui"), "words of its name, any case");
+        assert!(answers(quest, "OPENS harb"), "words of its name, any case");
         assert!(answers(quest, "qest-c"), "its id");
         assert!(answers(quest, "steward work02"), "a cell's name or address");
-        assert!(!answers(quest, "aquifer mirror"), "a word it doesn't hold");
+        assert!(!answers(quest, "harbour mirror"), "a word it doesn't hold");
     }
 }

@@ -1988,7 +1988,7 @@ mod tests {
         let (rows, _) = drawn(80, 24, &none);
         assert_eq!(rows[6].trim(), "no cell says its quest");
         let typed = Shows {
-            typed: "aquifer",
+            typed: "harbour",
             ..none
         };
         let (rows, _) = drawn(80, 24, &typed);
