@@ -608,7 +608,9 @@ Scope {
     // search of words still asked took a late answer as its key's own wherever anything
     // searched again meanwhile, as the answer to the letters before does, and the cursor left
     // a row moved to for the first (a council, 2026-12-08). Words asked again at a hello keep
-    // their key's time, as those typed inside a row do (`typedAt`).
+    // their key's time, as those typed inside a row do (`typedAt`), and so do words lost that
+    // a refresh searches again with the daemon still gone: the link answers that ask at once,
+    // with nothing, and stamped there, the hello's answer was timed from the refresh.
     property double askedAt: 0
     // How many times the search has ended, so an answer asked before it
     // last did is let go.
@@ -659,8 +661,10 @@ Scope {
         const asks = !searchless || Date.now() - searchlessAt > searchlessFor;
         if (asking !== words && lostTwice !== words && asks && link) {
             asking = words;
+            // Words still lost here are these words, others having let it go above.
+            const keyed = lost === null && reasked !== words;
             lost = null;
-            if (reasked !== words)
+            if (keyed)
                 askedAt = Date.now();
             const ask = { ask: "search", place: ready.place, words: words };
             const ending = searchesEnded;
@@ -783,7 +787,10 @@ Scope {
     // other than those last listed is a key's doing; the same again is a refresh's, a late
     // answer's take-in or the rows let go, which may come while the next key is held for its
     // answer and lets no ask go: let go there, that key's answer was dropped, the key listed
-    // without it and its words asked a second time (a council, 2026-12-08).
+    // without it and its words asked a second time (a council, 2026-12-08). Nor does it ask
+    // over that key's ask where the words listed again were never answered, as they aren't
+    // once a slow daemon has let two keys' holds run out: asked again there, the ask took the
+    // held key's place and its answer was dropped the same way.
     function typedIn(within, words) {
         const asked = `${within}\n${words}`;
         const rows = typedTaken(within, words, typedListed !== asked);
@@ -803,8 +810,10 @@ Scope {
         if (typedAsking !== asked && !answered) {
             if (!link)
                 return null;
-            typedAt = Date.now();
-            typedAsk(within, words);
+            if (typedBack || typedAsking === "") {
+                typedAt = Date.now();
+                typedAsk(within, words);
+            }
         } else if (answered && !typing.refused && typedBack && typedAsking !== asked) {
             // Typed back to words already answered, as a letter and a Backspace are, the ask
             // for the words typed over is let go: taken, its answer stood as these words',
@@ -900,7 +909,6 @@ Scope {
         typedAsking = "";
         typedLost = null;
         typedReasked = "";
-        typedListed = "";
     }
 
     // The rows an answer found, in its order, each as the place made it.

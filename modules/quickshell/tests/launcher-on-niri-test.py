@@ -2962,12 +2962,13 @@ def emoji_asked_late(shell: Shell, more: str) -> Iterator[Json]:
     since = shell.mark()
     with launcher_on_niri.history_stopped(shell):
         shell.send_chars(more)
-        # Read once the last letter is sent, the one whose ask the answer's lateness is told
-        # from: read before the first, a word's pacing ate most of the stop (a council,
-        # 2026-12-08).
-        sent = time.monotonic()
         shell.reported("listed without answers", lambda rest: rest == "", since)
         shell.launcher_until(lambda shown: shown["typed"] == typed)
+        # Read once the shell holds the last letter, so no sooner than the ask the answer's
+        # lateness is told from: read before the first letter, a word's pacing ate most of the
+        # stop, and read as the letters were sent, a shell slow to take them ate it the same
+        # way (councils, 2026-12-08).
+        sent = time.monotonic()
         yield shell.showing()
         time.sleep(max(0.0, EMOJI_ANSWERS_LATE.total_seconds() - (time.monotonic() - sent)))
 
