@@ -38405,8 +38405,11 @@ mod tests {
     /// session `session` in `here`'s own folder of [`QUEST`]'s
     /// handover, as a carry that read `read` of it would find.
     fn done_held(here: &Machine, to: &str, session: &str, read: &[u8]) -> bool {
-        let _ = (here, to, session, read);
-        false
+        let hash = content(read).hash;
+        let read = [(session, Some(hash.as_str()))];
+        crate::share::crossing::done_owed(&here.places, QUEST, (here.name, to), &read)
+            .expect("the ledger read")
+            .is_some_and(|owed| owed.is_empty())
     }
 
     // The second council on a carry's wait for done files (000002 of

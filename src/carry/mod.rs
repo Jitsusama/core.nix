@@ -442,8 +442,10 @@ pub trait Hands {
     /// only once it has let an arrival of the carry. Every other
     /// machine's link serves what it was shared at once. It is what
     /// the share read of the two, asked of the node no second time,
-    /// so the two never differ; none before any share.
-    fn beside(&mut self, to: &str) -> bool;
+    /// so the two never differ; none before any share. It is no
+    /// word on who is given a quest, which leaves out the worker
+    /// that made this machine where this takes it in.
+    fn started_first(&mut self, to: &str) -> bool;
     /// The sessions among `done` whose done file `to` hasn't said it
     /// holds as it stands here: none where it holds each, and each
     /// where it has said nothing of the quest.
@@ -746,7 +748,7 @@ fn rest<F: FnMut(&Value)>(
     }
     said.line(Step::Push, Stood::Done, pushed_said(quest, &done));
 
-    let beside = shared_there(hands, (quest, to), (&done, sessions), said)?;
+    let first = shared_there(hands, (quest, to), (&done, sessions), said)?;
 
     said.line(
         Step::Start,
@@ -792,7 +794,7 @@ fn rest<F: FnMut(&Value)>(
     // A close that waited out a long turn leaves the starts there no
     // less to do, so they get a wait of their own.
     hands.wait_afresh();
-    let watched = beside.then_some((done.as_slice(), sessions));
+    let watched = first.then_some((done.as_slice(), sessions));
     let answering = answered(hands, (quest, to), (&arrived, watched), &mut |waiting| {
         said.line(Step::Answer, Stood::Doing, waiting);
     });
@@ -831,7 +833,7 @@ const BACK_HERE: &str = "`PI_CARRIED_OPEN_HERE=ID pi --session ID`";
 type Watched<'a> = (&'a [Done], &'a [Session]);
 
 /// Shares `quest` with its handover for the machine `to`, and answers
-/// whether `to` is asked each start first ([`Hands::beside`]). Where
+/// whether `to` is asked each start first ([`Hands::started_first`]). Where
 /// it isn't, its link serves what it was shared at once, so this
 /// waits, with a patience of its own ([`Hands::hold_wait`]) that
 /// begins afresh while the quest is seen to cross, until `to` says
@@ -859,8 +861,8 @@ fn shared_there<F: FnMut(&Value)>(
         format!("sharing {quest} with its handover"),
     );
     said.or_failed(Step::Share, hands.share(quest, to))?;
-    let beside = hands.beside(to);
-    if !beside {
+    let first = hands.started_first(to);
+    if !first {
         let holding = held_there(hands, (quest, to), (done, sessions), &mut |waiting| {
             said.line(Step::Share, Stood::Doing, waiting);
         });
@@ -871,7 +873,7 @@ fn shared_there<F: FnMut(&Value)>(
         Stood::Done,
         format!("{quest} is shared, its handover with it"),
     );
-    Ok(beside)
+    Ok(first)
 }
 
 /// Waits until `to` says it holds the done file of each of `done` as
@@ -935,9 +937,17 @@ fn held_there(
                     format!("{to} hasn't said it holds the done file of {names} as it stands here")
                 }
             };
+            // A carry made again shares again, which is what lets a
+            // machine asked to carry back take the files once more:
+            // the machine that asked stops taking them as this fails.
+            let again = if hands.stopped() {
+                " once this machine's node is back".to_owned()
+            } else {
+                format!(", which goes on from what {to} holds by then")
+            };
             return Err(format!(
                 "{why}, so no session was started there; each waits in the handover \
-                 here{}. Carry again once {to} takes {quest}'s files{back}",
+                 here{}. Carry again{again}{back}",
                 crossed.ended_said(quest, to)
             ));
         }
@@ -981,7 +991,9 @@ fn of_sessions<'a>(ids: impl Iterator<Item = &'a String>, sessions: &[Session]) 
 /// ended here. What `to` holds is the ledger's word as last kept,
 /// which a start seen to run there has outrun, so one that runs is
 /// offered no way back, which would run it on two machines; and of
-/// the rest it is no proof, so it is said as what may be. Where
+/// the rest it is no proof, so it is said as what may be. The
+/// quest's own work is no session's and its start is never seen to
+/// run, so its done file is named wherever it is owed. Where
 /// what `to` holds can't be told, that is said, with why. Nothing
 /// where it holds each. Led by `; `, to follow why the wait failed.
 fn unheld(
@@ -993,7 +1005,7 @@ fn unheld(
     let Some((done, sessions)) = watched else {
         return String::new();
     };
-    let still = |id: &String| silent.iter().any(|one| one.session == *id);
+    let still = |id: &String| id == quest || silent.iter().any(|one| one.session == *id);
     let each = || done.iter().map(|one| one.session.clone()).collect();
     let (owed, untold): (Vec<String>, _) = match hands.done_owed(quest, to, done) {
         Ok(owed) => (owed, None),
@@ -2578,9 +2590,9 @@ mod tests {
         /// At once, as a quest shared with it crosses.
         #[default]
         Serves,
-        /// Only once its end let an arrival of the carry: a worker
-        /// beside this one.
-        Beside,
+        /// Only once its end let an arrival of the carry, so each
+        /// start is asked of it first.
+        StartedFirst,
     }
 
     /// What this machine's node does once the starts there are waited for.
@@ -3149,8 +3161,8 @@ mod tests {
                 self.owed.first().copied()
             }
         }
-        fn beside(&mut self, _to: &str) -> bool {
-            self.far == Far::Beside
+        fn started_first(&mut self, _to: &str) -> bool {
+            self.far == Far::StartedFirst
         }
         fn hold_wait(&mut self) -> bool {
             if self.stopped() {
@@ -3186,7 +3198,11 @@ mod tests {
             self.noted.push(line.to_owned());
         }
         fn stopped(&self) -> bool {
-            self.node == Node::Stops && self.waiting == Waiting::ForAnswer
+            match self.node {
+                Node::Stays => false,
+                Node::Stops => self.waiting == Waiting::ForAnswer,
+                Node::StopsHolding => self.holds_afresh > 0,
+            }
         }
         fn clock(&self) -> Clock {
             let (began, passed) = (Instant::now(), Rc::clone(&self.passed));
@@ -5364,7 +5380,7 @@ mod tests {
     #[test]
     fn a_carry_to_a_worker_beside_starts_first_and_says_a_done_file_never_held() {
         let mut realm = realm();
-        realm.far = Far::Beside;
+        realm.far = Far::StartedFirst;
         realm.done_owed = vec![vec!["s-naps02".to_owned()]];
         realm.silent = ["s-naps02"].map(str::to_owned).into();
         let (done, lines) = carried(&mut realm, "tern");
@@ -6631,7 +6647,7 @@ mod tests {
     fn a_done_file_never_held_is_said_of_the_starts_still_silent_alone() {
         let beside = || {
             let mut realm = realm();
-            realm.far = Far::Beside;
+            realm.far = Far::StartedFirst;
             realm.done_owed = vec![vec!["s-busy01".to_owned(), "s-naps02".to_owned()]];
             realm.silent = ["s-naps02"].map(str::to_owned).into();
             realm
@@ -6744,7 +6760,7 @@ mod tests {
     fn a_machine_started_first_is_said_to_lack_the_quests_own_and_what_cant_be_told() {
         let first = || {
             let mut realm = realm();
-            realm.far = Far::Beside;
+            realm.far = Far::StartedFirst;
             realm.silent = ["s-naps02"].map(str::to_owned).into();
             realm
         };

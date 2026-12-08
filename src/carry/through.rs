@@ -55,13 +55,26 @@ const ANSWERED_AT_MOST: Duration = Duration::from_secs(4 * 60 * 60);
 /// link serves what it was shared at once: the share step's own
 /// ([`Hands::hold_wait`]), begun again while the quest is seen to
 /// cross. It counts toward neither [`PATIENCE`] nor the wait for the
-/// starts to run.
-const HELD_WITHIN: Duration = Duration::from_secs(5 * 60);
+/// starts to run, but for what each look itself takes. Ten minutes,
+/// as long as an arrival waits for its done file by G2E0EI's reading
+/// of the harness: a start asked the moment the quest was shared
+/// found its done file if it came within those, so no carry that
+/// went through so fails here for a done file slow to cross. A
+/// command's own carry sees files land whole only, so one behind a
+/// file longer in crossing than this fails with nothing started.
+const HELD_WITHIN: Duration = Duration::from_secs(10 * 60);
 
 /// The longest a carry waits in all for its done files to be held,
 /// from when it first waits for them, however its quest moves
-/// meanwhile, as [`ANSWERED_AT_MOST`] bounds the wait for its starts.
-const HELD_AT_MOST: Duration = Duration::from_secs(4 * 60 * 60);
+/// meanwhile: half an hour. A machine asked to carry a quest back
+/// has its starts let in for an hour from the ask, by the link's
+/// `CARRIES_BACK_WITHIN`, and the sessions have [`PATIENCE`] to
+/// carry before this wait, so the two together stay inside that
+/// hour; four hours here, as [`ANSWERED_AT_MOST`] gives the wait for
+/// the starts, asked them past it, each session ended and none let
+/// in. It keeps a carry's longest inside the six hours the mark of
+/// a handover taken home stands too.
+const HELD_AT_MOST: Duration = Duration::from_secs(30 * 60);
 
 /// How a carry's hands put a request to the node from within it, rather
 /// than over its socket: answered as the asker the node vouched for.
@@ -1117,7 +1130,7 @@ impl Hands for Through {
     /// As the last [`Hands::share`] with `to` read it
     /// ([`started_first`]), and none where these hands shared with
     /// no such machine, so its done files are waited for.
-    fn beside(&mut self, to: &str) -> bool {
+    fn started_first(&mut self, to: &str) -> bool {
         self.first.as_deref() == Some(to)
     }
 
@@ -6825,7 +6838,7 @@ mod tests {
     /// Whether `hands`, which shared a quest with `to`, ask each
     /// start there before `to` says it holds a done file.
     fn started_first(hands: &mut super::Through, to: &str) -> bool {
-        super::Hands::beside(hands, to)
+        super::Hands::started_first(hands, to)
     }
 
     // The council on the wait for done files (000112), 8 December
@@ -7050,32 +7063,30 @@ mod tests {
     /// How long the share step's own wait lasts before it begins
     /// afresh, and at most.
     fn held_spans() -> (Duration, Duration) {
-        (Duration::ZERO, Duration::ZERO)
+        (super::HELD_WITHIN, super::HELD_AT_MOST)
     }
 
     /// When the share step's own wait of `hands` ends, and when none
     /// of it begun afresh ends later than.
     fn held_of(hands: &super::Through) -> Option<(std::time::Instant, std::time::Instant)> {
-        let _ = hands;
-        None
+        hands.held
     }
 
     /// Begins the share step's own wait of `hands` afresh.
     fn hold_afresh(hands: &mut super::Through) {
-        let _ = hands;
+        super::Hands::hold_afresh(hands);
     }
 
     /// Waits a look of the share step's own wait of `hands`, where it
     /// has more, and says whether it had.
     fn hold_wait(hands: &mut super::Through) -> bool {
-        let _ = hands;
-        false
+        super::Hands::hold_wait(hands)
     }
 
     /// Ends the share step's own wait of `hands` at `until`, none of
     /// it begun afresh ending later than `most`.
     fn held_set(hands: &mut super::Through, until: std::time::Instant, most: std::time::Instant) {
-        let _ = (hands, until, most);
+        hands.held = Some((until, most));
     }
 
     // The second council on the wait for done files (000002 of 8
