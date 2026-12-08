@@ -18,8 +18,9 @@ const UNWRITTEN: &str = "couldn't write down what was undone";
 /// other machine asked among them.
 const WHOLE: [usize; 3] = [1, 1, 4];
 
-/// How the line of a try of the mark alone opens: it names this
-/// machine only, having asked nothing of any other.
+/// How a line opens that names this machine alone, its mark
+/// unwritten: that of a try of the mark alone, which asks nothing of
+/// any machine, and of a whole undo of a stop that reached no other.
 const RETRIED: &str = "resuming every session on here; here couldn't write down what was undone";
 
 /// A look at `at` by a daemon that minds `tending` from look to look:
@@ -98,7 +99,7 @@ fn a_daemon_undoes_once_what_it_cant_mark_undone_and_marks_it_once_it_can() {
             && waited,
         "after that it asks nothing more of the machine. Until its minute is up, a \
          millisecond short of it too, it says nothing; then it tries the mark alone \
-         and says so of this machine, the only one it then asks anything of; a \
+         and says so of this machine, the only one its line then names; a \
          minute on, the same words are held back for their hour; and just after, \
          the folder writing again, that try's minute waits, unsaid: {inside:?} \
          {late:?} {retold:?} {again:?} {held_back:?} {waiting:?}"
@@ -277,13 +278,14 @@ fn what_is_minded_of_a_stop_is_forgotten_once_a_look_finds_it_standing() {
     let (_, standing) = minded(&mut tending, &state, 7, &mut here);
     let froze = asked_with(&here, "--user freeze").len();
     resumed(&state, 8);
-    let (_, undone) = minded(&mut tending, &state, 6 + 60_000, &mut here);
+    let (_, undone) = minded(&mut tending, &state, 9, &mut here);
     assert!(
         mistaken[..2] == [1, 1] && standing[..2] == [0, 0] && froze == 1 && undone == WHOLE,
         "a stop undone at a look that couldn't read it stands at the next, which \
          freezes again what its record names; so once Joel resumes it, it is undone \
-         whole, its work thawed and the other machine asked, whatever was minded of \
-         the undo before: {mistaken:?} {standing:?} {froze} {undone:?}"
+         whole at the next look, its work thawed and the other machine asked, \
+         whatever was minded of the undo before and however little of its minute is \
+         up: {mistaken:?} {standing:?} {froze} {undone:?}"
     );
     drop(shut);
     let _ = fs::remove_dir_all(&state);
@@ -302,13 +304,18 @@ fn a_stop_found_standing_forgets_only_what_was_minded_of_itself() {
     let (_, standing) = minded(&mut tending, &state, 8, &mut here);
     resumed(&state, 9);
     let (_, second) = minded(&mut tending, &state, 10, &mut here);
-    let (_, marks) = minded(&mut tending, &state, 6 + 60_000, &mut here);
+    let (marked, marks) = minded(&mut tending, &state, 6 + 60_000, &mut here);
     assert!(
-        first == WHOLE && standing[..2] == [0, 0] && second == WHOLE && marks == [0; 3],
+        first == WHOLE
+            && standing[..2] == [0, 0]
+            && second == WHOLE
+            && marks == [0; 3]
+            && marked.len() == 1
+            && marked[0].starts_with(RETRIED),
         "a newer stop found standing forgets nothing minded of the older one beside \
          it, undone and unmarked: once the newer is resumed it alone is undone, and a \
-         minute on from the older's undo only its mark is tried: {first:?} \
-         {standing:?} {second:?} {marks:?}"
+         minute on from the older's undo only its mark is tried, which its line \
+         says: {first:?} {standing:?} {second:?} {marks:?} {marked:?}"
     );
     drop(shut);
     let _ = fs::remove_dir_all(&state);
@@ -338,13 +345,17 @@ fn a_stop_found_standing_has_its_resume_told_when_it_comes() {
     fs::rename(&aside, &kept).expect("and put back");
     let (standing, _) = minded(&mut tending, &state, 7, &mut here);
     resumed(&state, 8);
-    let (told, _) = minded(&mut tending, &state, 6 + 60_000, &mut here);
+    let (told, _) = minded(&mut tending, &state, 9, &mut here);
+    let nth = |nth: usize| format!("line {nth} of at most 4 in the last hour");
     assert!(
-        mistaken.len() == 1 && mistaken[0].starts_with(RETRIED) && told == mistaken,
+        mistaken.len() == 1
+            && mistaken[0].starts_with(RETRIED)
+            && mistaken[0].ends_with(&nth(1))
+            && told == [mistaken[0].replace(&nth(1), &nth(2))],
         "a look that took a stop for resumed told its undo and the mark unwritten; \
-         found standing since, the stop's resume is told when it comes, in the same \
-         words, not held back as told within the hour: {mistaken:?} {standing:?} \
-         {told:?}"
+         found standing since, the stop's resume is told at the first look after it \
+         comes, in the same words, as the second of the hour's lines and not held \
+         back as told within the hour: {mistaken:?} {standing:?} {told:?}"
     );
     drop(shut);
     let _ = fs::remove_dir_all(&state);

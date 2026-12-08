@@ -211,7 +211,12 @@ impl Tending {
     /// stands, so the same failure after any of those, a new stop's
     /// among them, is told at once; while one of them stands, another
     /// said or resumed beside it changes nothing of what was told, so
-    /// its end is still said. What couldn't be held and isn't
+    /// its end is still said. A stop found standing, as after a look
+    /// that took it for resumed, has what was told of its resume ended
+    /// as [`Hourly::ended`] ends it: the same words are told when its
+    /// resume comes, and its lines of the last hour still count, so a
+    /// stop whose record reads by turns costs four lines an hour, not
+    /// one at every other look. What couldn't be held and isn't
     /// among what fails has ended, starts once they are listed and work
     /// at any look, as each look holds it, though never at a look where
     /// something it [`rests_on`] fails, which looked at none of it. Its
@@ -257,10 +262,13 @@ impl Tending {
         }
         self.stood.clone_from(&tended.stood);
         // A stop found standing isn't being resumed: what was told of an
-        // undo at a look that took it for resumed goes with what was
-        // minded of that undo, so its resume is told when it comes.
+        // undo at a look that took it for resumed has ended, as what
+        // was minded of that undo has, so its resume is told when it
+        // comes, the hour's lines still counting.
         for stop in &tended.stood {
-            self.resuming.remove(stop);
+            if let Some(told) = self.resuming.get_mut(stop) {
+                told.ended(at);
+            }
         }
         lines.extend(self.tells_found(tended, at));
         let fails = |what: &str| tended.unheld.iter().any(|one| one.what == what);

@@ -548,6 +548,45 @@ fn a_new_stops_failing_starts_are_told_afresh() {
 }
 
 #[test]
+fn a_stop_found_standing_has_its_own_resume_told_again_within_the_hours_lines() {
+    let mut tending = Tending::default();
+    let line = "resuming every session on here and mac; mac couldn't resume there: \
+                nowhere, tried again each minute";
+    assert_eq!(
+        tending.lines(&stuck("nowhere"), 0),
+        vec![rationed(line, 1)],
+        "a resume that couldn't finish is told"
+    );
+    let beside: Vec<String> = [waiting("stop-all-2"), stuck("nowhere")]
+        .iter()
+        .zip(1..)
+        .flat_map(|(tended, minute)| tending.lines(tended, minute * MINUTE))
+        .collect();
+    assert_eq!(
+        beside,
+        Vec::<String>::new(),
+        "another stop found standing changes nothing of what was told of this one's \
+         resume, which stays held back"
+    );
+    // The stop's own record reads by turns: found standing at one
+    // look, taken for resumed at the next.
+    let by_turns: Vec<String> = (0..5)
+        .flat_map(|turn| {
+            let at = (3 + 2 * turn) * MINUTE;
+            let mut told = tending.lines(&waiting("stop-all-1"), at);
+            told.extend(tending.lines(&stuck("nowhere"), at + MINUTE));
+            told
+        })
+        .collect();
+    assert_eq!(
+        by_turns,
+        vec![rationed(line, 2), rationed(line, 3), rationed(line, 4)],
+        "found standing itself, its resume is told again in the same words each time \
+         it comes, until the hour's four lines are spent"
+    );
+}
+
+#[test]
 fn a_resume_that_finished_is_told_beside_another_stops_that_keeps_failing() {
     let mut tending = Tending::default();
     tending.lines(&stuck("nowhere"), 0);
