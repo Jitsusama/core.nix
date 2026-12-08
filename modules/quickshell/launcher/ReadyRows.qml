@@ -271,11 +271,16 @@ Scope {
     // `aheadShutAfter` from the first owed, so a row told over and over is made once in that
     // while, not at each telling, as Joel's shut launcher once made 184 rows in 240 s
     // (2026-11-10); then a turn's worth go each `aheadShutTurn`, the shell's other work
-    // between them. An opening stops it, the rest still owed. Only a place that makes its
-    // rows ahead owes any (`owe`).
+    // between them. An opening stops it as it begins, before its first frame, the rest
+    // still owed: the launcher's `open` follows that frame, 81 to 258 ms on in a VM under
+    // load (Launcher.qml), and a turn in that while would make its rows in the turns an
+    // opening keeps shortest. Shut is read from `drawn`, the place's own word for the
+    // launcher's open, and only by a place that makes its rows ahead, so no other place's
+    // binding hears an opening for it.
     property int aheadShutAfter: 10000
     property int aheadShutTurn: 50
-    readonly property bool makingShut: active && maker?.launcher?.open === false
+    readonly property bool makingShut: madeAhead && active && !drawn
+        && maker?.launcher?.opening !== true
     onMakingShutChanged: {
         aheadShut.stop();
         aheadShutMore = false;
@@ -296,7 +301,7 @@ Scope {
             aheadShut.start();
     }
     function makeShut() {
-        if (!makingShut)
+        if (!makingShut || maker?.launcher?.open !== false)
             return;
         aheadShutMore = makeOwed();
         shutSoon();
