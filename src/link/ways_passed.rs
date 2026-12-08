@@ -345,7 +345,32 @@ impl Passing {
                 "its way to {name} differs from the one held, heard from {}",
                 held.from
             )),
-            _ if makers => Ok(()),
+            // Under the maker's name nothing is kept, held or not, its
+            // time least of all. It is noted as told all the same
+            // where one is held, at the later of the time said and
+            // the time held. Where none is held, the note already
+            // made under the name stands where a file would under
+            // another's: with none, or one a day old, the way is
+            // noted under the record's own letters with a place
+            // left; one for another way is left as it is. And a
+            // note for the same way keeps the later of its time and
+            // this one, held or not.
+            held if makers => {
+                let own = matches!(maker, Maker::Another(by) if *by == name);
+                let before = (self.told.get(&name))
+                    .filter(|(_, noted)| now.duration_since(*noted) <= LAPSES_AFTER);
+                let noted = match (held, before) {
+                    (Some(held), _) => Some(at.max(held.at)),
+                    (None, Some((told, _))) => (*told == way).then_some(at),
+                    (None, None) => (own && self.has_place()).then_some(at),
+                };
+                let same = before.and_then(|(told, noted)| (*told == way).then_some(*noted));
+                if let Some(at) = noted {
+                    let at = same.map_or(at, |noted| at.max(noted));
+                    self.told.insert(name.clone(), (way, at));
+                }
+                Ok(())
+            }
             Some(held) => {
                 self.told.insert(name.clone(), (way, at.max(held.at)));
                 if at > held.at {
@@ -354,8 +379,7 @@ impl Passing {
                 Ok(())
             }
             None => {
-                let holds = fs::read_dir(&self.folder).map_or(0, Iterator::count);
-                if holds >= MOST_HELD {
+                if !self.has_place() {
                     return Err(format!(
                         "its way to {name} is one more than the {MOST_HELD} a node holds"
                     ));
@@ -369,6 +393,13 @@ impl Passing {
                 keep_one(&file, &heard).map_err(written)
             }
         }
+    }
+
+    /// Whether the folder of ways lists fewer entries than the ways a
+    /// node may hold, one that can't be listed counting as none, so
+    /// one more may be kept.
+    fn has_place(&self) -> bool {
+        fs::read_dir(&self.folder).map_or(0, Iterator::count) < MOST_HELD
     }
 
     /// Whether the other end's machine has said its own way over its own
