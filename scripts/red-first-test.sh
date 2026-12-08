@@ -1332,6 +1332,15 @@ add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
 expect 0 main folder-note "0 red first, 1 pin that passed before." \
   "as does a folder's README under src"
+# Only a note of that one name: another file under `src` that is
+# no Rust sets every pin aside, as a build may read it.
+git checkout -q -b folder-notes main
+echo 'words' > src/link/NOTES.md
+commit 'test(link): note what was found in the folder'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main folder-notes "touches src/link/NOTES.md, which isn't a test's alone" \
+  "a note of another name under src sets every pin aside"
 # One Rust names from the crate's folder stands, and so does one
 # named only in code a commit reverted here took away:
 git checkout -q -b named-from-top main
