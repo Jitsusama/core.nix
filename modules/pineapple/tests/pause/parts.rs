@@ -90,9 +90,9 @@ fn at_stop(some: usize, all: usize, why: &str) -> String {
 
 /// A machine whose show of them all fails for `why`, a reason of its
 /// own, whatever each part comes to.
-struct Whole {
-    machine: Machine,
-    why: &'static str,
+pub(super) struct Whole {
+    pub(super) machine: Machine,
+    pub(super) why: &'static str,
 }
 
 impl Runs for Whole {

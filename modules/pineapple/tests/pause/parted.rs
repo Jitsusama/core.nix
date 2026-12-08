@@ -10,9 +10,9 @@ use std::path::Path;
 use pineapple::pause::{self, Tending};
 use serde_json::Value;
 
-use super::parts::{ALL, AT_LOOK, LATE, SECOND, crowded, froze, shows, work_and};
+use super::parts::{ALL, AT_LOOK, LATE, SECOND, Whole, crowded, froze, shows, work_and};
 use super::standing::{tended, whys};
-use super::{Machine, asked_with, json, plan, resumed, running, scratch};
+use super::{FORKS, Machine, asked_with, json, plan, resumed, running, scratch};
 
 /// What a show killed at its limit comes to.
 const UNANSWERED: &str = "no answer in 6 s";
@@ -333,6 +333,47 @@ fn where_the_record_keeps_it_and_each_part_is_refused_the_one_show_is_asked_once
         (3, unanswered_at(1)),
         "its hour up, the one show is asked first and refused as each part is; a look \
          that listed nothing leaves the record's word, which no look takes by then"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn where_each_part_is_refused_and_the_one_show_unanswered_a_taken_word_isnt_kept_anew() {
+    let state = scratch("parted-refused-unanswered");
+    let mut here = Whole {
+        machine: crowded(),
+        why: UNANSWERED,
+    };
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    here.machine.refusing = Some("--user show");
+    here.machine.refusal = Some("the bus is gone");
+    let mut look = |at: u64| {
+        let _held = FORKS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        here.machine.asked.clear();
+        let tended = pause::tend(&plan(), &state, "here", at, &mut here).expect("tends");
+        let told: Vec<String> = whys(&tended).into_iter().map(str::to_owned).collect();
+        let asked = asked_with(&here.machine, "systemctl --user show");
+        (
+            asked.len(),
+            asked.last().is_some_and(|ask| ask.contains(ALL)),
+            told,
+        )
+    };
+    for at in [2, 3] {
+        assert_eq!(
+            (look(at), kept(&state)),
+            ((3, true, vec![NONE_SHOWN.to_owned()]), unanswered_at(1)),
+            "each part is refused, so the one show is asked after them and waited on at \
+             each look; the word the look took is left as it was kept, not written anew"
+        );
+    }
+    let (asked, _, told) = look(HOUR + 1);
+    assert_eq!(
+        (asked, told, kept(&state)),
+        (3, vec![NONE_SHOWN.to_owned()], unanswered_at(HOUR + 1)),
+        "its hour up, the one show is asked first, and the record keeps that it was"
     );
     let _ = fs::remove_dir_all(&state);
 }

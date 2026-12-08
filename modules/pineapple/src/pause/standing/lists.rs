@@ -67,8 +67,9 @@ pub(in crate::pause) fn kept(
 /// that, whether or not any part was then shown; and nothing of it,
 /// forgetting what it kept, where it answered or systemd refused it.
 /// Where the look took the record's word, `kept`, the one show wasn't
-/// asked, and what the record says of it stands. Answers whether that
-/// changed the record.
+/// asked, or was asked where no part could stand in for it and got no
+/// answer again, and what the record says of it stands. Answers
+/// whether that changed the record.
 pub(in crate::pause) fn note_parted(
     noted: &mut Value,
     failed: Option<&str>,
@@ -94,12 +95,12 @@ pub(in crate::pause) fn note_parted(
 /// the hour after wait on one part, and not on the one show too. Any
 /// other failure leaves what the record keeps as it was: one that
 /// didn't ask the one show says nothing of it, and one whose one show
-/// was refused finds a word whose hour is up, or that another stop's
-/// record keeps the look from taking. So it does where the look took
-/// the record's word, `kept`, and had to ask the one show all the
-/// same, so few running that a part would be that show, or each part
-/// refused: noting it anew would spare no look that wait, and cost a
-/// write at each.
+/// was refused leaves a word that says no more than that it got no
+/// answer at the time it names. So does a look that took the record's
+/// word, `kept`, and had to ask the one show all the same, so few
+/// running that a part would be that show, or each part refused:
+/// noting it anew would spare no look that wait, and cost a write at
+/// each.
 pub(super) fn note_shown(
     noted: &mut Value,
     found: &Result<units::Work, units::Unlisted>,
