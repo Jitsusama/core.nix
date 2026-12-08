@@ -231,6 +231,23 @@ mod tests {
     }
 
     #[test]
+    fn a_row_lit_after_its_first_square_is_on_the_plain_ground() {
+        // A word a session lights within an answer is on a ground of
+        // its own, and the row it's in begins on the plain one.
+        let lit = "A\x1b[48;5;236m lit word \x1b[m in it.";
+        let screen = screen(&format!("{lit}\r\n{}\r\nAfter.", boxed(" $ ls")));
+        assert_eq!(
+            parted(&of(&screen)),
+            [
+                ("A lit word  in it.", 0, 1),
+                ("+--  1 line: $ ls", 1, 1),
+                ("After.", 2, 1),
+            ],
+            "a row is a box's where its first square is"
+        );
+    }
+
+    #[test]
     fn a_part_keeps_each_row_that_holds_words_by_how_far_down_it_is() {
         let parts = of(&screen(&talked()));
         let lines = |part: &Part| part.lines.clone();

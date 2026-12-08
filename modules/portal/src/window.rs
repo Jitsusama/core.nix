@@ -2162,6 +2162,32 @@ mod tests {
     }
 
     #[test]
+    fn return_on_a_part_goes_to_where_it_is_once_the_cell_has_drawn_its_screen_again() {
+        // A session draws its whole screen again as it goes on,
+        // clearing what scrolled off it too: here with three rows
+        // more over what it held.
+        let script = "stty -echo; printf 'I looked at it.\\n\\n'; \
+            printf '\\033[48;5;236m $ ls \\033[m\\n'; printf 'It is the key.\\nready\\n'; \
+            read -r go; printf '\\033[2J\\033[H\\033[3J'; printf 'Earlier.\\n\\n'; \
+            printf '\\033[48;5;236m $ pwd \\033[m\\n'; printf 'I looked at it.\\n\\n'; \
+            printf '\\033[48;5;236m $ ls \\033[m\\n'; printf 'It is the key.\\ndone\\n'; \
+            sleep 30";
+        let mut opened = opened_in(script, (60, 24));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.type_in("gO");
+        assert_eq!(outlined(&opened).1, "It is the key.");
+        opened.told_until("done");
+        // The list is as the screen was when he asked for it, and
+        // Return reads where the part it names is now.
+        opened.returns(Instant::now());
+        let rows = opened.rows();
+        let caret = opened.window.frame().caret.expect("a caret");
+        assert_eq!(rows[usize::from(caret.row)], "It is the key.");
+        assert_eq!((caret.column, caret.row), (0, 6), "where it is now");
+    }
+
+    #[test]
     fn g_o_in_a_window_with_no_room_for_a_finder_says_so_and_the_next_finder_lists_cells() {
         let mut opened = opened_in(TALKED, (60, 8));
         opened.until("ready");
