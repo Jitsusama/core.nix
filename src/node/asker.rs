@@ -127,10 +127,12 @@ impl Tools {
     /// it is dropped: none where there are as many as may be.
     fn one_more(&self) -> Option<Arc<Counted>> {
         let mut asked = self.asked.load(Ordering::SeqCst);
-        while let Err(now) =
-            self.asked
-                .compare_exchange(asked, asked + 1, Ordering::SeqCst, Ordering::SeqCst)
-        {
+        while let Err(now) = self.asked.compare_exchange(
+            asked,
+            (asked < self.at_most).then_some(asked + 1)?,
+            Ordering::SeqCst,
+            Ordering::SeqCst,
+        ) {
             asked = now;
         }
         Some(Arc::new(Counted(Arc::clone(&self.asked))))
@@ -2134,7 +2136,7 @@ fn asks(
     {
         let _ = child.kill();
         let _ = left_at_its_time(child, KILLED_FOR, counted);
-        return Asked::Nothing;
+        return Asked::Unasked;
     }
     let wrote = heard.recv_timeout(PATIENCE).ok().and_then(Result::ok);
     let ended = loop {
@@ -2208,8 +2210,8 @@ fn left_at_its_time(
     let unwaited = Arc::clone(&counted);
     let waits = std::thread::Builder::new().spawn(move || {
         let _ = child.wait();
+        drop(counted);
     });
-    drop(counted);
     if waits.is_err() {
         std::mem::forget(unwaited);
     }
@@ -2761,7 +2763,7 @@ fn told_as_listed(pid: i32, listed: Asked) -> Told {
             forebears(pid, |process| listed.get(&process).cloned())
         }
         Asked::Nothing => Told::Untold,
-        Asked::Unasked => Told::Untold,
+        Asked::Unasked => Told::Unasked,
     }
 }
 
