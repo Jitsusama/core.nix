@@ -56,7 +56,12 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
             entry["read"].as_u64().map_or_else(String::new, size),
             entry["seconds"]
                 .as_f64()
-                .map_or_else(String::new, |seconds| format!("in {}", span(seconds))),
+                .map_or_else(String::new, |seconds| {
+                    let spared = entry["spared"]
+                        .as_u64()
+                        .map_or_else(String::new, |spared| format!(", {spared} spared"));
+                    format!("in {}{spared}", span(seconds))
+                }),
         ],
         // A survey frees nothing either, so its size is what it can tell
         // it read from disk, and its kind the source that read most.

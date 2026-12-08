@@ -1025,8 +1025,21 @@ fn the_journal_says_which_walk_read_how_much_and_for_how_long() {
         row.is_some_and(|row| row.contains("holders")
             && row.contains("9.0 GiB")
             && row.contains(&format!("in {}", disk_guard::words::span(95.0)))
+            && !row.contains("spared")
             && !row.contains('?')),
         "a walk should say which, what it read, for how long and no band: {out}"
+    );
+    let sparing = walk.replace(r#""read""#, r#""spared":1183,"read""#);
+    fs::write(
+        machine.env.state.join("journal.jsonl"),
+        format!("{sparing}\n"),
+    )
+    .unwrap();
+    let (_, out, _) = machine.run("journal");
+    let span = disk_guard::words::span(95.0);
+    assert!(
+        out.contains(&format!("in {span}, 1183 spared")),
+        "a walk that spared any should say how many: {out}"
     );
 }
 
