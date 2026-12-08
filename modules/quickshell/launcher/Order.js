@@ -178,6 +178,14 @@ function merged(lists, order) {
     }
 }
 
+// Whether `rows` are the very rows of `others`, each in its place: the
+// same things, not things alike, so a list laid out again with no row
+// made again is told from one that holds a new row, or one moved.
+function same(rows, others) {
+    return Array.isArray(rows) && Array.isArray(others) && rows.length === others.length
+        && rows.every((row, at) => row === others[at]);
+}
+
 // Where rows listed in this order first break it: the place of the first
 // row that should come after the next one, or -1 where none does.
 function broken(rows, order) {

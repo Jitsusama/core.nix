@@ -165,6 +165,18 @@ ShellRoot {
         }
     }
 
+    // Each time Quests tells the launcher its rows changed, counted for
+    // the cases that hold a row told is said and one untold isn't.
+    property int changes: 0
+    property int changesBefore: 0
+    Connections {
+        target: theQuests
+
+        function onChanged() {
+            root.changes += 1;
+        }
+    }
+
     // Each change the daemon tells, after the quests took it, its keys
     // kept for the case that waits on it.
     Connections {
@@ -556,6 +568,7 @@ ShellRoot {
                 presence: { owns: ["mesh"], quest: "QEST-20261003-PROMPT" }
             }];
             root.waiting = "its session heard";
+            root.changesBefore = root.changes;
             tell("session", { changed: [{ key: "session:WCJQSG", standing: "running",
                 presence: { addresses: ["WCJQSG"], quest: "QEST-20261003-PROMPT" } }] });
         } catch (error) {
@@ -570,6 +583,8 @@ ShellRoot {
             return;
         root.waiting = "the session's cases";
         try {
+            expect("a row told among as many is said again, and the launcher told",
+                root.changes > root.changesBefore, `${root.changes - root.changesBefore} told`);
             const held = theQuests.everything()[1];
             expect("a loaded one names its session",
                 held.side === "subquest \u00b7 queued \u00b7 WCJQSG" && held.verb === "go to", held.side);
@@ -918,6 +933,27 @@ ShellRoot {
                 `${prompt.verb} ${prompt.side}`);
             expect("the step back makes no row", theQuests.tally.rows === before,
                 `${theQuests.tally.rows - before} rows: ${theQuests.tally.lately.join(", ")}`);
+            // Slept and woken with nothing told, the rows are the very ones
+            // said last, so none is said again: one counting each asking of
+            // its name is asked by nobody. Held below one of them they're
+            // said, as what the held row holds is asked at each saying.
+            const steady = theQuests.all[0];
+            const called = steady.name;
+            let sayings = 0;
+            Object.defineProperty(steady, "name", { enumerable: true, get: () => {
+                    sayings += 1;
+                    return called;
+                } });
+            theLauncher.wanting = false;
+            theLauncher.wanting = true;
+            expect("slept and woken with nothing told, no row is said again",
+                sayings === 0 && theQuests.all[0] === steady, `${sayings} sayings`);
+            theLauncher.held = [{ row: { from: theQuests } }, { row: { key: steady.key } }];
+            theLauncher.wanting = false;
+            theLauncher.wanting = true;
+            expect("with a step held below one, they're said again", sayings > 0,
+                `${sayings} sayings`);
+            theLauncher.held = [];
             heardShutNext();
         } catch (error) {
             fail(error.message);

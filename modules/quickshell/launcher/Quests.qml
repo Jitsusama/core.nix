@@ -141,7 +141,19 @@ Provider {
     function rowsNow() {
         return provider.wanted ? all : laidOut();
     }
-    onAllChanged: changedTo(all)
+    // Said again only when they aren't the very rows said last. Laid out at each waking, and
+    // given as last laid out at each closing, they're a new list of the same rows unless a
+    // change let one go, and saying each of 849 again to find nothing moved (changedTo) was
+    // 4 of the 5 ms a sleep and a waking cost on a cloud machine, where Quests held 10 to 24
+    // ms of each of Joel's openings' waking (2026-12-08). With a step held below one they're
+    // said as they were, since what the held row holds is asked at each saying; a row's `is`,
+    // read as it's asked, is read by whoever joins the rows.
+    onAllChanged: {
+        if (Order.same(lastLaidOut.said, all) && lastHeld === "" && heldKeys().length === 0)
+            return;
+        lastLaidOut.said = all;
+        changedTo(all);
+    }
 
     // A quest's title by its id, for a place naming the quest a session
     // has loaded, or what's filling the disk, as Machine does: an open
