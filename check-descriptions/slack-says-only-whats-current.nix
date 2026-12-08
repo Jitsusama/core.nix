@@ -8,5 +8,6 @@
   its conversation, sender, time and words, one to one, and none is found on a guess; asked
   again of the same history, a notice is worded once and one read long since never, and a
   message only for a notice that could be of it by its sender, time and place, none while
-  none held was read in Slack
+  none held was read in Slack; records said anew at every reading are each read through
+  every collection of the records before, and what a notice said is let go once it isn't held
 ''
