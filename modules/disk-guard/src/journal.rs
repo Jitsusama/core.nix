@@ -116,8 +116,9 @@ pub enum Line {
         seconds: f64,
         read: Option<u64>,
         /// The folders straight under a root it went no further into,
-        /// unchanged since a walk kept what they held; none where the
-        /// step spares nothing.
+        /// unchanged since a walk kept what they held, or for `holders`
+        /// the places sized from what the last measure kept, their
+        /// subvolumes unchanged; none where the step spares nothing.
         spared: Option<usize>,
     },
     /// What a survey that walked a root, or read anything it can tell of,

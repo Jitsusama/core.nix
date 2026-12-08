@@ -10,6 +10,7 @@ use crate::anchor::Dir;
 use crate::config::{Config, Source};
 use crate::keeps::{Keep, Keeps, covering};
 use crate::ledger::{Grown, Growth};
+use crate::subvolume::Stamp;
 use crate::units::shown;
 use crate::words::{span, tilde};
 use serde::{Deserialize, Serialize};
@@ -223,18 +224,90 @@ fn resolved(path: &Path) -> PathBuf {
     fs::canonicalize(path).unwrap_or_else(|_| path.to_owned())
 }
 
+/// Where in a guard's state the sizes a measure kept are, across restarts.
+pub const SIZED: &str = "sized.json";
+
+/// What each place that lies in a subvolume took when it was last sized,
+/// by its path, with the stamp its subvolume had just before, and the
+/// boot the stamps were read in, or none before any were.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Sized {
+    pub boot: Option<String>,
+    #[serde(with = "crate::state::paths::keys")]
+    pub places: BTreeMap<PathBuf, (Stamp, u64)>,
+}
+
 /// Each place's size, as it takes the disk: its blocks, with hard links
-/// counted once, read beneath it and never through a link.
-pub fn measure(places: Vec<Place>) -> Vec<(Place, u64)> {
-    places
+/// counted once, read beneath it and never through a link, and how many
+/// were spared the walk. A place whose subvolume `stamp` says is as it
+/// was when `kept` sized it takes that size again, nothing beneath it
+/// read; any other is walked, and kept by the stamp read before its walk,
+/// so a change during the walk moves the stamp past the one kept. A place
+/// no stamp is told for, or whose walk failed, is kept no longer, and
+/// neither is one no longer named.
+pub fn measure(
+    places: Vec<Place>,
+    kept: &mut Sized,
+    stamp: &dyn Fn(&Path, &Dir) -> Option<Stamp>,
+) -> (Vec<(Place, u64)>, usize) {
+    let mut sized = BTreeMap::new();
+    let mut spared = 0;
+    let measured = places
         .into_iter()
         .map(|place| {
-            let bytes = Dir::open(&place.path)
-                .and_then(|dir| dir.size())
-                .unwrap_or(0);
-            (place, bytes)
+            let Ok(dir) = Dir::open(&place.path) else {
+                return (place, 0);
+            };
+            let stamped = stamp(&place.path, &dir);
+            let known = kept.places.get(&place.path);
+            let bytes = match stamped.zip(known) {
+                Some((now, &(then, bytes))) if now == then => {
+                    spared += 1;
+                    Ok(bytes)
+                }
+                _ => dir.size(),
+            };
+            if let (Some(stamped), Ok(bytes)) = (stamped, &bytes) {
+                sized.insert(place.path.clone(), (stamped, *bytes));
+            }
+            (place, bytes.unwrap_or(0))
         })
-        .collect()
+        .collect();
+    kept.places = sized;
+    (measured, spared)
+}
+
+/// Each place's size and how many were spared the walk, as `measure`
+/// says, by the sizes kept in the state folder `state`, keeping what
+/// this measure sized there. Sizes kept in a boot other than `boot`, or
+/// when the boot can't be told, are let go, since a machine that went
+/// down hard comes back with what was synced and the stamps of before it.
+pub fn measure_kept(
+    state: &Path,
+    places: Vec<Place>,
+    boot: Option<String>,
+    stamp: &dyn Fn(&Path, &Dir) -> Option<Stamp>,
+) -> (Vec<(Place, u64)>, usize) {
+    let file = state.join(SIZED);
+    // Sizes that won't read are sized again, as a guard's first are.
+    let mut kept = crate::state::load::<Sized>(&file)
+        .ok()
+        .flatten()
+        .filter(|kept| boot.is_some() && kept.boot == boot)
+        .unwrap_or_default();
+    kept.boot = boot;
+    let measured = measure(places, &mut kept, stamp);
+    // Sizes that won't save cost the next measure its spares, no more.
+    if let Err(error) = crate::state::save(&file, &kept) {
+        say!("disk-guard: keeping what each holder took: {error}");
+    }
+    measured
+}
+
+/// The stamp of the subvolume the open place `dir` lies in, as Btrfs
+/// tells it, for `measure`.
+pub fn stamped(_place: &Path, dir: &Dir) -> Option<Stamp> {
+    crate::subvolume::stamp(dir.fd())
 }
 
 /// One thing the last survey offered: where, how big, and whether a clear

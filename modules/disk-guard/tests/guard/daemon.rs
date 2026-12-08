@@ -1419,6 +1419,11 @@ fn a_measure_of_what_holds_the_disks_journals_what_it_read() {
         walls.first().copied(),
         "the measure wasn't stamped when it began: {walked:?}"
     );
+    assert_eq!(
+        walked[0]["spared"].as_u64(),
+        Some(0),
+        "a guard's first measure didn't say it spared no place: {walked:?}"
+    );
     if cfg!(target_os = "linux") {
         assert!(
             walked[0]["read"].is_u64(),

@@ -1086,6 +1086,29 @@ or launchd, and [`home.nix`][2] the account's.
   the next as the last would have, unless the last didn't finish, which
   it says, or the config names a source the last didn't size. A clear
   measures again at once. `src/holders.rs` holds it.
+- **A measure sizes only what changed.** On Btrfs every tree a broker
+  clones is a subvolume, and Btrfs stamps a subvolume's own record with
+  each change in it as the change is made, before any commit: the
+  transaction and the time. A size never crosses into another subvolume,
+  so a measure reads each place's subvolume's stamp before sizing it,
+  keeps the size by that stamp in the state folder's `sized.json`, and
+  the next takes the size from there while the stamp holds, reading
+  nothing beneath the place. On 8 December four measures read 98 GB in
+  58 minutes though 48 of the 1,183 places that were subvolumes had
+  changed in a day. The measure's `walk` line says how many it `spared`.
+  `src/subvolume.rs` reads the stamp, and the VM test proves on a real
+  disk that a write moves it at once and one in a nested subvolume
+  doesn't. Known and left:
+  - A place that is a folder in a busy subvolume, as a cache under the
+    home is, shares that subvolume's stamp, which moves with any write
+    there, so it is walked each time, as before.
+  - A stamp under a tenth of a second old is none, since a second write
+    to one file within the kernel's clock tick stamps nothing until its
+    blocks are written out.
+  - A machine that went down hard replays what was synced without
+    moving the stamp, so sizes kept in another boot are let go, and the
+    first measure after a boot walks everything.
+  - Off Btrfs, and on a Mac, nothing is kept and every place is walked.
 - **Wear.** The machine's guard on Linux also says how hard each disk
   is written and how worn it is: what it wrote since boot, from the
   kernel's count at every step, and over the last hour awake, once ten
@@ -1277,6 +1300,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/sizes.rs`            | what surveys sized, by each entry's stamp, kept on disk  |
 | `src/marks.rs`            | the targets each walk of a root found, kept for the marks |
 | `src/holders.rs`          | what holds each disk, and whose it is                    |
+| `src/subvolume.rs`        | when anything in a Btrfs subvolume last changed, as it says |
 | `src/calls.rs`            | whether a call is on, as each account's calls-heard says |
 | `src/disk_reads.rs`       | what a walk read from disk, by its thread's count        |
 | `src/disks.rs`            | how hard each disk is written, and how worn              |
