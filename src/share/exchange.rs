@@ -39563,4 +39563,22 @@ mod tests {
             "which it does once they are let go"
         );
     }
+
+    // A person's taking back ends what a carry noted of its gift, as
+    // it ends each mark kept between the two machines of the quest.
+    #[test]
+    fn a_quest_taken_back_by_hand_leaves_nothing_a_carry_noted_of_its_gift() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        let noted = || {
+            places
+                .carry_from("wren", QUEST)
+                .join("carrys-gift")
+                .exists()
+        };
+        assert!(carry_gives_as(places, "wren", "one"), "the carry's own");
+        assert!(noted(), "noted as that carry's");
+        places.take_back("wren", QUEST).expect("taken back by hand");
+        assert!(!noted(), "and the note goes with the gift");
+    }
 }
