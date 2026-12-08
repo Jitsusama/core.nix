@@ -47,6 +47,7 @@ use crate::link::tally::Tally;
 
 mod held;
 mod laid;
+mod listed;
 mod rows;
 
 /// A machine's claim, held as a lock on its file and let go when dropped.
@@ -284,6 +285,9 @@ pub struct Folders {
     /// What the keeps of what was held back from each machine share
     /// ([`super::held_back`]).
     held_keeps: super::held_back::Keeps,
+    /// The one listing of the messages kept that the links share
+    /// while this store's watch stands ([`listed`]).
+    listing: Arc<listed::Listing>,
     /// The machines whose claim this store and its copies hold now.
     claimed: Arc<Mutex<BTreeSet<String>>>,
     /// The machine rows last read of the claims folder, which every
@@ -752,6 +756,7 @@ impl Folders {
             waited: super::waited::Kept::default(),
             far: super::far::Noted::default(),
             held_keeps: super::held_back::Keeps::default(),
+            listing: Arc::default(),
             claimed: Arc::default(),
             rows: Arc::default(),
             watched: super::left::Watched::default(),
@@ -1936,18 +1941,28 @@ impl Folders {
     /// that isn't there holds none, which is no fault, as the tidy
     /// may take one between its listing and its opening; the
     /// messages folder itself is made as the store opens, so one
-    /// that isn't there was taken away and is a fault.
+    /// that isn't there was taken away and is a fault. Always read
+    /// from the disk, whatever listing is kept ([`listed`]).
     fn listed_since(&self, since: i64) -> (Vec<String>, Option<io::Error>) {
+        match self.read_since(since) {
+            Ok((messages, read, fault)) => (self.taken_of(&messages, read.since(since)), fault),
+            Err(fault) => (Vec::new(), Some(fault)),
+        }
+    }
+
+    /// The records in `messages/`, read from the disk now: those at
+    /// its top and those of each day's folder from `since`'s day on,
+    /// with the folder itself and the first fault that kept a day's
+    /// folder from being listed. It is an error where the folder
+    /// itself can't be opened.
+    fn read_since(&self, since: i64) -> io::Result<(Folder, listed::Read, Option<io::Error>)> {
         #[cfg(test)]
         (self.counted.messages_listed).fetch_add(1, Ordering::Relaxed);
         let mut fault = None;
         // A day folder holds only messages sent that day, so one before
         // `since`'s day holds none that new.
         let earliest = day_of(since).unwrap_or_default();
-        let messages = match self.folder("messages") {
-            Ok(messages) => messages,
-            Err(error) => return (Vec::new(), Some(fault_of("messages", &error))),
-        };
+        let messages = (self.folder("messages")).map_err(|error| fault_of("messages", &error))?;
         let names = listed_or(messages.names(), "messages", &mut fault);
         // A closed folder reads a message at the top or in its own
         // day's folder alone, so a file laid in another day's is none.
@@ -1956,32 +1971,89 @@ impl Folders {
             let sent = name.strip_suffix(".json").and_then(sent_at);
             !closed || sent.and_then(day_of).as_deref() == Some(day)
         };
+        let records = |names: Vec<(String, Kind)>| -> BTreeSet<String> {
+            (names.into_iter())
+                .filter(|(name, kind)| *kind == Kind::File && is_record_name(name))
+                .filter_map(|(name, _)| Some(name.strip_suffix(".json")?.to_owned()))
+                .collect()
+        };
         let days = names
             .iter()
             .filter(|(name, kind)| *kind == Kind::Folder && is_day(name) && *name >= earliest);
-        let mut in_days = Vec::new();
+        let mut read = listed::Read::default();
         for (day, _) in days {
             let listed = messages.folder(day).and_then(|folder| folder.names());
             let mut names = listed_or(listed, &format!("messages/{day}"), &mut fault);
             names.retain(|(name, _)| in_its_day(name, day));
-            in_days.extend(names);
+            read.days.insert(day.clone(), records(names));
         }
-        let ids: BTreeSet<String> = (in_days.into_iter())
-            .chain(names.iter().cloned())
-            .filter(|(name, kind)| *kind == Kind::File && is_record_name(name))
-            .filter_map(|(name, _)| Some(name.strip_suffix(".json")?.to_owned()))
-            .filter(|id| sent_at(id).is_some_and(|at| at >= since))
-            .collect();
-        // Where the folder is closed its listing holds each copy kept,
-        // whatever became of its file, and a file refused is left out,
-        // as is one an end from before wrote since the stricter close
-        // that isn't taken as it is judged here.
-        let ids = if closed {
-            self.unloose(&messages, self.unrefused(&messages, ids))
-        } else {
-            ids
+        read.top = records(names);
+        Ok((messages, read, fault))
+    }
+
+    /// Those of `ids`, listed in `messages`, that are taken as
+    /// messages, in the order of their ids. Where the folder is
+    /// closed its listing holds each copy kept, whatever became of
+    /// its file, and a file refused is left out, as is one an end
+    /// from before wrote since the stricter close that isn't taken
+    /// as it is judged here: judged at each ask, of a listing kept
+    /// as of one read from the disk.
+    fn taken_of(&self, messages: &Folder, ids: Vec<String>) -> Vec<String> {
+        if !messages.closed() {
+            return ids;
+        }
+        let ids = ids.into_iter().collect();
+        let taken = self.unloose(messages, self.unrefused(messages, ids));
+        taken.into_iter().collect()
+    }
+
+    /// Whether this store's watch stands, so that it is told of each
+    /// message written at the top of `messages/`.
+    fn is_watched(&self) -> bool {
+        let kept = self.watching.lock().unwrap_or_else(PoisonError::into_inner);
+        kept.strong_count() > 0
+    }
+
+    /// The messages sent since `since`, by the listing kept where it
+    /// answers that ([`listed`]) and by the disk where it doesn't,
+    /// which is then kept where each folder was listed. With no
+    /// watch standing nothing is kept and the disk is read, as it is
+    /// by every other reader of a listing.
+    fn listed_of_late(&self, since: i64) -> Vec<String> {
+        if !self.is_watched() {
+            return self.listed_since(since).0;
+        }
+        let now = tokio::time::Instant::now();
+        if let Some(ids) = self.listing.held(since, now)
+            && let Ok(messages) = self.folder("messages")
+        {
+            return self.taken_of(&messages, ids);
+        }
+        let begun = self.listing.begin();
+        let Ok((messages, read, fault)) = self.read_since(since) else {
+            self.listing.end(&begun, None);
+            return Vec::new();
         };
-        (ids.into_iter().collect(), fault)
+        let ids = read.since(since);
+        let whole = fault.is_none().then_some((since, read, now));
+        self.listing.end(&begun, whole);
+        self.taken_of(&messages, ids)
+    }
+
+    /// Notes in the listing kept that the message `id` was written
+    /// by this store, at the top or in `day`'s folder, where `put`
+    /// says it was kept now: a day's folder is watched by nothing,
+    /// and the watch tells of one at the top only after.
+    fn listing_a_put(
+        &self,
+        day: Option<&str>,
+        id: &str,
+        put: io::Result<bool>,
+    ) -> io::Result<bool> {
+        if matches!(put, Ok(true)) {
+            self.listing.add(day, id);
+        }
+        put
     }
 }
 
@@ -2005,7 +2077,7 @@ fn fault_of(folder: &str, error: &io::Error) -> io::Error {
 
 impl Store for Folders {
     fn message_ids(&self, since: i64) -> Vec<String> {
-        self.listed_since(since).0
+        self.listed_of_late(since)
     }
 
     fn message(&self, id: &str) -> Option<Value> {
@@ -2033,13 +2105,15 @@ impl Store for Folders {
         let body = unsaid.as_ref().unwrap_or(body);
         let messages = self.folder("messages")?;
         if messages.closed() {
-            return self.put_closed(&messages, id, &file, body);
+            let put = self.put_closed(&messages, id, &file, body);
+            return self.listing_a_put(None, id, put);
         }
         let moved = moved(&messages, id).is_some_and(|day| day.holds(&file));
         if moved || messages.holds(&file) || self.lingering(&file).is_some() {
             return Ok(false);
         }
-        write_in(&messages, &file, body).map(|()| true)
+        let put = write_in(&messages, &file, body).map(|()| true);
+        self.listing_a_put(None, id, put)
     }
 
     fn file_message(&self, id: &str, body: &Value) -> io::Result<bool> {
@@ -2059,7 +2133,8 @@ impl Store for Folders {
         let body = unsaid.as_ref().unwrap_or(body);
         let messages = self.folder("messages")?;
         if messages.closed() {
-            return self.file_closed(&messages, (id, &file), &day, body);
+            let put = self.file_closed(&messages, (id, &file), &day, body);
+            return self.listing_a_put(Some(&day), id, put);
         }
         // The looks a put makes: its day's folder, the top, and a
         // copy kept while the folder was closed.
@@ -2068,7 +2143,8 @@ impl Store for Folders {
             return Ok(false);
         }
         messages.make_folder(&day)?;
-        write_in(&messages.folder(&day)?, &file, body).map(|()| true)
+        let put = write_in(&messages.folder(&day)?, &file, body).map(|()| true);
+        self.listing_a_put(Some(&day), id, put)
     }
 
     fn tidy_messages(&self, now: i64) -> io::Result<super::Tidied> {
@@ -2076,7 +2152,11 @@ impl Store for Folders {
         // go by a file's name and age, whoever wrote it, as any account
         // that may write there can, and reads what a file says only to
         // know a hold that stands, which keeps a thread at the top.
-        let tidied = super::tidy::tidy(&Folder::open(&self.dir, &["messages"])?, now)?;
+        let tidied = super::tidy::tidy(&Folder::open(&self.dir, &["messages"])?, now);
+        // Whatever it moved or let go, and however far it got: a day's
+        // folder is watched by nothing.
+        self.listing.drop_kept();
+        let tidied = tidied?;
         // The copies hold themselves where `now` may be ahead, as the
         // tidy does, each by what it finds of its own.
         self.expire_copies(now);
@@ -3042,6 +3122,9 @@ impl Folders {
             return Ok(standing);
         }
         let made = Arc::new(Mutex::new(self.watch()?));
+        // What a listing kept under an earlier watch was told of
+        // ended with that watch.
+        self.listing.drop_kept();
         *kept = Arc::downgrade(&made);
         Ok(made)
     }
@@ -3055,6 +3138,7 @@ impl Folders {
         let presence = self.presence();
         let leases = self.leases();
         let claims = Arc::clone(&self.claims);
+        let listing = Arc::clone(&self.listing);
         let ends = Arc::new(Ends::new(
             Arc::clone(&readers),
             Arc::clone(&self.judged.ends),
@@ -3071,6 +3155,7 @@ impl Folders {
             // or the leases held, as they stood before it.
             moves(&reading, &presence, &event);
             moves(&crossing.moved, &leases, &event);
+            lists(&listing, &messages, &event);
             let written: Vec<String> = event.as_ref().map_or_else(
                 |_| Vec::new(),
                 |event| {
@@ -3188,6 +3273,45 @@ fn moves(reading: &Shared, presence: &Path, event: &notify::Result<notify::Event
                 if let Some(name) = path.file_name().and_then(|name| name.to_str()) {
                     reading.saw(name, stamp_at(path).ok().flatten());
                 }
+            }
+        }
+    }
+}
+
+/// Brings the `listing` kept of `messages`, the folder's top, up to
+/// `event` ([`listed`]), before any link is told of it: a record
+/// there that is a plain file, looked at without following it, is
+/// added, so what is kept names it as a listing would. Anything
+/// else that may change what a listing reads drops what is kept,
+/// for the disk to be read at the next ask: a failed or overflowing
+/// watch, which may have missed anything; a record gone from the
+/// top, moved into its day's folder or let go; and a day's folder
+/// moved or gone. One newly made holds nothing yet, and what comes
+/// to lie in it is told of as it leaves the top or as this store
+/// writes it. A record that is no plain file, or can't be looked
+/// at, is left for the next listing from the disk to judge.
+fn lists(listing: &listed::Listing, messages: &Path, event: &notify::Result<notify::Event>) {
+    let event = match event {
+        Ok(event) if !event.need_rescan() => event,
+        _ => return listing.drop_kept(),
+    };
+    if !alters(event.kind) {
+        return;
+    }
+    let here = |path: &&PathBuf| path.parent() == Some(messages);
+    for path in event.paths.iter().filter(here) {
+        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        if is_day(name) {
+            if !matches!(event.kind, EventKind::Create(_)) {
+                listing.drop_kept();
+            }
+        } else if let Some(id) = name.strip_suffix(".json").filter(|_| is_record_name(name)) {
+            match fs::symlink_metadata(path) {
+                Ok(found) if found.file_type().is_file() => listing.add(None, id),
+                Err(error) if error.kind() == io::ErrorKind::NotFound => listing.drop_kept(),
+                _ => {}
             }
         }
     }
@@ -9247,6 +9371,167 @@ mod tests {
             store.held_back("tern", 0),
             five,
             "each of the hour that isn't held from tern is named so"
+        );
+    }
+
+    /// Whether `changes` tells the message `id` within `PATIENCE`.
+    async fn message_told(changes: &mut Changes, id: &str) -> bool {
+        let told = async {
+            while let Some(change) = changes.changes.recv().await {
+                if change == Change::Message(id.to_owned()) {
+                    return true;
+                }
+            }
+            false
+        };
+        tokio::time::timeout(PATIENCE, told).await.unwrap_or(false)
+    }
+
+    // K205V7's sample of a node of 73 links, 8 December 2026: a
+    // twentieth of its time went on listing the messages, since each
+    // link lists them whole as it opens and at each minute's keep,
+    // on the one thread they share. While the store's watch stands
+    // one listing serves every ask of a moment.
+    #[tokio::test(start_paused = true)]
+    async fn asks_of_a_moment_share_one_listing_while_a_watch_stands() {
+        let (_dir, store) = store();
+        let _watch = store.changes().expect("the store tells its changes");
+        let sent: Vec<String> = (0..3)
+            .map(|nth| kept_sent(&store, KEPT_AT + 1000 * nth, nth))
+            .collect();
+        let listed = store.message_listings();
+        for link in 0..73 {
+            assert_eq!(
+                store.message_ids(0),
+                sent,
+                "ask {link} named other than the messages kept"
+            );
+        }
+        assert_eq!(
+            store.message_ids(KEPT_AT + 1000),
+            sent[1..],
+            "an ask from later named other than those sent since"
+        );
+        assert_eq!(
+            store.message_listings() - listed,
+            1,
+            "seventy-four asks in a moment listed the messages other than once between them"
+        );
+    }
+
+    // What is shared is no older than the watch's word: a message
+    // the store writes, at the top or straight into its day's folder,
+    // and one another process writes that the watch tells of, are
+    // each named with no listing more.
+    #[tokio::test]
+    async fn a_listing_shared_names_what_is_written_since_without_listing_again() {
+        let (_dir, store) = store();
+        let mut changes = store.changes().expect("the store tells its changes");
+        let first = kept_sent(&store, KEPT_AT, 0);
+        let listed = store.message_listings();
+        assert_eq!(store.message_ids(0), std::slice::from_ref(&first));
+
+        let put = kept_sent(&store, KEPT_AT + 1000, 1);
+        let filed = sent_at_the(KEPT_AT + 2000, 2);
+        (store.file_message(&filed, &json!({"id": filed}))).expect("one filed in its day");
+        let laid = sent_at_the(KEPT_AT + 3000, 3);
+        fs::write(store.messages().join(format!("{laid}.json")), b"{}").expect("one laid");
+        assert!(
+            message_told(&mut changes, &laid).await,
+            "the watch didn't tell of the message laid within {PATIENCE:?}"
+        );
+        assert_eq!(
+            store.message_ids(0),
+            [first, put, filed, laid],
+            "one written since the listing isn't named, or not in the order of the ids"
+        );
+        assert_eq!(
+            store.message_listings() - listed,
+            1,
+            "what was written since was named by listing the messages again"
+        );
+    }
+
+    // And it is no failsafe's end: a file laid where no watch looks,
+    // in a day's folder, is named once the listing has stood half a
+    // minute and the disk is read again, by one listing more.
+    #[tokio::test(start_paused = true)]
+    async fn a_listing_shared_is_read_from_the_disk_again_half_a_minute_on() {
+        let (_dir, store) = store();
+        let _watch = store.changes().expect("the store tells its changes");
+        let filed = sent_at_the(KEPT_AT, 0);
+        (store.file_message(&filed, &json!({"id": filed}))).expect("one filed in its day");
+        let listed = store.message_listings();
+        assert_eq!(store.message_ids(0), std::slice::from_ref(&filed));
+        let day = day_of(KEPT_AT).expect("a day");
+        let unseen = sent_at_the(KEPT_AT + 1000, 1);
+        let file = store.messages().join(day).join(format!("{unseen}.json"));
+        fs::write(file, b"{}").expect("one laid in the day's folder");
+
+        tokio::time::advance(Duration::from_secs(29)).await;
+        store.message_ids(0);
+        tokio::time::advance(Duration::from_secs(1)).await;
+        assert_eq!(
+            store.message_ids(0),
+            [filed, unseen],
+            "one no watch told of isn't named half a minute on"
+        );
+        assert_eq!(
+            store.message_listings() - listed,
+            2,
+            "three asks over half a minute listed the messages other than twice"
+        );
+    }
+
+    // With no watch standing nothing tells of a message written, so
+    // each ask lists the disk, as every ask did before one was kept.
+    #[tokio::test(start_paused = true)]
+    async fn with_no_watch_standing_each_ask_lists_the_messages_anew() {
+        let (_dir, store) = store();
+        let first = kept_sent(&store, KEPT_AT, 0);
+        let listed = store.message_listings();
+        assert_eq!(store.message_ids(0), std::slice::from_ref(&first));
+        let laid = sent_at_the(KEPT_AT + 1000, 1);
+        fs::write(store.messages().join(format!("{laid}.json")), b"{}").expect("one laid");
+        assert_eq!(
+            store.message_ids(0),
+            [first, laid],
+            "one laid with no watch standing isn't named at the next ask"
+        );
+        assert_eq!(
+            store.message_listings() - listed,
+            2,
+            "two asks with no watch standing listed the messages other than twice"
+        );
+    }
+
+    // A message gone from the top, as one the mesh moves into its
+    // day's folder or lets go, is named no longer once the watch has
+    // seen it go, and one moved is named still.
+    #[tokio::test]
+    async fn a_message_gone_from_the_top_is_named_as_the_disk_holds_it() {
+        let (_dir, store) = store();
+        let _watch = store.changes().expect("the store tells its changes");
+        let sent: Vec<String> = (0..3)
+            .map(|nth| kept_sent(&store, KEPT_AT + 1000 * nth, nth))
+            .collect();
+        assert_eq!(store.message_ids(0), sent);
+
+        let top = store.messages();
+        let day = top.join(day_of(KEPT_AT).expect("a day"));
+        fs::create_dir_all(&day).expect("the day's folder");
+        let file = |id: &String| format!("{id}.json");
+        fs::rename(top.join(file(&sent[0])), day.join(file(&sent[0]))).expect("one moved");
+        fs::remove_file(top.join(file(&sent[1]))).expect("one let go");
+        let left = [sent[0].clone(), sent[2].clone()];
+        let until = Instant::now() + PATIENCE;
+        while store.message_ids(0) != left && Instant::now() < until {
+            tokio::task::yield_now().await;
+        }
+        assert_eq!(
+            store.message_ids(0),
+            left,
+            "one let go is named still {PATIENCE:?} on, or one moved into its day isn't"
         );
     }
 

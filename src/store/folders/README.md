@@ -15,6 +15,13 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   that says no more than a worker's session may. What is refused is
   remembered up to a bound, and the copies go with their messages.
   Its own parts are in `laid/`, whose note says each.
+- `listed.rs`: the one listing of `messages/` that the links share
+  while the store's watch stands. The watch adds each message it
+  tells of and the store each it writes, so it names a new message as
+  soon as the disk would; it is read from the disk again half a
+  minute on, and dropped whole where a message leaves the top, a
+  day's folder is moved or gone, a tidy ran or the watch may have
+  missed something. With no watch standing nothing is kept.
 - `rows.rs`: the machine rows of the claims folder, kept between asks.
   The names are listed again only where the folder's stamp moved, and
   a row is opened again only where its file's did; either is read
