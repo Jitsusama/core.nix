@@ -27,8 +27,9 @@ by its deadline:
   and Return on the one whose session ended the portal's line says it has
   nothing to join, and the list gone in to again holds the other alone;
   after -, j, j and Return from what he said it lists what every cell says
-  of itself under each cell, and after / and a word the two cells that say
-  it with the line of each that does, which takes the portal asking the
+  of itself, did and was told by him under each cell, and after / and a
+  word the two cells that say it or were told it with the rows of each that
+  hold it, which takes the portal asking the
   node for every session's lines; and `:q` and Return put the finder away;
 - after g and O the finder lists the parts of the cell's screen, its two
   boxes one row said as a closed fold is; after / and a word of the second
@@ -141,17 +142,18 @@ SPOKEN = "occupied"
 # node's cells says it did; a word two of its cells say they
 # do now and no cell is named by; the end of what one of them does; what he
 # said to the other, which holds the word too; and how the title counts
-# those two cells and their three rows. Before the word, a word of the
+# those two cells and their three rows, with the space before it since
+# the count before the word ends as it does. Before the word, a word of the
 # fourth thing that cell did, which is older than the latest it lists, and
 # how the title counts the rows shown of those held.
-SEARCH = "what every cell says it landed"
+SEARCH = "what every cell says, asks and did"
 LATELY = "merged    Link the Rooms a Pair at a Time  core.nix"
 OLDER = "feat(rooms)"
 LISTED = "35 of 36"
 AGAIN = "again"
 SAYS_IT = "the first pair again"
 HEARD = "you said  Cut the keys again"
-FIVE = "5 of 36"
+FIVE = " 5 of 36"
 # What the outline's row says of the stand-in cell's two boxes, which is
 # how his editor says a closed fold: how many rows, and the first's words.
 # Then a word of the second box's first line, how the finder's title counts
@@ -638,7 +640,7 @@ def across_what_cells_say(desk: Desk, pictures: Path) -> None:
     shot(pictures, "17a-minus-j-j-return")
     press(f"/{AGAIN}")
     held(
-        lambda: shows(SAYS_IT) and shows(HEARD) and shows(FIVE),
+        lambda: shows(SAYS_IT) and shows(HEARD) and shows(FIVE) and not shows(LATELY),
         "a word typed hadn't kept the two cells that say it or were told it, each with those rows",
     )
     shot(pictures, "17b-slash-a-word")

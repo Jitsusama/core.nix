@@ -33,7 +33,8 @@ const ASKS: (&str, &str) = ("asks", "asks");
 
 /// What a row calls each thing a session says it did, by the node's
 /// word for it (mycelium's PROTOCOL.md, the `event` kind). One the
-/// node comes to name otherwise goes by the node's own word.
+/// node comes to name otherwise is said as a thing done by the
+/// node's own word, which so reads as no other row's name.
 const DID: [(&str, &str); 5] = [
     ("commit", "committed"),
     ("push", "pushed"),
@@ -47,8 +48,8 @@ const DID: [(&str, &str); 5] = [
 const SAID: &str = "you said";
 
 /// How many of the things he said to a cell are rows while nothing is
-/// typed: the last it heard of him. The rest are found by a word of
-/// theirs.
+/// typed: the last, whatever became of it. The rest, which the node
+/// keeps by the hundred, are found by a word of theirs.
 const HEARD: usize = 1;
 
 /// How many of the things a cell did are rows while nothing is typed:
@@ -106,7 +107,8 @@ fn did(cell: &Cell, event: &Value) -> Option<Line> {
     let what = one_line(said("what"));
     let what = what.trim();
     let called = DID.iter().find(|(word, _)| *word == what);
-    let called = called.map_or(what, |(_, called)| *called);
+    let unnamed = format!("did {what}");
+    let called = called.map_or(unnamed.as_str(), |(_, called)| *called);
     // A repository is said by its key, as `github:owner/name`.
     let place = said("where").rsplit('/').next().unwrap_or_default();
     let words = format!("{}  {place}", said("title"));
@@ -137,9 +139,10 @@ fn latest(lines: impl Iterator<Item = Line>, most: usize) -> impl Iterator<Item 
 /// Each of `cells` that says something, in their order, with what it
 /// says: the lines `sessions` holds for its session, as the node
 /// lists them (`node::lines`), what it asks where it's among
-/// `wants`, what he said to it among `talks`, the newest first as
-/// they are, and then what its session says it did, the newest first
-/// as its presence has them. A cell that says nothing and was told
+/// `wants`, what its session says it did, the newest first as its
+/// presence has them, and then what he said to it among `talks`,
+/// the newest first as they are: last, since they alone are many.
+/// A cell that says nothing and was told
 /// nothing is no row: there's nothing of its to find.
 pub fn among(cells: &[Cell], sessions: &[Value], wants: &Wants, talks: &[Talk]) -> Vec<Under> {
     let by: HashMap<&str, &Value> = sessions.iter().filter_map(keyed).collect();
@@ -165,8 +168,8 @@ pub fn among(cells: &[Cell], sessions: &[Value], wants: &Wants, talks: &[Talk]) 
             .find(|want| want.address == cell.address)
             .and_then(|want| line(cell, ASKS, &want.asks));
         kept.chain(asked)
-            .chain(latest(told, HEARD))
             .chain(latest(done, LATEST))
+            .chain(latest(told, HEARD))
             .collect::<Vec<Line>>()
     };
     cells
@@ -338,7 +341,7 @@ mod tests {
             "  pushed    jitsusama/gate-opens-once  core.nix",
             "  committed fix(gate): open once  core.nix",
             "  moved     QEST-1",
-            "  weighing in The gate's hinges  core.nix",
+            "  did weighing in The gate's hinges  core.nix",
         ];
         // The latest three are of those that are rows: one left out
         // takes no row's place.
@@ -424,10 +427,20 @@ mod tests {
             under(keys[0], "GATE01"),
             "a thing said isn't under its cell"
         );
-        // What he said stands over what the cell did.
-        let both = rows(&among(&three(), &did_lately(), &Wants::new(), &told()));
-        let merged = "  merged    Let the Gate Open Once  core.nix";
-        assert_eq!(both[3..5], [gate[5], merged], "what was said, then done");
+        // What he said stands under what the cell asks and did.
+        let asks = vec![Want {
+            address: "GATE01".to_owned(),
+            session: "id-GATE01".to_owned(),
+            asks: "Which gate?".to_owned(),
+        }];
+        let both = rows(&among(&three(), &did_lately(), &asks, &told()));
+        let over = [
+            "  asks      Which gate?",
+            "  merged    Let the Gate Open Once  core.nix",
+        ];
+        assert_eq!(both[2..4], over, "what it asks, then did");
+        let last = "  did weighing in The gate's hinges  core.nix";
+        assert_eq!(both[8..11], [last, gate[4], gate[5]], "then what he said");
     }
 
     #[test]

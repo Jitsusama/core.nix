@@ -2365,6 +2365,28 @@ mod tests {
     }
 
     #[test]
+    fn what_he_said_to_a_cell_is_a_row_of_the_search_as_the_node_says_it() {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 30));
+        opened.until("ready");
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("-/search");
+        opened.returns(Instant::now());
+        node_lists(&mut opened, "Mirroring the rooms");
+        let titled = opened.starting("Search  ");
+        assert!(titled.ends_with("  5 of 5"), "nothing said yet: {titled}");
+        // The search follows the node while it floats: what he says
+        // to a cell is a row under it, and counted.
+        let changed = json!({"key": "said:t1", "kind": "said", "address": "MIRROR",
+            "text": "Rebuild it", "at": "2026-12-08T11:00:00Z"});
+        let heard = Told::Node(Heard::Said(json!({"changed": [changed]})));
+        opened.window.hear(heard).expect("it hears");
+        let titled = opened.starting("Search  ");
+        assert!(titled.ends_with("  6 of 6"), "one thing said: {titled}");
+        assert_eq!(opened.starting("you said"), "you said  Rebuild it");
+    }
+
+    #[test]
     fn what_he_said_is_a_list_a_level_in_and_return_on_one_opens_the_cell_it_went_to() {
         let mut opened = opened_in("echo ready; sleep 30", (60, 24));
         opened.until("ready");
