@@ -137,10 +137,12 @@ NOTHING = "nothing to open: mail@kestrel is a receptor"
 SAID = "what you said to cells"
 SPOKEN = "occupied"
 # What the list a level out says of its search across what every cell says
-# once the choice is on it; a word two of the stand-in node's cells say they
+# once the choice is on it; the row of the newest thing one of the stand-in
+# node's cells says it did; a word two of its cells say they
 # do now and no cell is named by; and the end of what one of them does, with
 # how the title counts those two cells and their two lines.
 SEARCH = "what every cell says it landed"
+DID = "merged    Link the Rooms a Pair at a Time  core.nix"
 AGAIN = "again"
 SAYS_IT = "the first pair again"
 FOUR = "4 of "
@@ -620,8 +622,8 @@ def across_what_cells_say(desk: Desk, pictures: Path) -> None:
     held(lambda: shows(SEARCH), "- and j twice hadn't gone on to the search across the cells")
     press("-k", "Return")
     held(
-        lambda: shows(ASKS) and shows(SAYS_IT),
-        "Return hadn't gone in to what every cell says, under each cell",
+        lambda: shows(ASKS) and shows(SAYS_IT) and shows(DID),
+        "Return hadn't gone in to what every cell says and did, under each cell",
     )
     shot(pictures, "17a-minus-j-j-return")
     press(f"/{AGAIN}")
