@@ -618,10 +618,12 @@ fn written_lock(state: &Path) -> io::Result<File> {
 /// started since the stop still runs on. A stop resumed and not yet
 /// undone is undone there, at a look or by a resume typed, and then
 /// answered as failed, its mark unwritten, as wherever its record can't
-/// be written: it is undone again at each look, and one whose record
-/// comes after it waits, the mark that failed ending the look or the
-/// resume there. Where no lock was made before and none can be, why
-/// it couldn't be made is the answer.
+/// be written: it is undone again at each look. Where two are, a
+/// resume typed undoes the first by its record's name, and a look the
+/// first whose retry isn't still to come; the mark that failed ends
+/// the look or the resume there, so the other waits. Where no lock
+/// was made before and none can be, why it couldn't be made is the
+/// answer.
 fn lock_file(state: &Path) -> io::Result<File> {
     written_lock(state)
         .or_else(|unwritten| File::open(state.join(PAUSED).join(".lock")).map_err(|_| unwritten))

@@ -51,8 +51,10 @@ impl Probing {
     fn probe(&mut self) {
         self.asks += 1;
         let lock = fs::File::open(&self.lock).expect("the lock opens for reading");
-        if !matches!(lock.try_lock_shared(), Err(fs::TryLockError::WouldBlock)) {
-            self.let_in += 1;
+        match lock.try_lock_shared() {
+            Err(fs::TryLockError::WouldBlock) => {}
+            Ok(()) => self.let_in += 1,
+            Err(fs::TryLockError::Error(error)) => panic!("the lock couldn't be asked: {error}"),
         }
     }
 }
@@ -95,23 +97,33 @@ struct Shut {
 }
 
 impl Shut {
-    /// The pause folder under `state` shut; none where its lock opens
-    /// for writing all the same, as for root, so a case has nothing to
-    /// show, and says so as the carrier's shut folder does (held.rs).
+    /// The pause folder under `state` shut, and its lock with it; none
+    /// where the lock opens for writing all the same, as for root, so a
+    /// case has nothing to show, and says so as the carrier's shut
+    /// folder does (held.rs).
     fn at(state: &Path) -> Option<Shut> {
+        Shut::with(state, 0o444)
+    }
+
+    /// The pause folder under `state` shut, its lock left at the mode
+    /// `lock`; none where what that shuts is written all the same.
+    fn with(state: &Path, lock: u32) -> Option<Shut> {
         let folder = state.join("paused");
         fs::create_dir_all(&folder).expect("the pause folder");
         let mut shut = Shut {
             folder,
             refused: ErrorKind::Other,
         };
-        shut.modes(0o555, 0o444).expect("the pause folder shut");
-        let lock = shut.folder.join(".lock");
-        if let Err(refused) = fs::File::options().create(true).append(true).open(lock) {
+        shut.modes(0o555, lock).expect("the pause folder shut");
+        // The lock where it is shut too, and otherwise a file the
+        // folder would have to take.
+        let shut_to = if lock & 0o200 == 0 { ".lock" } else { ".probe" };
+        let probe = shut.folder.join(shut_to);
+        if let Err(refused) = fs::File::options().create(true).append(true).open(probe) {
             shut.refused = refused.kind();
             return Some(shut);
         }
-        eprintln!("a shut lock opens for writing here, as for root: nothing to show");
+        eprintln!("what is shut is written here all the same, as for root: nothing to show");
         drop(shut);
         let _ = fs::remove_dir_all(state);
         None
@@ -225,22 +237,31 @@ fn a_stop_a_look_and_a_resume_typed_each_hold_the_lock_against_every_other() {
     pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
     let at_stop = here.asks;
     let written = looked(&state, 2, &mut here);
+    let at_look = here.asks;
+    resumed(&state, 3);
+    let typed = pause::settle(&plan(), &state, "here", 4, &mut here);
     assert!(
-        written.is_ok() && at_stop > 0 && here.asks > at_stop && here.let_in == 0,
-        "a stop, and a look that opened the lock for writing, each hold it against a \
-         reader that would share it, at each thing they ask: {at_stop} and {} asks, {} \
-         let in, {written:?}",
+        written.is_ok()
+            && typed.is_ok()
+            && at_stop > 0
+            && at_look > at_stop
+            && here.asks > at_look
+            && here.let_in == 0,
+        "a stop, a look and a resume typed, each on a lock opened for writing, hold it \
+         against a reader that would share it, at each thing they ask: {at_stop}, \
+         {at_look} and {} asks, {} let in, {written:?} {typed:?}",
         here.asks,
         here.let_in
     );
+    pause::stop(&plan(), &state, "stop-all-2", "here", 5, &mut here).expect("stops again");
     let Some(shut) = Shut::at(&state) else {
         return;
     };
     let before = here.asks;
-    let read = looked(&state, 3, &mut here);
+    let read = looked(&state, 6, &mut here);
     let at_look = here.asks;
-    resumed(&state, 5);
-    let typed = pause::settle(&plan(), &state, "here", 6, &mut here);
+    resumed(&state, 7);
+    let typed = pause::settle(&plan(), &state, "here", 8, &mut here);
     assert!(
         read.is_ok() && at_look > before && here.asks > at_look && here.let_in == 0,
         "and so does a look that could open it only for reading, and a resume typed \
@@ -290,6 +311,32 @@ fn a_stop_asks_a_lock_it_can_write_and_fails_whole_without_one() {
         "a stop that can't write the pause folder's lock fails there, though its own \
          record's folder would take it: no record stands with nothing held, and nothing \
          is asked: {stopped:?} {:?}",
+        here.asked
+    );
+    drop(shut);
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_stop_under_a_shut_folder_whose_lock_still_writes_stands_with_nothing_held() {
+    let state = scratch("locked-folder-shut-stop");
+    let mut here = machine();
+    held(&state).unlock().expect("a lock made and let go");
+    let Some(shut) = Shut::with(&state, 0o644) else {
+        return;
+    };
+    let stopped = pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here);
+    let told = stopped
+        .as_ref()
+        .map_or_else(ToString::to_string, |_| String::new());
+    assert!(
+        told.contains("stands with nothing stopped or frozen")
+            && state.join("stops/stop-all-1.json").exists()
+            && !state.join("paused/stop-all-1.json").exists()
+            && here.asked.is_empty(),
+        "it is the lock's own writing a stop asks, not its folder's: past a lock that \
+         opens for writing the stop keeps its own record and is answered as standing \
+         with nothing held, as it was before a look could read the lock: {stopped:?} {:?}",
         here.asked
     );
     drop(shut);
