@@ -1562,6 +1562,24 @@ fn unparked(session: &Session, held: &[hold::Held]) -> Option<&'static str> {
     })
 }
 
+/// `session` as a carry names and tells it: with no hold where its
+/// presence says it is hosted. No holder's word holds a hosted session
+/// ([`mesh::held_by`]), so what the node saw hold one is a join its own
+/// presence names ([`mesh::joined_by`]): there for a window to show it
+/// in, and never a hold a carry may wake, or keep in its line for a
+/// look to let go. One parked in a host is woken by its host, which
+/// watches the inbox the carry is told into.
+fn unjoined(session: &Session) -> Session {
+    let hosted = session
+        .presence
+        .get("hosted")
+        .is_some_and(serde_json::Value::is_object);
+    Session {
+        held: session.held.clone().filter(|_| !hosted),
+        ..session.clone()
+    }
+}
+
 /// Those of `sessions` whose presence says parked in no host, which
 /// only a holder here keeps.
 fn parked_in_no_host(sessions: &[&Session]) -> Vec<Session> {
@@ -14980,8 +14998,11 @@ impl<S: Store> Shared<S> {
             "fence": kind,
         });
         // Its hold here where no person works, which its session marks
-        // parked as it leaves ([`Self::let_go_carried`]).
-        let held = target
+        // parked as it leaves ([`Self::let_go_carried`]); never a join
+        // it names of itself, which is no hold of its own to wake as
+        // it is told, nor to let go once it has gone.
+        let told = unjoined(target);
+        let held = told
             .held
             .as_ref()
             .filter(|_| self.processes.is_unattended());
@@ -14993,7 +15014,7 @@ impl<S: Store> Shared<S> {
             .map_err(|error| format!("the carry couldn't be kept, so it isn't ordered: {error}"))?;
         self.said.sessions_said();
         self.tell_carries();
-        self.steer_here(&steer, std::slice::from_ref(target))
+        self.steer_here(&steer, std::slice::from_ref(&told))
     }
 
     /// Carries the session a look `chosen` to ease this machine, under
@@ -30856,6 +30877,75 @@ esac
         );
     }
 
+    /// Holds for real in `held`, as `id`, a window's join of the hosted
+    /// conversation `conversation`, answering its stand-ins' pids.
+    fn joins_for_real(held: &Path, id: &str, conversation: &str) -> (u32, u32) {
+        let stand_ins = holds_for_real(held, id);
+        let file = held.join(format!("{id}.json"));
+        let mut record: hold::Held =
+            serde_json::from_slice(&fs::read(&file).expect("its record")).expect("a record");
+        record.command = ["pi", "--session", conversation]
+            .map(str::to_owned)
+            .to_vec();
+        let record = serde_json::to_vec(&record).expect("a record");
+        fs::write(file, record).expect("its record is written");
+        stand_ins
+    }
+
+    // Our council on #1744 (8 December; KP0L6A chose the mover's side):
+    // a hosted session is held by no holder's word, so what the node
+    // sees hold one is a join its own presence names, there for a
+    // window to show it in. A session on a room said it was parked in a
+    // host and named the conversation another session's window joins:
+    // its carry woke that window's holder, and kept the hold in its
+    // line as its own, for a look to let go once it was held elsewhere.
+    #[tokio::test]
+    async fn a_carry_names_and_wakes_no_hold_a_hosted_session_says_joins_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut stand_ins = LetGo::default();
+        let socket = dir.path().join("skiff").join("work.sock");
+        let held = held_of(&socket);
+        fs::create_dir_all(&held).expect("its folders");
+        fs::write(socket.with_file_name("unattended"), "").expect("no person works here");
+        // Another session's hold, parked, whose words join `c7`.
+        let (holder, program) = joins_for_real(&held, "0c7c7c70", "c7");
+        stand_ins.0.extend([holder, program]);
+        records(&held, "0c7c7c70", None);
+        let (sharing, _) = shares_harbours_handover(dir.path());
+        let presence = json!({
+            "state": "parked",
+            "hosted": {"host": "x-background", "conversation": "c7"},
+        });
+        let quests = harbour_quests();
+        let shared =
+            easing_skiff_sharing(&socket, &["remote"], &presence, &quests, Some(sharing)).await;
+        let sessions = shared.lock().state.sessions();
+        let joined = sessions.iter().find(|one| one.id == "s-harbour");
+        assert_eq!(
+            joined.and_then(|one| one.held.as_deref()),
+            Some("0c7c7c70"),
+            "the node sees the join it names hold it, as a window shows it"
+        );
+        let carried = shared
+            .carry_to_ease(&chose("s-harbour", "tern"), None)
+            .await;
+        assert_eq!(carried, Ok(()), "it is told to go, as its host wakes it");
+        assert_eq!(
+            held_in(&inboxes(&socket).join("HARBOR")).len(),
+            1,
+            "told in its inbox, which a host watches for the sessions parked in it"
+        );
+        assert_eq!(
+            carry_kept(&socket).get("held"),
+            None,
+            "its carry names no hold: the join is its own word, and no hold of its own"
+        );
+        assert!(
+            !hold::wake(&held, "0c7c7c70").exists(),
+            "and the holder its word names is never woken for it"
+        );
+    }
+
     /// Keeps beside `socket` a later carry of `session`'s, naming the
     /// hold the one carry kept there names: what the file held before.
     fn carried_later(socket: &Path, session: &str) -> String {
@@ -31255,6 +31345,39 @@ esac
         assert!(
             lines.iter().any(|line| line["choice"] == "carry"),
             "its host wakes it, so it is chosen as one a holder keeps parked is: {lines:?}"
+        );
+    }
+
+    // KP0L6A ruled on 8 December (92ce16f4): a carry names and wakes no
+    // hold a hosted session's own word joins, and the look goes on
+    // choosing one a window here joins, which at a desk is every
+    // session in a tab: passed by, the look would have nothing there
+    // to move.
+    #[tokio::test]
+    async fn a_look_chooses_a_session_parked_in_a_host_that_a_window_here_joins() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut stand_ins = LetGo::default();
+        let socket = dir.path().join("joined").join("work.sock");
+        let held = held_of(&socket);
+        let (holder, program) = joins_for_real(&held, "0c0a4b02", "c-harbour");
+        stand_ins.0.extend([holder, program]);
+        let presence = json!({
+            "state": "parked",
+            "hosted": {"host": "work-background", "conversation": "c-harbour"},
+            "driven": false, "leases": {"background": true},
+        });
+        let shared = easing_skiff_with(&socket, &["remote"], &presence, &harbour_quests()).await;
+        let sessions = shared.lock().state.sessions();
+        let joined = sessions.iter().find(|one| one.id == "s-harbour");
+        assert_eq!(
+            joined.and_then(|one| one.held.as_deref()),
+            Some("0c0a4b02"),
+            "the window's holder joins it"
+        );
+        let lines = looks_while_over(&shared, &socket).await;
+        assert!(
+            lines.iter().any(|line| line["choice"] == "carry"),
+            "it is chosen as one no window joins is: {lines:?}"
         );
     }
 
