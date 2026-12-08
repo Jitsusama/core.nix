@@ -232,7 +232,9 @@ hands it the ask, ending on its yes or no; where nix can't build it, it
 refuses and gives the `nix build` that builds main's. A merge-net handed
 the ask that is older too, as where main moved merge-net while the head
 was weighed, hands it on the same way, four times in one ask at the most,
-and the last one handed it refuses and says last to ask again.
+and the last one handed it refuses and says last to ask again. One built
+at the very main it finds itself older than refuses at once, since
+building it again would give the same program.
 
 ## The Checks That Judge the Whole Tree
 
