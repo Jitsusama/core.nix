@@ -89,6 +89,18 @@ let
       lib.optional (filesWronglyRefused != [ ])
         "refuses ${lib.concatMapStringsSep ", " builtins.toJSON filesWronglyRefused}"
   );
+  # A machine with one loopback camera, so the module makes the driver's
+  # check.
+  withACamera = bareNixos [
+    self.nixosModules.v4l2loopback
+    {
+      jitsusama.v4l2loopback.holders.camera = {
+        device = "/dev/video9";
+        unit = "camera.service";
+      };
+    }
+  ];
+  isCurrent = withACamera.config.systemd.services.v4l2loopback-is-current;
 in
 # The watch is built for Linux alone, where its cameras are.
 onLinux {
@@ -107,6 +119,16 @@ onLinux {
   a-camera-watch-refuses-a-file-that-isnt-a-plain-name =
     holds "a-camera-watch-refuses-a-file-that-isnt-a-plain-name" "A holders file ${fileMisread}"
       (filesWronglyTaken == [ ] && filesWronglyRefused == [ ]);
+
+  # The driver's check starts at a switch, at each camera's start and at
+  # each start of a camera's relay, which can pass systemd's five starts in
+  # ten seconds; a start refused says it failed and leaves the camera
+  # unchecked. Only the unit's setting lifts the limit, and a VM's burst
+  # would race the cases around it, so this shows it's there.
+  v4l2loopback-is-current-starts-whenever-asked =
+    holds "v4l2loopback-is-current-starts-whenever-asked"
+      "The loopback driver's check keeps systemd's start limit, so a burst of starts fails it."
+      ((isCurrent.unitConfig.StartLimitIntervalSec or null) == "0");
 
   # The camera watch's tests, which run as it builds. Over a sysfs of its
   # own, a USB camera's holder is named only while one of its streaming

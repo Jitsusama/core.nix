@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import shlex
 from dataclasses import dataclass
 from statistics import median
 from typing import TYPE_CHECKING, Any
@@ -19,6 +20,7 @@ import pytest
 import shaper_rig
 from shaper_rig import said
 from test_driver.machine import retry
+from vm_helpers import journal_cursor
 
 if TYPE_CHECKING:
     from test_driver.machine import BaseMachine
@@ -375,6 +377,8 @@ def test_world_prefetch_keeps_to_the_cap(rig: Rig) -> None:
 
 def test_the_switch_lets_agents_past_the_cap(rig: Rig) -> None:
     """With the switch file there the jobs download past the cap, and once it's gone, to it."""
+    # The call's case switches it too, so only what the journal says from here counts.
+    since = journal_cursor(rig.client.succeed("journalctl --sync; journalctl -n 0 --show-cursor"))
     rig.uncapped()
     try:
         uncapped = rig.jobs_download()
@@ -388,7 +392,8 @@ def test_the_switch_lets_agents_past_the_cap(rig: Rig) -> None:
     assert capped <= CAP_KBIT * CAP_MOST, (
         f"capped, the jobs carried {capped} kbit/s:\n{rig.trace()}"
     )
-    said_then = rig.client.succeed("journalctl -u shaper -o cat --no-pager")
+    journal = f"journalctl --sync; journalctl -u shaper --after-cursor={shlex.quote(since)}"
+    said_then = rig.client.succeed(f"{journal} -o cat --no-pager")
     for line in [
         f"agents' downloads go uncapped while {UNCAPPED} is there",
         f"agents' downloads are held to {CAP_KBIT} kbit/s together",

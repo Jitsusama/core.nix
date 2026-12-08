@@ -62,7 +62,8 @@ pub(super) fn failing(running: u32, why: &str) -> String {
 /// say that it stopped asking. A folder emptied lets every copy go at
 /// one read, and a question for each would be as many turns of the
 /// keeper's for one fault. It is asked at each read until it goes,
-/// and once it has gone no more.
+/// and once it has gone no more: it is marked as the last question,
+/// which what is kept of a read knows it by.
 pub(super) fn let_go(records: &BTreeSet<String>, reads: u32) -> Option<Line> {
     let each: Vec<&str> = records.iter().map(String::as_str).collect();
     let text = match each.as_slice() {
@@ -84,7 +85,10 @@ pub(super) fn let_go(records: &BTreeSet<String>, reads: u32) -> Option<Line> {
             several.join("; ")
         ),
     };
-    Some(Line::asking(KEEPER, text))
+    Some(Line {
+        last: true,
+        ..Line::asking(KEEPER, text)
+    })
 }
 
 /// What the reads of the records beyond the node gather: the lines

@@ -601,6 +601,17 @@ fn an_htb_without_cake_beneath_isnt_ours() {
     );
 }
 
+// A stop takes away the policer the cap binds, by the same index, so none
+// is left behind holding nothing until the machine boots.
+#[test]
+fn a_stop_takes_the_policer_the_cap_binds() {
+    let index = |words: &[String]| words.iter().skip_while(|w| *w != "index").nth(1).cloned();
+    let made = cap("shaper3");
+    assert_eq!(index(&unpolice()), index(&made[0]));
+    assert_eq!(index(&made[0]), index(&made[1]));
+    assert_eq!(unpolice()[..4], ["tc", "actions", "delete", "action"]);
+}
+
 #[test]
 fn cakes_tins_are_read_in_order() {
     let json = r#"[{"kind":"htb"},{"kind":"cake","tins":[

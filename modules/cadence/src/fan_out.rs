@@ -118,6 +118,12 @@ pub struct Line {
     /// keeper told so with nothing else to do would never read it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub asks: bool,
+    /// Whether it is the one question asked a last time of the copies
+    /// let go, as the one place that words it says: what is kept of a
+    /// read tells it from the question of the records unread by this,
+    /// never by its words. No file keeps it, as no question is kept.
+    #[serde(skip)]
+    pub last: bool,
 }
 
 impl Line {
@@ -132,6 +138,7 @@ impl Line {
             // Most lines hold nothing to clean, and go as they came.
             text: if cleaned == text { text } else { cleaned },
             asks: false,
+            last: false,
         }
     }
 
