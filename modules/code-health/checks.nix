@@ -174,7 +174,7 @@
       refusedDay = setOn: refusedFrom (dayed setOn);
     in
     holds "code-health-reads-once-a-day-against-targets"
-      "code-health doesn't start three times a day at forty past, one missed made up for, or a start isn't stopped unfailed where it says no read is due or while a call is on in the account, or it isn't in the background slice on at most one core at half the weight of other background work with its pages taken first past 2G and no limit that kills it, or a read that hangs isn't ended in twenty minutes, or it isn't handed a repository's targets, the days they were set, notes, owners and the file of its own figures, or a day it would refuse was built."
+      "code-health doesn't start three times a day at forty past, one missed made up for, or a start isn't stopped unfailed where it says no read is due, a fault of its own stopping none, or while a call is on in the account, or it isn't in the background slice on at most one core at half the weight of other background work with its pages taken first past 2G and no limit that kills it, or a read that hangs isn't ended in twenty minutes, or it isn't handed a repository's targets, the days they were set, notes, owners and the file of its own figures, or a day it would refuse was built."
       (
         home.systemd.user.timers.code-health.Timer.OnCalendar == "*-*-* 05,11,17:40:00"
         && home.systemd.user.timers.code-health.Timer.Persistent

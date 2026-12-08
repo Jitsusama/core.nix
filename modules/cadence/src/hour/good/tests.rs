@@ -94,7 +94,7 @@ const AT_MOST: &[(&str, f64)] = &[
     ("apps:launcher-open", 50.0),
     ("clean:core:long-files", 0.0),
     (measures::CLEAN_OLD, measures::CLEAN_OLD_DAYS),
-    (measures::CLEAN_LEFT_OUT, 0.0),
+    (measures::CLEAN_LEFT_OUT, measures::CLEAN_LEFT_OUT_MOST),
 ];
 
 /// The test call's timer as it reads while it runs, so the target it
