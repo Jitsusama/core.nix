@@ -42,9 +42,16 @@ Provider {
             readonly property string realm: modelData
             socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/mycelium/${modelData}.sock`
             kind: "machine"
+            readBy: "machines"
             changesDiffer: true
             answersWhole: true
-            onRevisionChanged: provider.hear(realm, held)
+            // Kept inside its telling and noted, so a stall hearing one of
+            // its lines says the rows made of it apart from the hearing.
+            onRevisionChanged: {
+                const keeping = noting();
+                telling(() => provider.hear(realm, held));
+                noted("keeping", keeping);
+            }
             Component.onDestruction: provider.hear(realm, null)
 
             // An update of one of its machines, asked on this node's own

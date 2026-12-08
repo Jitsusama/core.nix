@@ -251,8 +251,14 @@ function counted(by, length) {
 // by the daemon couldn't say which spoke ("notices for notices-desktop").
 // A place can be a daemon's own word, as the day the agents' rows are
 // watched by is, and the name goes to the journal, so it's said plain.
-function notedAs(by, watching) {
-    const place = typeof watching?.place === "string" ? watching.place.replace(NOT_PLAIN, "") : "";
+// One that watches no place says who reads it, where its owner names one
+// (`readBy`): six of the shell's connections go to a realm's node, for
+// its sessions, runs, talks, machines twice and a carry, and "hearing a
+// line from mycelium/work" led the longest stall of 5 of Joel's 7
+// openings on 2026-12-08, 14 to 65 ms, with nothing to say whose it was.
+function notedAs(by, watching, readBy) {
+    const plain = said => (typeof said === "string" ? said.replace(NOT_PLAIN, "") : "");
+    const place = plain(watching?.place) || plain(readBy);
     return place === "" ? by : `${by} for ${place}`;
 }
 

@@ -69,6 +69,10 @@ Scope {
     // `{ listed: true }` for only those a source lists, so a kind with
     // thousands of records holds only the few shown with nothing typed.
     property var watching: ({})
+    // Who reads its lines, in a word or two, for one of several
+    // connections to one daemon that watch no place: said in the name its
+    // lines are noted under (Hearing.notedAs), and nowhere else.
+    property string readBy: ""
     // What the rows the daemon makes are made of, as Programs' are of
     // the hidden programs it lists all the same: said in a settings ask
     // before each watch and again as it changes, and held by the daemon
@@ -411,9 +415,10 @@ Scope {
     // and one with no socket by its program (Hearing.js).
     readonly property string heardAs: Hearing.nameOf(socket, command,
         Quickshell.env("XDG_RUNTIME_DIR") ?? "")
-    // The name its lines' spans are noted under, the place it watches too
-    // (Hearing.notedAs); the census counts by the daemon alone.
-    readonly property string notedAs: Hearing.notedAs(heardAs, watching)
+    // The name its lines' spans are noted under, the place it watches too,
+    // or who reads it (Hearing.notedAs); the census counts by the daemon
+    // alone.
+    readonly property string notedAs: Hearing.notedAs(heardAs, watching, readBy)
 
     // What a reader of its lines did with one, noted inside the line's
     // hearing by the name the reader gives, so a stall says which part of
