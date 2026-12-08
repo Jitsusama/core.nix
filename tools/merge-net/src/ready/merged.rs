@@ -368,6 +368,52 @@ fn way_out(ended: Ended, unknown: Option<&str>, mend: &str, main: &str) -> Strin
     }
 }
 
+/// How many of the files a merge conflicts in its refusal names where
+/// more than one would go uncounted: one file more is named too, since
+/// "and 1 more" costs its writer the merge the names spare him.
+const CONFLICTING: usize = 3;
+
+/// How much of a conflicting file's name the refusal says. The names
+/// are the head's own, and the refusal is the one line a caller keeps.
+const NAME_AT_MOST: usize = 100;
+
+/// The files a merge conflicts in, as its refusal names them, by what
+/// `git merge-tree --name-only -z` `said` of it: after the tree's name
+/// each path as it is, ended by a NUL, up to an empty one. The first
+/// few are named and the rest counted, or nothing is said where git
+/// named none. Until 8 December the refusal named none, and its writer
+/// took main in to learn which they were.
+///
+/// The paths are git's: for a rename or a file one side deleted it is
+/// the path the conflict is left at in the merge, which is where its
+/// writer finds it once main is taken in.
+fn conflicting(said: &str) -> String {
+    let files: Vec<String> = said
+        .split('\0')
+        .skip(1)
+        .take_while(|path| !path.is_empty())
+        .map(|path| {
+            let plain = super::plainly(path);
+            match plain.char_indices().nth(NAME_AT_MOST) {
+                Some((cut, _)) => format!("{}...", &plain[..cut]),
+                None => plain,
+            }
+        })
+        .collect();
+    if files.is_empty() {
+        return String::new();
+    }
+    let named = match files.len() {
+        count if count <= CONFLICTING + 1 => count,
+        _ => CONFLICTING,
+    };
+    let more = match files.len() - named {
+        0 => String::new(),
+        more => format!(" and {more} more"),
+    };
+    format!(" in {}{more}", files[..named].join(", "))
+}
+
 /// The commit `commit` lands on `main` as in the repository at `repo`:
 /// itself where it holds main, else the commit merging it into main
 /// makes, which is written and named by no ref.
@@ -389,22 +435,34 @@ pub(super) fn lands_as(repo: &Path, main: &str, commit: &str) -> Result<String, 
             .output()
             .map_err(|error| format!("git didn't run: {error}"))
     };
-    let merged = ran(Command::new("git").arg("-C").arg(repo).args([
+    // Asked at the top of the tree, with each name ended by a NUL: git
+    // names a conflicting path from the folder it is asked in, and
+    // quotes one with a byte it won't print, where a writer wants the
+    // path as the repository holds it.
+    let top = git_at(repo, &["rev-parse", "--show-toplevel"]).map_or_else(
+        // A repository with no tree names every path from its top.
+        |_| repo.to_path_buf(),
+        std::path::PathBuf::from,
+    );
+    let merged = ran(crate::gits::git().arg("-C").arg(top).args([
         "merge-tree",
         "--write-tree",
+        "--name-only",
+        "-z",
         &main,
         &commit,
     ]))?;
     let said = String::from_utf8_lossy(&merged.stdout);
-    let tree = said.lines().next().unwrap_or_default();
+    let tree = said.split('\0').next().unwrap_or_default();
     let between = format!("{} into origin's main, {}", short(&commit), short(&main));
     match merged.status.code() {
         Some(0) if !tree.is_empty() => {}
         // A conflict exits 1 and writes a tree with its markers in.
         Some(1) => {
             return Err(format!(
-                "merging {between}, conflicts, so it can't merge as it stands: take \
-                 origin/main in"
+                "merging {between}, conflicts{}, so it can't merge as it stands: take \
+                 origin/main in",
+                conflicting(&said)
             ));
         }
         _ => {
@@ -416,7 +474,7 @@ pub(super) fn lands_as(repo: &Path, main: &str, commit: &str) -> Result<String, 
     }
     // Never signed: nothing reads it but nix, and a key asked for here
     // would hold `ready` on a prompt.
-    let made = ran(Command::new("git")
+    let made = ran(crate::gits::git()
         .arg("-C")
         .arg(repo)
         .args(["commit-tree", "--no-gpg-sign", tree, "-p", &main, "-p"])
