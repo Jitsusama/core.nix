@@ -2,8 +2,10 @@
 //! log shape, and the harness's: his messages, the calls answering them,
 //! errors, retries, compactions and peers' messages crossing them.
 
+use super::lost::painful;
 use super::*;
 use crate::pain::Signs;
+use std::collections::BTreeMap;
 use std::io::Cursor;
 
 /// 2026-11-11 16:00:00 UTC.
@@ -20,6 +22,15 @@ fn iso(at: i64) -> String {
         rest % 60,
         at.rem_euclid(1000)
     )
+}
+
+/// The line a session's log opens with, as pi writes it.
+fn begun(id: &str) -> String {
+    format!(
+        r#"{{"type":"session","version":3,"id":{},"timestamp":"{}","cwd":"/home/someone"}}"#,
+        serde_json::to_string(id).expect("a string serializes"),
+        iso(AT)
+    ) + "\n"
 }
 
 fn typed(enter: i64, delivered: i64, text: &str) -> String {
@@ -579,8 +590,71 @@ fn pruning_keeps_the_last_turn_to_compare_with() {
         compacting: None,
         errored: Errored::No,
         error: None,
+        session: None,
     };
     log.prune(AT);
     assert_eq!(log.turns.len(), 1, "the older is gone");
     assert_eq!(log.turns[0].enter, AT - 5);
+}
+
+#[test]
+fn a_logs_first_line_names_its_session() {
+    let go = typed(AT, AT + 20_000, "go") + &reply(AT + 21_000, 1000, "stop");
+    let log = read(&(begun("01a2445c-e994-790d") + &go));
+    assert_eq!(
+        (log.session.as_deref(), log.turns.len()),
+        (Some("01a2445c-e994-790d"), 1),
+        "the session is named and its message still read"
+    );
+    assert_eq!(
+        read(&go).session,
+        None,
+        "a log with no first line names none"
+    );
+    assert_eq!(
+        read(&(go.clone() + &begun("01a2445c-e994-790d"))).session,
+        None,
+        "only a log's first line names its session"
+    );
+    let too_long = "a".repeat(ID_AT_MOST + 1);
+    for words in ["", "use the token now", too_long.as_str()] {
+        assert_eq!(
+            read(&(begun(words) + &go)).session,
+            None,
+            "what doesn't read as an id is not kept as one: {words}"
+        );
+    }
+    assert_eq!(
+        read(&(begun(&"a".repeat(ID_AT_MOST)) + &go)).session,
+        Some("a".repeat(ID_AT_MOST)),
+        "an id as long as the longest taken is kept"
+    );
+}
+
+#[test]
+fn a_go_names_the_session_that_carries_it_on() {
+    let held = |session: Option<&str>| Log {
+        turns: vec![turn(AT, &[(AT + 21_000, 4000, Stop::Done)])],
+        session: session.map(str::to_owned),
+        ..Log::default()
+    };
+    let kept = |logs: &[(&str, Option<&str>)]| -> BTreeMap<String, Log> {
+        logs.iter()
+            .map(|&(file, session)| (file.to_owned(), held(session)))
+            .collect()
+    };
+    let copied = kept(&[("a.jsonl", Some("first")), ("b.jsonl", Some("later"))]);
+    let named = painful_in(&copied, AT - 1, AT + 1);
+    assert_eq!(named.len(), 1, "a go copied into a later log is one go");
+    assert_eq!(
+        named[0].session.as_deref(),
+        Some("later"),
+        "and is the session's that carries it on"
+    );
+    let unnamed = painful_in(&kept(&[("a.jsonl", None)]), AT - 1, AT + 1);
+    let said = serde_json::to_string(&unnamed).expect("the day serializes");
+    assert!(
+        unnamed.len() == 1 && !said.contains("session"),
+        "a log that names no session leaves the go's line as it was: {said}"
+    );
 }

@@ -5,8 +5,9 @@
 //! model's thinking or writing, nor tools at the work he asked for, nor
 //! what a session he only set going again did after its first reply.
 
-use super::{Stop, Turn};
+use super::{Log, Stop, Turn};
 use crate::pain::{Painful, PiSigns, Signs, tenths};
+use std::collections::{BTreeMap, HashMap};
 
 /// Past a second of waiting for the first reply, in pi's queue or its
 /// preparing of the call, his flow is broken; that second is the spec,
@@ -21,6 +22,27 @@ pub const MOST_MS: i64 = 120_000;
 /// than that is pi's fault past the minute, and what runs within it is
 /// the work he asked for.
 pub const HANDED_MS: i64 = 60_000;
+
+/// [`painful`] of every log's turns, each naming the session it was typed
+/// in by the id its log opens with. A message a later log copied from
+/// the one it carries on is the later session's, which carries it on; a
+/// log that opens with no id names none.
+pub fn painful_in(logs: &BTreeMap<String, Log>, since: i64, until: i64) -> Vec<Painful> {
+    let turns: Vec<&[Turn]> = logs.values().map(|log| log.turns.as_slice()).collect();
+    // A go is known by the second it began, as the day file says it: he
+    // types one message at a time.
+    let mut typed_in: HashMap<i64, &str> = HashMap::new();
+    for log in logs.values() {
+        if let Some(session) = log.session.as_deref() {
+            typed_in.extend(log.turns.iter().map(|turn| (turn.enter / 1000, session)));
+        }
+    }
+    let mut named = painful(&turns, since, until);
+    for pain in &mut named {
+        pain.session = typed_in.get(&pain.at).map(|session| (*session).to_owned());
+    }
+    named
+}
 
 /// The day's turns that lost him at least a second, as the day file says
 /// them: each a turn, or turns in a row where each said the last again.
@@ -145,6 +167,7 @@ fn interaction(go: &[&Turn]) -> Painful {
         part,
         openings: go.len(),
         signs: Signs::Pi(signs),
+        session: None,
     }
 }
 
