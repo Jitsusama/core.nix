@@ -61423,6 +61423,67 @@ esac
         );
     }
 
+    /// What skiff's node says to its end of a link as it asks `from`
+    /// to carry `quest` back to it, `sessions` being what its record
+    /// holds: each session it lists, and why it would start nothing
+    /// in the agent fence now, if it wouldn't.
+    async fn told_back(
+        skiff: &Shared<Memory>,
+        sessions: &[Session],
+        (quest, from): (&str, &str),
+    ) -> (Vec<String>, Option<String>) {
+        let _ = (skiff, sessions, quest, from);
+        (Vec::new(), None)
+    }
+
+    // KP0L6A's 3dc312df and HBZALA's ask, 8 December 2026: a carry
+    // asked back let whatever the room then asked, and the room's
+    // look ahead weighed each arrival before this machine raised it
+    // to the agent fence. The node now says with such a carry which
+    // sessions its own record holds of the quest on that room, the
+    // quest's id among them for its trees, and why it would start
+    // nothing in the agent fence, where it wouldn't.
+    #[tokio::test]
+    async fn a_carry_asked_back_says_what_may_arrive_and_whether_the_agent_fence_starts() {
+        const QUEST: &str = "QEST-20261115-HARBOR";
+        let sessions = [
+            on_quest("s-harbour", "HARBOR", "tern", "idle", QUEST),
+            on_quest("s-quay", "QUAY01", "tern", "ended", QUEST),
+            on_quest("s-wharf", "WHARF1", "wren", "idle", QUEST),
+            on_quest("s-dory", "DORY01", "tern", "idle", "QEST-20261115-DORY01"),
+        ];
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let processes = Processes::Folder("/nowhere/proc".into());
+        let skiff = holding_skiff(dir.path(), Memory::default(), None, processes);
+        let (listed, unfenced) = told_back(&skiff, &sessions, (QUEST, "tern")).await;
+        assert_eq!(
+            listed,
+            [QUEST, "s-harbour", "s-quay"],
+            "the quest's sessions its record holds on tern, ended or not, and the quest's \
+             own trees; none on another machine or of another quest"
+        );
+        assert!(
+            unfenced.is_some(),
+            "skiff's fences run no command here, so it says why none starts: {unfenced:?}"
+        );
+        let other = tempfile::tempdir().expect("a temporary folder");
+        let processes = Processes::Folder("/nowhere/proc".into());
+        let mut fenced = holding_skiff(other.path(), Memory::default(), None, processes);
+        runs_commands(&mut fenced, other.path());
+        let (_, unfenced) = told_back(&fenced, &sessions, (QUEST, "tern")).await;
+        assert!(
+            unfenced.is_some(),
+            "one whose strict fence alone runs a command starts none in the agent fence: \
+             {unfenced:?}"
+        );
+        declares_agent_fence(&fenced.declared, |_| {});
+        let (_, unfenced) = told_back(&fenced, &sessions, (QUEST, "tern")).await;
+        assert_eq!(
+            unfenced, None,
+            "one whose agent fence runs a command would start an arrival in it"
+        );
+    }
+
     // A sprout placed on a machine without its repository's checkout
     // begins where its folder was found instead, and only for that
     // refusal.

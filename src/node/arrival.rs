@@ -934,6 +934,37 @@ mod tests {
         );
     }
 
+    // HBZALA's ask, 8 December 2026: a session carried here stands
+    // as the cell a file in its handover names, which the sessions
+    // of the machine it left can write, and nothing in the log said
+    // which cell a session came to stand as, or from where.
+    #[test]
+    fn a_carried_session_that_stands_as_a_cell_is_said_with_its_cell_and_where_from() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        left(scratch.path(), "tern", "s-harbour", &harbour());
+        let arrivals = Arrivals::default();
+        arrivals.carried("s-harbour", from("tern"));
+        let sessions = vec![session("s-harbour", "stand1", "skiff")];
+        arrivals.read(scratch.path(), "skiff", &sessions, NOW);
+        let stands = format!(
+            "session \"s-harbour\", carried from \"tern\" in {QUEST:?}, stands here as the \
+             cell \"HARBOR\", which a file in its handover names"
+        );
+        let said = crate::lines::said();
+        assert!(
+            said.contains(&stands),
+            "the log says which cell it stands as, and where it came from: {said:?}"
+        );
+        // Read again, it is said no second time.
+        arrivals.read(scratch.path(), "skiff", &sessions, NOW + 60_000);
+        let said = crate::lines::said();
+        assert_eq!(
+            said.iter().filter(|line| **line == stands).count(),
+            1,
+            "once, as its cell is read: {said:?}"
+        );
+    }
+
     #[test]
     fn an_arrived_session_stands_as_its_cell_and_its_address_names_it() {
         let scratch = tempfile::tempdir().expect("a scratch folder");
