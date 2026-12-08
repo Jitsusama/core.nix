@@ -9044,6 +9044,115 @@ mod tests {
         );
     }
 
+    /// Whether `changes` tells the message `id` within `PATIENCE`.
+    async fn message_told(changes: &mut Changes, id: &str) -> bool {
+        let told = async {
+            while let Some(change) = changes.changes.recv().await {
+                if change == Change::Message(id.to_owned()) {
+                    return true;
+                }
+            }
+            false
+        };
+        tokio::time::timeout(PATIENCE, told).await.unwrap_or(false)
+    }
+
+    // K205V7's sample of a node of 73 links, 8 December 2026: a
+    // twentieth of its time went on listing the messages, since each
+    // link lists them whole as it opens and at each minute's keep,
+    // on the one thread they share. While the store's watch stands
+    // one listing serves every ask of a moment.
+    #[tokio::test(start_paused = true)]
+    async fn asks_of_a_moment_share_one_listing_while_a_watch_stands() {
+        let (_dir, store) = store();
+        let _watch = store.changes().expect("the store tells its changes");
+        let sent: Vec<String> = (0..3)
+            .map(|nth| kept_sent(&store, KEPT_AT + 1000 * nth, nth))
+            .collect();
+        let listed = store.message_listings();
+        for link in 0..73 {
+            assert_eq!(
+                store.message_ids(0),
+                sent,
+                "ask {link} named other than the messages kept"
+            );
+        }
+        assert_eq!(
+            store.message_ids(KEPT_AT + 1000),
+            sent[1..],
+            "an ask from later named other than those sent since"
+        );
+        assert_eq!(
+            store.message_listings() - listed,
+            1,
+            "seventy-four asks in a moment listed the messages other than once between them"
+        );
+    }
+
+    // What is shared is no older than the watch's word: a message
+    // the store writes, at the top or straight into its day's folder,
+    // and one another process writes that the watch tells of, are
+    // each named with no listing more.
+    #[tokio::test]
+    async fn a_listing_shared_names_what_is_written_since_without_listing_again() {
+        let (_dir, store) = store();
+        let mut changes = store.changes().expect("the store tells its changes");
+        let first = kept_sent(&store, KEPT_AT, 0);
+        let listed = store.message_listings();
+        assert_eq!(store.message_ids(0), std::slice::from_ref(&first));
+
+        let put = kept_sent(&store, KEPT_AT + 1000, 1);
+        let filed = sent_at_the(KEPT_AT + 2000, 2);
+        (store.file_message(&filed, &json!({"id": filed}))).expect("one filed in its day");
+        let laid = sent_at_the(KEPT_AT + 3000, 3);
+        fs::write(store.messages().join(format!("{laid}.json")), b"{}").expect("one laid");
+        assert!(
+            message_told(&mut changes, &laid).await,
+            "the watch didn't tell of the message laid within {PATIENCE:?}"
+        );
+        assert_eq!(
+            store.message_ids(0),
+            [first, put, filed, laid],
+            "one written since the listing isn't named, or not in the order of the ids"
+        );
+        assert_eq!(
+            store.message_listings() - listed,
+            1,
+            "what was written since was named by listing the messages again"
+        );
+    }
+
+    // And it is no failsafe's end: a file laid where no watch looks,
+    // in a day's folder, is named once the listing has stood half a
+    // minute and the disk is read again, by one listing more.
+    #[tokio::test(start_paused = true)]
+    async fn a_listing_shared_is_read_from_the_disk_again_half_a_minute_on() {
+        let (_dir, store) = store();
+        let _watch = store.changes().expect("the store tells its changes");
+        let filed = sent_at_the(KEPT_AT, 0);
+        (store.file_message(&filed, &json!({"id": filed}))).expect("one filed in its day");
+        let listed = store.message_listings();
+        assert_eq!(store.message_ids(0), std::slice::from_ref(&filed));
+        let day = day_of(KEPT_AT).expect("a day");
+        let unseen = sent_at_the(KEPT_AT + 1000, 1);
+        let file = store.messages().join(day).join(format!("{unseen}.json"));
+        fs::write(file, b"{}").expect("one laid in the day's folder");
+
+        tokio::time::advance(Duration::from_secs(29)).await;
+        store.message_ids(0);
+        tokio::time::advance(Duration::from_secs(1)).await;
+        assert_eq!(
+            store.message_ids(0),
+            [filed, unseen],
+            "one no watch told of isn't named half a minute on"
+        );
+        assert_eq!(
+            store.message_listings() - listed,
+            2,
+            "three asks over half a minute listed the messages other than twice"
+        );
+    }
+
     // With no watch standing nothing tells of a message written, so
     // each ask lists the disk, as every ask did before one was kept.
     #[tokio::test(start_paused = true)]
