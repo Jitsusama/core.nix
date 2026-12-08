@@ -2164,4 +2164,30 @@ mod tests {
             "{shown}"
         );
     }
+
+    // Our council on the sentence of a move with nowhere to go
+    // (8 December 2026): the one case that drew the target and the
+    // sentence from a realm as it is read held old facts alone.
+    #[test]
+    fn the_sentence_of_a_move_says_a_machine_that_refuses_as_its_reading_does() {
+        use crate::declared::{Effect, Taint};
+        let mut kestrel = machine("kestrel", 16, 64, 40, 4.6, 20);
+        kestrel.declared.get_or_insert_with(Default::default).taints = vec![Taint {
+            key: "stepping".to_owned(),
+            effect: Effect::Never,
+            why: "not yet keyed".to_owned(),
+        }];
+        let realm = [machine("osprey", 12, 48, 41, 86.0, 40), kestrel];
+        let sessions = [waiting("C", "osprey", "22:50")];
+        let reading = read(&realm, &sessions, now());
+        assert_eq!(would_move(&reading, "osprey"), json!({"session": "C"}));
+        let shown = said(&reading, "work", crate::swarm::WHOLE, false);
+        assert!(
+            shown.contains(
+                "would move: C, idle on osprey, but it would go to no machine with room: \
+                 kestrel takes of sessions only those that tolerate what it refuses by\n"
+            ),
+            "{shown}"
+        );
+    }
 }
