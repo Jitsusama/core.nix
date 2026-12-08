@@ -120,12 +120,13 @@ pub(super) fn unsequenced(line: &str) -> String {
 /// How many bytes the whole terminal sequence that `from` opens with
 /// holds, where it opens with one, as [`unsequenced`] reads them.
 fn sequence(from: &str) -> Option<usize> {
-    if let Some(asked) = from.strip_prefix("\u{1b}[") {
+    let opened = from.strip_prefix('\u{1b}')?;
+    if let Some(asked) = opened.strip_prefix('[') {
         let ends = asked.find(|character| !matches!(character, '0'..='?'))?;
         let last = asked[ends..].chars().next()?;
         return matches!(last, '@'..='~').then_some(2 + ends + 1);
     }
-    let named = from.strip_prefix("\u{1b}]")?;
+    let named = opened.strip_prefix(']')?;
     let ends = named.find(['\u{7}', '\u{1b}'])?;
     match &named.as_bytes()[ends..] {
         [7, ..] => Some(2 + ends + 1),
