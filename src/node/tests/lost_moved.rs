@@ -610,3 +610,79 @@ async fn a_stub_gone_under_this_machines_own_name_carries_no_lane_on() {
     assert_eq!(told.len(), 1, "its going from tern is told once: {told:?}");
     assert!(told[0].contains("on tern, held m1,"), "of tern: {told:?}");
 }
+
+// 8 December 2026, the mend of what the two cases above cost where
+// this node can know better than two clocks. A store keeps one word
+// of a session, so a lane carried from heron to tern stands on tern
+// here only once heron's word was let go, and this node knows that
+// going at an earlier look than it knows tern's. Heron's clock runs
+// two minutes ahead, so its last word reads later than the one the
+// lane was killed under on tern: until this day that read as the
+// lane carried on from tern, and its starter was told nothing.
+#[tokio::test]
+async fn a_lane_lost_where_it_landed_is_told_though_the_machine_it_left_runs_ahead() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "n1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    let went = jiff::Timestamp::now();
+    let ahead = went + jiff::SignedDuration::from_mins(2);
+    let parked = json!({"at": ahead.to_string(), "state": "parked"});
+    lane_saying(&store, ("0n01", "LANE01"), ("heron", "n0"), 0, &parked);
+    let skiff = started(dir.path(), &store);
+    // Carried to tern: heron lets its word go, and tern's stands.
+    store.remove_presence("0n01", "heron").expect("let go");
+    let at = json!({"at": went.to_string()});
+    lane_saying(&store, ("0n01", "LANE01"), ("tern", "n1"), 0, &at);
+    looks_in(&skiff, 1);
+    // Killed there.
+    store.remove_presence("0n01", "tern").expect("let go");
+    looks_in(&skiff, 2);
+    looks_in(&skiff, 14);
+    looks_in(&skiff, 15);
+    assert!(!keeps_a_move_on(dir.path()), "no word of it stood after");
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "its loss on tern is told once: {told:?}");
+    assert!(told[0].contains("on tern, held n1,"), "of tern: {told:?}");
+}
+
+// The same day, the other half: the word heron let go as the lane
+// was carried stands again once tern's has gone, as a link that held
+// it back puts it again. It says the time it said as this node knew
+// it gone, before it knew the lane gone from tern, so it is from
+// before that going though heron's clock reads it later. It is no
+// move on: the lane is held back while the word stands, and told
+// once it goes, where until this day one look at it kept the loss
+// untold for eight days.
+#[tokio::test]
+async fn a_word_known_gone_before_the_going_is_no_move_on_though_it_reads_later() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "p1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    let went = jiff::Timestamp::now();
+    let ahead = went + jiff::SignedDuration::from_mins(2);
+    let parked = json!({"at": ahead.to_string(), "state": "parked"});
+    lane_saying(&store, ("0p01", "LANE01"), ("heron", "p0"), 0, &parked);
+    let skiff = started(dir.path(), &store);
+    store.remove_presence("0p01", "heron").expect("let go");
+    let at = json!({"at": went.to_string()});
+    lane_saying(&store, ("0p01", "LANE01"), ("tern", "p1"), 0, &at);
+    looks_in(&skiff, 1);
+    store.remove_presence("0p01", "tern").expect("let go");
+    lane_saying(&store, ("0p01", "LANE01"), ("heron", "p0"), 0, &parked);
+    looks_in(&skiff, 2);
+    assert!(
+        !keeps_a_move_on(dir.path()),
+        "a word from before the going is no move on"
+    );
+    assert_eq!(told_lost(&store).len(), 0, "held back as it stands");
+
+    store.remove_presence("0p01", "heron").expect("let go");
+    looks_in(&skiff, 3);
+    looks_in(&skiff, 15);
+    looks_in(&skiff, 16);
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "its loss on tern is told once: {told:?}");
+    assert!(told[0].contains("on tern, held p1,"), "of tern: {told:?}");
+}
