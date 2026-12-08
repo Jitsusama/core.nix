@@ -17,7 +17,7 @@
 mod lost;
 
 use crate::words::{ALIKE, alike, asking_status, correcting, heard, nudging};
-pub use lost::painful_in;
+pub use lost::{painful, painful_in};
 use serde::{Deserialize, Serialize};
 use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 

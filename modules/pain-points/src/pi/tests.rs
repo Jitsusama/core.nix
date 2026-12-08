@@ -2,7 +2,6 @@
 //! log shape, and the harness's: his messages, the calls answering them,
 //! errors, retries, compactions and peers' messages crossing them.
 
-use super::lost::painful;
 use super::*;
 use crate::pain::Signs;
 use std::collections::BTreeMap;
