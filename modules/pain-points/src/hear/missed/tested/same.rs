@@ -156,19 +156,10 @@ mod tests {
     use super::super::tests::{AT, flags, ledger};
     use super::super::{name_in, name_in_at, named};
     use super::*;
+    use crate::hear::missed::tests::read;
     use std::fs;
-    use std::path::Path;
 
     const CARRIER: &str = "2026-11-14T17:15:36-05:00";
-
-    /// Each line of the ledger at `path`, read.
-    fn read(path: &Path) -> Vec<Value> {
-        fs::read_to_string(path)
-            .expect("the ledger")
-            .lines()
-            .map(|line| serde_json::from_str(line).expect("a line"))
-            .collect()
-    }
 
     /// A ledger line of a miss at `at`, with `more` fields after its time.
     fn miss(at: &str, more: &str) -> String {
