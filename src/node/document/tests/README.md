@@ -9,9 +9,9 @@ file to an area, each a module of `tests.rs` that shares its helpers:
   is read neither say the mark that keeps a quest's documents home nor
   take it off; a byte of nothing there, as far as the last byte read
   and no further, leaves the mark uncertain; and a front matter closes
-  at the first line that is three dashes and white space, however far
-  in and with or without a line end after it, and at none that holds
-  a letter that can't be seen.
+  at the first line that is three dashes and white space no reader
+  ends a line at, as far in as is read and with or without a line end
+  after it, and at none that holds a letter of no width.
 - `closed.rs`: what the node does where it can't judge a term or can't
   know. A home mark written any way its writer may is a mark, text it
   can't walk is no text, a forge's token is one whatever its letters,
