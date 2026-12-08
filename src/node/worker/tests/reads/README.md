@@ -57,3 +57,9 @@ the mesh and its machine's forages, each as the node's own socket
 answers; a strict hold, and one whose fence the node never said,
 reads none of them, and a strict one is told what that is for. A
 limit far past what the node keeps answers what it keeps.
+
+`needs.rs` holds what a need reads of a room's node, through the
+worker socket, a module of `../reads.rs` that shares its helpers: a
+hold that reads the realm lists the node's cells, ties and hubs, as
+a session's harness lists them to find who works on a thing, and is
+handed no tie of what was found, listed or got.
