@@ -180,3 +180,13 @@ the one that needs Joel first; a second Tab taking it, Return
 opening it and `:q` giving the prompt back. From that same check run
 once by hand with kitty starting zsh in place of the portal. Its own
 README has the table and what zsh showed for seven more lines.
+
+## omni-tab-1
+
+Core's branch `jitsusama/omni-tab-asks-the-portal` at dd5dc52dafd5
+(pull request 8771): `omni mycelium session go` and Tab in zsh, in
+the account's kitty on niri, listing each cell as `portal` and Tab
+does, since omni asks the portal; a second Tab taking the one that
+needs Joel, Return opening it and `:q` giving the prompt back. From
+that same check run once by hand with kitty starting zsh. Its own
+README has the table and what zsh showed for nine lines.
