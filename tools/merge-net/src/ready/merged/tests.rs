@@ -67,7 +67,7 @@ fn weighed_with(
             ended: Ended::Itself,
         })
     });
-    (weighed, asked.into_inner())
+    (weighed.map(drop), asked.into_inner())
 }
 
 #[test]
@@ -355,38 +355,6 @@ fn a_failed_checks_own_words_arent_read_as_nixs_for_a_lack() {
 }
 
 #[test]
-fn a_merge_that_fails_where_main_does_too_says_the_fault_may_be_mains() {
-    // While main fails one of the checks every head behind it is
-    // refused, and each was told to mend it in its own branch.
-    let (repo, main, head) = apart("main-red", ("m", "main's\n"), ("h", "the head's\n"));
-    let asked = RefCell::new(Vec::new());
-    let weighed = weighed_by(&repo, &head, &main, &[], &|lands, _| {
-        asked.borrow_mut().push(lands.to_owned());
-        Err(Unbuilt {
-            said: "red".to_owned(),
-            ended: Ended::Itself,
-        })
-    });
-    let said = weighed.expect_err("a merge whose checks fail passed");
-    let asked = asked.into_inner();
-    assert!(
-        asked.len() == 2 && asked.last() == Some(&main),
-        "main wasn't built, once, after the merge failed: {asked:?}"
-    );
-    let last = said.lines().last().unwrap_or_default();
-    assert!(
-        last.starts_with(&format!(
-            "{} can't merge as it stands, and not for a fault of its own alone: they \
-             don't build at origin's main, {}, either.",
-            short(&head),
-            short(&main)
-        )),
-        "the refusal doesn't say main fails them too: {said}"
-    );
-    fs::remove_dir_all(&repo).unwrap();
-}
-
-#[test]
 fn a_head_that_passes_is_built_once_and_main_not_at_all() {
     // Main's build is the price of a refusal alone.
     let (repo, main, head) = apart("passes-once", ("m", "main's\n"), ("h", "the head's\n"));
@@ -451,8 +419,7 @@ fn a_main_whose_build_is_stopped_isnt_said_to_fail_the_checks() {
             && last.ends_with(&format!(
                 "Whether origin's main, {main}, builds them isn't known: its build there \
                  didn't end by itself"
-            ))
-            && !last.contains("not for a fault of its own alone"),
+            )),
         "a main whose build was stopped is said to fail the checks: {said}"
     );
     // The head failed by itself all the same, and the last line is
@@ -549,16 +516,20 @@ fn what_a_build_said_is_quoted_with_no_mark_a_terminal_obeys() {
 }
 
 #[test]
-fn a_main_that_fails_too_is_quoted_and_asked_for_the_same_checks() {
+fn a_main_that_fails_them_together_and_none_alone_is_quoted_and_said_as_unknown() {
     // The refusal said main fails them with none of what main's build
     // said, so its reader couldn't tell a check failing there from nix
-    // failing on the machine.
+    // failing on the machine. Here a builder fails at main with the
+    // checks together, and each alone passes.
     let (repo, main, head) = apart("main-quoted", ("m", "main's\n"), ("h", "the head's\n"));
     let asked = RefCell::new(Vec::new());
     let weighed = weighed_by(&repo, &head, &main, &[], &|lands, checks| {
         asked.borrow_mut().push(checks.join(" "));
-        let script = if lands == main {
-            "echo \"main's own words\" >&2; exit 1"
+        let script = if lands == main && checks.len() == 1 {
+            "exit 0"
+        } else if lands == main {
+            "printf \"error: Cannot build '/nix/store/a.drv'.\n  Reason: builder failed with \
+             exit code 1.\n  > main's own words\n\" >&2; exit 1"
         } else {
             "echo at the merge >&2; exit 1"
         };
@@ -567,16 +538,18 @@ fn a_main_that_fails_too_is_quoted_and_asked_for_the_same_checks() {
     let said = weighed.expect_err("a merge whose checks fail passed");
     let asked = asked.into_inner();
     assert!(
-        asked.len() == 2 && asked[0] == asked[1] && !asked[0].is_empty(),
-        "main wasn't asked for the checks the merge was: {asked:?}"
+        asked.len() == 2 + checks().len() && asked[0] == asked[1] && !asked[0].is_empty(),
+        "main wasn't asked for the checks the merge was, then for each alone: {asked:?}"
     );
     assert!(
         said.contains(&format!(
             "lands as: exit status: 1, saying:\nat the merge\nand they weren't built at \
-             origin's main, {}, either: exit status: 1, saying:\nmain's own words\n",
+             origin's main, {}, either: exit status: 1, saying:\nerror: Cannot build",
             short(&main)
-        )),
-        "the refusal doesn't say what main's build said, after the merge's: {said}"
+        )) && said.contains("\n  > main's own words\n")
+            && said.ends_with("isn't known: they failed there together, and none alone"),
+        "the refusal doesn't say what main's build said, after the merge's, and that \
+         no check was found to fail alone there: {said}"
     );
     fs::remove_dir_all(&repo).unwrap();
 }

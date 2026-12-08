@@ -381,8 +381,7 @@ function sameWords(said, held) {
 // "ada, grace", so a group is known by being such a list), and its words.
 function isNoticed(said, held) {
     const one = held.one;
-    const after = said.at - one.at;
-    if (one.who !== said.who || !(after >= -CLOCKS_APART && after <= NOTICED_WITHIN)) {
+    if (one.who !== said.who || !raisedFor(said.at, one)) {
         return false;
     }
     const place = String(one.place ?? "");
@@ -394,42 +393,13 @@ function isNoticed(said, held) {
     return placed && sameWords(said, held);
 }
 
-// The ids of Slack's own notices still unread whose message the daemon
-// says was read in Slack, so each is read in Notices too (Joel,
-// 2026-11-08: "i shouldn't be required to mark a notice as read if I
-// looked at the slack message in slack"). `all` are every message the
-// daemon holds, read or not (SlackUnreads.qml's messages), or null while
-// it doesn't hold every one. Nothing is read on a guess: a notice is read
-// only where it could be one message alone, that one read in Slack after
-// the notice came (the daemon looks only now and then, so a notice that
-// came later is of another it hasn't heard yet), and no other notice,
-// read or not, could be of it too.
-function readInSlack(notices, all) {
-    if (!(notices ?? []).some(notice => notice?.read !== true && isSlacks(notice))) {
-        return [];
-    }
-    const held = (all ?? []).filter(listable).map(worded);
-    if (!held.some(each => each.one.done?.how === "readInSlack")) {
-        return [];
-    }
-    const matched = [];
-    for (const notice of notices ?? []) {
-        const said = noticed(notice);
-        if (said !== null) {
-            matched.push({ id: notice.id, at: said.at, unread: notice.read !== true,
-                of: held.filter(each => isNoticed(said, each)).map(each => each.one) });
-        }
-    }
-    const keyOf = one => `${one.channel}:${one.ts}`;
-    const claimed = new Map();
-    for (const each of matched) {
-        for (const one of each.of) {
-            claimed.set(keyOf(one), (claimed.get(keyOf(one)) ?? 0) + 1);
-        }
-    }
-    return matched.filter(each => each.unread && each.of.length === 1
-        && claimed.get(keyOf(each.of[0])) === 1 && readAfter(each.of[0], each.at))
-        .map(each => each.id);
+// Whether a notice come at `at` came as Slack raises one of the message
+// `one`: within the minutes Slack takes to raise it, the clocks apart by
+// seconds either way. Its time alone says so, before its words are read
+// (SlackReadThere.js's readInSlack).
+function raisedFor(at, one) {
+    const after = at - one.at;
+    return after >= -CLOCKS_APART && after <= NOTICED_WITHIN;
 }
 
 // The ids of Slack's own notices still unread whose conversation Joel has

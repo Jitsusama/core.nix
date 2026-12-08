@@ -80,9 +80,15 @@
 # the last test's typed turn ended in reads as the turn's, by design, and
 # twice failed its wait, and the bulk an IFB's CAKE takes past agents'
 # cap counted apart, so a cap that holds only part of a download fails,
-# then VM tests' lines by 25 for the cameras' driver check stopped by a
-# restart as it runs, as a switch and a camera's start both ask, which said
-# it failed though the run after passed; only a VM's systemd shows a stop.
+# then VM tests' lines by 17 more that day for the held arrow's test
+# saying how each turn went: where the selection began and ended and
+# which rows stood whole in view. Its frozen turn drew rows afresh on
+# the net with the list composed no times, the run said neither, and
+# only a VM's shell under niri lays the list out to be asked; the lines
+# come back out with that flake's mend, then by 25 for the cameras'
+# driver check stopped by a restart as it runs, as a switch and a
+# camera's start both ask, which said it failed though the run after
+# passed; only a VM's systemd shows a stop.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -99,7 +105,7 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 46393;
+    vm-test-lines = 46410;
   };
   setOn = {
     duplicated-lines = "2026-12-07";

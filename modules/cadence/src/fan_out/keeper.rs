@@ -52,6 +52,23 @@ pub(super) fn failing(running: u32, why: &str) -> String {
     )
 }
 
+/// What the keeper is asked, once, as a copy that read and has been
+/// gone `reads` reads running is taken as laid no more: `what` as the
+/// run's own line calls its record. The signal reads that record no
+/// more from then, so its silence on it says nothing, and nothing
+/// else would say that it stopped asking.
+pub(super) fn let_go(what: &str, reads: u32) -> Line {
+    Line::asking(
+        KEEPER,
+        format!(
+            "Cadence signal: the copy of {what} that was there has been gone {reads} reads \
+             running, so it is taken as laid no more: the signal says nothing that record \
+             would have it say, and asks of it no more, until a copy of it reads again. If \
+             that record is kept on a room still, its copier has stopped. Asked once."
+        ),
+    )
+}
+
 /// A record the keeper is asked of at a read: what the run's own line
 /// calls it, how many reads running it has gone unread, and that
 /// read's [`last_words`].

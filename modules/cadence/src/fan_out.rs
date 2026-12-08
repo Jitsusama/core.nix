@@ -269,6 +269,9 @@ pub struct State {
     /// The copies that have read, by file: one gone since is unread.
     #[serde(default)]
     copied: BTreeSet<String>,
+    /// How many reads running each of those has been gone, by file.
+    #[serde(default)]
+    gone: BTreeMap<String, u32>,
     /// What this read's rows unread held or let go, for the run's own
     /// line: never kept, and taken from here once the records are read.
     #[serde(skip)]
