@@ -27472,6 +27472,9 @@ mod tests {
         /// kestrel as `Maker`, the key that let its link in pinned to
         /// its name from a way passed on to skiff, not by a hand.
         WayPinned,
+        /// kestrel as `Maker`, its hello saying that it starts what
+        /// it asked carried back (`homes`), as no other's here does.
+        Homing,
     }
 
     /// Skiff, a room kestrel made that keeps what it keeps in `kept`,
@@ -27541,6 +27544,11 @@ mod tests {
                 releases: !unsaid,
                 ..realm(far).hello()
             };
+            // Whether it says `homes` is set in the words it sends,
+            // as an end of any build reads them: only `Homing` does.
+            let mut said = serde_json::to_value(&hello).expect("a hello");
+            said["homes"] = json!(carrier == Carrier::Homing);
+            let hello: Hello = serde_json::from_value(said).expect("its hello");
             let have = Frame::Have {
                 messages: Vec::new(),
                 living: Some(Vec::new()),
@@ -27679,6 +27687,35 @@ mod tests {
         assert!(
             carry_said("kestrel", before).contains(&said),
             "and skiff's log says the carry it refused, and why"
+        );
+    }
+
+    // A maker whose hello says `homes` starts the arrivals of the
+    // carry it asked back, so the room's end hands that carry to its
+    // node as any other.
+    #[tokio::test]
+    async fn a_room_carries_back_to_a_maker_that_says_it_starts_what_it_asked_back() {
+        let (why, asked) = carry_back_asked_of_skiff(Carrier::Homing).await;
+        assert_eq!(
+            why, "QEST-20261115-HARBOR wasn't carried to kestrel: its find failed: it answers none",
+            "the carry ended where the node refused its first step"
+        );
+        assert_eq!(asked, ["\"Machines\""], "which its node was asked");
+    }
+
+    // Read as the words an end sends, so an end of any build is asked.
+    #[test]
+    fn an_end_says_in_its_hello_that_it_starts_what_it_asked_carried_back() {
+        let hello = realm("kestrel").hello();
+        let mut said = serde_json::to_value(&hello).expect("a hello");
+        assert_eq!(said["homes"], json!(true), "this build's end says it");
+        said.as_object_mut().expect("a hello").remove("homes");
+        let older: Hello = serde_json::from_value(said).expect("an older end's hello");
+        let older = serde_json::to_value(&older).expect("a hello");
+        assert_eq!(
+            older["homes"],
+            json!(false),
+            "an end that says nothing of it starts none"
         );
     }
 
@@ -51705,6 +51742,121 @@ mod tests {
             assert_eq!(start.command, home.command, "as it was asked");
             assert_eq!(start.work.fence, None, "declaring no fence it didn't");
         }
+    }
+
+    // KP0L6A's 517e9fc5, 8 December 2026: the person carried a quest
+    // home from a room in one act, and each of its sessions ended on
+    // the room and started nowhere, since the machine that made the
+    // room refused the start of each as a worker's. Its end now hands
+    // its node that start while a carry it asked that room itself,
+    // for that quest, to this machine and for the person, stands
+    // unanswered, whatever gates it answers: in the agent fence at
+    // least, since an agent on the room wrote what arrives. The room
+    // is linked as the node's own dial of a machine it made links it,
+    // which proves none, so the start is said unproven and its mark
+    // as the person's carry doesn't pass.
+    #[tokio::test]
+    async fn a_room_starts_at_its_maker_a_session_of_the_carry_that_maker_asked_back() {
+        use crate::placement::{DeclaredFence, FenceFrom, FenceKind};
+        let home = arrival("tern", "skiff", "01b2");
+        let gated = Back {
+            gates: Some("tern\n"),
+            ..Back::ASKED
+        };
+        for back in [Back::ASKED, gated] {
+            let (reply, handed) = start_asked_back(back, home.clone()).await;
+            assert!(
+                matches!(&reply, Ok(Response::Started(started)) if started.held == "arrived"),
+                "skiff's node started it: {reply:?}"
+            );
+            let [(from, start, proven)] = handed.as_slice() else {
+                panic!("skiff's node was handed one start: {handed:?}");
+            };
+            assert_eq!(
+                (from.as_str(), *proven),
+                ("tern", false),
+                "tern's, by a dial"
+            );
+            assert_eq!(start.command, home.command, "the arrival as it was asked");
+            assert!(
+                !start.carries,
+                "its mark passes only over a link a key proved"
+            );
+            assert!(!start.may_cost, "and free to cost nothing here");
+            let fence = DeclaredFence {
+                kind: FenceKind::Fence,
+                from: FenceFrom::Default,
+            };
+            assert_eq!(start.work.fence, Some(fence), "in the agent fence");
+        }
+        let strict = Some(DeclaredFence {
+            kind: FenceKind::Strict,
+            from: FenceFrom::Spawn,
+        });
+        let mut stricter = home.clone();
+        stricter.work.fence = strict;
+        let (_, handed) = start_asked_back(Back::ASKED, stricter).await;
+        let fences: Vec<_> = handed
+            .iter()
+            .map(|(_, start, _)| start.work.fence)
+            .collect();
+        assert_eq!(fences, [strict], "one declaring strict stays as it said");
+        // The quest's own trees arrive with no session, fenced alike.
+        let own = arrival("tern", "skiff", CARRIED);
+        let (reply, handed) = start_asked_back(Back::ASKED, own).await;
+        assert!(reply.is_ok(), "the quest's own trees arrive: {reply:?}");
+        let fences: Vec<_> = handed
+            .iter()
+            .map(|(_, start, _)| start.work.fence)
+            .collect();
+        let agents = DeclaredFence {
+            kind: FenceKind::Fence,
+            from: FenceFrom::Default,
+        };
+        assert_eq!(fences, [Some(agents)], "in the agent fence too");
+    }
+
+    // The council on this change (000104), 8 December 2026: a room
+    // lifts its refusal of a carry back on its maker's `homes`, so a
+    // maker that says it must ask no carry back whose arrivals it
+    // would refuse. It starts what a worker carries back only where a
+    // make of its own booked that worker's name, so of any other
+    // worker it asks no carry back to itself, and answers its node
+    // why: no session is told, and each runs on.
+    #[tokio::test]
+    async fn a_maker_asks_no_carry_back_of_a_worker_no_make_of_its_own_booked() {
+        let unbooked = Back {
+            booked: false,
+            carry: None,
+            ..Back::ASKED
+        };
+        let mut link = skiff_linked_back(unbooked).await;
+        let asking = link.asks.carry("tern", CARRIED, "skiff", true);
+        let asked = tokio::time::timeout(Duration::from_secs(2), asking).await;
+        let why = "skiff asks tern to carry none of QEST-20261124-SKIFF1's sessions back to it: \
+                   skiff hears tern as a worker whose name no make of its own booked, and starts \
+                   nothing such a worker asks but a gate, so each session would end on tern and \
+                   start nowhere. None was told to carry, and each runs on where it is";
+        assert!(
+            matches!(&asked, Ok(Ok(Err(said))) if said == why),
+            "skiff's node is answered why at once: {asked:?}"
+        );
+        // A steer after, whose answer says what tern heard before it.
+        let steer = Frame::Steer {
+            ask: 8,
+            address: "16V6F4".to_owned(),
+            steer: json!({"text": "carry on"}),
+            checked: false,
+        };
+        says(&mut link.far, &[steer]).await;
+        let answered = |frame: &Frame| matches!(frame, Frame::Started { ask: 8, .. });
+        let heard = heard_until(&mut link.lines, answered).await;
+        assert!(
+            !heard
+                .iter()
+                .any(|frame| matches!(frame, Frame::Carry { .. })),
+            "and tern is asked no carry: {heard:?}"
+        );
     }
 
     /// A node at `socket` that answers each start relayed to it as
