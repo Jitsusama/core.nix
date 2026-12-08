@@ -367,8 +367,8 @@ mod tests {
         node
     }
 
-    fn names(microphones: &[&str]) -> Option<BTreeSet<String>> {
-        Some(microphones.iter().map(|&name| name.to_owned()).collect())
+    fn names(microphones: &[&str]) -> BTreeSet<String> {
+        microphones.iter().map(|&name| name.to_owned()).collect()
     }
 
     #[test]
@@ -386,7 +386,7 @@ mod tests {
         }
         assert_eq!(
             graph.calls_microphones(),
-            names(&["alsa_input.mv7"]),
+            Some(names(&["alsa_input.mv7"])),
             "a suspended microphone, a filter's source or a twin was taken for a call's"
         );
     }
@@ -419,14 +419,14 @@ mod tests {
         graph.take(&recording(40, 31));
         assert_eq!(
             graph.calls_microphones(),
-            names(&["alsa_input.mv7"]),
+            Some(names(&["alsa_input.mv7"])),
             "a microphone noise-cancelled alone hears was taken for the call's"
         );
         graph.take(&json!([chrome(41)]));
         graph.take(&recording(41, 30));
         assert_eq!(
             graph.calls_microphones(),
-            names(&["alsa_input.laptop", "alsa_input.mv7"]),
+            Some(names(&["alsa_input.laptop", "alsa_input.mv7"])),
             "a microphone a call records from beside noise-cancelled went unheard"
         );
     }
@@ -448,7 +448,7 @@ mod tests {
         graph.take(&recording(40, 31));
         assert_eq!(
             graph.calls_microphones(),
-            names(&["alsa_input.mv7"]),
+            Some(names(&["alsa_input.mv7"])),
             "a microphone a level meter records from was taken for the call's"
         );
     }
@@ -478,7 +478,7 @@ mod tests {
         graph.take(&recording(50, 32));
         assert_eq!(
             graph.calls_microphones(),
-            names(&["alsa_input.mv7"]),
+            Some(names(&["alsa_input.mv7"])),
             "the microphone behind the filter a call records from went unheard"
         );
     }
@@ -493,7 +493,7 @@ mod tests {
         graph.take(&recording(40, 31));
         assert_eq!(
             graph.calls_microphones(),
-            names(&["alsa_input.laptop"]),
+            Some(names(&["alsa_input.laptop"])),
             "a filter our capture alone keeps running was taken for the call's"
         );
     }
@@ -514,7 +514,7 @@ mod tests {
         graph.take(&recording(40, 33));
         assert_eq!(
             graph.calls_microphones(),
-            names(&[]),
+            Some(BTreeSet::new()),
             "a twin's call wasn't said to record from no microphone"
         );
         graph.take(&recording(40, 30));
