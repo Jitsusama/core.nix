@@ -568,10 +568,11 @@ pub const STARTED_BY_AS: &str = "startedByAs";
 /// is before it ends, by as long as its end takes, so such a park is
 /// nobody's that much early. That strands none: its holder, once it
 /// records its program gone, never held it by number. Where the store
-/// was told of no such end, as a node started again since, and the
-/// presence names no start for its process or the machine tells none
-/// of one, as a Mac, a process of this account that took the number
-/// reads as the writer still, and so does this.
+/// holds no such end, as once a later end found the number free or a
+/// node started again, and the presence names no start for its process
+/// or the machine tells none of one, as a Mac, a process of this
+/// account that took the number reads as the writer still, and so does
+/// this.
 pub fn held_by<'a>(presence: &Presence, held: &'a [Held]) -> Option<&'a Held> {
     if presence.elsewhere.is_some() || presence.body.get("hosted").is_some_and(Value::is_object) {
         return None;
@@ -1811,13 +1812,13 @@ mod tests {
     }
 
     // And the arm is a park's alone. A session that ended without
-    // parking is read as ended, and nothing wakes through its hold. Its
-    // holder's record names its process until the holder sees it go, so
-    // it stays in that holder's window, and a start carried here that
-    // died is told by it from one never seen. The same reading shows a
-    // pi that died unparked, its number since given to another holder's
-    // program, in that holder's window: shown there, and woken by
-    // nothing.
+    // parking is read as ended, and no steer wakes it by this hold: one
+    // is woken only by a park marker of this boot whose holder's own
+    // record says parked. Its holder's record names its process until
+    // the holder sees it go, so it stays in that holder's window, and a
+    // start carried here that died is told by it from one never seen.
+    // The same reading shows a pi that died unparked, its number since
+    // given to another holder's program, in that holder's window.
     #[test]
     fn a_session_that_ended_without_parking_is_its_processs_holders_still() {
         let (mut presence, here) = parked_by_number(None, false);
