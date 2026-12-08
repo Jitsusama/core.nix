@@ -1203,6 +1203,53 @@ fn host_record(hosts: &Path, pid: i32, ticks: u64) -> Result<Value, String> {
     serde_json::from_str(&text).map_err(|_| "can't be read as a record".to_owned())
 }
 
+/// The most names of the hosts' folder looked through for a host
+/// that runs: hosts leave their records behind when they end, a few
+/// hundred on a machine long up, so this is far past any folder
+/// read so far. Past it a host that runs may go unfound, and what
+/// asked reads it as gone.
+const HOSTS_MOST: usize = 1 << 16;
+
+/// Whether a pi host keyed `key` runs now, after the harness's own
+/// rule for one (its `hostRunning`): some record in `hosts` named
+/// `<pid>-<ticks>.json` says that key and that process and start
+/// as its owner's, read as [`host_record`] reads one, and process
+/// `pid` among `processes` is the one started `ticks` after boot.
+/// The harness takes a record under any name and holds it to this
+/// boot's id; this takes only one named for its owner and asks no
+/// boot, so a record an earlier boot left counts where a process
+/// now has its id and start.
+/// The kernel is asked before a record is opened, so each record a
+/// host left behind costs a look at its name and one process's
+/// start. Which sessions a record lists isn't read, since a host
+/// may list none of those it holds parked. None where the
+/// machine's processes can't be read, as on a Mac, whose hosts
+/// name their records otherwise.
+pub(super) fn host_runs(hosts: &Path, processes: &Processes, key: &str) -> Option<bool> {
+    let Processes::Folder(procs) = processes.kernel() else {
+        return None;
+    };
+    let Ok(names) = fs::read_dir(hosts) else {
+        return Some(false);
+    };
+    let runs = |name: &std::ffi::OsStr| {
+        let (pid, ticks) = name.to_str()?.strip_suffix(".json")?.split_once('-')?;
+        let (pid, ticks) = (pid.parse::<i32>().ok()?, ticks.parse::<u64>().ok()?);
+        if started(procs, pid) != Some(ticks) {
+            return None;
+        }
+        let record = host_record(hosts, pid, ticks).ok()?;
+        let owner = |field: &str| record.pointer(field).and_then(Value::as_u64);
+        (record.get("key").and_then(Value::as_str) == Some(key)
+            && owner("/owner/pid") == u64::try_from(pid).ok()
+            && owner("/owner/startTicks") == Some(ticks))
+        .then_some(())
+    };
+    let found = (names.take(HOSTS_MOST).filter_map(Result::ok))
+        .any(|entry| runs(&entry.file_name()).is_some());
+    Some(found)
+}
+
 /// The machine's processes, as far as a look below a pi needs them.
 enum Tree {
     /// Each process by its id with its name and parent, as one look
