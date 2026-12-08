@@ -8540,6 +8540,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `"Machines"` | `{"Machines": [machine]}`, this machine first, then each other |
 | `"Builders"` | `{"Builders": [builder]}`, the builders it sends Nix builds to |
 | `{"StartedBy": [held]}` | `{"StartedBy": {held: address}}`, the starter its book names for each held id here, the rest left out |
+| `{"Stands": [session]}` | `{"Stands": {session: stands}}`, how each session named stands on this machine, 256 at most: `runs`, `parked`, `carried`, `ended` or `unknown` (the `end` kind, below) |
 | `{"Fared": {"machine", "lines": [[id, fare]], "made"}}` | `"Noted"`: how lines fared on its link with `machine`, in a word made at `made`, said by an end that runs apart from the node, and refused from a process that doesn't hold that machine's claim (A Link) |
 | `"Offers"` | `{"Offers": {"offers", "unanswered"}}`, asked of each provider now |
 | `{"Place": work}` | `{"Placement": placement}`, where the work goes |
@@ -15185,6 +15186,17 @@ either held: a line once a minute, and of one hold at most sixty-four
 lines a minute, the next saying only that it read more, since whoever
 asks picks the quest a line names.
 
+`{"Stands": [session]}`, the line the node's own socket takes (the `end`
+kind, Records), is answered through this socket as it is there, `{"Ok":
+{"Stands": {session: stands}}}`, to any process of the worker's account,
+in a hold or in none, as a connection's first ask or on one that holds a
+presence: what purges the trees cut for a room's sessions runs in no
+hold. It says which of five ways an id its asker names stands, the
+machine one was carried to and since when one ended, and nothing else a
+presence holds; it tells no id, and a session's id is 74 bits of chance
+past when it began, so asking finds none. The node's log says how many
+were asked of, a line once a minute, never which.
+
 `{"Wanted": {}}`, a connection's first and only ask, reads what this
 machine's cells want of outside sources, as a room's reader asks it
 where it has no node socket: `{"Ok": {"Wanted": {"units": [...]}}}`,
@@ -17023,6 +17035,30 @@ still seen ended here, so a node started again keeps each as it was
 first seen. A session a person brings back on its own conversation
 later was ended in between, so whatever acts on an end gives it a
 grace of its own. The kind is told as `ended` is.
+
+How one session stands is asked by its id: `{"Stands": [session]}`, 256
+ids at most, answered `{"Stands": {session: stands}}`, each id once,
+where `stands` says how it `is`, exactly one of five. `{"is": "runs"}`:
+its process runs here. `{"is": "parked"}`: it is parked here where its
+holder can wake it, or is coming back through a turn. `{"is": "carried",
+"to": machine}`: it left for `machine`, named only where the mark of its
+start there stands in what the node kept, which this node lays once that
+machine answered the start, never from a presence heard. `{"is":
+"ended", "since": time}`: it ended here for good, only where the `end`
+kind tells it as this is asked, `since` as its record says. `{"is":
+"unknown"}` is everything else: an id of no session here, another
+machine's session, one that left with no start marked, one that ended
+before the record began or less than ten minutes ago, and any session
+ended here while the node can't read all the `end` kind needs, or which
+sessions are parked.
+
+What stands here is answered before what the record keeps, so a session
+that came back runs or is parked. Whoever purges what was held in a
+session's name reads this and keeps the claim on `unknown`: a wrong
+`ended` is the one answer it must never give, and `carried` says only
+that another machine started the session, whose own node says how it
+stands from then on. The answer names no address, title or quest, and an
+ask of more ids is refused in words.
 
 The `unanswered` kind holds what waits on the mesh, keyed by the
 message's id, as `mesh_read unanswered` and the hold leases judge it:

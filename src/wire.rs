@@ -22,6 +22,65 @@ use crate::offer::Offer;
 use crate::placement::{Need, Placement, Work};
 use crate::record::{Intent, Message, Session};
 
+/// How a session stands on the machine asked, as its node can say
+/// it of an id: exactly one of these. Whoever reads it purges what
+/// was held in a session's name, so everything the node can't know
+/// reads [`Stands::Unknown`], which keeps a claim, and
+/// [`Stands::Ended`] is said only of a session the node's record of
+/// every end tells as it is asked.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "is", rename_all = "lowercase")]
+pub enum Stands {
+    /// Its process runs here.
+    Runs,
+    /// It is parked here where its holder can wake it, or is coming
+    /// back through a turn.
+    Parked,
+    /// It left for the machine `to`, which said it started it: how it
+    /// stands is that machine's to say from then on.
+    Carried {
+        /// The machine that started it.
+        to: String,
+    },
+    /// It ended here for good, as this node has seen `since` then.
+    Ended {
+        /// When this node first saw it ended.
+        since: String,
+    },
+    /// Nothing this node knows says which: no session of its own by
+    /// that id, one that left with no word that it started elsewhere,
+    /// one that ended before the node's record began or is yet to
+    /// settle, or a node that can't read all it needs just now.
+    Unknown,
+}
+
+impl Stands {
+    /// The most ids one ask names.
+    pub const MOST: usize = 256;
+}
+
+/// How it is said in a terminal, after its session's id; what the
+/// node named is escaped, so nothing it holds steers a terminal.
+impl std::fmt::Display for Stands {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Runs => f.write_str("runs here"),
+            Self::Parked => f.write_str("is parked here, to be woken"),
+            Self::Carried { to } => {
+                write!(f, "was carried to {}, which started it", to.escape_debug())
+            }
+            Self::Ended { since } => write!(
+                f,
+                "ended here for good, as this node has seen since {}",
+                since.escape_debug()
+            ),
+            Self::Unknown => {
+                f.write_str("isn't known to have ended: nothing here says how it stands")
+            }
+        }
+    }
+}
+
 /// What a client asks of the node.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Request {
@@ -39,6 +98,12 @@ pub enum Request {
     /// machine under the ids given, for an end of a link to say beside
     /// their presences, as one SSH started runs apart from the node.
     StartedBy(Vec<String>),
+    /// How each session named by its id stands on this machine, as
+    /// its node can say it: [`Stands::MOST`] ids at most, each
+    /// answered one of five ways ([`Stands`]). Whoever holds
+    /// something in a session's name asks it, to learn whether that
+    /// session is over; a worker socket takes the same line.
+    Stands(Vec<String>),
     /// How each line the end of a link judged fared there, said by an
     /// end that runs apart from this node, as one another machine
     /// dialled does, whose notes of its far end the node can't read.
@@ -1603,6 +1668,9 @@ pub enum Response {
     /// The starter of each held id asked about that the book names one
     /// for, by held id; an id it names none for is left out.
     StartedBy(BTreeMap<String, String>),
+    /// How each session asked of stands here, by its id
+    /// ([`Request::Stands`]).
+    Stands(BTreeMap<String, Stands>),
     /// What the node's providers offer.
     Offers(Offers),
     /// The places work can begin in ([`crate::places::on`]).

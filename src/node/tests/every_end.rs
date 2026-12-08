@@ -93,6 +93,21 @@ async fn a_session_that_ended_here_is_kept_whatever_its_quest_and_past_the_nodes
     assert_eq!(settled(now), 0, "it hasn't settled as it is first seen");
     let later = now + jiff::SignedDuration::from_mins(11);
     assert_eq!(settled(later), 1, "and has ten minutes on");
+    // Asked of by its id, it is kept as ended just when it is told.
+    let kept_of = |at| {
+        let still = |_: &str, _: &str| true;
+        first.ends.kept_of("0e51", at, ended::SETTLED_AFTER, &still)
+    };
+    assert_eq!(kept_of(now), None, "nor is it ended to one who asks of it");
+    assert!(
+        matches!(kept_of(later), Some(ended::every::Stood::Ended(_))),
+        "and is ten minutes on"
+    );
+    let stood = |_: &str, _: &str| false;
+    let asked = first
+        .ends
+        .kept_of("0e51", later, ended::SETTLED_AFTER, &stood);
+    assert_eq!(asked, None, "unless it stands otherwise as it is asked");
     drop(first);
 
     // A node started again, whose store holds the session no more,

@@ -115,6 +115,18 @@ impl Gone {
     }
 }
 
+/// How the record keeps one session, as it is asked of it
+/// ([`Ends::kept_of`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Stood {
+    /// Ended, and told as [`Ends::ended`] tells it, first seen so
+    /// then.
+    Ended(jiff::Timestamp),
+    /// Left for another machine: the one that started it, only where
+    /// its start there was marked.
+    Left(Option<String>),
+}
+
 /// What says a session left for another machine.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Left {
@@ -172,6 +184,12 @@ impl Line {
             self.until.get_or_insert(by(left, CARRIED_WITHIN));
         }
         (self.why.is_some() || self.until.is_some()).then_some(self)
+    }
+
+    /// Whether it has been kept for `settled_after` milliseconds at
+    /// `now`.
+    fn settled(&self, now: jiff::Timestamp, settled_after: i64) -> bool {
+        now.as_millisecond() - self.since.as_millisecond() >= settled_after
     }
 
     /// Whether what `one` last said here is later than a session that
@@ -485,15 +503,14 @@ impl Ends {
         still: &dyn Fn(&str, &str) -> bool,
     ) -> Vec<(String, i64, Value)> {
         let kept = self.lock();
-        if !kept.looked || self.short() {
+        if !self.tells(&kept) {
             return Vec::new();
         }
         let mut ended: Vec<(String, i64, Value)> = (kept.lines.values())
             .filter_map(|line| {
                 let why = line.why.as_deref()?;
                 let since = line.since.as_millisecond();
-                let settled = now.as_millisecond() - since >= settled_after;
-                (settled && still(&line.session, &line.at)).then(|| {
+                (line.settled(now, settled_after) && still(&line.session, &line.at)).then(|| {
                     let fields = json!({
                         "session": line.session,
                         "since": line.since.to_string(),
@@ -506,6 +523,36 @@ impl Ends {
             .collect();
         ended.sort_by(|one, other| one.0.cmp(&other.0));
         ended
+    }
+
+    /// Whether what is kept as ended may be told at all: this node
+    /// has looked for itself, at a reading of every presence.
+    fn tells(&self, kept: &Kept) -> bool {
+        kept.looked && !self.short()
+    }
+
+    /// How `session` is kept, as [`Self::ended`] would tell it at
+    /// `now`: as having left, whatever the last look read, since
+    /// that keeps what is held in its name; as ended only where
+    /// [`Self::ended`] lists it, by the same `settled_after` and
+    /// `still`; and not at all otherwise.
+    #[must_use]
+    pub fn kept_of(
+        &self,
+        session: &str,
+        now: jiff::Timestamp,
+        settled_after: i64,
+        still: &dyn Fn(&str, &str) -> bool,
+    ) -> Option<Stood> {
+        let kept = self.lock();
+        let line = kept.lines.get(session)?;
+        if line.until.is_some() {
+            return Some(Stood::Left(line.to.clone()));
+        }
+        line.why.as_ref()?;
+        let told =
+            self.tells(&kept) && line.settled(now, settled_after) && still(&line.session, &line.at);
+        told.then_some(Stood::Ended(line.since))
     }
 
     /// Writes all it keeps to its file, where it names one and what

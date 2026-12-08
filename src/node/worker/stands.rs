@@ -24,6 +24,9 @@
 //! one let go as another session presents, is each said once a minute
 //! a node, the rest by their count ([`Holdings::say_paced`]). One let
 //! go as its hold ends or parks is said each time.
+//!
+//! How a session stands is also what a worker asks by its id
+//! ([`asked`]): the node's own answer, through this socket.
 
 use std::collections::HashSet;
 use std::fs;
@@ -34,7 +37,7 @@ use serde_json::Value;
 
 use super::super::Shared;
 use super::watch::Leaving;
-use super::{Holdings, Present, Processes};
+use super::{Holdings, Present, Processes, Reply, Said, reads};
 use crate::store::{Reading, Store};
 
 /// The wake files of the holds kept in `held` whose holders run and
@@ -657,4 +660,29 @@ impl<S: Store> Present<'_, S> {
             }
         }
     }
+}
+
+/// How each session of `asked` stands on this machine, as the node's
+/// own socket answers it ([`Shared::stands`]), to any process the
+/// worker socket admits, in a hold or in none: what purges the trees
+/// cut for a room's sessions runs in no hold. It says which of five
+/// ways an id its asker names stands, and nothing a presence holds.
+/// The log says how many were asked of, never which.
+pub(super) fn asked<S: Store>(shared: &Shared<S>, asked: &[String]) -> Reply {
+    let stands = shared.stands(asked)?;
+    reads::told(format!(
+        "the worker's account asked how {} sessions stand here",
+        asked.len()
+    ));
+    Ok(Said::Stands(stands))
+}
+
+/// Answers a connection whose first ask is how `asked` stand
+/// ([`asked`]). One that hung up already hears nothing.
+pub(super) async fn tell<S: Store>(
+    shared: &Shared<S>,
+    asked: &[String],
+    mut writing: tokio::net::unix::OwnedWriteHalf,
+) {
+    let _ = super::write(&mut writing, &self::asked(shared, asked)).await;
 }
