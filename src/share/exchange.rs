@@ -1219,7 +1219,17 @@ impl Places {
         self.gift_folder(worker, id)?;
         let pair = self.carry_from(worker, id);
         fs::create_dir_all(&pair)?;
-        fs::write(pair.join(CARRYS_GIFT), carry)?;
+        // Aside and renamed, as a carry's seat is marked
+        // ([`Self::seat_for_a_carry`]), so no stop finds the note
+        // half written: it would name no carry, and its gift would
+        // be nobody's to take back.
+        let aside = self.state.join("given.new");
+        let noted =
+            fs::write(&aside, carry).and_then(|()| fs::rename(&aside, pair.join(CARRYS_GIFT)));
+        if noted.is_err() {
+            let _ = fs::remove_file(&aside);
+        }
+        noted?;
         let written = self.write_held(worker, id);
         if written.is_err() {
             let _ = self.stands_held(worker, id);
@@ -1261,6 +1271,23 @@ impl Places {
                 format!("{worker} is no longer given {id} to write"),
             ));
         }
+        self.stands_held(worker, id)
+    }
+
+    /// Says the gift of quest `id` worker `worker` holds is a
+    /// person's, whatever carry made it
+    /// ([`Self::give_to_write_for_a_carry`]): for a word of theirs
+    /// that finds the gift standing and leaves its mark as it is,
+    /// as `mycelium share --read --attachments` does of a writing
+    /// given while it waited. No gift, or none a carry noted, is
+    /// left as it is.
+    ///
+    /// # Errors
+    ///
+    /// When this machine's gifts can't be held
+    /// ([`Self::holds_gifts`]) or the note can't be taken away.
+    pub fn gift_by_hand(&self, worker: &str, id: &str) -> io::Result<()> {
+        let _gifts = self.holds_gifts()?;
         self.stands_held(worker, id)
     }
 
