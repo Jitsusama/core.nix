@@ -148,6 +148,8 @@ Scope {
     // open it ran in the turn every opening waits on. The launcher's own
     // open stays what a source hears shutting by, since one that never
     // followed an opening must still let go of what that opening set.
+    // It's told as it follows the shutting too, so a handler asks
+    // `launcherOpen` first, or it does its opening work at a shut.
     signal launcherFollowed
     Component.onCompleted: launcherOpenChanged.connect(provider.launcherTurned)
     // Whether the launcher is open and this source has followed it there,

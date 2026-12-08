@@ -6081,9 +6081,6 @@ Scope {
             return false;
         const passing = walk?.passing === true;
         traces.began("step", { into: row.key ?? "", depth: held.length });
-        // A step reads its row's source before it's held, so a source still
-        // waiting to wake follows the open first (followRest).
-        followRest("a step", row.from ?? null);
         // A step is timed to its frame as a key is, named by the arrow and
         // the row, so a slow place shows in the journal and the trials
         // (Joel, 2026-10-28: "programs from the main launcher screen takes
@@ -6093,6 +6090,11 @@ Scope {
         // its own: timed as each, one walk said two steps, and the first
         // left out what the last took (a council, 2026-11-17).
         const { began, heard, pressed, collected, thread } = walk?.begun ?? stepBegun();
+        // A step reads its row's source before it's held, so a source still
+        // waiting to wake follows the open first (followRest), inside the
+        // step's own time. A key's or a click's has by then; a walk from
+        // outside comes here first.
+        followRest("a step");
         // The step's own parts are from its own start, and the places a
         // walk passed before it are said as passing (Stepped.stepped).
         const stepAt = Date.now();
@@ -12156,6 +12158,9 @@ Scope {
 
     function intoWhole(name, passing) {
         openInto = "";
+        // Asked where they lead before the place is entered, so any still
+        // waiting to wake follow the open first.
+        followRest("a place entered");
         // A name a source leads somewhere deeper, as Now leads "notices"
         // to Desktop (`leadsTo`), opens on its place and steps
         // through those rows as Joel would, so - climbs back out the same
@@ -13706,6 +13711,11 @@ Scope {
     // the key acts on what's there and nothing moves the cursor after it.
     function keyPressing() {
         filled("key");
+        // Whatever the key does, it does to sources that have followed the
+        // open: the line, a mode, an act and a step each read a row's
+        // source, some before anything says rows are wanted (a round's
+        // findings, 2026-12-08).
+        followRest("a key");
         fillFound("key");
         cursorTaken();
     }
@@ -13743,7 +13753,7 @@ Scope {
         // Each follows the open as it wakes, not in the turn the launcher
         // opens in (Provider.qml's followsOpen), unless its rows are wanted
         // before then, as a place a chord opens wants them as it's entered.
-        const late = !wantedEarly && openInto === "";
+        const late = !wantedEarly && openInto === "" && by !== "key" && by !== "click";
         for (const source of wakeQueue) {
             source.followsOpen = !late;
             source.asleep = true;
@@ -14035,21 +14045,20 @@ Scope {
         cataloguing, Object.keys(becoming).length > 0].some(wants => wants)
     onWantedEarlyChanged: {
         if (wantedEarly)
-            followRest("rows wanted at once", null);
+            followRest("rows wanted at once");
     }
     // Has every source still waiting to wake follow the open now, saying
-    // how many did, for what, and whether the source the rows are asked
-    // of was one; said for nothing where nothing's said why, as an opening
-    // shut before it opened, whose sources followed no open.
-    function followRest(why, asked) {
+    // how many did, for what, and which, as the waking's own line names
+    // each; said for nothing where nothing's said why, as an opening shut
+    // before it opened, whose sources followed no open.
+    function followRest(why) {
         const late = wakeQueue.filter(source => !source.followsOpen);
         for (const source of late)
             source.followsOpen = true;
         if (late.length === 0 || why === undefined)
             return;
-        const among = late.includes(asked) ? `, ${asked.settings.name} among them` : "";
         console.info(`launcher: ${late.length} sources followed its open before their`
-            + ` turn to wake${among}, for ${why}`);
+            + ` turn to wake, for ${why}: ${late.map(source => source.settings.name).join(" ")}`);
     }
 
     // Every source still asleep woken at once, as a closing wants none.
@@ -15973,6 +15982,7 @@ Scope {
                 enabled: root.opening || root.fillFinding
                 onPressed: mouse => {
                     root.filled("click");
+                    root.followRest("a click");
                     root.fillFound("click");
                     mouse.accepted = false;
                 }

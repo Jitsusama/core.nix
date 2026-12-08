@@ -76,9 +76,9 @@ WAKE_ROUNDED_MS = 2
 FILLED_SAID = b"launcher: filled the opening in "
 # What the launcher says as sources still waiting to wake follow its open for something that
 # wants their rows at once, and what it warns where one's rows were wanted before it followed.
-FOLLOWED_EARLY = b"followed its open before their turn to wake"
-# The same line where the source of the row stepped into, Keyboard's, was one of them.
-STEPPED_WAITING = b"keyboard among them, for a step"
+FOLLOWED_EARLY = re.compile(rb"followed its open before their turn to wake, for a key: ")
+# The same line where the source of the row stepped into, Keyboard's, was one of those it names.
+STEPPED_WAITING = re.compile(FOLLOWED_EARLY.pattern + rb"[^\n]*\bkeyboard\b")
 # The place stepped into for it, home's tenth row here, whose source is the twenty-sixth woken.
 STEPPED = "Keyboard"
 WANTED_UNFOLLOWED = b"rows were wanted before it followed the launcher's open"
@@ -2223,7 +2223,10 @@ def test_keys_typed_as_it_opens_land_and_are_found(shell: Shell) -> None:
 
 
 def wanted_as_sources_wake(
-    shell: Shell, want: Callable[[], None], wanted: Callable[[Json], bool], waited: bytes
+    shell: Shell,
+    want: Callable[[], None],
+    wanted: Callable[[Json], bool],
+    waited: re.Pattern[bytes],
 ) -> None:
     """Want rows at once in a kept opening whose sources still wait, each following first.
 
@@ -2249,11 +2252,11 @@ def wanted_as_sources_wake(
                 f" {said.decode(errors='replace').splitlines()[-40:]}"
             )
             shell.close_launcher()
-            if waited in said:
+            if waited.search(said):
                 return
     finally:
         shell.as_account(shell.ipc("wakeEachAlone", "false"))
-    pytest.fail(f"in none of {WAKES_HELD} openings did the launcher say {waited!r}")
+    pytest.fail(f"in none of {WAKES_HELD} openings did the launcher say {waited.pattern!r}")
 
 
 def test_a_word_typed_as_a_kept_openings_sources_wake_has_each_follow_first(shell: Shell) -> None:
