@@ -145,9 +145,11 @@ fn a_tree_at_another_commit_is_told_what_stands_there_and_is_left() {
                 "{ONLY}this tree is at {}, not {}; and a merge of origin's main into \
                  this tree as it stands would write over ours, p, q and 2 more, which \
                  isn't committed, without a word where git ignores the file: before \
-                 main is taken in here, move what is named away or commit it and ask \
-                 merge-net ready again, which names any other that stands there",
+                 main is taken in here, move what is named away or commit it, then ask \
+                 merge-net ready of {} here again, which names any other that stands \
+                 there",
                 short(&back),
+                short(&head),
                 short(&head)
             ))),
             "nobody's\n"

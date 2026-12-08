@@ -310,7 +310,7 @@ fn left(asked: &Asked, head: &str, why: Option<String>) -> Brought {
     match stands {
         Ok(way) if way.is_empty() => Brought::Left(Some(why)),
         Ok(way) if head == asked.commit => Brought::Stuck(format!("{why}; {}", stands_too(&way))),
-        Ok(way) => Brought::Left(Some(format!("{why}; {}", stands_here(&way)))),
+        Ok(way) => Brought::Left(Some(format!("{why}; {}", stands_here(&way, asked.commit)))),
         Err(unread) => Brought::Left(Some(format!(
             "{why}; {}, so whether a merge by hand writes over a file here isn't known",
             plainly(&unread)
