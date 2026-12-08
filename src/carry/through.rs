@@ -217,19 +217,24 @@ impl Through {
     }
 }
 
-/// Whether `here`, this machine, and `far` are two workers beside
-/// each other: each declares itself a worker, and neither says the
-/// other made it, as two rooms of one maker are. The link between
-/// such two says of a quest only its handover, and only of one
-/// given ([`crate::share::exchange`]), whichever way that link was
-/// made: a room reaches the room beside it by a key's link and no
-/// provider's, so it isn't marked a worker here, and one paid for
-/// that names no day it leaves reads as one of the person's own in
-/// the cloud. A machine and the one that made it link as a maker
-/// and its room do, whatever both declare, and share as they did.
-/// Which machine made one is that machine's own word
-/// ([`crate::facts::Machine::made_by`]): one that says untruly that
-/// this machine made it is no worker beside it by this.
+/// Whether `far` is a worker beside `here`, this machine, to this
+/// machine's end of their link: each declares itself a worker, and
+/// this machine's own record names no `far` as having made it. The
+/// link between such two says of a quest only its handover, and
+/// only of one given ([`crate::share::exchange`]), whichever way
+/// that link was made: a room reaches the room beside it by a key's
+/// link and no provider's, so it isn't marked a worker here, and
+/// one paid for that names no day it leaves reads as one of the
+/// person's own in the cloud. By reading the link, a machine's end
+/// toward the one that made it serves every quest shared, whatever
+/// both declare, and that maker's end toward it is a worker's
+/// beside it where both declare so and no provider's link reaches
+/// it: so only this machine's record of its own maker leaves the
+/// gift out, and nothing `far` says of who made it moves it. Where
+/// that record names `far` and the link in use came in by a key
+/// that released nothing, the link is a worker's beside it all the
+/// same, and the quest is only offered: nothing here reads how the
+/// link stands.
 fn workers_beside(
     here: Option<&crate::facts::Machine>,
     far: Option<&crate::facts::Machine>,
@@ -240,9 +245,8 @@ fn workers_beside(
         declared.is_some_and(crate::declared::Declared::is_worker)
     };
     let made = |one: &Machine, by: &Machine| one.made_by.as_deref() == Some(by.name.as_str());
-    here.zip(far).is_some_and(|(here, far)| {
-        works(here) && works(far) && !made(here, far) && !made(far, here)
-    })
+    here.zip(far)
+        .is_some_and(|(here, far)| works(here) && works(far) && !made(here, far))
 }
 
 /// Whether `linked`, as [`Through::linked`] gives it, is out of reach with
@@ -3646,8 +3650,9 @@ mod tests {
     // fell wherever both machines declare themselves a worker, so a
     // room carrying to the paid-for machine that made it was refused
     // on a login it had carried, and each carry that gave already
-    // said the new words of the machine it gave to. Two workers are
-    // beside each other only where neither says the other made it.
+    // said the new words of the machine it gave to. A machine's own
+    // maker is no worker beside it. The maker's side of this was
+    // wrong as first written here, and is held by the test above.
     #[test]
     fn a_room_and_the_machine_that_made_it_share_as_before_the_gift_to_a_room_beside() {
         use super::{Hands, Places, Through};
@@ -3701,12 +3706,12 @@ mod tests {
              that machine is offered the quest and given nothing, as it was"
         );
         let mut maker = sharing(vec![paid("kestrel", None), paid("tern", Some("kestrel"))]);
-        maker
+        let refused = maker
             .share(quest, "tern")
-            .expect("shared with a machine this one made, login and all");
+            .expect_err("a login is refused a worker beside this one");
         assert!(
-            !places.given("tern", quest),
-            "and so is a machine this one made that no provider's link reaches"
+            refused.contains(" isn't given to tern, a worker as this machine is; "),
+            "a machine this one made is a worker beside it to its own end: {refused}"
         );
         // Lent by a provider's link for agents, as a room is.
         let worker = facts::Machine {
