@@ -171,6 +171,16 @@ fn an_unread_head_hiding_a_pin_from_diff_waits() {
 fn an_unread_head_changing_the_gate_waits() {
     let repo = pinned_then_put_back("taken-the-gate");
     let head = git_in(&repo, &["rev-parse", "HEAD"]);
+    assert_eq!(
+        THE_GATE,
+        [
+            "tools/merge-net/src/earlier/pins.rs",
+            "tools/merge-net/src/earlier/same.rs",
+            "tools/merge-net/src/gits.rs",
+        ],
+        "a file that judges whether a head needs a round left those a head can't \
+         change unread, or one joined them unsaid here"
+    );
     for gate in THE_GATE {
         let waits = taken(&repo, (&head, "main", &[gate]), &unmerged());
         assert!(

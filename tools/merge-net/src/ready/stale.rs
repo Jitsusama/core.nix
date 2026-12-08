@@ -4,8 +4,13 @@
 //! edits to them left every case passing.
 //!
 //! A critical finding a round left undecided is said first, alone. A
-//! head behind main is told to take main in, and nothing runs or is
-//! kept for it: a run there would check it against its old base. A head
+//! head behind main has main taken in where its tree is `ready`'s to
+//! move, and its run started at the head that makes, which keeps the
+//! line its change counts (`brought.rs`). Elsewhere it is told to take
+//! main in, after why its tree was left where that is said, and
+//! nothing runs or is kept for it: a run there would check it against
+//! its old base. A tree that was moved and isn't as it was is told
+//! that and nothing after it. A head
 //! on main has its run started, after each step of its own that still
 //! stands before the merge is said, so needs, a VM test it names or a
 //! draft are its writer's to settle beside the run's 13 minutes, not
@@ -20,6 +25,7 @@
 //! was sent to run again is kept only where this ask sent it
 //! (`rerun::Offered`).
 
+use super::brought::Brought;
 use super::own::Stands;
 
 /// What a writer is told where something to run at the head was said
@@ -33,7 +39,10 @@ const WHERE: &str = "the steps above are the head's own and no part of the run s
 pub trait Asks {
     /// What a review round left to decide before any merge, if it did.
     fn round(&self) -> Result<(), String>;
-    /// What a head behind main is told.
+    /// Take main in at a head behind it, in the asking tree, and start
+    /// its run at the head that makes, or leave the tree as it is.
+    fn bring_up(&self) -> Brought;
+    /// What a head behind main is told where its tree was left.
     fn take_main_in(&self) -> String;
     /// Say each step of the head's own that stands before its merge:
     /// what stands, and whether something to run was said.
@@ -43,6 +52,8 @@ pub trait Asks {
     fn run_again(&self) -> (bool, String);
     /// Keep the line that counts the head as sent to run again.
     fn keep(&self);
+    /// Keep that line for `head`, which took main in.
+    fn keep_at(&self, head: &str);
     /// Tell the writer `said`.
     fn tell(&self, said: &str);
 }
@@ -55,7 +66,22 @@ pub fn settle(behind: bool, asks: &dyn Asks) {
         return;
     }
     if behind {
-        asks.tell(&asks.take_main_in());
+        match asks.bring_up() {
+            Brought::Taken { head, sent, said } => {
+                if sent {
+                    asks.keep_at(&head);
+                }
+                asks.tell(&said);
+            }
+            Brought::Left(why) => {
+                if let Some(why) = why {
+                    asks.tell(&why);
+                }
+                asks.tell(&asks.take_main_in());
+            }
+            // Taking main in is no step for a tree in an unknown state.
+            Brought::Stuck(said) => asks.tell(&said),
+        }
         return;
     }
     // The run starts whatever they say.
@@ -81,6 +107,7 @@ mod tests {
         round: Result<(), String>,
         sent: bool,
         stands: Stands,
+        brought: Brought,
         did: RefCell<Vec<String>>,
     }
 
@@ -90,6 +117,7 @@ mod tests {
                 round,
                 sent,
                 stands: Stands::default(),
+                brought: Brought::Left(None),
                 did: RefCell::default(),
             }
         }
@@ -110,6 +138,10 @@ mod tests {
             self.does("round");
             self.round.clone()
         }
+        fn bring_up(&self) -> Brought {
+            self.does("bring up");
+            self.brought.clone()
+        }
         fn take_main_in(&self) -> String {
             "take main in".to_owned()
         }
@@ -124,17 +156,73 @@ mod tests {
         fn keep(&self) {
             self.does("keep");
         }
+        fn keep_at(&self, head: &str) {
+            self.does(&format!("keep at {head}"));
+        }
         fn tell(&self, said: &str) {
             self.does(&format!("tell: {said}"));
         }
     }
 
     #[test]
-    fn a_head_behind_main_is_told_to_take_main_in_and_nothing_runs_or_is_kept() {
+    fn a_head_behind_main_whose_tree_is_left_is_told_to_take_main_in_and_nothing_is_kept() {
         assert_eq!(
             Head::new(Ok(()), true).settled(true),
-            ["round", "tell: take main in"],
-            "a stale head behind main wasn't told to take main in, and that alone"
+            ["round", "bring up", "tell: take main in"],
+            "a stale head behind main whose tree was left wasn't told to take main in, \
+             and that alone"
+        );
+        let told = Head {
+            brought: Brought::Left(Some("the tree is on no branch".to_owned())),
+            ..Head::new(Ok(()), true)
+        };
+        assert_eq!(
+            told.settled(true),
+            [
+                "round",
+                "bring up",
+                "tell: the tree is on no branch",
+                "tell: take main in"
+            ],
+            "a head whose tree was left wasn't told why, or to take main in last"
+        );
+        let stuck = Head {
+            brought: Brought::Stuck("the tree isn't as it was".to_owned()),
+            ..Head::new(Ok(()), true)
+        };
+        assert_eq!(
+            stuck.settled(true),
+            ["round", "bring up", "tell: the tree isn't as it was"],
+            "a head whose tree was moved and isn't as it was wasn't told that alone, \
+             with no step said for a tree in an unknown state"
+        );
+    }
+
+    #[test]
+    fn a_head_behind_main_that_had_main_taken_in_is_counted_at_the_head_that_made() {
+        let taken = |sent| Head {
+            brought: Brought::Taken {
+                head: "new".to_owned(),
+                sent,
+                said: "main was taken in".to_owned(),
+            },
+            ..Head::new(Ok(()), true)
+        };
+        assert_eq!(
+            taken(true).settled(true),
+            [
+                "round",
+                "bring up",
+                "keep at new",
+                "tell: main was taken in"
+            ],
+            "a head that had main taken in wasn't counted at the head that made, or was \
+             told to take main in all the same"
+        );
+        assert_eq!(
+            taken(false).settled(true),
+            ["round", "bring up", "tell: main was taken in"],
+            "a head whose run this ask didn't send was counted as sent again"
         );
     }
 

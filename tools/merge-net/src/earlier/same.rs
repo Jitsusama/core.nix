@@ -194,11 +194,14 @@ fn added_pin(repo: &Path, commit: &str, main: &str) -> Result<Option<String>, St
 }
 
 /// The files that judge whether a head needs a round, which a head of its
-/// own could otherwise widen unread: the pins it vouches for and the
-/// matcher that holds the rest.
-const THE_GATE: [&str; 2] = [
+/// own could otherwise widen unread: the pins it vouches for, the
+/// matcher that holds the rest, and the ids the matcher tells two
+/// commits to be one change by. The trees a pass is carried by are
+/// asked in the same file and judge no round.
+const THE_GATE: [&str; 3] = [
     "tools/merge-net/src/earlier/pins.rs",
     "tools/merge-net/src/earlier/same.rs",
+    "tools/merge-net/src/gits.rs",
 ];
 
 /// [`judged_in_repo`], told as what it says.

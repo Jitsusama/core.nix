@@ -408,12 +408,21 @@ fn needs_heard(
     asked.push(commit);
     gated::heard(&asked, &speaks).or_else(|| {
         let records = ready::recent_records();
-        let earlier = earlier::same::same_change(commit, main, files, &records, gits::patch_id);
+        let found = earlier::same::same_change(commit, main, files, &records, gits::patch_id);
+        let earlier = carried_of(Path::new("."), main, commit, found);
         gated::heard(
             &earlier.iter().map(String::as_str).collect::<Vec<_>>(),
             &speaks,
         )
     })
+}
+
+/// Those of `found`, the earlier commits the id of `commit`'s change
+/// found, whose `needs` answer is carried to it: as a pass is, only to
+/// the head's own tree (`gits::carried`).
+fn carried_of(repo: &Path, main: &str, commit: &str, mut found: Vec<String>) -> Vec<String> {
+    found.retain(|passed| gits::carried(repo, main, passed, commit));
+    found
 }
 
 /// What to do about `commit`, which must run again: wait for the run
@@ -453,6 +462,15 @@ impl ready::stale::Asks for Stale<'_> {
         round_beside(self.commit, self.main, self.files)
     }
 
+    fn bring_up(&self) -> ready::brought::Brought {
+        ready::brought::here(self.commit, self.main).after(&format!(
+            "the same change passed at {}, but origin's main has since moved {}, which \
+             its run didn't see",
+            short(self.checked),
+            ready::plainly(&self.shared.join(", "))
+        ))
+    }
+
     fn take_main_in(&self) -> String {
         ready::passes::behind(self.commit, self.main, self.checked, self.shared)
     }
@@ -477,8 +495,12 @@ impl ready::stale::Asks for Stale<'_> {
     }
 
     fn keep(&self) {
+        self.keep_at(self.commit);
+    }
+
+    fn keep_at(&self, head: &str) {
         answers::keep(
-            self.commit,
+            head,
             answers::Verdict::Regate(answers::Rerun::Files),
             self.shared,
         );
@@ -604,11 +626,6 @@ fn status() -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// The paths renamed or deleted from `base` to `head`, by their old names.
-fn gone(base: &str, head: &str) -> Result<Vec<String>, String> {
-    ready::gone_in(Path::new("."), base, head)
-}
-
 /// The files `to` changes from `from` in the repo at `repo`, renames
 /// apart, so a file moved away is named on both sides and a lock renamed
 /// out of the way is still seen as touched. They're read as git writes
@@ -709,6 +726,45 @@ mod tests {
             .unwrap();
         assert!(ran.status.success(), "git {arguments:?}: {ran:?}");
         String::from_utf8_lossy(&ran.stdout).trim().to_owned()
+    }
+
+    /// An empty repository in a folder of the temporary one named for
+    /// `name`, on main.
+    pub(crate) fn scratch(name: &str) -> PathBuf {
+        let repo = env::temp_dir().join(format!("merge-net-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&repo);
+        fs::create_dir_all(&repo).unwrap();
+        git_in(&repo, &["init", "-q", "-b", "main"]);
+        repo
+    }
+
+    #[test]
+    fn a_needs_answer_is_carried_to_the_same_change_made_again_and_not_to_another() {
+        let repo = scratch("needs-carried");
+        fs::write(repo.join("w"), "a\n").unwrap();
+        git_in(&repo, &["add", "w"]);
+        let base = commit(&repo, "a\n");
+        let passed = commit(&repo, "a\nb\n");
+        git_in(&repo, &["checkout", "-q", &base]);
+        let other = commit(&repo, "a\nc\n");
+        // Main moves another file, and the change is made again on it.
+        git_in(&repo, &["checkout", "-q", &base]);
+        fs::write(repo.join("moved"), "since\n").unwrap();
+        git_in(&repo, &["add", "moved"]);
+        let main = commit(&repo, "a\n");
+        let head = commit(&repo, "a\nb\n");
+        let kept = carried_of(&repo, &main, &head, vec![other.clone(), passed.clone()]);
+        // Told the base as main, the head is read as cut from there,
+        // moving main's file itself, and is no one's change made again.
+        let older = carried_of(&repo, &base, &head, vec![other, passed.clone()]);
+        fs::remove_dir_all(&repo).unwrap();
+        assert_eq!(
+            [kept, older],
+            [vec![passed], Vec::new()],
+            "a needs answer wasn't carried to the same change made again on a main that \
+             moved, was carried to a commit that makes another tree, or each commit's \
+             base wasn't read against the main handed on"
+        );
     }
 
     /// Commits `words` as the file `w` and gives the commit.

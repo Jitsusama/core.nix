@@ -7342,8 +7342,15 @@ Scope {
     // is then listed in the place's own order, the selection on the first
     // row unless Joel moved it to one that still stands: kept in place,
     // what stood for it stayed above it, gone, with the cursor on it.
+    // The place is the deepest step held that has a source, since a row
+    // of its own stepped into, as a group of Emoji is, has none and is
+    // searched by that source all the same (SearchStands.js's placeTurns):
+    // asked of the last step alone, a late answer inside a group came in
+    // under what stood for it, each still listed as found, since the
+    // group offers it, so gr led with Goblin (2026-12-08).
     function standsForItsAnswer() {
-        return held.length > 0 && held[held.length - 1].row.from?.standsForItsAnswer === true;
+        const sources = held.map(step => step.row.from ?? null).filter(from => from !== null);
+        return sources[sources.length - 1]?.standsForItsAnswer === true;
     }
 
     // Given `ordered`, a place's rows take its own order rather than the

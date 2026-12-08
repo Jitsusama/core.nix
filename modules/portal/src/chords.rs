@@ -121,7 +121,7 @@ mod tests {
     use crossterm::event::{Event, KeyCode};
 
     use super::*;
-    use crate::modes::{Does, Mode, Modes, Motion, Move, Seek, Span, Step};
+    use crate::modes::{Does, Mode, Modes, Motion, Move, Put, Seek, Span, Step};
     use crate::pressed::{ALT, CONTROL, NONE, SHIFT, key, pressed};
 
     /// Where a key works, as the file says it.
@@ -414,6 +414,7 @@ mod tests {
         }
         let scrolled = |to: Move| (vec![Does::Scroll(to)], Mode::Normal);
         let went = |by: Motion| (vec![Does::Go(by, 1)], Mode::Normal);
+        let parted = |back: bool| Does::Part { back, times: 1 };
         let chose = |by: i32| (vec![Does::Choose(Step::By(by))], from.clone());
         // A line with only the first of its letters left on it.
         let left = |letters: fn(&str) -> usize| match from {
@@ -481,12 +482,17 @@ mod tests {
             "screen-up" => scrolled(Move::Screen { back: true }),
             "first" => scrolled(Move::Top),
             "last" => scrolled(Move::Bottom),
+            "place-top" => scrolled(Move::Put(Put::Top)),
+            "place-middle" => scrolled(Move::Put(Put::Middle)),
+            "place-bottom" => scrolled(Move::Put(Put::Bottom)),
             "command-line" => (vec![], Mode::Command(String::new())),
             "select" => (vec![Does::Select(Span::Letters)], Mode::Normal),
             "select-lines" => (vec![Does::Select(Span::Lines)], Mode::Normal),
             "copy-selection" => (vec![Does::Yank], Mode::Normal),
             "open" => (vec![Does::Open], from.clone()),
             "outline" => (vec![Does::Outline], Mode::Listed(String::new())),
+            "heading-on" => (vec![parted(false)], Mode::Normal),
+            "heading-back" => (vec![parted(true)], Mode::Normal),
             "next-row" => chose(1),
             "previous-row" => chose(-1),
             "delete-letter" => left(|typed| typed.len() - 1),

@@ -417,8 +417,9 @@ esac
 /// it was given, and journals the build as sent from the lent builder, as
 /// `nix-offload there` does. Once a test writes `takes-changed`, it says
 /// it takes `--changed`, `takes-never-ask` adds `--never-ask`,
-/// `takes-first` adds `--first`, and `takes-builds-itself` adds that
-/// this machine builds for itself. A run
+/// `takes-first` adds `--first`, `takes-builds-itself` adds that
+/// this machine builds for itself, and `takes-waits-behind` that it has
+/// a run told to wait behind do so. A run
 /// sent so is recorded with the folder it started in, and whether it
 /// asked to wait for its turn in `changed-waits`, and exits with
 /// `changed-exit`'s number, or 0. Once a test writes `sends-once`, no
@@ -435,6 +436,7 @@ if [ "$2" = --takes ]; then
   [ -f "$STAND_IN/takes-changed" ] && printf 'tree\nchanged\n'
   [ -f "$STAND_IN/takes-never-ask" ] && printf 'never-ask\n'
   [ -f "$STAND_IN/takes-first" ] && printf 'first\n'
+  [ -f "$STAND_IN/takes-waits-behind" ] && printf 'waits-behind\n'
   [ -f "$STAND_IN/takes-builds-itself" ] && printf 'builds-itself\n'
   exit 0
 fi
@@ -624,6 +626,9 @@ impl StandIn {
             // The stand-in nix-store's store is its folder, as Nix is
             // told of a store elsewhere than /nix/store.
             .env("NIX_STORE_DIR", &self.folder)
+            // Unset, whatever the run of the tests was itself told, so a
+            // case reads only what changed-checks sets.
+            .env_remove("NIX_OFFLOAD_WAITS_HERE")
             .envs(told.iter().copied())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())

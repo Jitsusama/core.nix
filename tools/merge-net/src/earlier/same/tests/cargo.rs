@@ -173,6 +173,8 @@ fn tests_are_left_out_of_a_change_wherever_in_the_tree_it_is_asked_of() {
     for (file, words) in [
         ("w", "a\n"),
         ("a/tests.rs", "one\n"),
+        ("a/x.test.ts", "one\n"),
+        ("a/test_x.py", "one\n"),
         ("b/kept", "one\n"),
         ("relay/Cargo.toml", "[package]\n"),
         ("relay/tests/relay.rs", "one\n"),
@@ -192,12 +194,16 @@ fn tests_are_left_out_of_a_change_wherever_in_the_tree_it_is_asked_of() {
     };
     let read = moved(&["w"]);
     let named = moved(&["a/tests.rs"]);
+    let scripts = moved(&["a/x.test.ts"]);
+    let pythons = moved(&["a/test_x.py"]);
     let cargos = moved(&["relay/tests/relay.rs"]);
     let below = repo.join("b");
     let ids = [
         untested_patch_id(&repo, &base, &read),
         untested_patch_id(&repo, &base, &cargos),
         untested_patch_id(&below, &base, &named),
+        untested_patch_id(&below, &base, &scripts),
+        untested_patch_id(&below, &base, &pythons),
         untested_patch_id(&below, &base, &cargos),
     ];
     fs::remove_dir_all(&repo).unwrap();
