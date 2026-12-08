@@ -195,7 +195,8 @@ Programs run beside the repository rather than built into the command:
   tests for Rust under `src`, `tests/NAME.rs` for that file, and
   every target for Rust anywhere else, for a file under `src` or
   `tests` that is no Rust (a folder's `README.md` no Rust names for
-  the compiler aside, which asks for none), for a name git quotes,
+  the compiler aside, which asks for none where every such name
+  could be read), for a name git quotes,
   for a program the commits remove, for `Cargo.toml`, or for a test
   those targets never name. So a `test`
   commit that changes the library's own code, breaking a program it
