@@ -130,3 +130,36 @@ async fn a_strict_hold_reads_no_words_of_another_seats_and_is_told_why() {
         );
     }
 }
+
+// HBZALA's reading of #1691 (969590f5, 8 December): the most a hold
+// asks for is its own word, a number of any size, so what it is
+// answered is bounded by what its node keeps and never by the ask.
+#[tokio::test]
+async fn a_limit_far_past_what_the_node_keeps_answers_what_it_keeps() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let id = asked(&room);
+    let kept = answered(
+        &room,
+        Request::Messages {
+            groups: Pattern::everything(),
+            limit: usize::MAX,
+        },
+    );
+    assert_eq!(
+        kept["Ok"]["Messages"].as_array().map(Vec::len),
+        Some(1),
+        "the node keeps the one question: {kept}"
+    );
+    let reader = client_of(&room);
+    tokio::task::spawn_blocking(move || {
+        let mut reader = reader;
+        for limit in [json!(1_000_000_000_000_u64), json!(u64::MAX)] {
+            let read = reader.ask(&json!({"Messages": {"groups": ">", "limit": limit}}));
+            assert_eq!(read, kept, "a limit of {limit} answers the one it keeps");
+            assert_eq!(read["Ok"]["Messages"][0]["id"], id, "whole: {read}");
+        }
+    })
+    .await
+    .expect("the reader's run");
+}

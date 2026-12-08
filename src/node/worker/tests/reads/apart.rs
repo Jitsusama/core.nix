@@ -203,6 +203,54 @@ fn an_answer_made_as_its_hold_says_strict_is_not_sent() {
     });
 }
 
+// HBZALA's reading of #1691 (969590f5, 8 December): the latest
+// messages joined what a hold reads at this door, a stranger's text
+// among them, so the cut-off that keeps an answer made as its hold
+// said strict is held for them too.
+#[test]
+fn the_messages_made_as_their_hold_says_strict_are_not_sent() {
+    one_thread_apart().block_on(async {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = room(dir.path(), Some("\"fence\""));
+        let now = jiff::Timestamp::now();
+        let id = format!("{}-KESTRL-1-00000001", now.as_millisecond());
+        let sent = json!({
+            "v": 1, "id": id, "at": now.to_string(), "from": "KESTRL",
+            "to": ["@OTHER1"], "intent": "question", "text": "which build is yours?",
+            "pid": 1,
+        });
+        room.store.send_here(&id, sent);
+        room.read_message(&id);
+        // Said as the answer's line begins: after the hold was last
+        // asked of, and before anything is sent.
+        as_a_line_begins_apart({
+            let held = room.held.clone();
+            move || {
+                crate::hold::say_fenced(&held, "5e551011", Kind::Strict).expect("strict is said");
+            }
+        })
+        .await;
+        let reader = client_of(&room);
+        let (read, hung_up) = on_a_thread(move || {
+            let mut reader = reader.patient(PATIENCE);
+            let latest = json!({"Messages": {"groups": ">", "limit": 20}});
+            (reader.ask(&latest), reader.hung_up())
+        })
+        .await;
+        assert!(
+            read["Err"]
+                .as_str()
+                .is_some_and(|why| why.contains("has said since this connection opened")),
+            "the cut-off, and no message, reaches a hold that has said strict since: {read}"
+        );
+        assert!(
+            !read.to_string().contains("which build is yours?"),
+            "nothing a stranger wrote is in what it was sent: {read}"
+        );
+        assert!(hung_up, "and nothing made follows the refusal");
+    });
+}
+
 /// Whether `waits` is still waiting once it has been asked the once.
 async fn waits_on<T>(waits: std::pin::Pin<&mut impl Future<Output = T>>) -> bool {
     let mut waits = waits;

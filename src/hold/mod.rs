@@ -315,6 +315,35 @@ pub fn fenced(dir: &Path, id: &str) -> PathBuf {
 /// What a held program is told the path of [`parked`] in.
 pub const PARKED_SAID: &str = "MYCELIUM_PARKED";
 
+/// What a held program is told the id of its hold in.
+pub const HELD_SAID: &str = "MYCELIUM_HELD";
+
+/// Marks the hold of the program running this as parked, in the file
+/// its holder named it ([`PARKED_SAID`]), as that program does just
+/// before it quits to park: written empty, over nothing, so a mark
+/// that stands is left, a link there isn't followed and nothing waits
+/// on a pipe in its place. False where no holder named it one, as a
+/// program in no hold is named none.
+///
+/// # Errors
+///
+/// When the mark can't be written, so what quits to park next never
+/// takes it for marked.
+pub fn say_parked() -> io::Result<bool> {
+    use rustix::fs::{Mode, OFlags};
+    let Some(mark) = std::env::var_os(PARKED_SAID).filter(|mark| !mark.is_empty()) else {
+        return Ok(false);
+    };
+    let marking = OFlags::WRONLY
+        | OFlags::CREATE
+        | OFlags::NOFOLLOW
+        | OFlags::NONBLOCK
+        | OFlags::NOCTTY
+        | OFlags::CLOEXEC;
+    rustix::fs::open(Path::new(&mark), marking, Mode::RUSR | Mode::WUSR)?;
+    Ok(true)
+}
+
 /// The file a program held as `id` in `dir` writes, naming its pi host,
 /// once that host answers it ([`say_reached`]), kept until the holder
 /// ends, so a later run that finds none knows its host was here and is

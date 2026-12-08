@@ -8,7 +8,9 @@
 //! to end, would give it only its own few seconds. The holder is told
 //! once the program has gone, or its grace is over. A record whose holder
 //! no longer answers on its socket is stale, its pids perhaps another's
-//! by now, so nothing it names is signalled.
+//! by now, so nothing it names is signalled. A record longer than is
+//! read names nothing that can be told either, so its hold is ended by
+//! its holder alone, the process the kernel says listens at its socket.
 //!
 //! Long because its tests, over half of it, each end a hold that
 //! processes started for it stand in for.
@@ -142,12 +144,33 @@ pub enum Ending {
 ///
 /// When nothing is held as `id`, when its holder no longer answers (its
 /// record and socket are then taken away, nothing signalled), when its
-/// record is longer than is read while its holder answers (nothing is
-/// then signalled or taken away), or when its record or socket can't
-/// be taken away.
+/// record is longer than is read and the system doesn't say who
+/// listens at its socket (nothing is then signalled or taken away), or
+/// when its record or socket can't be taken away.
 pub fn end(dir: &Path, id: &str, grace: Duration) -> io::Result<Ending> {
-    let one = answering(dir, id)?;
-    ended(dir, &one, grace)
+    match answering(dir, id)? {
+        Answers::Read(one) => ended(dir, &one, grace),
+        Answers::Unread {
+            holder: Some(holder),
+            ..
+        } => ended_by_holder(dir, id, holder, grace),
+        Answers::Unread { long, holder: None } => Err(io::Error::other(format!(
+            "the record of {id} is {long} bytes, longer than the {RECORD_MOST} read of one, \
+             its holder still answers, and this system doesn't say which process that is, \
+             so nothing is signalled and nothing of it is taken away: end the process that \
+             listens at {}, and ask again",
+            socket(dir, id).display()
+        ))),
+    }
+}
+
+/// Whether what is held as `id` in `dir` is in no list of what is held
+/// there only because its record is longer than is read: [`end`] still
+/// ends it, by its holder, where whoever asks may end a hold whose
+/// record says nothing of who runs in it.
+#[must_use]
+pub fn unread(dir: &Path, id: &str) -> bool {
+    left_behind(dir, id) && longer(dir, id).is_some()
 }
 
 /// Ends the session held as `id` in `dir` as [`end`] does, but only one
@@ -163,18 +186,38 @@ pub fn end(dir: &Path, id: &str, grace: Duration) -> io::Result<Ending> {
 ///
 /// # Errors
 ///
-/// As [`end`].
+/// As [`end`], and when its record is longer than is read, since
+/// whether it stands parked then can't be told: it is kept.
 pub fn end_parked(dir: &Path, id: &str) -> io::Result<Option<Ending>> {
-    let one = answering(dir, id)?;
+    let one = match answering(dir, id)? {
+        Answers::Read(one) => one,
+        Answers::Unread { long, .. } => {
+            return Err(io::Error::other(format!(
+                "the record of {id} is {long} bytes, longer than the {RECORD_MOST} read of \
+                 one, so whether it stands parked can't be told and it is kept: \
+                 `mycelium holds {id} end` ends it, by the holder at its socket"
+            )));
+        }
+    };
     if !one.parked || wake(dir, id).symlink_metadata().is_ok() {
         return Ok(None);
     }
     ended(dir, &one, GRACE).map(Some)
 }
 
+/// What is held as an id by a holder that answers ([`answering`]).
+enum Answers {
+    /// Its record, as read.
+    Read(Held),
+    /// Its record is `long` bytes, longer than is read, so nothing it
+    /// names can be told; its `holder` is the process the kernel says
+    /// listens at its socket, where the system says one.
+    Unread { long: u64, holder: Option<Pid> },
+}
+
 /// What is held as `id` in `dir` by a holder that answers, or what
 /// [`end`] says of a hold it signals nothing of.
-fn answering(dir: &Path, id: &str) -> io::Result<Held> {
+fn answering(dir: &Path, id: &str) -> io::Result<Answers> {
     let Some(one) = held(dir).into_iter().find(|one| one.id == id) else {
         // A holder killed outright is no longer listed, but what it
         // left still says it holds the session.
@@ -182,14 +225,12 @@ fn answering(dir: &Path, id: &str) -> io::Result<Held> {
             // Nor is one whose record is longer than is read, which may
             // well run: what it names can't be told, and its record and
             // socket gone would leave its program where nothing finds it.
+            // Who answers at its socket is its holder, whatever it names.
             if let Some(long) = longer(dir, id)
-                && std::os::unix::net::UnixStream::connect(socket(dir, id)).is_ok()
+                && let Ok(answers) = std::os::unix::net::UnixStream::connect(socket(dir, id))
             {
-                return Err(io::Error::other(format!(
-                    "the record of {id} is {long} bytes, longer than the {RECORD_MOST} read \
-                     of one, and its holder still answers, so nothing is signalled and \
-                     nothing of it is taken away"
-                )));
+                let holder = listens(answers);
+                return Ok(Answers::Unread { long, holder });
             }
             take_away(dir, id)?;
             return Err(io::Error::new(
@@ -217,7 +258,49 @@ fn answering(dir: &Path, id: &str) -> io::Result<Held> {
             ),
         ));
     }
-    Ok(one)
+    Ok(Answers::Read(one))
+}
+
+/// The process that listens at the far end of `answers`, a connection
+/// just made to a hold's socket, as the kernel says it: none where
+/// this system says no process of a socket's far end. The connection
+/// joined the holder as a window that sends nothing, and leaves here.
+fn listens(answers: std::os::unix::net::UnixStream) -> Option<Pid> {
+    answers.set_nonblocking(true).ok()?;
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_io()
+        .build()
+        .ok()?;
+    let _within = runtime.enter();
+    let answers = tokio::net::UnixStream::from_std(answers).ok()?;
+    Pid::from_raw(answers.peer_cred().ok()?.pid()?)
+}
+
+/// Ends the hold `id` in `dir`, whose record is longer than is read,
+/// by `holder` alone, whom the kernel named at its socket
+/// ([`listens`]): nothing its record names is signalled. A holder told
+/// to end tells its program itself and gives it its own few seconds,
+/// so it is waited on as long as `grace` and killed past it, which
+/// hangs up its program's terminal. The end is marked as asked of no
+/// run, which a holder whose program is parked takes as asked; one
+/// whose program runs keeps it as the signal it was, as where no mark
+/// could be written.
+fn ended_by_holder(dir: &Path, id: &str, holder: Pid, grace: Duration) -> io::Result<Ending> {
+    mark(dir, id, None);
+    tell(Some(holder), None, Signal::TERM);
+    let ending = if gone_within(Some(holder), None, grace) {
+        Ending::Gently
+    } else {
+        tell(Some(holder), None, Signal::KILL);
+        if !gone_within(Some(holder), None, KILLED_WITHIN) {
+            return Err(io::Error::other(format!(
+                "what holds {id} was killed but hasn't gone within {KILLED_WITHIN:?}"
+            )));
+        }
+        Ending::Killed
+    };
+    take_away(dir, id)?;
+    Ok(ending)
 }
 
 /// Ends the hold `one` in `dir`, which [`answering`] read, as [`end`]
@@ -660,52 +743,81 @@ mod tests {
     // Round council-20261205T185859974-000004 (F10, F16) on #1098: a
     // record past what is read is in no list, so its end took a running
     // hold's record and socket away as a gone holder's, and its program
-    // ran on where nothing could find it.
+    // ran on where nothing could find it. The mend refused its end, and
+    // left the person no way to end it (Joel, 7 December: "NO BLOCKS
+    // UNLESS THEY PROVIDE VALUE! PERIOD!"): its holder is the one the
+    // kernel names at its socket, whatever its record says.
     #[test]
-    fn a_hold_whose_record_is_longer_than_is_read_is_left_while_it_answers() {
+    fn a_hold_whose_record_is_longer_than_is_read_ends_by_the_holder_at_its_socket() {
+        const TEST: &str =
+            "a_hold_whose_record_is_longer_than_is_read_ends_by_the_holder_at_its_socket";
+        if crate::stand_in::listening() {
+            return;
+        }
+        let test = format!("{}::{TEST}", module_path!());
         let dir = tempfile::tempdir().expect("a folder");
-        let (holding, running) = (holder(), program("echo ready; sleep 1000 & wait"));
-        let (holder, program) = (holding.pid(), running.pid());
-        let answers = holds(dir.path(), "long1", holder, program);
-        let (record, socket) = (dir.path().join("long1.json"), socket(dir.path(), "long1"));
+        // What its record names runs on, and is another's for all an
+        // end can tell.
+        let (named, running) = (holder(), program("echo ready; sleep 1000 & wait"));
         // A whole record, then spaces, as JSON lets one be, until it is
         // a byte past the most that is read of one.
-        let mut long = fs::read(&record).expect("its record");
-        long.resize((8 << 20) + 1, b' ');
-        fs::write(&record, long).expect("it is written longer");
-        assert!(held(dir.path()).is_empty(), "nothing lists it");
+        let lengthened = |id: &str| {
+            let record = dir.path().join(format!("{id}.json"));
+            let mut long = fs::read(&record).expect("its record");
+            long.resize((8 << 20) + 1, b' ');
+            fs::write(&record, long).expect("it is written longer");
+            record
+        };
+        for (id, deaf, ending) in [
+            ("long1", false, Ending::Gently),
+            ("long2", true, Ending::Killed),
+        ] {
+            drop(holds(dir.path(), id, named.pid(), running.pid()));
+            fs::remove_file(socket(dir.path(), id)).expect("its socket is its holder's to bind");
+            let holding = crate::stand_in::listens(&socket(dir.path(), id), &test, deaf);
+            let record = lengthened(id);
+            assert!(held(dir.path()).is_empty(), "nothing lists it");
 
-        let error = end(dir.path(), "long1", GRACE).expect_err("it is refused");
-        assert!(
-            error.to_string().contains("longer than"),
-            "it says why: {error}"
-        );
-        assert!(
-            record.exists() && socket.exists(),
-            "its record and socket are left"
-        );
-        assert!(
-            runs(holder) && runs(program),
-            "nothing it names is signalled"
-        );
+            // Whether it stands parked can't be told, so it is kept by
+            // what lets a parked hold go, which says what ends it.
+            let kept = end_parked(dir.path(), id).expect_err("it is kept");
+            assert!(
+                kept.to_string().contains(&format!("holds {id} end")),
+                "it says what ends it: {kept}"
+            );
+            assert!(runs(holding.pid()), "and its holder is told nothing");
+
+            let ended = end(dir.path(), id, Duration::from_secs(1)).expect("it ends");
+            assert_eq!(ended, ending, "{id} ends by its holder");
+            assert!(!runs(holding.pid()), "the holder at its socket has gone");
+            assert!(
+                !record.exists() && !socket(dir.path(), id).exists(),
+                "its record and socket are taken away"
+            );
+            assert!(
+                runs(named.pid()) && runs(running.pid()),
+                "nothing its unread record names is signalled"
+            );
+        }
 
         // Its holder gone, what it left goes as any other's does.
-        drop(answers);
-        unanswered(&socket);
-        let error = end(dir.path(), "long1", GRACE).expect_err("its holder has gone");
+        drop(holds(dir.path(), "long3", named.pid(), running.pid()));
+        let record = lengthened("long3");
+        unanswered(&socket(dir.path(), "long3"));
+        let error = end(dir.path(), "long3", GRACE).expect_err("its holder has gone");
         assert_eq!(error.kind(), io::ErrorKind::NotFound);
         assert!(
-            !record.exists() && !socket.exists(),
+            !record.exists() && !socket(dir.path(), "long3").exists(),
             "what it left goes once nothing answers"
         );
         assert!(
-            runs(holder) && runs(program),
+            runs(named.pid()) && runs(running.pid()),
             "and what its pids name now is left alone"
         );
 
         // A record that is read, of a holder that runs no more, goes
         // as it did though something answers at its socket: only one
-        // too long to read is taken for a hold that may run.
+        // too long to read is ended by who answers there.
         let mut ran = Command::new("true").spawn().expect("it starts");
         let gone = ran.id();
         ran.wait().expect("it ends");

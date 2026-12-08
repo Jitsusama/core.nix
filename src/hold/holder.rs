@@ -549,7 +549,7 @@ fn starting(
         .args(arguments)
         .envs(keeping_path(person, std::env::var("PATH").ok().as_deref()))
         .env("MYCELIUM_REALM", holding.realm)
-        .env("MYCELIUM_HELD", holding.id)
+        .env(super::HELD_SAID, holding.id)
         .env("MYCELIUM_WAKE", &files.waking)
         .env("MYCELIUM_AGAIN", &files.naming)
         .env("MYCELIUM_STEERS", &files.steering)
