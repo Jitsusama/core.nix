@@ -2,6 +2,8 @@
   the portal, opened in the account's kitty with its own configuration on the account's niri
   against a node and a cell standing in, titles its window by the cell that needs Joel, goes
   to Normal at Shift+Escape sent with Shift held, puts the line searched for on the desktop's
-  clipboard after a search, V and y, and closes the window at :q with it and kitty ending well;
+  clipboard after a search, V and y, follows in its finder's preview what the chosen cell does
+  now as the node says it changed with no key pressed, and closes the window at :q with it and
+  kitty ending well;
   the screen after each step is kept as a picture, and no step is held to what one shows
 ''

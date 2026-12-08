@@ -193,6 +193,9 @@ pub struct Window<Out: Write> {
     tell: Sender<Told>,
     /// Where the node is asked about a cell.
     asks: Sender<Asked>,
+    /// Where the thread that watches a cell's session is told which
+    /// cell the finder's choice rests on, or that it rests on none.
+    looks: Sender<Option<Cell>>,
     /// Where the node is asked since when the cells that need Joel
     /// have: a thread apart from the one asked about a cell, where
     /// each thing asked gives way to the next, so a cell he looks at
@@ -288,6 +291,10 @@ impl<Out: Write> Window<Out> {
             let _ = answers.send(Told::Reach(answered));
         });
         let answers = tell.clone();
+        let looks = reach::looking(opens.reach.clone(), move |answered| {
+            let _ = answers.send(Told::Reach(answered));
+        });
+        let answers = tell.clone();
         let reads = reach::asking(opens.reach, move |answered| {
             let _ = answers.send(Told::Reach(answered));
         });
@@ -310,6 +317,7 @@ impl<Out: Write> Window<Out> {
             join: 0,
             tell,
             asks,
+            looks,
             reads,
             order,
             waiting,
@@ -1147,6 +1155,8 @@ mod tests {
         told: Receiver<Told>,
         /// What the window asks the node, which a test answers itself.
         asked: Receiver<Asked>,
+        /// The cell it has the node's thread watch, or none.
+        looked: Receiver<Option<Cell>>,
         /// The waits it asks the node for, answered the same way.
         read: Receiver<Asked>,
     }
@@ -1211,6 +1221,8 @@ mod tests {
         // The thread that asks a node ends as its window lets it go.
         let (asks, asked) = mpsc::channel();
         window.asks = asks;
+        let (looks, looked) = mpsc::channel();
+        window.looks = looks;
         let (reads, read) = mpsc::channel();
         window.reads = reads;
         window.clock = || NOW;
@@ -1218,6 +1230,7 @@ mod tests {
             window,
             told,
             asked,
+            looked,
             read,
         }
     }
@@ -1433,16 +1446,19 @@ mod tests {
             self.leads('f');
         }
 
-        /// What the window has asked the node since this was last read.
+        /// What the window has asked the node since this was last
+        /// read: the cells it had watched, each as it was looked at,
+        /// and then what it asked of a cell.
         fn asked(&self) -> Vec<String> {
-            self.asked
-                .try_iter()
-                .map(|asked| match asked {
-                    Asked::Look(cell) => format!("look {}", cell.address),
-                    Asked::Join(cell) => format!("join {}", cell.address),
-                    Asked::Waits(_) => "waits".to_owned(),
-                })
-                .collect()
+            let looked = self.looked.try_iter().map(|looked| match looked {
+                Some(cell) => format!("look {}", cell.address),
+                None => "look away".to_owned(),
+            });
+            let asked = self.asked.try_iter().map(|asked| match asked {
+                Asked::Join(cell) => format!("join {}", cell.address),
+                Asked::Waits(_) => "waits".to_owned(),
+            });
+            looked.chain(asked).collect()
         }
 
         /// The cells whose waits the window has asked the node for
@@ -1454,7 +1470,7 @@ mod tests {
                     .map(|want| want.address.as_str())
                     .collect::<Vec<&str>>()
                     .join(" "),
-                Asked::Look(_) | Asked::Join(_) => "a cell".to_owned(),
+                Asked::Join(_) => "a cell".to_owned(),
             };
             self.read.try_iter().map(named).collect()
         }
@@ -1723,7 +1739,7 @@ mod tests {
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.asked();
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
-        assert_eq!(opened.asked(), ["join MIRROR"]);
+        assert_eq!(opened.asked(), ["look away", "join MIRROR"]);
     }
 
     #[test]
@@ -2377,6 +2393,8 @@ mod tests {
         let (asks, asked) = mpsc::channel();
         window.reads = asks.clone();
         window.asks = asks;
+        // Nothing here reads which cell is looked at.
+        window.looks = mpsc::channel().0;
         let mut parked = Parked {
             window,
             told,
@@ -2860,12 +2878,15 @@ mod tests {
         let read = Instant::now() + Duration::from_secs(2);
         opened.returns(read);
         assert_eq!(opened.window.modes.mode, Mode::Normal);
-        assert_eq!(opened.asked(), [""; 0], "Return past the list asked");
+        // The list gone, the session it looked at is watched no more.
+        let away = ["look away"];
+        assert_eq!(opened.asked(), away, "Return past the list asked");
         runs(&mut opened, "ls");
         assert_eq!(opened.asked(), ["look GATE01"]);
         opened.type_in("k");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
-        assert_eq!(opened.asked(), ["look MIRROR", "join MIRROR"]);
+        let joins = ["look MIRROR", "look away", "join MIRROR"];
+        assert_eq!(opened.asked(), joins, "Return on another cell");
     }
 
     #[test]
@@ -3191,7 +3212,8 @@ mod tests {
         opened.press(KeyCode::Up, KeyModifiers::NONE);
         assert_eq!(opened.asked(), ["look MIRROR"]);
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
-        assert_eq!(opened.asked(), ["join MIRROR"]);
+        // The cell is asked for, and its session watched no more.
+        assert_eq!(opened.asked(), ["look away", "join MIRROR"]);
         opened.finds();
         opened.type_in("no such cell");
         opened.asked();
@@ -3217,17 +3239,27 @@ mod tests {
         opened.finds();
         assert_eq!(opened.asked(), ["look MIRROR"]);
         let seen = json!({"presence": {"strip": {"now": {"text": "Polishing the glass"}}}});
-        let answered = Answered::Seen("MIRROR".to_owned(), Some(seen));
+        // The mirror's session is s2, which is what an answer goes by.
+        let answered = Answered::Seen("s2".to_owned(), Some(seen));
         opened.window.hear(Told::Reach(answered)).expect("it hears");
         opened.closes_the_finder();
         opened.type_in(" f");
-        assert_eq!(opened.asked(), ["look MIRROR"], "an old answer was kept");
+        // The finder gone, no session is watched; floated again, the
+        // mirror's is watched anew.
+        let again = ["look away", "look MIRROR"];
+        assert_eq!(opened.asked(), again, "an old answer was kept");
+        let says =
+            |opened: &Opened, words: &str| opened.rows().iter().any(|row| row.contains(words));
         assert!(
-            !opened.rows().iter().any(|row| row.contains("Polishing")),
+            !says(&opened, "Polishing"),
             "what the last finder was told is shown as now's"
         );
+        assert!(
+            says(&opened, "its lines aren't read yet"),
+            "lines the node hasn't said are left blank, as if it said none"
+        );
         // The node gives nothing; the next look at the choice asks again.
-        let nothing = Answered::Seen("MIRROR".to_owned(), None);
+        let nothing = Answered::Seen("s2".to_owned(), None);
         opened.window.hear(Told::Reach(nothing)).expect("it hears");
         let elsewhere = json!({"changed": [{"key": "cell:GATE01", "standing": "quiet"}]});
         let heard = Told::Node(Heard::Answer(elsewhere));
@@ -3239,11 +3271,68 @@ mod tests {
         );
         opened.type_in("m");
         assert_eq!(opened.asked(), ["look MIRROR"]);
-        // And a cell whose record moves is asked about again.
+        // Its session is watched, so what the node says of it is shown
+        // each time, and its cell's record moving asks nothing.
+        for now in ["Polishing the glass", "The glass is clear"] {
+            let seen = json!({"presence": {"strip": {"now": {"text": now}}}});
+            let answered = Answered::Seen("s2".to_owned(), Some(seen));
+            opened.window.hear(Told::Reach(answered)).expect("it hears");
+            assert!(says(&opened, now), "the preview doesn't say {now:?}");
+        }
+        assert!(
+            !says(&opened, "Polishing") && !says(&opened, "aren't read"),
+            "what the session said before is still shown"
+        );
         let moved = json!({"changed": [{"key": "cell:MIRROR", "standing": "stuck"}]});
         let heard = Told::Node(Heard::Answer(moved));
         opened.window.hear(heard).expect("it hears");
+        assert_eq!(opened.asked(), [""; 0], "a cell that moved was asked again");
+        assert!(says(&opened, "The glass is clear"), "its lines went");
+        // Only a cell that comes to be another session is looked at
+        // again, and the first one's lines aren't shown as its own.
+        let another = json!({"changed": [{"key": "cell:MIRROR", "id": "id-ANOTHER"}]});
+        let heard = Told::Node(Heard::Answer(another));
+        opened.window.hear(heard).expect("it hears");
         assert_eq!(opened.asked(), ["look MIRROR"]);
+        assert!(
+            !says(&opened, "The glass is clear") && says(&opened, "aren't read"),
+            "another session's lines are shown as this one's"
+        );
+        // What the first session's watch says late, before it is
+        // shut, isn't taken for the session the cell is now.
+        let late = json!({"presence": {"strip": {"now": {"text": "Said too late"}}}});
+        let answered = Answered::Seen("s2".to_owned(), Some(late));
+        opened.window.hear(Told::Reach(answered)).expect("it hears");
+        assert!(
+            !says(&opened, "Said too late") && says(&opened, "aren't read"),
+            "a late answer of the session it was is shown as the cell's"
+        );
+        let seen = json!({"presence": {"strip": {"now": {"text": "Another's own"}}}});
+        let answered = Answered::Seen("id-ANOTHER".to_owned(), Some(seen));
+        opened.window.hear(Told::Reach(answered)).expect("it hears");
+        assert!(says(&opened, "Another's own"), "its own lines aren't shown");
+    }
+
+    #[test]
+    fn a_chosen_cell_the_node_lets_go_leaves_no_session_watched() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 24));
+        opened.until("ready");
+        opened.finds();
+        opened.type_in("mirror");
+        assert_eq!(opened.asked(), ["look MIRROR"]);
+        // The one cell the list holds goes: the choice rests on none,
+        // and the session it looked at is watched no more.
+        let gone = json!({"gone": ["cell:MIRROR"]});
+        let heard = Told::Node(Heard::Answer(gone));
+        opened.window.hear(heard).expect("it hears");
+        assert_eq!(
+            opened.asked(),
+            ["look away"],
+            "a cell that went left its session watched"
+        );
+        // Nothing is watched, so the finder going has nothing to end.
+        opened.closes_the_finder();
+        assert_eq!(opened.asked(), [""; 0], "a watch was ended twice");
     }
 
     #[test]
@@ -3253,6 +3342,10 @@ mod tests {
         opened.finds();
         let shrunk = Told::Terminal(Event::Resize(60, 6), Instant::now());
         opened.window.hear(shrunk).expect("it hears");
+        // The finder stood down, the session it looked at is watched
+        // no more, as when a key puts it away.
+        let stood_down = ["look MIRROR", "look away"];
+        assert_eq!(opened.asked(), stood_down, "a finder with no room");
         let rows = opened.rows();
         assert!(
             rows[5].starts_with(" NOR ") && rows[5].contains("no room"),
@@ -3436,7 +3529,7 @@ mod tests {
         opened.until("ready");
         opened.finds();
         let seen = json!({"presence": {"strip": {"now": {"text": "Polishing the glass"}}}});
-        let answered = Answered::Seen("MIRROR".to_owned(), Some(seen));
+        let answered = Answered::Seen("s2".to_owned(), Some(seen));
         opened.window.hear(Told::Reach(answered)).expect("it hears");
         let rows = opened.rows();
         assert!(
@@ -3606,11 +3699,12 @@ mod tests {
         // The mirror needs him and so is listed first, but the gate is
         // the cell under the float, as it is where the mirror couldn't
         // be joined: Return there gives the keys to the cell he is
-        // looking at, and asks the node for no other.
+        // looking at, and asks the node for no other: only that no
+        // session be watched, the finder gone.
         opened.returns(Instant::now() + Duration::from_secs(60));
         assert_eq!(
             opened.asked(),
-            [""; 0],
+            ["look away"],
             "the finder's choice wasn't on the cell it floats over"
         );
         assert_eq!(opened.window.modes.mode, Mode::Cell);
