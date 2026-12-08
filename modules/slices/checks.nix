@@ -1452,7 +1452,64 @@
       "Agents' sessions don't sit beside the apps: ${lib.concatStringsSep "; " broken}."
       (broken == [ ]);
 
-  # The hourly test call brakes builds and jobs as a call does only while
+  # A call's brake is the machine's to set: a share it gives a slice
+  # reaches the sorter as --brake, and a slice no call brakes is refused
+  # as the machine is evaluated, where the sorter would refuse it at each
+  # start and sort nothing. As it stops the unit lets go of every slice
+  # brake.rs brakes, on that slice's own manager, so a sorter stopped
+  # mid-call leaves none held: a quota left on agents.slice holds the
+  # sessions back with no call on, and nothing would say so.
+  the-call-brake-is-the-machines =
+    let
+      machine =
+        brake:
+        (bareNixos [
+          self.nixosModules.nix-daemon
+          self.nixosModules.slices
+          { jitsusama.slices.callBrake = brake; }
+        ]).config;
+      sorter = brake: (machine brake).systemd.user.services.jobs-sorter.serviceConfig;
+      refuses = brake: lib.any (a: !a.assertion) (machine brake).assertions;
+      # brake.rs's `BRAKED`, a manager and its slice on a line each.
+      braked = lib.concatMap (
+        line:
+        let
+          found = builtins.match ''[ ]*\("(--user|--system)", "([a-z]+\.slice)"\),'' line;
+        in
+        if found == null then [ ] else [ found ]
+      ) (lib.splitString "\n" (builtins.readFile ./jobs-sorter/src/brake.rs));
+      given = "${
+        (sorter {
+          "agents.slice" = 12;
+          "jobs.slice" = 50;
+        }).ExecStart
+      } ";
+      stops = (sorter { }).ExecStopPost;
+      letGo =
+        found:
+        lib.any (
+          stop:
+          lib.hasInfix " ${lib.head found} " stop
+          && lib.hasInfix " ${lib.last found} " stop
+          && lib.hasInfix "CPUQuota=" stop
+        ) stops;
+      # Each claim by what it means, so a failure names the one that broke.
+      claims = {
+        "brake.rs names three slices on a line each" = lib.length braked == 3;
+        "the unit's stop lets go of each slice a call brakes" = lib.all letGo braked;
+        "a slice a call brakes is taken" = lib.all (found: !(refuses { ${lib.last found} = 50; })) braked;
+        "a slice no call brakes is refused" = refuses { "agent.slice" = 25; };
+        "a share given reaches the sorter" =
+          lib.hasInfix " --brake 'agents.slice=12' " given && lib.hasInfix " --brake 'jobs.slice=50' " given;
+        "no share given is no --brake" = !(lib.hasInfix " --brake " "${(sorter { }).ExecStart} ");
+      };
+      broken = lib.attrNames (lib.filterAttrs (_: held: !held) claims);
+    in
+    holds "the-call-brake-is-the-machines"
+      "A call's brake isn't the machine's to set, or isn't let go: ${lib.concatStringsSep "; " broken}."
+      (broken == [ ]);
+
+  # The hourly test call brakes builds, jobs and agents as a call does only while
   # the file it writes is the one the sorter reads. A name that differs
   # would brake nothing, and nothing would say so: the test call would
   # still run, measuring a machine none of Joel's calls sees.
