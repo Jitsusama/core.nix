@@ -84,6 +84,7 @@ use crate::link::stubs::RELAYED_FROM;
 use crate::node::ended::goings::{Goings, Noticed};
 pub use crate::node::ended::relayed::{Relayed, relayed_in};
 use crate::node::idle::{self, Notice, Stretch, Told};
+use crate::node::own_hold;
 use crate::record::{Session, State};
 
 /// How long after it ended a lane is still told as lost: a day, as
@@ -118,8 +119,8 @@ pub struct Telling {
     /// When it began.
     began: jiff::Timestamp,
     /// The session it last saw running in each hold here, by the
-    /// hold's id: its id and address.
-    seen: Mutex<HashMap<String, (String, String)>>,
+    /// hold's id.
+    seen: Mutex<HashMap<String, Seen>>,
     /// When it first knew each session elsewhere gone.
     noticed: Mutex<Noticed>,
     /// The goings elsewhere it knows, in the order it knew them.
@@ -127,6 +128,15 @@ pub struct Telling {
     /// The holds elsewhere whose end it relayed, and when it first
     /// kept them.
     relayed: Relayed,
+}
+
+/// A session last seen running in a hold here.
+struct Seen {
+    id: String,
+    address: String,
+    /// Whether the hold is its own ([`own_hold`]), not one it only
+    /// says it is joined in.
+    own: bool,
 }
 
 impl Telling {
@@ -242,9 +252,20 @@ impl Telling {
     /// Takes in which of `sessions` runs in which hold on `machine`,
     /// this node's own, and answers the session it last saw running
     /// in each hold there: what a holder kept of an end names its
-    /// hold alone, and a session ended is in no hold. One is kept
-    /// while its session runs or `ended`, the holds whose end is kept,
-    /// names its hold.
+    /// hold alone, and a session ended is in no hold. A hold's is
+    /// kept while a session runs in it or `ended`, the holds whose
+    /// end is kept, names it. A hold's own session ([`own_hold`]) is
+    /// kept over one that only says it is joined there, which stands
+    /// for a hold no session of its own was seen in, as a window's
+    /// join of a hosted session is. Until 8 December 2026 the last
+    /// listed of those running was kept whichever it was: one joined
+    /// runs on in its host as the hold's program dies, so a lane
+    /// lost beside one read as running, and was told to nobody. Two
+    /// things stand. Of two sessions found as a hold's own the last
+    /// listed is kept, so one that names a lane's wake file hushes
+    /// its loss still. And an own session is kept after it ended
+    /// while one of another id runs joined in its hold, so that
+    /// hold's end is then told as the loss of the one that ended.
     pub fn seen_in(
         &self,
         sessions: &[Session],
@@ -263,9 +284,15 @@ impl Telling {
                 || ended.iter().any(|outcome| outcome.id == *held)
         });
         for (held, one) in running {
-            seen.insert(held.to_owned(), (one.id.clone(), one.address.clone()));
+            let own = own_hold(one).is_some();
+            if own || !seen.get(held).is_some_and(|kept| kept.own) {
+                let (id, address) = (one.id.clone(), one.address.clone());
+                seen.insert(held.to_owned(), Seen { id, address, own });
+            }
         }
-        seen.clone()
+        seen.iter()
+            .map(|(held, one)| (held.clone(), (one.id.clone(), one.address.clone())))
+            .collect()
     }
 
     /// When this node began.

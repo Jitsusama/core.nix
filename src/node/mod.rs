@@ -12827,6 +12827,17 @@ impl<S: Store> Shared<S> {
     /// there, so no join a session names ends another's program. What
     /// its presence says of its process, and of its wake file where it
     /// says parked, is still the session's word, and finds its hold.
+    /// Where more than one session of this machine is found in the
+    /// hold so, one that ended and whose presence is kept among them,
+    /// the asker is proved of each: where the node wrote what finds
+    /// them, as on a room, each is in it, and elsewhere nothing says
+    /// which the hold's program is. Until 8 December 2026 the first
+    /// the node listed was judged, so an orchestrator of a session
+    /// that named a hold's wake file ended that hold, whose program
+    /// was another's, where that session was listed first. One found
+    /// there alone is judged alone still, as where the hold's own
+    /// session has no presence here: closing that waits on proof of
+    /// a hold's program that is no session's word.
     async fn orchestrates_held(
         &self,
         held: &str,
@@ -12834,15 +12845,52 @@ impl<S: Store> Shared<S> {
         asking: &str,
         sessions: &[Session],
     ) -> Result<(), String> {
-        let target = sessions
+        let own: Vec<&Session> = sessions
             .iter()
-            .find(|session| session.machine == self.machine && own_hold(session) == Some(held))
-            .ok_or_else(|| {
-                format!(
-                    "no session here runs in {held}, so {address} isn't proved to \
-                             orchestrate it: only the person ends it"
-                )
+            .filter(|session| session.machine == self.machine && own_hold(session) == Some(held))
+            .collect();
+        if own.is_empty() {
+            return Err(format!(
+                "no session here runs in {held}, so {address} isn't proved to \
+                 orchestrate it: only the person ends it"
+            ));
+        }
+        let mut open = self.records_of("quest");
+        open.retain(ordered::open);
+        for target in &own {
+            let proved = self.proved_over(target, (address, asking), &open, sessions);
+            proved.await.map_err(|why| match own.len() {
+                1 => format!(
+                    "{address} isn't proved to orchestrate the session held as {held}, \
+                     so it can't end it: {why}"
+                ),
+                all => {
+                    let named = forage::is_address(&target.address);
+                    let one = if named {
+                        target.address.as_str()
+                    } else {
+                        "one"
+                    };
+                    format!(
+                        "{address} isn't proved to orchestrate {one} of the {all} sessions \
+                         found in {held}, so it can't end it: {why}"
+                    )
+                }
             })?;
+        }
+        Ok(())
+    }
+
+    /// Proves `address`, asking from its session `asking`, orchestrates
+    /// the session `target`, by its ordered carry or the quests it
+    /// ended, among `open`, the quests' open records.
+    async fn proved_over(
+        &self,
+        target: &Session,
+        (address, asking): (&str, &str),
+        open: &[serde_json::Value],
+        sessions: &[Session],
+    ) -> Result<(), String> {
         let session = target
             .presence
             .get("session")
@@ -12856,22 +12904,14 @@ impl<S: Store> Shared<S> {
             session,
             address: &target.address,
         };
-        let mut open = self.records_of("quest");
-        open.retain(ordered::open);
-        let proved = if ordered::holds(session, &open) {
+        if ordered::holds(session, open) {
             self.ordered_by(asking_known, carried, sessions)
                 .await
                 .map(|_| ())
         } else {
-            self.orchestrated_ended(asking_known, carried, &open, sessions)
+            self.orchestrated_ended(asking_known, carried, open, sessions)
                 .await
-        };
-        proved.map_err(|why| {
-            format!(
-                "{address} isn't proved to orchestrate the session held as {held}, \
-                             so it can't end it: {why}"
-            )
-        })
+        }
     }
 
     /// Ends `held`, held on no machine here, where a presence shows it or
@@ -23245,6 +23285,7 @@ mod tests {
     mod lost_moved;
     // And the order two goings of a lane are known in, by its looks.
     mod lost_clock;
+    // And what a session says of its hold, which proves nothing.
     mod said_held;
     // And every session a node saw end for good, kept past its life.
     mod every_end;
