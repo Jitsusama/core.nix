@@ -31,6 +31,9 @@ struct Peeking {
 impl Runs for Peeking {
     fn run(&mut self, program: &Path, args: &[String]) -> Result<String, String> {
         let asked = format!("{} {}", program.to_string_lossy(), args.join(" "));
+        // Only what stands ahead of a script sent to another machine is
+        // weighed, so the script's own words block and clear nothing.
+        let asked = asked.split(" -- sh -c ").next().unwrap_or_default();
         let way = self.record.with_extension("new");
         if self.blocked_at.is_some_and(|at| asked.contains(at)) {
             fs::create_dir_all(&way).expect("a folder in the record's way");
@@ -84,9 +87,12 @@ fn unreaching() -> Machine {
     }
 }
 
+/// How a stop's last line ends where it left something undone.
+const LEFT: &str =
+    "what it couldn't do is said above, and the rest holds until pineapple resume all";
+
 #[test]
 fn a_stop_stops_and_freezes_what_runs_here_ahead_of_all_it_asks_of_mycelium() {
-    let left = "what it couldn't do is said above, and the rest holds until pineapple resume all";
     let rows = [
         (
             "ahead",
@@ -94,9 +100,9 @@ fn a_stop_stops_and_freezes_what_runs_here_ahead_of_all_it_asks_of_mycelium() {
             true,
             "nothing starts until pineapple resume all",
         ),
-        ("ahead-refused", refusing, false, left),
+        ("ahead-refused", refusing, false, LEFT),
         // All is done here, and only the Mac's stop is left undone.
-        ("ahead-unreached", unreaching, true, left),
+        ("ahead-unreached", unreaching, true, LEFT),
     ];
     for (name, machine, whole, ends) in rows {
         let state = scratch(name);
@@ -211,8 +217,8 @@ const UNASKED: &str = "couldn't note which machines it asks, so no other machine
 /// What he is told where it couldn't name the realms whose starts the
 /// stop refuses.
 const OPEN: &str = "couldn't note whose starts it refuses, so agents' starts weren't refused, \
-                    and a look refuses those mycelium lists open within a minute, once it can \
-                    note them";
+                    and a look refuses those mycelium lists open in about a minute at most, \
+                    once it can note them";
 
 /// What he is told where it couldn't name the realms that took it.
 const WIDE: &str = "couldn't note which starts it refused, so a resume lets each realm it \
@@ -226,8 +232,9 @@ const UNREACHED: &str =
 /// mycelium to another, or on, is held to: what it says of that, whether
 /// agents' starts were asked refused and the Mac asked to stop, the
 /// machines and starts the record names after, and when a look while
-/// it stands refuses the starts it left open, where it left them: one
-/// a minute on is the first to, none inside the minute asking.
+/// it stands refuses the starts it left open, where it left them: the
+/// next where a note of the stop's landed after, and else the first a
+/// minute on, none inside the minute asking.
 struct Unkept {
     name: &'static str,
     plan: fn() -> Plan,
@@ -310,6 +317,8 @@ const UNKEPT: [Unkept; 11] = [
     },
     // The machines' note fails, the starts' lands and carries it, and
     // none lands after, so the Mac is asked on the starts' note alone.
+    // The words cut short block at the sessions' ask, clear at the
+    // starts' list, and block again at the starts' hold.
     Unkept {
         name: "unkept-machines-carried",
         plan,
@@ -487,6 +496,12 @@ fn a_stop_whose_record_cant_be_written_once_it_froze_holds_here_and_says_what_it
             "{name}: the stop isn't failed, and says after what it couldn't freeze only \
              what it left unasked for want of a record: {:?}",
             took[0].failed
+        );
+        assert_eq!(
+            pause::ends(&took),
+            LEFT,
+            "{name}: and its last line ends on what this machine couldn't do, whatever \
+             another took whole"
         );
         let first = |words: &str| {
             let asked = &here.machine.asked;

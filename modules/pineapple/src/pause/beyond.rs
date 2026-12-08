@@ -109,8 +109,8 @@ fn refuse(
     if let Err(why) = keep(paused) {
         failed.push(format!(
             "couldn't note whose starts it refuses, so agents' starts weren't refused, and a \
-             look refuses those mycelium lists open within a minute, once it can note them: \
-             {why}"
+             look refuses those mycelium lists open in about a minute at most, once it can \
+             note them: {why}"
         ));
         paused["starts"] = json!([]);
         // They weren't asked, so a note of this stop's that lands after
