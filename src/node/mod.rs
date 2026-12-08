@@ -63871,10 +63871,97 @@ esac
             asked.contains(ASKED_OF_OSPREY) && !asked.contains("was given"),
             "fed, it was placed on osprey and asked there: {asked}"
         );
+        // How the wait ended, which the answer alone doesn't tell: a
+        // start that left its wait another way may land on osprey too.
         assert!(
-            told("waits beside the start it linked for"),
-            "the log is told it waited beside the first: {:?}",
+            (crate::lines::said().iter())
+                .any(|line| line.ends_with("that waited beside the one it linked for is placed")),
+            "the log is told its wait ended as the room was fed: {:?}",
             crate::lines::said()
+        );
+    }
+
+    // Our judge on the wait beside (2026-12-08): every test had one
+    // start a room linked for, so nothing held the count of them or
+    // the later end. A room's time taken back as the first of two
+    // ended its wait, or kept at the earlier end, passed them all,
+    // and each start asked after went to a make beside a room still
+    // waited on. Two starts ride one waking of osprey here, the
+    // second given the longer time. The first runs its time out and
+    // a third still waits beside, told the longer time; the second's
+    // asker gone, a fourth waits beside none.
+    #[tokio::test]
+    async fn a_room_two_starts_linked_for_is_waited_beside_until_the_last_ends() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        skiff.lock().fed_within = Some(Duration::from_secs(1));
+        let at = jiff::Timestamp::now().as_millisecond();
+        let start = || skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false);
+        let beside = || {
+            (crate::lines::said().iter())
+                .filter(|line| line.contains(WAITS_BESIDE))
+                .count()
+        };
+        let mut first = Box::pin(start());
+        let mut second = Box::pin(start());
+        until_dialled(&mut first.as_mut(), &mut dials).await;
+        assert!(
+            turn(&mut second.as_mut()).await.is_none(),
+            "the second rides the same waking of osprey"
+        );
+        osprey_links_lacking(&skiff, &["delta"]);
+        assert!(
+            turn(&mut first.as_mut()).await.is_none(),
+            "the first start osprey linked for waits for its room to be fed"
+        );
+        skiff.lock().fed_within = Some(Duration::from_secs(600));
+        let longer = async {
+            while !told("the start it linked for waits 600s at most") {
+                let answered = turn(&mut second.as_mut()).await;
+                assert!(answered.is_none(), "the second waits too: {answered:?}");
+                tokio::task::yield_now().await;
+            }
+        };
+        tokio::time::timeout(PATIENCE, longer)
+            .await
+            .expect("the log is told the second waits for the room, given longer");
+        assert_eq!(
+            beside(),
+            0,
+            "osprey linked for both, so neither waits beside the other"
+        );
+        tokio::time::pause();
+        tokio::time::advance(Duration::from_secs(2)).await;
+        tokio::time::resume();
+        let refused = tokio::time::timeout(PATIENCE, &mut first)
+            .await
+            .expect("the first waits no longer than its room was given")
+            .expect_err("a room never fed takes no start");
+        assert!(
+            refused.contains("its room was given 1s to be handed what it lacks"),
+            "the first waited out the time it was given: {refused}"
+        );
+        assert!(
+            turn(&mut second.as_mut()).await.is_none(),
+            "the second, given longer, waits on"
+        );
+        let mut third = Box::pin(start());
+        until_beside(&mut third.as_mut()).await;
+        assert!(
+            told("of the 600s the room was given"),
+            "the room's time is said at its later end, as the start that waits still \
+             was given it: {:?}",
+            crate::lines::said()
+        );
+        drop(third);
+        drop(second);
+        let fourth = tokio::time::timeout(PATIENCE, start())
+            .await
+            .expect("no start osprey linked for waits now, so one asked after waits for none");
+        assert_eq!(
+            beside(),
+            1,
+            "the last of them gone, a start asked after waits beside none: {fourth:?}"
         );
     }
 
@@ -63903,16 +63990,37 @@ esac
             turn(&mut first).await.is_none(),
             "the start osprey linked for waits for its room to be fed"
         );
+        // Half the room's time gone before the second is asked, so
+        // what is left for it is half, not the whole anew.
+        tokio::time::pause();
+        tokio::time::advance(Duration::from_secs(300)).await;
+        tokio::time::resume();
         let mut second =
             std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
         until_beside(&mut second).await;
-        assert_eq!(
-            asked_for_offers(&said),
-            0,
-            "no provider is asked what it offers while the start waits beside"
+        // Ten seconds short of the room's time, both wait still and
+        // no provider was asked.
+        tokio::time::pause();
+        tokio::time::advance(Duration::from_secs(290)).await;
+        tokio::time::resume();
+        for _ in 0..8 {
+            let (first, second) = (turn(&mut first).await, turn(&mut second).await);
+            assert!(
+                first.is_none() && second.is_none(),
+                "both wait while the room's time runs: {first:?} {second:?}"
+            );
+            tokio::task::yield_now().await;
+        }
+        // The log's word, said in the turn a wait ends: a provider
+        // is a program, asked some while after that turn.
+        assert!(
+            !told("linked for goes on as it stands") && asked_for_offers(&said) == 0,
+            "no wait has run out, and no provider is asked what it offers while \
+             the start waits beside: {:?}",
+            crate::lines::said()
         );
         tokio::time::pause();
-        tokio::time::advance(Duration::from_secs(601)).await;
+        tokio::time::advance(Duration::from_secs(11)).await;
         tokio::time::resume();
         let both = tokio::time::timeout(PATIENCE, async { tokio::join!(&mut first, &mut second) });
         let (first, second) = both.await.expect("neither waits past the room's time");
@@ -63930,9 +64038,11 @@ esac
             "the start that waited beside it says so last, after its refusal, and is \
              refused nothing for it: {second}"
         );
-        assert!(
-            asked_for_offers(&said) > 0,
-            "it went on as any start that may cost does, its provider asked what it offers"
+        assert_eq!(
+            asked_for_offers(&said),
+            1,
+            "it went on once, as any start that may cost does: its provider was asked \
+             what it offers, and the start osprey linked for asked none"
         );
     }
 
@@ -63958,19 +64068,30 @@ esac
         osprey_is_stopped(&skiff);
         let goes_on = async {
             while !told(BESIDE_PLACED_AS_IT_STANDS) {
-                if turn(&mut second).await.is_some() {
-                    break;
-                }
+                let answered = turn(&mut second).await;
+                assert!(
+                    answered.is_none(),
+                    "stopped, the room ends its wait and refuses it nothing: {answered:?}"
+                );
                 tokio::task::yield_now().await;
             }
         };
         tokio::time::timeout(PATIENCE, goes_on)
             .await
             .expect("it waits no longer for a room no feed reaches");
+        // The log says it goes on; where it went says it did. The
+        // asking to start osprey again stands, so it rides that as
+        // any start of a stopped machine does, and is asked of
+        // osprey once it links with nothing lacked.
+        osprey_links_lacking(&skiff, &[]);
+        let asked = tokio::time::timeout(PATIENCE, &mut second)
+            .await
+            .expect("osprey linked again, it waits no longer")
+            .expect_err("no link reaches osprey in this test");
         assert!(
-            told(BESIDE_PLACED_AS_IT_STANDS),
-            "the log is told it goes on with osprey stopped: {:?}",
-            crate::lines::said()
+            asked.contains(ASKED_OF_OSPREY) && !asked.contains("waited beside"),
+            "it went on to osprey as it was started again, and is told of no wait \
+             that ran out: {asked}"
         );
     }
 
@@ -64011,6 +64132,17 @@ esac
         let mut second =
             std::pin::pin!(skiff.placed((anywhere_else, at), None, Screen::Ground, false));
         until_beside(&mut second).await;
+        // A move that mends nothing first: the wait goes round, and
+        // is weighed again at the move after.
+        osprey_reads(&skiff, |_| {});
+        for _ in 0..8 {
+            let answered = turn(&mut second).await;
+            assert!(
+                answered.is_none() && !told("would take the start"),
+                "a move that brings no place ends no wait: {answered:?}"
+            );
+            tokio::task::yield_now().await;
+        }
         heron_links(&skiff);
         let asked = tokio::time::timeout(PATIENCE, &mut second)
             .await
