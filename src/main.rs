@@ -249,7 +249,7 @@ enum Action {
     ///
     /// Each is a JSON line, as the node holds it.
     #[command(after_help = "Example:\n  mycelium sessions")]
-    Sessions,
+    Sessions(Lines),
     /// Prints the questions and holds the mesh waits on.
     ///
     /// Each question of the last two hours still waiting on a peer it
@@ -264,7 +264,7 @@ enum Action {
     /// Oldest first, with when each was taken up and answered, a JSON
     /// line each, as the node holds it.
     #[command(after_help = "Example:\n  mycelium said")]
-    Said,
+    Said(Lines),
     /// Shows the teams and how their sessions stand, or steers them.
     ///
     /// Bare, it shows every team, nested as they are, with how many of
@@ -388,6 +388,8 @@ enum Action {
     Health {
         #[command(flatten)]
         here: Here,
+        #[command(flatten)]
+        lines: Lines,
     },
     /// Holds another machine's link off this one for a while.
     ///
@@ -514,14 +516,19 @@ enum Action {
     /// Each shape of machine a provider offers, and why any provider
     /// couldn't say.
     #[command(after_help = "Example:\n  mycelium offers")]
-    Offers,
+    Offers(Lines),
     /// Says which machine of the realm work should go to.
     ///
     /// Or, where none fits, why not. An agent asking is told where its run
     /// would go, so a machine whose fence runs no command is refused,
     /// though a session it starts may still land there.
     #[command(after_help = "Example:\n  mycelium place --need system=linux")]
-    Place(Asked),
+    Place {
+        #[command(flatten)]
+        work: Asked,
+        #[command(flatten)]
+        lines: Lines,
+    },
     /// Asks a machine to update itself.
     ///
     /// It updates to its configuration's main, this machine or one it
@@ -547,6 +554,8 @@ enum Action {
     Stood {
         /// The machine, such as `tern`.
         machine: String,
+        #[command(flatten)]
+        lines: Lines,
     },
     /// Has a room this machine made stay on the build it runs.
     ///
@@ -669,6 +678,8 @@ enum Action {
         /// What to do.
         #[arg(value_enum, default_value = "list")]
         act: StartsAsked,
+        #[command(flatten)]
+        lines: Lines,
     },
     /// Lists the rooms agents share, or names or takes out one.
     ///
@@ -682,6 +693,8 @@ enum Action {
         act: RoomsAsked,
         /// The machine, such as `tern`, for `add` and `remove`.
         machine: Option<String>,
+        #[command(flatten)]
+        lines: Lines,
     },
     /// Prints the latest messages on the mesh.
     ///
@@ -695,6 +708,8 @@ enum Action {
         /// At most this many.
         #[arg(long, default_value_t = 20)]
         limit: usize,
+        #[command(flatten)]
+        lines: Lines,
     },
     /// Sends a message on the mesh, as a session would.
     ///
@@ -708,7 +723,7 @@ enum Action {
     ///
     /// Each is a flow the node was started with.
     #[command(after_help = "Example:\n  mycelium flows")]
-    Flows,
+    Flows(Lines),
     /// Starts a program, held, on the machine that suits it.
     ///
     /// The node starts it on the machine of the realm placement chooses,
@@ -946,6 +961,8 @@ enum Action {
         /// How many of the latest messages come first.
         #[arg(long, default_value_t = 20)]
         recent: usize,
+        #[command(flatten)]
+        lines: Lines,
     },
 }
 
@@ -1638,6 +1655,49 @@ impl Output {
     }
 }
 
+/// The words that ask for JSON lines, taken by a read that prints nothing
+/// else: `-o json`, `--output json` and `--json`, as it was spelt before,
+/// change nothing of what it prints, so a line written for a read that
+/// draws text unasked, as `cells` does, runs on this one too. It keeps
+/// nothing, there being nothing to choose. `-o text` is refused naming
+/// the one value there is, since such a read has no text to draw and
+/// JSON in its place would be what nobody asked for.
+struct Lines;
+
+impl clap::FromArgMatches for Lines {
+    fn from_arg_matches(_: &clap::ArgMatches) -> Result<Self, clap::Error> {
+        Ok(Self)
+    }
+
+    fn update_from_arg_matches(&mut self, _: &clap::ArgMatches) -> Result<(), clap::Error> {
+        Ok(())
+    }
+}
+
+impl clap::Args for Lines {
+    fn augment_args(command: clap::Command) -> clap::Command {
+        command
+            .arg(
+                clap::Arg::new("output")
+                    .short('o')
+                    .long("output")
+                    .value_name("FORMAT")
+                    .value_parser(["json"])
+                    .help("How to print it: JSON lines, as it does unasked"),
+            )
+            .arg(
+                clap::Arg::new("json")
+                    .long("json")
+                    .action(clap::ArgAction::SetTrue)
+                    .hide(true),
+            )
+    }
+
+    fn augment_args_for_update(command: clap::Command) -> clap::Command {
+        Self::augment_args(command)
+    }
+}
+
 /// A way of printing what is asked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 enum Format {
@@ -1841,6 +1901,8 @@ struct Holds {
     /// orchestrator must say to end it once its starter has ended.
     #[arg(long, value_name = "HOW")]
     tree: Option<Worked>,
+    #[command(flatten)]
+    lines: Lines,
     /// For `add` and `again`: the program and its arguments, after `--`.
     #[arg(last = true)]
     command: Vec<String>,
@@ -1975,6 +2037,7 @@ fn holds_asked(holds: &Holds) -> Result<Tree, String> {
         tree,
         command,
         at_once,
+        lines: Lines,
     } = holds;
     if tree.is_some() && !matches!(act, Some(HoldAct::End)) {
         return Err("--tree is for holds ID end".to_owned());
@@ -3812,10 +3875,10 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             };
             carry(&socket, (shares, &timings), carrying, asked)
         }
-        Action::Sessions => print_read(reads, &Request::Sessions),
+        Action::Sessions(Lines) => print_read(reads, &Request::Sessions),
         Action::Unanswered(output) => unanswered(&socket, &output),
-        Action::Said => print_records(&socket, mycelium::words::KIND),
-        Action::Health { here } => health(reads, roomed.is_some(), here, realm),
+        Action::Said(Lines) => print_records(&socket, mycelium::words::KIND),
+        Action::Health { here, lines: Lines } => health(reads, roomed.is_some(), here, realm),
         Action::HoldOff {
             here, far, minutes, ..
         } => hold_off(here, &socket, &far, minutes.unwrap_or(0)),
@@ -3839,10 +3902,13 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         },
         Action::Sensed(asked) => return sensed(reads, asked, unasked.as_deref()),
         Action::Web(asked) => web(asked),
-        Action::Offers => print_reply(&socket, &Request::Offers),
-        Action::Place(asked) => print_read(reads, &Request::Place(asked.into())),
+        Action::Offers(Lines) => print_reply(&socket, &Request::Offers),
+        Action::Place { work, lines: Lines } => print_read(reads, &Request::Place(work.into())),
         Action::Update { machine } => print_reply(&socket, &Request::Update { machine }),
-        Action::Stood { machine } => print_stood(reads, roomed.is_some(), machine),
+        Action::Stood {
+            machine,
+            lines: Lines,
+        } => print_stood(reads, roomed.is_some(), machine),
         Action::Stays { machine, lift } => {
             let from = None;
             print_stays(
@@ -3880,8 +3946,14 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             signers,
             into,
         } => return records(&from, &branch, line.as_deref(), signers.as_deref(), into),
-        Action::Starts { act } => print_reply(&socket, &Request::Starts { act: act.into() }),
-        Action::Rooms { act, machine } => {
+        Action::Starts { act, lines: Lines } => {
+            print_reply(&socket, &Request::Starts { act: act.into() })
+        }
+        Action::Rooms {
+            act,
+            machine,
+            lines: Lines,
+        } => {
             let act = act.into();
             print_reply(&socket, &Request::Rooms { act, machine })
         }
@@ -3907,14 +3979,16 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             forget,
             free,
         } => print_reply(&socket, &orchestrates(heads, quests, forget, free)),
-        Action::Messages { groups, limit } => {
-            print_reply(&socket, &Request::Messages { groups, limit })
-        }
+        Action::Messages {
+            groups,
+            limit,
+            lines: Lines,
+        } => print_reply(&socket, &Request::Messages { groups, limit }),
         Action::Send(sending) => {
             let (draft, text) = sending.drafted();
             send(&socket, draft, text)
         }
-        Action::Flows => print_reply(&socket, &Request::Flows),
+        Action::Flows(Lines) => print_reply(&socket, &Request::Flows),
         Action::Attach(asked) => return attach_asked(&realm, &socket, asked),
         Action::Holder {
             id,
@@ -3932,7 +4006,11 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             let through = held_through(&within, login, &realm, kit.as_deref());
             hold_here(&realm, &id, &folder, &through, &command, &socket)
         }
-        Action::Watch { groups, recent } => watch(&socket, groups, recent),
+        Action::Watch {
+            groups,
+            recent,
+            lines: Lines,
+        } => watch(&socket, groups, recent),
         Action::Machines { .. }
         | Action::Machine { .. }
         | Action::Holds(_)
@@ -6532,10 +6610,10 @@ fn asks_worker(action: &Action) -> bool {
 fn read_roomed(action: &Action) -> bool {
     matches!(
         action,
-        Action::Sessions
+        Action::Sessions(_)
             | Action::Balance(_)
             | Action::Pack(_)
-            | Action::Place(_)
+            | Action::Place { .. }
             | Action::Sensed(_)
             | Action::Machines { .. }
             | Action::Machine { name: Some(_) }
@@ -9757,6 +9835,7 @@ mod tests {
     fn how_a_take_went_is_among_the_reads_whose_unasked_worker_socket_is_explained() {
         let stood = Action::Stood {
             machine: "tern".to_owned(),
+            lines: super::Lines,
         };
         assert!(
             super::read_roomed(&stood) && super::asks_worker(&stood),
