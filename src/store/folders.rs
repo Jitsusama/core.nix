@@ -2205,7 +2205,11 @@ impl Store for Folders {
         let removed = presence.remove(&file);
         self.wrote(&file);
         removed?;
-        self.put_leases(session, machine, &[])
+        // Leases another machine told of the session were never this
+        // one's to let go, and a holding of this machine's own no
+        // longer is once the presence is gone: neither is a fault of
+        // the session's end.
+        self.forget_leases(session, machine)
     }
 
     fn put_own_presence(&self, session: &str, body: &Value) -> io::Result<()> {

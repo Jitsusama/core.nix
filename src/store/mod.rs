@@ -824,6 +824,9 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// Lets go of the presence of a session that runs on `machine`, and of
     /// the leases it holds, keeping it among those [`Self::gone`]; this
     /// machine's own sessions, and other machines', are never touched.
+    /// Leases another machine told of the session stand, as a holding
+    /// of this machine's own by its id does, and are no refusal of
+    /// its end.
     fn remove_presence(&self, session: &str, machine: &str) -> io::Result<()>;
 
     /// Keeps `body` as the presence of `session`, a session of this
