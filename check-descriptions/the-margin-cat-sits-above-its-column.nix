@@ -5,6 +5,8 @@
   thinks, crouches back, eases in and out with strides stepped by the ground covered,
   overshoots, steps back and crouches as it stops, hurries far and stretches with the slowdown;
   it's livelier the less Joel is engaged and still on a call, locked or drawn nowhere, its waits
-  and plays at random, no play twice running, and its wander and hop kept to the margin; only
+  and plays at random, no play twice running, and its wander and hop kept to the margin; told
+  it stands where niri's scroll carried it as the keys come back, it's to wait rather than sit
+  at once, and it stands there only with its window cut by an edge and neither moved since; only
   a shell that reports takes an ask over the shell's ipc or says its level there
 ''
