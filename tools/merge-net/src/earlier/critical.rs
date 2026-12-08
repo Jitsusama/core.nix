@@ -70,8 +70,15 @@ pub struct Found {
 
 impl Found {
     /// Whether this holds the head it was read for.
-    fn holds(&self) -> bool {
+    pub(super) fn holds(&self) -> bool {
         !self.standing.is_empty() || !self.blind.is_empty()
+    }
+
+    /// Whether this leaves in doubt that the round of the commit it
+    /// was read for found nothing critical: it holds, or a record
+    /// couldn't be read, which may be that round's.
+    pub(super) fn in_doubt(&self) -> bool {
+        self.holds() || !self.unread.is_empty()
     }
 }
 

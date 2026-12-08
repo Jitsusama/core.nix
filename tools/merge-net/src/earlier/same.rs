@@ -4,10 +4,12 @@
 //! pull requests merged at a head no round had read, a fix pushed after
 //! the council going to main unread.
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-use super::{pins, seen};
+use super::patch::added_pins;
+use super::{critical, pins, seen, under};
 use crate::gits::patch_of;
 use crate::{candidates, candidates_at, git_at, ready, short};
 
@@ -41,6 +43,11 @@ pub fn read_by_a_round(commit: &str, main: &str, files: &[String]) -> Result<(),
         || seen::mirrored(&seen::mirrors_folder()),
         &pins::Live,
     )
+    .map_err(|unread| {
+        under::stood(unread, |read| {
+            critical::undecided(&seen::rounds_folder(), read, None).in_doubt()
+        })
+    })
 }
 
 /// A head no round of ours read, as ready takes it.
@@ -54,6 +61,16 @@ pub enum Unread {
     /// ours wrote or read, or its change can't be read, or it changes what
     /// judges this, and it waits for a round.
     Held(String),
+    /// It would wait as `held` says, but a round read the commit `read`
+    /// under it, and what the head pins and judges by merges as that
+    /// round read it (`under.rs`): it is `told` so and merges on its
+    /// gate where that round left no critical finding undecided, which
+    /// [`under::stood`] asks, and waits where it did.
+    Under {
+        read: String,
+        told: String,
+        held: String,
+    },
 }
 
 #[cfg(test)]
@@ -61,7 +78,7 @@ impl Unread {
     /// Why no round counts for the head, and for a held one what to do.
     pub fn said(self) -> String {
         match self {
-            Self::Told(said) | Self::Held(said) => said,
+            Self::Told(said) | Self::Held(said) | Self::Under { told: said, .. } => said,
         }
     }
 }
@@ -70,7 +87,8 @@ impl Unread {
 /// goes on, the second with the line saying it merges on its green gate,
 /// since Joel ruled on 2 December that our changes do, with the round
 /// beside it rather than before; one [`Unread::Held`] is refused, saying
-/// why.
+/// why, and so is an [`Unread::Under`] nobody asked a critical finding
+/// after, which `read_by_a_round` does before it comes here.
 pub fn beside(judged: Result<(), Unread>) -> Result<Option<String>, String> {
     match judged {
         Ok(()) => Ok(None),
@@ -78,7 +96,7 @@ pub fn beside(judged: Result<(), Unread>) -> Result<Option<String>, String> {
             "{said}; it merges on its green gate all the same, and a council (review_ask) at \
              this head runs beside it, its findings the next change"
         ))),
-        Err(Unread::Held(said)) => Err(said),
+        Err(Unread::Held(said) | Unread::Under { held: said, .. }) => Err(said),
     }
 }
 
@@ -111,7 +129,7 @@ const PIN_NAMES: [&str; 10] = [
 /// after each `{`, `;` or `,`, so `src = fetchurl { url = …; }` on one
 /// line and a lock written on one line are read, but Rust's `let url =`
 /// isn't taken for one.
-fn sets_a_pin(line: &str) -> bool {
+pub(super) fn sets_a_pin(line: &str) -> bool {
     std::iter::once(line)
         .chain(
             line.match_indices(['{', ';', ','])
@@ -143,7 +161,7 @@ fn sets_a_pin(line: &str) -> bool {
 /// a flake.nix or Cargo.lock can name a source by a form no key reads, as
 /// a crate's `source = "git+…?rev=…"` does. So a head touching one is
 /// held by its name, as before lines were read, beside the lines read.
-fn pins_by_name(file: &str) -> bool {
+pub(super) fn pins_by_name(file: &str) -> bool {
     let name = file.rsplit('/').next().unwrap_or(file);
     [pins::LOCK, "flake.nix", "Cargo.lock"].contains(&name)
 }
@@ -151,56 +169,33 @@ fn pins_by_name(file: &str) -> bool {
 /// The first line `commit` adds from its base on `main`, in the repo at
 /// `repo`, that sets a pin, with its file, or nothing; why not, when git
 /// can't read the change, which is taken as a pin, since what can't be
-/// read can't be vouched for. Renames are read as a removal and an
-/// addition, so a pin moved with its file is still one added. Every file
-/// is read as text, so neither a binary one nor one the head's own
-/// `.gitattributes` marks `-diff` hides its lines; a file git still says
-/// only differs is taken as one that couldn't be read.
+/// read can't be vouched for ([`added_pins`]). A head that meets main at
+/// more than one commit is one such ([`under::base`]): from the base
+/// git likes, what the head kept over main's can show as no change at
+/// all, so it waits for a round at itself, which reads what it lands.
 fn added_pin(repo: &Path, commit: &str, main: &str) -> Result<Option<String>, String> {
-    let base = git_at(repo, &["merge-base", main, commit])?;
-    let diff = git_at(
-        repo,
-        &[
-            "-c",
-            "core.quotePath=false",
-            "diff",
-            "--no-renames",
-            "--no-color",
-            "--no-ext-diff",
-            "--no-textconv",
-            "--text",
-            "--unified=0",
-            &base,
-            commit,
-        ],
-    )?;
-    let (mut file, mut before) = ("", "");
-    for line in diff.lines() {
-        // A file's name follows its old one; an added line reading `++ `
-        // is still an added line.
-        let header = before.starts_with("--- ");
-        before = line;
-        if header && let Some(path) = line.strip_prefix("+++ ") {
-            file = path.strip_prefix("b/").unwrap_or(path);
-        } else if line.starts_with("Binary files ") || line.starts_with("GIT binary patch") {
-            return Err(format!("git read a file only as binary: {line}"));
-        } else if let Some(added) = line.strip_prefix('+')
-            && sets_a_pin(added)
-        {
-            return Ok(Some(format!("{file}: {}", added.trim())));
-        }
-    }
-    Ok(None)
+    let base = under::base(repo, main, commit)?;
+    let first = added_pins(repo, &base, commit)?.into_iter().next();
+    Ok(first.map(|(file, line)| format!("{file}: {line}")))
 }
 
 /// The files that judge whether a head needs a round, which a head of its
 /// own could otherwise widen unread: the pins it vouches for, the
 /// matcher that holds the rest, and the ids the matcher tells two
-/// commits to be one change by. The trees a pass is carried by are
-/// asked in the same file and judge no round.
-const THE_GATE: [&str; 3] = [
+/// commits to be one change by, and what lets a round of a commit under
+/// a head stand in for one at it. Beside them, what that standing in
+/// rests on: the reading of a patch's pin lines, of the rounds kept
+/// here and of their findings. A head changing one waits for a round
+/// at itself, which gives its writer that nothing deciding whether a
+/// pin was read changes unread. The trees a pass is carried by are
+/// asked in the same file as the ids and judge no round.
+pub(super) const THE_GATE: [&str; 7] = [
+    "tools/merge-net/src/earlier/critical.rs",
+    "tools/merge-net/src/earlier/patch.rs",
     "tools/merge-net/src/earlier/pins.rs",
     "tools/merge-net/src/earlier/same.rs",
+    "tools/merge-net/src/earlier/seen.rs",
+    "tools/merge-net/src/earlier/under.rs",
     "tools/merge-net/src/gits.rs",
 ];
 
@@ -228,9 +223,14 @@ fn judged_in_repo(
     mirrors: impl FnOnce() -> seen::Mirrored,
     asks: &impl pins::Asks,
 ) -> Result<(), Unread> {
+    // This machine's rounds, kept where they read nothing for the head,
+    // for a commit under it that one of them read. A mirror's aren't: it
+    // carries no findings, so what its round objected to can't be asked
+    // after.
+    let asked = RefCell::new(None);
     let read = rounds().and_then(|rounds| {
         here_or_mirrored(rounds, mirrors, |rounds| {
-            read_in(
+            let read = read_in(
                 commit,
                 rounds,
                 whole_at(repo, main, read_patch_id),
@@ -239,7 +239,11 @@ fn judged_in_repo(
                     let below = stacked_below(rounds);
                     same_or_past_tests(repo, (commit, main, files), read, &below)
                 },
-            )
+            );
+            if read.is_err() {
+                asked.borrow_mut().get_or_insert_with(|| rounds.clone());
+            }
+            read
         })
     });
     let Err(unread) = read else {
@@ -256,41 +260,62 @@ fn judged_in_repo(
              ready again once it's collected",
             short(commit)
         ))),
-        // A head adding a line that pins code from elsewhere, in any
-        // file, beside other files or where git couldn't read its change,
-        // isn't vouched for as ours: a flake.nix moving an input's url with
-        // its lock left stale is fetched anew at the build. So what it
-        // brings in waits for a round as a declined pin's does, and so
-        // does a head changing what judges this.
-        None => {
-            let ask = "ask a council (review_ask) at this head, and ask ready again once it's \
-                       collected";
-            let at = short(commit);
-            if let Some(gate) = files.iter().find(|file| THE_GATE.contains(&file.as_str())) {
-                return Err(Unread::Held(format!(
-                    "{unread}; {at} changes {gate}, which judges whether a head needs a round, \
-                     so it waits for one: {ask}"
-                )));
+        None => Err(match unvouched(repo, (commit, main, files), &unread) {
+            Unread::Held(held) => {
+                match under::read_under(repo, commit, main, &asked.take().unwrap_or_default()) {
+                    Some(read) => Unread::Under {
+                        told: format!(
+                            "{unread}; a round did read {}, a commit under it, in full, and \
+                         each file {} pins or judges by merges as that round read it, so \
+                         what it pins was read",
+                            short(&read),
+                            short(commit)
+                        ),
+                        held,
+                        read,
+                    },
+                    None => Unread::Held(held),
+                }
             }
-            match added_pin(repo, commit, main) {
-                Ok(None) => match files.iter().find(|file| pins_by_name(file)) {
-                    Some(pinning) => Err(Unread::Held(format!(
-                        "{unread}; {at} touches {pinning}, which pins outside code whatever \
-                         lines it adds, beside other files, so its pins aren't vouched for as \
-                         ours and it waits for a round: {ask}"
-                    ))),
-                    None => Err(Unread::Told(unread)),
-                },
-                Ok(Some(pin)) => Err(Unread::Held(format!(
-                    "{unread}; {at} adds a line that pins code from elsewhere ({pin}), so it \
-                     may bring in code no session of ours wrote and waits for a round: {ask}"
-                ))),
-                Err(why) => Err(Unread::Held(format!(
-                    "{unread}; {at}'s change couldn't be read ({why}), so what it pins can't be \
-                     vouched for and it waits for a round: {ask}"
-                ))),
-            }
-        }
+            other => other,
+        }),
+    }
+}
+
+/// How a head no round read, and no pin of ours alone, is taken, after
+/// `unread`. A head adding a line that pins code from elsewhere, in any
+/// file, beside other files or where git couldn't read its change,
+/// isn't vouched for as ours: a flake.nix moving an input's url with
+/// its lock left stale is fetched anew at the build. So what it
+/// brings in waits for a round as a declined pin's does, and so
+/// does a head changing what judges this.
+fn unvouched(repo: &Path, (commit, main, files): (&str, &str, &[String]), unread: &str) -> Unread {
+    let ask = "ask a council (review_ask) at this head, and ask ready again once it's \
+               collected";
+    let at = short(commit);
+    if let Some(gate) = files.iter().find(|file| THE_GATE.contains(&file.as_str())) {
+        return Unread::Held(format!(
+            "{unread}; {at} changes {gate}, which judges whether a head needs a round, \
+             so it waits for one: {ask}"
+        ));
+    }
+    match added_pin(repo, commit, main) {
+        Ok(None) => match files.iter().find(|file| pins_by_name(file)) {
+            Some(pinning) => Unread::Held(format!(
+                "{unread}; {at} touches {pinning}, which pins outside code whatever \
+                 lines it adds, beside other files, so its pins aren't vouched for as \
+                 ours and it waits for a round: {ask}"
+            )),
+            None => Unread::Told(unread.to_owned()),
+        },
+        Ok(Some(pin)) => Unread::Held(format!(
+            "{unread}; {at} adds a line that pins code from elsewhere ({pin}), so it \
+             may bring in code no session of ours wrote and waits for a round: {ask}"
+        )),
+        Err(why) => Unread::Held(format!(
+            "{unread}; {at}'s change couldn't be read ({why}), so what it pins can't be \
+             vouched for and it waits for a round: {ask}"
+        )),
     }
 }
 
@@ -378,7 +403,7 @@ fn read_in(
 /// each a range's that `whole` finds read its commit's whole change from
 /// its base, so a round over only a head's newest commit doesn't stand for
 /// the commits under it.
-fn in_full<'a>(
+pub(super) fn in_full<'a>(
     rounds: impl Iterator<Item = &'a seen::Read>,
     whole: &mut impl FnMut(&str, &str) -> bool,
 ) -> HashSet<String> {
@@ -400,7 +425,11 @@ fn in_full<'a>(
 /// base partway up the branch shows only the commits above it, which is
 /// another patch. Only a base off main costs more gits, a merge base and
 /// two patch ids at most, and each answer is kept.
-fn whole_at<'a>(repo: &'a Path, main: &'a str, id: PatchId) -> impl FnMut(&str, &str) -> bool + 'a {
+pub(super) fn whole_at<'a>(
+    repo: &'a Path,
+    main: &'a str,
+    id: PatchId,
+) -> impl FnMut(&str, &str) -> bool + 'a {
     let mut on_main = on_main_at(repo, main);
     let mut changes: HashMap<String, Option<String>> = HashMap::new();
     let mut known = HashMap::new();
@@ -690,7 +719,7 @@ const READ_SHAPE: [&str; 4] = [
 /// for a round again, which costs little beside a head merging unread. The
 /// diff's shape is named rather than left to git's config, where
 /// `diff.context=0` would drop the context the id is read with.
-fn read_patch_id(repo: &Path, base: &str, head: &str) -> Option<String> {
+pub(super) fn read_patch_id(repo: &Path, base: &str, head: &str) -> Option<String> {
     // Verbatim ids are stable ones too; git takes only one of the two.
     patch_of(repo, (base, head), &READ_SHAPE, "--verbatim", &[])
 }

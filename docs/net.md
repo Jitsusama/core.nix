@@ -375,9 +375,11 @@ file, a line that sets a fetch's pin (`url`, `urls`, `rev`, `tag`,
 name ending in `Hash`), renames
 read as a removal and an addition and every file as text; one touching a
 flake.nix, a flake.lock or a Cargo.lock at any depth, whose pins need
-no such line; one whose change git can't read; and
-one changing merge-net's `pins.rs`, `same.rs` or `gits.rs`, which judge
-this.
+no such line; one whose change git can't read, or that meets main at
+more than one commit, where what it changes can't be told; and
+one changing a file of merge-net's that judges this: `gits.rs`, or under
+`earlier/` its `critical.rs`, `patch.rs`, `pins.rs`, `same.rs`, `seen.rs`
+or `under.rs`.
 
 It passes, too, when the head
 is a clean rebase of a commit one read, by the same patch id taken with
@@ -390,6 +392,20 @@ when its diff from the witness below it in that round is the head's
 change against main, as for an upper change rebased once the lower
 landed; a squash or a reworded subject asks
 for a round again.
+
+A head that added commits past one a round read in full isn't that commit's
+patch. Where it would wait for a round, the newest such commit under it
+that a round kept on this machine read counts all the same when each file
+the head's change pins or judges by merges as that round read it: the file
+is at the head as it is at that commit, and was on main under the head as
+it was under that commit. What the head pins was then read, and what else
+it adds merges as any change of ours does, on its green gate with its
+round beside it. A head that took main in and put a lock back as the
+commit read had it waits, since merging it undoes main's move unread; so
+does one that meets main at more than one commit, where which file main
+moved can't be told. A round that left a critical finding nobody decided,
+or whose record can't be read, stands in for nothing, and neither does one
+only a mirror holds, since a mirror carries no findings.
 
 ## The Same Change at Another Commit
 
