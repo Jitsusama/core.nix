@@ -18,9 +18,10 @@ use lists::{note_shown, shown_again, unkept, unlisted, unnoted};
 
 use super::system::unanswered;
 use super::{
-    Plan, RETRY_MS, Runs, Tended, Unheld, couldnt, named, names, place_paused, reach, units,
-    write_paused,
+    Plan, RETRY_MS, Runs, Tended, Unheld, couldnt, named, names, one_line, place_paused, reach,
+    units, write_paused,
 };
+use crate::resume::Missed;
 
 /// What holding agents' work and timers again, while a stop stands,
 /// came to.
@@ -550,22 +551,48 @@ fn note(
 /// for resumed. Each such stop tells its own under this.
 const UNREAD: &str = "stop's record";
 
-/// The stop `id`, whose own record a look couldn't read for `why`, as
-/// what that look couldn't hold.
-pub(super) fn unread(id: &str, why: &io::Error) -> Unheld {
-    let told = couldnt(
-        &format!("read the record of the stop {id}"),
-        &why.to_string(),
-    );
+/// The stop `id`, of whose own record a look `missed` the record or
+/// the folder's listing, as what that look couldn't hold: which of
+/// the two it was, so whoever reads it looks at the right one, and
+/// what a resume typed meanwhile does and doesn't do, as [`settle`]
+/// has it.
+///
+/// [`settle`]: super::settle
+pub(super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
+    let id = one_line(id, " ");
+    let told = match missed {
+        Missed::Record(why) => couldnt(
+            &format!("read the record of the stop {id}"),
+            &why.to_string(),
+        ),
+        Missed::Folder(why) => couldnt(
+            &format!("list the folder the record of the stop {id} is kept in"),
+            &why.to_string(),
+        ),
+    };
     Unheld {
         what: UNREAD.to_owned(),
         why: format!(
             "{told}; whether it stands is not known, so what it paused is left as it is: \
-             nothing agents start meanwhile is paused, and nothing a stop paused is \
-             undone, until a look reads it; pineapple resume all undoes what it paused \
-             on this machine all the same"
+             nothing agents start meanwhile is paused for it, and nothing a stop paused \
+             is undone, until a look reads it; meanwhile a pineapple resume typed here, \
+             whatever it names, undoes what this stop paused on this machine unless \
+             another stands, and ends no stop it can't read: one that then reads as \
+             standing holds again until resumed"
         ),
     }
+}
+
+/// Whether what was told of `what` is kept once none of the last
+/// look's stops stands, where the rest is told afresh: so of a stop's
+/// own record unread alone. The look that reads it may find its stop
+/// resumed, and so none standing, and the end is still to be said
+/// there; and a record that reads by turns, of a stop resumed whose
+/// undo isn't done, has no stop standing at each look that reads it,
+/// so its lines of the last hour must still count, or it would be
+/// told at every other look.
+pub(super) fn outlasts_its_stop(what: &str) -> bool {
+    what == UNREAD
 }
 
 /// What agents' work and timers started since the stop are told as being
@@ -623,22 +650,32 @@ pub(super) fn each_look(what: &str) -> bool {
 /// shows a part says the list's failing ended, in words of
 /// [`held_again`] that say a part still goes unshown, so that the
 /// list failing after is told again and the last word isn't of a
-/// part held. And each thing but a stop's own record rests on that
-/// record being read: a look that couldn't read one held nothing for
-/// that stop, so it says nothing of what any stop couldn't hold, one
-/// that stands beside it and was held among them, whose ends wait
-/// until each record reads.
-pub(super) fn rests_on(what: &str) -> &'static [&'static str] {
+/// part held. A stop's own record unread rests on nothing; what
+/// rests on it is every other thing, which [`unlooked`] says once.
+fn rests_on(what: &str) -> &'static [&'static str] {
     match what {
-        WORK => &[WORK_LISTED, WORK_SHOWN, TIMERS_LISTED, UNREAD],
-        TIMERS => &[TIMERS_LISTED, WORK, UNREAD],
-        FROZEN => &[WORK_LISTED, WORK_SHOWN, WORK, UNREAD],
-        WORK_SHOWN => &[WORK_LISTED, UNREAD],
-        WORK_PARTED => &[WORK_LISTED, WORK_SHOWN, UNREAD],
-        UNREAD => &[],
-        RECORD | WORK_LISTED | TIMERS_LISTED => &[UNREAD],
-        _ => &[RECORD, UNREAD],
+        WORK => &[WORK_LISTED, WORK_SHOWN, TIMERS_LISTED],
+        TIMERS => &[TIMERS_LISTED, WORK],
+        FROZEN => &[WORK_LISTED, WORK_SHOWN, WORK],
+        WORK_SHOWN => &[WORK_LISTED],
+        WORK_PARTED => &[WORK_LISTED, WORK_SHOWN],
+        RECORD | WORK_LISTED | TIMERS_LISTED | UNREAD => &[],
+        _ => &[RECORD],
     }
+}
+
+/// Whether a look looked at none of `what` that couldn't be held,
+/// `fails` saying of each thing whether that look couldn't hold it:
+/// so where something `what` [`rests_on`] fails, and where a stop's
+/// own record went unread. A look that couldn't read one held nothing
+/// for that stop, so it says nothing of what any stop couldn't hold,
+/// one that stands beside it and was held among them, whose ends wait
+/// until each record reads. That is said here once, for whatever
+/// `what` is, so a thing told of later rests on the record too with
+/// nothing added for it; of the record itself it says only that a
+/// look where it went unread says no end of it.
+pub(super) fn unlooked(what: &str, fails: impl Fn(&str) -> bool) -> bool {
+    fails(UNREAD) || rests_on(what).iter().any(|on| fails(on))
 }
 
 /// What is said once a look that looked at `what` that couldn't be

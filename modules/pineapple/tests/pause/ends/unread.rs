@@ -1,9 +1,10 @@
 //! A stop whose own record a look couldn't read: taken neither for
 //! standing nor for resumed, so nothing it paused is undone and
-//! nothing started since is held, until a look reads it; and what the
-//! journal is told of that, and of its end. A record that is gone, or
-//! isn't one, was read, and stands for no stop as it did.
+//! nothing started since is held for it, until a look reads it; and
+//! what the journal is told of that, and of its end. A record that is
+//! gone, torn or no text was read, and stands for no stop as it did.
 
+use std::any::Any;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -17,16 +18,26 @@ use super::{FROZEN_AGAIN, told};
 /// What is said once each stop's own record reads.
 const READ_AGAIN: &str = "no stop's own record is left unread";
 
-/// A record, or its folder, shut to reading until this is dropped, so
-/// a case that panics leaves nothing a later run can't clear away.
-struct Shut(PathBuf);
+/// Where the record of the stop each case says is kept, under its state.
+const RECORD: &str = "stops/stop-all-1.json";
+
+/// A record, or its folder, shut to reading until this is dropped,
+/// which gives it its mode back, so a case that panics leaves nothing
+/// a later run can't clear away.
+struct Shut(PathBuf, u32);
 
 impl Shut {
     /// Shuts what is at `path` under `state`, a record to everything
     /// and a folder to listing; none where it reads all the same, as
     /// for root, so a case has nothing to show, and says so.
     fn of(state: &Path, path: &str) -> Option<Shut> {
-        let shut = Shut(state.join(path));
+        let at = state.join(path);
+        let was = fs::metadata(&at)
+            .expect("what is shut")
+            .permissions()
+            .mode()
+            & 0o7777;
+        let shut = Shut(at, was);
         let mode = if shut.0.is_dir() { 0o300 } else { 0o000 };
         fs::set_permissions(&shut.0, fs::Permissions::from_mode(mode)).expect("its mode");
         let reads = if shut.0.is_dir() {
@@ -46,8 +57,66 @@ impl Shut {
 
 impl Drop for Shut {
     fn drop(&mut self) {
-        let _ = fs::set_permissions(&self.0, fs::Permissions::from_mode(0o700));
+        let _ = fs::set_permissions(&self.0, fs::Permissions::from_mode(self.1));
     }
+}
+
+/// A folder in the place of the record at `path` under `state` until
+/// this is dropped, which puts the record back as it was. What is
+/// there then can't be read by anyone, root among them, and is no
+/// record gone, torn or without text: an error of a kind the look
+/// takes for the machine failing to read.
+struct Swapped {
+    at: PathBuf,
+    record: Vec<u8>,
+}
+
+impl Swapped {
+    fn of(state: &Path, path: &str) -> Swapped {
+        let at = state.join(path);
+        let record = fs::read(&at).expect("the record there");
+        fs::remove_file(&at).expect("the record taken away");
+        fs::create_dir(&at).expect("a folder in its place");
+        Swapped { at, record }
+    }
+}
+
+impl Drop for Swapped {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir(&self.at);
+        let _ = fs::write(&self.at, &self.record);
+    }
+}
+
+/// Each way a case leaves the record of its stop unread: by name, what
+/// is shut or swapped, and what the look says it couldn't do.
+const WAYS: [(&str, &str, &str); 3] = [
+    (
+        "unread-record",
+        RECORD,
+        "couldn't read the record of the stop stop-all-1: Permission denied",
+    ),
+    (
+        "unread-folder",
+        "stops",
+        "couldn't list the folder the record of the stop stop-all-1 is kept in: \
+         Permission denied",
+    ),
+    (
+        "unread-swapped",
+        "a folder in its place",
+        "couldn't read the record of the stop stop-all-1: ",
+    ),
+];
+
+/// Leaves the record of the stop under `state` unread, in the `way`
+/// [`WAYS`] names, until what this answers is dropped; none where a
+/// mode shuts nothing, as for root.
+fn unread(state: &Path, way: &str) -> Option<Box<dyn Any>> {
+    if way == "a folder in its place" {
+        return Some(Box::new(Swapped::of(state, RECORD)));
+    }
+    Shut::of(state, way).map(|shut| Box::new(shut) as Box<dyn Any>)
 }
 
 /// A stop on everything said at 1 under a fresh `name`, on a machine
@@ -62,14 +131,11 @@ fn stopped(name: &str) -> (PathBuf, Machine) {
 
 #[test]
 fn a_look_that_cant_read_a_stops_record_neither_holds_nor_undoes_what_it_paused() {
-    for (name, path) in [
-        ("unread-record", "stops/stop-all-1.json"),
-        ("unread-folder", "stops"),
-    ] {
+    for (name, way, couldnt) in WAYS {
         let (state, mut here) = stopped(name);
-        let Some(shut) = Shut::of(&state, path) else {
+        let Some(shut) = unread(&state, way) else {
             let _ = fs::remove_dir_all(&state);
-            return;
+            continue;
         };
         let looked = tended(&plan(), &state, 2, &mut here);
         let whys: Vec<&str> = looked.unheld.iter().map(|one| one.why.as_str()).collect();
@@ -78,19 +144,20 @@ fn a_look_that_cant_read_a_stops_record_neither_holds_nor_undoes_what_it_paused(
                 && here.asked.is_empty()
                 && looked.stood == ["stop-all-1"]
                 && whys.len() == 1
-                && whys[0].starts_with(
-                    "couldn't read the record of the stop stop-all-1: Permission denied"
-                )
+                && whys[0].starts_with(couldnt)
                 && whys[0].ends_with(
                     "; whether it stands is not known, so what it paused is left as it \
-                     is: nothing agents start meanwhile is paused, and nothing a stop \
-                     paused is undone, until a look reads it; pineapple resume all \
-                     undoes what it paused on this machine all the same"
+                     is: nothing agents start meanwhile is paused for it, and nothing a \
+                     stop paused is undone, until a look reads it; meanwhile a pineapple \
+                     resume typed here, whatever it names, undoes what this stop paused \
+                     on this machine unless another stands, and ends no stop it can't \
+                     read: one that then reads as standing holds again until resumed"
                 )
                 && looked.unheld[0].what == "stop's record",
             "{name}: a look that can't read a stop's own record asks nothing of systemd \
              or mycelium, so it neither undoes what the stop paused nor holds what \
-             started since, and says so as what it couldn't hold: {:?} {:?} {:?}",
+             started since, and says which it couldn't read, the record or its \
+             folder's listing, as what it couldn't hold: {:?} {:?} {:?}",
             looked.took,
             here.asked,
             looked.unheld
@@ -105,7 +172,7 @@ fn a_look_that_cant_read_a_stops_record_neither_holds_nor_undoes_what_it_paused(
              started since: {looked:?}"
         );
         resumed(&state, 5);
-        let shut = Shut::of(&state, path).expect("shut as before");
+        let shut = unread(&state, way).expect("unread as before");
         let looked = tended(&plan(), &state, 6, &mut here);
         assert!(
             looked.took.is_empty() && here.asked.is_empty() && looked.unheld.len() == 1,
@@ -149,21 +216,43 @@ fn a_stops_record_gone_or_torn_was_read_and_is_undone_as_one_resumed() {
     ];
     for (name, spoil) in spoils {
         let (state, mut here) = stopped(name);
-        spoil(&state.join("stops/stop-all-1.json"));
+        spoil(&state.join(RECORD));
         let looked = tended(&plan(), &state, 2, &mut here);
         assert!(
             looked.took.len() == 1
                 && looked.unheld.is_empty()
                 && looked.stood.is_empty()
                 && !asked_with(&here, "thaw").is_empty(),
-            "{name}: a record that isn't there, whose folder isn't, or that is there \
-             and isn't a record, was read: it stands for no stop, so what it paused \
-             is undone, as before: \
-             {looked:?} {:?}",
+            "{name}: a record that isn't there, whose folder isn't, or whose bytes \
+             are no record, was read: it stands for no stop, so what it paused is \
+             undone, as before: {looked:?} {:?}",
             here.asked
         );
         let _ = fs::remove_dir_all(&state);
     }
+}
+
+#[test]
+fn a_stop_that_reads_is_held_beside_one_whose_record_cant_be_read() {
+    let state = scratch("unread-beside");
+    let mut here = machine();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    pause::stop(&plan(), &state, "stop-all-2", "here", 3, &mut here).expect("stops again");
+    here.units.push(running("work-9-9.scope", "jobs.slice"));
+    let swapped = Swapped::of(&state, "stops/stop-all-2.json");
+    let looked = tended(&plan(), &state, 4, &mut here);
+    let whats: Vec<&str> = looked.unheld.iter().map(|one| one.what.as_str()).collect();
+    assert!(
+        looked.froze == ["work-9-9.scope"]
+            && looked.stood == ["stop-all-1", "stop-all-2"]
+            && whats == ["stop's record"]
+            && looked.took.is_empty(),
+        "a stop whose record reads is held as it stands, what started since frozen \
+         for it, at a look that can't read another's: nothing is paused for that one \
+         alone, which is the one thing told: {looked:?}"
+    );
+    drop(swapped);
+    let _ = fs::remove_dir_all(&state);
 }
 
 #[test]
@@ -177,10 +266,7 @@ fn an_older_stops_undo_waits_while_a_newer_stops_record_cant_be_read() {
     here.refusing = None;
     here.starts_stopped = true;
     pause::stop(&plan(), &state, "stop-all-2", "here", 3, &mut here).expect("stops again");
-    let Some(shut) = Shut::of(&state, "stops/stop-all-2.json") else {
-        let _ = fs::remove_dir_all(&state);
-        return;
-    };
+    let swapped = Swapped::of(&state, "stops/stop-all-2.json");
     let looked = tended(&plan(), &state, 2 + 60_000, &mut here);
     assert!(
         here.asked.is_empty() && looked.took.is_empty() && looked.stood == ["stop-all-2"],
@@ -189,7 +275,7 @@ fn an_older_stops_undo_waits_while_a_newer_stops_record_cant_be_read() {
          nothing: {:?} {looked:?}",
         here.asked
     );
-    drop(shut);
+    drop(swapped);
     let _ = fs::remove_dir_all(&state);
 }
 
@@ -202,10 +288,7 @@ fn a_stop_undone_holds_no_other_stops_undo_back_though_its_record_cant_be_read()
     pause::settle(&plan(), &state, "here", 2, &mut here).expect("settles");
     pause::stop(&plan(), &state, "stop-all-2", "here", 3, &mut here).expect("stops again");
     resumed(&state, 4);
-    let Some(shut) = Shut::of(&state, "stops/stop-all-1.json") else {
-        let _ = fs::remove_dir_all(&state);
-        return;
-    };
+    let swapped = Swapped::of(&state, RECORD);
     let looked = tended(&plan(), &state, 5, &mut here);
     let undone: Vec<&str> = looked.took.iter().map(|one| one.0.as_str()).collect();
     assert!(
@@ -214,17 +297,14 @@ fn a_stop_undone_holds_no_other_stops_undo_back_though_its_record_cant_be_read()
          so one that can't be read is no reason to hold back the undo of another, \
          and nothing is told of it: {looked:?}"
     );
-    drop(shut);
+    drop(swapped);
     let _ = fs::remove_dir_all(&state);
 }
 
 #[test]
-fn joels_resume_undoes_what_a_stop_paused_though_its_record_cant_be_read() {
+fn joels_resume_undoes_what_an_unread_stop_paused_and_ends_no_stop_it_cant_read() {
     let (state, mut here) = stopped("unread-resumed");
-    let Some(shut) = Shut::of(&state, "stops/stop-all-1.json") else {
-        let _ = fs::remove_dir_all(&state);
-        return;
-    };
+    let swapped = Swapped::of(&state, RECORD);
     here.asked.clear();
     let took = pause::settle(&plan(), &state, "here", 2, &mut here).expect("settles");
     let unasked = |one: &pause::Took| one.failed == ["its stop's record here can't be read"];
@@ -249,42 +329,88 @@ fn joels_resume_undoes_what_a_stop_paused_though_its_record_cant_be_read() {
          reached wait for the record with it: {looked:?} {:?}",
         here.asked
     );
-    drop(shut);
+    drop(swapped);
+    let looked = tended(&plan(), &state, 4 + 60_000, &mut here);
+    assert!(
+        looked.stood == ["stop-all-1"]
+            && looked.took.is_empty()
+            && looked.unheld.is_empty()
+            && looked.froze.iter().any(|unit| unit == "work-9-9.scope"),
+        "but the resume ended no stop it couldn't read, as the look's warning says: \
+         the look that reads the record finds it standing and holds agents' work \
+         again, until it is resumed: {looked:?}"
+    );
     let _ = fs::remove_dir_all(&state);
 }
 
 #[test]
 fn a_look_that_cant_read_a_stops_record_is_told_once_and_says_nothing_else_has_ended() {
-    let (state, mut here) = stopped("unread-told");
-    let mut tending = Tending::default();
-    here.stuck.push("work-9-9.scope");
-    let unfrozen = told(&mut tending, &plan(), &state, 2, &mut here);
-    assert!(
-        unfrozen.len() == 1 && unfrozen[0].starts_with("<4>couldn't freeze work-9-9.scope: "),
-        "work that won't freeze is told: {unfrozen:?}"
-    );
-    here.stuck.clear();
-    let Some(shut) = Shut::of(&state, "stops/stop-all-1.json") else {
+    for (name, way, couldnt) in WAYS {
+        let (state, mut here) = stopped(&format!("{name}-told"));
+        let mut tending = Tending::default();
+        here.stuck.push("work-9-9.scope");
+        let unfrozen = told(&mut tending, &plan(), &state, 2, &mut here);
+        assert!(
+            unfrozen.len() == 1 && unfrozen[0].starts_with("<4>couldn't freeze work-9-9.scope: "),
+            "{name}: work that won't freeze is told: {unfrozen:?}"
+        );
+        here.stuck.clear();
+        let Some(shut) = unread(&state, way) else {
+            let _ = fs::remove_dir_all(&state);
+            continue;
+        };
+        let warned = told(&mut tending, &plan(), &state, 4, &mut here);
+        assert!(
+            warned.len() == 1 && warned[0].starts_with(&format!("<4>{couldnt}")),
+            "{name}: a look that couldn't read the stop's record says so, as a \
+             warning, and not that no work is left unfrozen, which it didn't look \
+             at: {warned:?}"
+        );
+        assert_eq!(
+            told(&mut tending, &plan(), &state, 6, &mut here),
+            Vec::<String>::new(),
+            "{name}: the look after, which can't read it either, says nothing again \
+             within the hour"
+        );
+        drop(shut);
+        assert_eq!(
+            told(&mut tending, &plan(), &state, 8, &mut here),
+            [READ_AGAIN, FROZEN_AGAIN],
+            "{name}: the look that reads it and holds the stop says both ended"
+        );
         let _ = fs::remove_dir_all(&state);
-        return;
-    };
-    let unread = told(&mut tending, &plan(), &state, 4, &mut here);
+    }
+}
+
+#[test]
+fn a_stop_resumed_while_its_record_is_unread_has_that_end_said_and_its_lines_counted() {
+    let (state, mut here) = stopped("unread-resumed-told");
+    let mut tending = Tending::default();
+    let swapped = Swapped::of(&state, RECORD);
+    let first = told(&mut tending, &plan(), &state, 2, &mut here);
     assert!(
-        unread.len() == 1
-            && unread[0].starts_with("<4>couldn't read the record of the stop stop-all-1: "),
-        "a look that couldn't read the stop's record says so, as a warning, and not \
-         that no work is left unfrozen, which it didn't look at: {unread:?}"
+        first.len() == 1 && first[0].ends_with("line 1 of at most 4 in the last hour"),
+        "the record unread is told, as the hour's first line: {first:?}"
     );
-    assert_eq!(
-        told(&mut tending, &plan(), &state, 6, &mut here),
-        Vec::<String>::new(),
-        "the look after, which can't read it either, says nothing again within the hour"
+    drop(swapped);
+    resumed(&state, 3);
+    // Its undo fails, so it is left to be tried again in a minute:
+    // until then a look that reads the record finds no stop standing.
+    here.refusing = Some("mycelium starts resume");
+    let read = told(&mut tending, &plan(), &state, 4, &mut here);
+    here.refusing = None;
+    assert!(
+        read.iter().any(|line| line == READ_AGAIN),
+        "the look that reads the record says so, though it finds the stop resumed \
+         and none standing: {read:?}"
     );
-    drop(shut);
-    assert_eq!(
-        told(&mut tending, &plan(), &state, 8, &mut here),
-        [READ_AGAIN, FROZEN_AGAIN],
-        "the look that reads it and holds the stop says both ended"
+    let swapped = Swapped::of(&state, RECORD);
+    let second = told(&mut tending, &plan(), &state, 6, &mut here);
+    assert!(
+        second.len() == 1 && second[0].ends_with("line 2 of at most 4 in the last hour"),
+        "unread again, with the stop's undo still owed, it is told as the hour's \
+         second line, not afresh as its first: {second:?}"
     );
+    drop(swapped);
     let _ = fs::remove_dir_all(&state);
 }

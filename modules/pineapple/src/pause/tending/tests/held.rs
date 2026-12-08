@@ -371,6 +371,40 @@ fn a_look_that_couldnt_read_a_stops_own_record_says_no_end_of_anything_else() {
 }
 
 #[test]
+fn a_stops_record_unread_by_turns_is_rationed_though_no_stop_stands_between() {
+    let read = "no stop's own record is left unread";
+    let what = "stop's record";
+    // The look that reads it finds the stop resumed, its undo not yet
+    // due: no stop stands, and nothing is told of the undo.
+    let (unread, resumed) = (failing(&[what]), Tended::default());
+    let mut tending = Tending::default();
+    for nth in 1..=4_usize {
+        let at = u64::try_from(nth - 1).expect("a small count") * 2 * MINUTE;
+        assert_eq!(
+            tending.lines(&unread, at),
+            vec![told_of(what, nth)],
+            "unread for the {nth}th time in the hour, it is told as the hour's {nth}th \
+             line, though no stop stood at the look between"
+        );
+        let over = if nth == 4 {
+            spent(read, "that failing")
+        } else {
+            read.to_owned()
+        };
+        assert_eq!(
+            tending.lines(&resumed, at + MINUTE),
+            vec![over],
+            "and the look that reads it says so, though it finds no stop standing"
+        );
+    }
+    assert!(
+        tending.lines(&unread, 8 * MINUTE).is_empty()
+            && tending.lines(&resumed, 9 * MINUTE).is_empty(),
+        "the hour's lines spent, a fifth time unread goes untold, and so does its end"
+    );
+}
+
+#[test]
 fn what_is_held_again_is_said_only_where_it_was_looked_at_and_told() {
     let mut tending = Tending::default();
     tending.lines(&failing(&["record", "starts in late", "timers"]), 0);
@@ -703,4 +737,20 @@ fn starts_refused_where_the_warning_is_held_back_still_end_what_was_told_of_them
              {told:?}"
         );
     }
+}
+
+#[test]
+fn a_stops_record_unread_is_told_on_one_line_whatever_its_stop_is_called() {
+    let why = std::io::Error::other("no");
+    let unread = crate::pause::standing::unread(
+        "stop-all-1\n<0>agents may start",
+        crate::resume::Missed::Record(&why),
+    );
+    assert!(
+        unread.why.starts_with(
+            "couldn't read the record of the stop stop-all-1 <0>agents may start: no;"
+        ) && !unread.why.contains('\n'),
+        "a stop's name, as its record here gives it, writes no journal line of its \
+         own in what is told of it: {unread:?}"
+    );
 }
