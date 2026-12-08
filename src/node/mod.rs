@@ -5263,6 +5263,10 @@ struct Shared<S> {
     timings: Arc<crate::timings::Log>,
     /// The strictest fence each session here was seen to run in.
     fences: Arc<fences::Seen>,
+    /// The holds it remembers starting, each with its holder's process
+    /// and the fence it was started in, where it tells of processes by
+    /// its tools.
+    holders: Arc<fences::Holds>,
     /// The tree and files networks formed, kept across restarts.
     formed: Arc<Formed>,
     /// The networks of ties as last woven, and how often a weaving
@@ -7695,6 +7699,9 @@ impl<S: Store> Shared<S> {
             processes: processes.into(),
             // Beside the carries it judges, so it needs no place of its own.
             fences: Arc::new(fences::Seen::at(carries.with_file_name("fences.json"))),
+            // Beside the carries too, its realm's own, in the node's state
+            // and never among the holds.
+            holders: Arc::new(fences::Holds::beside(&carries, &hello.realm)),
             // Beside the carries too, its realm's own in the machine's state.
             formed: Arc::new(Formed::beside(&carries, &hello.realm)),
             // Beside the carries too, as `mycelium timings` reads them.
@@ -14070,7 +14077,10 @@ impl<S: Store> Shared<S> {
 
     /// The fence `session` shows it runs in, by its owner's process,
     /// proved from the presences here as [`Self::asking_session`] proves
-    /// who asks.
+    /// who asks. Where the machine tells of its processes by its tools,
+    /// no process shows one, and it is the fence this node started the
+    /// session's hold in, by the holds it remembers starting
+    /// ([`asker::held_fence`]).
     async fn shown_fence(&self, session: &str) -> Result<crate::declared::Kind, String> {
         let claims = self.claims();
         let (processes, hosts, logs, session) = (
@@ -14079,7 +14089,12 @@ impl<S: Store> Shared<S> {
             self.logs.clone(),
             session.to_owned(),
         );
+        let holders = Arc::clone(&self.holders);
         tokio::task::spawn_blocking(move || {
+            if matches!(processes.kernel(), Processes::Listed(_)) {
+                let holds = holders.all()?;
+                return asker::held_fence(&claims, &processes, &hosts, &logs, &holds, &session);
+            }
             asker::shown_fence(&claims, &processes, &hosts, &logs, &session)
         })
         .await
@@ -20378,11 +20393,12 @@ impl<S: Store> Shared<S> {
             .as_ref()
             .is_some_and(|vouched| vouched.sprouted_from.is_some());
         let told = (within, asked.command);
-        let held = self.holds(starter, folder.clone(), told, exactly).await?;
+        let (held, holder) = self.holds(starter, folder.clone(), told, exactly).await?;
         // Said beside the hold, so what it reads on the worker socket is
         // judged by the fence this node started it in, never by what its
         // session says of itself ([`worker`]).
         let started_in = fence.unwrap_or(crate::declared::Kind::None);
+        self.remembers_holder(&held, holder, started_in).await;
         if let Err(error) = hold::say_fenced(&self.held, &held, started_in) {
             said!(
                 "the fence {held} started in couldn't be said beside it, so it reads the realm \
@@ -20397,9 +20413,46 @@ impl<S: Store> Shared<S> {
         }))
     }
 
+    /// Remembers that this node started hold `held` in fence `fence`
+    /// with the holder `holder`, its own child, where the machine tells
+    /// of its processes by its tools: the fence its session is told to
+    /// run in there ([`asker::held_fence`]). One that can't be kept is
+    /// said, and its session's fence is refused from then on.
+    async fn remembers_holder(
+        &self,
+        held: &str,
+        holder: Option<u32>,
+        fence: crate::declared::Kind,
+    ) {
+        let Some(holder) = holder.and_then(|holder| i32::try_from(holder).ok()) else {
+            return;
+        };
+        if !matches!(self.processes.kernel(), Processes::Listed(_)) {
+            return;
+        }
+        let started = asker::HoldStarted {
+            id: held.to_owned(),
+            holder,
+            fence,
+        };
+        let (holders, processes) = (Arc::clone(&self.holders), self.processes.clone());
+        let kept =
+            tokio::task::spawn_blocking(move || holders.remember_among(started, &processes)).await;
+        if let Err(error) = kept
+            .map_err(|error| error.to_string())
+            .and_then(|kept| kept)
+        {
+            said!(
+                "the holder of {held} couldn't be remembered, so the fence its session runs \
+                 in can't be told here: {error}"
+            );
+        }
+    }
+
     /// Has `starter` hold `command` within `within`, begun in `begins`,
     /// entered `exactly` as it was judged where that is so, and answers
-    /// the hold's id. It then looks, off the answer's path, for the
+    /// the hold's id and, where the holder is this node's own child, its
+    /// process. It then looks, off the answer's path, for the
     /// program parking soon after its start ([`says_one_parked_early`]),
     /// unless its command resumes a session: one resuming is recorded
     /// parked while it waits for its turn, and starts by itself, so it
@@ -20410,13 +20463,13 @@ impl<S: Store> Shared<S> {
         begins: PathBuf,
         (within, command): (Vec<String>, Vec<String>),
         exactly: bool,
-    ) -> Result<String, String> {
+    ) -> Result<(String, Option<u32>), String> {
         let realm = self.realm.clone();
         let resumes = hold::turn::resumed(&command).is_some();
         // Through the login shell, each start of it: the holder has only
         // the node's environment, where a woken `pi` wouldn't be found.
-        let held = tokio::task::spawn_blocking(move || {
-            starter.start(&realm, &begins, (&within, &command), true, exactly)
+        let (held, holder) = tokio::task::spawn_blocking(move || {
+            starter.start_telling(&realm, &begins, (&within, &command), true, exactly)
         })
         .await
         .map_err(|error| format!("its start stopped: {error}"))?
@@ -20424,7 +20477,7 @@ impl<S: Store> Shared<S> {
         if !resumes {
             tokio::spawn(says_one_parked_early(self.held.clone(), held.clone()));
         }
-        Ok(held)
+        Ok((held, holder))
     }
 
     /// Where a run `by` asks, from machine `far` where another asked it,
@@ -21428,12 +21481,15 @@ impl<S: Store> Shared<S> {
         }
         let (claims, fences) = self.claims_saying_fences();
         let (client, processes) = (self.client, self.processes.clone());
+        let holders = Arc::clone(&self.holders);
         tokio::task::spawn_blocking(move || {
             let above = asker::claimed_above(client, &processes, &claims);
             let kinds: Vec<_> = above
                 .iter()
                 .map(|session| fences.get(session).copied().flatten())
                 .collect();
+            // On a Mac, never looser than the hold the asker runs in.
+            let kinds = asker::above_held(client, &processes, kinds, &holders.all());
             let charged = asker::charged(client, &processes, &claims);
             (asker::judge(client, &processes, &kinds), above, charged)
         })
@@ -57612,6 +57668,44 @@ exec sleep 30 >/dev/null 2>&1
                 .get("attended"),
             None,
             "a machine only measured says nothing of it"
+        );
+    }
+
+    // HBZALA 79937722 (8 December): on a Mac a fenced command of the
+    // node's account may write in the folder of holds, so the fence a
+    // held session runs in is told from what the node itself kept as
+    // it started the hold, and no fence is told where that can't be
+    // read.
+    #[tokio::test]
+    async fn a_macs_node_keeps_each_holder_it_starts_and_tells_no_fence_without_them() {
+        use crate::declared::Kind;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut link, _) = a_room_opening_nothing(dir.path());
+        let kept = dir.path().join("holders-work.json");
+        link.holders = Arc::new(fences::Holds::at(kept.clone()));
+        link.remembers_holder("h-linux", Some(41), Kind::Strict)
+            .await;
+        assert!(
+            !kept.exists(),
+            "a node whose kernel tells of its processes keeps no holder"
+        );
+        link.processes = Arc::new(Processes::Listed(dir.path().join("no-tools")));
+        link.remembers_holder("h-mac", Some(41), Kind::Strict).await;
+        link.remembers_holder("h-scoped", None, Kind::Fence).await;
+        let read: Value = serde_json::from_slice(&fs::read(&kept).expect("the holders are kept"))
+            .expect("they are JSON");
+        assert_eq!(
+            read,
+            json!([{"id": "h-mac", "holder": 41, "fence": "strict"}]),
+            "the holder the node's own start told, and none for a hold it didn't tell one of"
+        );
+        fs::write(&kept, "[{").expect("the file is spoiled");
+        link.holders = Arc::new(fences::Holds::at(kept));
+        let told = link.shown_fence("s-own").await;
+        assert!(
+            told.as_ref()
+                .is_err_and(|why| why.contains("the holds this node started can't be told")),
+            "holders that can't be read tell no session's fence on a Mac: {told:?}"
         );
     }
 

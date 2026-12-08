@@ -7612,9 +7612,38 @@ session says of itself:
   proof backs: a reopening that leaves its fence behind, a fork, a
   hold's end, an orchestration, a run's session, the reading of what
   that session's cell sensed, and a make's asker, the person's grant
-  to that address included. What reads a session's
-  fence is refused on a Mac still, so a carry ordered there is
-  refused where its session's fence is asked for.
+  to that address included. No process shows a fence on a Mac: a
+  sandbox profile is kept by all that runs below it, and no tool of
+  the machine says a process has one. So a session's fence is told
+  there from what the node knew as it started the session's hold,
+  never from what a process or the session says: the holder's
+  process, which the node's own start of it told, and the fence the
+  start was judged in, kept in `holders-<realm>.json` beside
+  `carries.jsonl`, in the node's own state. Neither is read from the
+  folder of holds, which a Mac keeps in its temporary folder, where
+  a fenced command of the node's account may write (read on a Mac,
+  8 December). That such a command can't write the node's state is
+  the harness's profile's to hold: a habit, as the proof above is.
+  The session's process, proved as above, has its line of forebears
+  read from `ps -axo pid=,ppid=`, ids alone and no name, asked
+  twice, and the two must tell one line. A hold counts where its
+  remembered holder is on that line, and the strictest of those is
+  the fence told. A session on no remembered holder's line is
+  refused, never told unfenced: a pi started in a terminal, a hold
+  a terminal started, one a node started before it kept this. So is
+  each doubt: a `ps` that tells nothing, a line that isn't two
+  numbers, a process listed twice or not at all, more than 64
+  forebears, two listings that tell two lines. A holder gone whose
+  id another process took can only add a hold to a line, which
+  tightens what is told and loosens nothing. A start asked from
+  below such a hold, where a session claims the asker, is judged no
+  looser than the strictest hold on the asker's line, a doubt there
+  read as strict. Where a Mac's pi lays its own profile round each
+  command, the fence told is the one pi was told to keep, not one
+  that holds pi. A hold is forgotten at the next held start after
+  its holder runs no more. The look kept in `fences.json` and the
+  word that an asker shows no fence read no hold, and tell nothing
+  on a Mac still.
 - Who orchestrates is the node's own record, `orchestrations.json` in
   mycelium's folder, of what each orchestrator told it with
   `{"Orchestrates": {"heads", "quests"}}`: the session asking, proved as

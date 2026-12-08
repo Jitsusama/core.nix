@@ -21,7 +21,7 @@
 //! away from the node's socket and the inboxes.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -594,6 +594,204 @@ pub fn shown_fences(
             Some((session.clone(), shown))
         })
         .collect()
+}
+
+/// A hold this node started and still remembers starting, for telling
+/// the fence of a session on a machine where none can be read off a
+/// process ([`held_fence`]): what the node itself knew as it started
+/// the hold, never what stands in the folder of holds, which a fenced
+/// command of the node's own account may write on a Mac.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct HoldStarted {
+    /// The hold's id.
+    pub id: String,
+    /// Its holder's process, as the node's own start of it told.
+    pub holder: i32,
+    /// The fence the node judged the start in.
+    pub fence: Kind,
+}
+
+/// The fence `session` is held in on a machine that tells of its
+/// processes by its tools, as a Mac does. Nothing read off a process
+/// shows a fence there: a sandbox profile is kept by all that runs
+/// below it and no tool of the machine says a process has one, a
+/// parent's end takes a process off its line, and `ps` tells nothing
+/// of an environment. So the fence told is never the session's to
+/// show. It is the fence this node judged the start of the hold the
+/// session's process runs in ([`HoldStarted`]), the strictest where
+/// it runs in several, and a session whose process runs in no hold
+/// the node remembers starting is told nothing of.
+///
+/// Who owns `session` is proved as [`proved`] proves it there, which
+/// fences habit alone, so what is told is the fence of whichever
+/// process keeps pi's habit for it: a process below a hold is held to
+/// that hold whatever session it claims. Its line is then read from
+/// `ps`, asked for each process's id and its parent's and nothing
+/// else, so no word a process chose is read ([`parents_listed`]), and
+/// asked twice, the two having to tell the same line. A hold counts
+/// where its holder is on that line. A holder that ended, its id
+/// taken again by a process on some line, adds a hold to that line
+/// and takes none off it, so it can tighten what is told and never
+/// loosen it.
+///
+/// On a Mac whose pi lays its own profile round each command the
+/// fence told is the one pi was told to keep, not one that holds pi,
+/// as on Linux.
+///
+/// # Errors
+///
+/// Off such a machine, where [`shown_fence`] reads the kernel. Where
+/// who owns `session` can't be proved. And wherever the line leaves a
+/// doubt, so none is ever read as a looser fence: `ps` can't be run,
+/// ends badly, runs past its time or lists anything but two numbers
+/// a line, or a process twice; a process on the line isn't listed;
+/// the line is longer than [`FOREBEARS`]; the two listings tell two
+/// lines; or the line ends at the first process with no remembered
+/// holder on it.
+pub fn held_fence(
+    claims: &[Claim],
+    processes: &Processes,
+    hosts: &Path,
+    logs: &Path,
+    holds: &[HoldStarted],
+    session: &str,
+) -> Result<Kind, String> {
+    let unproved = || {
+        format!("who owns {session} can't be proved here, so the fence it runs in can't be told")
+    };
+    let Processes::Listed(root) = processes.kernel() else {
+        return Err(unproved());
+    };
+    let owners = proved(claims, processes, hosts, logs)?;
+    let pid = owners
+        .iter()
+        .find_map(|(owned, pid)| (owned == session).then_some(*pid))
+        .ok_or_else(unproved)?;
+    let untold = |why: String| format!("{why}, so the fence {session} runs in can't be told");
+    held_on_line(root, pid, holds)
+        .map_err(untold)?
+        .ok_or_else(|| {
+            untold(format!(
+                "its process {pid} runs in no hold this node remembers starting"
+            ))
+        })
+}
+
+/// The fences [`judge`] is told stand above process `asker`: those
+/// its claiming sessions say, `said`, and, on a machine that tells of
+/// its processes by its tools, the fence of the holds it runs in as
+/// this node remembers starting them, read as [`held_fence`] reads a
+/// session's: nothing more where it runs in no such hold, and no
+/// fence, which [`judge`] takes as the strictest, where its line
+/// leaves a doubt or `holds` can't be told. So a session that says a
+/// looser fence than the hold it runs in was started in gains nothing
+/// by it, and a start asked from below a held session is never judged
+/// looser than that hold. An asker no session claims, or none the
+/// kernel names, is left as `said` leaves it, to be judged as before:
+/// a hold started in no fence makes no agent of it.
+#[must_use]
+pub fn above_held(
+    asker: Option<i32>,
+    processes: &Processes,
+    mut said: Vec<Option<Kind>>,
+    holds: &Result<Vec<HoldStarted>, String>,
+) -> Vec<Option<Kind>> {
+    let (Some(pid), Processes::Listed(root)) = (asker, processes.kernel()) else {
+        return said;
+    };
+    if said.is_empty() {
+        return said;
+    }
+    match holds.as_ref().map(|holds| held_on_line(root, pid, holds)) {
+        Ok(Ok(None)) => {}
+        Ok(Ok(held)) => said.push(held),
+        Ok(Err(_)) | Err(_) => said.push(None),
+    }
+    said
+}
+
+/// The id of each process `processes` lists now, on a machine that
+/// tells of them by its tools: none where it tells of them otherwise,
+/// or its listing tells nothing ([`parents_listed`]).
+#[must_use]
+pub fn listed_now(processes: &Processes) -> Option<HashSet<i32>> {
+    let Processes::Listed(root) = processes.kernel() else {
+        return None;
+    };
+    Some(parents_listed(root)?.into_keys().collect())
+}
+
+/// The strictest fence the holds of `holds` that process `pid` runs
+/// in were started in, none where it runs in none, as two listings of
+/// the tools under `root` both tell its line.
+///
+/// # Errors
+///
+/// Where the line leaves a doubt, as [`held_fence`] says of each.
+fn held_on_line(root: &Path, pid: i32, holds: &[HoldStarted]) -> Result<Option<Kind>, String> {
+    let unlisted = || "this machine's processes can't be listed by number".to_owned();
+    let first = parents_listed(root).ok_or_else(unlisted)?;
+    let line = line_listed(&first, pid)?;
+    let again = parents_listed(root).ok_or_else(unlisted)?;
+    if line_listed(&again, pid).as_ref() != Ok(&line) {
+        return Err(format!("two listings tell two lines above process {pid}"));
+    }
+    Ok(holds
+        .iter()
+        .filter(|hold| line.contains(&hold.holder))
+        .map(|hold| hold.fence)
+        .max())
+}
+
+/// Process `pid` and each of its forebears as the listing `parents`
+/// tells them, nearest first, up to the one the first process
+/// started.
+///
+/// # Errors
+///
+/// Where one of them isn't listed, or there are more than
+/// [`FOREBEARS`] of them.
+fn line_listed(parents: &HashMap<i32, i32>, pid: i32) -> Result<Vec<i32>, String> {
+    let mut line = Vec::new();
+    let mut at = pid;
+    while line.len() < FOREBEARS {
+        let Some(parent) = parents.get(&at).copied() else {
+            return Err(format!("process {at} isn't in the listing"));
+        };
+        line.push(at);
+        if parent <= 1 {
+            return Ok(line);
+        }
+        at = parent;
+    }
+    Err(format!(
+        "process {pid} has more than {FOREBEARS} forebears, itself counted"
+    ))
+}
+
+/// Each process's parent, by its id, as `ps -axo pid=,ppid=` under
+/// `root` lists them: two numbers a line and no name, so nothing a
+/// process chose for itself is read, and no line of one is taken for
+/// another's. None where `ps` tells nothing ([`ran`]) or lists no
+/// process at all, where a line holds anything but its two numbers,
+/// or where a process is listed twice.
+fn parents_listed(root: &Path) -> Option<HashMap<i32, i32>> {
+    let listed = tool(root, PS).and_then(|mut ps| {
+        ps.args(["-axo", "pid=,ppid="]);
+        ran(ps)
+    })?;
+    let listed = String::from_utf8(listed).ok()?;
+    let lines = listed.lines().filter(|line| !line.trim().is_empty());
+    let mut parents = HashMap::new();
+    for line in lines {
+        let mut numbers = line.split_whitespace();
+        let pid: i32 = numbers.next()?.parse().ok()?;
+        let parent: i32 = numbers.next()?.parse().ok()?;
+        if numbers.next().is_some() || parents.insert(pid, parent).is_some() {
+            return None;
+        }
+    }
+    (!parents.is_empty()).then_some(parents)
 }
 
 /// The fence `session`, proved to be owned by process `pid`, shows it
@@ -1790,9 +1988,11 @@ fn left_at_its_time(mut child: std::process::Child) {
 /// no other process of the account stands in for one that isn't
 /// running. A start is told to the second, so a later process given
 /// the same id within it reads as the first. What reads a session's
-/// fence stays refused here ([`shown_fence`], [`shown_fences`]), as
-/// does a host's word for a spawner ([`Spawners::register`]), so a
-/// carry ordered on a Mac is refused where its fence is asked for.
+/// fence off its process stays refused here ([`shown_fence`],
+/// [`shown_fences`]), as does a host's word for a spawner
+/// ([`Spawners::register`]); a carry ordered on a Mac is told its
+/// session's fence from the node's own word of the hold it started
+/// ([`held_fence`]), and refused where the node remembers none.
 /// Every other ask this proof backs is
 /// open there to whatever passes as a session not standing: a
 /// reopening that leaves its fence behind for a looser machine and
@@ -5046,6 +5246,263 @@ mod tests {
         holds_log(procs.path(), 58, logs.path(), "s-own");
         let hosts = tempfile::tempdir().expect("no hosts");
         (procs, logs, hosts)
+    }
+
+    /// A stand-in for a Mac's tools as [`tools`] makes one, whose pi 58
+    /// holds the log of `s-own` in `logs` open, and whose `ps` lists
+    /// each process's parent too where it is asked for ids and parents
+    /// and nothing else: `first` the first time it is asked so, a line
+    /// a process, and `after` each time after.
+    fn tools_telling_lines(logs: &Path, first: &[&str], after: &[&str]) -> tempfile::TempDir {
+        let log = log_of(logs, "s-own");
+        let root = tools(&[LISTED_58], &[(58, &log)], 0);
+        let said = |lines: &[&str]| -> String {
+            let lines: Vec<String> = (lines.iter())
+                .map(|line| format!("echo '{line}'\n"))
+                .collect();
+            lines.concat()
+        };
+        let ps = root.path().join("bin/ps");
+        fs::remove_file(&ps).expect("the listing that tells no parent goes");
+        crate::stand_in::program(
+            &ps,
+            &format!(
+                "#!/bin/sh\nif [ \"$*\" = '-axo pid=,ppid=' ]; then\n\
+                 if [ -e \"$0.asked\" ]; then\n:\n{}else\n: > \"$0.asked\"\n{}fi\nexit 0\nfi\n\
+                 [ \"$TZ\" = UTC ] && [ \"$LC_ALL\" = C ] || exit 0\n\
+                 [ \"$*\" = '-axo pid=,lstart=,comm=' ] || exit 0\necho '{LISTED_58}'\n",
+                said(after),
+                said(first),
+            ),
+        );
+        root
+    }
+
+    /// A hold this node remembers starting in `fence`, held by process
+    /// `holder`.
+    fn hold_started(holder: i32, fence: Kind) -> HoldStarted {
+        HoldStarted {
+            id: format!("h-{holder}"),
+            holder,
+            fence,
+        }
+    }
+
+    /// The fence `s-own`, which pi 58 owns, is held in on a Mac whose
+    /// `ps` tells the lines `first` and then `after`, where this node
+    /// remembers starting `holds`.
+    fn held_on_a_mac(
+        first: &[&str],
+        after: &[&str],
+        holds: &[HoldStarted],
+    ) -> Result<Kind, String> {
+        let (logs, hosts) = (
+            tempfile::tempdir().expect("pi's logs"),
+            tempfile::tempdir().expect("no hosts"),
+        );
+        let root = tools_telling_lines(logs.path(), first, after);
+        held_fence(
+            &[macs_claim("s-own", 58, STARTED_58)],
+            &Processes::Listed(root.path().into()),
+            hosts.path(),
+            logs.path(),
+            holds,
+            "s-own",
+        )
+    }
+
+    /// Pi 58 below holder 41, which the node 30 started, and a holder
+    /// 99 of another hold, as a Mac's `ps` lists ids and parents.
+    const LINE_OF_58: [&str; 5] = [
+        "    1     0",
+        "   30     1",
+        "   41    30",
+        "   58    41",
+        "   99    30",
+    ];
+
+    #[test]
+    fn a_macs_held_session_is_told_the_fence_its_hold_was_started_in() {
+        for fence in [Kind::Strict, Kind::Fence, Kind::None] {
+            assert_eq!(
+                held_on_a_mac(&LINE_OF_58, &LINE_OF_58, &[hold_started(41, fence)]),
+                Ok(fence),
+                "pi 58 runs below holder 41, whose hold the node started in {fence}"
+            );
+        }
+        assert_eq!(
+            held_on_a_mac(
+                &LINE_OF_58,
+                &LINE_OF_58,
+                &[hold_started(41, Kind::None), hold_started(99, Kind::Strict)]
+            ),
+            Ok(Kind::None),
+            "a hold whose holder isn't on its line says nothing of it"
+        );
+        let orphaned = ["   41     1", "   58    41"];
+        assert_eq!(
+            held_on_a_mac(&orphaned, &orphaned, &[hold_started(41, Kind::Fence)]),
+            Ok(Kind::Fence),
+            "a holder the node started before it began anew is the first process's child"
+        );
+    }
+
+    #[test]
+    fn a_macs_session_on_the_line_of_two_holds_is_told_the_strictest() {
+        assert_eq!(
+            held_on_a_mac(
+                &LINE_OF_58,
+                &LINE_OF_58,
+                &[hold_started(41, Kind::None), hold_started(30, Kind::Strict)]
+            ),
+            Ok(Kind::Strict),
+            "a holder gone whose id a forebear took again only tightens what is told"
+        );
+        assert_eq!(
+            held_on_a_mac(
+                &LINE_OF_58,
+                &LINE_OF_58,
+                &[hold_started(30, Kind::None), hold_started(41, Kind::Fence)]
+            ),
+            Ok(Kind::Fence),
+            "and never loosens it, whichever was remembered first"
+        );
+    }
+
+    #[test]
+    fn a_macs_session_in_no_hold_the_node_remembers_is_refused_not_unfenced() {
+        for holds in [vec![], vec![hold_started(99, Kind::None)]] {
+            let told = held_on_a_mac(&LINE_OF_58, &LINE_OF_58, &holds);
+            assert!(
+                told.as_ref().is_err_and(|why| why.contains(
+                    "its process 58 runs in no hold this node remembers starting, so the \
+                     fence s-own runs in can't be told"
+                )),
+                "a pi in a terminal, or held by a node that kept no word of it: {told:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_macs_line_that_leaves_a_doubt_is_refused_whatever_holds_are_remembered() {
+        let holds = [hold_started(41, Kind::None)];
+        let refused = |first: &[&str], after: &[&str], why: &str| {
+            let told = held_on_a_mac(first, after, &holds);
+            assert!(
+                told.as_ref().is_err_and(|said| said.contains(why)),
+                "{why}: {told:?}"
+            );
+        };
+        let cut = ["   58    41"];
+        refused(&cut, &cut, "process 41 isn't in the listing");
+        let unlisted = "this machine's processes can't be listed by number";
+        refused(&[], &[], unlisted);
+        refused(&LINE_OF_58, &[], unlisted);
+        let moved = ["   30     1", "   58    30"];
+        refused(
+            &LINE_OF_58,
+            &moved,
+            "two listings tell two lines above process 58",
+        );
+        refused(
+            &moved,
+            &LINE_OF_58,
+            "two listings tell two lines above process 58",
+        );
+        let twice = ["   41     1", "   58    41", "   58     1"];
+        refused(&twice, &twice, unlisted);
+        let named = ["   41     1", "   58    41 pi"];
+        refused(&named, &named, unlisted);
+        refused(&LINE_OF_58, &named, unlisted);
+        // Pi 58, `between` processes and holder 41 on one line.
+        let line = |between: i32| -> Vec<String> {
+            let mut line = vec!["   58  1000".to_owned(), "   41     1".to_owned()];
+            line.extend((1000..999 + between).map(|pid| format!("{pid} {}", pid + 1)));
+            line.push(format!("{} 41", 999 + between));
+            line
+        };
+        let long = line(63);
+        let long: Vec<&str> = long.iter().map(String::as_str).collect();
+        refused(
+            &long,
+            &long,
+            "process 58 has more than 64 forebears, itself counted",
+        );
+        let most = line(62);
+        let most: Vec<&str> = most.iter().map(String::as_str).collect();
+        assert_eq!(
+            held_on_a_mac(&most, &most, &holds),
+            Ok(Kind::None),
+            "a line of 64, itself counted, is read to its end"
+        );
+    }
+
+    #[test]
+    fn a_start_asked_from_below_a_macs_hold_is_judged_no_looser_than_the_hold() {
+        // What `judge` says of pi 58 where its session says it runs
+        // unfenced and the node remembers `holds`.
+        let judged = |after: &[&str], holds: Result<Vec<HoldStarted>, String>| {
+            let logs = tempfile::tempdir().expect("pi's logs");
+            let root = tools_telling_lines(logs.path(), &LINE_OF_58, after);
+            let processes = Processes::Listed(root.path().into());
+            let above = above_held(Some(58), &processes, vec![Some(Kind::None)], &holds);
+            judge(Some(58), &processes, &above)
+        };
+        assert_eq!(
+            judged(&LINE_OF_58, Ok(vec![hold_started(41, Kind::Strict)])),
+            By::Agent(Kind::Strict),
+            "a session held strict that says it is unfenced starts nothing looser"
+        );
+        assert_eq!(
+            judged(&LINE_OF_58, Ok(vec![hold_started(41, Kind::None)])),
+            By::Agent(Kind::Fence),
+            "one held in no fence is judged as its session says"
+        );
+        assert_eq!(
+            judged(&LINE_OF_58, Ok(vec![hold_started(99, Kind::Strict)])),
+            By::Agent(Kind::Fence),
+            "as is one in no hold the node remembers"
+        );
+        assert_eq!(
+            judged(&["   58     1"], Ok(vec![hold_started(41, Kind::None)])),
+            By::Agent(Kind::Strict),
+            "a line two listings tell otherwise is a doubt, and a doubt is strict"
+        );
+        assert_eq!(
+            judged(&LINE_OF_58, Err("unread".to_owned())),
+            By::Agent(Kind::Strict),
+            "as are holds that can't be told"
+        );
+    }
+
+    #[test]
+    fn an_asker_no_session_claims_is_judged_by_no_hold() {
+        let logs = tempfile::tempdir().expect("pi's logs");
+        let root = tools_telling_lines(logs.path(), &LINE_OF_58, &LINE_OF_58);
+        let processes = Processes::Listed(root.path().into());
+        let holds = Ok(vec![hold_started(41, Kind::Strict)]);
+        assert_eq!(
+            above_held(Some(58), &processes, Vec::new(), &holds),
+            Vec::new(),
+            "the person's own start below a hold is no agent's for the hold alone"
+        );
+        assert_eq!(
+            listed_now(&processes),
+            Some(HashSet::from([1, 30, 41, 58, 99])),
+            "each process the listing names runs"
+        );
+        let procs = tempfile::tempdir().expect("a /proc");
+        assert_eq!(
+            above_held(
+                Some(58),
+                &folder(procs.path()),
+                vec![Some(Kind::None)],
+                &holds
+            ),
+            vec![Some(Kind::None)],
+            "and where the kernel tells of processes, nothing is read of holds"
+        );
+        assert_eq!(listed_now(&folder(procs.path())), None);
     }
 
     /// The fence `s-own` shows it runs in, as pi 58 owns it alone or, with
