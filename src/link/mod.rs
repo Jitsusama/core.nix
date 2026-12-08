@@ -11650,6 +11650,12 @@ impl<S: Store> End<S> {
     /// no line goes by it that a link's own record couldn't have
     /// brought. A mark kept says what the other end was sent, so
     /// what was said since is read however old, the day at most.
+    /// That first reading lays its mark where it starts, before a
+    /// line of it goes, and the log says once a mark that couldn't
+    /// be kept: a link that falls before any slice of it is stood
+    /// past leaves the next to read it again from there, where an
+    /// hour before the next link's reach starts later and left the
+    /// oldest of the first to no link (council 000124).
     ///
     /// Only the machine that made this one is read back for, which
     /// holds every machine's sessions, and only one this end reads
@@ -11673,8 +11679,10 @@ impl<S: Store> End<S> {
     /// of more than one slice says as it begins
     /// how many it is of. The other end keeps each as any line of
     /// this machine's and sends it on where it can be used: a
-    /// session the line never reached takes it late, by as long as
-    /// the reading reached back. A
+    /// session the line never reached takes it late, by as long
+    /// ago as it was said: the hour is counted from the link's
+    /// reach, which is itself before now, and a mark may be a day
+    /// old. A
     /// send that fails ends the link, and the next reads on from
     /// the last slice marked.
     async fn read_its_own_back(
@@ -11710,6 +11718,21 @@ impl<S: Store> End<S> {
         let hour = self.reach.saturating_sub(millis(HELD_FOR)).max(day);
         self.day.back = told.map_or(Back::Hour, |_| Back::Day);
         let from = told.map_or(hour, |until| until.max(day));
+        if told.is_none() {
+            // Kept before a line of it goes: a first reading cut
+            // short is read again from here, where an hour before
+            // the next link's reach starts later (council 000124).
+            let laid = self.store.mark_told_whole(&self.other, hour);
+            if let Err(error) = &laid {
+                said!(
+                    "couldn't keep where {}'s first reading for {} starts, so one cut short \
+                     starts later on the link after: {error}",
+                    self.here,
+                    self.other
+                );
+            }
+            self.day.unkept = laid.is_err();
+        }
         self.whole.read_back = ReadBack::Reading;
         if from >= self.reach {
             // Nothing is before this link's reach to read: the mark
@@ -54029,6 +54052,14 @@ mod tests {
         let own = own_said_since(&skiff, HALF, 850);
         let (end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), HOME).await;
         heard_until(&mut lines, |frame| message_of(frame, &own[199])).await;
+        // A first reading lays its mark where it starts, before its
+        // oldest line, and no keep moves it until a slice is stood
+        // past.
+        let began = skiff.told_whole_until("tern");
+        assert!(
+            began.is_some_and(|began| Some(began) < store::folders::sent_at(&own[0])),
+            "a first reading's mark as it began was none before its oldest line: {began:?}"
+        );
 
         // A word of its home's, taken, and then one keep, read to
         // `last`; what is marked as sent by then.
@@ -54042,12 +54073,12 @@ mod tests {
         };
         assert_eq!(
             keep_to(&mut lines, &own[399]).await,
-            None,
+            began,
             "the first keep past a slice marked it"
         );
         assert_eq!(
             keep_to(&mut lines, &own[599]).await,
-            None,
+            began,
             "the second keep past a slice marked it"
         );
         assert_eq!(
@@ -54079,8 +54110,9 @@ mod tests {
     // the one keep that showed otherwise was counted by machines
     // said, which are no count of keeps. Here the home says nothing
     // once its link has opened, so no keep of the eight, however
-    // many ran, comes after a frame of its: none marks, and the
-    // link after reads the line again.
+    // many ran, comes after a frame of its: none marks, the mark
+    // stays where the first reading laid it as it began, before
+    // the line, and the link after reads the line again.
     #[tokio::test(start_paused = true)]
     async fn a_reading_its_home_was_unheard_past_is_marked_by_no_keep() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -54091,10 +54123,10 @@ mod tests {
         let (end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
         let heard = through_keeps(&mut lines, 8).await;
         assert_eq!(times(&heard, &old), 1, "it was read back: {heard:?}");
-        assert_eq!(
-            skiff.told_whole_until("tern"),
-            None,
-            "a keep marked a reading its home was never heard past"
+        let marked = skiff.told_whole_until("tern");
+        assert!(
+            marked.is_some_and(|marked| Some(marked) < store::folders::sent_at(&old)),
+            "a keep marked a reading its home was never heard past: {marked:?}"
         );
 
         end.abort();
