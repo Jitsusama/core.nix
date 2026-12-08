@@ -12,7 +12,7 @@
 //! the logins they stop.
 
 use std::fs;
-use std::io::{Read, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
@@ -62,6 +62,31 @@ fn receive(stream: &mut UnixStream) -> Option<Vec<u8>> {
     let mut body = vec![0; usize::try_from(u32::from_be_bytes(length)).expect("fits")];
     stream.read_exact(&mut body).ok()?;
     Some(body)
+}
+
+/// A client's connection to the proxy's socket. The socket's file is
+/// there once the proxy has bound it, a moment before it listens on it,
+/// the two being calls of their own, and a client between them is
+/// refused: on 8 December 2026 one was, on a builder whose load was 174
+/// on 96 cores, which failed a merge's checks. So a client that is
+/// refused asks again until the proxy listens.
+fn reach(socket: &Path) -> UnixStream {
+    let started = test_pace::Timed::start();
+    loop {
+        match UnixStream::connect(socket) {
+            Ok(client) => return client,
+            Err(refused) if refused.kind() == ErrorKind::ConnectionRefused => {
+                assert!(
+                    started.within(CLIENT_WAITS),
+                    "the proxy bound its socket and never listened on it: it {}",
+                    started.said(CLIENT_WAITS)
+                );
+                // A short poll for the proxy to listen on what it bound.
+                thread::sleep(Duration::from_millis(5));
+            }
+            Err(error) => panic!("a client reaches the proxy: {error}"),
+        }
+    }
 }
 
 /// A host key made from `seed`, with its wire blob.
@@ -268,7 +293,7 @@ impl Proxy {
     /// A client whose answer, never coming, fails the test rather than
     /// holding it.
     fn client(&self) -> UnixStream {
-        let client = UnixStream::connect(&self.socket).expect("a client reaches the proxy");
+        let client = reach(&self.socket);
         client
             .set_read_timeout(Some(CLIENT_WAITS))
             .expect("a read timeout is set");
@@ -1667,6 +1692,48 @@ fn takes_away_a_previous_key_when_it_cant_make_its_own() {
     );
 }
 
+/// How long the socket of the test below refuses before it listens: long
+/// enough for its client to be refused at least once, which fails a
+/// client that asks only once.
+const LISTENS_AFTER: Duration = Duration::from_millis(50);
+
+#[test]
+fn a_client_refused_by_a_socket_not_yet_listened_on_asks_again() {
+    let dir = std::env::temp_dir().join(format!("pi-agent-proxy-refused-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).expect("a folder for the test");
+    let socket = dir.join("proxy.sock");
+    // A socket whose listener has gone refuses a client as one bound and
+    // not yet listened on does.
+    drop(UnixListener::bind(&socket).expect("a socket is bound"));
+    let refused = UnixStream::connect(&socket)
+        .map(drop)
+        .map_err(|error| error.kind());
+    let listening = dir.join("listening.sock");
+    let listener = UnixListener::bind(&listening).expect("a socket listens");
+    let put = socket.clone();
+    let listens = thread::spawn(move || {
+        thread::sleep(LISTENS_AFTER);
+        fs::rename(&listening, &put).expect("the listening socket takes the name");
+        listener.accept().map(drop)
+    });
+
+    let client = reach(&socket);
+
+    let accepted = listens.join().expect("the listener's thread ends");
+    drop(client);
+    let _ = fs::remove_dir_all(&dir);
+    assert_eq!(
+        refused,
+        Err(ErrorKind::ConnectionRefused),
+        "the socket refused no client before it listened"
+    );
+    assert!(
+        accepted.is_ok(),
+        "the client never reached the listener: {accepted:?}"
+    );
+}
+
 #[test]
 fn goes_on_without_an_os_login_key_it_cant_write() {
     let (allowed, blob) = host(1);
@@ -1704,7 +1771,7 @@ fn goes_on_without_an_os_login_key_it_cant_write() {
         // A short poll for the socket the proxy binds as it starts.
         thread::sleep(Duration::from_millis(5));
     }
-    let mut client = UnixStream::connect(&socket).expect("a client reaches the proxy");
+    let mut client = reach(&socket);
     let session = b"a told host's session";
     send(
         &mut client,
