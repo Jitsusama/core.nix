@@ -8461,9 +8461,22 @@ impl<S: Store> End<S> {
     /// the worker's to say as often as it likes, and forgetting the
     /// wait here would let it say an end and its presence again, turn
     /// about, and wait on another worker's id for good.
+    ///
+    /// What was read of the worker's sessions gone
+    /// ([`last_words::LastWords`]) is dropped only where presence
+    /// moved as the store was asked, a failed removal that let the
+    /// presence go among them: the store answers an end of a session
+    /// it never kept as one it carried out, and a worker that said
+    /// such an end before each line signed by a name nobody holds
+    /// would have the record read for every one (council 000151,
+    /// F24, F25).
     fn hear_ended(&mut self, session: &str) -> io::Result<()> {
-        self.store.remove_presence(session, &self.other)?;
-        self.last_words.let_go();
+        let moved = self.store.presence_moved();
+        let removed = self.store.remove_presence(session, &self.other);
+        if self.store.presence_moved() != moved {
+            self.last_words.let_go();
+        }
+        removed?;
         if self.carried.remove(session) | self.lived.remove(session) {
             self.refusals.forget(session);
         }

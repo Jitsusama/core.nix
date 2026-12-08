@@ -27,7 +27,9 @@
 //! times a second and a worker's own presence moves it (council
 //! 000150). While a link to a worker stands it is that link that
 //! lets the worker's sessions go, each kept as gone as it is let
-//! go, so none it lets go is missed by a reading held. One another
+//! go, so none it lets go is missed by a reading held. An end the
+//! worker says of a session never kept lets nothing go, so it drops
+//! no reading either (council 000151). One another
 //! hand let go is known within the minute, and a line that came
 //! before it was known waits its two minutes as before.
 
