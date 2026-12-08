@@ -23,7 +23,7 @@ mod common;
 mod started;
 mod watching;
 use common::{Running, state, to_dos, until};
-use started::{command, written};
+use started::{alone, begun, command, open, written};
 use watching::{take, told};
 
 /// Starts the daemon over `dir`, whose `root/proc/stat` says the boot,
@@ -35,7 +35,7 @@ fn start(dir: &Path) -> Running {
 /// Starts the daemon over `dir`, asking `systemctl` for a session's
 /// environment.
 fn start_with(dir: &Path, systemctl: &Path) -> Running {
-    let child = command(dir, systemctl).spawn().unwrap();
+    let child = begun(&mut command(dir, systemctl));
     Running {
         child,
         verdicts: dir.join("verdicts.json"),
@@ -56,7 +56,7 @@ fn served(dir: PathBuf) -> Daemon {
         .arg(dir.join("settled.json"))
         .arg("--words")
         .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/words.json"));
-    Daemon::start(&mut command, socket, dir)
+    alone(|| Daemon::start(&mut command, socket, dir))
 }
 
 /// The answer to `asked`, asked on a watching client, taking in each line
@@ -88,15 +88,18 @@ fn shell() -> PathBuf {
 }
 
 /// Makes `path` a program anyone may run, made runnable as it's made, so
-/// nothing finds it there and not yet runnable.
+/// nothing finds it there and not yet runnable; and closed before any
+/// daemon next starts, so none holds it open while another runs it.
 fn runnable(path: &Path, text: &str) {
-    let mut file = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o755)
-        .open(path)
-        .unwrap();
-    file.write_all(text.as_bytes()).unwrap();
+    open(|| {
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o755)
+            .open(path)
+            .unwrap();
+        file.write_all(text.as_bytes()).unwrap();
+    });
 }
 
 #[test]
@@ -296,7 +299,7 @@ fn a_slow_fetch_of_cores_history_holds_up_no_check() {
         .arg("--git")
         .arg(&git);
     let running = Running {
-        child: command.spawn().unwrap(),
+        child: begun(&mut command),
         verdicts: dir.path().join("verdicts.json"),
     };
     to_dos(

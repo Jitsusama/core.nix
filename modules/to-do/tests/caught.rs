@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 
 mod started;
 mod watching;
-use started::{command, written};
+use started::{alone, begun, command, written};
 use watching::{take, told};
 
 /// The daemon over `dir`, serving its socket, told the receptors keep
@@ -40,7 +40,7 @@ fn served_told(dir: PathBuf, more: &[&str]) -> Daemon {
         .arg("--caught")
         .arg(dir.join("receptors"))
         .args(more);
-    Daemon::start(&mut command, socket, dir)
+    alone(|| Daemon::start(&mut command, socket, dir))
 }
 
 /// A watch on `daemon`, and what it was told as it began.
@@ -297,7 +297,7 @@ fn a_review_asked_elsewhere_says_no_place_where_the_daemon_was_told_none() {
 /// still running then took `place` and serves, so it is killed and the
 /// case fails saying so, rather than waiting on it for good.
 fn ended(mut command: Command, place: &str) -> (Option<i32>, String) {
-    let mut child = command.stderr(Stdio::piped()).spawn().unwrap();
+    let mut child = begun(command.stderr(Stdio::piped()));
     let deadline = Instant::now() + Duration::from_secs(5);
     while child.try_wait().unwrap().is_none() {
         if Instant::now() >= deadline {

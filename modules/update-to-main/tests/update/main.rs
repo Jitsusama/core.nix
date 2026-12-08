@@ -548,8 +548,22 @@ fn git(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&out.stdout).trim().to_owned()
 }
 
+/// Writes the program `text` at `path`, by a shell of its own. A file
+/// open for writing here while another case's thread starts a program
+/// is copied into that program's process and held open until it runs,
+/// and nothing open for writing can be run: on a loaded machine a
+/// stand-in written here and run at once was busy to whoever ran it,
+/// and update-to-main, which reads a git that couldn't be run as one
+/// that found nothing, said main had no flake.lock. What a shell opens
+/// is in no thread's hands here, and is closed when the shell ends.
 fn write_program(path: &Path, text: &str) {
-    fs::write(path, text).unwrap();
+    let wrote = Command::new(shell())
+        .args(["-c", r#"printf %s "$2" > "$1""#, "sh"])
+        .arg(path)
+        .arg(text)
+        .status()
+        .unwrap();
+    assert!(wrote.success(), "{} wasn't written", path.display());
     fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
 }
 

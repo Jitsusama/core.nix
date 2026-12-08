@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use crate::common::{Running, state};
 use crate::said::heard;
-use crate::started::command;
+use crate::started::{begun, command};
 
 /// Starts the daemon over `dir` keeping its verdicts in `dir/own` too, a
 /// folder it alone writes; the verdicts read are the ones it keeps there.
@@ -18,7 +18,7 @@ pub fn start_keeping(dir: &Path) -> Running {
     let mut command = command(dir, Path::new("none"));
     command.arg("--own").arg(dir.join("own"));
     Running {
-        child: command.spawn().unwrap(),
+        child: begun(&mut command),
         verdicts: dir.join("own/verdicts.json"),
     }
 }
