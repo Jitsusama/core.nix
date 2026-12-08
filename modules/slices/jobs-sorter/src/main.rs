@@ -3967,10 +3967,10 @@ impl Doorway {
 /// Holds builds, jobs and agents each to its share of the processors
 /// while a call is on here or the hourly test call is (src/calls.rs),
 /// builds and jobs alone while one is on another of the person's machines
-/// (src/elsewhere.rs), and lets them go once it ends, as src/brake.rs
-/// says. A slice that
-/// couldn't be set is tried again once it has waited, and one found let go
-/// mid-call is set again; `account` is the account's manager's cgroup.
+/// (src/elsewhere.rs), and once it ends gives each back the quota it held
+/// before, or none, as src/brake.rs says. A slice that couldn't be set is
+/// tried again once it has waited, and one found let go mid-call is set
+/// again; `account` is the account's manager's cgroup.
 fn brake_for_calls(doorway: &mut Doorway, account: &Path) {
     let now = std::time::Instant::now();
     let (here, there) = calling(doorway, now);
@@ -3994,7 +3994,8 @@ fn brake_for_calls(doorway: &mut Doorway, account: &Path) {
     for place in due {
         let (manager, slice) = brake::BRAKED[place];
         let calling = wanted[place];
-        let quota = brake::quota_for(calling, quotas[place]);
+        let stood = doorway.brake.stood(place, calling, read(place).as_deref());
+        let quota = brake::quota_for(calling, quotas[place], stood);
         let set = Command::new("busctl")
             .args(brake::quota_call(manager, slice, quota))
             .stdout(Stdio::null())
@@ -4004,6 +4005,12 @@ fn brake_for_calls(doorway: &mut Doorway, account: &Path) {
                 doorway.brake.set(place, calling);
                 if lost.contains(&place) {
                     eprintln!("Found {slice} let go mid-call, and braked it again.");
+                }
+                if let (false, Some(stood)) = (calling, stood) {
+                    eprintln!(
+                        "Gave {slice} back the quota it held before the call, {stood} \
+                         microseconds of processor time a second."
+                    );
                 }
             }
             // A failure is counted from when busctl gave up, as the ceiling's

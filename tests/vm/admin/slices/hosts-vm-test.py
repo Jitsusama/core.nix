@@ -173,7 +173,7 @@ def says_again(machine: BaseMachine, line: str, before: int) -> None:
 def test_a_call_keeps_builds_jobs_and_agents_braked_till_it_ends(
     up: BaseMachine, values: dict[str, Any]
 ) -> None:
-    """Through a call builds and jobs hold a quarter of the processors, agents their own half."""
+    """Through a call builds and jobs hold a quarter, agents a half; its end puts back a hand's."""
     sleep = values["sleep"]
     sorter = up.succeed(user("show -P InvocationID jobs-sorter.service")).strip()
     try:
@@ -204,6 +204,12 @@ def test_a_call_keeps_builds_jobs_and_agents_braked_till_it_ends(
         # PipeWire running with nothing recording is no call, however long it runs.
         up.sleep(NO_CALL_FOR)
         held_to(up, free)
+        # A hand holds jobs to all but one processor before the call. On 8 December a call's
+        # end wrote such a quota to none, so the end is read to put it back.
+        assert quarter < (processors - 1) * PERIOD, f"{processors} processors are too few"
+        up.succeed(user(f"set-property --runtime jobs.slice CPUQuota={(processors - 1) * 100}%"))
+        stood = free | {JOBS: f"{(processors - 1) * PERIOD} {PERIOD}"}
+        held_to(up, stood)
         up.succeed(f'install -o alice -m 755 "$(readlink -f {values["pacat"]})" {CALLER}')
         up.succeed(
             "systemd-run -M alice@ --user --unit=call --collect"
@@ -234,13 +240,14 @@ def test_a_call_keeps_builds_jobs_and_agents_braked_till_it_ends(
         let_go = times_said(up, LET_GO)
         up.succeed(user("stop call.service"))
         says_again(up, LET_GO, let_go)
-        held_to(up, free)
+        held_to(up, stood)
         # The sorter let go itself, the one that braked, not by ending and having its stop clear
         # each, nor a restarted one finding no call.
         still = up.succeed(user("show -P InvocationID jobs-sorter.service")).strip()
         assert still == sorter, f"the sorter was started again mid-test: {sorter} then {still}"
     finally:
         up.execute(user("stop call.service"))
+        up.execute(user("set-property --runtime jobs.slice CPUQuota="))
         up.execute("systemctl stop a-build.service")
         up.execute(user("stop a-job.service"))
         up.execute(user("stop agent.service"))

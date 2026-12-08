@@ -1323,7 +1323,10 @@ in
           );
         # A sorter stopping mid-call lets go of the brake it set, since a
         # sorter that isn't back before the call ends can't; a restart
-        # mid-call brakes again on its first look. It puts back jobs'
+        # mid-call brakes again on its first look. Each slice is given
+        # back to no quota, one a hand had set before the call too: what
+        # stood is kept in the sorter's memory alone, which a call's end
+        # puts back and a stop doesn't. It puts back jobs'
         # declared ceiling too, since one it lifted would stay up with
         # nothing to bring it down; an empty one would clear it. By hand,
         # `systemctl --user set-property --runtime jobs.slice` with
