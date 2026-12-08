@@ -8478,7 +8478,11 @@ Orchestrator Orders), only the person takes such a session across.
 Nor does anything go to a machine whose facts are too old to place by
 (the `stale` flag: past 150 seconds, or saying no time they were
 measured at or one further ahead than that), since it may have filled
-up since it was heard, or its link may be down.
+up since it was heard, or its link may be down. The time is the
+machine's own word, so the flag bounds how far from now a machine says
+its facts are, not how long ago they were measured: facts dated ahead
+read fresh for the five minutes around the time they say, whenever
+that comes, and are stale before and after.
 
 Each choice to sleep or carry, and each change in why it does nothing,
 is a JSON line in the state folder's `eases`, a file each day of at

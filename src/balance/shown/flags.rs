@@ -351,7 +351,8 @@ fn sentence(flag: &Flag, reading: &Reading) -> (&'static str, String) {
 
 /// What stale facts mean, as a person reads it: how old `machine`'s
 /// are where `age` says, or how far ahead they are dated, where its
-/// clock or the reader's runs wrong and an age would say nothing.
+/// clock or the reader's runs wrong and an age would say nothing, or
+/// that they say no time, where no link is to blame.
 fn stale(machine: &str, age: Option<i64>) -> String {
     let machine = unmarked(machine);
     if let Some(ahead) = age.filter(|&age| age < 0) {
@@ -361,7 +362,12 @@ fn stale(machine: &str, age: Option<i64>) -> String {
             aged(ahead.saturating_neg())
         );
     }
-    let old = age.map_or_else(|| "unknown".to_owned(), aged);
+    let Some(old) = age.map(aged) else {
+        return format!(
+            "{machine}'s facts don't say when they were measured, so they can't be placed \
+             by; placing there is placing blind"
+        );
+    };
     format!(
         "{machine}'s facts are {old} old, too old to place by; its link may \
          be slow or down, and placing there is placing blind"

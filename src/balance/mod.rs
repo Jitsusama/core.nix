@@ -337,10 +337,14 @@ pub struct Load {
 
 impl Load {
     /// Whether its facts are no further from now, either way, than
-    /// may be placed by ([`STALE_SECONDS`]), as packing reads them
-    /// and as placement hears a room: facts that say no time, or one
-    /// further ahead than that, are as old as any, since a machine
-    /// says its own time.
+    /// may be placed by ([`STALE_SECONDS`]), as packing reads them;
+    /// placement hears a room either way too, by its own three
+    /// minutes. Facts that say no time, or one further ahead than
+    /// that, are as old as any. The time is the machine's own word,
+    /// so this bounds how far from now it says they are and not how
+    /// long ago they were measured: facts dated ahead read fresh for
+    /// the five minutes around the time they say, whenever that
+    /// comes.
     fn fresh(&self) -> bool {
         self.age
             .is_some_and(|age| age.unsigned_abs() <= STALE_SECONDS.unsigned_abs())
@@ -2112,8 +2116,7 @@ mod tests {
     }
 
     // And the same council: the case named for the whole load passed
-    // with the processor read alone. Beside it, this one passes with
-    // neither the processor nor the memory alone.
+    // with the processor read alone. This one fails with it.
     #[test]
     fn the_lightest_with_room_weighs_its_memory_beside_its_processor() {
         let realm = [
@@ -2126,6 +2129,39 @@ mod tests {
             would_move(&read(&realm, &sessions, now()), "osprey"),
             json!({"session": "C", "to": "tern"}),
             "kestrel's processor is the quieter, and more of its memory is used"
+        );
+    }
+
+    // Our council on the sentence of a move with nowhere to go
+    // (8 December 2026): every case of it wrote what would move by
+    // hand, so none showed the sentence and the target reading one
+    // answer of a realm as it is read.
+    #[test]
+    fn the_sentence_of_a_move_reads_the_reading_its_target_was_named_from() {
+        let drawn = |age: i64| {
+            let realm = [
+                machine("osprey", 12, 48, 41, 86.0, 40),
+                machine("kestrel", 16, 64, 40, 4.6, age),
+            ];
+            let sessions = [waiting("C", "osprey", "22:50")];
+            let reading = read(&realm, &sessions, now());
+            let shown = said(&reading, "work", crate::swarm::WHOLE, false);
+            (would_move(&reading, "osprey"), shown)
+        };
+        let (would, shown) = drawn(STALE_SECONDS + 1);
+        assert_eq!(would, json!({"session": "C"}));
+        assert!(
+            shown.contains(
+                "would move: C, idle on osprey, but it would go to no machine with room: \
+                 kestrel says no fresh facts\n"
+            ),
+            "{shown}"
+        );
+        let (would, shown) = drawn(20);
+        assert_eq!(would, json!({"session": "C", "to": "kestrel"}));
+        assert!(
+            shown.contains("would move: C, idle on osprey, to kestrel, which has room;"),
+            "{shown}"
         );
     }
 }

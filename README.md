@@ -117,7 +117,9 @@ The harness mesh's messages and presence, carried between machines:
   its session idle longest that leads no other, to the next in turn
   of the machines with room that refuse no work and whose facts are
   fresh, the lightest first, and one new work is kept off only where
-  no other has room. The turns go by the names of the machines over
+  no other has room; where it names no machine, it says which with
+  room were passed over, for facts that aren't fresh or for refusing
+  work. The turns go by the names of the machines over
   that name a session, so nodes that read the same rows and sessions
   at the same time, each by its own clock, say the same in whatever
   order they hold them. A node marks the rows it answers with (a

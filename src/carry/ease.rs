@@ -1481,13 +1481,24 @@ pub(super) mod tests {
         vec![machine("skiff", 86.0), machine("tern", 4.6)]
     }
 
-    /// `machines` as each says its facts were measured `at` a time,
-    /// as a node reads them the moment it looks: a look before
-    /// [`NOW`] would otherwise read facts dated ahead of it.
+    /// `machines` as a node looking `at` a time holds them: each time
+    /// one says, of its facts and of its room, is as far from `at` as
+    /// it was written from [`NOW`], so a look before then reads no
+    /// facts dated ahead of it, and a machine written as heard long
+    /// ago, or as saying no time, stays so. It moves times and sets
+    /// none, so it is for a list as written, once.
     pub(in crate::carry) fn measured(machines: &[Machine], at: Timestamp) -> Vec<Machine> {
+        let moved = |said: &mut String| {
+            if let Ok(time) = said.parse::<Timestamp>() {
+                *said = (time + at.duration_since(now())).to_string();
+            }
+        };
         let mut machines = machines.to_vec();
         for machine in &mut machines {
-            machine.measured_at = at.to_string();
+            moved(&mut machine.measured_at);
+            if let Some(room) = machine.room.as_mut() {
+                moved(&mut room.said_at);
+            }
         }
         machines
     }
@@ -1520,7 +1531,7 @@ pub(super) mod tests {
 
     /// The realm read at `at`, held as the watch holds it.
     fn reading(machines: &[Machine], at: Timestamp) -> Reading {
-        let mut reading = balance::read(machines, &[], at);
+        let mut reading = balance::read(&measured(machines, at), &[], at);
         reading.held = Some(reading.flags.clone());
         reading
     }

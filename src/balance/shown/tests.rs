@@ -1253,6 +1253,45 @@ fn facts_dated_too_far_ahead_are_said_as_ahead_and_not_as_old() {
     );
 }
 
+// Our council on a reading's one freshness (8 December 2026): a
+// machine that says no time read "unknown old" with a link to blame,
+// and one dated ahead still showed an age below nothing in its row.
+#[test]
+fn facts_that_say_no_time_are_said_so_and_not_as_unknown_old() {
+    let mut undated = cool("osprey", 0.2);
+    undated.age = None;
+    let stale = Flag::Stale {
+        machine: "osprey".to_owned(),
+    };
+    let read = reading(vec![undated], None, vec![stale]);
+    let shown = said(&read, "work", crate::swarm::WHOLE, false);
+    assert!(
+        shown.contains(
+            "stale: osprey's facts don't say when they were measured, so they can't be \
+             placed by; placing there is placing blind\n"
+        ),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_row_says_facts_dated_ahead_as_ahead_and_never_as_an_age_below_nothing() {
+    let mut ahead = cool("osprey", 0.2);
+    ahead.age = Some(-200);
+    let mut near = cool("tern", 0.2);
+    near.age = Some(-40);
+    let read = reading(vec![ahead, near], None, vec![]);
+    let shown = said(&read, "work", crate::swarm::WHOLE, false);
+    assert!(
+        shown.contains("  3 min ahead\n") && shown.contains("   40 s ahead\n"),
+        "{shown}"
+    );
+    assert!(
+        !shown.contains("-200 s") && !shown.contains("-40 s"),
+        "{shown}"
+    );
+}
+
 // Council 000124: a machine that says no load, or whose facts are
 // too old to place by, isn't shown within its limits, and placement
 // ranks one it hasn't heard after a cordoned machine with room. So
@@ -2346,6 +2385,112 @@ fn one_machine_alone_and_two_are_said_as_they_are() {
              since it has no room; 6 of its 192 cores are taken, with 96 kept free"
         ),
         "{shown}"
+    );
+}
+
+// Only a machine that takes work and has room is passed over: one
+// that is full, or takes none, is no place whatever else it says.
+#[test]
+fn a_move_names_no_machine_as_passed_over_that_has_no_room_or_takes_no_work() {
+    use serde_json::json;
+    let mut unready = cool("kestrel", 0.2);
+    unready.ready = false;
+    unready.age = None;
+    let mut full = refusing_by(&machine("wren", 0.5, 3, 0.2), "stepping", "not yet keyed");
+    full.age = None;
+    let machines = vec![
+        moving(&machine("osprey", 0.9, 28, 1.75), &json!({"session": "C"})),
+        unready,
+        full,
+    ];
+    let shown = said(
+        &reading(machines, None, vec![]),
+        "work",
+        crate::swarm::WHOLE,
+        false,
+    );
+    assert!(
+        shown.contains("would move: C, idle on osprey, but no machine has room to take it\n"),
+        "{shown}"
+    );
+}
+
+// Our council on the turns by name (8 December 2026): the sentence
+// said no machine had room where one had room and was passed over,
+// for refusing work or for facts too old to place by.
+#[test]
+fn a_move_with_nowhere_to_go_names_each_machine_with_room_passed_over_and_why() {
+    use super::super::STALE_SECONDS;
+    use serde_json::json;
+    let shown = |would: &serde_json::Value, others: Vec<Load>| {
+        let mut machines = vec![moving(&machine("osprey", 0.9, 28, 1.75), would)];
+        machines.extend(others);
+        said(
+            &reading(machines, None, vec![]),
+            "work",
+            crate::swarm::WHOLE,
+            false,
+        )
+    };
+    let aged = |name: &str, age: Option<i64>| {
+        let mut one = cool(name, 0.2);
+        one.age = age;
+        one
+    };
+    let refuser = |name: &str| refusing_by(&cool(name, 0.1), "stepping", "not yet keyed");
+    let full = || machine("wren", 0.5, 3, 0.2);
+    let moved = json!({"session": "C"});
+    let passed = vec![
+        aged("kestrel", Some(STALE_SECONDS + 1)),
+        aged("skiff", None),
+        refuser("tern"),
+        full(),
+    ];
+    let said_of = shown(&moved, passed);
+    assert!(
+        said_of.contains(
+            "would move: C, idle on osprey, but it would go to no machine with room: kestrel \
+             and skiff say no fresh facts; tern takes only sessions that tolerate what it \
+             refuses by\n"
+        ),
+        "{said_of}"
+    );
+    let ahead = vec![aged("kestrel", Some(-STALE_SECONDS - 1))];
+    let said_of = shown(&moved, ahead);
+    assert!(
+        said_of.contains("it would go to no machine with room: kestrel says no fresh facts\n"),
+        "one dated ahead:\n{said_of}"
+    );
+    // With nothing to move the same is said, of a session and not of
+    // work: a machine with no fresh facts still takes work.
+    let said_of = shown(&json!({}), vec![aged("kestrel", None), full()]);
+    assert!(
+        said_of.contains(
+            "would move: nothing off osprey: none of its sessions is idle and leads no \
+             other, and a session would go to no machine with room: kestrel says no fresh \
+             facts\n"
+        ),
+        "{said_of}"
+    );
+    // One that refuses and whose facts are old is said once, as
+    // refusing, as its row stands; several are listed as machines are.
+    let mut both = refuser("tern");
+    both.age = None;
+    let said_of = shown(&moved, vec![both]);
+    assert!(
+        said_of.contains(
+            "no machine with room: tern takes only sessions that tolerate what it refuses by\n"
+        ),
+        "{said_of}"
+    );
+    let several = ["kestrel", "skiff", "tern", "wren"].map(refuser).to_vec();
+    let said_of = shown(&moved, several);
+    assert!(
+        said_of.contains(
+            "no machine with room: kestrel, skiff, tern and 1 more take only sessions that \
+             tolerate what they refuse by\n"
+        ),
+        "{said_of}"
     );
 }
 
