@@ -60,6 +60,11 @@
       "name": "requestReviewsByLogin",
       "skill": "github-cli-convention",
       "call": "gh pr edit with --add-reviewer, as gh 2.103 sends it"
+    },
+    {
+      "name": "markPullRequestReadyForReview",
+      "skill": "review-guide",
+      "call": "gh pr ready, as merge-net ready runs it to mark ready a draft its writer asked to merge"
     }
   ]
 }
