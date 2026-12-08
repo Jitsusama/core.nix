@@ -122,6 +122,28 @@ fn a_home_mark_is_read_in_the_front_matter_a_person_sees() {
         "---\u{c}documents: home\n---\n",
         "---\ndocu\u{200b}ments: home\n---\n",
         "---\ndocuments:\n\u{200b}  - home\n---\n",
+        // Each kind of letter that draws as nothing, and a blank line
+        // of spaces no key lays.
+        "\u{61c}---\ndocuments: home\n---\n",
+        "\u{3164}\n---\ndocuments: home\n---\n",
+        "---\u{fe0f}\ndocuments: home\n---\n",
+        "\u{e0041}---\ndocuments: home\n---\n",
+        "\u{a0}\n\u{3000}\n---\ndocuments: home\n---\n",
+        // Each line end only some readers keep.
+        "---\u{b}documents: home\n---\n",
+        "---\u{1c}documents: home\n---\n",
+        "---\u{1d}documents: home\n---\n",
+        "---\u{1e}documents: home\n---\n",
+        "---\u{85}documents: home\n---\n",
+        // A reader may keep some of those line ends and not others.
+        "-\u{2028}--\ndocuments: home\n---\n",
+        "\u{2028}---\nstatus: a\u{2028}---\ndocuments: home\n---\n",
+        "\u{2028}-\u{c}--\ndocuments: home\n---\n",
+        "\u{2028}---\n# -----\u{1c}---\u{1c}\nstatus: active\ndocuments: home\n---\n",
+        // So where one is, no reading is sure of where a front matter
+        // closes, and a whole line that says the mark keeps them.
+        "---\u{2028}# ---\u{1c}---\u{1c}\nstatus: active\ndocuments: home\n---\n",
+        "---\u{2028}status: active\u{2028}---\u{2028}documents: home\n",
     ] {
         let (dir, documents) = kept(front, HOVERS);
         assert_eq!(
@@ -139,7 +161,8 @@ fn a_home_mark_is_read_in_the_front_matter_a_person_sees() {
         "\u{200b}---\nstatus: active\n---\n",
         "x\u{200b}---\ndocuments: home\n---\n",
         "\u{200b} ---\ndocuments: home\n---\n",
-        "---\u{2028}status: active\u{2028}---\u{2028}documents: home\n",
+        "---\u{2028}status: active\u{2028}---\u{2028}# Documents\n",
+        "\u{2010}\u{2010}\u{2010}\ndocuments: home\n\u{2010}\u{2010}\u{2010}\n",
     ] {
         let (dir, _documents) = kept(front, HOVERS);
         assert!(
@@ -162,6 +185,16 @@ fn this_machines_readme_says_a_mark_behind_what_cant_be_seen() {
             "Ok(Marked)",
         ),
         ("\0# A Quest\u{2028}documents: home\u{2028}", "Ok(Marked)"),
+        // Left open under each reading, a line that says it under
+        // either says it.
+        (
+            "---\nid: a\ndocuments:\u{2028}  - home\u{2028}",
+            "Ok(Marked)",
+        ),
+        // Left open under one reading and closed with no mark under
+        // the other, or opened under one alone: nothing certain.
+        ("---\nid: a\u{2028}---\u{2028}x\n", "Ok(Unsure)"),
+        ("---\u{c}id: a\n", "Ok(Unsure)"),
         ("\u{200b}---\nid: a\n---\n# A Quest\n", "Ok(Unmarked)"),
         ("\u{200b}---\nid: a\n", "Ok(Unsure)"),
     ] {

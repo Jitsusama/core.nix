@@ -33258,6 +33258,8 @@ mod tests {
             marked.replacen("documents", "docu\u{200b}ments", 1),
             format!("\u{2028}{marked}"),
             marked.replacen("---\n", "---\u{2028}", 1),
+            format!("\u{61c}\n{marked}"),
+            marked.replacen("---\n", "---\u{2028}# ---\u{1c}---\u{1c}\n", 1),
         ] {
             let (skiff, kestrel, mut near, mut far) = lent_marked(&hidden);
             kestrel.write("README.md", &readme_marked("", "more\n"));
