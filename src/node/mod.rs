@@ -3522,10 +3522,10 @@ impl Hurried {
     /// one whose waits have grown to ten minutes is dialled six
     /// times in the ten minutes from its first hurry where the
     /// moves come seconds apart, and nine where they come some
-    /// three minutes apart and each hurry has its waits of a
-    /// minute and two in full, where its waits alone dial it
-    /// once. Ten minutes that open on a dial of its waits just
-    /// before that first hurry hold one more.
+    /// two hundred seconds apart and each hurry has its waits of
+    /// a minute and two in full, where its waits alone dial it
+    /// once. Ten minutes that open on a dial of its waits a few
+    /// seconds before the first of three hurries hold one more.
     ///
     /// A way whose dial starts a provider's program still
     /// takes its turn ([`taking_a_turn`]), so a move starts no more

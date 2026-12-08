@@ -10305,8 +10305,8 @@ came up before is dialled eighteen times in the ten minutes from its
 first hurry where its waits alone make ten, twenty-two where the
 moves come seventeen seconds apart, and twenty-four where they come
 some two hundred seconds apart and each hurry has its waits in full.
-Ten minutes that open on a dial of its waits just before that first
-hurry hold one more of each. The node's
+Ten minutes that open on a dial of its waits a few seconds before
+that first hurry hold one more of each. The node's
 error output says when a way has spent its three, once in ten
 minutes, as `the link over W was dialled early 3 times in 600s as
 this machine's own addresses moved, and is dialled early at no move
@@ -10321,9 +10321,9 @@ grown past a minute, dials its machines again a minute, three and
 seven after the last move that hurries it as its network comes, and
 a machine that is gone, its waits grown to ten minutes, is dialled
 six times in the ten minutes from its first hurry by moves seconds
-apart and nine by moves some three minutes apart, where its waits
-alone dial it once, and ten in ten minutes that open on a dial of
-its waits just before that hurry. The
+apart and nine by moves some two hundred seconds apart, where its
+waits alone dial it once, and ten in ten minutes that open on a dial
+of its waits a few seconds before the first of three hurries. The
 node's error output says which program's start waited and whether the
 link came back, and when `"PlaceToStart"` answered a machine its
 placement kept as missed. A machine out of reach longer is judged at
