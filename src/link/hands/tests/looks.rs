@@ -627,3 +627,52 @@ async fn a_link_whose_hand_a_cut_took_back_says_a_key_not_had_again_once_the_cut
     assert!(looks(&lender, &mut only, WITHIN).await.is_none());
     assert_eq!(said_of_tern(), 2, "and no more while it stands");
 }
+
+// The cure for a log whose last word of a machine is a reason since
+// ended waits for the cut's line, and nothing showed where that line
+// doesn't come: a cut that a link since gone said, lifted and laid
+// again with no look between, is what the lender last said of the
+// machine, so a fresh link's look takes it as its find unsaid. The
+// cut lifted, its next look says what it finds all the same.
+#[tokio::test]
+async fn a_cut_the_lender_last_said_is_found_unsaid_and_its_lifting_is_said() {
+    use crate::lend::lender::{Cut, cut, uncut};
+    use crate::link::tests::{handing_tern, rewritten};
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let lender = Arc::new(handing_tern(dir.path()));
+    let (cuts, tern) = (dir.path().join("lend"), Cut::Machine("tern".to_owned()));
+    let no_lend = || said_starting("mycelium: tern is handed no lend:");
+    cut(&cuts, &tern).expect("cut");
+    let mut gone: Link = (Noted::of(lender.clone(), "tern"), None);
+    assert!(
+        looks(&lender, &mut gone, WITHIN)
+            .await
+            .is_some_and(|hands| hands.is_taken_back()),
+        "cut off, a link's first look takes back"
+    );
+    assert_eq!(no_lend(), 1, "and says why");
+    drop(gone);
+    uncut(&cuts, &tern).expect("the cut lifted");
+    cut(&cuts, &tern).expect("cut again, with no look between");
+    let mut fresh: Link = (Noted::of(lender.clone(), "tern"), None);
+    assert!(
+        looks(&lender, &mut fresh, WITHIN)
+            .await
+            .is_some_and(|hands| hands.is_taken_back()),
+        "a fresh link's look at the cut takes back all the same"
+    );
+    assert_eq!(
+        no_lend(),
+        1,
+        "and says nothing anew, the cut being what the lender last said of the machine"
+    );
+    rewritten(&dir.path().join("key.sh"), "exit 1\n");
+    uncut(&cuts, &tern).expect("the cut lifted");
+    assert!(looks(&lender, &mut fresh, WITHIN).await.is_none());
+    assert_eq!(
+        (no_lend(), said_of_tern()),
+        (1, 1),
+        "the cut lifted, its next look says what it finds anew"
+    );
+}
