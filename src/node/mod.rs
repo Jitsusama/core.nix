@@ -29835,6 +29835,66 @@ esac
         );
     }
 
+    // #1663's council (8 December): a session parked in no host reads as
+    // off the person's screen, so a look may choose it. A key or a focus
+    // in its window starts it again at once, its presence saying parked
+    // until its pi names itself, and nothing looked again as the carry
+    // was told: the session the person had just brought in front of them
+    // left for another machine. One whose holder had gone was told into
+    // an inbox nothing reads.
+    #[tokio::test]
+    async fn a_node_carries_a_parked_session_only_while_its_holder_keeps_it_parked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut stand_ins = LetGo::default();
+        let mut carried = Vec::new();
+        for (case, wakes, parked) in [
+            ("parked", true, true),
+            ("woken", true, false),
+            ("unkept", false, false),
+        ] {
+            let socket = dir.path().join(case).join("work.sock");
+            let held = held_of(&socket);
+            let mut presence = json!({"state": "parked"});
+            if wakes {
+                let (holder, program) = holds_for_real(&held, "5e551011");
+                stand_ins.0.extend([holder, program]);
+                presence["wake"] = json!(hold::wake(&held, "5e551011"));
+            }
+            if parked {
+                records(&held, "5e551011", None);
+            }
+            let shared =
+                easing_skiff_with(&socket, &["remote"], &presence, &harbour_quests()).await;
+            let done = shared
+                .carry_to_ease(&chose("s-harbour", "tern"), None)
+                .await;
+            let kept = socket.with_file_name("carries.jsonl").exists();
+            carried.push((case, done, kept));
+        }
+        assert_eq!(
+            carried,
+            [
+                ("parked", Ok(()), true),
+                (
+                    "woken",
+                    Err("HARBOR has woken since it parked, so it isn't carried".to_owned()),
+                    false
+                ),
+                (
+                    "unkept",
+                    Err(
+                        "HARBOR is parked where no holder or host would wake it, so it isn't \
+                         carried"
+                            .to_owned()
+                    ),
+                    false
+                ),
+            ],
+            "one its holder keeps parked is told to go as it wakes; one whose holder runs \
+             its program again, or that no holder keeps, stays, and nothing is kept of it"
+        );
+    }
+
     /// Keeps beside `socket` a later carry of `session`'s, naming the
     /// hold the one carry kept there names: what the file held before.
     fn carried_later(socket: &Path, session: &str) -> String {
