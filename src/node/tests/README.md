@@ -94,7 +94,14 @@ module of its `tests` that shares its helpers:
   read.
 - `every_end_known.rs`: what that record can't know. None is told
   while a reading of the presences left one out, and a record that
-  began past the clock is said in the log.
+  began past the clock is said in the log. And where a fault made by
+  hand lived through the cases beside it: a file that says no
+  beginning keeps none of its lines, none is told before the node
+  looked, a session that runs again with nothing new said is no end,
+  a mark or the markers that can't be read stop every end until they
+  read, a look that changes nothing writes nothing, a look forgets a
+  session coming back through a turn, and a node starts over a line
+  that left at the last time there is.
 - `seated.rs`: a run a room's seat asks to its end on the room beside
   it, over a link whose two ends are both real. It is asked of the
   seat's own node's worker socket, carried by the end of the link the
