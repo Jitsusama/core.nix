@@ -2854,7 +2854,10 @@ Provider {
             }
         })).concat(WaitingOnYou.now.map(each => ({
             kind: "do",
-            is: `item:${WaitingOnYou.identity(each)}`,
+            // Named with what it says, as each look and notice below: one
+            // he took out with its row is back once that changes
+            // (ForYouAsks.js's named).
+            is: provider.itemNamed(each),
             // Home's Now row names it by its title where it leads.
             toDo: each,
             thing: provider.itemThing(each),
@@ -2862,7 +2865,7 @@ Provider {
             make: now => provider.item(each, now)
         })), looks.waiting.map(one => ({
             kind: "look",
-            is: `look:${one.id}`,
+            is: ForYouAsks.lookNamed(one),
             // Its id, so a link finds where it stands (lookPlace).
             look: one.id,
             thing: provider.lookThing(one),
@@ -2873,7 +2876,7 @@ Provider {
         })), looks.reading.map(one => ({
             // A look that asks nothing, To Read's, its row a look's as any.
             kind: "read",
-            is: `look:${one.id}`,
+            is: ForYouAsks.lookNamed(one),
             look: one.id,
             thing: provider.lookThing(one),
             cell: () => provider.lookCell(one),
@@ -2887,7 +2890,7 @@ Provider {
             make: () => provider.givenRow(one.row)
         })), cellNotices.map(notice => ({
             kind: "notice",
-            is: `notice:${notice.id}`,
+            is: ForYouAsks.noticeNamed(notice),
             thing: Cells.noticeThing(notice),
             cell: raised => raised(notice),
             make: () => noticeRow(notice)
@@ -3078,12 +3081,22 @@ Provider {
     function heldListed() {
         const listed = {};
         if (WaitingOnYou.heardNow === true && WaitingOnYou.asked.length > 0)
-            listed["item:"] = WaitingOnYou.asked
-                .map(each => `item:${WaitingOnYou.identity(each)}`);
+            listed["item:"] = WaitingOnYou.asked.map(itemNamed);
         if (looksWhole)
             listed["look:"] = looksSplit.waiting.concat(looksSplit.reading ?? [])
-                .map(one => `look:${one.id}`);
+                .map(ForYouAsks.lookNamed);
         return listed;
+    }
+    // The name a to-do is kept by: who it is and the stamp of what it
+    // says, whether it's ready apart: For You weighs a copy saying what
+    // the daemon found, its source lists the record its owner wrote, and
+    // the two must name it alike or one kept before names were stamped
+    // would come back at its first whole read.
+    function itemSaid(each) {
+        return WaitingOnYou.said(Object.assign({}, each, { ready: null }));
+    }
+    function itemNamed(each) {
+        return ForYouAsks.named(`item:${WaitingOnYou.identity(each)}`, each, itemSaid);
     }
     // A thing he took out may end with For You's rows as they were, out
     // as it is, so the let-go is asked as each of those sources changes

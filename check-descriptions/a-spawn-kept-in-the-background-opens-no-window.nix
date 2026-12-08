@@ -10,5 +10,6 @@
   begins it, and one given back as the node says its pi runs here is passed by, its give-back
   spent all the same and the mark it set let go; and with the machine's pi named in the
   shell's environment each start of a session here runs that path and none a bare pi, one
-  told words under a program of its own runs that, and with none named a start runs pi
+  told words under a program of its own runs that, an empty one being none, and with none
+  named a start runs pi; and a pi named that is no file is found so as the shell starts
 ''
