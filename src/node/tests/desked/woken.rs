@@ -71,6 +71,18 @@ impl Machine {
         self.marks_in(session, &[address], "work.held")
     }
 
+    /// Marks `session` parked here as the harness marks one a host of
+    /// its own holds, answering to `address`: woken by `file` in a
+    /// folder named `named` under that host's, this account's alone.
+    /// The file, which nothing has written yet.
+    fn hosts(&self, session: &str, address: &str, named: &str, file: &str) -> PathBuf {
+        let wake = self.folder(&format!("host/background/{named}")).join(file);
+        let said = json!({"session": session, "addresses": [address], "wake": wake});
+        let marker = self.folder("parked").join(format!("{session}.json"));
+        fs::write(marker, said.to_string()).expect("its marker");
+        wake
+    }
+
     /// The id of the one question the node asked `cell`.
     fn asked_of(&self, cell: &str) -> String {
         let store = &self.shared.store;
@@ -480,5 +492,90 @@ async fn a_desks_question_wakes_its_own_session_of_two_desks_parked_at_one_addre
         woken_for(&other),
         None,
         "and never one that sits at another desk"
+    );
+}
+
+#[tokio::test]
+async fn a_desks_cell_a_host_of_the_harness_parked_is_woken_by_the_file_its_mark_names() {
+    let stood = machine(
+        &[(DESK, "work", &[], &["s-desk"])],
+        vec![parked("s-desk", "DESK01", DESK)],
+    );
+    // No holder of the node's holds it: a host of the harness's own
+    // does, and its mark names that host's file for the session.
+    let wake = stood.hosts("s-desk", "DESK01", "s-desk", "wake");
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+
+    for _ in 0..2 {
+        stood.feeds(&table, now).await;
+    }
+
+    assert_eq!(
+        stood.lines(),
+        [line(
+            "mycelium@skiff",
+            "@DESK01",
+            "question",
+            unclaimed("jsama/tern#12")
+        )],
+        "the desk's cell is asked once"
+    );
+    assert_eq!(
+        woken_for(&wake),
+        Some(("s-desk".to_owned(), stood.asked_of("@DESK01"))),
+        "and woken for that question by the file its mark names"
+    );
+    assert_eq!(
+        logged(),
+        ["mycelium: woke desk cell DESK01, parked, for jsama/tern#12"],
+        "and the log is told once that it was woken, and for what"
+    );
+}
+
+#[tokio::test]
+async fn a_file_that_is_no_hosts_for_the_marks_own_session_is_passed_over_for_the_next_cell() {
+    let cells = vec![
+        parked_at("s-old", "DESK02", "2026-11-18T08:00:00Z", DESK),
+        parked_at("s-new", "DESK03", "2026-11-18T09:00:00Z", DESK),
+        parked_at("s-mid", "DESK04", "2026-11-18T08:30:00Z", DESK),
+    ];
+    let listed = ["s-old", "s-new", "s-mid"];
+    let stood = machine(&[(DESK, "work", &[], &listed)], cells);
+    // The one parked last names a host's file for another session.
+    let anothers = stood.hosts("s-new", "DESK03", "s-else", "wake");
+    // The next names a file in its own session's folder that isn't
+    // named as a host's is.
+    let misnamed = stood.hosts("s-mid", "DESK04", "s-mid", "woken");
+    // The one parked first names a host's file for itself.
+    let wake = stood.hosts("s-old", "DESK02", "s-old", "wake");
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+
+    for _ in 0..2 {
+        stood.feeds(&table, now).await;
+    }
+
+    assert_eq!(
+        stood.lines(),
+        [line(
+            "mycelium@skiff",
+            "@DESK02",
+            "question",
+            unclaimed("jsama/tern#12")
+        )],
+        "the one whose mark names a host's file for its own session is asked"
+    );
+    assert_eq!(
+        woken_for(&wake),
+        Some(("s-old".to_owned(), stood.asked_of("@DESK02"))),
+        "and it is woken"
+    );
+    assert_eq!(
+        [woken_for(&anothers), woken_for(&misnamed)],
+        [None, None],
+        "no file of another shape is written"
     );
 }
