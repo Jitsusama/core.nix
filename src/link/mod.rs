@@ -1762,6 +1762,7 @@ async fn run_paced(
         left_out: left_out::Gathered::default(),
         linked: stubs::Linked::default(),
         stubs_lapse: None,
+        chosen: stubs::Chosen::default(),
         untold: HashSet::new(),
         light: HashSet::new(),
         judging: Judging::default(),
@@ -4834,6 +4835,10 @@ struct End<S: Store> {
     /// holds any: the look after it sends presence anew, which ends it
     /// there.
     stubs_lapse: Option<i64>,
+    /// The stubs last chosen for the other end, told again unchosen
+    /// while all they were chosen by stands ([`stubs::Chosen`]), and
+    /// forgotten as this end begins or stops telling of a session.
+    chosen: stubs::Chosen,
     /// Each of this machine's sessions the other end, a worker as this
     /// one is, isn't told of now, being past the most it is told
     /// ([`Self::fewer`]), so the log hears of each once while it is.
@@ -13187,7 +13192,9 @@ impl<S: Store> End<S> {
                 .await?;
         }
         for session in ended {
-            self.sent.remove(&session);
+            if self.sent.remove(&session).is_some() {
+                self.chosen.forget();
+            }
             self.pacing.ended(&session);
             self.cuts.ended(&session);
             self.light.remove(&session);
@@ -13257,7 +13264,9 @@ impl<S: Store> End<S> {
                 come.extend(names(&session, &whole));
             }
             let said = said.going_after(self.sent.get(&session));
-            self.sent.insert(session, said);
+            if self.sent.insert(session, said).is_none() {
+                self.chosen.forget();
+            }
         }
         self.ahead.behind(&come);
         self.say_again(writing).await
@@ -13552,7 +13561,9 @@ impl<S: Store> End<S> {
             links: &self.linked.there,
             held: &held,
         };
-        let told = stubs::told_of(
+        // Taken out for the choosing, which reads this end as it is.
+        let mut chosen = std::mem::take(&mut self.chosen);
+        let told = stubs::chosen_for(
             reading,
             there,
             |machine| self.store.is_worker(machine),
@@ -13562,7 +13573,9 @@ impl<S: Store> End<S> {
                 |quest, machine| self.kept_from_rooms(quest, machine),
             ),
             now(),
+            &mut chosen,
         );
+        self.chosen = chosen;
         self.stubs_lapse = told.lapses;
         self.linked.spared.keep(told.linked, at);
         if told.lapsed > 0 {
