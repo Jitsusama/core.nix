@@ -69,33 +69,67 @@ fn a_draft_asked_to_merge_is_marked_ready_unless_its_description_says_not_to_mer
          unfinished work, held it"
     );
     let marked = [
-        ("DO NOT MERGE: a spike\n", "do not merge"),
-        ("A Title\nPlease don't merge until Friday.", "don't merge"),
-        ("A Title\nDon\u{2019}t Merge", "don't merge"),
-        ("A Title\ndont merge", "dont merge"),
-        ("A Title\nnot to merge yet", "not to merge"),
-        ("A Title\nIt is not to be merged.", "not to be merged"),
-        ("A Title\nthis is **do not**\nmerge", "do not merge"),
-        ("do-not-merge: a spike", "do not merge"),
-        ("A Title\nDo\tnot  merge", "do not merge"),
-        ("A Title\nends: do not merge", "do not merge"),
-        ("A Title\n'do not merge'", "do not merge"),
-        ("A Title\n\u{2018}Do not merge\u{2019}", "do not merge"),
-        ("A Title\n\"don't merge\"", "don't merge"),
-        ("A Title\nDo not land this yet", "do not land"),
-        ("A Title\n'don't land'", "don't land"),
-        ("WIP: a spike\n", "wip"),
-        ("[wip] A Title\nwhat it does", "wip"),
-        ("A Work-in-Progress\nwhat it does", "work in progress"),
-        ("Not to land: a spike\nwhat it does", "not to land"),
+        ("DO NOT MERGE: a spike\n", "do not merge", "title"),
+        (
+            "A Title\nPlease don't merge until Friday.",
+            "don't merge",
+            "description",
+        ),
+        ("A Title\nDon\u{2019}t Merge", "don't merge", "description"),
+        ("A Title\ndont merge", "dont merge", "description"),
+        ("A Title\nnot to merge yet", "not to merge", "description"),
+        (
+            "A Title\nIt is not to be merged.",
+            "not to be merged",
+            "description",
+        ),
+        (
+            "A Title\nthis is **do not**\nmerge",
+            "do not merge",
+            "description",
+        ),
+        ("do-not-merge: a spike", "do not merge", "title"),
+        ("A Title\nDo\tnot  merge", "do not merge", "description"),
+        ("A Title\nends: do not merge", "do not merge", "description"),
+        ("A Title\n'do not merge'", "do not merge", "description"),
+        (
+            "A Title\n\u{2018}Do not merge\u{2019}",
+            "do not merge",
+            "description",
+        ),
+        ("A Title\n\"don't merge\"", "don't merge", "description"),
+        (
+            "A Title\nDo not land this yet",
+            "do not land",
+            "description",
+        ),
+        ("A Title\n'don't land'", "don't land", "description"),
+        ("WIP: a spike\n", "wip", "title"),
+        ("[wip] A Title\nwhat it does", "wip", "title"),
+        (
+            "A Work-in-Progress\nwhat it does",
+            "work in progress",
+            "title",
+        ),
+        ("Not to land: a spike\nwhat it does", "not to land", "title"),
+        (
+            "Do Not Merge: a spike\nDo not merge it.",
+            "do not merge",
+            "title",
+        ),
+        (
+            "A Title That Says Do Not\nmerge it yet",
+            "do not merge",
+            "description",
+        ),
     ];
-    for (described, words) in marked {
+    for (described, words, place) in marked {
         let held = asked_of(Some(true), "abc1234", false, &Ok(says(described)));
         assert_eq!(
             held,
             (
                 Ok(Draft::Held(format!(
-                    "#7 is a draft whose description says \"{words}\", so merge-net \
+                    "#7 is a draft whose {place} says \"{words}\", so merge-net \
                      leaves it one and doesn't say it may merge; take those words out \
                      once it may, then ask merge-net ready again"
                 ))),
@@ -103,7 +137,7 @@ fn a_draft_asked_to_merge_is_marked_ready_unless_its_description_says_not_to_mer
             ),
             "a draft whose description says it isn't to merge, wrapped, in emphasis, \
              in quotes or joined by dashes, is to be marked ready, or is held without \
-             the words"
+             the words or which of its title and description holds them"
         );
     }
 }
@@ -127,8 +161,9 @@ fn a_draft_is_left_one_where_github_shows_another_head_gives_no_description_or_n
             ),
             held(
                 "#7 is a draft whose head on GitHub is def5678, not abc1234, the commit \
-                 asked of, so merge-net leaves it one; once GitHub shows abc1234 as its \
-                 head, ask merge-net ready again",
+                 asked of, so merge-net leaves it one; if def5678 is a later push, ask \
+                 merge-net ready of it from a tree that holds it, and if abc1234 is yet \
+                 to be pushed, push it and ask merge-net ready again",
                 0
             ),
             held(
@@ -145,7 +180,7 @@ fn a_draft_is_left_one_where_github_shows_another_head_gives_no_description_or_n
 }
 
 #[test]
-fn a_draft_turned_back_or_moved_since_it_was_listed_is_left_one_and_one_made_ready_is_none() {
+fn a_draft_turned_back_or_moved_since_it_was_listed_is_left_one_and_one_made_ready_is_no_draft() {
     let seen = [
         Seen {
             turned: Some("by octocat at 2026-12-08T08:00:00Z".to_owned()),
@@ -180,14 +215,15 @@ fn a_draft_turned_back_or_moved_since_it_was_listed_is_left_one_and_one_made_rea
         [
             held(
                 "#7 was turned back into a draft by octocat at 2026-12-08T08:00:00Z, \
-                 which stops it until it is marked ready for review again, so merge-net \
-                 leaves it one; once it may go, mark it ready (gh pr ready 7), then ask \
-                 merge-net ready again"
+                 which is how a person stops a change, so merge-net leaves it one and \
+                 an ask to merge doesn't undo that; once whoever turned it back has \
+                 marked it ready for review again, ask merge-net ready again"
             ),
             held(
                 "#7 is a draft whose head on GitHub is def5678, not abc1234, the commit \
-                 asked of, so merge-net leaves it one; once GitHub shows abc1234 as its \
-                 head, ask merge-net ready again"
+                 asked of, so merge-net leaves it one; if def5678 is a later push, ask \
+                 merge-net ready of it from a tree that holds it, and if abc1234 is yet \
+                 to be pushed, push it and ask merge-net ready again"
             ),
             (Ok(Draft::Ready(7)), 1),
             (Ok(Draft::Ready(7)), 1),
