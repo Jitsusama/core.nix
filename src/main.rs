@@ -217,6 +217,10 @@ enum Action {
     /// with its handover, and each session starts again there, held, once
     /// `pi-carry arrive` has its trees. Prints a JSON line for each step,
     /// `{"step", "state", "said"}`, and last where each session went.
+    /// Typed on the machine `--to` names, with no `--why`, it runs no
+    /// step here: it asks this machine's node to have the quest carried
+    /// back from the one machine its sessions run on, as a launcher's
+    /// carry does, which only the person's own login may ask.
     /// With `--why`, the quest's orchestrator orders it, and each session
     /// arrives as carried by it for that reason; one that refuses stops
     /// the carry with its own. With `--itself` too, the session asking
@@ -3895,6 +3899,9 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             }
             let timings = timings_kept(&here);
             let (_, membership, shares) = open(here, realm)?;
+            if why.is_none() && to == membership.machine {
+                return carry_home(&socket, &quest, &to).map(|()| ExitCode::SUCCESS);
+            }
             let carrying = (quest.as_str(), membership.machine.as_str(), to.as_str());
             let session = std::env::var("PI_SESSION_ID").ok();
             let asked = match (why.as_deref(), itself) {
@@ -7391,6 +7398,32 @@ fn timings_folder(here: &Here) -> PathBuf {
         .clone()
         .unwrap_or_else(place::state)
         .join(mycelium::timings::FOLDER)
+}
+
+/// Carries `quest` to `here`, this machine, as the person asks where
+/// they type it on the machine it goes to: asked of this machine's
+/// node ([`mycelium::carry::through::asked_back`]), which has it
+/// carried from the one machine its sessions run on. A JSON line on
+/// standard output says so first, and that the carry is the node's,
+/// which ending this command doesn't stop. The last is the node's
+/// answer, where each session went, or a `find` line that failed with
+/// why, as a carry's steps close the step they opened.
+fn carry_home(socket: &Path, quest: &str, here: &str) -> io::Result<()> {
+    print_line(&serde_json::json!({
+        "step": "find",
+        "state": "doing",
+        "said": format!(
+            "asking {here}'s node to have {quest} carried here from the machine its \
+             sessions run on; the node carries it, so ending this command doesn't stop it"
+        ),
+    }))?;
+    match carry::through::asked_back(socket, quest, here) {
+        Ok(carried) => print_line(&carried),
+        Err(why) => {
+            print_line(&serde_json::json!({"step": "find", "state": "failed", "said": why}))?;
+            Err(io::Error::other(why))
+        }
+    }
 }
 
 /// Carries `quest` from `machine`, as its node names it, to the machine

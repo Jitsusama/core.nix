@@ -1297,7 +1297,7 @@ fn find(
         return Err("an ordered carry says why, and a blank reason says nothing".to_owned());
     }
     if to == here {
-        return Err(format!("{quest} is on {here} already"));
+        return Err(stays(hands, quest, here));
     }
     let machines = hands.machines()?;
     if !machines.iter().any(|machine| machine == to) {
@@ -2215,6 +2215,32 @@ pub(crate) fn parked(session: &Session, boot: Option<&str>) -> bool {
             (Some(boot), Some(began)) => boot == began,
             _ => true,
         }
+}
+
+/// Why a carry of `quest` to `here`, the machine it is asked on,
+/// carries nothing, by where the quest's sessions run as the node
+/// lists them ([`runs_on`]): here already; on one other machine, with
+/// what asks that machine to carry it back ([`through::asked_back`])
+/// where the person works here, since a machine run unattended takes
+/// that ask from nobody; on several, named; or nowhere. On 8 December 2026 it answered that
+/// the quest was here already wherever they ran, which was false of
+/// one whose sessions run on a room, and stopped the person who
+/// typed it (KP0L6A's a4e80d38).
+fn stays(hands: &mut impl Hands, quest: &str, here: &str) -> String {
+    match hands
+        .sessions()
+        .and_then(|sessions| runs_on(&sessions, quest))
+    {
+        Ok(from) if from == here => {
+            format!("{quest}'s sessions run on {here} already, so there's nothing to carry")
+        }
+        Ok(from) => format!(
+            "{quest}'s sessions run on {from}, so {here} has nothing of it to carry; \
+             where the person works on {here}, `mycelium carry {quest} --to {here}` typed \
+             there in their own login asks {from} to carry it back"
+        ),
+        Err(why) => why,
+    }
 }
 
 /// The one machine `quest`'s sessions run on, or are parked on, among
@@ -4185,6 +4211,53 @@ mod tests {
                 "{to}: nothing moved"
             );
         }
+    }
+
+    // KP0L6A's a4e80d38, 8 December 2026: a carry to the machine it
+    // was asked on answered "QUEST is on skiff already" wherever the
+    // quest's sessions ran, which was false of one whose sessions run
+    // on a room, and stopped the person who typed it.
+    #[test]
+    fn a_carry_to_this_machine_says_where_the_quests_sessions_run() {
+        let on = |machines: &[&str]| {
+            let mut realm = realm();
+            realm
+                .sessions
+                .retain(|one| machines.contains(&one.machine.as_str()));
+            let (done, lines) = carried(&mut realm, "skiff");
+            assert_eq!(done, Err(Failed { step: Step::Find }), "{machines:?}");
+            last_said(&lines)
+        };
+        assert_eq!(
+            on(&["skiff"]),
+            format!("{QUEST}'s sessions run on skiff already, so there's nothing to carry"),
+            "where they run here, it says so and that nothing is to do"
+        );
+        assert_eq!(
+            on(&["tern"]),
+            format!(
+                "{QUEST}'s sessions run on tern, so skiff has nothing of it to carry; \
+                 where the person works on skiff, `mycelium carry {QUEST} --to skiff` \
+                 typed there in their own login asks tern to carry it back"
+            ),
+            "where they run on one other machine, it says which and what asks it back"
+        );
+        assert_eq!(
+            on(&["skiff", "tern"]),
+            format!(
+                "{QUEST}'s sessions run on skiff and tern, so which machine to carry it \
+                 from can't be told"
+            ),
+            "where they run on more than one, it names them"
+        );
+        assert_eq!(
+            on(&[]),
+            format!(
+                "no session of {QUEST} runs on any machine in reach, so there's nothing \
+                 to carry"
+            ),
+            "and where they run nowhere, it says so"
+        );
     }
 
     #[test]

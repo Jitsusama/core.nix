@@ -27854,6 +27854,90 @@ esac
         );
     }
 
+    /// What a carry of `quest` typed on machine `to`, to `to`, is
+    /// answered by the node at `socket`.
+    fn typed_back(socket: &Path, quest: &str, to: &str) -> Result<Value, String> {
+        through::asked_back(socket, quest, to)
+    }
+
+    // KP0L6A's a4e80d38, 8 December 2026: `mycelium carry QUEST --to`
+    // the machine it is typed on answered "QUEST is on skiff already"
+    // for a quest whose sessions run on a room. It asks this node as
+    // the launcher's carry does, so an agent's process stays refused
+    // there as at the launcher's door.
+    #[tokio::test]
+    async fn a_carry_typed_to_its_own_machine_is_judged_and_made_as_the_launchers_is() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let at = jiff::Timestamp::now().to_string();
+        store.start_here(
+            "s-harbour",
+            json!({"session": "s-harbour", "addresses": ["HARBOR"], "groups": [],
+                   "busy": false, "state": "listening", "at": at,
+                   "quest": "QEST-20261115-HARBOR",
+                   "owner": {"pid": P7003, "startTicks": started_at(P7003)}}),
+            true,
+        );
+        let far = json!({"session": "s-far", "addresses": ["FARAWY"], "groups": [],
+                         "busy": true, "state": "working", "at": at,
+                         "quest": "QEST-20261115-FARAWY"});
+        let places = dir.path().join("places");
+        let sharing = Places {
+            quests: places.join("quests"),
+            scratch: places.join("scratch"),
+            home: places.join("home"),
+            state: places.join("state"),
+        };
+        let (_stop, _node) = node_sharing(
+            &store,
+            "skiff",
+            Vec::<Piped>::new(),
+            None,
+            &socket,
+            Some(sharing),
+        );
+        let _client = Speaking::greeted(&socket).await;
+        // Once the node has started, as a link carries it.
+        store
+            .put_presence("s-far", "tern", &far)
+            .expect("tern's session is kept");
+        listed(socket.clone(), "s-far").await;
+        let typed = async |quest: &'static str| {
+            let socket = socket.clone();
+            tokio::task::spawn_blocking(move || typed_back(&socket, quest, "skiff"))
+                .await
+                .expect("it was asked")
+        };
+
+        asks_below(&socket, P7003);
+        assert_eq!(
+            typed("QEST-20261115-FARAWY").await,
+            Err(
+                "this asks from mycelium-pi-f3d9.scope, an agent's, so it can't carry a quest: \
+                 only the person's own login does"
+                    .to_owned()
+            ),
+            "an agent's process is refused there as at the launcher's door"
+        );
+        asks_as_the_person(&socket);
+        assert_eq!(
+            typed("QEST-20261115-FARAWY").await,
+            Err("no link reaches tern now".to_owned()),
+            "the person's is asked of the one machine its sessions run on, over its link"
+        );
+        assert_eq!(
+            typed("QEST-20261115-HARBOR").await,
+            Err(
+                "QEST-20261115-HARBOR wasn't carried to skiff: its find failed: \
+                 QEST-20261115-HARBOR's sessions run on skiff already, so there's nothing \
+                 to carry"
+                    .to_owned()
+            ),
+            "and one whose sessions run here is said to have nothing to carry"
+        );
+    }
+
     #[tokio::test]
     async fn only_the_persons_own_login_frees_a_quest() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -35117,7 +35201,10 @@ esac
 
         // By hand: with a refusal at find read as no session there
         // wherever the carry was asked to, this leg fails.
-        let there = refused("tern", "QEST-20261115-HARBOR is on tern already");
+        let there = refused(
+            "tern",
+            "QEST-20261115-HARBOR's sessions run on tern already, so there's nothing to carry",
+        );
         assert!(
             !asked_nowhere(&there, QUEST, ("tern", "tern"))
                 && asked_nowhere(&refused("osprey", "no"), QUEST, ("tern", "osprey")),

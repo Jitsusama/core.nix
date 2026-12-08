@@ -1068,6 +1068,72 @@ struct Refusal {
     at: jiff::Timestamp,
 }
 
+/// Asks the node at `socket` to carry `quest` to `to`, the machine
+/// that node runs on, in the person's one act, as a launcher asks it
+/// over the daemon interface ([`crate::daemon`]): the node finds the
+/// one machine the quest's sessions run on and has it carried from
+/// there, asking that machine back over its link where it is another.
+/// This is what `mycelium carry` does where it is typed on the
+/// machine it names: a carry's steps run where the sessions are, so
+/// run here they found none of a quest whose sessions run on a room.
+/// The node takes the ask only from the person's own login, so an
+/// agent's process that types it is refused there as at the
+/// launcher's door. Answers where its sessions went, as the node
+/// says it, and waits for as long as the node takes to answer. The
+/// carry is the node's once it is asked: ending this wait doesn't
+/// stop it.
+///
+/// # Errors
+///
+/// When no node answers at the socket or it couldn't be asked, naming
+/// the socket; when it was asked and its answer was lost, saying the
+/// carry may still be under way ([`asked_and_lost`]); or when it
+/// refuses, in the node's own words.
+pub fn asked_back(socket: &Path, quest: &str, to: &str) -> Result<Value, String> {
+    use std::io::{BufRead, BufReader, Write};
+    let at = socket.display();
+    let mut node = std::os::unix::net::UnixStream::connect(socket)
+        .map_err(|error| format!("no node answers at {at}: {error}"))?;
+    let carry = serde_json::json!({"id": 1, "ask": "carry", "quest": quest, "to": to});
+    for ask in [serde_json::json!({"id": 0, "ask": "hello"}), carry] {
+        writeln!(node, "{ask}")
+            .map_err(|error| format!("the node at {at} wasn't asked the carry: {error}"))?;
+    }
+    for line in BufReader::new(node).lines() {
+        let line = line.map_err(|error| {
+            asked_and_lost(quest, to, &format!("its answer wasn't read ({error})"))
+        })?;
+        // The hello's answer, and whatever else isn't the carry's.
+        let Ok(answer) = serde_json::from_str::<Value>(&line) else {
+            continue;
+        };
+        if answer.get("id").and_then(Value::as_u64) != Some(1) {
+            continue;
+        }
+        if let Some(carried) = answer.get("carried") {
+            return Ok(carried.clone());
+        }
+        let refused = answer.pointer("/error/message").and_then(Value::as_str);
+        return Err(refused.map_or_else(
+            || format!("the node answered the carry with {answer}, not where its sessions went"),
+            str::to_owned,
+        ));
+    }
+    Err(asked_and_lost(quest, to, "hung up before it answered"))
+}
+
+/// What [`asked_back`] says where the node was asked to carry `quest`
+/// to `to` and its answer never came, `how` saying which way: the
+/// node carries on without whoever asked, so this tells a carry asked
+/// and lost from one never asked, and says what shows where the
+/// quest's sessions are.
+fn asked_and_lost(quest: &str, to: &str, how: &str) -> String {
+    format!(
+        "the node was asked to carry {quest} to {to}, and {how}; the carry may still be \
+         under way in the node: `mycelium sessions` says where the quest's sessions run"
+    )
+}
+
 /// Carries `quest` from `here` to `to` as the person asks, through the
 /// node at `socket` with the quest's share in `shares`, answering the
 /// carry's last line, where each session went. It waits as `mycelium
@@ -6519,5 +6585,125 @@ mod tests {
             None,
             "and to whoever asks how the carry stands"
         );
+    }
+
+    /// What a carry of `quest` typed on machine `to`, to `to`, is
+    /// answered by the node at `socket`.
+    fn typed_back(socket: &Path, quest: &str, to: &str) -> Result<Value, String> {
+        super::asked_back(socket, quest, to)
+    }
+
+    /// A stand-in for a node at `socket`: it takes one client, hears
+    /// its first two lines, says each of `answers` on a line of its
+    /// own and hangs up, answering what it heard.
+    fn node_saying(
+        socket: &Path,
+        answers: &'static [&'static str],
+    ) -> std::thread::JoinHandle<Vec<Value>> {
+        use std::io::{BufRead, BufReader, Write};
+        let listener = std::os::unix::net::UnixListener::bind(socket).expect("bound");
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("a client");
+            let reading = stream.try_clone().expect("its other half");
+            let heard: Vec<Value> = BufReader::new(reading)
+                .lines()
+                .take(2)
+                .map(|line| serde_json::from_str(&line.expect("a line")).expect("an ask"))
+                .collect();
+            for answer in answers {
+                writeln!(stream, "{answer}").expect("answered");
+            }
+            heard
+        })
+    }
+
+    // KP0L6A's a4e80d38, 8 December 2026: `mycelium carry QUEST --to`
+    // the machine it is typed on asks that machine's node, as the
+    // launcher's carry does, in place of running a carry's steps here.
+    #[test]
+    fn a_carry_typed_to_its_own_machine_asks_the_node_as_the_launcher_does() {
+        const QUEST: &str = "QEST-20261115-HARBOR";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("work.sock");
+        // The answers to its hello and to another ask, and a line
+        // that is no answer, come before its own.
+        let node = node_saying(
+            &socket,
+            &[
+                r#"{"id":0,"version":1,"kinds":{}}"#,
+                r#"{"id":7,"carried":{"sessions":["OTHER4"]}}"#,
+                "no answer at all",
+                r#"{"id":1,"carried":{"sessions":["HARBOR"]},"took":{"ms":4}}"#,
+            ],
+        );
+        assert_eq!(
+            typed_back(&socket, QUEST, "skiff"),
+            Ok(json!({"sessions": ["HARBOR"]})),
+            "what the node says of where its sessions went is the answer"
+        );
+        assert_eq!(
+            node.join().expect("the stand-in ended"),
+            [
+                json!({"id": 0, "ask": "hello"}),
+                json!({"id": 1, "ask": "carry", "quest": QUEST, "to": "skiff"}),
+            ],
+            "asked as the launcher asks: a hello, then the carry"
+        );
+    }
+
+    #[test]
+    fn a_node_that_refuses_a_carry_typed_to_its_machine_or_hangs_up_is_said() {
+        const QUEST: &str = "QEST-20261115-HARBOR";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let refusing = dir.path().join("refusing.sock");
+        let node = node_saying(
+            &refusing,
+            &[r#"{"id":1,"error":{"code":"refused","message":"no link reaches tern now"}}"#],
+        );
+        assert_eq!(
+            typed_back(&refusing, QUEST, "skiff"),
+            Err("no link reaches tern now".to_owned()),
+            "a refusal is said in the node's own words"
+        );
+        node.join().expect("the stand-in ended");
+        let silent = dir.path().join("silent.sock");
+        let node = node_saying(&silent, &[r#"{"id":0,"version":1,"kinds":{}}"#]);
+        assert_eq!(
+            typed_back(&silent, QUEST, "skiff"),
+            Err(format!(
+                "the node was asked to carry {QUEST} to skiff, and hung up before it \
+                 answered; the carry may still be under way in the node: `mycelium \
+                 sessions` says where the quest's sessions run"
+            )),
+            "and a node that hangs up is said to have, with the carry maybe still going"
+        );
+        node.join().expect("the stand-in ended");
+    }
+
+    // Round council-20261208T112535582-000001 (F2, F9, F22): a node
+    // that wasn't there read as one that didn't answer, with no socket
+    // named, so whoever typed it couldn't tell a carry never asked
+    // from one asked and lost.
+    #[test]
+    fn a_carry_typed_where_no_node_answers_or_one_answers_neither_is_said() {
+        const QUEST: &str = "QEST-20261115-HARBOR";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let absent = dir.path().join("absent.sock");
+        let said = typed_back(&absent, QUEST, "skiff").expect_err("no node is there");
+        assert!(
+            said.starts_with(&format!("no node answers at {}: ", absent.display())),
+            "a node that isn't there is said to be asked nothing, by its socket: {said}"
+        );
+        let odd = dir.path().join("odd.sock");
+        let node = node_saying(&odd, &[r#"{"id":1,"updated":{}}"#]);
+        assert_eq!(
+            typed_back(&odd, QUEST, "skiff"),
+            Err(
+                r#"the node answered the carry with {"id":1,"updated":{}}, not where its sessions went"#
+                    .to_owned()
+            ),
+            "an answer that is neither is said as it came"
+        );
+        node.join().expect("the stand-in ended");
     }
 }
