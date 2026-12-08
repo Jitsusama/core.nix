@@ -107,27 +107,8 @@ function letters(ws) {
     return mask;
 }
 
-// The letters a text's words start with, as `letters` says letters: where
-// a word typed may begin to match (align), so one whose first letter isn't
-// among them can't, and is passed over before anything is made ready. Its
-// closed-up form starts words only where the text does, so it's the same.
-function starts(text) {
-    const source = String(text);
-    let mask = 0;
-    let before = white;
-    for (let j = 0; j < source.length; j++) {
-        const c = source[j];
-        const kind = kindOf(c);
-        if (bonusFor(before, kind) > 0) {
-            const l = c.toLowerCase();
-            mask |= bitOf((l.length === 1 ? l : c).charCodeAt(0));
-        }
-        before = kind;
-    }
-    return mask;
-}
-
-// Whether each word typed starts with a letter some word of the text does.
+// Whether each word typed starts with a letter some word of the text does
+// (a prepared item's `starts`).
 function begins(mask, ws) {
     for (const w of ws)
         if ((mask & bitOf(w.charCodeAt(0))) === 0) return false;
@@ -198,8 +179,12 @@ function textOf(codes) {
 }
 
 // An item ready to be matched: its text, its letters in lower case (one
-// for one, so positions line up), each letter's bonus, and which letters
-// it holds. A word written with a hyphen is the same word typed without
+// for one, so positions line up), each letter's bonus, which letters it
+// holds, and which its words start with (`starts`, as `letters` says
+// letters): where a word typed may begin to match (align), so a text
+// none of whose words starts as a typed word does is passed over. Its
+// closed-up form starts words only where the text does, so the one mask
+// serves both. A word written with a hyphen is the same word typed without
 // one, so "wifi" is Wi-Fi: it's kept closed up too, with where each of its
 // letters is in the text. The lower case is the engine's own for the whole
 // text wherever that is one for one, which is every text but one holding a
