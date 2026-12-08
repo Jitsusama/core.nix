@@ -171,7 +171,9 @@ a module of `tests.rs` that shares its helpers:
   cell it speaks for that unit's record alone; from beneath, an ask
   leaves a record set aside unread again whoever makes it. Under
   such a table an ask only named on past records set aside speaks
-  for the open unit's alone; on past a refusal it is a word that
-  its reader has it; and on past a record it may not be shown it
-  does nothing, so its cell's own reader asking on after it still
-  has what it was shown. What a read marks is yet to rest.
+  for the open unit's alone. On past a refusal, which it is shown
+  in the words kept for it, it is a word that the cell's reader has
+  it, though that reader was shown nothing. And on past a record it
+  may not be shown, standing or set aside, it neither confirms it
+  nor leaves it unread, so its cell's own reader asking on after
+  it has what it was shown. What a read marks is yet to rest.
