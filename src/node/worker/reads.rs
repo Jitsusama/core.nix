@@ -39,6 +39,8 @@ use crate::receptor;
 use crate::store::Store;
 use crate::wire::{Answer, By, Reply, Request};
 
+mod places;
+
 /// The kinds a read of the cells lists, as `mycelium cells` asks them of
 /// a node's own socket: no other kind is held here.
 const LISTED: [&str; 7] = [
@@ -254,7 +256,8 @@ fn still<S>(shared: &Shared<S>, held: &str, kind: Kind) -> bool {
     crate::hold::fenced_in(&shared.held, held) == Some(kind)
 }
 
-/// The most lines [`told`] remembers having said.
+/// The most lines [`told`] remembers having said, for the worker's
+/// account and for each hold ([`told_of`]).
 const TOLD_MOST: usize = 64;
 
 /// How long [`told`] leaves a line unsaid once it has said it.
@@ -280,6 +283,53 @@ pub(super) fn told(line: String) {
     recent.push_back((line, Instant::now()));
 }
 
+/// What [`told_of`] remembers having said for one hold.
+#[derive(Default)]
+struct Told {
+    /// Each line said within the last minute, and when.
+    said: VecDeque<(String, Instant)>,
+    /// When it last said that lines of this hold's were left unsaid.
+    left: Option<Instant>,
+}
+
+/// Says `line`, of the hold `held`, on the node's log as [`told`]
+/// does, out of a memory that is the hold's own: a line of how a
+/// room's take went names a room of the hold's choosing, so one hold
+/// can have as many lines as rooms a link here reaches, and in a
+/// memory every reader shared it pushed the others' lines out, each
+/// to be said again at its next ask. A hold that has had
+/// [`TOLD_MOST`] lines said within the minute has the next left
+/// unsaid, which the log says once a minute by the hold alone, so no
+/// hold fills the log by what it asks. A hold whose lines have all
+/// lapsed is remembered no longer.
+fn told_of(held: &str, line: String) {
+    static SAID: Mutex<BTreeMap<String, Told>> = Mutex::new(BTreeMap::new());
+    let mut holds = SAID.lock().unwrap_or_else(PoisonError::into_inner);
+    let lapsed = |at: &Instant| at.elapsed() >= TOLD_AGAIN;
+    holds.retain(|_, told| {
+        told.said.retain(|(_, at)| !lapsed(at));
+        told.left = told.left.filter(|at| !lapsed(at));
+        !told.said.is_empty() || told.left.is_some()
+    });
+    let told = holds.entry(held.to_owned()).or_default();
+    if told.said.iter().any(|(said, _)| *said == line) {
+        return;
+    }
+    if told.said.len() == TOLD_MOST {
+        if told.left.is_none() {
+            said!(
+                "the worker's session in {held} has had {TOLD_MOST} lines of how a take \
+                 went said within a minute, and more of its are left unsaid until one \
+                 lapses"
+            );
+            told.left = Some(Instant::now());
+        }
+        return;
+    }
+    said!("{line}");
+    told.said.push_back((line, Instant::now()));
+}
+
 /// How many reads of the sessions or the machines are in the making at
 /// once across every connection here. Each is made on a thread the
 /// node's other blocking work shares, for a process of the sessions'
@@ -289,49 +339,6 @@ const READS_AT_ONCE: usize = 4;
 
 /// The turns [`READS_AT_ONCE`] gives out.
 pub(super) static TURNS: Semaphore = Semaphore::const_new(READS_AT_ONCE);
-
-/// How many asks of how one room beside's take went are in hand at
-/// once across every connection here: one with that room and the
-/// rest waiting on it. Each crosses the link to that room, whose far
-/// end hands its node two at once and refuses any past them
-/// ([`crate::link`]'s `stood`), and is waited on for as long as a
-/// link's ask is, and as long again where the link dropped under it
-/// and it is asked once more. So the sessions' account has one with
-/// a room at a time, which leaves the other to whoever asks at the
-/// node's own socket while that room's node answers inside the
-/// wait: one it doesn't answer may still be with it when the next is
-/// handed. And so many wait and no more, since each that waits is a
-/// link's wait longer for whoever is behind it: a seat that asks and
-/// asks again waits behind itself, and is refused past them. An ask
-/// of the node's own room crosses no link and has no place among
-/// these.
-const STOOD_IN_HAND: usize = 4;
-
-/// The turn at each room beside that an ask here is in hand for, by
-/// the room's name as a link here holds it. A room has a turn of its
-/// own, since what a turn leaves free is each link's own: a room
-/// that answers nothing keeps no seat from another room's word. One
-/// with no ask in hand is kept no longer.
-static STOOD_TURNS: Mutex<BTreeMap<String, Arc<Semaphore>>> = Mutex::new(BTreeMap::new());
-
-/// A place among the asks of how `machine`'s take went, a room a
-/// link here reaches, kept for as long as what is returned is; or
-/// why it has none, [`STOOD_IN_HAND`] being in hand already.
-fn place(machine: &str) -> Result<Arc<Semaphore>, String> {
-    let mut rooms = STOOD_TURNS.lock().unwrap_or_else(PoisonError::into_inner);
-    rooms.retain(|_, turn| Arc::strong_count(turn) > 1);
-    let turn = rooms
-        .entry(machine.to_owned())
-        .or_insert_with(|| Arc::new(Semaphore::new(1)));
-    // The one kept here and one for each ask in hand.
-    if Arc::strong_count(turn) > STOOD_IN_HAND {
-        return Err(format!(
-            "{STOOD_IN_HAND} asks of how {machine}'s take went are with this node or wait on \
-             it already, through its worker socket: ask again once one is answered"
-        ));
-    }
-    Ok(Arc::clone(turn))
-}
 
 /// What a reader has sent since its last ask, heard while that ask
 /// waited its turn.
@@ -420,15 +427,17 @@ async fn in_turn<S: Store>(
 /// is the seat's own choosing, so it is kept nowhere, and the log
 /// says that its hold asked of such a machine and never which.
 /// Another is asked over its link in that room's own turn
-/// ([`place`]), or refused where four are in hand, which the log
-/// says by its hold and that room; and
+/// ([`places::taken`]), or refused where the hold has two in hand or the
+/// room four, which the log says by its hold and that room, and of
+/// a room's four by the holds they are in hand for, which the seat
+/// isn't told; and
 /// only for a reader still there in the hold `reads` names, still
 /// reading the realm once the turn is had: one that sent a line more
 /// and hung up, or whose session said strict as it waited, has no
 /// link asked for it. The log says which hold reads how which room's
 /// take went, a name a link here holds, and nothing it is answered;
-/// each of its lines is said once a minute while [`told`] remembers
-/// it.
+/// each of its lines is said once a minute while the hold's own
+/// memory holds it ([`told_of`]).
 /// It changes nothing here or there, and the node passes on another
 /// machine's answer whole or not at all, so a session reads no word
 /// of it the node's own socket wouldn't say.
@@ -440,31 +449,29 @@ async fn stood_in_turn<S: Store>(
     writing: &OwnedWriteHalf,
     next: &mut Next,
 ) -> Option<std::io::Result<Vec<u8>>> {
-    let named = format!("the worker's session in {held} reads how {machine}'s take went");
+    let named = || format!("the worker's session in {held} reads how {machine}'s take went");
     if machine == node.machine {
-        told(named);
+        told_of(held, named());
         let _turn = turn(&TURNS, lines, writing, next).await?;
         return Some(as_line(&Answer::from(node.stood(machine).await)));
     }
     if node.asks.there(machine).is_none() {
-        told(format!(
-            "the worker's session in {held} asks how a take went of a machine no link reaches"
-        ));
+        told_of(
+            held,
+            format!(
+                "the worker's session in {held} asks how a take went of a machine no link \
+                 reaches"
+            ),
+        );
         let unreached = crate::node::stood::plain(&format!("no link reaches {machine} now"));
         return Some(as_line(&Reply::Err(unreached)));
     }
-    let place = match place(machine) {
+    let place = match places::taken(machine, held) {
         Ok(place) => place,
-        Err(why) => {
-            told(format!(
-                "the worker's session in {held} is refused how {machine}'s take went, \
-                 {STOOD_IN_HAND} asks of it being in hand"
-            ));
-            return Some(as_line(&Reply::Err(why)));
-        }
+        Err(why) => return Some(as_line(&Reply::Err(why))),
     };
-    told(named);
-    let _turn = turn(&place, lines, writing, next).await?;
+    told_of(held, named());
+    let _turn = turn(&place.turn, lines, writing, next).await?;
     // Looked at again now the turn is had: a reader heard to send its
     // next line is listened to no more while it waits, so one gone
     // since would have a room asked for nobody.

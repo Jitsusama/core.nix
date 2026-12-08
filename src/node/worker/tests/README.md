@@ -94,8 +94,10 @@ area, each a module of `tests.rs` that shares its helpers:
   never said, and one beside its node's own account read their own
   machine's cells alone. Where such a read is answered is in
   `reads/apart.rs`, and what the socket takes of a build's take in
-  `reads/stood.rs`, and what a seat is refused of one in
-  `reads/refused.rs` ([their README](reads/README.md)).
+  `reads/stood.rs`, what a seat is refused of one in
+  `reads/refused.rs`, how a room's places are shared among the holds
+  that ask in `reads/shares.rs`, and the pin of a place given up in
+  `reads/given_up.rs` ([their README](reads/README.md)).
 - `sensed.rs`: what cells sense, as a room asks it. A reader says what
   it found and a lane reads what its own cell was told, at once or
   waiting, only where the node's start line opens it; every unit so

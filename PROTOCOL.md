@@ -14704,7 +14704,16 @@ handed to it, and so hold both of the two. Four asks of one machine
 are in hand at most, one with it and three waiting, and one past
 them is refused at once, `4 asks of how MACHINE's take went are
 with this node or wait on it already, through its worker socket: ask
-again once one is answered`. A session that hangs up while it waits
+again once one is answered`. One hold has two of the four at most,
+so a hold that asks and asks again leaves the other two to the
+other holds together, and it takes two holds to keep a third from a
+machine's word. A hold's third is refused at
+once, its own share being looked at before the machine's: `2 asks of
+how MACHINE's take went are with this node or wait on it already for
+this session's hold, as many as one hold has of a room's 4, through
+its worker socket: ask again once one is answered`. A place is given
+back however its ask ends, and an ask refused takes none. A session
+that hangs up while it waits
 gives up its place; one that sent a line more and hung up keeps its
 place until its turn and has no link asked then; one whose hold's
 session said strict as it waited is refused, with no link asked
@@ -14715,13 +14724,23 @@ MACHINE's take went`, for the node's own machine and one a link
 reaches, and a connection that opens with the ask says no line
 beside it. An ask refused for the four in hand is said as `the
 worker's session in HOLD is refused how MACHINE's take went, 4 asks
-of it being in hand`, and one of a machine no link reaches as `the
+of it being in hand: 2 of HOLD's, 2 of HOLD's`, with one `N of
+HOLD's` for each hold they are in hand for, two or more of them
+and the hold refused among them where one of the four is its,
+which the session refused is not told; one refused for its own
+hold's two as `the worker's
+session in HOLD is refused how MACHINE's take went, 2 asks of it
+being in hand for that hold`; and one of a machine no link reaches
+as `the
 worker's session in HOLD asks how a take went of a machine no link
 reaches`: never a name no link holds, nor a word of what was
-answered. Each of these lines is said once a minute at most while
-the node remembers having said it, and it remembers the last 64
-lines its reads said: where more holds and machines than that are
-asked of inside a minute, a line is said again sooner. A placement
+answered. Each of these lines is said once a minute at most, out of
+a memory that is the hold's own, so no hold's asks have another
+hold's lines said again. A hold that has had 64 of them said inside
+a minute has the next left unsaid until one lapses, which the log
+says once a minute by the hold alone: `the worker's session in HOLD
+has had 64 lines of how a take went said within a minute, and more
+of its are left unsaid until one lapses`. A placement
 asked there counts nothing, is kept in no placements log, and is held
 to the machines an agent in the hold's fence may run on. A connection
 opening with the daemon interface's `hello` speaks that interface for

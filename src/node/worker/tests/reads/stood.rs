@@ -426,14 +426,15 @@ async fn a_seat_gone_by_its_turn_has_no_room_asked_for_it() {
     gone.say(&json!("Builders"));
     drop(gone);
     // A read of the realm answered after, so the node has had the
-    // gone seat's lines; then one more seat, behind it.
+    // gone seat's lines. Its place and the first's are the two a
+    // hold has, so one more seat asks once the first is answered.
     let read = handed_nothing(&mut lines, asked(&room, json!("Builders")))
         .await
         .expect("the seat's run");
     assert!(read["Ok"]["Builders"].is_array(), "a read between: {read}");
-    let mut last = asked(&room, of_godwit);
     said(&mut writing, &json!({"ask": 0, "reply": went("godwit")})).await;
     assert_eq!(first.await.expect("the seat's run"), went("godwit"));
+    let mut last = asked(&room, of_godwit);
     // So the next frame is the second its link is handed, and the
     // last seat's: the one that went had none.
     assert_eq!(
@@ -586,74 +587,6 @@ async fn a_room_no_link_reaches_is_refused_at_once_whatever_else_is_asked() {
     )
     .await;
     assert_eq!(first.await.expect("the seat's run"), went("sanderling"));
-}
-
-// Council 000199 (F15), 7 December 2026: nothing bounded how many
-// asks of a room waited, so one hold that asked and asked again kept
-// every seat behind it for a link's wait apiece. A room has four in
-// hand at most, one with it and three waiting, and one past them is
-// told so at once.
-#[tokio::test]
-async fn a_fifth_ask_of_a_room_with_four_in_hand_is_refused_at_once() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
-    let (mut lines, mut writing) = carried(&room, &beside("turnstone")).await;
-    let of_turnstone = json!({"Stood": {"machine": "turnstone"}});
-    let mut first = asked(&room, of_turnstone.clone());
-    assert_eq!(
-        handed(&mut lines, &mut first).await,
-        json!({"ask": 0, "asked": "Stood"}),
-        "turnstone's link is handed the first seat's ask"
-    );
-    let mut behind = Vec::new();
-    for _ in 0..3 {
-        let mut seat = client_of(&room);
-        seat.say(&of_turnstone);
-        // A read of the realm answered after, so the node has had
-        // this seat's line before the next asks.
-        let read = handed_nothing(&mut lines, asked(&room, json!("Builders")))
-            .await
-            .expect("the seat's run");
-        assert!(read["Ok"]["Builders"].is_array(), "a read between: {read}");
-        assert!(unanswered(&seat), "it waits behind the first");
-        behind.push(seat);
-    }
-    assert_eq!(
-        soon(handed_nothing(&mut lines, refused(&room, &of_turnstone))).await,
-        "4 asks of how turnstone's take went are with this node or wait on it already, \
-         through its worker socket: ask again once one is answered",
-        "the fifth is told so and takes no place"
-    );
-    said(&mut writing, &json!({"ask": 0, "reply": went("turnstone")})).await;
-    assert_eq!(first.await.expect("the seat's run"), went("turnstone"));
-    // Each that waited has its turn, in the order it asked; and one
-    // asked once they are answered is taken, so no place is kept.
-    let mut seats: Vec<JoinHandle<Value>> = Vec::new();
-    for (ask, seat) in (1..).zip(behind) {
-        let mut seat = next(seat);
-        assert_eq!(
-            handed(&mut lines, &mut seat).await,
-            json!({"ask": ask, "asked": "Stood"}),
-            "turnstone's link is handed the next seat's ask"
-        );
-        said(
-            &mut writing,
-            &json!({"ask": ask, "reply": went("turnstone")}),
-        )
-        .await;
-        seats.push(seat);
-    }
-    for seat in seats {
-        assert_eq!(seat.await.expect("the seat's run"), went("turnstone"));
-    }
-    let mut after = asked(&room, of_turnstone);
-    assert_eq!(
-        handed(&mut lines, &mut after).await,
-        json!({"ask": 4, "asked": "Stood"}),
-        "one asked after them is taken"
-    );
-    said(&mut writing, &json!({"ask": 4, "reply": went("turnstone")})).await;
-    assert_eq!(after.await.expect("the seat's run"), went("turnstone"));
 }
 
 /// What a seat hears of `machine`, a room beside, which refuses its

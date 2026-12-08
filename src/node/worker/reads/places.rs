@@ -1,0 +1,158 @@
+//! The places a room beside has for the asks of how its take went
+//! that are in hand here, and how they are shared among the holds
+//! that ask: kept apart from `../reads.rs`, which gives each ask its
+//! turn.
+
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, PoisonError};
+
+use tokio::sync::Semaphore;
+
+use super::told_of;
+
+/// How many asks of how one room beside's take went are in hand at
+/// once across every connection here: one with that room and the
+/// rest waiting on it. Each crosses the link to that room, whose far
+/// end hands its node two at once and refuses any past them
+/// ([`crate::link`]'s `stood`), and is waited on for as long as a
+/// link's ask is, and as long again where the link dropped under it
+/// and it is asked once more. So the sessions' account has one with
+/// a room at a time, which leaves the other to whoever asks at the
+/// node's own socket while that room's node answers inside the
+/// wait: one it doesn't answer may still be with it when the next is
+/// handed. And so many wait and no more, since each that waits is a
+/// link's wait longer for whoever is behind it: a hold that asks and
+/// asks again is refused past its share of them
+/// ([`STOOD_OF_A_HOLD`]). An ask
+/// of the node's own room crosses no link and has no place among
+/// these.
+const STOOD_IN_HAND: usize = 4;
+
+/// How many of a room's [`STOOD_IN_HAND`] one hold has at once: half
+/// of them, so a hold that asks and asks again leaves the other two
+/// to the other holds together, and it takes two holds to keep a
+/// third from a room's word.
+const STOOD_OF_A_HOLD: usize = 2;
+
+/// The asks in hand of how one room beside's take went.
+struct InHand {
+    /// The room's turn: one ask is with it at a time.
+    turn: Arc<Semaphore>,
+    /// How many each hold has in hand, none of them none.
+    holds: BTreeMap<String, usize>,
+}
+
+/// The asks in hand at each room beside, by the room's name as a
+/// link here holds it. A room has a turn of its own, since what a
+/// turn leaves free is each link's own: a room that answers nothing
+/// keeps no seat from another room's word. One with no ask in hand
+/// is kept no longer ([`Place`]).
+static STOOD_TURNS: Mutex<BTreeMap<String, InHand>> = Mutex::new(BTreeMap::new());
+
+/// A place among the asks in hand of how a room's take went, the
+/// hold's that asked, given back as it is let go: however its ask
+/// ends, answered, hung up on or refused for a fence said since.
+pub(super) struct Place {
+    machine: String,
+    held: String,
+    /// The room's turn, which the ask waits in.
+    pub(super) turn: Arc<Semaphore>,
+}
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        let mut rooms = STOOD_TURNS.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(room) = rooms.get_mut(&self.machine) else {
+            return;
+        };
+        if let Some(asks) = room.holds.get_mut(&self.held) {
+            *asks = asks.saturating_sub(1);
+            if *asks == 0 {
+                room.holds.remove(&self.held);
+            }
+        }
+        if room.holds.is_empty() {
+            rooms.remove(&self.machine);
+        }
+    }
+}
+
+/// Why an ask of how a room's take went has no place.
+#[derive(Debug, PartialEq, Eq)]
+enum Full {
+    /// The hold that asks has [`STOOD_OF_A_HOLD`] in hand already.
+    Hold,
+    /// The room has [`STOOD_IN_HAND`] in hand already, for the holds
+    /// named, each with how many are its.
+    Room(String),
+}
+
+/// A place among the asks of how `machine`'s take went, a room a
+/// link here reaches, for the hold `held`, kept for as long as what
+/// is returned is; or why it has none: the hold's own share being in
+/// hand, which is looked at first so a hold is told of its own asks
+/// before it is told of a room's, or the room's.
+fn place(machine: &str, held: &str) -> Result<Place, Full> {
+    let mut rooms = STOOD_TURNS.lock().unwrap_or_else(PoisonError::into_inner);
+    let asked = rooms.get(machine);
+    let own = asked.and_then(|room| room.holds.get(held)).copied();
+    if own.unwrap_or(0) >= STOOD_OF_A_HOLD {
+        return Err(Full::Hold);
+    }
+    if let Some(room) = asked
+        && room.holds.values().sum::<usize>() >= STOOD_IN_HAND
+    {
+        let holds: Vec<String> = (room.holds.iter())
+            .map(|(hold, asks)| format!("{asks} of {hold}'s"))
+            .collect();
+        return Err(Full::Room(holds.join(", ")));
+    }
+    let room = rooms.entry(machine.to_owned()).or_insert_with(|| InHand {
+        turn: Arc::new(Semaphore::new(1)),
+        holds: BTreeMap::new(),
+    });
+    *room.holds.entry(held.to_owned()).or_default() += 1;
+    Ok(Place {
+        machine: machine.to_owned(),
+        held: held.to_owned(),
+        turn: Arc::clone(&room.turn),
+    })
+}
+
+/// A place for the ask the seat in `held` makes of how `machine`'s
+/// take went ([`place`]), or what that seat hears where it has none,
+/// having said so on the log: by the hold and the room, and of a
+/// room's four by the holds they are in hand for. The seat is told
+/// how many and never whose.
+pub(super) fn taken(machine: &str, held: &str) -> Result<Place, String> {
+    let full = match place(machine, held) {
+        Ok(place) => return Ok(place),
+        Err(full) => full,
+    };
+    let refused = format!("the worker's session in {held} is refused how {machine}'s take went");
+    Err(match full {
+        Full::Hold => {
+            told_of(
+                held,
+                format!("{refused}, {STOOD_OF_A_HOLD} asks of it being in hand for that hold"),
+            );
+            format!(
+                "{STOOD_OF_A_HOLD} asks of how {machine}'s take went are with this node or \
+                 wait on it already for this session's hold, as many as one hold has of a \
+                 room's {STOOD_IN_HAND}, through its worker socket: ask again once one is \
+                 answered"
+            )
+        }
+        Full::Room(holds) => {
+            told_of(
+                held,
+                format!("{refused}, {STOOD_IN_HAND} asks of it being in hand: {holds}"),
+            );
+            format!(
+                "{STOOD_IN_HAND} asks of how {machine}'s take went are with this node or \
+                 wait on it already, through its worker socket: ask again once one is \
+                 answered"
+            )
+        }
+    })
+}

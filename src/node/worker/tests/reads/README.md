@@ -21,6 +21,25 @@ of it. A hold that reads the realm asks how its own room's take went
 and a room beside's over the link, one seat at a time, and a hold
 that reads its own machine alone is told nothing of either.
 
+`given_up.rs` holds the pin of a place given up, a module of
+`../reads.rs` that shares `stood.rs`'s helpers: a seat that hangs up
+while its ask of a room waits leaves its place to the next.
+
+`shares.rs` holds how a room's places are shared among the holds
+that ask how its take went, a module of `../reads.rs` that shares
+`stood.rs`'s helpers too. A hold has two of a room's four, its third
+is refused and takes no place, and another hold's is taken behind
+them; a room with four in hand refuses a third hold, and the log
+alone says whose they are; and each hold's lines are said out of a memory
+of its own, 64 inside a minute and that more were left unsaid once,
+so a hold that asks of many rooms has no other hold's said again.
+That last test is run again, by holds of its own, where a run took
+most of the minute a line is remembered for. Every test that asks
+through `room` asks as the one hold it makes, `5e551011`, and two in
+`refused.rs` as the fenced lane's, `b0b0d1ce`, so the tests of one
+hold have its 64 lines a minute together: a test that holds a line
+is said makes sure no other test says that line from that hold.
+
 `refused.rs` holds what a seat that asks how a take went is refused,
 a module of `../reads.rs` that shares `stood.rs`'s helpers: why a
 room answered nothing reaches it plain and cut at its bound, which
@@ -28,5 +47,4 @@ counts characters, and one that begins as this socket's own words
 once plain is said under the room's name. A machine no link reaches
 is refused as plainly, and
 the node's log says an ask of a take by the line that names its
-room, one refused for the four in hand by its hold and room, and one
-of a machine no link reaches by its hold alone.
+room, and one of a machine no link reaches by its hold alone.
