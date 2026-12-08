@@ -1546,7 +1546,7 @@ async fn run_paced(
     let Connection {
         reading,
         writing,
-        keep: _keep,
+        keep,
         releases,
         worker,
         named,
@@ -1558,6 +1558,10 @@ async fn run_paced(
     } = connection;
     let mut changes = store.changes()?;
     let mut writing = Counted::new(writing, now());
+    // Bound after the writer, so it is let go ahead of it: what
+    // carries the link is looked at for its end before this end
+    // closes its input ([`dial::Connection::keep`]).
+    let _keep = keep;
     let arrived = Arc::new(AtomicI64::new(now()));
     let skipped_shares = Arc::new(AtomicBool::new(false));
     let came = Arc::new(AtomicU64::new(0));
@@ -14435,6 +14439,82 @@ mod tests {
             booked: None,
             way: None,
             reached: None,
+        }
+    }
+
+    // Council 000107 (F34), 7 December 2026: a link this end ended
+    // closed its way in's input and looked a few drops later whether
+    // its process had ended, so a way in that ends as its input
+    // closes said by a race that it ended before its output was
+    // read, as though it had gone first. A link that ends lets go of
+    // what carries it ahead of its writer, so that look finds ended
+    // only what ended before this end let go.
+    #[tokio::test]
+    async fn a_link_that_ends_lets_go_of_what_carries_it_ahead_of_its_writer() {
+        use std::pin::Pin;
+        use std::sync::Mutex;
+        use std::task::{Context, Poll};
+        struct Noted(Arc<Mutex<Vec<&'static str>>>, &'static str);
+        impl Drop for Noted {
+            fn drop(&mut self) {
+                self.0.lock().expect("the notes").push(self.1);
+            }
+        }
+        struct Writer {
+            to: Box<dyn AsyncWrite + Unpin + Send>,
+            _noted: Noted,
+        }
+        impl AsyncWrite for Writer {
+            fn poll_write(
+                mut self: Pin<&mut Self>,
+                cx: &mut Context<'_>,
+                bytes: &[u8],
+            ) -> Poll<io::Result<usize>> {
+                Pin::new(&mut self.to).poll_write(cx, bytes)
+            }
+            fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+                Pin::new(&mut self.to).poll_flush(cx)
+            }
+            fn poll_shutdown(
+                mut self: Pin<&mut Self>,
+                cx: &mut Context<'_>,
+            ) -> Poll<io::Result<()>> {
+                Pin::new(&mut self.to).poll_shutdown(cx)
+            }
+        }
+        // A far end that leaves before it says a word ends the link
+        // at its hello; one that greets and leaves ends a link that
+        // stood, far past it, which is where a link this end ends
+        // leaves too (council 000111).
+        for greets in [false, true] {
+            let dropped = Arc::new(Mutex::new(Vec::new()));
+            let noted = Arc::clone(&dropped);
+            let (skiff_end, far_reading, mut far_writing) = skiff_over(
+                Memory::default(),
+                move |connection| Connection {
+                    writing: Box::new(Writer {
+                        to: connection.writing,
+                        _noted: Noted(Arc::clone(&noted), "its writer"),
+                    }),
+                    keep: Box::new(Noted(noted, "what carries it")),
+                    ..connection
+                },
+                None,
+            );
+            let mut lines = BufReader::new(far_reading).lines();
+            if greets {
+                says(&mut far_writing, &[Frame::Hello(realm("kestrel").hello())]).await;
+                have_heard(&mut lines).await;
+            }
+            drop((lines, far_writing));
+            let _ = skiff_end.await.expect("the link's task ends");
+
+            assert_eq!(
+                *dropped.lock().expect("the notes"),
+                ["what carries it", "its writer"],
+                "a link's writer was let go while what carries it still stood \
+                 (greeted: {greets})"
+            );
         }
     }
 

@@ -969,20 +969,32 @@ ended once its output has closed, in the dialling node's log, as `the
 process carrying the link to PLACE closed its output and ended with
 status N`, or `and was ended by signal N`; over SSH the link is named
 by its destination. The process is waited on a second for that and
-stopped then, said as `and still ran 1 s later, so it is stopped`; an
-end that can't be read is said as `and how it ended can't be read:`
-with the error, and one with neither a status nor a signal as `and
-ended, with no status to read`. One whose output no read had found
+stopped then, said as `and still ran 1 s later, so it is stopped`; one
+that can't be asked is said as `and can't be asked how it ended:` with
+the error, and one with neither a status nor a signal as `and ended,
+with no status to read`. One whose output no read had found
 closed as its link ended, a link the dialling end ended or one that
 learned its way in died by a write that failed, is stopped at once,
 with nothing waited on. It says nothing where it still ran or was still
 ending, since the node's own line says why that link ended, and where
-it had ended by then says `ended with status N before its output was
-read to its end`, or the signal, or that it can't be read, so.
+it had ended by then says `the process carrying the link to PLACE, its
+output not read to its end, ended with status N`, or the signal, or
+that it can't be asked, so. It is looked at before the dialling end
+closes its input, so one that ends as its input closes says nothing.
 A dial that never linked says its process's end as a link's is said.
 The line is the node's own word and never starts with the link's name,
 which what the process itself says on its error output is relayed
-behind, the far machine's words among it. Over SSH the status is that
+behind, the far machine's words among it. A line that starts
+`link to PLACE:` so holds the process's words, as far as it was
+kept; where the node acts on one, it quotes it in brackets within
+a line of its own. What
+the node says of that reading is its own word too, a line of its own
+that names the link within it: `the line before this from the link
+to PLACE is cut short: it ran past 4096 bytes`, behind a line of
+which only the start was kept, and `no more of what the link to PLACE
+says could be read:` with the error. A provider's program run to
+release a machine is read the same way, as `release of PLACE`. Over
+SSH the status is that
 of the command run there, passed on, and 255 is also what SSH ends with
 for a failure of its own, so 255 alone doesn't say which of them failed.
 What is relayed as `link to DESTINATION:` may hint at it and proves

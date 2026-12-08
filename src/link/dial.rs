@@ -23,12 +23,15 @@ use crate::rejoin;
 
 /// A link's byte streams, and whatever must live as long as they do.
 pub struct Connection {
+    /// Kept until the link is over, such as the process carrying it.
+    /// It stands first, so it is let go ahead of the streams: a
+    /// process is looked at for its end before this end closes its
+    /// input, and never found ended by that ([`Carrier`]).
+    pub keep: Box<dyn Send>,
     /// What the other end sends.
     pub reading: Box<dyn AsyncRead + Unpin + Send>,
     /// What this end sends.
     pub writing: Box<dyn AsyncWrite + Unpin + Send>,
-    /// Kept until the link is over, such as the process carrying it.
-    pub keep: Box<dyn Send>,
     /// What the way in said of the other machine, known once it has
     /// ended: that it turned this machine away, or that its provider says
     /// it is gone; none for a way in that never says either.
@@ -552,8 +555,10 @@ impl Dial for Way {
 /// process that closed its output is ending, so this is waited out
 /// only by one that closes it and runs on. The node that dialled it
 /// holds it under the time it gives a way in to finish saying why
-/// its link ended, which such a process holds open, and under the
-/// least it waits before it dials again. A release, and a dial
+/// its link ended, which such a process holds open, and to half the
+/// least it waits before it dials again, so the process is stopped
+/// ahead of the next dial though the wait on it began up to a wait
+/// of this length late. A release, and a dial
 /// after a refusal or a name read afresh, wait on neither: one that
 /// closed its error output too and runs on may still run, this long
 /// at most, beside the next.
@@ -600,9 +605,10 @@ impl<R: AsyncRead + Unpin> AsyncRead for Closing<R> {
 /// write that fails as often as by a read; one still running says
 /// nothing, nor does one still ending, whose write failed before
 /// it could be waited on: with nothing waited on, the line is said
-/// where it can be and promised nowhere (council 000105). A way in
-/// that ends as fast as its input closes may say it of a link this
-/// end ended.
+/// where it can be and promised nowhere (council 000105). It is
+/// looked at ahead of the link's writer being let go, so a way in
+/// that ends as its input closes says nothing of a link this end
+/// ended (council 000107, F34).
 ///
 /// The line is the node's own word, so it names the link (`from`)
 /// within it and never starts with it: what the process itself says
@@ -649,21 +655,22 @@ impl Drop for Carrier {
 
 /// What the log says of the process that carried the link `from`,
 /// which `how` says the end of: after its output `closed`, or before
-/// any read found it so.
+/// any read found it so. `how` ends the line either way, since it
+/// may end with an error's own words.
 fn its_end(from: &str, closed: bool, how: &str) -> String {
     if closed {
         format!("the process carrying the {from} closed its output and {how}")
     } else {
-        format!("the process carrying the {from} {how} before its output was read to its end")
+        format!("the process carrying the {from}, its output not read to its end, {how}")
     }
 }
 
 /// How a process ended as `read`, for the log, or that it can't be
-/// read.
+/// asked, which is no word that it ended.
 fn how_read(read: io::Result<std::process::ExitStatus>) -> String {
     match read {
         Ok(status) => how_ended(status),
-        Err(error) => format!("how it ended can't be read: {error}"),
+        Err(error) => format!("can't be asked how it ended: {error}"),
     }
 }
 
@@ -1118,6 +1125,7 @@ mod tests {
     // one ended from outside or a way in that failed.
     #[tokio::test]
     async fn a_way_in_whose_output_closed_says_how_its_process_ended() {
+        let mut each = Vec::new();
         for (body, how) in [
             ("exit 3\n", "ended with status 3"),
             ("kill -TERM $$\n", "was ended by signal 15"),
@@ -1134,11 +1142,16 @@ mod tests {
 
             drop(connection);
 
-            until_said(&format!(
-                "the process carrying the link to sandbox-1 closed its output and {how}"
-            ))
-            .await;
+            let line =
+                format!("the process carrying the link to sandbox-1 closed its output and {how}");
+            until_said(&line).await;
+            each.push(line);
         }
+        assert_eq!(
+            crate::lines::said(),
+            each,
+            "each end is said once and alone"
+        );
     }
 
     // One that closes its output and runs on is waited on a second and
@@ -1159,11 +1172,10 @@ mod tests {
 
         drop(connection);
 
-        until_said(
-            "the process carrying the link to sandbox-1 closed its output and still ran 1 s \
-             later, so it is stopped",
-        )
-        .await;
+        let line = "the process carrying the link to sandbox-1 closed its output and still ran \
+                    1 s later, so it is stopped";
+        until_said(line).await;
+        assert_eq!(crate::lines::said(), [line], "it is said once and alone");
         let pid = fs::read_to_string(&pid).expect("the program's pid is kept");
         let stopped = tokio::time::timeout(Duration::from_secs(60), until_stopped(pid.trim()));
         assert!(stopped.await.is_ok(), "the program was left running");
@@ -1191,11 +1203,10 @@ mod tests {
 
         drop(connection);
 
-        until_said(
-            "the process carrying the link to sandbox-1 closed its output and ended with \
-             status 3",
-        )
-        .await;
+        let line = "the process carrying the link to sandbox-1 closed its output and ended \
+                    with status 3";
+        until_said(line).await;
+        assert_eq!(crate::lines::said(), [line], "it is said once and alone");
     }
 
     // The same round (F1, F10, F15 and F18): a link learns that its
@@ -1219,10 +1230,116 @@ mod tests {
         assert_eq!(
             crate::lines::said(),
             [
-                "the process carrying the link to sandbox-1 ended with status 3 before its output \
-              was read to its end"
+                "the process carrying the link to sandbox-1, its output not read to its end, \
+                 ended with status 3"
             ],
             "a process that had ended says how as its link is dropped"
+        );
+    }
+
+    // Council 000107 (F22, F25, F29 and F33), 7 December 2026: where
+    // no read had found the output closed and the process couldn't be
+    // asked, the line read `the process carrying the link to X how
+    // it ended can't be read: E before its output was read to its
+    // end`: no verb, and the error amid the node's words. Neither
+    // line promises that it ended, which nothing read, and each ends
+    // with the error.
+    #[test]
+    fn a_way_in_that_cant_be_asked_how_it_ended_says_so_with_the_error_last() {
+        let unasked = || how_read(Err(io::Error::other("no child of this one")));
+        assert_eq!(
+            its_end("link to kestrel", true, &unasked()),
+            "the process carrying the link to kestrel closed its output and can't be asked how \
+             it ended: no child of this one",
+        );
+        assert_eq!(
+            its_end("link to kestrel", false, &unasked()),
+            "the process carrying the link to kestrel, its output not read to its end, can't \
+             be asked how it ended: no child of this one",
+        );
+    }
+
+    // The same round asked for each wording pinned with no process
+    // run for it: a status, a signal, and an end with neither, which
+    // a stopped process reads as and no stand-in here could be made
+    // to give.
+    #[test]
+    fn each_way_a_process_ended_is_said_after_its_output_closed() {
+        use std::os::unix::process::ExitStatusExt;
+        for (raw, how) in [
+            (3 << 8, "ended with status 3"),
+            (15, "was ended by signal 15"),
+            (0x137f, "ended, with no status to read"),
+        ] {
+            let status = std::process::ExitStatus::from_raw(raw);
+            assert_eq!(
+                its_end("link to kestrel", true, &how_read(Ok(status))),
+                format!("the process carrying the link to kestrel closed its output and {how}"),
+            );
+        }
+    }
+
+    // The same round (F34): a link this end ended closed its way
+    // in's input and looked a few drops later whether the process
+    // had ended, so one that ends as its input closes said by a race
+    // that it ended before its output was read, as though it had
+    // gone first. What carries a link is let go ahead of its writer,
+    // so the look finds ended only what ended before this end let go.
+    #[test]
+    fn a_link_let_go_whole_drops_what_carries_it_ahead_of_its_writer() {
+        use std::sync::Mutex;
+        struct Noted(Arc<Mutex<Vec<&'static str>>>, &'static str);
+        impl Drop for Noted {
+            fn drop(&mut self) {
+                self.0.lock().expect("the notes").push(self.1);
+            }
+        }
+        struct Writer {
+            to: tokio::io::Sink,
+            _noted: Noted,
+        }
+        impl AsyncWrite for Writer {
+            fn poll_write(
+                mut self: Pin<&mut Self>,
+                cx: &mut Context<'_>,
+                bytes: &[u8],
+            ) -> Poll<io::Result<usize>> {
+                Pin::new(&mut self.to).poll_write(cx, bytes)
+            }
+            fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+                Pin::new(&mut self.to).poll_flush(cx)
+            }
+            fn poll_shutdown(
+                mut self: Pin<&mut Self>,
+                cx: &mut Context<'_>,
+            ) -> Poll<io::Result<()>> {
+                Pin::new(&mut self.to).poll_shutdown(cx)
+            }
+        }
+        let dropped = Arc::new(Mutex::new(Vec::new()));
+        let connection = Connection {
+            reading: Box::new(tokio::io::empty()),
+            writing: Box::new(Writer {
+                to: tokio::io::sink(),
+                _noted: Noted(Arc::clone(&dropped), "its writer"),
+            }),
+            keep: Box::new(Noted(Arc::clone(&dropped), "what carries it")),
+            said: None,
+            releases: false,
+            worker: false,
+            hello_within: None,
+            named: None,
+            booked: None,
+            way: None,
+            reached: None,
+        };
+
+        drop(connection);
+
+        assert_eq!(
+            *dropped.lock().expect("the notes"),
+            ["what carries it", "its writer"],
+            "a link's writer was let go while what carries it still stood"
         );
     }
 

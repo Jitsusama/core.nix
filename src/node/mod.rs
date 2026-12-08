@@ -295,8 +295,10 @@ const _: () = assert!(
 const SAID_WITHIN: Duration = Duration::from_secs(5);
 const _: () = assert!(
     link::dial::ENDS_WITHIN.as_millis() < SAID_WITHIN.as_millis()
-        && link::dial::ENDS_WITHIN.as_millis() < REDIAL_FIRST.as_millis(),
-    "a way in's process is stopped before its words are given up on, and before its redial"
+        && link::dial::ENDS_WITHIN.as_millis() * 2 <= REDIAL_FIRST.as_millis(),
+    "a way in's process is stopped before its words are given up on, and half the least wait \
+     before a redial that waits; a release, and a dial after a refusal or a name read afresh, \
+     wait on neither"
 );
 
 /// How often the node looks whether its machine leaves soon enough for its
