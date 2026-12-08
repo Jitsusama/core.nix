@@ -698,7 +698,7 @@ fn told_of(lanes: &[Idle], now: jiff::Timestamp) -> String {
             "\n- {} on {}, held {}, idle {minutes} min, titled \"{}\"{}",
             forage::one_line(&lane.session.address),
             forage::one_line(&lane.session.machine),
-            forage::one_line(lane.held),
+            super::stood::repeated(lane.held).unwrap_or(super::stood::NO_ID),
             forage::one_line(title),
             if lane.ends_here {
                 ""

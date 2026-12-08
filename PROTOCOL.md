@@ -16051,13 +16051,30 @@ refused in one line saying where it started and as which hold,
 that no session of it was present within 300 seconds, that it may
 yet be, that asking again under its name waits again, and that
 `mycelium holds <id> end` ends it, as `EndStarted` below does.
-The hold a room answers is that room's word. One that is no id,
-letters and digits alone and 64 at most, is waited for by nothing:
-the asker is refused at once, in this node's words alone, that the
-room answered its start as a hold that is no id, named and ended
-here by none, and this node's journal has what it said, plain and
-cut to 600 characters.
-Nothing of it is
+The hold a machine answers a start as is that machine's word. One
+that is no id, 1 to 64 ASCII letters and digits alone and never
+`self`, which `holds self end` reads as the hold of whoever runs
+it, is refused where this node counts the start, whoever asked it
+and before anything is kept of it: in this node's words alone,
+that the machine answered its start as a hold that is no id, named
+and ended here by none, and this node's log has who asked and what
+it said, once, plain and cut to 600 characters. Its start is kept
+in `starts.jsonl` as one that failed, under no hold, so it counts
+toward its asker's hour, no name is held to it and nothing waits
+for a session of it; asked
+again under its name, a start is asked afresh. A gate's or a
+lend's start (A Worker's Gate) is let by under the one hold this
+node knows before it asks, `gate-` or `lend-` and the first twelve
+digits it asked, and under no other that is no id. A lend a session
+asks through its worker socket is counted in no book of starts and
+is answered as its lender said. From 8 December
+2026 until this was so a cell's sprout alone was refused it, after
+its name was held to it and the book kept it. A hold a book from
+before keeps, or a lane's presence names, that is neither an id
+nor shaped as a gate's or a lend's is said as `under what is no
+id` where a refusal or a notice of a lane idle or lost would
+repeat it.
+Nothing of a lane begun beside is
 kept in
 `starts.sprouted` and no sweep here ends it: that room knows nothing
 of this one's holds, so it ends by itself, by the person, by the

@@ -1,5 +1,6 @@
 //! How a machine's take went, asked at a node's socket
-//! ([`crate::wire::Request::Stood`]).
+//! ([`crate::wire::Request::Stood`]), and how another machine's
+//! words are said to whoever reads them here.
 
 use super::Shared;
 use crate::store::Store;
@@ -31,6 +32,37 @@ pub(super) fn plain(why: &str) -> String {
         plain.push_str(" (cut short)");
     }
     plain
+}
+
+/// What is said in place of a hold that is no id.
+pub(super) const NO_ID: &str = "under what is no id";
+
+/// The hold `held` where it is one to repeat: an id a holder could
+/// have ([`crate::hold::is_an_id`]), or what a gate's or a lend's
+/// run is held as ([`is_a_run`]). A hold another machine answered
+/// or a lane's presence names is that machine's word, and a refusal
+/// or a notice says a hold beside words to run, so any other is
+/// said as [`NO_ID`]. No start is kept under one since 8 December
+/// 2026 ([`super::held_by_an_id`]); a book of starts from before may
+/// hold one, and a presence may name one at any time.
+pub(super) fn repeated(held: &str) -> Option<&str> {
+    Some(held).filter(|held| crate::hold::is_an_id(held) || is_a_run(held))
+}
+
+/// Whether `held` is shaped as the machine that runs a worker's gate
+/// or lend answers its start: `gate-` or `lend-` and twelve
+/// lowercase hex digits, the first of the commit or id asked
+/// ([`super::run_held_as`]).
+fn is_a_run(held: &str) -> bool {
+    let digits = held
+        .strip_prefix("gate-")
+        .or_else(|| held.strip_prefix("lend-"));
+    digits.is_some_and(|digits| {
+        digits.len() == 12
+            && digits
+                .bytes()
+                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    })
 }
 
 impl<S: Store> Shared<S> {
