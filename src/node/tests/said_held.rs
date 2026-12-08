@@ -10,7 +10,7 @@ use super::*;
 
 /// Keeps in `dir`'s held folder a hold `id` whose holder runs, its
 /// program the process `program`, started as `command`.
-fn holds(dir: &Path, id: &str, program: u32, command: &[&str]) {
+pub(super) fn holds(dir: &Path, id: &str, program: u32, command: &[&str]) {
     let held = dir.join("held");
     fs::create_dir_all(&held).expect("the held folder");
     let keeps = hold::Held {
