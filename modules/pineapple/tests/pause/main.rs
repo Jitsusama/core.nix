@@ -23,6 +23,7 @@ mod locked;
 mod look;
 mod missed;
 mod named;
+mod parted;
 mod parts;
 mod reach;
 mod realms;

@@ -225,7 +225,8 @@ pub fn stop(
     paused[standing::UNLISTED] = json!(["timers", "work"]);
     write_paused(state, id, &paused)?;
     let mut failed = Vec::new();
-    let (timers, work, unlisted) = listed(plan, runs, &mut failed);
+    let (timers, work, unlisted, parted) = listed(plan, runs, &mut failed);
+    standing::note_parted(&mut paused, parted.as_deref(), false, at);
     let machines = reach::others(plan, host, runs, &mut failed);
     paused["timers"] = json!(timers);
     paused["froze"] = json!(work);
@@ -423,6 +424,7 @@ pub fn tend(
         // isn't: where systemd lists for that one and not this, this
         // one's line says more runs on than does, until the next look.
         let beside = standing::Beside::of(&records, index, &standing);
+        let kept = standing::kept(&records, index, &standing, at);
         let paused = &mut records[index];
         let id = paused["id"].as_str().unwrap_or_default().to_owned();
         if !paused["undone"].is_null() {
@@ -433,9 +435,11 @@ pub fn tend(
             // in this look. A node that never answers still holds up the
             // look after it, and a resume waiting on the pause folder,
             // by up to three asks' wait once a minute, as it does a stop;
-            // and a systemd that won't show the running units in one
-            // ask, by the wait of that ask and each part's at every look.
-            let again = standing::hold(plan, state, paused, beside, runs);
+            // and a systemd that gives one show of the running units no
+            // answer, by each part's wait at every look and its own hourly,
+            // or at every look where so few run that a part would be that
+            // show, systemd refuses each part, or the record can't be written.
+            let again = standing::hold(plan, state, paused, beside, (at, kept.as_deref()), runs);
             for unit in again.paused {
                 if !tended.froze.contains(&unit) {
                     tended.froze.push(unit);
@@ -469,32 +473,36 @@ pub fn tend(
 /// Agents' timers and work as a stop lists them, and which of the two
 /// it couldn't list whole, each told in `failed`. Those are kept in the
 /// stop's record, so the look that lists them doesn't say that what ran
-/// at the stop started since.
+/// at the stop started since. Last, why one show of the running units
+/// failed, where it did.
 fn listed(
     plan: &Plan,
     runs: &mut dyn Runs,
     failed: &mut Vec<String>,
-) -> (Vec<String>, Vec<String>, Vec<&'static str>) {
+) -> (Vec<String>, Vec<String>, Vec<&'static str>, Option<String>) {
     let mut unlisted = Vec::new();
+    let parted;
     let timers = units::active_timers(plan, runs).unwrap_or_else(|why| {
         failed.push(standing::unlisted_at_stop("timers", &why));
         unlisted.push("timers");
         Vec::new()
     });
-    let work = match units::agents_work(plan, runs) {
+    let work = match units::agents_work(plan, runs, None) {
         Ok(work) => {
+            parted = work.parted.as_ref().map(|parted| parted.why.clone());
             let unshown = work.parted.and_then(|parted| parted.unshown);
             unlisted.extend(unshown.as_ref().map(|_| "work"));
             failed.extend(unshown.map(|left| standing::part_shown(&left, false, false)));
             work.shown.into_iter().map(|unit| unit.id).collect()
         }
         Err(why) => {
+            parted = why.waited().map(str::to_owned);
             failed.push(standing::unlisted_at_stop("work", why.why()));
             unlisted.push("work");
             Vec::new()
         }
     };
-    (timers, work, unlisted)
+    (timers, work, unlisted, parted)
 }
 
 /// Undoes what each stop-all under `state` paused once its record is

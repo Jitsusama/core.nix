@@ -12,8 +12,8 @@ use serde_json::{Value, json};
 
 mod lists;
 
-pub(super) use lists::{Beside, part_shown, unlisted_at_stop};
-use lists::{shown_again, unlisted, unnoted};
+pub(super) use lists::{Beside, kept, note_parted, part_shown, unlisted_at_stop};
+use lists::{note_shown, shown_again, unkept, unlisted, unnoted};
 
 use super::system::unanswered;
 use super::{
@@ -90,13 +90,17 @@ pub(super) fn hold(
     state: &Path,
     paused: &mut Value,
     beside: Beside,
+    (at, kept): (u64, Option<&str>),
     runs: &mut dyn Runs,
 ) -> Held {
     let froze = names(paused, "froze");
     let stopped = names(paused, "timers");
     let unsure = names(paused, UNLISTED);
     let (mut unheld, mut whole) = (Vec::new(), Vec::new());
-    let (mut again, work) = match units::agents_work(plan, runs) {
+    let mut noted = paused.clone();
+    let found = units::agents_work(plan, runs, kept);
+    let reshown = note_shown(&mut noted, &found, kept.is_some(), at);
+    let (mut again, work) = match found {
         Ok(found) => {
             let (again, new, told) = shown_again(found, &froze, beside.stands);
             if told.as_ref().is_none_or(|told| told.what != WORK_SHOWN) {
@@ -136,9 +140,8 @@ pub(super) fn hold(
     let fresh = !work.is_empty() || timers.iter().any(|timer| unnamed(&timer));
     let of = |one: &String| if work.contains(one) { "work" } else { "timers" };
     let missed = |one: &String| unsure.iter().any(|thing| thing == of(one));
-    if fresh || left.len() < unsure.len() {
+    if fresh || reshown || left.len() < unsure.len() {
         let id = paused["id"].as_str().unwrap_or_default().to_owned();
-        let mut noted = paused.clone();
         if left.is_empty() {
             noted.as_object_mut().map(|record| record.remove(UNLISTED));
         } else {
@@ -160,6 +163,11 @@ pub(super) fn hold(
                 // out, nothing runs on for want of the note: the record
                 // says it still, and is written at a look that can.
                 unheld.extend(fresh.then(|| unnoted(held.iter().any(missed), &error)));
+                // The one show is asked at the next look, nothing being
+                // kept of it, so the line of the parts says that.
+                if reshown {
+                    unkept(&mut unheld, &noted, &error);
+                }
                 held.clear();
             }
         }
