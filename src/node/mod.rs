@@ -30654,17 +30654,28 @@ esac
         tern
     }
 
-    // PR 567's review, F1: where the carries kept here can't be read, the
-    // node tells easing so, and a look that would carry carries nothing,
-    // saying it can't tell which of its carries are on their way.
-    #[tokio::test]
-    async fn a_look_carries_nothing_where_the_carries_on_their_way_cant_be_read() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let socket = dir.path().join("skiff").join("work.sock");
-        let shared = easing_skiff(&socket, &["remote"]).await;
-        // skiff's kernel says it is over its processor, with memory to
-        // spare, so it would carry rather than put a session to sleep.
-        let pressure = procs_of(&socket).join("pressure");
+    /// The lines `shared`, skiff's node at `socket`, keeps of a look a
+    /// minute for as long as skiff must be over before it eases, and two
+    /// more: its kernel says it is over its processor, with memory to
+    /// spare, so it would carry rather than put a session to sleep, and
+    /// tern beside it says it has room each minute.
+    async fn looks_while_over(shared: &Shared<Memory>, socket: &Path) -> Vec<Value> {
+        let onto = std::collections::BTreeSet::new();
+        looks_over_onto(shared, socket, (&onto, None)).await
+    }
+
+    /// As [`looks_while_over`], its node told to ease `onto` the workers
+    /// that names and, where it is held to a file, only the machines
+    /// that names.
+    async fn looks_over_onto(
+        shared: &Shared<Memory>,
+        socket: &Path,
+        onto: (
+            &std::collections::BTreeSet<String>,
+            Option<&std::collections::BTreeSet<String>>,
+        ),
+    ) -> Vec<Value> {
+        let pressure = procs_of(socket).join("pressure");
         fs::create_dir_all(&pressure).expect("its pressure");
         for (name, avg10) in [("cpu", "86.00"), ("memory", "0.00"), ("io", "1.00")] {
             fs::write(
@@ -30674,17 +30685,13 @@ esac
             .expect("written");
         }
         fs::write(
-            procs_of(&socket).join("meminfo"),
+            procs_of(socket).join("meminfo"),
             "MemTotal: 65536000 kB\nMemAvailable: 50000000 kB\n",
         )
         .expect("written");
-        let carries = socket.with_file_name("carries.jsonl");
-        fs::create_dir(&carries).expect("a folder where the carries are read");
         let mut easing = Easing::default();
-        let onto = std::collections::BTreeSet::new();
         let start = jiff::Timestamp::now() - ease::HOT_FOR - jiff::SignedDuration::from_mins(2);
         let mut lines = Vec::new();
-        // A look a minute, as long as skiff must be over before it eases.
         for minute in 0..=ease::HOT_FOR.as_mins() + 2 {
             let at = start + jiff::SignedDuration::from_mins(minute);
             shared
@@ -30692,10 +30699,24 @@ esac
                 .put_machine(&tern_with_room(at))
                 .expect("what it said is kept");
             let (line, _) = shared
-                .look_to_ease(&mut easing, (&onto, None), easing::Sampler::default(), at)
+                .look_to_ease(&mut easing, onto, easing::Sampler::default(), at)
                 .await;
             lines.extend(line);
         }
+        lines
+    }
+
+    // PR 567's review, F1: where the carries kept here can't be read, the
+    // node tells easing so, and a look that would carry carries nothing,
+    // saying it can't tell which of its carries are on their way.
+    #[tokio::test]
+    async fn a_look_carries_nothing_where_the_carries_on_their_way_cant_be_read() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let shared = easing_skiff(&socket, &["remote"]).await;
+        let carries = socket.with_file_name("carries.jsonl");
+        fs::create_dir(&carries).expect("a folder where the carries are read");
+        let lines = looks_while_over(&shared, &socket).await;
         assert!(
             lines.iter().all(|line| line["choice"] != "carry"),
             "none is carried: {lines:?}"
