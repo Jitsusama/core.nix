@@ -261,23 +261,25 @@ group = "scrolling"
 # The line Normal's cursor is on is put at a row of the view, the
 # cursor left on it, as his editor puts one: as near that row as the
 # screen's ends let it be, since a screen has no rows under its newest.
+# The three are a group of their own inside scrolling, which would
+# otherwise list more rows than a level of Shortcuts may.
 [[key]]
 chord = "z t"
 does = "The cursor's line first in view"
 act = "place-top"
-group = "scrolling"
+group = "scrolling/placing"
 
 [[key]]
 chord = "z z"
 does = "The cursor's line in the middle of the view"
 act = "place-middle"
-group = "scrolling"
+group = "scrolling/placing"
 
 [[key]]
 chord = "z b"
 does = "The cursor's line last in view"
 act = "place-bottom"
-group = "scrolling"
+group = "scrolling/placing"
 
 # The cell's screen is listed in the finder by the parts it falls into,
 # as his editor lists a page's headings: what the cell wrote on its
