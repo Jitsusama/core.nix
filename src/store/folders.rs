@@ -7787,6 +7787,78 @@ mod tests {
         );
     }
 
+    // Council 000127, on the change that keeps a record by what
+    // isn't held: the record a build before that one wrote is a
+    // list of ids, whenever each was sent, and it is the one every
+    // node reads at its first link under a later build. It is
+    // answered whole, whatever messages the store holds: pinned
+    // ahead of that change, which must leave it so.
+    #[test]
+    fn a_record_an_older_build_wrote_is_answered_whole() {
+        let (dir, store) = store();
+        let sent = |ago: i64, nth: usize| format!("{}-OSPREY01-1-{nth}", now() - ago);
+        let lately = sent(60_000, 0);
+        let days_ago = sent(72 * 60 * 60 * 1000, 1);
+        // One the store holds that the list doesn't name.
+        let unnamed = sent(120_000, 2);
+        let said = json!({"id": unnamed, "from": "OSPREY01", "text": "a line"});
+        store.put_message(&unnamed, &said).expect("it is kept");
+        let file = dir.path().join("claims").join("kestrel.held");
+        fs::write(file, json!([lately, days_ago]).to_string()).expect("the record is written");
+        assert_eq!(
+            store.held_back("kestrel", 0),
+            BTreeSet::from([lately, days_ago]),
+            "each the list names, and nothing else"
+        );
+    }
+
+    // Council 000131, on the pin above: it reads from no time, as
+    // no link does, and one list. A list is cut to the week as it
+    // is read, however often, an empty one holds none, one the
+    // store holds a message of is answered as any other, and none
+    // of them is said to be a record that can't be read.
+    #[test]
+    fn a_record_an_older_build_wrote_is_cut_to_the_week_and_read_unsaid() {
+        let (dir, store) = store();
+        let week = now() - 7 * 24 * 60 * 60 * 1000;
+        let sent = |at: i64, nth: usize| format!("{at}-OSPREY01-1-{nth}");
+        let (past, within) = (sent(week - 1000, 0), sent(week + 1000, 1));
+        // One the store holds no message of, so the cut is seen to
+        // be the week's and not one by what the store holds.
+        let unheld = sent(week + 2000, 2);
+        let said = json!({"id": within, "from": "OSPREY01", "text": "a line"});
+        store.put_message(&within, &said).expect("it is kept");
+        let claims = dir.path().join("claims");
+        // In the order a build before wrote one: the oldest first.
+        let list = json!([past, within, unheld]).to_string();
+        fs::write(claims.join("heron.held"), list).expect("a list");
+        fs::write(claims.join("wren.held"), "[]").expect("an empty list");
+        let before = crate::lines::said().len();
+        assert_eq!(
+            store.held_back("heron", week),
+            BTreeSet::from([within.clone(), unheld.clone()]),
+            "one the week has passed since drops, and the others are answered, held or not"
+        );
+        // Read again from further back, the record is whole still:
+        // the cut is made at each read and never in the file.
+        assert_eq!(
+            store.held_back("heron", week - 2000),
+            BTreeSet::from([past, within, unheld]),
+            "a read from before the oldest answers all three"
+        );
+        assert!(
+            store.held_back("wren", week).is_empty(),
+            "an empty list holds none"
+        );
+        // The lines read are this thread's own, so whatever words a
+        // reader finds for a list it misreads, they would be here.
+        let since = crate::lines::said().split_off(before);
+        assert!(
+            since.is_empty(),
+            "a list is a record that reads, so nothing at all is said of it: {since:?}"
+        );
+    }
+
     // KP0L6A (877ba9e2), 7 December 2026: a record of what was held
     // back that didn't read as one was taken as empty with nothing
     // said, so the link after it judged none of it again and no log
