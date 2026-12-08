@@ -5370,7 +5370,9 @@ onLinux {
           # that says it, and none dropped pays for a line of code more.
           codeScan =
             file: lines:
-            countScan "${file}, comments apart," (lib.filter (line: !lib.hasPrefix "//" (lib.trim line)) lines);
+            countScan "${lib.removeSuffix "," file}, comments apart," (
+              lib.filter (line: !lib.hasPrefix "//" (lib.trim line)) lines
+            );
           # Whether the lines of FILE's LINES that say WORD are WANTED's,
           # each whole and in WANTED's order; and where not, how many
           # say it and the first that is none of WANTED's.
@@ -5379,7 +5381,14 @@ onLinux {
             let
               found = lib.filter (lib.hasInfix word) lines;
               stray = lib.findFirst (line: !lib.elem line wanted) null found;
-              first = if stray == null then "none of them new" else "the first unread '${stray}'";
+              gone = lib.findFirst (line: !lib.elem line found) null wanted;
+              first =
+                if stray != null then
+                  "the first unread '${stray}'"
+                else if gone != null then
+                  "none of them new and '${gone}' gone"
+                else
+                  "the same lines in another order or number";
             in
             if found == wanted then
               { read = true; }
@@ -5387,6 +5396,38 @@ onLinux {
               {
                 failed = "${file} says '${word}' in ${toString (lib.length found)} lines where this check reads ${toString (lib.length wanted)}, ${first}";
               };
+          # As saysScan, of the lines no `//` opens.
+          codeSays =
+            file: lines:
+            saysScan "${file}, comments apart," (lib.filter (line: !lib.hasPrefix "//" (lib.trim line)) lines);
+          # FILE of src/link's HELD lines above its tests, where a line
+          # `mod tests {` alone opens them under `#[cfg(test)]` and
+          # every line under it but the `}` that ends the file is
+          # empty or indented, so the tests' module runs to the file's
+          # end and no line under those read is shipped.
+          linkShipped =
+            file: held:
+            let
+              at = lib.lists.findFirstIndex (line: line == "mod tests {") null held;
+              under = lib.drop (at + 1) held;
+              inner = lib.take (lib.length under - 2) under;
+            in
+            if at == null || at == 0 || lib.elemAt held (at - 1) != "#[cfg(test)]" then
+              {
+                failed = "src/link/${file} has no '#[cfg(test)]' line with 'mod tests {' under it, where this check reads its tests begin";
+              }
+            else if
+              lib.drop (lib.length inner) under != [
+                "}"
+                ""
+              ]
+              || !lib.all (line: line == "" || lib.hasPrefix "    " line) inner
+            then
+              {
+                failed = "src/link/${file} has, under its 'mod tests {', a line neither empty nor indented before the '}' that ends the file, where this check reads that module end the file";
+              }
+            else
+              { read = lib.take (at - 1) held; };
           # Whether each of FILE's LINES that says WORD, in letters small
           # or capital, is read: a comment, a line `//` opens, saying it
           # once and holding exactly one of NOTED's ways; any other line
@@ -6024,24 +6065,49 @@ onLinux {
           # earlier cut of the change that brought the 519th, which
           # main never held: main's lock went from 3397dfbf to
           # a305ba31. Of that reading these lines hold its last
-          # step: the word a link tells the lender is one value,
-          # `name_booked`, which src/link/mod.rs says in the ten
-          # lines of `toldBooked` and no other, the first of them
-          # the one that sets it, from a name a make booked that
-          # the way's pin held ahead; that file calls the lender's
-          # answer in one line, with that value, and
-          # src/link/hands.rs its look in one, with the value its
-          # start was handed. So a lock that tells the lender
-          # another way fails here and says the line. What `booked`
-          # and `pinned_ahead` hold in that first line, and so that
-          # a make's booking alone fills them, is held by no line:
-          # it was read at a305ba31 and is to be read again at a
-          # lock that changes src/link/dial.rs or what fills a
+          # step as it is written: the word a link tells the lender
+          # is one value, `name_booked`, which src/link/mod.rs says
+          # in the ten lines of `toldBooked` and no other, the
+          # first of them the one that sets it, from a name a make
+          # booked that the way's pin held ahead. A line could hand
+          # the word as true and never say that name, so what
+          # carries it is read too, above that file's tests and
+          # comments apart: the three functions it passes through,
+          # each as one run (`lends_to`, which also keeps a link
+          # that carries no starts from every lend, core's prefix
+          # lends among them; `handing_through`; and `lend_here`
+          # down to the arm that refuses), the run that starts a
+          # handing, the four lines that say `By(`, which make and
+          # take apart what holds the word, and the three that
+          # reach the lender by its path: an import that names no
+          # taker, and the two calls. src/link/hands.rs is read the
+          # same way: its import, which names no taker either, the
+          # four lines that say `booked`, from the pair its start
+          # is given to its one call of the look, and its two
+          # starts, each `pub(super)`, so no file outside src/link
+          # starts one. So a lock that changes any of these lines
+          # fails here and says the line. One that tells the lender
+          # another way and changes none of them is not caught: a
+          # path to the lender that never says `lender::`, or a
+          # call from another file of src/link. What `booked` and
+          # `pinned_ahead` hold in that first line, what `worker`
+          # and `releases` hold where `lends_to` is called, and so
+          # that a make's booking alone fills them, is held by no
+          # line: it was read at a305ba31 and is to be read again
+          # at a lock that changes src/link/dial.rs or what fills a
           # way's pin. What else is held is which calls hand the
           # word as true unasked: the test's answer below and the
           # two read after it, each from the last line of the
           # comment over it.
-          linking = lockedLines "link/mod.rs";
+          linked = lockedLines "link/mod.rs";
+          linkCode = reading (linkShipped "mod.rs" linked);
+          handsCode = reading (linkShipped "hands.rs" (lockedLines "link/hands.rs"));
+          linkRuns =
+            wanted:
+            let
+              scan = runScan "src/link/mod.rs" linkCode wanted;
+            in
+            reading (if scan ? failed then { failed = lib.removePrefix "lender's " scan.failed; } else scan);
           toldBooked = [
             "    let name_booked = booked.is_some() && pinned_ahead == booked;"
             "        lender: lends_to(starting.as_ref(), worker || releases, name_booked),"
@@ -6310,9 +6376,93 @@ onLinux {
             # The word a link tells the lender, in the two files of
             # src/link that tell it: said in these lines and no
             # other, each whole.
-            && reading (saysScan "src/link/mod.rs" linking "name_booked" toldBooked)
+            && reading (saysScan "src/link/mod.rs" linked "name_booked" toldBooked)
+            # What carries the word, above each file's tests: a line
+            # that hands it as true and never says its name is a
+            # line of these changed, or one more.
+            && linkRuns [
+              "fn lends_to(starting: Option<&Starting>, borrows: bool, name_booked: bool) -> Lending {"
+              "    let lender = starting"
+              "        .and_then(|starting| starting.lender.clone())"
+              "        .filter(|lender| !lender.lends_a_hand());"
+              "    match lender {"
+              "        _ if !borrows => Lending::NotToIt,"
+              "        Some(lender) => Lending::By(lender, name_booked),"
+              "        None => Lending::Nothing,"
+              "    }"
+              "}"
+            ]
+            && linkRuns [
+              "fn handing_through<'a>(lending: &'a Lending, said: &Hello) -> Option<(&'a Arc<Lender>, bool)> {"
+              "    match lending {"
+              "        Lending::By(lender, name_booked) if said.hands => Some((lender, *name_booked)),"
+              "        _ => None,"
+              "    }"
+              "}"
+            ]
+            && linkRuns [
+              "    let _handing = handing_through(&end.lender, &end.said).map(|(lender, name_booked)| {"
+              "        hands::Handing::start("
+              "            Arc::clone(lender),"
+              "            (end.other.clone(), name_booked),"
+            ]
+            && linkRuns [
+              "    fn lend_here(&mut self, ask: u64, lend: Lend) {"
+              "        let lender = match &self.lender {"
+              "            Lending::By(lender, name_booked) => Ok((lender.clone(), *name_booked)),"
+              "            _ if self.hears_a_proven_sibling() => return self.lend_beside(ask, lend),"
+              "            Lending::Nothing => Err(format!(\"{} lends nothing\", self.here)),"
+              "            Lending::NotToIt => Err(format!("
+              "                \"{} lends only to its workers and the machines it made, and {} is neither\","
+              "                self.here, self.other"
+              "            )),"
+              "        };"
+              "        let (lender, name_booked) = match lender {"
+              "            Ok(lender) => lender,"
+              "            Err(why) => {"
+            ]
             && reading (
-              saysScan "src/link/mod.rs" linking "answer_named(" [
+              codeSays "src/link/mod.rs, above its tests" linkCode "By(" [
+                "        Lending::By(lender, name_booked) if said.hands => Some((lender, *name_booked)),"
+                "        Some(lender) => Lending::By(lender, name_booked),"
+                "    By(Arc<Lender>, bool),"
+                "            Lending::By(lender, name_booked) => Ok((lender.clone(), *name_booked)),"
+              ]
+            )
+            && reading (
+              codeSays "src/link/mod.rs, above its tests" linkCode "Handing::start" [
+                "        hands::Handing::start("
+              ]
+            )
+            && reading (
+              codeSays "src/link/mod.rs, above its tests" linkCode "lender::" [
+                "use crate::lend::lender::{self, Lender};"
+                "        let answers = lender::answer_named(&lender, (&self.other, name_booked), lend);"
+                "            (Some(hand), _) => lender::answer_beside(hand, &self.here, &self.other, lend),"
+              ]
+            )
+            && reading (codeSays "src/link/mod.rs, above its tests" linkCode "looks_at" [ ])
+            && reading (
+              codeSays "src/link/hands.rs, above its tests" handsCode "lender::" [
+                "use crate::lend::lender::{EndedBy, HANDED_LASTS, Hand, Handed, Lender, Looked, Unhanded};"
+              ]
+            )
+            && reading (
+              codeSays "src/link/hands.rs, above its tests" handsCode "booked" [
+                "        (machine, booked): (String, bool),"
+                "            (machine, booked),"
+                "        (machine, booked): (String, bool),"
+                "                let looked = lender.looks_at_named(&machine, booked).over_a_link(feeding);"
+              ]
+            )
+            && reading (
+              codeSays "src/link/hands.rs, above its tests" handsCode "fn start" [
+                "    pub(super) fn start("
+                "    pub(super) fn start_paced("
+              ]
+            )
+            && reading (
+              saysScan "src/link/mod.rs" linked "answer_named(" [
                 "        let answers = lender::answer_named(&lender, (&self.other, name_booked), lend);"
               ]
             )
@@ -6393,6 +6543,14 @@ onLinux {
             "one"
             "other"
           ];
+          shipping = [
+            "one"
+            "#[cfg(test)]"
+            "mod tests {"
+            "    fn tested() {}"
+            "}"
+            ""
+          ];
           said = [
             "/// a `word` named"
             "take(word)"
@@ -6466,7 +6624,27 @@ onLinux {
               }
               {
                 lines = lib.reverseList trio;
-                why = "file says 'o' in 2 lines where this check reads 2, none of them new";
+                why = "file says 'o' in 2 lines where this check reads 2, the same lines in another order";
+              }
+              {
+                lines = lib.take 2 trio;
+                why = "file says 'o' in 1 lines where this check reads 2, none of them new and 'other' gone";
+              }
+            ]
+            && codeSays "file" (trio ++ [ "  // more" ]) "o" pair == { read = true; }
+            && linkShipped "file" shipping == { read = [ "one" ]; }
+            && lib.all (refusedFor (linkShipped "file")) [
+              {
+                lines = [ "one" ] ++ lib.drop 2 shipping;
+                why = "src/link/file has no '#[cfg(test)]' line with 'mod tests {' under it";
+              }
+              {
+                lines = lib.take 4 shipping ++ [ "fn shipped() {}" ] ++ lib.drop 4 shipping;
+                why = "a line neither empty nor indented before the '}' that ends the file";
+              }
+              {
+                lines = shipping ++ [ "fn shipped() {}" ];
+                why = "a line neither empty nor indented before the '}' that ends the file";
               }
             ]
             && oneWayScan "file" said "word" saidNoted saidCoded == { read = true; }

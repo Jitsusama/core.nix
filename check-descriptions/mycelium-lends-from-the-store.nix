@@ -52,7 +52,11 @@
   a link tells the lender said in ten lines of the link's main file and no other, each read
   whole, the first setting it from a name a make booked that the way's pin held ahead, that
   file calling the lender's answer in one line, with that word, and the file that hands a
-  machine its look calling the look in one, the answers that hand it as true read whole,
+  machine its look calling the look in one, what carries the word between them read above
+  each file's tests, the three functions it passes through as runs and each line that makes
+  or takes apart what holds it, starts a handing or reaches the lender by its path, so that a
+  line handing it as true without its name is a line changed or one more, the answers that
+  hand it as true read whole,
   a test's, a room beside's and this machine's own sessions', and the
   lender's files beside them, tests aside, saying neither,
   by lines read whole from that function's first, each before that refusing, or
@@ -103,8 +107,10 @@
   whole, which reads the lend's file once under its seal for health and for the node's start
   and chooses no machine's lend; what those seven do otherwise, what the main file and the
   look do otherwise with the one lend chosen, where their callers have the name they ask by,
-  what fills the booking and the pin that the link's line setting the word weighs, who calls
-  the lender's four public takers from files not named here, a second call in a line that
+  what fills the booking and the pin that the link's line setting the word weighs, whether
+  the link carries starts where it asks what it lends, who calls the lender's four public
+  takers from files not named here, a reach to the lender that never says its path, a start
+  of a handing from another file of the link's folder, a second call in a line that
   holds one, a string that runs over lines in a file read by its lines, what a line does with
   whether a make booked a name once it holds that under
   another name, which
