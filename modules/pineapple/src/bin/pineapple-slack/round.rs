@@ -314,7 +314,7 @@ fn judge(
     let went_out = state.join("replies.jsonl");
     // A stop Joel resumed no longer holds its thread's reply back.
     let sent = record::ledger(&resume::cleared(
-        &std::fs::read_to_string(&went_out).unwrap_or_default(),
+        &record::text(&went_out).unwrap_or_default(),
         &state.join("stops"),
     ));
     let asked = Asked {

@@ -78,12 +78,29 @@ fn decoded(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// Waits until the log at `path` holds a line and a round more has gone,
-/// or says what never came.
-fn until_a_line_and_a_round(path: &Path, what: &str) {
+/// Waits until the log at `path` holds a line and the reader has gone a
+/// whole round more, or says what never came. A round asks Slack both
+/// its searches, so four more asked of the stand-in since the line was
+/// there mean one round began and ended after it: what the case waited
+/// for would have happened again by then, were it to.
+fn until_a_line_and_a_round(path: &Path, asked: &Mutex<Vec<String>>, what: &str) {
     until_a_line(path, || what.to_owned());
-    // Another round, to be sure what it waited for happens only once.
-    thread::sleep(Duration::from_millis(300));
+    let searches = || {
+        let asked = asked.lock().expect("what was asked");
+        let searched = |line: &&String| line.contains("/api/search.messages");
+        asked.iter().filter(searched).count()
+    };
+    let (since, began) = (searches(), test_pace::Timed::start());
+    while searches() < since + 4 {
+        assert!(
+            began.within(PATIENCE),
+            "the reader went no whole round once its line was there, with {} searches \
+             asked since: it {}",
+            searches() - since,
+            began.said(PATIENCE)
+        );
+        thread::sleep(Duration::from_millis(20));
+    }
 }
 
 #[test]
@@ -94,6 +111,7 @@ fn let_go_live_its_stops_stand_and_one_reply_is_posted_in_the_thread_that_asked(
     until_decided(&home, 4);
     until_a_line_and_a_round(
         &home.join("state/pineapple/replies.jsonl"),
+        &asked,
         "no reply was said",
     );
     reading.kill().expect("the reader stops");
@@ -153,7 +171,7 @@ fn let_go_live_an_alert_goes_to_joels_own_im_once() {
     .expect("what the launcher's daemon would tell");
     let phoned = home.join("state/pineapple/phoned.jsonl");
     let mut reading = reader_with(&home, &origin, &["--live"]);
-    until_a_line_and_a_round(&phoned, "Joel's phone was never told");
+    until_a_line_and_a_round(&phoned, &asked, "Joel's phone was never told");
     reading.kill().expect("the reader stops");
     reading.wait().expect("the reader is gone");
 

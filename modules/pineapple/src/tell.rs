@@ -28,12 +28,12 @@
 //! has.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
 use std::path::Path;
 
 use serde_json::{Value, json};
 
 use crate::pause::carry;
+use crate::record;
 use crate::resume::{self, Standing};
 use crate::vocabulary::Words;
 
@@ -76,19 +76,11 @@ pub fn kept(state: &Path) -> Kept {
         .collect();
     Kept {
         stops,
-        decisions: lines(&state.join("decisions.jsonl")),
-        acted: lines(&state.join("acted.jsonl")),
-        parked: lines(&state.join("parked.jsonl")),
+        decisions: record::lines(&state.join("decisions.jsonl")),
+        acted: record::lines(&state.join("acted.jsonl")),
+        parked: record::lines(&state.join("parked.jsonl")),
         unreached,
     }
-}
-
-fn lines(path: &Path) -> Vec<Value> {
-    fs::read_to_string(path)
-        .unwrap_or_default()
-        .lines()
-        .filter_map(|line| serde_json::from_str(line).ok())
-        .collect()
 }
 
 /// The rows of what's kept at `now` (milliseconds since the epoch), the

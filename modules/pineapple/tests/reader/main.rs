@@ -606,6 +606,9 @@ fn holds_a_line(path: &Path) -> bool {
 
 /// Waits until the log at `path` ends on a whole line, or fails saying
 /// what never came, as `stuck` says it, and what the log held by then.
+/// It is for a log the case didn't write itself: one that held a line
+/// before the reader started ends on one at once, whatever the reader
+/// has yet to add.
 fn until_a_line(path: &Path, stuck: impl Fn() -> String) {
     let began = test_pace::Timed::start();
     while !holds_a_line(path) {

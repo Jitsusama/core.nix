@@ -5,7 +5,7 @@
 //! records takes one marked shadow for a stop; it only says what it would
 //! have refused.
 
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
@@ -98,6 +98,34 @@ pub fn ledger(text: &str) -> Vec<Sent> {
         .collect()
 }
 
+/// What the log at `path` holds, read whatever its bytes. A write cut
+/// short inside a character leaves a log that isn't text, and read as
+/// text it would be lost whole, each line with the torn one. What isn't
+/// text reads here as a mark that is no line's JSON, so only the torn
+/// line is passed. A log that isn't there holds nothing.
+///
+/// # Errors
+///
+/// Why a log that is there couldn't be read.
+pub fn text(path: &Path) -> std::io::Result<String> {
+    match fs::read(path) {
+        Ok(kept) => Ok(String::from_utf8_lossy(&kept).into_owned()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        Err(error) => Err(error),
+    }
+}
+
+/// The lines of the log at `path` that read as JSON, as [`text`] reads
+/// it; a log that can't be read holds none.
+#[must_use]
+pub fn lines(path: &Path) -> Vec<Value> {
+    text(path)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|line| serde_json::from_str(line).ok())
+        .collect()
+}
+
 /// A stop's own record, which stands until Joel resumes it.
 #[must_use]
 pub fn stop(source: &Source<'_>, decision: &Decision, heard_at: u64, shadow: bool) -> Value {
@@ -143,11 +171,20 @@ pub fn append(path: &Path, line: &Value) -> std::io::Result<()> {
 }
 
 /// Whether `log` holds something and its last byte ends no line. One
-/// that is empty, or whose end can't be read, answers no: the line is
-/// then added as it would be to a whole log.
-fn torn(log: &mut File) -> bool {
+/// that is empty answers no, told by its length. One whose length can't
+/// be told, or whose end can't be read, answers yes: a line's end too
+/// many leaves an empty line, which every reader passes, while one too
+/// few joins the line added to a torn end, and it is lost with it.
+fn torn(log: &mut (impl Read + Seek)) -> bool {
     let mut last = [0_u8];
-    log.seek(SeekFrom::End(-1)).is_ok() && log.read_exact(&mut last).is_ok() && last != *b"\n"
+    match log.seek(SeekFrom::End(0)) {
+        Ok(0) => false,
+        Ok(_) => {
+            let read = log.seek(SeekFrom::End(-1)).is_ok() && log.read_exact(&mut last).is_ok();
+            !read || last != *b"\n"
+        }
+        Err(_) => true,
+    }
 }
 
 /// Writes `line` and its end to `log` in one write, after a line's end
@@ -280,15 +317,20 @@ mod tests {
             .collect();
         read.sort();
         added.sort();
+        let mixed = kept
+            .lines()
+            .find(|kept| !kept.is_empty() && serde_json::from_str::<Value>(kept).is_err());
         assert!(
             read == added,
             "each line added stands whole on a line of its own, none mixed into another: {}",
-            kept.lines()
-                .find(|kept| !kept.is_empty() && serde_json::from_str::<Value>(kept).is_err())
-                .map_or(
-                    "each is JSON, yet they aren't those added".to_owned(),
-                    |torn| { torn.chars().take(300).collect() }
-                )
+            mixed.map_or_else(
+                || format!(
+                    "each is JSON, yet {} were read of the {} added",
+                    read.len(),
+                    added.len()
+                ),
+                |mixed| mixed.chars().take(300).collect()
+            )
         );
         let _ = fs::remove_dir_all(log.parent().expect("its folder"));
     }
@@ -324,6 +366,89 @@ mod tests {
             format!("{line}\n"),
             "a log that wasn't there holds the line alone"
         );
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    /// A log of the length it says, whose end can't be read; with no
+    /// length, one whose length can't be told either.
+    struct Unread(Option<u64>);
+
+    impl Read for Unread {
+        fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::other("its end can't be read"))
+        }
+    }
+
+    impl Seek for Unread {
+        fn seek(&mut self, _: SeekFrom) -> std::io::Result<u64> {
+            self.0
+                .ok_or_else(|| std::io::Error::other("its length can't be told"))
+        }
+    }
+
+    #[test]
+    fn a_log_whose_end_cant_be_read_is_taken_as_torn_and_an_empty_one_as_whole() {
+        for (name, mut log, torn_end) in [
+            ("empty", Unread(Some(0)), false),
+            ("unread", Unread(Some(9)), true),
+            ("unsized", Unread(None), true),
+        ] {
+            assert_eq!(
+                torn(&mut log),
+                torn_end,
+                "{name}: only a log known to hold nothing is known to end whole unread"
+            );
+        }
+        for (name, held, torn_end) in [
+            ("nothing", "", false),
+            ("a line", "{\"at\":3}\n", false),
+            ("a torn line", "{\"at\":3", true),
+        ] {
+            assert_eq!(
+                torn(&mut std::io::Cursor::new(held.as_bytes())),
+                torn_end,
+                "{name}: a log that reads is torn where its last byte ends no line"
+            );
+        }
+    }
+
+    #[test]
+    fn a_log_torn_inside_a_character_still_gives_its_other_lines() {
+        let folder =
+            std::env::temp_dir().join(format!("pineapple-record-lossy-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).expect("the folder is made");
+        let log = folder.join("replies.jsonl");
+        // The second line stops after the first byte of a two-byte
+        // character, as a write cut short would leave it.
+        let mut kept = b"{\"at\":1}\n{\"words\":\"caf".to_vec();
+        kept.push(0xc3);
+        fs::write(&log, &kept).expect("the torn log");
+        append(&log, &json!({"at": 7})).expect("a line is added");
+        assert!(
+            fs::read_to_string(&log).is_err(),
+            "the log isn't text, so reading it as text gives none of it"
+        );
+        assert_eq!(
+            lines(&log),
+            [json!({"at": 1}), json!({"at": 7})],
+            "the lines before and after the torn one are read, and it alone is passed"
+        );
+        assert_eq!(
+            text(&log).expect("the log is read").lines().count(),
+            3,
+            "the torn line still stands as a line of its own"
+        );
+        assert_eq!(
+            text(&folder.join("none")).expect("no log reads as empty"),
+            "",
+            "a log that isn't there holds nothing"
+        );
+        assert!(
+            text(&folder).is_err(),
+            "what is there and can't be read as a log says so"
+        );
+        assert_eq!(lines(&folder), [] as [Value; 0], "and holds no lines");
         let _ = fs::remove_dir_all(&folder);
     }
 
