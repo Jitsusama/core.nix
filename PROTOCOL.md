@@ -20459,8 +20459,11 @@ run, once that node's record of orchestrations proves it orchestrates
 the held session's quest, as an ordered carry is proved; a presence
 naming its orchestrator proves nothing. The held session is the one
 whose presence names the hold's process or its wake file: where
-more than one of this machine's does, one that ended among them,
-the asker must be proved of each. A session no open quest's
+more than one of this machine's does, the asker must be proved of
+each, but for one the node would answer `ended` of (`Stands`) and
+whose presence doesn't say parked, left out only where the hold's
+record names a running program that is another found there's own
+process by its presence. A session no open quest's
 record holds is judged by the record of quests that ended, served as
 `ended-quest` (`records` `quests`, `key` `id`), whose one quest
 holding it in `sessions` names its `orchestrator` by address: the asker
