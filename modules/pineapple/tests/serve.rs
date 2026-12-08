@@ -6,15 +6,19 @@
 //! take it as soon as that's known; and a live stop's notice is closed
 //! once it's resumed, and one that couldn't be sent is sent again; and
 //! what a stop paused is tended at each look, a tend that fails whole
-//! journalled as it is rationed.
+//! journalled as it is rationed, and a stop on everything that stands
+//! held by the machine's own programs, at the time it is.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use daemon_client::{Daemon, until};
+use pineapple::pause;
 use serde_json::{Value, json};
 
+mod pause_plan;
 mod shell_written;
 
 fn state(case: &str) -> PathBuf {
@@ -414,6 +418,71 @@ fn a_tend_that_fails_at_each_look_is_journalled_once() {
         told.len() == 1 && told[0].ends_with("line 1 of at most 4 in the last hour"),
         "the daemon journals what its tending says and keeps it from look to look, so a \
          tend that fails at each costs the journal one line: {told:?}"
+    );
+    drop(daemon);
+}
+
+/// The time it is, in milliseconds, as the daemon reads it.
+fn now_ms() -> u64 {
+    let since = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("a clock past 1970");
+    u64::try_from(since.as_millis()).expect("a time that fits")
+}
+
+// The daemon's own loop, and not a look a case drives: only this holds
+// that the loop hands its look the time it is and programs that are
+// run on the machine, given the time to answer. That it looks at all
+// and journals what a look says, the case above holds too.
+#[test]
+fn a_stop_on_everything_that_stands_is_held_by_the_machines_programs_at_the_time_it_is() {
+    let dir = state("tend-holds");
+    let kept = dir.join("pineapple");
+    let written = pause_plan::written(&dir);
+    let plan = pause::Plan::from_json(&fs::read_to_string(&written).expect("a plan"))
+        .expect("a plan that reads");
+    // Said over a minute ago, so the daemon's first look asks mycelium
+    // to refuse agents' starts again, and notes when it asked.
+    let began = now_ms();
+    let at = began - 61_000;
+    let mut runs = pause::System {
+        limit: Duration::from_secs(6),
+    };
+    let took = pause::stop(&plan, &kept, &pause::id(at), "here", at, &mut runs).expect("a stop");
+    assert!(
+        took.len() == 1 && took[0].failed.is_empty(),
+        "a stop on everything stands before the daemon starts: {took:?}"
+    );
+    let asked = || fs::read_to_string(dir.join("asked")).unwrap_or_default();
+    let before = asked().lines().count();
+    let socket = dir.join("pineapple.sock");
+    let mut command = serving(&dir, &socket, &written);
+    let daemon = Daemon::start(&mut command, socket, dir.clone());
+    let since = |words: &str| {
+        asked()
+            .lines()
+            .skip(before)
+            .any(|one| one.starts_with(words))
+    };
+    until(
+        "the daemon's look never asked the machine's systemd what runs",
+        || since("systemctl --user list-units "),
+    );
+    until(
+        "the daemon's look never asked mycelium how agents' starts stand",
+        || since("mycelium starts list"),
+    );
+    let noted = fs::read_dir(kept.join("paused"))
+        .expect("what the stop paused")
+        .flatten()
+        .filter(|entry| entry.path().extension().is_some_and(|kind| kind == "json"))
+        .filter_map(|entry| fs::read_to_string(entry.path()).ok())
+        .filter_map(|text| serde_json::from_str::<Value>(&text).ok())
+        .find_map(|paused| paused["starts_asked"].as_u64());
+    assert!(
+        noted.is_some_and(|noted| began <= noted && noted <= now_ms()),
+        "the look notes it asked at the time it is, between {began} and now, and not at \
+         the stop's {at} or a time of its own: {noted:?}"
     );
     drop(daemon);
 }
