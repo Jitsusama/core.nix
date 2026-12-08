@@ -2301,6 +2301,9 @@ struct Sprouting {
     /// What the machine it starts on must be, as for `place`, such as
     /// `cloud`; given again for each. Where no `--on` names one, it
     /// starts on whichever meets them, made for the person if none does.
+    /// From a worker's session they choose no machine: it starts below
+    /// its own hold, or on the room `--on` names, only where that
+    /// machine is what they say, and none is made for it.
     #[arg(long = "need", value_parser = need)]
     needs: Vec<Need>,
     /// The model its session runs on, as pi names one, such as
@@ -2312,8 +2315,9 @@ struct Sprouting {
     /// `//system/reef` or `reef`.
     #[arg(long = "in")]
     folder: Option<PathBuf>,
-    /// The cell it comes from, by address, which its quest is tied to on
-    /// the map.
+    /// The cell it comes from, by its address or its quest's id, which
+    /// its quest is tied to on the map: letters, digits and dashes,
+    /// opening with no dash.
     #[arg(long)]
     from: Option<String>,
     /// From a worker's session: a name for this one start, given

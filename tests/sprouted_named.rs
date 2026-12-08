@@ -21,7 +21,8 @@ fn a_sprout_below_says_what_it_names_besides_to_the_worker_socket() {
         let lane = serde_json::json!({"machine": "tern", "held": "7e7e7e7e"});
         always(serde_json::json!({"Ok": {"Sprouted": lane}}))
     };
-    let asked = node_answering(&worker, vec![sprouted(), sprouted(), sprouted()]);
+    let refused = always(serde_json::json!({"Err": "asked of the worker socket"}));
+    let asked = node_answering(&worker, vec![sprouted(), sprouted(), sprouted(), refused]);
     let worker = Some(worker.as_path());
     let named = [
         "--model",
@@ -47,14 +48,21 @@ fn a_sprout_below_says_what_it_names_besides_to_the_worker_socket() {
         ran && said.contains("--join joins nothing"),
         "a join named starts the lane and says it joins none: {said}"
     );
+    // Our council 000136: only where the lane began. One refused says
+    // the refusal alone, and nothing of a lane that started.
+    let (ran, said) = worker_sprouts(home.path(), &rows, worker, &["--join"]);
+    assert!(
+        !ran && said.contains("asked of the worker socket") && !said.contains("it started"),
+        "a join named of a lane refused says no lane started: {said}"
+    );
     let asks: Vec<serde_json::Value> = asked
         .lock()
         .expect("the asks kept")
         .iter()
         .map(|line| serde_json::from_str(line).expect("an ask is JSON"))
         .collect();
-    let [below, on_wren, joined] = asks.as_slice() else {
-        panic!("three asks: {asks:?}");
+    let [below, on_wren, joined, _refused] = asks.as_slice() else {
+        panic!("four asks: {asks:?}");
     };
     for ask in [below, on_wren] {
         let sprout = &ask["Sprout"];
