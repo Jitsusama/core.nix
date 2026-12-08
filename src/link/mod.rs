@@ -43674,6 +43674,32 @@ mod tests {
         );
     }
 
+    // Council 000167 (F3) and HBZALA's row (iii) of a389259f: every
+    // end said it takes a word of who lives beside a worker, and only
+    // an end whose node keeps such words does. A room told by a room
+    // that made it, or by a maker that reached it as no worker, was
+    // told for as long as its link stood: its end let each word go,
+    // said in its log, and never said which machines it reaches.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_whose_node_keeps_no_word_of_who_lives_beside_a_worker_says_so() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_beside_wren(&["wren01"]);
+        let room = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+
+        let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Hello(_))).await;
+
+        let Some(Frame::Hello(hello)) = heard.last() else {
+            panic!("skiff's end says its hello");
+        };
+        let said = serde_json::to_value(hello).expect("a hello says itself");
+        assert_eq!(
+            said["lists"],
+            json!(false),
+            "skiff's node is tern's worker and keeps none, so its end says it takes none"
+        );
+    }
+
     // A sibling's node that takes a build says each session ended and
     // then drops its link: nothing is held through it by then, and the
     // room is still not left the time an end is held with no word of
