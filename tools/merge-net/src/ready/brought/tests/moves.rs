@@ -17,25 +17,36 @@ fn merge_of(repo: &Path) -> [String; 3] {
 #[test]
 fn a_setting_that_asks_for_no_other_merge_makes_no_other_merge_of_it() {
     // The options ask only how a merge is told, in each spelling git
-    // reads, and the strategy is the plain one by its older name. The
+    // reads; the strategy is the plain one by its older name, or the
+    // plain one first, which git keeps where it merges with no clash;
+    // and a branch that says how it goes forward is heeded over a
+    // tree that takes only fast-forwards, as git heeds it. The
     // branch's name holds what a setting written whole is cut at.
-    for (name, key, set) in [
-        ("brought-strategy", "pull.twohead", "recursive"),
-        ("brought-forward", "merge.ff", "false"),
+    let options = "branch.he=ad.mergeOptions";
+    let rest = "--ff --no-squash --edit -e --log --no-log --stat --no-stat -n --no-summary \
+                --quiet --verbose --progress --no-signoff --no-verify-signatures";
+    let sets: [(&str, &[[&str; 2]]); 7] = [
+        ("brought-strategy", &[["pull.twohead", "recursive"]]),
+        ("brought-first", &[["pull.twohead", "ort ours"]]),
+        ("brought-forward", &[["merge.ff", "false"]]),
         (
-            "brought-told",
-            "branch.he=ad.mergeOptions",
-            "--no-ff  --no-edit",
+            "brought-forward-said",
+            &[["merge.ff", "only"], [options, "--no-ff"]],
         ),
+        ("brought-told", &[[options, "--no-ff  --no-edit"]]),
         (
             "brought-told-short",
-            "branch.he=ad.mergeOptions",
-            "-q -v --log=20 --summary --no-progress --commit",
+            &[[options, "-q -v --log=20 --summary --no-progress --commit"]],
         ),
-    ] {
+        ("brought-told-rest", &[[options, rest]]),
+    ];
+    for (name, settings) in sets {
+        let (key, set) = (settings[0][0], settings[0][1]);
         let (repo, head, main) = tree(name, "ours", "theirs");
         git_in(&repo, &["branch", "-m", "he=ad"]);
-        git_in(&repo, &["config", key, set]);
+        for [key, set] in settings {
+            git_in(&repo, &["config", key, set]);
+        }
         let (did, ran) = brought(&repo, &head, &main, [false, false]);
         let new = git_in(&repo, &["rev-parse", "HEAD"]);
         let made = merge_of(&repo);
@@ -92,17 +103,18 @@ fn a_tree_set_to_make_another_merge_or_none_is_left_to_its_writer() {
         (
             "brought-ours",
             "pull.twohead",
-            "ort ours",
+            "ours ort",
             "merge-net takes origin's main in itself only by the plain merge, and this \
-             tree names another strategy for a merge of two heads (pull.twohead is ort \
-             ours), which the merge made here wouldn't heed",
+             tree names another strategy first for a merge of two heads (pull.twohead \
+             is ours ort), which the merge made here wouldn't heed",
         ),
         (
             "brought-only",
             "merge.ff",
             "only",
             "merge-net takes origin's main in itself only by a merge, and merge.ff is \
-             set to only in this tree, where git takes main in by no merge",
+             set to only in this tree, where git refuses a merge of main, so it is \
+             taken in there by a rebase",
         ),
     ] {
         let (repo, head, main) = tree(name, "ours", "theirs");
@@ -118,6 +130,44 @@ fn a_tree_set_to_make_another_merge_or_none_is_left_to_its_writer() {
              setting"
         );
     }
+}
+
+#[test]
+fn an_option_that_asks_for_another_merge_or_a_stop_is_never_heeded() {
+    let asks = [
+        "--ff-only",
+        "--squash",
+        "--no-commit",
+        "-s",
+        "ours",
+        "--strategy=ours",
+        "-X",
+        "-Xtheirs",
+        "--strategy-option=theirs",
+        "--verify-signatures",
+        "--signoff",
+        "--autostash",
+        "--allow-unrelated-histories",
+        "-S",
+        "--gpg-sign",
+        "--no-gpg-sign",
+        "--no-verify",
+        "-m",
+        "-F",
+        "--log=",
+        "--log=-1",
+        "--log=all",
+        "--logs",
+        "\"--no-ff\"",
+    ];
+    let wrongly: Vec<&str> = asks.into_iter().filter(|asks| heeded(asks)).collect();
+    let unheeded: Vec<&str> = HEEDED.into_iter().filter(|told| !heeded(told)).collect();
+    assert_eq!(
+        (wrongly, unheeded),
+        (Vec::new(), Vec::new()),
+        "a merge option that asks for another merge, a check or a stop was heeded, or \
+         one that only says how a merge is told wasn't"
+    );
 }
 
 #[test]
