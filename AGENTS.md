@@ -258,3 +258,12 @@ How this repository keeps Joel's repository standard:
   names that suite run's rc and the minute it ended at the head, so
   the one check such a pin has before the merge is seen by whoever
   reads the line.
+  Of what a writer runs before it merges, the lints come first: the
+  format check and `cargo clippy --all-targets -- -D warnings`, before
+  `scripts/red-first.sh` and the tests, or beside them in a build
+  folder of their own where a build slot is free, its cores asked as
+  `scripts/README.md` says of red-first, so a lint's fault is never
+  said after the suite. On 8 December 2026 one said only after 7374
+  tests had passed cost a change two rounds of ten minutes each; on a
+  shared room that day clippy took 215 seconds in a cold build folder
+  and 48 after one file changed, where the tests' build alone took 489.
