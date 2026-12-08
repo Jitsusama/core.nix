@@ -1,6 +1,6 @@
 ''
   a workstation counts who dirties its drive's pages for three minutes each hour, away from
   the hour's start, in a unit that ends by itself with no network and no home to read, under
-  a bound on its memory and on how often it starts, which an account in wheel may start and
-  do nothing else to
+  a bound on its memory, its time and how often it starts, which keeps its folder for the
+  last file to be read from, and which an account in wheel may start and do nothing else to
 ''
