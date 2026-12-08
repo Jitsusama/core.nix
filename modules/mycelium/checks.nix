@@ -8539,7 +8539,12 @@ onLinux {
         # as it was at each. Where an asker sends the frame past the
         # hello's word, and what it passes on, came in between the
         # second and the third; that none is sent over a key a way
-        # pinned came in between the last two.
+        # pinned came in between the last two. Read again at
+        # 05ee3dd0, the lock after a305ba31: who is answered is as
+        # it was. One asker more came in between, a node that asks
+        # each link it keeps as its own machine's addresses move, by
+        # the lines that guard every other asker; and an asker is
+        # now told once its frame is written.
         "frame Stood"
         # Another machine asking that this machine stay on the build it
         # runs, taking none a room beside it passes on, or stop staying:
@@ -8574,7 +8579,10 @@ onLinux {
         # change it is named with that main never held, and again
         # at a305ba31, the lock that change landed, where the
         # refusal of a key a way pinned and the hold on a take a
-        # room beside asks by name came in.
+        # room beside asks by name came in. Read again at 05ee3dd0,
+        # the lock after it: which end's ask reaches the node, and
+        # what the node judges before it lays or lifts a mark, are
+        # as they were.
         "frame Stays"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.
@@ -8629,7 +8637,9 @@ onLinux {
         # as far as that was read. Which other act
         # named here weighs that mark was not read: an act that
         # rests on a proven name alone rests, over such a link, on
-        # the passer's word.
+        # the passer's word. At 05ee3dd0, the lock after it,
+        # src/link/membership.rs is as it was; the rest said here
+        # was not read again there.
         "frame Ways"
         # Another machine, a worker of this one or a machine this node
         # made, whose name the key its link came in by or the way it was
