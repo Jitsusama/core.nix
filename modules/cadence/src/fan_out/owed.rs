@@ -153,7 +153,10 @@ pub(super) const UNSENT_AT_MOST: usize = 50;
 /// record still unread is put back as it stood `before`, so the next
 /// read finds the question due and asks it with the counts of then.
 /// A record that read at this read was let go by it and stays so: put
-/// back, its next spell would be asked of a doubling late.
+/// back, its next spell would be asked of a doubling late. The copies
+/// let go are asked of in a question too, and stay to be asked of at
+/// the next read while any question went unsent: only once none did
+/// has theirs gone, and they are asked of no more.
 /// The newest [`UNSENT_AT_MOST`] are kept, each older said on stderr.
 pub(super) fn to_keep(
     before: State,
@@ -176,6 +179,8 @@ pub(super) fn to_keep(
                     Some((record, at))
                 })
                 .collect();
+        } else {
+            moved.let_go.clear();
         }
         let told: Vec<Line> = unsent.into_iter().filter(|line| !line.asks).collect();
         (moved, told)

@@ -177,6 +177,14 @@ pub fn copied(
     table(&text, first).map(Some)
 }
 
+/// The one question of every copy let go whose question has yet to go
+/// ([`let_go`]), or none: due at each read until it has gone, whether
+/// or not the copies are read then, and of a copy no more once it
+/// reads again.
+pub(super) fn asked_a_last_time(state: &State) -> Option<Line> {
+    let_go(&state.let_go, GONE_FOR)
+}
+
 /// The read of each of the three copies in `folder`, gathered with the
 /// other records' reads: its rows' lines where it reads, and counted
 /// as unread where it doesn't. A copy that has read once and has no
@@ -184,7 +192,7 @@ pub fn copied(
 /// any other reason, so the keeper is asked of it as of those; gone
 /// more than [`GONE_FOR`] reads running, it is taken as laid no more
 /// and is absent, as one never laid is, and the keeper is asked of it
-/// a last time ([`let_go`]).
+/// a last time ([`asked_a_last_time`]).
 pub(super) fn gathered(folder: &Path, look: &Look, state: &mut State, got: &mut Gathered) {
     for copy in ALL {
         let what = format!("the {}", copy.what);
@@ -192,6 +200,7 @@ pub(super) fn gathered(folder: &Path, look: &Look, state: &mut State, got: &mut 
             Ok(Some(rows)) => {
                 state.copied.insert(copy.file.to_owned());
                 state.gone.remove(copy.file);
+                state.let_go.remove(&what);
                 let read = format!("{} {} read", rows.len(), copy.what);
                 got.read_as.push(read);
                 got.due.extend((copy.lines)(look, &rows, state));
@@ -206,7 +215,7 @@ pub(super) fn gathered(folder: &Path, look: &Look, state: &mut State, got: &mut 
                     state.copied.remove(copy.file);
                     state.gone.remove(copy.file);
                     got.read_as.push(format!("no copy of the {}", copy.what));
-                    got.due.push(let_go(&what, GONE_FOR));
+                    state.let_go.insert(what);
                 }
             }
             Ok(None) => got.read_as.push(format!("no copy of the {}", copy.what)),

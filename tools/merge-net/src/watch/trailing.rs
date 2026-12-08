@@ -42,15 +42,25 @@ use super::{
 use crate::state::{State, now, short};
 
 /// How long a test's newest pass took, in seconds, from which it runs
-/// behind its round: twenty minutes. A round's other tests are done in
-/// ten to fifteen, so a shorter one costs the round little.
-pub const FROM: u64 = 20 * 60;
+/// behind its round: fifteen minutes. It was twenty until 8 December,
+/// when vm-desktop-looks, at 1165 s, kept the round at 953f2a19 going
+/// six minutes past its next longest test, 795 s, and a merge waited
+/// 38 minutes to be judged. Not ten: eight tests of that round's 117
+/// took ten to fourteen minutes, more than run behind a round at once,
+/// so their runs would end later than the round did. The time holds a
+/// test's wait for a builder, and one of the eight had taken 890 s
+/// that evening.
+pub const FROM: u64 = 15 * 60;
 
 /// How many tests run behind their rounds at once, over the count a
-/// round runs at: each is a run its round would have made, so the
-/// count is passed only while a later round's tests go beside an
-/// earlier round's long ones. On 7 December two ran so long.
-pub const AT_ONCE: usize = 3;
+/// round runs at, beside a round of more tests than that count from
+/// its start. On 8 December four tests' newest passes took fifteen
+/// minutes or more (1960, 1450, 920 s, and 1095 s for vm-desktop-looks
+/// in the round after the one above) and no round had moved all four;
+/// another, given no place, would begin as the first of them
+/// ended, and end later than its round would have. It was three while
+/// two tests ran past twenty minutes.
+pub const AT_ONCE: usize = 4;
 
 /// Hand each of `tests` that runs long, or has a run behind an earlier
 /// round, to `settler`, to run at `head` behind the round that compares

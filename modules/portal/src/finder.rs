@@ -94,6 +94,17 @@ pub fn matching(all: &[Cell], typed: &str, turns: &Turns) -> Vec<Cell> {
     found
 }
 
+/// The cells Tab offers where a line names one: every cell by its
+/// address, which is one word whatever its name holds, with its name
+/// as what it is, in the order the list shows them with nothing typed,
+/// so the first offered is the one the finder would rest on.
+pub fn offered(all: &[Cell], turns: &Turns) -> Vec<(String, String)> {
+    matching(all, "", turns)
+        .into_iter()
+        .map(|cell| (cell.address, cell.name))
+        .collect()
+}
+
 /// A cell's place among those that stand as it does: the one that took
 /// a turn last is first, since the work Joel was at last is the work
 /// he most often comes back for (Joel's steward, 2026-12-07: "newest
@@ -641,6 +652,26 @@ mod tests {
 
     fn addresses(found: &[Cell]) -> Vec<&str> {
         found.iter().map(|cell| cell.address.as_str()).collect()
+    }
+
+    #[test]
+    fn tab_is_offered_each_cell_by_its_address_in_the_list_s_order() {
+        let offered = offered(&some(), &Turns::new());
+        let said: Vec<(&str, &str)> = offered
+            .iter()
+            .map(|(address, name)| (address.as_str(), name.as_str()))
+            .collect();
+        assert_eq!(
+            said,
+            [
+                ("ROOMS2", "Keys for Rooms"),
+                ("MIRROR", "The Mirror Builds"),
+                ("ROOMS1", "Rooms Link to Rooms"),
+                ("GATE01", "Gate on a Room"),
+                ("OLDONE", "An Old Room"),
+            ],
+            "what needs him first, then what's stuck, each with its name"
+        );
     }
 
     /// What a window with no cell asked for opens on, where `joins`

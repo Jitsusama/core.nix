@@ -8,6 +8,7 @@ use serde_json::json;
 
 use super::*;
 use crate::fan_out::copies::{self, ALL, copied, table};
+use crate::fan_out::owed::to_keep;
 
 const BOOKINGS: &str = "# bookings, kept by the sheet's keeper. written=2026-12-07T05:47:29Z.\n\
 id\twhat\tmachines\tasked_by\tstate\tbegan\tended\tdue\twaits_on\n\
@@ -447,8 +448,8 @@ fn a_copy_that_read_and_is_gone_is_unread_until_a_day_of_reads_on() {
         "a copy gone under a day of reads was let go: {on:?}"
     );
     let (due, read_as) = further(&unit, &scene.look(NOW), &mut state, Ok(""));
-    let last = "the copy of the bookings that was there has been gone 144 reads running, so it \
-                is taken as laid no more";
+    let last = "the copy of the bookings that was there has been gone more than 144 reads \
+                running, so it is taken as laid no more";
     assert!(
         read_as.contains(&"no copy of the bookings".to_owned())
             && told(&due) == [KEEPER]
@@ -479,5 +480,147 @@ fn a_copy_that_read_and_is_gone_is_unread_until_a_day_of_reads_on() {
         "a copy stale over a day and then gone wasn't counted gone from its going: {again:?}, \
          {then_gone:?}, {:?}",
         state.gone
+    );
+}
+
+// A read that finds a copy there and unread for another reason is no
+// read of it gone: it neither adds to the reads it has been gone nor
+// ends them, so a stamp grown old between two reads of it gone
+// doesn't start its day anew.
+#[test]
+fn a_copy_there_and_unread_neither_adds_to_its_reads_gone_nor_ends_them() {
+    let folder = tempfile::tempdir().expect("a folder for the copies");
+    let copy = folder.path().join("staging-3-bookings.tsv");
+    let stamp = folder.path().join("staging-3-bookings.tsv.read");
+    let unit = Asked {
+        copies: Some(folder.path().to_owned()),
+        ..Asked::default()
+    };
+    let scene = Scene::new();
+    let mut state = State::default();
+    // How many reads running the bookings have been gone, after a read.
+    let mut gone_after = || {
+        // What the read has due is not this case's: only its count is.
+        let _ = further(&unit, &scene.look(NOW), &mut state, Ok(""));
+        state.gone.get("staging-3-bookings.tsv").copied()
+    };
+    fs::write(&stamp, "2026-12-07T05:40:00Z 6007783d\n").expect("the stamp");
+    fs::write(&copy, BOOKINGS).expect("the copy");
+    let whole = gone_after();
+    fs::remove_file(&copy).expect("the copy goes, its stamp left");
+    let twice = [gone_after(), gone_after()];
+    fs::write(&copy, BOOKINGS).expect("the copy, back");
+    fs::write(&stamp, "2026-12-07T05:00:00Z 6007783d\n").expect("a stamp grown old");
+    let unread = [gone_after(), gone_after()];
+    fs::write(&stamp, "2026-12-07T05:40:00Z 6007783d\n").expect("the stamp, fresh");
+    fs::remove_file(&copy).expect("the copy goes again");
+    let again = gone_after();
+    assert_eq!(
+        (whole, twice, unread, again),
+        (None, [Some(1), Some(2)], [Some(2), Some(2)], Some(3)),
+        "a copy there and unread added to the reads it had been gone, or ended them"
+    );
+}
+
+/// A state in which each of `files` has read once and been gone a day
+/// of reads, so the next read that finds it gone lets it go.
+fn gone_a_day(files: &[&str]) -> State {
+    State {
+        copied: files.iter().map(|file| (*file).to_owned()).collect(),
+        gone: files.iter().map(|file| ((*file).to_owned(), 144)).collect(),
+        ..State::default()
+    }
+}
+
+// The question of a copy let go is asked until it goes. Unsent where
+// another line of its read went, the copy stays let go and the same
+// question is due at the next read; unsent where nothing went, the
+// read is as if it never was, and the next lets the copy go anew.
+// Once the question has gone it is asked no more, and a copy that
+// reads again is asked of no more whether it went or not.
+#[test]
+fn a_copy_let_go_is_asked_of_until_the_question_goes() {
+    let folder = tempfile::tempdir().expect("a folder for the copies");
+    let unit = Asked {
+        copies: Some(folder.path().to_owned()),
+        ..Asked::default()
+    };
+    let scene = Scene::new();
+    let asks = |state: &mut State| further(&unit, &scene.look(NOW), state, Ok("")).0;
+    let before = gone_a_day(&["staging-3-bookings.tsv"]);
+    let mut moved = before.clone();
+    let question = asks(&mut moved);
+    let words = "the copy of the bookings that was there has been gone more than 144 reads";
+    assert!(
+        matches!(question.as_slice(), [one] if one.asks && one.to == KEEPER
+            && one.text.contains(words))
+            && moved.copied.is_empty()
+            && moved.let_go.iter().collect::<Vec<_>>() == ["the bookings"],
+        "a copy gone past a day of reads wasn't let go with one question to the keeper: \
+         {question:?}, {:?}, {:?}",
+        moved.copied,
+        moved.let_go
+    );
+    // Two lines were due, and the question alone went unsent.
+    let unsent = (Vec::new(), question.clone());
+    let mut unasked = to_keep(before.clone(), moved.clone(), 2, unsent, NOW);
+    assert!(
+        unasked.unsent.is_empty() && asks(&mut unasked) == question,
+        "a question of a copy let go that went unsent beside a line that went was kept as \
+         owed, or wasn't asked again at the next read: {:?}",
+        unasked.unsent
+    );
+    // It alone was due, and went unsent: the state is as before the read.
+    let unsent = (Vec::new(), question.clone());
+    let mut unread = to_keep(before.clone(), moved.clone(), 1, unsent, NOW);
+    assert!(
+        unread.let_go.is_empty() && asks(&mut unread) == question,
+        "a read none of whose lines went didn't let the copy go anew at the next: {:?}",
+        unread.let_go
+    );
+    let mut went = to_keep(before, moved, 1, (Vec::new(), Vec::new()), NOW);
+    let after = asks(&mut went);
+    assert!(
+        went.let_go.is_empty() && after.is_empty(),
+        "a question of a copy let go that went was asked again: {after:?}, {:?}",
+        went.let_go
+    );
+    let stamp = folder.path().join("staging-3-bookings.tsv.read");
+    fs::write(stamp, "2026-12-07T05:40:00Z 6007783d\n").expect("the stamp");
+    fs::write(folder.path().join("staging-3-bookings.tsv"), BOOKINGS).expect("the copy");
+    let laid_again = asks(&mut unasked);
+    assert!(
+        !told(&laid_again).contains(&KEEPER) && unasked.let_go.is_empty(),
+        "a copy that read again was still asked of as let go: {laid_again:?}, {:?}",
+        unasked.let_go
+    );
+}
+
+// A folder emptied lets every copy go at one read, and the keeper is
+// asked of them all in one question, not one for each.
+#[test]
+fn copies_let_go_at_one_read_are_asked_of_in_one_question() {
+    let folder = tempfile::tempdir().expect("a folder for the copies");
+    let unit = Asked {
+        copies: Some(folder.path().to_owned()),
+        ..Asked::default()
+    };
+    let files = ALL.map(|copy| copy.file);
+    let mut state = gone_a_day(&files);
+    let due = further(&unit, &Scene::new().look(NOW), &mut state, Ok("")).0;
+    let each = "the copies of 3 records that were there have each been gone more than 144 reads \
+                running, so each is taken as laid no more: the bookings; the heads; the shared \
+                pairs. The signal";
+    assert!(
+        matches!(due.as_slice(), [one] if one.asks && one.to == KEEPER && one.text.contains(each)),
+        "three copies let go at one read weren't asked of in one question naming each: {due:?}"
+    );
+    assert!(
+        state.copied.is_empty() && state.gone.is_empty() && state.let_go.len() == 3,
+        "what was held of the copies let go was kept, or one wasn't held to be asked of: \
+         {:?}, {:?}, {:?}",
+        state.copied,
+        state.gone,
+        state.let_go
     );
 }

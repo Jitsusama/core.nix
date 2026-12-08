@@ -518,9 +518,10 @@ service's environment to another count, from 3 to 24. The count is a
 round's. The quick look beside it runs as many again. Each search for what
 broke a test tries up to the count of merges a step, two runs to a merge,
 and searches that start one after another each keep what they took. A few
-runs more settle beside them. So a machine sizing against a limit allows
-the most the net may run at once, which is 20 at three, 40 at six and 88
-at twelve. The net reads the count as it starts and says it, with that
+runs more settle beside them, and up to four tests that run long go on
+behind their rounds. So a machine sizing against a limit allows the most
+the net may run at once, which is 24 at three, 44 at six and 92 at
+twelve. The net reads the count as it starts and says it, with that
 most, in its log, and `merge-net status` says the count after. A count the
 net can't keep doesn't stop it: one under 3 runs three, which is more than
 was said, since a count never means none (the `pause` file below stops a
@@ -651,10 +652,10 @@ A failure already found fixed forward at a head isn't searched again when a
 restarted round hears it. A round ends with its tests: its searches, and the
 PRs that list its flaky tests, settle beside the rounds after it, each kept in
 `~/.local/state/net/settling` until done, so a restarted net takes them up
-again. A test whose newest pass took twenty minutes or more runs behind its
+again. A test whose newest pass took fifteen minutes or more runs behind its
 round the same way: the round ends on its other tests and says which go on
 behind it, and what such a test comes to is settled as the round's own are, a
-failure by a search and a flake by a list handed on in its place. Up to three
+failure by a search and a flake by a list handed on in its place. Up to four
 such tests run at once, over the count a round runs at.
 A search with no room asks there, not in the round, whether main's
 newest head fixed its test. A switch leaves the net running, since stopping
