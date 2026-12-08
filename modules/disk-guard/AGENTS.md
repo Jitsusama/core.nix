@@ -1080,8 +1080,13 @@ or launchd, and [`home.nix`][2] the account's.
   with whose it is (a quest, a worktree, a cache, containers or other),
   whether the guard may clear any of it and, when not, why. Sizing them
   reads millions of entries, so a thread at idle priority does it at most
-  every half hour, and while the disks' use has moved less than a
-  gibibyte since the last, only every six hours; `holders_at` says when.
+  every half hour, never sooner than a hundred times as long as the last
+  took, a hundredth of the day, or twelve hours if that is sooner, so the
+  ledger has a measure within the day to read growth from, and while the
+  disks' use has moved less than a gibibyte since the last, only every
+  six hours; `holders_at` says when. At twenty times, a laptop's guard
+  read 98 GB for it in 19.5 hours on 8 December, and a cheaper measure
+  only came round sooner.
   The memory keeps when the last began, so a restarted guard waits for
   the next as the last would have, unless the last didn't finish, which
   it says, or the config names a source the last didn't size. A clear

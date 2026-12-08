@@ -346,9 +346,18 @@ pub const MEASURED_AT_LEAST: f64 = 6.0 * 3600.0;
 pub const MOVED: u64 = 1 << 30;
 
 /// How many times its own length a measure waits before the next, so
-/// sizing what holds the disks takes at most a twentieth of one core
-/// however much there is to read.
-pub const SPARED: f64 = 20.0;
+/// sizing what holds the disks takes at most a hundredth of the day
+/// however much there is to read, a quarter of an hour. At a twentieth a
+/// laptop's guard read 98 GB for it in 19.5 hours on 8 December, a third
+/// of all it read, and a measure made cheaper only came round sooner.
+/// What a clear someone asked for left is measured at once whatever
+/// this says.
+pub const SPARED: f64 = 100.0;
+
+/// The longest a measure waits for its own length, in seconds, so the
+/// ledger, which reads a day's growth from a measure within the day, has
+/// one however long a walk of everything takes: the first after a boot.
+pub const MEASURED_AT_MOST: f64 = 12.0 * 3600.0;
 
 /// When what holds the disks was last measured, the bytes used on each
 /// disk then, by device, and how long that measure took, in seconds, or
@@ -379,7 +388,7 @@ pub fn due(last: Option<&LastMeasure>, now: f64, used: &BTreeMap<u64, u64>) -> b
     if since < 0.0 {
         return true;
     }
-    let wait = MEASURED_EVERY.max(last.took * SPARED);
+    let wait = MEASURED_EVERY.max((last.took * SPARED).min(MEASURED_AT_MOST));
     if since < wait {
         return false;
     }
