@@ -190,8 +190,8 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
     }
     assert_eq!(ended_for(&ends).len(), 1, "and tern is asked no more");
 
-    // Why its room refuses the end is said as that room's or the
-    // link's to it, after this node's words.
+    // Why its room refuses the end is said as that room's, after
+    // this node's words.
     let wren = room
         .asks
         .ending_as("wren", "3e3e3e3e", Some("3e3e3e3e isn't held here"));
@@ -199,7 +199,7 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
     sprouts(&room, asked).await.expect("it sprouts on wren");
     assert_eq!(
         asks_socket(&room, &end("3e3e3e3e")).await,
-        json!({"Err": "3e3e3e3e wasn't ended on wren, as it or the link to it said: \
+        json!({"Err": "3e3e3e3e wasn't ended on wren, which refused in its own words: \
                        3e3e3e3e isn't held here"}),
         "as wren refused it, said as no word of this node's"
     );
@@ -430,7 +430,7 @@ async fn why_a_room_refused_an_end_reaches_its_cell_as_that_rooms_plain_and_boun
     answers_to(&room, "4UHC5Q");
     let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
     let why = ended["Err"].as_str().unwrap_or_default();
-    let opens = "7e7e7e7e wasn't ended on tern, as it or the link to it said: ";
+    let opens = "7e7e7e7e wasn't ended on tern, which refused in its own words: ";
     assert!(
         why.starts_with(opens),
         "this node's words come first: {why}"
@@ -442,6 +442,58 @@ async fn why_a_room_refused_an_end_reaches_its_cell_as_that_rooms_plain_and_boun
     );
     assert_eq!(plain.chars().count(), 600 + " (cut short)".len());
     assert_eq!(its, plain, "one line, and 600 characters of it");
+}
+
+// Our council 000147, 8 December 2026: what the link to a room said
+// where no answer came went back in the sentence a room's refusal
+// does, as that room's or the link's, so a cell could not tell an
+// end never asked from one that may still take, and a room that
+// refused in the link's words read as the link. Each is told apart
+// where the link answers, never by what is said, and the link's is
+// this node's own word; an answer that is no end is named by none
+// of what it said.
+#[tokio::test]
+async fn an_end_no_answer_came_to_is_told_apart_from_one_its_room_refused() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let links = "the link to tern dropped before it answered";
+    let _ends = room.asks.ending_as("tern", "7e7e7e7e", Some(links));
+    let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
+    sprouts(&room, asked).await.expect("it sprouts on tern");
+    answers_to(&room, "4UHC5Q");
+    let end = json!({"EndStarted": {"held": "7e7e7e7e"}});
+    let refused = "7e7e7e7e wasn't ended on tern, which refused in its own words";
+    assert_eq!(
+        asks_socket(&room, &end).await,
+        json!({"Err": format!("{refused}: {links}")}),
+        "a room's refusal is that room's, whatever it reads as"
+    );
+
+    room.asks.dropping_unanswered_as("tern");
+    let sent = "7e7e7e7e may still end on tern, since the end went to the link to it";
+    assert_eq!(
+        asks_socket(&room, &end).await,
+        json!({"Err": format!("{sent}: {links}")}),
+        "an end that went and was not answered"
+    );
+
+    room.asks.taking_no_ask_as("tern");
+    assert_eq!(
+        asks_socket(&room, &end).await,
+        json!({"Err": "7e7e7e7e wasn't asked to end on tern: the link to tern has just \
+                       dropped"}),
+        "an end that never left this node"
+    );
+
+    let odd = Ok(Response::StartedBy(
+        [("0a0a0a0a".to_owned(), "osprey".to_owned())].into(),
+    ));
+    let _ends = room.asks.answering_each_end_as("tern", "7e7e7e7e", odd);
+    assert_eq!(
+        asks_socket(&room, &end).await,
+        json!({"Err": "tern answered the end of 7e7e7e7e with no end"}),
+        "an answer that is no end"
+    );
 }
 
 // Our council 000147, 8 December 2026: what a room answers as the
