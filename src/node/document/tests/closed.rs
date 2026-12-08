@@ -161,6 +161,7 @@ fn this_machines_readme_says_a_mark_behind_what_cant_be_seen() {
             "---\nid: a\ndocuments: home\u{2028}---\u{2028}# A Quest\u{2028}",
             "Ok(Marked)",
         ),
+        ("\0# A Quest\u{2028}documents: home\u{2028}", "Ok(Marked)"),
         ("\u{200b}---\nid: a\n---\n# A Quest\n", "Ok(Unmarked)"),
         ("\u{200b}---\nid: a\n", "Ok(Unsure)"),
     ] {
