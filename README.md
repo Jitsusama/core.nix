@@ -349,3 +349,11 @@ itself under each cell, and a word typed that keeps the two
 cells that say it with the line of each that does. From the kept
 check as it stands at that commit, run once. Its own README has
 the table, the keys and what the run doesn't show.
+
+## fold-takes-1
+
+Core's branch `jitsusama/portal-fold-takes` at 82d329c66f9c: `V`
+on a closed fold's row, which holds the four lines the fold hides
+and lights its row from edge to edge. From the kept check as it
+stands at that commit, run once. Its own README has the table,
+the keys and what the run doesn't show.
