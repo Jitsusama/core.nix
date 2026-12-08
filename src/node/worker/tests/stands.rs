@@ -24,6 +24,7 @@ mod kept;
 mod raced;
 mod rouse;
 mod roused;
+mod seated;
 mod stopped;
 
 /// Waits until the node has taken the hang-up of the connection that

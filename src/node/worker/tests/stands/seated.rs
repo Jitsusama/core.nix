@@ -1,0 +1,765 @@
+//! Which session a hold is for, through the worker socket as a room's
+//! node serves it: what a held program asks and says there seats no
+//! session its hold is not for, by the command it named for its hold,
+//! by a turn asked for that command's session, by a presence said
+//! before the node looked, or at the first look of all.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use serde_json::{Value, json};
+
+use super::super::leases::gone;
+use super::super::reads::{client_of, room_below};
+use super::super::{Client, own_uid, presence};
+use super::{records, runs_below};
+use crate::carry::through;
+use crate::node::Shared;
+use crate::node::ended::{every, seats};
+use crate::node::tests::{P4242, P4343};
+use crate::store::Store;
+use crate::store::memory::Memory;
+
+/// The id of a session begun `ago` before now, as pi mints one.
+fn minted(ago: jiff::SignedDuration, mark: u8) -> String {
+    let at = (jiff::Timestamp::now() - ago).as_millisecond();
+    crate::fork::new_id(u64::try_from(at).expect("after 1970"), [mark; 10])
+}
+
+/// One begun three days ago, and one begun this minute.
+fn old(mark: u8) -> String {
+    minted(jiff::SignedDuration::from_hours(72), mark)
+}
+fn fresh(mark: u8) -> String {
+    minted(jiff::SignedDuration::from_secs(5), mark)
+}
+
+/// A time `days` before now, as a line of the ends says one.
+fn seen(days: i64) -> String {
+    (jiff::Timestamp::now() - jiff::SignedDuration::from_hours(24 * days)).to_string()
+}
+
+/// The line the ends keep of a session that left for kestrel a day
+/// ago.
+fn left_for_kestrel(session: &str) -> Value {
+    json!({"session": session, "since": seen(1), "at": seen(1), "until": seen(1),
+           "to": "kestrel"})
+}
+
+/// A room's node in `dir`, this process below `program`, whose record
+/// of every end began nine days ago and keeps `lines`, and which
+/// finds no seats kept; with the file it keeps the ends in. It has
+/// not looked.
+fn room_keeping(dir: &Path, program: Option<u32>, lines: &[Value]) -> (Shared<Memory>, PathBuf) {
+    let mut room = room_below(dir, Some("\"fence\""), program);
+    room.launches_as = Some(own_uid());
+    room.carries = dir.join("carries.jsonl");
+    let file = dir.join("ends-work.jsonl");
+    let mut kept = vec![json!({"began": seen(9)}).to_string()];
+    kept.extend(lines.iter().map(Value::to_string));
+    fs::write(&file, kept.join("\n") + "\n").expect("the ends are laid");
+    room.ends = Arc::new(every::kept_in(&file));
+    room.seats = Arc::new(seats::kept_in(&dir.join("seats-work.jsonl")));
+    (room, file)
+}
+
+/// Has `room` read its sessions and look at them as it does each
+/// minute.
+fn looks(room: &Shared<Memory>) {
+    room.read_sessions();
+    room.tell_idle();
+}
+
+/// The line the file of ends keeps of `session`, if any.
+fn line_of(file: &Path, session: &str) -> Option<Value> {
+    let kept = fs::read_to_string(file).expect("the file");
+    (kept.lines())
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .find(|line| line["session"] == session)
+}
+
+/// Says `session` on `room`'s worker socket, from this process.
+fn says(room: &Shared<Memory>, session: &str) -> Client {
+    let mut present = client_of(room);
+    let said = present.ask(&json!({"Presence": {"presence": presence(session, "7WRKR1")}}));
+    assert_eq!(said, json!({"Ok": "Present"}), "{session} is present");
+    present
+}
+
+/// Ends the hold `hold` of `room` as its holder does, asked: its
+/// record goes and how it ended is kept.
+fn over(room: &Shared<Memory>, hold: &str) {
+    fs::remove_file(room.held.join(format!("{hold}.json"))).expect("its record goes");
+    let outcome = json!({"id": hold, "command": ["pi"], "since": "2026-11-28T06:00:00Z",
+                         "at": jiff::Timestamp::now().to_string(), "code": 0, "asked": true});
+    fs::write(room.held.join(format!("{hold}.ended")), outcome.to_string()).expect("kept");
+}
+
+/// Keeps, in `room`, a carry of `session` to kestrel ordered ten
+/// minutes ago.
+fn carried(room: &Shared<Memory>, session: &str) {
+    let ordered = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(10);
+    let carry = json!({"at": ordered.to_string(), "by": "person", "session": session,
+                       "address": "0E98", "quest": "QEST-20261115-HARBOR", "from": "skiff",
+                       "to": "kestrel"});
+    crate::carry::ordered::keep(&room.carries, &carry).expect("the carry is kept");
+}
+
+// Our round on the seats (000013 F1, F10, F18, F26, four reviewers):
+// on a room a held program asks the node to name the command its
+// hold starts next, any session's, and the holder keeps that command
+// in the hold's record from its next start. The seats took a hold's
+// command as the word of whoever started it, so a held program moved
+// any session's seat to its own hold for two asks and a presence: a
+// line that it left was forgotten, and that hold's end was its end.
+#[tokio::test]
+async fn a_command_a_held_program_named_for_its_hold_seats_no_session() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let victim = old(1);
+    let lines = [left_for_kestrel(&victim)];
+    let (room, file) = room_keeping(dir.path(), Some(P4242), &lines);
+    looks(&room);
+    tokio::task::spawn_blocking(move || {
+        let command = json!(["pi", "--session", victim]);
+        let named = client_of(&room).ask(&json!({"AgainOwn": {"command": command}}));
+        assert_eq!(named, json!({"Ok": {"Named": {"held": "5e551011"}}}));
+        // As its holder keeps it once the hold starts what was named.
+        records(&room.held.join("5e551011.json"), "command", command);
+        let present = says(&room, &victim);
+        looks(&room);
+        let kept = line_of(&file, &victim).expect("it is kept");
+        assert_eq!(
+            (&kept["to"], kept["why"].is_null()),
+            (&json!("kestrel"), true),
+            "as having left for kestrel still: {kept}"
+        );
+        over(&room, "5e551011");
+        drop(present);
+        gone(&room.store, &victim);
+        looks(&room);
+        let kept = line_of(&file, &victim).expect("it is kept");
+        assert_eq!(
+            (&kept["to"], kept["why"].is_null()),
+            (&json!("kestrel"), true),
+            "and that hold's end is no end of it: {kept}"
+        );
+    })
+    .await
+    .expect("the worker's side ran");
+}
+
+// Our round on the last fix of the seats (000015 F12): a seat that
+// left for another machine, said here again before the node looked
+// once since its hold ended, had no line yet, so it stood, and its
+// leaving was never judged. Once what said it left was cleared away
+// and the presence went, its old hold's end was noted as its end,
+// while it ran elsewhere.
+#[tokio::test]
+async fn a_seat_that_left_is_kept_as_left_though_said_here_before_the_node_looked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = fresh(2);
+    let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    looks(&room);
+    let folder = dir.path().to_owned();
+    tokio::task::spawn_blocking(move || {
+        let present = says(&room, &seat);
+        looks(&room);
+        carried(&room, &seat);
+        over(&room, "5e551011");
+        drop(present);
+        gone(&room.store, &seat);
+        // Said from no hold, before any look.
+        runs_below(&folder, 1);
+        let present = says(&room, &seat);
+        looks(&room);
+        fs::write(&room.carries, "").expect("the carry is cleared away");
+        drop(present);
+        gone(&room.store, &seat);
+        looks(&room);
+        let kept = line_of(&file, &seat).expect("it is kept");
+        assert_eq!(
+            (kept["until"].is_string(), kept["why"].is_null()),
+            (true, true),
+            "as having left, whatever was said of it here meanwhile: {kept}"
+        );
+    })
+    .await
+    .expect("the worker's side ran");
+}
+
+// The same rounds (000013 F23; 000015 F9, F17): a turn is asked for
+// the session a hold's command names, and a turn alone, waiting or
+// running, made its session stand: a line that it left was
+// forgotten with no presence in its seat at all.
+#[tokio::test]
+async fn a_turn_for_a_session_whose_seat_is_over_forgets_no_line_that_it_left() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = fresh(3);
+    let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    looks(&room);
+    let folder = dir.path().to_owned();
+    tokio::task::spawn_blocking(move || {
+        let present = says(&room, &seat);
+        looks(&room);
+        carried(&room, &seat);
+        over(&room, "5e551011");
+        drop(present);
+        gone(&room.store, &seat);
+        looks(&room);
+        let kept = line_of(&file, &seat).expect("it is kept");
+        assert!(kept["until"].is_string(), "as having left: {kept}");
+        // Said from another hold, and a turn asked for it.
+        runs_below(&folder, P4343);
+        let _present = says(&room, &seat);
+        room.read_sessions();
+        let sessions = room.lock().state.sessions();
+        let _asked = {
+            let mut inner = room.lock();
+            (inner.turns).ask(&seat, &sessions, tokio::time::Instant::now())
+        };
+        assert!(room.lock().turns.holds(&seat), "it has a turn");
+        looks(&room);
+        let kept = line_of(&file, &seat);
+        assert!(
+            kept.as_ref().is_some_and(|kept| kept["until"].is_string()),
+            "it is kept as having left still: {kept:?}"
+        );
+    })
+    .await
+    .expect("the worker's side ran");
+}
+
+// Our round (000015 F4): a seat whose hold is over, running in a hold
+// its holder's list leaves out for a while, as one whose socket is
+// gone is, was seen in no living hold and in none at all, so its old
+// hold's end was noted of it while it ran.
+#[tokio::test]
+async fn an_old_holds_end_ends_no_seat_running_in_a_hold_the_list_leaves_out() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = fresh(4);
+    let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    looks(&room);
+    let folder = dir.path().to_owned();
+    tokio::task::spawn_blocking(move || {
+        let present = says(&room, &seat);
+        looks(&room);
+        over(&room, "5e551011");
+        drop(present);
+        gone(&room.store, &seat);
+        runs_below(&folder, P4343);
+        let _present = says(&room, &seat);
+        fs::remove_file(room.held.join("b0b0d1ce.sock")).expect("its socket goes");
+        looks(&room);
+        assert_eq!(
+            line_of(&file, &seat),
+            None,
+            "it runs here, so nothing is kept of it"
+        );
+    })
+    .await
+    .expect("the worker's side ran");
+}
+
+// Our round (000013 F7): the first look of a node that finds no seats
+// kept takes each session it finds in a hold as that hold's, where
+// its id began no earlier than the hold. A held program that says a
+// session kept as having left, at that look, had it seated in its
+// own hold, and the line forgotten.
+#[tokio::test]
+async fn the_first_look_of_all_seats_no_session_kept_as_having_left() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let victim = old(5);
+    let lines = [left_for_kestrel(&victim)];
+    let (room, file) = room_keeping(dir.path(), Some(P4242), &lines);
+    tokio::task::spawn_blocking(move || {
+        let _present = says(&room, &victim);
+        looks(&room);
+        looks(&room);
+        let kept = line_of(&file, &victim).expect("it is kept");
+        assert_eq!(
+            (&kept["to"], kept["why"].is_null()),
+            (&json!("kestrel"), true),
+            "as having left for kestrel still: {kept}"
+        );
+    })
+    .await
+    .expect("the worker's side ran");
+}
+
+// What the node keeps of a hold whose program named its command must
+// outlast what that program can wait for: a look its holder's list
+// leaves the hold out of, and the node started again over what it
+// kept.
+#[tokio::test]
+async fn a_hold_its_program_named_is_so_still_past_a_gap_in_the_list_and_a_node_started_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let victim = old(6);
+    let lines = [left_for_kestrel(&victim)];
+    let (room, file) = room_keeping(dir.path(), Some(P4242), &lines);
+    looks(&room);
+    let seats_kept = dir.path().join("seats-work.jsonl");
+    tokio::task::spawn_blocking(move || {
+        let command = json!(["pi", "--session", victim]);
+        let named = client_of(&room).ask(&json!({"AgainOwn": {"command": command}}));
+        assert_eq!(named, json!({"Ok": {"Named": {"held": "5e551011"}}}));
+        let socket = room.held.join("5e551011.sock");
+        fs::remove_file(&socket).expect("its socket goes");
+        looks(&room);
+        fs::write(&socket, "").expect("its socket is back");
+        let mut again = room.clone();
+        again.seats = Arc::new(seats::kept_in(&seats_kept));
+        records(&again.held.join("5e551011.json"), "command", command);
+        let _present = says(&again, &victim);
+        looks(&again);
+        let kept = line_of(&file, &victim).expect("it is kept");
+        assert_eq!(
+            (&kept["to"], kept["why"].is_null()),
+            (&json!("kestrel"), true),
+            "as having left for kestrel still: {kept}"
+        );
+    })
+    .await
+    .expect("the worker's side ran");
+}
+
+// A turn is asked for the session a hold's command names, whatever
+// hold that session's seat is. One kept as having left whose seat
+// lives on a while, as a seat whose program went and whose holder
+// waits, had that line forgotten by a turn another hold asked.
+#[tokio::test]
+async fn a_turn_forgets_no_line_that_its_session_left_while_its_seat_lives() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = fresh(7);
+    let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    looks(&room);
+    tokio::task::spawn_blocking(move || {
+        let _present = says(&room, &seat);
+        looks(&room);
+        // Its program ends in its seat, carried on, and the hold lives.
+        let said = (room.store.presences().into_iter())
+            .find(|kept| kept.session == seat)
+            .expect("its presence");
+        room.store.start_here(&seat, (*said.body).clone(), false);
+        carried(&room, &seat);
+        looks(&room);
+        let kept = line_of(&file, &seat).expect("it is kept");
+        assert!(kept["until"].is_string(), "as having left: {kept}");
+        room.read_sessions();
+        let sessions = room.lock().state.sessions();
+        let _asked = {
+            let mut inner = room.lock();
+            (inner.turns).ask(&seat, &sessions, tokio::time::Instant::now())
+        };
+        assert!(room.lock().turns.holds(&seat), "it has a turn");
+        looks(&room);
+        let kept = line_of(&file, &seat);
+        assert!(
+            kept.as_ref().is_some_and(|kept| kept["until"].is_string()),
+            "it is kept as having left still: {kept:?}"
+        );
+    })
+    .await
+    .expect("the worker's side ran");
+}
+
+// Our round on this change (000016 F6, F9): a turn held for a
+// session as the node first sees its seat's hold over made it
+// stand, so it was never asked of its leaving: once what said it
+// left was cleared away and the turn let go, that hold's end was
+// its end, while it ran elsewhere.
+#[tokio::test]
+async fn a_turn_keeps_no_seat_whose_hold_is_over_from_being_judged_as_having_left() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = fresh(8);
+    let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    looks(&room);
+    tokio::task::spawn_blocking(move || {
+        let present = says(&room, &seat);
+        looks(&room);
+        carried(&room, &seat);
+        room.read_sessions();
+        let sessions = room.lock().state.sessions();
+        let _asked = {
+            let mut inner = room.lock();
+            (inner.turns).ask(&seat, &sessions, tokio::time::Instant::now())
+        };
+        assert!(room.lock().turns.holds(&seat), "it has a turn");
+        over(&room, "5e551011");
+        drop(present);
+        gone(&room.store, &seat);
+        looks(&room);
+        let kept = line_of(&file, &seat);
+        assert!(
+            kept.as_ref().is_some_and(|kept| kept["until"].is_string()),
+            "it is kept as having left: {kept:?}"
+        );
+    })
+    .await
+    .expect("the worker's side ran");
+}
+
+// The same round (F4, F12, F18, F23): the node marked a hold only
+// once a naming was written and answered, so one refused after the
+// hold was found, or one whose answer never came, could leave a
+// command of that hold's program standing with no mark.
+#[tokio::test]
+async fn a_hold_is_marked_as_it_is_found_whatever_becomes_of_the_naming() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let victim = old(12);
+    let lines = [left_for_kestrel(&victim)];
+    let (room, file) = room_keeping(dir.path(), Some(P4242), &lines);
+    looks(&room);
+    tokio::task::spawn_blocking(move || {
+        let refused = client_of(&room).ask(&json!({"AgainOwn": {"command": ["bash"]}}));
+        assert!(refused["Err"].is_string(), "only pi is named: {refused}");
+        let command = json!(["pi", "--session", victim]);
+        records(&room.held.join("5e551011.json"), "command", command);
+        let _present = says(&room, &victim);
+        looks(&room);
+        let kept = line_of(&file, &victim).expect("it is kept");
+        assert_eq!(
+            (&kept["to"], kept["why"].is_null()),
+            (&json!("kestrel"), true),
+            "as having left for kestrel still: {kept}"
+        );
+    })
+    .await
+    .expect("the worker's side ran");
+}
+
+// The same round (F15): a node whose seats can't be read knows of no
+// hold whose program named its command, so it took every command as
+// its starter's word.
+#[tokio::test]
+async fn seats_that_cant_be_read_have_no_holds_command_seat_a_session() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let victim = old(13);
+    let lines = [left_for_kestrel(&victim)];
+    let (mut room, file) = room_keeping(dir.path(), Some(P4242), &lines);
+    let unread = dir.path().join("seats-unread.jsonl");
+    fs::create_dir(&unread).expect("a folder where the seats are kept");
+    room.seats = Arc::new(seats::kept_in(&unread));
+    tokio::task::spawn_blocking(move || {
+        let command = json!(["pi", "--session", victim]);
+        records(&room.held.join("5e551011.json"), "command", command);
+        let _present = says(&room, &victim);
+        looks(&room);
+        looks(&room);
+        let kept = line_of(&file, &victim).expect("it is kept");
+        assert_eq!(
+            (&kept["to"], kept["why"].is_null()),
+            (&json!("kestrel"), true),
+            "as having left for kestrel still: {kept}"
+        );
+    })
+    .await
+    .expect("the worker's side ran");
+}
+
+// What must stand on a room still (our round 000016 F2, F3, F10,
+// F14, F22). A session a hold is rightly started for, by a command
+// that names it, where that hold's program named a command too: it
+// keeps its older seat, and that seat's old end is no end of it
+// while the hold that is to start it lives, whatever becomes of its
+// presence there.
+#[tokio::test]
+async fn an_old_seats_end_ends_no_session_a_living_holds_command_names() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = fresh(9);
+    let (room, file) = room_keeping(dir.path(), Some(P4343), &[]);
+    looks(&room);
+    let folder = dir.path().to_owned();
+    tokio::task::spawn_blocking(move || {
+        let present = says(&room, &seat);
+        looks(&room);
+        over(&room, "b0b0d1ce");
+        drop(present);
+        gone(&room.store, &seat);
+        runs_below(&folder, P4242);
+        let command = json!(["pi", "--session", seat]);
+        records(&room.held.join("5e551011.json"), "command", command.clone());
+        let named = client_of(&room).ask(&json!({"AgainOwn": {"command": command}}));
+        assert_eq!(named, json!({"Ok": {"Named": {"held": "5e551011"}}}));
+        let present = says(&room, &seat);
+        looks(&room);
+        assert_eq!(line_of(&file, &seat), None, "it runs here");
+        drop(present);
+        (room.store.remove_own_presence(&seat)).expect("its presence goes");
+        looks(&room);
+        assert_eq!(
+            line_of(&file, &seat),
+            None,
+            "the hold that is to start it lives, so nothing is kept of it"
+        );
+    })
+    .await
+    .expect("the worker's side ran");
+}
+
+// A seat that refused its carry and ended is kept as ended, with
+// when the carry it refused was ordered, since its refusal is
+// cleared away later. Run here again by a command that doesn't name
+// it, it is forgotten as any seen living is: the carry it refused
+// says no leaving of it.
+#[tokio::test]
+async fn a_seat_that_refused_its_carry_and_runs_here_again_is_forgotten_as_ended() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = fresh(10);
+    let (mut room, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let scratch = dir.path().join("scratch");
+    room.scratch = Some(scratch.clone());
+    let handover = through::handover(&scratch, "QEST-20261115-HARBOR", &room.hostname);
+    fs::create_dir_all(&handover).expect("the handover");
+    looks(&room);
+    let folder = dir.path().to_owned();
+    tokio::task::spawn_blocking(move || {
+        let present = says(&room, &seat);
+        looks(&room);
+        carried(&room, &seat);
+        let refusal = json!({"session": seat, "why": "it holds a lease",
+                             "at": jiff::Timestamp::now().to_string()});
+        let refused = handover.join(format!("{seat}.refused.json"));
+        fs::write(&refused, refusal.to_string()).expect("a refusal");
+        over(&room, "5e551011");
+        drop(present);
+        gone(&room.store, &seat);
+        looks(&room);
+        let kept = line_of(&file, &seat).expect("it is kept");
+        assert_eq!(kept["why"], "ended", "as ended, having refused: {kept}");
+        fs::remove_file(&refused).expect("its refusal is cleared away");
+        runs_below(&folder, P4343);
+        let _present = says(&room, &seat);
+        looks(&room);
+        assert_eq!(
+            line_of(&file, &seat),
+            None,
+            "it runs here, so it is forgotten"
+        );
+    })
+    .await
+    .expect("the worker's side ran");
+}
+
+// A seat whose program went, to be started again in its own hold,
+// stands through the turn asked for it there.
+#[tokio::test]
+async fn a_turn_lets_a_seat_stand_whose_hold_lives() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = fresh(11);
+    let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    looks(&room);
+    tokio::task::spawn_blocking(move || {
+        let _present = says(&room, &seat);
+        looks(&room);
+        let said = (room.store.presences().into_iter())
+            .find(|kept| kept.session == seat)
+            .expect("its presence");
+        room.store.start_here(&seat, (*said.body).clone(), false);
+        room.read_sessions();
+        let sessions = room.lock().state.sessions();
+        let _asked = {
+            let mut inner = room.lock();
+            (inner.turns).ask(&seat, &sessions, tokio::time::Instant::now())
+        };
+        assert!(room.lock().turns.holds(&seat), "it has a turn");
+        looks(&room);
+        assert_eq!(
+            line_of(&file, &seat),
+            None,
+            "it comes back through its turn"
+        );
+    })
+    .await
+    .expect("the worker's side ran");
+}
+
+// Our second round on this change (000017 F6): the pin above of a
+// seat standing through its turn says its presence at a time before
+// the record began, so no end of it is noted either way. This one
+// says it ended a moment ago: with no turn its end is noted, and the
+// turn asked for it in its own living hold forgets that.
+#[tokio::test]
+async fn a_turn_forgets_the_end_of_a_seat_whose_hold_lives() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = fresh(14);
+    let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    looks(&room);
+    tokio::task::spawn_blocking(move || {
+        let mut said = presence(&seat, "7WRKR1");
+        said["at"] = json!(jiff::Timestamp::now().to_string());
+        let mut present = client_of(&room);
+        let answered = present.ask(&json!({"Presence": {"presence": said}}));
+        assert_eq!(answered, json!({"Ok": "Present"}), "{seat} is present");
+        looks(&room);
+        let said = (room.store.presences().into_iter())
+            .find(|kept| kept.session == seat)
+            .expect("its presence");
+        room.store.start_here(&seat, (*said.body).clone(), false);
+        looks(&room);
+        let noted = line_of(&file, &seat).expect("with no turn its end is noted");
+        assert_eq!(noted["why"], "ended", "as ended: {noted}");
+        room.read_sessions();
+        let sessions = room.lock().state.sessions();
+        let _asked = {
+            let mut inner = room.lock();
+            (inner.turns).ask(&seat, &sessions, tokio::time::Instant::now())
+        };
+        assert!(room.lock().turns.holds(&seat), "it has a turn");
+        looks(&room);
+        assert_eq!(
+            line_of(&file, &seat),
+            None,
+            "it comes back through its turn"
+        );
+    })
+    .await
+    .expect("the worker's side ran");
+}
+
+// The same round (F2, F7): a living hold's command that names a
+// session keeps no leaving of it from being judged. One whose seat's
+// hold is over, carried on, is kept as having left whatever hold is
+// to start it by its command.
+#[tokio::test]
+async fn a_session_a_living_holds_command_names_is_judged_as_having_left_all_the_same() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = fresh(15);
+    let (room, file) = room_keeping(dir.path(), Some(P4343), &[]);
+    looks(&room);
+    tokio::task::spawn_blocking(move || {
+        let present = says(&room, &seat);
+        looks(&room);
+        carried(&room, &seat);
+        let command = json!(["pi", "--session", seat]);
+        records(&room.held.join("5e551011.json"), "command", command);
+        over(&room, "b0b0d1ce");
+        drop(present);
+        gone(&room.store, &seat);
+        for look in ["at the first look", "and at the next"] {
+            looks(&room);
+            let kept = line_of(&file, &seat);
+            assert!(
+                kept.as_ref().is_some_and(|kept| kept["until"].is_string()),
+                "it is kept as having left {look}: {kept:?}"
+            );
+        }
+    })
+    .await
+    .expect("the worker's side ran");
+}
+
+// The same round (F3, F15, F19): the node started again, looking
+// first while its holder's list leaves out the hold whose command
+// names a session, notes that session's older seat's end. Once that
+// hold is listed again the end is forgotten, as that of any session
+// a living hold is to start.
+#[tokio::test]
+async fn an_end_noted_while_the_hold_that_names_a_session_was_left_out_is_forgotten() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = fresh(16);
+    let (room, file) = room_keeping(dir.path(), Some(P4343), &[]);
+    looks(&room);
+    let folder = dir.path().to_owned();
+    tokio::task::spawn_blocking(move || {
+        let present = says(&room, &seat);
+        looks(&room);
+        over(&room, "b0b0d1ce");
+        drop(present);
+        gone(&room.store, &seat);
+        runs_below(&folder, P4242);
+        let command = json!(["pi", "--session", seat]);
+        records(&room.held.join("5e551011.json"), "command", command.clone());
+        let named = client_of(&room).ask(&json!({"AgainOwn": {"command": command}}));
+        assert_eq!(named, json!({"Ok": {"Named": {"held": "5e551011"}}}));
+        let present = says(&room, &seat);
+        looks(&room);
+        drop(present);
+        (room.store.remove_own_presence(&seat)).expect("its presence goes");
+        let socket = room.held.join("5e551011.sock");
+        fs::remove_file(&socket).expect("its socket goes");
+        let mut again = room.clone();
+        again.seats = Arc::new(seats::kept_in(&folder.join("seats-work.jsonl")));
+        looks(&again);
+        fs::write(&socket, "").expect("its socket is back");
+        looks(&again);
+        assert_eq!(
+            line_of(&file, &seat),
+            None,
+            "the hold that is to start it is listed again, so nothing is kept of it"
+        );
+    })
+    .await
+    .expect("the worker's side ran");
+}
+
+// Our third round on this change (000018 F1, F4, F8, F10): a
+// session another machine says anything of is kept as having left
+// though it is noted ended, since a node holds one presence a
+// session. One a living hold's command names, standing for that,
+// had no line for that to turn, so its end was noted once the
+// command named it no more.
+#[tokio::test]
+async fn a_session_another_machine_speaks_of_is_kept_as_left_whatever_hold_names_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = fresh(17);
+    let (room, file) = room_keeping(dir.path(), Some(P4343), &[]);
+    looks(&room);
+    tokio::task::spawn_blocking(move || {
+        let present = says(&room, &seat);
+        looks(&room);
+        let command = json!(["pi", "--session", seat]);
+        records(&room.held.join("5e551011.json"), "command", command);
+        over(&room, "b0b0d1ce");
+        drop(present);
+        gone(&room.store, &seat);
+        // As a room hears of most sessions elsewhere: a stub that
+        // the machine it links to relayed, which says no leaving.
+        let mut far = presence(&seat, "7WRKR1");
+        far["machine"] = json!("tern");
+        far["relayedFrom"] = json!("kestrel");
+        far["at"] = json!(jiff::Timestamp::now().to_string());
+        (room.store.put_presence(&seat, "tern", &far)).expect("the word of it is kept");
+        looks(&room);
+        let kept = line_of(&file, &seat);
+        assert!(
+            kept.as_ref()
+                .is_some_and(|kept| kept["until"].is_string() && kept["why"].is_null()),
+            "it is kept as having left: {kept:?}"
+        );
+    })
+    .await
+    .expect("the worker's side ran");
+}
+
+// The same round (F5): one kept as having left stays so once what
+// said it left is cleared away, whatever living hold's command names
+// it: it is seen gone at every look, and its line kept.
+#[tokio::test]
+async fn one_kept_as_having_left_stays_so_whatever_hold_names_it_once_its_carry_is_cleared() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = fresh(18);
+    let (room, file) = room_keeping(dir.path(), Some(P4343), &[]);
+    looks(&room);
+    tokio::task::spawn_blocking(move || {
+        let present = says(&room, &seat);
+        looks(&room);
+        carried(&room, &seat);
+        let command = json!(["pi", "--session", seat]);
+        records(&room.held.join("5e551011.json"), "command", command);
+        over(&room, "b0b0d1ce");
+        drop(present);
+        gone(&room.store, &seat);
+        looks(&room);
+        fs::remove_file(&room.carries).expect("its carry is cleared away");
+        looks(&room);
+        let kept = line_of(&file, &seat);
+        assert!(
+            kept.as_ref()
+                .is_some_and(|kept| kept["until"].is_string() && kept["why"].is_null()),
+            "it is kept as having left still: {kept:?}"
+        );
+    })
+    .await
+    .expect("the worker's side ran");
+}

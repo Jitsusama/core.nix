@@ -33,6 +33,18 @@ helpers:
   it, with a floor no line holds back for good; what a seat is
   owed while a reading of the presences comes up short; and the
   most it keeps of each.
+- `seated.rs`: which session a hold is for, through the worker socket
+  as a room's node serves it: a command a held program named for its
+  hold seats no session, also past a look the holder's list leaves
+  that hold out of, past the node started again, where the naming was
+  refused and where the seats can't be read; a turn forgets no line
+  that its session left and keeps none from being judged as having
+  left, and lets a seat stand whose hold lives; a seat that left is
+  kept as left though said here before the node looked; an old hold's
+  end ends no seat running in a hold the list leaves out, nor one a
+  living hold's command names; a seat that refused its carry and runs
+  here again is forgotten; and the first look of all seats none kept
+  as having left.
 - `stopped.rs`: what that node keeps across a stop longer than the
   hour a floor is held back by, how the floor of its first minutes
   stands and moves on, and the minute's count of wakes outlasting

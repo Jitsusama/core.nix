@@ -149,6 +149,16 @@ pub struct Leaving {
     pub refused: Option<jiff::Timestamp>,
 }
 
+impl Leaving {
+    /// Whether what is seen says `one` went on: something says it
+    /// left, and it said nothing here later than one leaving by that
+    /// could have.
+    #[must_use]
+    pub fn went(&self, one: &Gone) -> bool {
+        (self.left.as_ref()).is_some_and(|left| !Line::said_since(one, left.until))
+    }
+}
+
 /// A line of the file of ends: a session, when it was first seen as
 /// the line says, and what it last said here. One that says `why`
 /// ended; one that says `until` went on, unless it says something
@@ -529,6 +539,13 @@ impl Ends {
     /// has looked for itself, at a reading of every presence.
     fn tells(&self, kept: &Kept) -> bool {
         kept.looked && !self.short()
+    }
+
+    /// When the carry `session` is kept as having refused was
+    /// ordered, as [`Self::look`] hands it to what asks of a leaving.
+    #[must_use]
+    pub fn refused_of(&self, session: &str) -> Option<jiff::Timestamp> {
+        (self.lock().lines.get(session)).and_then(|line| line.refused)
     }
 
     /// How `session` is kept, as [`Self::ended`] would tell it at
