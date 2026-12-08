@@ -360,6 +360,123 @@ fn a_balance_that_names_no_room_counts_no_room_as_having_been_out() {
     );
 }
 
+// A balance that names no room while rooms are held would hold them
+// as they were for ever, and the signal would say nothing of any room
+// with no one told. Each such read is counted as the rooms' balance
+// unread, and the keeper is asked at the third running, as of any
+// record. A balance that names rooms again ends the count and what
+// the keeper was asked, so a later spell is asked of anew.
+#[test]
+fn a_balance_naming_no_room_is_asked_of_the_keeper_at_its_third_read_running() {
+    let ready = balance(&[("room-000001", true), ("room-000002", true)]);
+    let no_room = balance(&[]);
+    let (scene, unit) = (Scene::new(), Asked::default());
+    let mut state = State::default();
+    // What a read of `facts` asks the keeper, made as a run makes it.
+    let keeper_asked = |state: &mut State, facts: &[Machine]| -> Vec<String> {
+        let look = scene.look(NOW);
+        let of_rooms = away::due(&look, facts, state, false);
+        assert_eq!(of_rooms, Vec::new(), "a room that stayed ready was said");
+        let due = further(&unit, &look, state, Ok("")).0;
+        due.into_iter()
+            .filter(|line| line.to == KEEPER && line.asks)
+            .map(|line| line.text)
+            .collect()
+    };
+    let before = [
+        keeper_asked(&mut state, &ready),
+        keeper_asked(&mut state, &no_room),
+        keeper_asked(&mut state, &no_room),
+    ];
+    assert!(
+        before.iter().all(Vec::is_empty),
+        "the keeper was asked before the third read running that named no room: {before:?}"
+    );
+    assert_eq!(
+        keeper_asked(&mut state, &no_room),
+        [
+            "Cadence signal: its read of the rooms' balance has failed 3 reads running, so it \
+             says nothing that record would have it say until it reads again. That read's \
+             last words: \"it named no room, where 2 are held from the reads before; what is \
+             held of them is let go once 144 reads running name none\""
+        ],
+        "the keeper wasn't asked at the third read running whose balance named no room"
+    );
+    assert_eq!(
+        state.blind.get(away::BALANCE),
+        Some(&3),
+        "the reads that named no room weren't counted as the balance unread"
+    );
+    let named_again = keeper_asked(&mut state, &ready);
+    assert_eq!(
+        (named_again.len(), state.blind.len(), state.asked.len()),
+        (0, 0, 0),
+        "a balance that named its rooms again was asked of, or left the count standing"
+    );
+    let anew = [
+        keeper_asked(&mut state, &no_room),
+        keeper_asked(&mut state, &no_room),
+        keeper_asked(&mut state, &no_room),
+    ];
+    assert_eq!(
+        anew.map(|asked| asked.len()),
+        [0, 0, 1],
+        "a later spell of balances naming no room wasn't asked of anew at its own third"
+    );
+}
+
+// A day of balances naming no room lets go what was held of every
+// room, rooms deleted together being rooms no more: the read that
+// lets go says so, and the next holds nothing and counts nothing. A
+// balance that names a room, or one read with nothing held, is no
+// such read.
+#[test]
+fn a_day_of_balances_naming_no_room_lets_go_what_was_held() {
+    let ready = balance(&[("room-000001", true), ("room-000002", true)]);
+    let no_room = balance(&[]);
+    let scene = Scene::new();
+    let look = scene.look(NOW);
+    let mut sat = BTreeMap::new();
+    assert_eq!(
+        away::unnamed(&look, &no_room, &mut sat, 0),
+        None,
+        "a balance naming no room was counted unread with no room held"
+    );
+    let whole = away::lines(&look, &ready, &mut sat, false);
+    assert_eq!(whole, Vec::new(), "a room ready was said");
+    assert_eq!(
+        away::unnamed(&look, &ready, &mut sat, 5),
+        None,
+        "a balance that named its rooms was counted unread"
+    );
+    let held_yet = away::unnamed(&look, &no_room, &mut sat, 142);
+    assert!(
+        held_yet
+            .as_deref()
+            .is_some_and(|why| why.contains("where 2 are held")),
+        "the read before a day of them didn't say what is held: {held_yet:?}"
+    );
+    assert_eq!(
+        sat.len(),
+        2,
+        "what was held was let go before a day of reads"
+    );
+    assert_eq!(
+        away::unnamed(&look, &no_room, &mut sat, 143).as_deref(),
+        Some("it named no room for 144 reads running, so what was held of 2 rooms is let go"),
+        "the read that ends a day of them didn't say what it let go"
+    );
+    assert!(
+        sat.is_empty(),
+        "a day of reads naming no room let nothing go"
+    );
+    assert_eq!(
+        away::unnamed(&look, &no_room, &mut sat, 144),
+        None,
+        "a read after what was held was let go was counted unread"
+    );
+}
+
 // One gone a ready read before its room stopped went with the room,
 // the node dropping a room's sessions before the room: it is held as
 // lost at the room's next ready read and said at the one after. A

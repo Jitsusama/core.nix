@@ -34,7 +34,12 @@
 //! was, and counts as one that read not ready until it next reads
 //! ready from facts new enough. A balance that names no room at all,
 //! while rooms are held, is a read that failed and not every room
-//! gone at once: all is held as it was, and nothing is counted.
+//! gone at once: all is held as it was, and no room is counted out.
+//! Held so for ever, the signal would say nothing of any room with no
+//! one told: the read is counted as one of the balance unread, the
+//! keeper is asked at the third running as of any record, and after a
+//! day of them what is held is let go, rooms deleted together being
+//! rooms no more.
 //!
 //! Sessions gone from a room that never read not ready are sessions
 //! that ended, however many went together: a lead ends its workers
@@ -50,7 +55,7 @@ use serde_json::Value;
 
 use super::{Machine, READS_RUNNING, TOO_OLD, each_of, lasted, rooms_of};
 use crate::card::quoted;
-use crate::fan_out::{COSTS_THE_LEAD_AT, Line, Look, tail};
+use crate::fan_out::{COSTS_THE_LEAD_AT, Line, Look, State, tail};
 
 /// The most of what a room's way in said of its being stopped that a
 /// line says.
@@ -64,6 +69,16 @@ const STOPPED_AT_MOST: usize = 80;
 /// a room that was out and is then listed is let go at the second
 /// read it is missing from after, and one never out at the third.
 const ABSENT_AT_MOST: u32 = 3;
+
+/// What the run's own line, and a question to the keeper, call the
+/// balance where it tells nothing of the rooms held.
+pub const BALANCE: &str = "the rooms' balance";
+
+/// At how many reads running of a balance that names no room what is
+/// held of every room is let go: a day of reads ten minutes apart.
+/// The keeper has been asked six times by then, and rooms deleted
+/// together would else be held, and asked of, for ever.
+const UNNAMED_FOR: u32 = 144;
 
 /// Who sat on a room at the last read that found it ready, and its
 /// spell of reading not ready since.
@@ -116,6 +131,50 @@ impl Sat {
     }
 }
 
+/// What is due of the rooms not ready at this read ([`lines`]), with
+/// why its balance told nothing of the rooms held, where it named
+/// none ([`unnamed`]), left in the state for the records' reads to
+/// count with the records unread.
+pub fn due(look: &Look, machines: &[Machine], state: &mut State, show: bool) -> Vec<Line> {
+    let due = lines(look, machines, &mut state.away, show);
+    let before = state.blind.get(BALANCE).copied().unwrap_or(0);
+    state.unnamed = unnamed(look, machines, &mut state.away, before);
+    due
+}
+
+/// Why this read's balance told nothing of the rooms held in `sat`,
+/// or nothing where it told of them or none is held: it names no
+/// room, which a balance that failed to read them and every room
+/// deleted at once both look like. [`lines`] holds all as it was at
+/// such a read, so the read is counted as one of the balance unread,
+/// `before` being how many ran before it, and the keeper is asked of
+/// it as of any record unread. At the [`UNNAMED_FOR`]th running what
+/// is held is let go, and these words say so on the run's own line:
+/// the next read then holds nothing, and counts nothing.
+pub fn unnamed(
+    look: &Look,
+    machines: &[Machine],
+    sat: &mut BTreeMap<String, Sat>,
+    before: u32,
+) -> Option<String> {
+    if sat.is_empty() || !rooms_of(look, machines).is_empty() {
+        return None;
+    }
+    let held = sat.len();
+    let running = before.saturating_add(1);
+    if running < UNNAMED_FOR {
+        return Some(format!(
+            "it named no room, where {held} are held from the reads before; what is held of \
+             them is let go once {UNNAMED_FOR} reads running name none"
+        ));
+    }
+    sat.clear();
+    Some(format!(
+        "it named no room for {running} reads running, so what was held of {held} rooms is \
+         let go"
+    ))
+}
+
 /// What is due of the rooms not ready at this read, with who sat on
 /// each ready room kept anew. A `show` speaks on the first read not
 /// ready, since it keeps nothing to count a second by.
@@ -129,7 +188,8 @@ pub fn lines(
     let rooms = rooms_of(look, machines);
     // No room named while rooms are held is a balance that failed to
     // read them, not every room gone between two reads: counting it
-    // would say as lost the sessions their leads ended meanwhile.
+    // would say as lost the sessions their leads ended meanwhile. The
+    // read itself is counted, as the balance unread (`unnamed`).
     if rooms.is_empty() && !sat.is_empty() {
         return due;
     }

@@ -5,9 +5,9 @@
 //! asked, as a question, since one told so with nothing else to do
 //! would never read it.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use super::Line;
+use super::{Line, State};
 use crate::KEEPER;
 use crate::card::quoted;
 
@@ -85,6 +85,58 @@ pub(super) fn let_go(records: &BTreeSet<String>, reads: u32) -> Option<Line> {
         ),
     };
     Some(Line::asking(KEEPER, text))
+}
+
+/// What the reads of the records beyond the node gather: the lines
+/// due, how each read went for the run's one line on stderr, how many
+/// reads running each record had gone unread before this one, and the
+/// records the keeper is asked of at this one.
+pub(super) struct Gathered {
+    pub(super) due: Vec<Line>,
+    pub(super) read_as: Vec<String>,
+    was_blind: BTreeMap<String, u32>,
+    pub(super) blind: Vec<Blind>,
+}
+
+impl Gathered {
+    /// Nothing gathered yet at a read, with each record's count of
+    /// reads unread taken from `state`: one unread at this read is
+    /// counted on from there, and one that reads is counted no more.
+    pub(super) fn anew(state: &mut State) -> Self {
+        Self {
+            due: Vec::new(),
+            read_as: Vec::new(),
+            was_blind: std::mem::take(&mut state.blind),
+            blind: Vec::new(),
+        }
+    }
+
+    /// A record, `what` as the run's own line calls it, that went
+    /// unread at this read for `why`: said on that line, and counted
+    /// on from the reads running it had gone unread before. Once it
+    /// is past a count the keeper is asked at and wasn't yet asked of
+    /// it at ([`last_asked_at`]), cadence's keeper is asked
+    /// of it, in the read's one question ([`asked_of`]): the signal
+    /// says nothing that record would have it say, and its silence
+    /// would else read as all being well. A record that reads is
+    /// counted no more, so a later spell of it unread is asked of
+    /// anew. The count is of reads the node answered at: a run whose
+    /// read of the node fails reaches no record, and neither adds to
+    /// it nor ends it.
+    pub(super) fn went_unread(&mut self, state: &mut State, what: &str, why: &str) {
+        self.read_as.push(format!("{what} went unread: {why}"));
+        let before = self.was_blind.get(what).copied().unwrap_or(0);
+        let running = before.saturating_add(1);
+        state.blind.insert(what.to_owned(), running);
+        if last_asked_at(running) > state.asked.get(what).copied().unwrap_or(0) {
+            state.asked.insert(what.to_owned(), running);
+            self.blind.push(Blind {
+                what: what.to_owned(),
+                running,
+                last: last_words(why),
+            });
+        }
+    }
 }
 
 /// A record the keeper is asked of at a read: what the run's own line
