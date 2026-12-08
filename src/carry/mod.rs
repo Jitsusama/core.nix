@@ -314,6 +314,25 @@ pub trait Hands {
     fn unread(&mut self) -> Vec<(String, String)> {
         Vec::new()
     }
+    /// Whether `session`'s done file, as [`Hands::done`] finds it in
+    /// the handover, was written since this carry began, so it is this
+    /// carry's. One an earlier carry left, that carry failed before
+    /// anything started and its session back here and told again, is
+    /// written afresh by the session, so it is waited on as one not
+    /// yet written ([`gathered`]). Until 8 December 2026 any done file
+    /// not yet started counted, whenever it was written: a session
+    /// started again here after its carry failed, and carried again,
+    /// would have been taken as carried at once by the file that
+    /// failed carry left, and started where it went from that.
+    fn left_since_told(&mut self, session: &str) -> bool {
+        let _ = session;
+        true
+    }
+    /// Takes away what an earlier carry that failed left in the
+    /// handover for the harness, the word that nothing of a session
+    /// started where it went, before this carry pushes what is there
+    /// again ([`gathered`]).
+    fn forget_failed(&mut self) {}
     /// The sessions whose refusals [`Hands::refused`] last found in
     /// the handover and couldn't open or read, each with why: nothing
     /// is known of what such a session meant, so it refuses nothing
@@ -1818,7 +1837,7 @@ fn gathered(
         let left: Vec<&str> = waiting
             .iter()
             .copied()
-            .filter(|id| !carried.contains(id))
+            .filter(|id| !carried.contains(id) || !hands.left_since_told(id))
             .collect();
         if left.is_empty() {
             break;
@@ -1833,6 +1852,10 @@ fn gathered(
             return Err(not_in_time(hands, sessions, &left));
         }
     }
+    // A done file at rest here from a carry that failed is pushed
+    // again as it stands, so the word that failure left for it goes
+    // first: nothing may say nothing started once this one starts it.
+    hands.forget_failed();
     // What none of them held stays with the sessions that stay.
     if whole {
         hands.carry_rest(quest, to)?;
@@ -3105,6 +3128,12 @@ mod tests {
         }
         fn unread(&mut self) -> Vec<(String, String)> {
             self.named.clone()
+        }
+        fn left_since_told(&mut self, session: &str) -> bool {
+            !self.earlier.iter().any(|one| one == session)
+        }
+        fn forget_failed(&mut self) {
+            self.forgot_before_rest = Some(self.rest.is_none());
         }
         fn started(&mut self, one: &Done, to: &str) -> Result<(), String> {
             if self.unmarkable.as_deref() == Some(one.session.as_str()) {

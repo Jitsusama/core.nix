@@ -1063,6 +1063,29 @@ impl Hands for Through {
         self.unread.clone()
     }
 
+    fn left_since_told(&mut self, session: &str) -> bool {
+        left(&self.handover, session, self.began)
+    }
+
+    fn forget_failed(&mut self) {
+        match forget_failed(&self.handover) {
+            Ok(gone) => {
+                for session in gone {
+                    said!(
+                        "took away the word that an earlier carry of {} failed, left in {}, \
+                         since this carry pushes what is there again",
+                        escaped_and_cut(&session, STRAY_NAMED),
+                        self.handover.display()
+                    );
+                }
+            }
+            Err(error) => said!(
+                "the words an earlier carry that failed left couldn't be taken away, so one \
+                 may answer a done file this carry pushes again: {error}"
+            ),
+        }
+    }
+
     fn started(&mut self, one: &Done, to: &str) -> Result<(), String> {
         let from = self.read.get(&one.session).map(String::as_str);
         mark_started(&self.handover, &one.session, to, from)
@@ -2379,6 +2402,51 @@ fn mark_started(
         _ => format!("{session}\n"),
     };
     fs::write(&mark, said).map_err(|error| format!("{}: {error}", mark.display()))
+}
+
+/// How the name of the word this machine's node leaves for a session
+/// whose carry failed before any start was asked ends
+/// ([`mark_failed`]), after the session's id, as its done file's does.
+pub const CARRY_FAILED: &str = ".carry-failed.json";
+
+/// Takes away every word of a failed carry in `handover`
+/// ([`mark_failed`]), and answers the sessions they were of, in order.
+/// A carry does so before it pushes: it pushes again, as it stands,
+/// the done file of a session at rest that a failed carry left, whose
+/// word would still answer that file once this carry went through and
+/// the session ran where it went (PPXNM0, 8 December 2026). A folder
+/// at a word's name is passed over, since nothing reads it as one.
+///
+/// # Errors
+///
+/// Where the handover can't be listed or a word can't be taken away.
+pub fn forget_failed(handover: &Path) -> Result<Vec<String>, String> {
+    let entries = match fs::read_dir(handover) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(format!("{}: {error}", handover.display())),
+    };
+    let mut gone = Vec::new();
+    for entry in entries.flatten() {
+        let named = entry.file_name();
+        let Some(session) = named
+            .to_str()
+            .and_then(|name| name.strip_suffix(CARRY_FAILED))
+        else {
+            continue;
+        };
+        if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            continue;
+        }
+        match fs::remove_file(entry.path()) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                return Err(format!("{}: {error}", entry.path().display()));
+            }
+            _ => gone.push(session.to_owned()),
+        }
+    }
+    gone.sort();
+    Ok(gone)
 }
 
 /// Whether a mark can be named for `session` and hold it as its first
@@ -7823,9 +7891,7 @@ mod tests {
     /// Whether `hands` take `session`'s done file for one written since
     /// their carry began.
     fn done_since_told(hands: &mut super::Through, session: &str) -> bool {
-        // Tells nothing yet: any done file is taken.
-        let _ = (hands, session);
-        true
+        super::Hands::left_since_told(hands, session)
     }
 
     // The done-file bound read on 8 December 2026: only a refusal was
@@ -7857,8 +7923,7 @@ mod tests {
     /// Has `hands` take away the words an earlier carry that failed
     /// left, as a carry does before it pushes.
     fn words_forgotten(hands: &mut super::Through) {
-        // Takes nothing away yet.
-        let _ = hands;
+        super::Hands::forget_failed(hands);
     }
 
     // PPXNM0, 8 December 2026: a second carry pushes again the done
