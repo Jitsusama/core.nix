@@ -5,7 +5,7 @@
 
 use std::fmt::Write as _;
 
-use super::super::{Flag, IMBALANCE, Load, Reading, STALE_SECONDS, why_kept};
+use super::super::{Flag, IMBALANCE, Load, Reading, why_kept};
 use super::{aged, named, percent};
 use crate::swarm::unmarked;
 
@@ -341,21 +341,31 @@ fn sentence(flag: &Flag, reading: &Reading) -> (&'static str, String) {
                 machine = unmarked(machine),
             ),
         ),
-        Flag::Stale { machine } => {
-            let old = load(machine)
-                .and_then(|one| one.age)
-                .map_or_else(|| "unknown".to_owned(), aged);
-            (
-                "stale",
-                format!(
-                    "{machine}'s facts are {old} old, too old to place by; its link may \
-                     be slow or down, and placing there is placing blind",
-                    machine = unmarked(machine),
-                ),
-            )
-        }
+        Flag::Stale { machine } => (
+            "stale",
+            stale(machine, load(machine).and_then(|one| one.age)),
+        ),
         Flag::Imbalanced => ("imbalanced", imbalanced(reading)),
     }
+}
+
+/// What stale facts mean, as a person reads it: how old `machine`'s
+/// are where `age` says, or how far ahead they are dated, where its
+/// clock or the reader's runs wrong and an age would say nothing.
+fn stale(machine: &str, age: Option<i64>) -> String {
+    let machine = unmarked(machine);
+    if let Some(ahead) = age.filter(|&age| age < 0) {
+        return format!(
+            "{machine}'s facts are dated {} ahead, too far from now to place by; its clock \
+             or this machine's may be wrong, and placing there is placing blind",
+            aged(ahead.saturating_neg())
+        );
+    }
+    let old = age.map_or_else(|| "unknown".to_owned(), aged);
+    format!(
+        "{machine}'s facts are {old} old, too old to place by; its link may \
+         be slow or down, and placing there is placing blind"
+    )
 }
 
 /// What placement keeps of a cordoned machine, as the sentences of a
@@ -391,12 +401,13 @@ const NONE_WITHIN: &str = "since no machine that isn't cordoned is within its li
 /// heard, whatever room it has, since placement orders a cordoned
 /// machine after any that isn't and is neither over, saturated nor
 /// unheard. A row shows a machine heard by a load said of facts no
-/// older than may be placed by ([`STALE_SECONDS`]); one that says no
-/// load or no age isn't shown so. A row doesn't say a machine is
+/// further from now than may be placed by; one that says no load or
+/// no age, or facts dated too far ahead, isn't shown so. A row
+/// doesn't say a machine is
 /// saturated, or kept lively within its ceiling, so such a one reads
 /// as going before here though placement puts it after.
 fn takes_as_any(one: &Load) -> bool {
-    let heard = one.load.is_some() && one.age.is_some_and(|age| age <= STALE_SECONDS);
+    let heard = one.load.is_some() && one.fresh();
     one.ready && !one.over && one.cordoned.is_none() && one.refuses.is_none() && heard
 }
 

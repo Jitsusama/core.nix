@@ -1233,6 +1233,26 @@ fn a_machine_a_flag_names_with_no_row_is_no_place_for_new_work() {
     }
 }
 
+// Our council on a move's target (8 December 2026): facts dated
+// ahead are flagged stale now, and "-200 s old" says nothing.
+#[test]
+fn facts_dated_too_far_ahead_are_said_as_ahead_and_not_as_old() {
+    let mut ahead = cool("osprey", 0.2);
+    ahead.age = Some(-200);
+    let stale = Flag::Stale {
+        machine: "osprey".to_owned(),
+    };
+    let read = reading(vec![ahead], None, vec![stale]);
+    let shown = said(&read, "work", crate::swarm::WHOLE, false);
+    assert!(
+        shown.contains(
+            "stale: osprey's facts are dated 3 min ahead, too far from now to place by; its \
+             clock or this machine's may be wrong, and placing there is placing blind\n"
+        ),
+        "{shown}"
+    );
+}
+
 // Council 000124: a machine that says no load, or whose facts are
 // too old to place by, isn't shown within its limits, and placement
 // ranks one it hasn't heard after a cordoned machine with room. So
@@ -1249,6 +1269,8 @@ fn a_machine_whose_load_isnt_known_keeps_no_work_off_a_cordoned_one() {
     old.age = Some(STALE_SECONDS + 1);
     let mut ageless = machine("tern", 0.3, 1, 0.1);
     ageless.age = None;
+    let mut ahead = machine("tern", 0.3, 1, 0.1);
+    ahead.age = Some(-STALE_SECONDS - 1);
     let still = "hot while cool: kestrel is over while osprey has room; new work should go to \
                  osprey, cordoned as it is, since no machine that isn't cordoned is within its \
                  limits, and each minute of this counts against place's weights\n";
@@ -1256,7 +1278,7 @@ fn a_machine_whose_load_isnt_known_keeps_no_work_off_a_cordoned_one() {
                 cordoned; new work should go to osprey or wren still, since no machine that \
                 isn't cordoned is within its limits, and each minute of this counts against \
                 place's weights\n";
-    for beside in [unsaid, old, ageless] {
+    for beside in [unsaid, old, ageless, ahead] {
         let one = vec![hot.clone(), off("osprey"), beside.clone()];
         let shown = whole(one, hot_while("kestrel", &["osprey"]));
         assert!(shown.contains(still), "beside {beside:?}:\n{shown}");

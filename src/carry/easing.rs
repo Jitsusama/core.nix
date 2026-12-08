@@ -1081,7 +1081,9 @@ mod tests {
     use crate::balance;
     use crate::balance::Flag;
     use crate::carry::chain;
-    use crate::carry::ease::tests::{NOW, a_room, ago, cell, declaring, now, realm, short_realm};
+    use crate::carry::ease::tests::{
+        NOW, a_room, ago, cell, declaring, measured, now, realm, short_realm,
+    };
     use crate::placement::Loads;
     use crate::room::{Limit, Pressure, Takes};
 
@@ -3086,7 +3088,7 @@ mod tests {
             },
         )]
         .into();
-        let reading = balance::read(machines, &[], at);
+        let reading = balance::read(&measured(machines, at), &[], at);
         easing.look(
             &here,
             reading,
@@ -3417,7 +3419,7 @@ mod tests {
                     .collect();
                 easing.look(
                     &here,
-                    balance::read(&machines, &[], at),
+                    balance::read(&measured(&machines, at), &[], at),
                     cells,
                     &BTreeMap::new(),
                     Ok(0),

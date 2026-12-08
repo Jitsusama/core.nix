@@ -118,9 +118,12 @@ The harness mesh's messages and presence, carried between machines:
   of the machines with room that refuse no work and whose facts are
   fresh, the lightest first, and one new work is kept off only where
   no other has room. The turns go by the names of the machines over
-  that name a session, so nodes that hold the same rows say the same
-  in whatever order they hold them; a node given a cordon marks its
-  own rows, and may name another machine than the rest. It
+  that name a session, so nodes that read the same rows and sessions
+  at the same time, each by its own clock, say the same in whatever
+  order they hold them. A node marks the rows it answers with (a
+  cordon, its own taints file and its saying a machine it hasn't
+  heard is out of reach are among its marks), and so may name
+  another machine than the rest. It
   is said only: nothing carries a session by it, and a machine's
   own node still judges what may leave it (`--eases`). Its head
   also says what the machines that cost money

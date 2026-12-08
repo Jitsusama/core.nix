@@ -1,7 +1,7 @@
 //! How evenly the realm's machines carry its work, as `mycelium balance`
 //! says it: each machine's load and whether it is over, how far the loads
 //! spread, and the flags that say placement went wrong, read from what
-//! every node already holds, so every node says the same.
+//! every node already holds, so nodes that hold the same say the same.
 //!
 //! A machine's load is its dominant share, the largest of the memory it
 //! uses, the share of its processors it spends and how long its work
@@ -335,6 +335,18 @@ pub struct Load {
     pub would_move: Option<WouldMove>,
 }
 
+impl Load {
+    /// Whether its facts are no further from now, either way, than
+    /// may be placed by ([`STALE_SECONDS`]), as packing reads them
+    /// and as placement hears a room: facts that say no time, or one
+    /// further ahead than that, are as old as any, since a machine
+    /// says its own time.
+    fn fresh(&self) -> bool {
+        self.age
+            .is_some_and(|age| age.unsigned_abs() <= STALE_SECONDS.unsigned_abs())
+    }
+}
+
 /// Something wrong with how work is placed.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "flag")]
@@ -353,7 +365,8 @@ pub enum Flag {
         /// The resource spent: `processor` or `memory`.
         spent: String,
     },
-    /// `machine`'s facts are too old to place by.
+    /// `machine`'s facts are too old to place by, or say no time
+    /// they were measured at or one too far ahead.
     Stale {
         /// The machine.
         machine: String,
@@ -392,7 +405,7 @@ pub fn read(machines: &[Machine], sessions: &[Session], now: jiff::Timestamp) ->
                 spent: spent.to_owned(),
             });
         }
-        if one.age.is_some_and(|age| age > STALE_SECONDS) {
+        if !one.fresh() {
             flags.push(Flag::Stale {
                 machine: one.machine.clone(),
             });
@@ -2007,6 +2020,112 @@ mod tests {
                 json!({"session": "S", "to": "kestrel"}),
             ],
             "and in turn among those it is kept off where no other has room"
+        );
+    }
+
+    /// A time `seconds` ahead of the reading's, as a machine says one.
+    fn ahead(seconds: i64) -> String {
+        (now() + jiff::SignedDuration::from_secs(seconds)).to_string()
+    }
+
+    // Our council on the turns by name (8 December 2026): a machine
+    // that said no time it measured at, or a time ahead, counted as
+    // fresh for good, and so stayed every node's lightest target
+    // however long ago it said so. Packing refuses both.
+    #[test]
+    fn it_would_move_to_no_machine_that_says_no_time_or_one_too_far_ahead() {
+        let to = |measured_at: String| {
+            let mut kestrel = machine("kestrel", 16, 64, 40, 4.6, 20);
+            kestrel.measured_at = measured_at;
+            let realm = [machine("osprey", 12, 48, 41, 86.0, 40), kestrel];
+            let sessions = [waiting("C", "osprey", "22:50")];
+            would_move(&read(&realm, &sessions, now()), "osprey")
+        };
+        assert_eq!(
+            to("lately".to_owned()),
+            json!({"session": "C"}),
+            "one that says no time it reads is as old as any"
+        );
+        assert_eq!(
+            to(ahead(STALE_SECONDS + 1)),
+            json!({"session": "C"}),
+            "one dated further ahead than may be placed by is no newer"
+        );
+        assert_eq!(
+            to(ahead(STALE_SECONDS)),
+            json!({"session": "C", "to": "kestrel"}),
+            "as far ahead as may be placed by, it still is"
+        );
+    }
+
+    // Our council on that (8 December 2026): the row was still flagged
+    // as having room and never as stale, and the flags are what a
+    // node reads before it carries a session to a machine.
+    #[test]
+    fn a_machine_that_says_no_time_or_one_too_far_ahead_is_flagged_stale() {
+        let stale = |measured_at: String| {
+            let mut kestrel = machine("kestrel", 16, 64, 40, 4.6, 20);
+            kestrel.measured_at = measured_at;
+            let realm = [machine("osprey", 12, 48, 41, 86.0, 40), kestrel];
+            let flags = read(&realm, &[], now()).flags;
+            flags.contains(&Flag::Stale {
+                machine: "kestrel".to_owned(),
+            })
+        };
+        assert!(stale("lately".to_owned()), "no time it reads");
+        assert!(stale(String::new()), "no time at all");
+        assert!(stale(ahead(STALE_SECONDS + 1)), "too far ahead");
+        assert!(!stale(ahead(STALE_SECONDS)), "as far ahead as may be");
+        assert!(!stale(ahead(-STALE_SECONDS)), "as far behind as may be");
+        assert!(
+            stale(ahead(-STALE_SECONDS - 1)),
+            "too far behind, as before"
+        );
+    }
+
+    // Our council on the turns by name (8 December 2026): no case put
+    // a machine with nothing to move between two that name a session.
+    #[test]
+    fn a_turn_carries_across_a_machine_with_nothing_to_move() {
+        let realm = [
+            machine("osprey", 12, 48, 41, 86.0, 40),
+            machine("skiff", 12, 48, 41, 90.0, 40),
+            machine("wren", 12, 48, 41, 88.0, 40),
+            machine("kestrel", 16, 64, 40, 4.6, 20),
+            machine("tern", 16, 64, 30, 20.0, 20),
+        ];
+        let sessions = [
+            waiting("C", "osprey", "22:50"),
+            session("B", "skiff", "busy"),
+            waiting("W", "wren", "22:50"),
+        ];
+        let reading = read(&realm, &sessions, now());
+        assert_eq!(
+            ["osprey", "skiff", "wren"].map(|name| would_move(&reading, name)),
+            [
+                json!({"session": "C", "to": "kestrel"}),
+                json!({"to": "kestrel"}),
+                json!({"session": "W", "to": "tern"}),
+            ],
+            "the one after it takes the second turn, not the third or the first"
+        );
+    }
+
+    // And the same council: the case named for the whole load passed
+    // with the processor read alone. Beside it, this one passes with
+    // neither the processor nor the memory alone.
+    #[test]
+    fn the_lightest_with_room_weighs_its_memory_beside_its_processor() {
+        let realm = [
+            machine("osprey", 12, 48, 41, 86.0, 40),
+            machine("kestrel", 16, 64, 40, 4.6, 20),
+            machine("tern", 16, 64, 60, 20.0, 20),
+        ];
+        let sessions = [waiting("C", "osprey", "22:50")];
+        assert_eq!(
+            would_move(&read(&realm, &sessions, now()), "osprey"),
+            json!({"session": "C", "to": "tern"}),
+            "kestrel's processor is the quieter, and more of its memory is used"
         );
     }
 }

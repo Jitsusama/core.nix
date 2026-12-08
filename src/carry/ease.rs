@@ -1481,6 +1481,17 @@ pub(super) mod tests {
         vec![machine("skiff", 86.0), machine("tern", 4.6)]
     }
 
+    /// `machines` as each says its facts were measured `at` a time,
+    /// as a node reads them the moment it looks: a look before
+    /// [`NOW`] would otherwise read facts dated ahead of it.
+    pub(in crate::carry) fn measured(machines: &[Machine], at: Timestamp) -> Vec<Machine> {
+        let mut machines = machines.to_vec();
+        for machine in &mut machines {
+            machine.measured_at = at.to_string();
+        }
+        machines
+    }
+
     /// Skiff past its memory limit, tern with room.
     pub(in crate::carry) fn short_realm() -> Vec<Machine> {
         vec![short("skiff"), machine("tern", 4.6)]
@@ -1808,6 +1819,20 @@ pub(super) mod tests {
             why_not(&choosing(&roomy, &unheard)).starts_with("no machine with room is a peer"),
             "nor is any, when each peer with room was last heard too long ago"
         );
+        // Our council on a move's target (8 December 2026): a peer
+        // that says no time it measured at, or one too far ahead, was
+        // carried to, since only an old time flagged it.
+        for said in [
+            String::new(),
+            (now() + SignedDuration::from_mins(4)).to_string(),
+        ] {
+            let mut undated = unheard.clone();
+            undated[2].measured_at.clone_from(&said);
+            assert!(
+                why_not(&choosing(&roomy, &undated)).starts_with("no machine with room is a peer"),
+                "nor a peer whose facts say {said:?} for when they were measured"
+            );
+        }
         let tern_only = [
             machine("skiff", 86.0),
             machine("tern", 4.6),
