@@ -22,5 +22,6 @@
   then has each follow before it's wanted, a word typed and let go before, a place entered
   from outside has each follow by the entering's own word, a click on a row has each
   follow by the card's and steps into the row's place, and a walk a source begins by itself
-  has each follow by the walk's
+  has each follow by the walk's, while a chord into a place kept has only that place's own
+  source and the one asked where its name leads follow before their turn
 ''
