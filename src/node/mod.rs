@@ -11704,7 +11704,17 @@ impl<S: Store> Shared<S> {
     /// The asks of one carry out at once share the seat, so the last
     /// of them answered settles it, on what they all found
     /// ([`AskingSeat`]); the refusal answered says what became of it
-    /// ([`Self::seat_after`]).
+    /// ([`Self::seat_after`]). Before it asks another node to carry
+    /// the quest to this machine, the quest's handover is marked as
+    /// taken from that machine ([`Self::takes_home`]), so the end
+    /// that made a worker takes what its sessions hand over; the
+    /// mark goes once the carry is answered as carried, whichever
+    /// ask made it, and where this ask made it, once that node
+    /// refuses before any start is asked. It stands where the answer
+    /// is any other or never comes, since an arrival here may wait
+    /// on those files yet, until a later carry back is answered so
+    /// or the quest is taken back from that machine, and opens
+    /// nothing six hours after it was last made.
     async fn carry_back(&self, quest: &str, to: &str) -> Reply {
         let (client, processes) = (self.client, self.processes.clone());
         tokio::task::spawn_blocking(move || {
@@ -11715,6 +11725,10 @@ impl<S: Store> Shared<S> {
         let sessions = self.lock().state.sessions();
         let from = crate::carry::runs_on(&sessions, quest)?;
         if from != self.machine {
+            // Marked before that machine is asked, so what its
+            // sessions hand over crosses here as they write it.
+            let home = to == self.machine;
+            let marked = home && self.takes_home(quest, &from).await?;
             // Counted before the seat is looked at, so no ask of the
             // carry answered meanwhile takes back the seat this finds.
             let asked = self.asking_seat(quest, to);
@@ -11733,6 +11747,9 @@ impl<S: Store> Shared<S> {
             self.asking_over(asking);
             let landed = !asked_nowhere(&carried, quest, (&from, to));
             let carried = carried.map_err(String::from).and_then(|reply| reply);
+            if home && (carried.is_ok() || (marked && !landed)) {
+                self.takes_home_no_more(quest, &from).await;
+            }
             let found = (seated, landed, carried.is_err());
             let seat = self.seat_after(asked, (quest, &from, to), found).await;
             return match (carried, seat) {
@@ -11821,6 +11838,43 @@ impl<S: Store> Shared<S> {
         })
         .await
         .map_err(|error| format!("its seat couldn't be given: {error}"))?
+    }
+
+    /// Marks `quest`'s handover as taken from `from` on this machine
+    /// before `from` is asked to carry the quest back here, where this
+    /// node shares quests ([`through::takes_home`]), away from the
+    /// thread the node serves on: naming the handover may walk it.
+    /// Answers whether this ask made the mark.
+    async fn takes_home(&self, quest: &str, from: &str) -> Result<bool, String> {
+        let Some(shares) = self.shares.clone() else {
+            return Ok(false);
+        };
+        let there = self.others().into_iter().find(|one| one.name == from);
+        let carry = (quest.to_owned(), from.to_owned());
+        tokio::task::spawn_blocking(move || {
+            through::takes_home(&shares, (&carry.0, &carry.1), there.as_ref())
+        })
+        .await
+        .map_err(|error| format!("its handover couldn't be marked as taken: {error}"))?
+    }
+
+    /// Takes away the mark of `quest`'s handover as taken from `from`
+    /// ([`Self::takes_home`]), as the carry back asked of `from` is
+    /// answered ([`through::takes_home_no_more`]).
+    async fn takes_home_no_more(&self, quest: &str, from: &str) {
+        let Some(shares) = self.shares.clone() else {
+            return;
+        };
+        let carry = (quest.to_owned(), from.to_owned());
+        let taken = tokio::task::spawn_blocking(move || {
+            through::takes_home_no_more(&shares, &carry.0, &carry.1);
+        });
+        if let Err(error) = taken.await {
+            said!(
+                "the mark of {quest}'s handover as taken from {from} for a carry back \
+                 may stand yet: {error}"
+            );
+        }
     }
 
     /// Counts an ask of a carry of `quest` to `to` that this node is

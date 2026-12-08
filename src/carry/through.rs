@@ -529,6 +529,72 @@ pub fn asked_as_stopped(shares: &Places) {
     }
 }
 
+/// Marks `quest`'s handover as taken from `from` on this machine,
+/// before this machine's node asks `from`, for the person, to carry
+/// the quest back here ([`Places::take_home_for_a_carry`]): the end
+/// that made a worker asks it for nothing of a quest's scratch but
+/// a gate's, a lend's and an outbox's files, so unmarked, what the
+/// worker's sessions hand over stayed there, and each ended there
+/// and started nowhere. Answers whether this ask
+/// made the mark ([`takes_home_no_more`]). `there` is `from` as this
+/// node's record holds it, read as a seat's machine is
+/// ([`seat_for_asked`]): what a machine served as no worker hands
+/// over crosses as the rest of its quest does, with no mark, so a
+/// mark that can't be made for one is only said in the log.
+///
+/// # Errors
+///
+/// When the mark can't be made for a machine this node's record
+/// holds as a worker, so nothing is asked of it. What the refusal
+/// gives the person: no session is told to carry, where each could
+/// have ended there with nothing to start it here.
+pub fn takes_home(
+    shares: &Places,
+    (quest, from): (&str, &str),
+    there: Option<&crate::facts::Machine>,
+) -> Result<bool, String> {
+    let error = match shares.take_home_for_a_carry(from, quest) {
+        Ok(marked) => return Ok(marked),
+        Err(error) => error,
+    };
+    let worker = there.is_some_and(|one| {
+        ground::kept_as_lent(one) || one.held_for == crate::facts::HeldFor::Agents
+    });
+    let from = crate::declared::controls_escaped(from);
+    if worker {
+        return Err(format!(
+            "{quest} isn't asked back from {from}, which this machine's record holds as a \
+             worker: its handover couldn't be marked as taken from {from} for the carry \
+             ({error}), and unmarked, what a worker's sessions hand over isn't taken \
+             here, so each could end on {from} and start nowhere. None was told to \
+             carry, and each runs on where it is"
+        ));
+    }
+    said!(
+        "mycelium: {quest}'s handover isn't marked as taken from {from} for the carry back \
+         asked of it: {error}; where {from} is served as no worker here, it crosses as the \
+         rest of the quest does"
+    );
+    Ok(false)
+}
+
+/// Takes away the mark of `quest`'s handover as taken from `from`
+/// ([`takes_home`]) once the carry back asked of `from` is answered
+/// as carried, or refused before any start was asked
+/// ([`Places::take_home_no_more`]). One that can't be taken away
+/// stands, which the log says: `from` then goes on handing over
+/// under its own folder of that handover until the quest is taken
+/// back from it or a later carry back from it is answered.
+pub fn takes_home_no_more(shares: &Places, quest: &str, from: &str) {
+    if let Err(error) = shares.take_home_no_more(from, quest) {
+        said!(
+            "mycelium: the mark of {quest}'s handover as taken from {} for a carry back \
+             couldn't be taken away, so it stands: {error}",
+            crate::declared::controls_escaped(from)
+        );
+    }
+}
+
 /// How the refusal of a carry of `quest` to `to` opens where its step
 /// `step` failed, as [`for_the_person`] answers it.
 fn failed_at(quest: &str, to: &str, step: &str) -> String {

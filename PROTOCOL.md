@@ -7205,7 +7205,10 @@ in order and says each step:
    record comes back as any worker's writing does (A Shared Quest);
    its scratch doesn't, but for the gates', lends' and outbox's
    files a worker sends, so nothing else it writes into the handover
-   there is seen here. It is given once no file in the whole handover, links passed
+   there is seen here until the person's own login here asks that
+   worker to carry the quest back (the `carry` ask, The Daemon
+   Interface). It is given once no file in the whole handover, links
+   passed
    over unfollowed, is named as a secret is: `auth.json`, `.netrc`, a
    private ssh key, one ending `.pem`, `.key`, `.p12`, `.pfx` or
    `.tpm`, or one with the word `credentials` or `token` in its name
@@ -17357,6 +17360,33 @@ machine's node over its link with `checked` set. It is answered once
 the carry has ended, the connection's other asks answered meanwhile.
 A quest nothing runs, or one split across machines, is `refused`, as
 is a carry whose step failed, saying which step and why.
+
+Before the node asks another machine to carry the quest to its own,
+it marks the quest's handover as taken from that machine, and names
+`handover` among what the quest shares of its scratch where it
+wasn't, making the folder where there is none. The end that made a
+worker asks it for nothing of a quest's scratch but the gates',
+lends' and outbox's files; while the mark stands and the quest is
+that worker's to write, it also asks for and takes
+the files under the worker's own folder of the quest's handover,
+`handover/<machine>/`, as the worker says it holds them: never a
+deletion, none of more than 512 MiB, none at a path longer than a
+worker may write, and none that would leave the handover here past
+what a scratch folder named for sharing may hold (A Shared Quest),
+each refusal said in the node's log. So the done file an arrival
+waits on reaches the machine the arrival starts on. The mark is
+taken away once the machine asked answers that it carried,
+whichever ask made the mark, and where this ask made it, once that
+machine refuses before any start is asked. Where it answers
+otherwise, or never, the mark stands, since an arrival may wait on
+those files yet, until a later carry back from that machine is
+answered so or the quest is taken back from it, and opens nothing
+once six hours have passed since it was last made, which is longer
+than a carry runs. A mark that can't
+be made refuses the carry before anything is asked where the
+node's record holds that machine as a worker, and is only said in
+the node's log for any other, whose handover crosses as the rest
+of its quest does.
 
 The node also serves files another program keeps, each as a kind of its
 own, so a reader asks the node and hears each change rather than reading
