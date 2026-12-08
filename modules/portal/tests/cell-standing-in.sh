@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 # A cell standing in for a session, for a check that opens the portal in a
-# real terminal: talk long enough to scroll back through, what landed and
-# what it waits on, then a prompt and a status line laid out as pi's are,
+# real terminal: talk long enough to scroll back through, a question and
+# a tool's work boxed as pi boxes them, an answer, what landed and what it
+# waits on, then a prompt and a status line laid out as pi's are,
 # with the cursor left on the prompt. It stays until it's ended.
 set -euo pipefail
 
@@ -20,6 +21,15 @@ for line in $(seq 40); do
   printf '%s  %2d%s  the gate reads the room and says what it found, line %d\n' \
     "$muted" "$line" "$plain" "$line"
 done
+# What it was told and what its tool did, each on a ground of its own
+# from edge to edge as pi boxes them, a blank row between: the portal's
+# outline folds the two into one row, between what's on the plain ground
+# over them and the answer under them.
+told=$'\e[48;5;236m'
+did=$'\e[48;5;22m'
+printf '\n%s Does the gate run on a room yet?\e[K%s\n\n' "$told" "$plain"
+printf '%s $ gate --on room-7\e[K%s\n' "$did" "$plain"
+printf '%s built the sandbox, ran 12 checks: all passed\e[K%s\n' "$did" "$plain"
 printf '\n%sThe gate runs on a room now.%s It builds the sandbox it will be judged in,\n' \
   "$strong" "$plain"
 printf 'runs the change'\''s own checks there, and says what each found.\n\n'

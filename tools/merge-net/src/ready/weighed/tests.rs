@@ -23,11 +23,11 @@ fn put(repo: &Path, file: &str, words: &str) -> String {
     add(repo, file, words)
 }
 
-/// A repository whose main holds the crates `a`, which reads `b`, `c`
-/// and the list's reader, and a head cut there that changed a file of
-/// `a` to name a file of `c`, took a file of `a` away, and added a
-/// note and a list file: the repository, main's commit and the
-/// head's. Its git shows a diff from the folder asked in, as an
+/// A repository whose main holds the crates `a`, which reads `b`, `c`,
+/// the list's reader and the one whose folder holds the list, and a
+/// head cut there that changed a file of `a` to name a file of `c`,
+/// took a file of `a` away, and added a note and a list file: the
+/// repository, main's commit and the head's. Its git shows a diff from the folder asked in, as an
 /// asker's may be set to.
 fn reaching(name: &str) -> (PathBuf, String, String) {
     let repo = scratch(name);
@@ -40,6 +40,8 @@ fn reaching(name: &str) -> (PathBuf, String, String) {
     put(&repo, "c/Cargo.toml", "[package]\nname = \"c\"\n");
     let reader = "[package]\nname = \"quarantine-list\"\n";
     put(&repo, "modules/quarantine-list/Cargo.toml", reader);
+    let lists = "[package]\nname = \"merge-net\"\n";
+    put(&repo, "tools/merge-net/Cargo.toml", lists);
     put(&repo, "c/old.rs", "c's\n");
     put(&repo, "a/gone.rs", "a's\n");
     let main = put(&repo, "a/src/lib.rs", "a's\n");
@@ -102,15 +104,17 @@ fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_and_what_no_cr
     let (repo, main, head) = reaching("reached");
     // What main moves after the weighing's, and what of it reaches
     // the change.
-    let moves: [(&[&str], &[&str]); 16] = [
+    let moves: [(&[&str], &[&str]); 17] = [
         (&["c/src/lib.rs"], &[]),
+        // The crate whose folder holds the list holds its own code.
+        (&["tools/merge-net/src/x.rs"], &[]),
         (&["docs/a.md"], &[]),
         (&["notes.txt"], &["notes.txt"]),
         (&["scripts/x.sh"], &["scripts/x.sh"]),
         (&["c/checks.nix"], &["c/checks.nix"]),
         (&["c/home.NIX"], &["c/home.NIX"]),
         (&["c/Cargo.lock"], &["c/Cargo.lock"]),
-        // A list file of main's own is in no crate.
+        // A list file of main's own is in no crate, that one either.
         (
             &["tools/merge-net/quarantine/vm-y.json"],
             &["tools/merge-net/quarantine/vm-y.json"],

@@ -341,7 +341,25 @@ doesn't hold, and no `needs` there can name it. So a head whose files
 main's list has named more for since takes main in and is gated again,
 as does a lock change whose base holds another `lock-after.txt` than
 main's; for the rest, asking with a merge-net built from main and
-running what it names is enough. `ready` refuses before any of this, but
+running what it names is enough. That asking `ready` does itself, before
+it refuses for it or weighs a stale pass at the merge: where no line
+kept names what the head runs, another merge-net's, patterns or none, it
+asks `needs` of the head, the commit checked out at a clean tree, and
+reads what was kept again. That `needs` is told `ready` asks
+(`MERGE_NET_ASKED_BY_READY`), so it answers in seconds from what a
+passed run kept or ends saying it can't, and never evaluates the tree;
+it is stopped at a minute all the same. Stopped, or unable to answer,
+the refusal stands as it was, with why said first. What `needs` then
+names still holds the merge until each has passed at the head. A step
+no pass is held against (a VM test sent through a changed nix-offload)
+is kept in the line with who asked, and `ready` refuses a line it asked
+for that names one, however often it is asked, until `needs` is run
+there outside `ready`, by its writer or a script that reads its answer,
+with the merge-net the refusal names: that keeps a line saying the step
+was read, which a later ask by `ready` doesn't undo. A `needs` an older
+merge-net asks of main's as it hands `ready` on is told `ready` asks
+too. `ready`
+refuses before any of this, but
 for saying that main holds a head already, when
 the merge-net asked isn't the one main builds: the program knows each
 source file it was built from, as git names it, and says which main
@@ -436,10 +454,14 @@ and says so, since an ask to merge is its writer's word that the change is
 finished; a head refused for anything else stays the draft it was. A draft
 whose own title or body says it isn't to merge is left one and held, so a
 change marked that way isn't landed by an ask that didn't mean it, and so is
-one GitHub shows at another head than the commit asked of. An asker that
-sets `MERGE_NET_LEAVES_DRAFTS`, as lock-follows does, has every draft left
-one: it asks on a timer and is no writer, so turning its pull request to a
-draft still stops its merge (`tools/merge-net/src/ready/draft.rs`).
+one GitHub shows at another head than the commit asked of. One that was
+ready for review and turned back into a draft is left one too, whoever
+asks: that is how a person stops a change, and an ask to merge doesn't undo
+it. The draft is judged again as the yes is said, since its owner may have
+pushed, marked it or turned it back while the head was weighed. An asker
+that sets `MERGE_NET_LEAVES_DRAFTS`, as lock-follows does, has every draft
+left one: it asks on a timer and is no writer
+(`tools/merge-net/src/ready/draft.rs`).
 The head is held too while which pull request it is can't be learnt, or
 while the findings of a change that counts for it, or what was decided of
 them, can't be read, since each may hide one nobody decided, and the

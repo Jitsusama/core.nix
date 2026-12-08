@@ -10,8 +10,10 @@
   ahead, one that throws once made let go, not left made, and made whole at its step back, and
   the rest made still, though none as an opening fills in at home, holds another place's step
   or wakes its sources, under a viewer's command line, or as a close runs a batch waiting on its
-  frame; shut, a row told is owed and made once its while is up, a turn's worth at a time and
-  none once it's open, so opening there again makes none; and sees one made since, remaking only
+  frame; shut, a row told is owed and made once its while is up, a turn's worth at a time by
+  its own clock and none from the moment an opening begins, their while started again where
+  one ends unopened, so opening there again makes none;
+  and sees one made since, remaking only
   the quests a change names and none a list written again leaves the same, and breaking each
   title into the pieces A to Z reads once, again only when it changes; and a quest that moved is
   its own row with its counts, asked again with nothing told the row it was, none made, and made anew once its side would

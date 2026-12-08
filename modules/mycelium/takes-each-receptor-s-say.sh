@@ -14,8 +14,11 @@
 # its rows passing on the lock are what shows the lock parts a say
 # there. The `by` is looked for in the file's text, on any item, so an
 # author kept on another item of the same say would pass; no row says
-# two items. tests/takes-each-receptor-s-say.sh holds the author's read
-# to a stand-in mycelium that keeps it whole, not at all, and wrong. A
+# two items. tests/takes-each-receptor-s-say.sh holds this script to a
+# stand-in mycelium: the author's read to one that keeps it whole, not
+# at all, and wrong, and the rest to one that refuses a saying, keeps
+# another state or other counts than the table's, or keeps no file. This
+# script's work goes in a temporary folder, removed as it ends. A
 # value mycelium checks after reading its words, as a calendar event's
 # id, which its help can't show, is refused here as a run is. A source
 # is any name to it, so receptor-say's spelling of each is held to
@@ -28,6 +31,7 @@ set -euo pipefail
 mycelium=$1
 table=$2
 work=$(mktemp -d)
+trap 'rm -rf "${work}"' EXIT
 asked=0
 failed=
 # Whether a line that failed says an item by an address, which no

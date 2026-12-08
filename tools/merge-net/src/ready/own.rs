@@ -9,6 +9,11 @@
 //! `ready` exits 0, and no case drove it: rewritten on 7 December from
 //! early returns to one conjunction, several one-line faults in it
 //! passed every case.
+//!
+//! Where no `needs` line names what the head runs, `ready` asks `needs`
+//! itself before it refuses (`asks.rs`).
+
+mod asks;
 
 use super::draft::{self, Draft, Lift};
 use super::passes::Tests;
@@ -19,7 +24,7 @@ use crate::state::{State, short};
 /// What the steps ask of `ready` and its machine.
 pub trait Own {
     /// What this ask makes of the head's pull request as a draft, or
-    /// what its writer is told where GitHub couldn't be asked.
+    /// why GitHub couldn't be asked.
     fn drafted(&self) -> Result<Draft, String>;
     /// What `needs` answered of the change, or what its writer is told
     /// where it was never asked.
@@ -74,12 +79,12 @@ pub fn standing(own: &dyn Own) -> Stands {
     // GitHub failing to say reads as no draft, since it merges none all
     // the same, but is said: the ask goes to it up to three times, and
     // a failure of any hid a draft with no word.
-    let drafted = own.drafted().unwrap_or_else(|unasked| {
-        own.tell(&unasked);
+    let drafted = own.drafted().unwrap_or_else(|why| {
+        own.tell(&draft::unasked(&why));
         Draft::No
     });
     let (draft, lifts) = match drafted {
-        Draft::No => (false, None),
+        Draft::No | Draft::Ready(_) => (false, None),
         Draft::Lifts(number) => (false, Some(number)),
         Draft::Held(said) => {
             own.tell(&said);
@@ -122,14 +127,21 @@ pub struct At<'a> {
     pub files: &'a [String],
 }
 
-impl Own for At<'_> {
-    fn drafted(&self) -> Result<Draft, String> {
-        let branch =
-            crate::git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_default();
-        draft::asked(&branch, self.commit)
-    }
+/// What `needs` answered of `commit`, as its steps hear it
+/// ([`Own::heard`]), for what weighs the head before they are said.
+pub fn heard_at(commit: &str, main: &str, passes: &[&str], files: &[String]) -> Option<Heard> {
+    let at = At {
+        commit,
+        main,
+        passes,
+        files,
+    };
+    at.heard().ok()
+}
 
-    fn heard(&self) -> Result<Heard, String> {
+impl At<'_> {
+    /// What a `needs` line kept here answers of the change.
+    fn kept(&self) -> Result<Heard, String> {
         crate::needs_heard(self.commit, self.main, self.passes, self.files).ok_or_else(|| {
             format!(
                 "merge-net needs wasn't asked at {}, nor at an earlier commit of the same \
@@ -143,6 +155,28 @@ impl Own for At<'_> {
                 short(self.commit)
             )
         })
+    }
+
+    /// The areas the line heard at `head` asked a VM test be sent
+    /// through, where `ready` asked that `needs` itself and its writer
+    /// has asked none since (`gated.rs`'s `unread_at`).
+    fn unread(&self, head: &str) -> Vec<String> {
+        let judge = crate::rules::heard::Judge::at(self.main, self.files);
+        crate::gated::unread(&[head], &|head, list| judge.speaks(head, list))
+    }
+}
+
+impl Own for At<'_> {
+    fn drafted(&self) -> Result<Draft, String> {
+        let branch =
+            crate::git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_default();
+        draft::asked(&branch, self.commit)
+    }
+
+    /// Where no line kept names what the head runs, `needs` is asked of
+    /// it first, once in a run of `ready` (`asks.rs`).
+    fn heard(&self) -> Result<Heard, String> {
+        asks::once(self)
     }
 
     fn each_passed(&self, heard: &Heard) -> Tests {
@@ -222,7 +256,7 @@ mod tests {
     impl Own for Head {
         fn drafted(&self) -> Result<Draft, String> {
             Ok(match (self.drafted.clone()?, self.lifts) {
-                (false, _) => Draft::No,
+                (false, _) => Draft::Ready(7),
                 (true, Some(number)) => Draft::Lifts(number),
                 (true, None) => Draft::Held("a draft".to_owned()),
             })
@@ -280,7 +314,13 @@ mod tests {
             head.judged(),
             (
                 true,
-                did(&["tell: GitHub wasn't reached", "each passed", "mark macs"])
+                did(&[
+                    "tell: GitHub couldn't be asked whether the head's pull request is a \
+                     draft, so that isn't said here; GitHub merges no draft all the same: \
+                     GitHub wasn't reached",
+                    "each passed",
+                    "mark macs"
+                ])
             ),
             "a draft step GitHub couldn't be asked of went unsaid, or held the head"
         );

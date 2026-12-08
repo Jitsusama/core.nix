@@ -36,7 +36,12 @@ fn state(case: &str) -> PathBuf {
         "text": "pineapple override jk", "link": "https://example.slack.com/archives/C3/p2",
         "author": "U0OTHER001", "reaches": [], "would_reach": ["everything"],
         "would_fall_back": true});
-    fs::write(kept.join("decisions.jsonl"), format!("{joke}\n")).expect("a decision is written");
+    // A line cut short inside a character follows it, as a torn write
+    // leaves a log: the joke's row is served only if the log is read
+    // past what isn't text.
+    let mut decisions = format!("{joke}\n").into_bytes();
+    decisions.extend_from_slice(b"{\"text\":\"caf\xc3");
+    fs::write(kept.join("decisions.jsonl"), decisions).expect("a decision is written");
     let vocabulary = json!({"things": [{"id": "for-you:source:pineapple", "said": {
         "someone": "someone", "stopped": "{who} stopped agents on {reach}",
         "joke": "{who} joked", "reach:pr": "pull request {repo}#{number}"}}]});
