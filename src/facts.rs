@@ -1597,7 +1597,6 @@ mod here {
 mod here {
     //! macOS says what it is through `sysctl` and `sw_vers`.
 
-    use std::collections::BTreeMap;
     use std::io::Read as _;
     use std::process::{Command, Stdio};
     use std::sync::{Mutex, OnceLock};
@@ -1635,30 +1634,24 @@ mod here {
     }
 
     /// What `program` says, asked with `args`, as [`said`] asks it, but
-    /// where it failed lately, nothing without asking: one that failed
-    /// isn't asked again for [`ASKED_AGAIN_AFTER`], so a loaded Mac waits
-    /// out its deadline once in that while rather than at every measuring.
+    /// where it failed lately ([`macos::Asked`]), nothing without
+    /// asking: one that failed isn't asked again for
+    /// [`macos::ASKED_AGAIN_AFTER`], so a loaded Mac waits out its
+    /// deadline once in that while rather than at every measuring.
     fn said_lately(program: &'static str, args: &[&str]) -> Option<String> {
-        static FAILED: Mutex<BTreeMap<&str, Instant>> = Mutex::new(BTreeMap::new());
-        let lately = |failed: &BTreeMap<&str, Instant>| {
-            failed
-                .get(program)
-                .is_some_and(|at| at.elapsed() < ASKED_AGAIN_AFTER)
-        };
-        if FAILED.lock().is_ok_and(|failed| lately(&failed)) {
-            return None;
+        static ASKED: Mutex<macos::Asked> = Mutex::new(macos::Asked::new());
+        let known = ASKED.lock().map_or(macos::Known::Unasked, |asked| {
+            asked.known(program, Instant::now())
+        });
+        if let macos::Known::Said(answer) = known {
+            return answer;
         }
         let answer = said(program, args);
-        if answer.is_none()
-            && let Ok(mut failed) = FAILED.lock()
-        {
-            failed.insert(program, Instant::now());
+        if let Ok(mut asked) = ASKED.lock() {
+            asked.heard(program, Instant::now(), answer.as_deref());
         }
         answer
     }
-
-    /// How long a fact that failed to be said is left unasked.
-    const ASKED_AGAIN_AFTER: Duration = Duration::from_secs(600);
 
     /// How long a program that ended is given to finish saying what it
     /// said, however near its deadline it ended.
@@ -2029,6 +2022,77 @@ mod linux {
     expect(dead_code, reason = "read on macOS only, tested everywhere")
 )]
 mod macos {
+    use std::collections::BTreeMap;
+    use std::time::{Duration, Instant};
+
+    /// How long a fact that failed to be said is left unasked.
+    #[cfg_attr(
+        all(test, not(target_os = "macos")),
+        expect(dead_code, reason = "read on macOS only, and no test holds it yet")
+    )]
+    pub(super) const ASKED_AGAIN_AFTER: Duration = Duration::from_secs(600);
+
+    /// What is known of what a program says, without asking it.
+    #[cfg_attr(
+        all(test, not(target_os = "macos")),
+        expect(dead_code, reason = "read on macOS only, and no test holds it yet")
+    )]
+    #[derive(Debug, PartialEq, Eq)]
+    pub(super) enum Known {
+        /// Nothing: it is to be asked.
+        Unasked,
+        /// What it said when last asked, lately enough that it isn't
+        /// to be asked. Only a failure is kept so, for
+        /// [`ASKED_AGAIN_AFTER`]: nothing.
+        Said(Option<String>),
+    }
+
+    /// Which of the programs asked what this Mac is failed to answer
+    /// lately, each by its path. One path is one program, whatever it
+    /// was asked with.
+    #[cfg_attr(
+        all(test, not(target_os = "macos")),
+        expect(dead_code, reason = "read on macOS only, and no test holds it yet")
+    )]
+    pub(super) struct Asked {
+        /// When each last failed to answer.
+        failed: BTreeMap<&'static str, Instant>,
+    }
+
+    #[cfg_attr(
+        all(test, not(target_os = "macos")),
+        expect(dead_code, reason = "read on macOS only, and no test holds it yet")
+    )]
+    impl Asked {
+        /// Nothing asked yet.
+        pub(super) const fn new() -> Self {
+            Self {
+                failed: BTreeMap::new(),
+            }
+        }
+
+        /// What is known at `now` of what `program` says, without
+        /// asking it.
+        pub(super) fn known(&self, program: &str, now: Instant) -> Known {
+            let lately =
+                |failed: &Instant| now.saturating_duration_since(*failed) < ASKED_AGAIN_AFTER;
+            if self.failed.get(program).is_some_and(lately) {
+                Known::Said(None)
+            } else {
+                Known::Unasked
+            }
+        }
+
+        /// Takes in what `program` said when asked at `now`: `answer`,
+        /// or nothing where it failed. Only a failure is kept; an
+        /// answer leaves an earlier failure as it stood.
+        pub(super) fn heard(&mut self, program: &'static str, now: Instant, answer: Option<&str>) {
+            if answer.is_none() {
+                self.failed.insert(program, now);
+            }
+        }
+    }
+
     /// The value `sysctl` gave for `key`, from lines of `key: value`.
     pub(super) fn sysctl(said: &str, key: &str) -> Option<String> {
         said.lines().find_map(|line| {
