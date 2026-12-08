@@ -383,6 +383,55 @@ fn a_run_that_builds_where_the_machine_builds_for_itself_waits_behind_the_kept()
 }
 
 #[test]
+fn a_word_about_waiting_reaches_only_a_run_it_can_mean_something_to() {
+    // Council 000053. F1: a session that set 0, as a waiting gate's line
+    // tells one to, had `merge-net needs` turned away for a gate's mark
+    // with a turn free. F2: set to no word, a gate was sent with no wait
+    // and took a free turn ahead of every gate waiting behind. F3: a
+    // wait behind that was inherited was said of a nix-offload that
+    // turns such a run away.
+    let stand_in = StandIn::elsewhere("asker-set");
+    stand_in.checks("base", BASE);
+    fs::create_dir_all(stand_in.path("repo")).expect("the repository");
+    fs::write(stand_in.path("clean"), "").expect("written");
+    fs::write(stand_in.path("takes-builds-itself"), "").expect("written");
+    let told = |more: &[&str], value: &str| {
+        let words = [&["--system", "x86_64-linux"], more].concat();
+        let ran = stand_in.run_told(&words, &[("NIX_OFFLOAD_WAITS_HERE", value)]);
+        let said = text(&ran.stderr);
+        assert!(ran.status.success(), "{value:?} {more:?}: {said}");
+        let sent = fs::read_to_string(stand_in.path("changed-waits")).expect("it was sent");
+        (sent, said.contains("which it waits for"))
+    };
+    assert_eq!(
+        told(&[], "after"),
+        ("after\n".to_owned(), false),
+        "a run an older nix-offload turns away was told it waits, or lost what it was given"
+    );
+    fs::write(stand_in.path("takes-waits-behind"), "").expect("written");
+    for (value, built, named) in [
+        ("after", ("after\n", true), "\n"),
+        ("0", ("0\n", false), "\n"),
+        ("", ("after\n", true), "\n"),
+        ("no", ("no\n", false), "\n"),
+        ("1", ("1\n", false), "1\n"),
+    ] {
+        assert_eq!(
+            told(&[], value),
+            (built.0.to_owned(), built.1),
+            "{value:?}: a run that builds was sent another word than its asker's, where \
+             the asker set one, or was told wrongly whether it waits"
+        );
+        assert_eq!(
+            told(&["--name-only"], value),
+            (named.to_owned(), false),
+            "{value:?}: a run that builds nothing kept a word about a wait it never makes, \
+             or lost the one that has it wait with the kept, or was told it waits behind"
+        );
+    }
+}
+
+#[test]
 fn keeping_main_here_is_asked_for_in_its_help_and_ends_as_it_does_elsewhere() {
     // On 5 December a machine that builds for itself kept no head of main,
     // since keep-main kept only where runs are sent and it lends no builder.

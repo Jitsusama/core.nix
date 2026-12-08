@@ -159,7 +159,13 @@ filled them was runs that told nobody anything new.
   asker it is turned away at once as before. A run so told not to
   wait is turned away while a gate waits behind as well, though a
   turn is free: that turn is the waiting gate's, and declining the
-  wait is a way out of the line and none past it. A waiting gate ends
+  wait is a way out of the line and none past it. changed-checks
+  passes that word on only to a run that builds: one that builds
+  nothing waits for nothing, so of what its asker set it carries `1`
+  alone, and a session that set `0` still has `merge-net needs`
+  answered from a free turn. The variable set to no word asks
+  nothing, and a gate so started waits behind as one that set none
+  does. A waiting gate ends
   75 once the program that started its nix-offload has ended, which
   is changed-checks: a deadline or a stop that ends changed-checks
   ends the wait. A script that ends alone and leaves its changed-checks
