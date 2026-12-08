@@ -536,10 +536,10 @@ fn gone_a_day(files: &[&str]) -> State {
 // another line of its read went, the copy stays let go and the same
 // question is due at the next read; unsent where nothing went, the
 // read is as if it never was, and the next lets the copy go anew.
-// Once the question has gone it is asked no more, whatever other
-// question went unsent beside it, and a copy that reads again is
-// asked of no more whether it went or not. What is still to ask is
-// in the state as the disk keeps it between reads.
+// Once the question has gone it is asked no more, and a copy that
+// reads again is asked of no more whether it went or not. What is
+// still to ask is in the state as the disk keeps it between reads.
+// Another question unsent beside it is the next case's.
 #[test]
 fn a_copy_let_go_is_asked_of_until_the_question_goes() {
     let folder = tempfile::tempdir().expect("a folder for the copies");
@@ -566,29 +566,12 @@ fn a_copy_let_go_is_asked_of_until_the_question_goes() {
     // Two lines were due, and the question alone went unsent.
     let unsent = (Vec::new(), question.clone());
     let mut unasked = to_keep(before.clone(), moved.clone(), 2, unsent, NOW);
-    assert!(
-        unasked.unsent.is_empty() && asks(&mut unasked) == question,
-        "a question of a copy let go that went unsent beside a line that went was kept as \
-         owed, or wasn't asked again at the next read: {:?}",
-        unasked.unsent
-    );
     let written = serde_json::to_string(&unasked).expect("the state writes");
     let mut read_back: State = serde_json::from_str(&written).expect("its own writing reads");
     assert!(
-        asks(&mut read_back) == question,
-        "a question still to go wasn't asked by the read that took the state from the disk: \
-         {written}"
-    );
-    // Two questions were due, and the other alone went unsent.
-    let other = Line::asking(KEEPER, "another question of that read".to_owned());
-    let unsent = (Vec::new(), vec![other]);
-    let mut beside = to_keep(before.clone(), moved.clone(), 2, unsent, NOW);
-    let again = asks(&mut beside);
-    assert!(
-        beside.let_go.is_empty() && again.is_empty(),
-        "a question of a copy let go that went was asked again for another's going unsent: \
-         {again:?}, {:?}",
-        beside.let_go
+        unasked.unsent.is_empty() && asks(&mut read_back) == question,
+        "a question of a copy let go that went unsent beside a line that went was kept as \
+         owed, or wasn't asked by the read that took the state from the disk: {written}"
     );
     // It alone was due, and went unsent: the state is as before the read.
     let unsent = (Vec::new(), question.clone());
@@ -616,8 +599,67 @@ fn a_copy_let_go_is_asked_of_until_the_question_goes() {
     );
 }
 
+// Two questions due at one read are each asked again only where it
+// went unsent itself. The one of a record unread that went isn't
+// asked again, a read on, for the last question of a copy let go
+// going unsent beside it; and that last question, once gone, isn't
+// asked again for the other's going unsent, which is asked at the
+// next read with its count of then.
+#[test]
+fn of_two_questions_at_one_read_only_the_one_unsent_is_asked_again() {
+    let folder = tempfile::tempdir().expect("a folder for the copies");
+    let seats = folder.path().join("seats-status.json");
+    fs::write(&seats, "{\"asks\": []}").expect("a record that names no time");
+    let unit = Asked {
+        seats: Some(seats),
+        copies: Some(folder.path().to_owned()),
+        ..Asked::default()
+    };
+    let scene = Scene::new();
+    let asks = |state: &mut State| further(&unit, &scene.look(NOW), state, Ok("")).0;
+    let before = State {
+        blind: BTreeMap::from([("the seats' record".to_owned(), 2)]),
+        ..gone_a_day(&["staging-3-bookings.tsv"])
+    };
+    let mut moved = before.clone();
+    let both = asks(&mut moved);
+    let [of_records, last] = both.as_slice() else {
+        panic!("a record unread a third read and a copy let go didn't ask two: {both:?}");
+    };
+    assert!(
+        of_records
+            .text
+            .contains("its read of the seats' record has failed 3 reads running")
+            && last
+                .text
+                .contains("the copy of the bookings that was there"),
+        "the two questions weren't of the record unread and then of the copy let go: {both:?}"
+    );
+    // The last question of the copy alone went unsent.
+    let unsent = (Vec::new(), vec![last.clone()]);
+    let mut last_unsent = to_keep(before.clone(), moved.clone(), 2, unsent, NOW);
+    assert_eq!(
+        asks(&mut last_unsent),
+        std::slice::from_ref(last),
+        "the question of a record unread that went was asked again for the copy's going \
+         unsent, or the copy's wasn't asked again"
+    );
+    // The question of the record unread alone went unsent.
+    let unsent = (Vec::new(), vec![of_records.clone()]);
+    let mut records_unsent = to_keep(before, moved, 2, unsent, NOW);
+    let again = asks(&mut records_unsent);
+    assert!(
+        matches!(again.as_slice(), [one] if one.asks && one.text.contains(
+            "its read of the seats' record has failed 4 reads running"
+        )),
+        "the copy's last question that went was asked again for the other's going unsent, or \
+         the record's wasn't asked at the next read with its count of then: {again:?}"
+    );
+}
+
 // A copy let go while the question of another is still to go joins
-// that question: the keeper is asked of both in one.
+// that question: the keeper is asked of both in one, and once that
+// one has gone neither is asked of again.
 #[test]
 fn a_copy_let_go_later_joins_the_question_still_to_go() {
     let folder = tempfile::tempdir().expect("a folder for the copies");
@@ -635,11 +677,18 @@ fn a_copy_let_go_later_joins_the_question_still_to_go() {
         "a copy let go beside one whose question was still to go wasn't asked of with it: \
          {due:?}"
     );
+    let mut went = to_keep(State::default(), state, 1, (Vec::new(), Vec::new()), NOW);
+    let after = further(&unit, &Scene::new().look(NOW), &mut went, Ok("")).0;
+    assert_eq!(
+        (after, went.let_go.len()),
+        (Vec::new(), 0),
+        "the one question of two copies let go was asked again once it had gone"
+    );
 }
 
 // A folder emptied lets every copy go at one read, and the keeper is
 // asked of them all in one question, not one for each, the records
-// in the order of their names, which is the order they are read in.
+// in the order of their names.
 #[test]
 fn copies_let_go_at_one_read_are_asked_of_in_one_question() {
     let folder = tempfile::tempdir().expect("a folder for the copies");
