@@ -1082,9 +1082,9 @@ impl Modes {
                 return self.typed_from_the_list(typing);
             }
             (_, KeyCode::Char('-')) if plain => {
-                // Out a level, as in his file buffer: what was typed
-                // narrowed the list he leaves, and goes with it.
-                self.relisted();
+                // Out a level, as in his file buffer. The window says
+                // what's typed over the list he comes out to, since
+                // it knows whether there's one further out at all.
                 return vec![Does::Out];
             }
             (_, KeyCode::Enter) => {
@@ -1100,11 +1100,15 @@ impl Modes {
         vec![Does::Choose(step)]
     }
 
-    /// The finder lists something else, a level out or a level in:
-    /// nothing is typed over the new list and the keys are the list's,
-    /// as his file buffer is in Normal once it shows another folder.
-    pub fn relisted(&mut self) {
-        self.mode = Mode::Listed(String::new());
+    /// The finder lists something else, a level out or a level in,
+    /// with `typed` over it. The keys stay whose they were: the
+    /// prompt's where Return was typed at it, so a name typed on
+    /// narrows the list gone into, and the list's otherwise.
+    pub fn relisted(&mut self, typed: String) {
+        self.mode = match self.mode {
+            Mode::Find(_) => Mode::Find(typed),
+            _ => Mode::Listed(typed),
+        };
     }
 
     /// A key that begins typing from the finder's list. `i`, `a` and
@@ -2126,11 +2130,15 @@ mod tests {
         assert_eq!(modes.mode, Mode::Find("g-".to_owned()));
         pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
         assert_eq!(pressed(&mut modes, &[letter('-')]), [Does::Out]);
-        assert_eq!(
-            modes.mode,
-            Mode::Listed(String::new()),
-            "what narrowed the list he left was kept over the one it's in"
-        );
+        let kept = Mode::Listed("g-".to_owned());
+        assert_eq!(modes.mode, kept, "the window says what's typed out there");
+        // Gone out or in, the keys stay whose they were.
+        modes.relisted("need".to_owned());
+        assert_eq!(modes.mode, Mode::Listed("need".to_owned()));
+        pressed(&mut modes, &[letter('i')]);
+        modes.relisted(String::new());
+        assert_eq!(modes.mode, Mode::Find(String::new()));
+        pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
         // Held with Control it is no key of the list's, as any other.
         let held = key(KeyCode::Char('-'), CONTROL);
         assert_eq!(pressed(&mut modes, &[held]), []);

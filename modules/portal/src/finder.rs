@@ -837,7 +837,7 @@ fn list(
         let mut named = room - waited.map_or(0, |waited| 2 + width(waited));
         // What a cell asks is a word from outside, as its name is.
         let asks = said.asks.map(one_line);
-        let asks = asks.filter(|asks| !asks.is_empty() && named >= brief + 2 + ASKING.1);
+        let asks = asks.filter(|asks| !asks.trim().is_empty() && named >= brief + 2 + ASKING.1);
         // A row that says what its cell asks says the whole of it
         // before its address, which the preview says too.
         let least = asks.as_ref().map_or(NAME, |asks| brief + 2 + width(asks));
@@ -1866,6 +1866,11 @@ mod tests {
                 " ".repeat(17)
             )
         );
+        // An ask of nothing but blanks is no ask: the name is whole.
+        let asks = [pair("LONG01", " \n")];
+        let (rows, _) = drawn(80, 24, &wanting(&found, &asks));
+        let whole = "W A Cell Whose Name Runs On and On Past Its Room  ";
+        assert!(rows[6].trim().starts_with(whole), "{:?}", rows[6]);
     }
 
     #[test]

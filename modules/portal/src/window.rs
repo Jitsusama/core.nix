@@ -1826,7 +1826,10 @@ mod tests {
         );
         assert!(chosen(&opened).ends_with("  2"), "{}", chosen(&opened));
         assert_eq!(row(&opened, ">"), ">", "what he typed came out with him");
-        // There's no further out, which the line says.
+        // There's no further out, which the line says: the choice
+        // and what's typed stay as they were.
+        opened.type_in("/need");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.type_in("-");
         let rows = opened.rows();
         assert!(
@@ -1834,14 +1837,17 @@ mod tests {
             "{:?}",
             rows[23]
         );
+        assert_eq!(row(&opened, ">"), "> need", "what he typed went");
+        opened.type_in("/");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("j-");
         assert!(
-            chosen(&opened).starts_with("Cells  "),
+            chosen(&opened).starts_with("Needs you  "),
             "{}",
             chosen(&opened)
         );
         // Return goes in to the list chosen: the cells that need him,
         // each saying what it asks, the keys the list's still.
-        opened.type_in("j");
         let went = Instant::now();
         opened.returns(went);
         assert_eq!(opened.asked(), ["look MIRROR"]);
@@ -1869,20 +1875,39 @@ mod tests {
             let rows = opened.rows();
             rows.iter().any(|row| row.trim().starts_with(words))
         };
+        let stands = |opened: &mut Opened, gate: &str, mirror: &str| {
+            let gate = json!({"key": "cell:GATE01", "standing": gate});
+            let mirror = json!({"key": "cell:MIRROR", "standing": mirror});
+            let heard = Told::Node(Heard::Answer(json!({"changed": [gate, mirror]})));
+            opened.window.hear(heard).expect("it hears");
+        };
+        stands(&mut opened, "needs-you", "needs-you");
         // Out a level what's typed narrows the lists by their titles,
-        // and Return at the prompt goes in as it does from the list.
+        // and Return at the prompt goes in with the keys still the
+        // prompt's, so what's typed on narrows the list gone into.
         opened.type_in("-/need");
         assert!(listed(&opened, "Portal  "), "{:#?}", opened.rows());
         assert!(!listed(&opened, "Cells  "), "a title that doesn't answer");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
         assert!(listed(&opened, "Needs you  "), "{:#?}", opened.rows());
-        assert!(listed(&opened, "The Mirror Builds"), "{:#?}", opened.rows());
-        assert_eq!(opened.window.modes.mode, Mode::Listed(String::new()));
-        // The mirror stops needing him: the list has nothing in it,
+        assert!(
+            listed(&opened, "W The Mirror Builds"),
+            "{:#?}",
+            opened.rows()
+        );
+        assert!(listed(&opened, "W Gate on a Room"), "{:#?}", opened.rows());
+        assert_eq!(opened.window.modes.mode, Mode::Find(String::new()));
+        opened.type_in("gat");
+        assert!(listed(&opened, "W Gate on a Room"), "{:#?}", opened.rows());
+        assert!(
+            !listed(&opened, "W The Mirror"),
+            "a cell that doesn't answer"
+        );
+        opened.press(KeyCode::Char('u'), KeyModifiers::CONTROL);
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // Neither needs him any longer: the list has nothing in it,
         // and says so in its own words.
-        let moved = json!({"changed": [{"key": "cell:MIRROR", "standing": "quiet"}]});
-        let heard = Told::Node(Heard::Answer(moved));
-        opened.window.hear(heard).expect("it hears");
+        stands(&mut opened, "moving", "quiet");
         assert!(listed(&opened, "no cell needs you"), "{:#?}", opened.rows());
         // :ls over it leaves him in the list he is in, and out and in
         // again is every cell, as the finder first floated.
@@ -1893,9 +1918,15 @@ mod tests {
         let caret = opened.window.frame().caret.expect("a caret");
         let left = opened.rows()[usize::from(caret.row)].trim().to_owned();
         assert!(
-            left.starts_with("Needs you  "),
-            "the choice left it: {left}"
+            left.starts_with("Needs you  ") && left.ends_with("  0"),
+            "the choice left it, or it counts cells that have gone: {left}"
         );
+        assert!(
+            listed(&opened, "> need"),
+            "his find didn't come out with him"
+        );
+        opened.type_in("/");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.type_in("gg");
         opened.asked();
         opened.returns(Instant::now() + Duration::from_secs(2));

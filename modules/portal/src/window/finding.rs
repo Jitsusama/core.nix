@@ -23,6 +23,8 @@ pub(super) struct Finding {
     /// Which list it shows: every cell as it floats, and another once
     /// he has gone out a level and in to it.
     lists: Lists,
+    /// What was typed a level out as he went in, which `-` goes out to.
+    outer: String,
     /// The rows that answer what's typed, and how many the list holds
     /// with nothing typed.
     found: Vec<Found>,
@@ -114,31 +116,36 @@ impl<Out: Write> Window<Out> {
     /// Goes out a level from the finder's list, as `-` goes up to the
     /// folder that holds the one his file buffer shows: to the list
     /// that names each thing the finder lists, the choice on the one
-    /// he came out of, with nothing typed over it. From that list
-    /// there's no further out, which it says.
+    /// he came out of, with what he typed there. From that list
+    /// there's no further out, which it says, changing nothing.
     pub(super) fn out(&mut self) {
         if !self.floats() {
             return;
         }
         let from = self.finding.lists;
+        if from == Lists::All {
+            self.modes.note = Some(vec!["nothing is further out".to_owned()]);
+            return;
+        }
+        let typed = std::mem::take(&mut self.finding.outer);
         self.forgets();
+        self.modes.relisted(typed);
         self.finding.lists = Lists::All;
         self.finding.order.clone_from(&self.order);
         self.find();
         let choice = &mut self.finding.choice;
         choice.rest_on(from.title(), &self.finding.found);
-        if from == Lists::All {
-            self.modes.note = Some(vec!["nothing is further out".to_owned()]);
-        }
     }
 
     /// Goes in to a list from the one that names it, as Return goes
-    /// into a folder: nothing is typed over it and the keys stay the
-    /// list's, the choice on its first row.
+    /// into a folder: nothing is typed over it, the choice is on its
+    /// first row, and the keys stay the prompt's or the list's.
     fn goes_in(&mut self, lists: Lists) {
+        let outer = self.sought().unwrap_or_default().to_owned();
         self.forgets();
         self.finding.lists = lists;
-        self.modes.relisted();
+        self.finding.outer = outer;
+        self.modes.relisted(String::new());
         self.choose(Step::First);
     }
 
