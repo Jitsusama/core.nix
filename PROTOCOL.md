@@ -10712,7 +10712,11 @@ has most often ended by the time the wait is over, and read again
 then the person's own start was told as `unknown`'s, refused the
 room it had waited for and sent on to a make. The room's time is said
 only while a start it linked for waits, answered or not, so a start
-asked after that waits beside none. Any other start asked after the
+asked after that waits beside none. One that waits beside already
+waits on for what was left of the room's time as its wait began,
+though the start the room linked for is dropped meanwhile: the room
+is handed what it lacks over its link, whatever becomes of that
+start. Any other start asked after the
 room linked is judged on the
 room's word as it stands (one asked again under the same name joins
 the first). One that costs is started only for a

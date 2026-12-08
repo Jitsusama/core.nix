@@ -64684,6 +64684,66 @@ esac
         );
     }
 
+    // Our judge's question on that pin (2026-12-08): a start that
+    // waits beside already is not woken as the start the room linked
+    // for is dropped, though one asked after waits beside none. It is
+    // meant, and nothing held it: a room is handed what it lacks
+    // whether or not the start it linked for still waits, so a start
+    // beside it waits on for what was left of the room's time as its
+    // wait began, through a move that mends nothing, and is placed
+    // there once the room is fed. Woken by the drop, it went on to a
+    // make beside a room minutes from being fed.
+    #[tokio::test]
+    async fn a_start_beside_waits_on_once_the_start_the_room_linked_for_was_dropped() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut first =
+            Box::pin(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut first.as_mut(), &mut dials).await;
+        osprey_links_lacking(&skiff, &["delta"]);
+        assert!(
+            turn(&mut first.as_mut()).await.is_none(),
+            "the start osprey linked for waits for its room to be fed"
+        );
+        let mut second =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_beside(&mut second).await;
+        drop(first);
+        assert!(
+            skiff.lock().feeding.is_empty(),
+            "osprey's time is said no longer, the start it linked for dropped"
+        );
+        // Looked at again with the time said by none: the room still
+        // lacks the thing, and its time as the wait began still runs.
+        for _ in 0..3 {
+            osprey_reads(&skiff, |_| {});
+            for _ in 0..8 {
+                let answered = turn(&mut second).await;
+                assert!(
+                    answered.is_none(),
+                    "the start beside waits on, the room's time still running: {answered:?}"
+                );
+                tokio::task::yield_now().await;
+            }
+        }
+        osprey_links_lacking(&skiff, &[]);
+        let asked = tokio::time::timeout(PATIENCE, &mut second)
+            .await
+            .expect("its room fed, it waits no longer")
+            .expect_err("no link reaches osprey in this test");
+        assert!(
+            asked.contains(ASKED_OF_OSPREY) && !asked.contains("was given"),
+            "fed, it was placed on osprey and asked there: {asked}"
+        );
+        assert!(
+            (crate::lines::said().iter())
+                .any(|line| line.ends_with("that waited beside the one it linked for is placed")),
+            "the log is told its wait ended as the room was fed: {:?}",
+            crate::lines::said()
+        );
+    }
+
     #[tokio::test]
     async fn a_reopening_waits_beside_no_start() {
         let dir = tempfile::tempdir().expect("a temporary folder");
