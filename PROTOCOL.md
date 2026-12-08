@@ -7294,6 +7294,18 @@ session says of itself:
   takes any carry, strict sessions too, under its own fences as the
   Mac does. A machine this node made leaves when its make ends, as
   the node's book says, whatever it declares.
+- The machine it goes to refuses none of its starts outright. The
+  start that brings a session back tolerates no taint, and placement
+  refuses a machine carrying one whose effect is `never` whoever
+  names it: one it declares, one its measures give, or one this node
+  gives it, as from its maker's marks or the taints file. Asked once
+  the session had ended here, that start would begin nowhere. So a
+  carry this node tells, an orchestrator's, a session's of itself, a
+  seat's own or one it makes to ease its machine, is refused before
+  the session is told, as `HARBOR isn't carried to tern, as the
+  start that brings it back there would be refused: tern refuses:
+  not yet keyed`, the taint's reason on one line, 200 characters of
+  it at most. A taint that only would rather not refuses none.
 - The fence it names is never looser than its process shows. The
   node reads the proved owner's process: `PI_SANDBOX` in the
   environment it began with (`strict` or `fence`), and, for a pi that
