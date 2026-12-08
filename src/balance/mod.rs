@@ -2082,4 +2082,50 @@ mod tests {
             "too far behind, as before"
         );
     }
+
+    // Our council on the turns by name (8 December 2026): no case put
+    // a machine with nothing to move between two that name a session.
+    #[test]
+    fn a_turn_carries_across_a_machine_with_nothing_to_move() {
+        let realm = [
+            machine("osprey", 12, 48, 41, 86.0, 40),
+            machine("skiff", 12, 48, 41, 90.0, 40),
+            machine("wren", 12, 48, 41, 88.0, 40),
+            machine("kestrel", 16, 64, 40, 4.6, 20),
+            machine("tern", 16, 64, 30, 20.0, 20),
+        ];
+        let sessions = [
+            waiting("C", "osprey", "22:50"),
+            session("B", "skiff", "busy"),
+            waiting("W", "wren", "22:50"),
+        ];
+        let reading = read(&realm, &sessions, now());
+        assert_eq!(
+            ["osprey", "skiff", "wren"].map(|name| would_move(&reading, name)),
+            [
+                json!({"session": "C", "to": "kestrel"}),
+                json!({"to": "kestrel"}),
+                json!({"session": "W", "to": "tern"}),
+            ],
+            "the one after it takes the second turn, not the third or the first"
+        );
+    }
+
+    // And the same council: the case named for the whole load passed
+    // with the processor read alone. Beside it, this one passes with
+    // neither the processor nor the memory alone.
+    #[test]
+    fn the_lightest_with_room_weighs_its_memory_beside_its_processor() {
+        let realm = [
+            machine("osprey", 12, 48, 41, 86.0, 40),
+            machine("kestrel", 16, 64, 40, 4.6, 20),
+            machine("tern", 16, 64, 60, 20.0, 20),
+        ];
+        let sessions = [waiting("C", "osprey", "22:50")];
+        assert_eq!(
+            would_move(&read(&realm, &sessions, now()), "osprey"),
+            json!({"session": "C", "to": "tern"}),
+            "kestrel's processor is the quieter, and more of its memory is used"
+        );
+    }
 }
