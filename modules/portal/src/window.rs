@@ -2300,6 +2300,59 @@ mod tests {
     }
 
     #[test]
+    fn a_word_typed_over_a_quest_s_cells_is_searched_across_what_they_say() {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 30));
+        opened.until("ready");
+        // Each cell works on a quest of its own.
+        let alone = |cell: &str| json!({"key": format!("cell:{cell}"), "quest": cell});
+        node_says(&mut opened, &[alone("GATE01"), alone("MIRROR")]);
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("-/que");
+        let went = Instant::now();
+        opened.returns(went);
+        opened.type_in("gat");
+        opened.gathers();
+        opened.returns(went + Duration::from_secs(2));
+        assert_eq!(opened.gathers(), 1, "going in to a quest's cells");
+        // Until the node has listed what the cells say, a word finds
+        // a cell by what it goes by alone, as before.
+        opened.type_in("gate");
+        let titled = opened.starting("Gate on a Room  ");
+        assert!(titled.ends_with("  1 of 1"), "by its name: {titled}");
+        for _ in "gate".chars() {
+            opened.press(KeyCode::Backspace, KeyModifiers::NONE);
+        }
+        node_lists(&mut opened, "Mirroring the rooms");
+        let titled = opened.starting("Gate on a Room  ");
+        assert!(titled.ends_with("  1 of 1"), "nothing typed: {titled}");
+        // Letters the gate says and doesn't go by keep that line
+        // under it, and the mirror, which says them too, is another
+        // quest's.
+        opened.type_in("ing");
+        let titled = opened.starting("Gate on a Room  ");
+        assert!(titled.ends_with("  2 of 3"), "its cell and line: {titled}");
+        let rows = opened.rows();
+        let other = rows[..29].iter().any(|row| row.contains("Mirroring"));
+        assert!(!other, "another quest's cell is searched: {rows:#?}");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("j");
+        assert_eq!(opened.rested_on(), "now       Reading the room's log");
+        // Return on the line goes to the cell that says it, which is
+        // the one shown: the finder is put away over it.
+        opened.asked();
+        opened.returns(went + Duration::from_secs(4));
+        let asked = opened.asked();
+        let last = asked.last().map(String::as_str);
+        assert_eq!(
+            last,
+            Some("look away"),
+            "Return on a line of the cell shown"
+        );
+        assert!(!opened.window.floats(), "the finder wasn't put away");
+    }
+
+    #[test]
     fn a_quest_s_name_searches_its_cells_and_no_lines_are_asked_for_with_no_finder() {
         let mut opened = opened_in("echo ready; sleep 30", (80, 30));
         opened.until("ready");

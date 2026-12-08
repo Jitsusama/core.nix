@@ -254,6 +254,27 @@ pub fn answering(all: Vec<Under>, typed: &str, quest: impl Fn(&Cell) -> String) 
     all.into_iter().filter_map(within).collect()
 }
 
+/// The cells of one quest that answer what's typed, in the order
+/// `lane` has them: each that says something that answers, with
+/// those lines under it as `said` has them, which is `answering`'s
+/// of every cell, and each of `named`, the ones that go by what's
+/// typed, though it say nothing. With nothing typed no line is under
+/// any: the quest's cells alone, as its list is before a word is
+/// looked for across them.
+pub fn within(lane: &[Cell], named: &[Cell], said: Vec<Under>, typed: &str) -> Vec<Under> {
+    let mut said: HashMap<String, Vec<Line>> = said
+        .into_iter()
+        .filter(|_| !typed.trim().is_empty())
+        .map(|(cell, lines)| (cell.address, lines))
+        .collect();
+    let goes_by = |cell: &Cell| named.iter().any(|held| held.address == cell.address);
+    let answers = |cell: &Cell| {
+        let lines = said.remove(&cell.address);
+        (lines.is_some() || goes_by(cell)).then(|| (cell.clone(), lines.unwrap_or_default()))
+    };
+    lane.iter().filter_map(answers).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -492,6 +513,35 @@ mod tests {
         assert_eq!(both[2..4], over, "what it asks, then did");
         let last = "  did weighing in The gate's hinges  core.nix";
         assert_eq!(both[8..11], [last, gate[4], gate[5]], "then what he said");
+    }
+
+    #[test]
+    fn a_word_is_looked_for_across_one_quest_s_cells_with_what_each_says_under_it() {
+        let cells = three();
+        let lane = &cells[..2];
+        let find = |typed: &str, named: &[Cell]| {
+            let all = among(&cells, &listed(), &wants(), &told());
+            let said = answering(all, typed, |_| String::new());
+            rows(&within(lane, named, said, typed))
+        };
+        // Nothing typed, every cell of the quest goes by it, and no
+        // line is under any.
+        let bare = ["Gate Keeper", "The Mirror Builds"];
+        assert_eq!(find("", lane), bare, "its cells alone");
+        assert_eq!(find("  ", lane), bare, "blanks are nothing typed");
+        // A word one says keeps that cell with the line, though no
+        // cell goes by it; another quest's cell that says it is none.
+        let says = ["Gate Keeper", "  now       Reading the room's log"];
+        assert_eq!(find("reading", &[]), says, "by what a cell says");
+        assert_eq!(find("zones", &[]), [""; 0], "said to another quest's cell");
+        // A cell that goes by the word and says nothing that holds
+        // it is a row still, in the quest's order.
+        let both = ["Gate Keeper", "  now       Reading the room's log", bare[1]];
+        assert_eq!(
+            find("reading", &lane[1..]),
+            both,
+            "one by name, one by a line"
+        );
     }
 
     /// What the node lists of what the cells murmured, each said at
