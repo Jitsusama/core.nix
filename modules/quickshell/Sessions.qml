@@ -5403,7 +5403,9 @@ Singleton {
     // Run inside the node's telling of a session's line (PiSource.qml's
     // resort), it says what it took in two parts while an opening listens:
     // working out what moved, and setting it, which runs every reader of
-    // the lists there and then, less what a reader says of itself.
+    // the lists there and then, less what a reader says of itself, with
+    // who's present made again and its ask. Run from a window's line too,
+    // inside no telling, it says neither there (Hearing.read).
     function relive() {
         const from = Hearing.reading();
         // It reads nothing but its record, which Pi.keptBy relies on.

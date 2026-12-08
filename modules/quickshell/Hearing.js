@@ -252,10 +252,14 @@ function counted(by, length) {
 // A place can be a daemon's own word, as the day the agents' rows are
 // watched by is, and the name goes to the journal, so it's said plain.
 // One that watches no place says who reads it, where its owner names one
-// (`readBy`): six of the shell's connections go to a realm's node, for
-// its sessions, runs, talks, machines twice and a carry, and "hearing a
-// line from mycelium/work" led the longest stall of 5 of Joel's 7
-// openings on 2026-12-08, 14 to 65 ms, with nothing to say whose it was.
+// (`readBy`): eleven of the shell's connections go to a realm's node,
+// for its sessions, runs, talks, machines twice, a carry, the waits,
+// their verdicts and quests, the queue and the void's answers, and
+// "hearing a line from mycelium/work" led the longest stall of 5 of
+// Joel's 7 openings on 2026-12-08, 14 to 65 ms, with nothing to say
+// whose it was. Each says who reads it, which
+// every-connection-to-a-node-says-who-reads-it holds: the first count
+// here was six, and five went on unnamed (#8948's round).
 function notedAs(by, watching, readBy) {
     const plain = said => (typeof said === "string" ? said.replace(NOT_PLAIN, "") : "");
     const place = plain(watching?.place) || plain(readBy);

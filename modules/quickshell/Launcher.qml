@@ -15453,16 +15453,21 @@ Scope {
         const stallAt = feltTicks.stallAt;
         // With the daemon lines heard in it, whose hearing nothing here
         // spans (Hearing.noted).
-        const heard = Hearing.listen(false);
+        const spans = feltSpans.concat(Hearing.listen(false));
         const ranInto = stalled > 0
-            ? Pacing.stallSpent(feltSpans.concat(heard), stallAt, stallAt + feltTicks.stall) : "";
+            ? Pacing.stallSpent(spans, stallAt, stallAt + feltTicks.stall) : "";
+        // What ran in the stall it was usable only after, which the line
+        // says where its head names another (Felt.said).
+        const held = feltWatch.held;
+        const heldBy = held === null ? ""
+            : Pacing.stallSpent(spans, held.stallAt, held.stallAt + held.stall);
         const tail = Collector.collectorSaid(feltTicks.stallCollected,
             Heap.collected() - feltCollectedFrom)
             + Collector.standingSaid(feltTicks.stallCollected, feltTicks.asked)
             + Thread.said(feltTicks.stall, feltTicks.stallThread, "the stall");
         feltSpans = [];
         console.info("launcher: " + Felt.said(feltWatch, { from: feltFrom, chord: feltFromChord,
-            now, up: cardUp, again: again === true, ranInto, tail }));
+            now, up: cardUp, again: again === true, ranInto, heldBy, tail }));
     }
     Timer {
         id: feltTicking
