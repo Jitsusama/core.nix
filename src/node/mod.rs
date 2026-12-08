@@ -7692,7 +7692,7 @@ impl<S: Store> Shared<S> {
         named_by_book(&mut sessions, &self.starts);
         let mut inner = self.lock();
         let events = inner.state.set_sessions(sessions);
-        self.ends.heard(reading.whole);
+        self.ends.heard(reading.whole && !reading.left_out);
         // Said while the sessions it set are still held, so a look
         // at what a room's seats are owed reads them with this
         // judgement's word and no other's.
@@ -8113,10 +8113,11 @@ impl<S: Store> Shared<S> {
                 said!("{why}");
             }
         };
-        // A reading that came up short says nothing of the sessions
-        // it left out: each may stand as it did.
+        // A reading that came up short, or left a presence file
+        // out, says nothing of the sessions it missed: each may
+        // stand as it did.
         if self.ends.short() {
-            return unread("the presences of its sessions came up short".to_owned());
+            return unread("not every presence here could be read".to_owned());
         }
         let parked = match every::parked(&self.parked, &self.held) {
             Ok(parked) => parked,

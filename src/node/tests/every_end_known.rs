@@ -8,8 +8,6 @@
 //! through a turn, and a node started over a line that left at the
 //! last time there is.
 
-use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
-
 use super::every_end::{began, ended, looks, session};
 use super::told_lost::{ended_here, started};
 use super::*;

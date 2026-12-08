@@ -302,9 +302,11 @@ impl Ends {
     }
 
     /// Takes in whether the node's last reading of the presences was
-    /// `whole`. One that came up short says nothing of the sessions
-    /// it left out, each of which may stand as it did, so no end is
-    /// told from it, nor until a look at a whole one.
+    /// `whole`: held every presence there was, with no file of one
+    /// read as none. One that came up short, or left a file out,
+    /// says nothing of the sessions it missed, each of which may
+    /// stand as it did, so no end is told from it, nor until a look
+    /// at a whole one.
     pub fn heard(&self, whole: bool) {
         let mut kept = self.lock();
         self.short.store(!whole, Ordering::SeqCst);
@@ -312,10 +314,16 @@ impl Ends {
     }
 
     /// Whether the node's last reading of the presences came up
-    /// short ([`Self::heard`]).
+    /// short or left one out ([`Self::heard`]).
     #[must_use]
     pub fn short(&self) -> bool {
         self.short.load(Ordering::SeqCst)
+    }
+
+    /// When the record began.
+    #[must_use]
+    pub fn began(&self) -> jiff::Timestamp {
+        self.lock().began
     }
 
     /// Takes in one look at the sessions here, at `now`: each of
@@ -569,13 +577,22 @@ impl Ends {
 #[must_use]
 pub fn kept_in(file: &Path) -> Ends {
     let now = jiff::Timestamp::now();
-    Ends::kept_in(file.to_path_buf(), now).unwrap_or_else(|error| {
+    let ends = Ends::kept_in(file.to_path_buf(), now).unwrap_or_else(|error| {
         said!(
             "the sessions this node saw end for good can't be read, so it knows of none \
              that ended or left before now, and says ended of none of them: {error}"
         );
         Ends::keeping_in(Some(file.to_path_buf()), now)
-    })
+    });
+    let began = ends.began();
+    if now < began {
+        said!(
+            "the record of the sessions this node saw end for good says it began at \
+             {began}, later than this node's clock reads, so it notes no session as \
+             ended until then"
+        );
+    }
+    ends
 }
 
 /// The sessions of `sessions` that a machine other than `here` says
@@ -583,7 +600,8 @@ pub fn kept_in(file: &Path) -> Ends {
 /// it could have said anything here: [`LEFT_WITHIN`] after that
 /// machine last heard it, or after `now` where that reads as no
 /// time. A node holds one presence a session, so each stands however
-/// that machine says.
+/// that machine says. A stub another machine relayed counts as that
+/// machine's word on purpose: it keeps an end back and makes none.
 #[must_use]
 pub fn away(
     sessions: &[Session],
@@ -603,7 +621,10 @@ pub fn away(
 /// passes for no park: those the harness marked in `markers`, and
 /// each a mark the node kept in `held` names, whatever is read of its
 /// hold, since a hold whose record can't be read is in no list while
-/// its holder may run.
+/// its holder may run. That is wider than what wakes a session
+/// ([`crate::node::worker::stands`]), which counts a mark only where
+/// a hold parked now lists it, on purpose: a mark that outlived its
+/// hold keeps its session from reading ended, and makes no end.
 ///
 /// # Errors
 ///
