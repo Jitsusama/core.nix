@@ -43473,6 +43473,71 @@ mod tests {
         );
     }
 
+    /// Skiff's end with tern, the home that made it, as
+    /// [`skiff_linking`] links the two, but that tern's hello is one
+    /// from before the word `lists`.
+    async fn skiff_linking_an_older_home(skiff: &Memory, kept: &std::path::Path) -> SkiffsLink {
+        let (near, pipe) = tokio::io::duplex(1 << 16);
+        let shaped = |connection: Connection| Connection {
+            worker: false,
+            ..connection
+        };
+        let by = Proven {
+            by: member("skiff"),
+            far: "tern".to_owned(),
+        };
+        let end = end_admitting((skiff, by), near, (kept, true), (places_in(kept), shaped));
+        let (reading, mut writing) = tokio::io::split(pipe);
+        let lines = BufReader::new(reading).lines();
+        let mut opening = HOME.opening(&["lane-9"], "link-older");
+        let Frame::Hello(hello) = &opening[0] else {
+            panic!("an opening begins with a hello");
+        };
+        let mut wired = serde_json::to_value(hello).expect("a hello says itself");
+        let words = wired.as_object_mut().expect("a hello is words by name");
+        words.remove("lists");
+        opening[0] = Frame::Hello(serde_json::from_value(wired).expect("a hello"));
+        says(&mut writing, &opening).await;
+        until(skiff, |store| {
+            (store.presences().iter()).any(|one| one.session == "link-older")
+        })
+        .await;
+        (end, lines, writing)
+    }
+
+    // Who lives on the room beside a room is told to the machine that
+    // made it alone, which is told its every session already: never
+    // to a desk that made nobody here, nor to an end whose word that
+    // it made this room no pinned key backs. Nor to a maker's end
+    // from before the word `lists`: it lets each such word go with a
+    // line in its log, and a room says one again as its session's
+    // state moves, so Joel's node, on an older build than its rooms,
+    // would log a line for each such move.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_tells_who_lives_beside_it_to_no_end_but_a_maker_that_takes_the_word() {
+        for far in [DESK, BY_NO_KEY] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let skiff = skiff_beside_wren(&["wren01"]);
+            let room = dir.path().join("room");
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), far).await;
+            let heard = said_before(&skiff, &mut lines, "tide01").await;
+            assert!(
+                !heard.iter().any(|frame| said_to_live_on(frame).is_some()),
+                "{} is told of no session living on wren: {heard:?}",
+                far.machine
+            );
+        }
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_beside_wren(&["wren01"]);
+        let room = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking_an_older_home(&skiff, &room).await;
+        let heard = said_before(&skiff, &mut lines, "tide01").await;
+        assert!(
+            !heard.iter().any(|frame| said_to_live_on(frame).is_some()),
+            "a maker from before the word is told of no session living on wren: {heard:?}"
+        );
+    }
+
     // A sibling's node that takes a build says each session ended and
     // then drops its link: nothing is held through it by then, and the
     // room is still not left the time an end is held with no word of
