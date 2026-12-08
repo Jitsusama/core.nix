@@ -63,7 +63,7 @@ pub mod title;
 pub mod turn;
 
 pub use fence::{fenced_by, fenced_in, say_fenced};
-pub use named::{again, name_next, name_resume, next, resume};
+pub use named::{AGAIN_SAID, WAKE_SAID, again, name_next, name_own, name_resume, next, resume};
 
 use std::fs;
 use std::io;

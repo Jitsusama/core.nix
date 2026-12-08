@@ -225,8 +225,10 @@ fn answering(dir: &Path, id: &str) -> io::Result<Answers> {
             // Nor is one whose record is longer than is read, which may
             // well run: what it names can't be told, and its record and
             // socket gone would leave its program where nothing finds it.
-            // Who answers at its socket is its holder, whatever it names.
+            // Who answers at its socket is its holder, whatever it names,
+            // where that socket is its own ([`its_own`]).
             if let Some(long) = longer(dir, id)
+                && its_own(&socket(dir, id))
                 && let Ok(answers) = std::os::unix::net::UnixStream::connect(socket(dir, id))
             {
                 let holder = listens(answers);
@@ -259,6 +261,21 @@ fn answering(dir: &Path, id: &str) -> io::Result<Answers> {
         ));
     }
     Ok(Answers::Read(one))
+}
+
+/// Whether what stands at `socket`, a hold's, is a socket itself and
+/// under that one name, as the one its holder bound there is: asked of
+/// the name and through no link. A connection follows a link, and a
+/// second name of another's socket reaches that one, so either laid
+/// there beside an over-long record would have whoever listens
+/// elsewhere named as the holder to end (HBZALA 91bc0037 on #1707).
+/// Such a one is as a holder gone. What stands there may still change
+/// between this look and the connection after it, for whoever writes
+/// in the folder of holds, which is its account's alone.
+fn its_own(socket: &Path) -> bool {
+    use std::os::unix::fs::{FileTypeExt as _, MetadataExt as _};
+    fs::symlink_metadata(socket)
+        .is_ok_and(|found| found.file_type().is_socket() && found.nlink() == 1)
 }
 
 /// The process that listens at the far end of `answers`, a connection
@@ -828,6 +845,56 @@ mod tests {
             !dir.path().join("short1.json").exists(),
             "a record that reads goes, whatever answers"
         );
+    }
+
+    // HBZALA 91bc0037 on #1707, 8 December 2026: a connection follows a
+    // link, so an over-long record beside a link to any socket had the
+    // next end of it signal whatever listens where the link leads. Only
+    // a socket that stands there itself, under that one name, is its
+    // holder's.
+    #[test]
+    fn a_hold_whose_record_is_longer_than_is_read_ends_no_listener_a_link_leads_to() {
+        const TEST: &str =
+            "a_hold_whose_record_is_longer_than_is_read_ends_no_listener_a_link_leads_to";
+        if crate::stand_in::listening() {
+            return;
+        }
+        let test = format!("{}::{TEST}", module_path!());
+        let dir = tempfile::tempdir().expect("a folder");
+        let elsewhere = tempfile::tempdir().expect("another's folder");
+        let anothers = elsewhere.path().join("anothers.sock");
+        let listening = crate::stand_in::listens(&anothers, &test, false);
+        let (named, running) = (holder(), program("echo ready; sleep 1000 & wait"));
+
+        let symbolic: fn(&Path, &Path) -> io::Result<()> =
+            |to, at| std::os::unix::fs::symlink(to, at);
+        let hard: fn(&Path, &Path) -> io::Result<()> = |to, at| fs::hard_link(to, at);
+        for (id, linked) in [("linked1", symbolic), ("linked2", hard)] {
+            drop(holds(dir.path(), id, named.pid(), running.pid()));
+            let record = dir.path().join(format!("{id}.json"));
+            let mut long = fs::read(&record).expect("its record");
+            long.resize((8 << 20) + 1, b' ');
+            fs::write(&record, long).expect("it is written longer");
+            fs::remove_file(socket(dir.path(), id)).expect("its socket goes");
+            linked(&anothers, &socket(dir.path(), id)).expect("a link stands in its place");
+
+            let error = end(dir.path(), id, Duration::from_secs(1))
+                .expect_err("no holder answers at a socket of its own");
+            assert_eq!(error.kind(), io::ErrorKind::NotFound, "{id}: {error}");
+            assert!(
+                runs(listening.pid()),
+                "{id}: what listens where the link leads is told nothing"
+            );
+            assert!(
+                !record.exists() && fs::symlink_metadata(socket(dir.path(), id)).is_err(),
+                "{id}: its record and the link go as a gone holder's"
+            );
+            assert!(anothers.exists(), "{id}: and the socket it led to stands");
+            assert!(
+                runs(named.pid()) && runs(running.pid()),
+                "{id}: nothing its unread record names is signalled"
+            );
+        }
     }
 
     // The usual end of a pi's hold: it parks, leaving its command and its

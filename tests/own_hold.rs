@@ -1,9 +1,9 @@
 //! What `holds self` does where no worker socket is named, as in a hold
 //! on the person's own machine: the hold its holder named to it is the
 //! one meant, so its end is asked of the node as `holds ID end` asks
-//! it, and its parked mark is written where its holder said. Only a
-//! terminal in no hold at all has nothing to end or park, and is told
-//! that, with the command that ends one.
+//! it, and its parked mark and its next program are written where its
+//! holder said. Only a terminal in no hold at all has nothing to end,
+//! park or name, and is told that, with the command that does it.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::UnixListener;
@@ -50,6 +50,8 @@ fn held(home: &Path, words: &[&str], told: &[(&str, &Path)]) -> Output {
         .env_remove("MYCELIUM_WORKER_SOCKET")
         .env_remove("MYCELIUM_HELD")
         .env_remove("MYCELIUM_PARKED")
+        .env_remove("MYCELIUM_AGAIN")
+        .env_remove("MYCELIUM_WAKE")
         .stdin(Stdio::null());
     for (name, value) in told {
         command.env(name, value);
@@ -145,8 +147,78 @@ fn a_hold_told_no_worker_socket_is_marked_parked_where_its_holder_said() {
     );
 }
 
+// KP0L6A 5b10b930, 8 December 2026, on Joel's word of the day before
+// that every machine does every thing: `holds self again` typed in a
+// hold on his own machine answered "no worker socket is named here, so
+// no hold names its own next program", though its holder had named it
+// the file its next program goes in, and the one that starts it at once.
 #[test]
-fn a_terminal_in_no_hold_is_told_so_and_what_ends_or_parks_one() {
+fn a_hold_told_no_worker_socket_names_its_next_program_where_its_holder_said() {
+    let home = tempfile::tempdir().expect("a home");
+    let (naming, wake) = (
+        home.path().join("5e551011.again"),
+        home.path().join("5e551011.wake"),
+    );
+    let told = [
+        ("MYCELIUM_HELD", Path::new("5e551011")),
+        ("MYCELIUM_AGAIN", naming.as_path()),
+        ("MYCELIUM_WAKE", wake.as_path()),
+    ];
+    let words = ["holds", "self", "again", "--", "pi", "--session", "01a2-ab"];
+
+    let ran = held(home.path(), &words, &told);
+
+    let why = said(&ran.stderr);
+    assert!(ran.status.success(), "it is named: {why}");
+    assert_eq!(
+        said(&std::fs::read(&naming).expect("its next program is named")),
+        r#"["pi","--session","01a2-ab"]"#,
+        "the command is written whole where its holder reads it"
+    );
+    assert!(!wake.exists(), "and nothing wakes it unasked");
+    assert_eq!(
+        said(&ran.stdout).trim(),
+        r#"{"Ok":{"Named":{"held":"5e551011"}}}"#,
+        "it says so, as a room's node does"
+    );
+    let left: Vec<_> = std::fs::read_dir(home.path())
+        .expect("its folder")
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .filter(|name| name.starts_with('.'))
+        .collect();
+    assert!(left.is_empty(), "nothing half written is left: {left:?}");
+
+    // Asked to start it at once, its wake is written too, as a program
+    // that wakes itself writes it.
+    let mut at_once = vec!["holds", "self", "again", "--at-once", "--", "pi"];
+    at_once.extend(["--session", "01a2-cd"]);
+    let ran = held(home.path(), &at_once, &told);
+    assert!(ran.status.success(), "{}", said(&ran.stderr));
+    assert_eq!(
+        said(&std::fs::read(&naming).expect("it is named again")),
+        r#"["pi","--session","01a2-cd"]"#,
+        "the later naming stands"
+    );
+    assert!(wake.exists(), "and its wake stands");
+
+    // A wake that can't be written leaves no naming half made.
+    let nowhere = home.path().join("none").join("5e551011.wake");
+    let told = [
+        ("MYCELIUM_HELD", Path::new("5e551011")),
+        ("MYCELIUM_AGAIN", naming.as_path()),
+        ("MYCELIUM_WAKE", nowhere.as_path()),
+    ];
+    let failed = held(home.path(), &at_once, &told);
+    assert!(
+        !failed.status.success() && said(&failed.stdout).is_empty(),
+        "it is named nothing: {}",
+        said(&failed.stderr)
+    );
+    assert!(!naming.exists(), "and the naming is taken back");
+}
+
+#[test]
+fn a_terminal_in_no_hold_is_told_so_and_what_ends_parks_or_names_one() {
     let home = tempfile::tempdir().expect("a home");
     let (socket, asked) = node(home.path());
     let socket = socket.to_str().expect("a path of text");
@@ -157,6 +229,10 @@ fn a_terminal_in_no_hold_is_told_so_and_what_ends_or_parks_one() {
             "holds ID end",
         ),
         (&["holds", "self", "park"][..], "holds self park"),
+        (
+            &["holds", "self", "again", "--", "pi"][..],
+            "holds ID again",
+        ),
     ] {
         let ran = held(home.path(), words, &[]);
         let why = said(&ran.stderr);

@@ -585,29 +585,6 @@ fn a_session_has_its_own_hold_marked_parked_by_a_command() {
     assert!(taken(&asked).is_empty(), "and the node is asked nothing");
 }
 
-#[test]
-fn a_session_told_no_worker_socket_names_no_program_for_itself() {
-    let home = tempfile::tempdir().expect("a home");
-
-    let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
-        .args(["--realm", "work", "holds", "self", "again", "--", "pi"])
-        .env("HOME", home.path())
-        .env("XDG_RUNTIME_DIR", home.path().join("r"))
-        .env("XDG_STATE_HOME", home.path().join("s"))
-        .env_remove("AGENTS_RUNTIME_DIR")
-        .env_remove("MYCELIUM_WORKER_SOCKET")
-        .stdin(Stdio::null())
-        .output()
-        .expect("mycelium runs");
-
-    let said = String::from_utf8_lossy(&ran.stderr);
-    assert!(!ran.status.success(), "it named nothing: {said}");
-    assert!(
-        said.contains("no worker socket is named here"),
-        "it says why: {said}"
-    );
-}
-
 // Joel, 5 December 2026 (b4b38cff): "a mycelial network that is self
 // supporting and growing". A room ran a command for the room beside
 // it and no seat could ask one: `mycelium run` asked the node's own

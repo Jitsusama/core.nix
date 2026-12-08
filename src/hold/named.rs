@@ -106,3 +106,58 @@ pub fn name_next(dir: &Path, id: &str, command: &[String]) -> io::Result<bool> {
     }
     Ok(one.parked)
 }
+
+/// What a held program is told the path of [`again`] in.
+pub const AGAIN_SAID: &str = "MYCELIUM_AGAIN";
+
+/// What a held program is told the path of its wake in.
+pub const WAKE_SAID: &str = "MYCELIUM_WAKE";
+
+/// Names `command` as what the hold of the program running this starts
+/// with next, in the file its holder named it ([`AGAIN_SAID`]), as that
+/// program may as it parks: written whole, under another name beside
+/// it first, so its holder never reads half of it. `at_once` writes
+/// its wake too ([`WAKE_SAID`]), as a program that wakes itself does,
+/// so the hold starts the command when its program next exits as
+/// parked rather than parking until it is woken; a wake that can't be
+/// written takes the naming back, so none stands half made. False
+/// where no holder named it a file, as a program in no hold is named
+/// none.
+///
+/// # Errors
+///
+/// When `command` names no program or a file can't be written.
+pub fn name_own(command: &[String], at_once: bool) -> io::Result<bool> {
+    let named = |said: &str| std::env::var_os(said).filter(|path| !path.is_empty());
+    let Some(naming) = named(AGAIN_SAID).map(PathBuf::from) else {
+        return Ok(false);
+    };
+    if command.first().is_none_or(String::is_empty) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "a command names a program",
+        ));
+    }
+    let Some(name) = naming.file_name() else {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("{AGAIN_SAID} names no file: {}", naming.display()),
+        ));
+    };
+    let mut writing = std::ffi::OsString::from(".");
+    writing.push(name);
+    write_named(&naming.with_file_name(writing), &naming, command)?;
+    if at_once {
+        let woken = named(WAKE_SAID).ok_or_else(|| {
+            io::Error::other(format!(
+                "no {WAKE_SAID} is named here to start it at once by"
+            ))
+        });
+        woken
+            .and_then(|wake| fs::write(wake, b"{\"named\":\"own\"}\n"))
+            .inspect_err(|_| {
+                let _ = fs::remove_file(&naming);
+            })?;
+    }
+    Ok(true)
+}
