@@ -199,6 +199,13 @@ fn first_weighed(root: &Path, commit: &str, parted: u64, now: u64) -> u64 {
 /// which its head is owed whatever it says. Until this was here a
 /// file stayed for every head ever weighed.
 fn forget_old(folder: &Path, now: u64) {
+    let old = |first: u64| first.saturating_add(2 * STANDS_FOR) < now;
+    forget(folder, &|first| first.trim().parse().is_ok_and(old));
+}
+
+/// Remove each plain file in `folder` whose words `old` says no ask
+/// reads again.
+pub(super) fn forget(folder: &Path, old: &dyn Fn(&str) -> bool) {
     // A folder that doesn't list holds nothing to remove.
     let Ok(kept) = fs::read_dir(folder) else {
         return;
@@ -211,11 +218,10 @@ fn forget_old(folder: &Path, now: u64) {
         }
         // A file that doesn't read, or holds no time, is left: another
         // ask may be writing it.
-        let Ok(first) = fs::read_to_string(file.path()) else {
+        let Ok(words) = fs::read_to_string(file.path()) else {
             continue;
         };
-        let old = |first: u64| first.saturating_add(2 * STANDS_FOR) < now;
-        if first.trim().parse().is_ok_and(old) {
+        if old(&words) {
             // One that stays is asked of again when the next is kept.
             let _ = fs::remove_file(file.path());
         }

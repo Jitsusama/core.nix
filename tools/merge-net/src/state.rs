@@ -44,6 +44,10 @@
 //! - `first-weighed/`: when `ready` first weighed the pace test's pass
 //!   at a head behind main, a file for each head; one goes three hours
 //!   on, as the next head's is kept (`ready/carried.rs`).
+//! - `weighed/`: the main at which `ready` last built the checks a
+//!   head's stale pass named, a file for each head, so they aren't
+//!   built again while main leaves what they read be; one goes a day
+//!   on, as the next head's is kept (`ready/weighed.rs`).
 //! - `pause`: while it's there, the net starts nothing.
 //! - `at-once.json`: the count of VM tests the net last started at, and
 //!   what was wrong with the count its environment said, for `status`.
