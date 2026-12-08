@@ -69,7 +69,10 @@ Singleton {
     }
     // Sessions in the order they're shown and picked in: this machine's
     // first, the one whose window was used last first, then those with
-    // none; then those elsewhere, the one that changed last first. When a
+    // none; then those elsewhere, the one that changed last first, which
+    // is when what the shell reads of it last moved, as it turned between
+    // working and listening, not its last step (PiSource.js's movesRead).
+    // When a
     // window was used is read from the daemon's record as it is now, which
     // the daemon changes in place, so nothing reading this is made again
     // as the focus moves (Y2YBTS, 2026-11-10 [dda1b827]).

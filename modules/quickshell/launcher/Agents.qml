@@ -1838,13 +1838,18 @@ Provider {
         const items = now ? now.sideItems.map(item => (item.said === asleep
             ? Object.assign({}, item, { said: awake }) : item))
             : SessionRow.side(awake, "");
-        const full = SessionRow.full(session.presence?.usage, Words.of("agents").said ?? {});
+        // How full it is, as its row from the agents daemon says it: the
+        // shell isn't told what a session used (PiSource.qml). One whose
+        // row isn't among these, as a member's inside an orchestration
+        // while the top level is served, wakes in a program's hue until
+        // the daemon's row says how it stands.
+        const warns = SessionRow.saysFull(now?.sideItems, Words.of("agents").said?.full);
         provider.becomes(key, {
             side: items.map(item => item.said).join(" \u00b7 "),
             sideItems: items,
             // Woken, one waiting on Joel still waits on him, so his mark
             // keeps the alert's hue rather than a program's.
-            hue: SessionRow.hue(now?.waitsOnJoel ? "needs" : "listening", full !== "")
+            hue: SessionRow.hue(now?.waitsOnJoel ? "needs" : "listening", warns)
         }, provider.footName(session), "wake", {
             done: () => !Sessions.parked.some(one => String(one.presence?.session ?? "") === id),
             within: Sessions.startsWithin

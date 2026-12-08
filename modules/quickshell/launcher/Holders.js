@@ -12,7 +12,10 @@ const WORKTREE_PREFIX = /^worktree-/;
 // quest's workspace is for, or else those whose record's cwd is the holder
 // or inside it, as a tree a session works in, since a session's `folder`
 // is only its last part; the one that worked last first (VKCF3Z,
-// 2026-11-08). None where none is. A cwd is read as its record says it,
+// 2026-11-08), as its record last changed in what the shell reads of it:
+// it turning between working and listening, never a step alone
+// (PiSource.js's movesRead). None where none is. A cwd is read as its
+// record says it,
 // the slashes it may end with left on: one that is the holder's path and
 // a slash or several is inside it either way, and a pattern taking them
 // off took a time that grew with the square of a run of slashes inside

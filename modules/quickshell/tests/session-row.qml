@@ -437,20 +437,26 @@ QtObject {
             + "stillComing startedStillComing cameAfterAll startedCameAfterAll")
             failures.push(`the whys said plainly: "${plainWhys}"`);
 
-        // Past 80% of its window its row says how full, in whole percent,
-        // and nothing under it or where the record says no context.
-        const figureWords = { full: "{share}% full", contextOf: "{used} of {limit}",
-            turnTook: "{took} \u00b7 {out} out", firstToken: "{took} first token",
-            tokensOf: "{sent} in \u00b7 {out} out", cacheRead: "{share}% read" };
-        const fills = [[842, 1000, "84% full"], [799, 1000, ""], [null, 200000, ""],
-            [5, 0, ""]].map(([used, limit, want]) => {
-            const got = SessionRow.full({ context: { used, limit } }, figureWords);
-            return got === want ? "" : `${used} of ${limit}: "${got}", not "${want}"`;
-        }).filter(one => one !== "");
-        if (SessionRow.full(undefined, figureWords) !== "")
-            fills.push("one with no usage said it was full");
-        for (const fill of fills)
-            failures.push(`how full: ${fill}`);
+        // A row says how full its session is in the vocabulary's words for
+        // it, wherever the item stands and however long it's kept, as
+        // behind a talk's; one saying only how it stands and what it
+        // spent says none, nor does an orchestrator's "1 needs you", which
+        // the agents daemon keeps as long (modules/agents/src/top.rs).
+        const full = "{share}% full";
+        const fills = JSON.stringify([
+            SessionRow.saysFull(SessionRow.side("working", "$4.20", "84% full"), full),
+            SessionRow.saysFull([{ said: "84% full", keep: 5 }, { said: "parked", keep: 4 }], full),
+            SessionRow.saysFull([{ said: "answered", keep: 6 }, { said: "100% full", keep: 5 }],
+                full),
+            SessionRow.saysFull([{ said: "1 needs you", keep: 5 }, { said: "2 working", keep: 4 }],
+                full),
+            SessionRow.saysFull([{ said: "% full", keep: 5 }, { said: "very% full", keep: 5 }],
+                full),
+            SessionRow.saysFull(SessionRow.side("working", "$4.20", ""), full),
+            SessionRow.saysFull([], full), SessionRow.saysFull(undefined, full),
+            SessionRow.saysFull([{ said: "84% full", keep: 5 }], undefined)]);
+        if (fills !== "[true,true,true,false,false,false,false,false,false]")
+            failures.push(`how full a row says it is, by its side: ${fills}`);
         // Landed's row says at its right how many landed today, never
         // how many are to read, which For You alone counts.
         const standing = { today: "{count} today", none: "none today" };

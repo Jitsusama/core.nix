@@ -74,20 +74,21 @@ Singleton {
         Daemon {
             socket: root.nodePath
             kind: "session"
-            // While the launcher is shut, only a change moving a session's
-            // `told` (what a shut launcher reads), or bringing or taking
-            // one: of Joel's 103 sessions' 56 changes in a minute on
-            // 2026-11-11, none moved it, and each change had woken the
+            // Only a change moving a session's `told`, or bringing or
+            // taking one: of Joel's 103 sessions' 56 changes in a minute
+            // on 2026-11-11, none moved it, and each change had woken the
             // shut shell to read about 4 KB of steps and times it never
-            // shows, its largest waker (RO9YDD). The node holds the rest
-            // back and sends it once the launcher shows them again. A
-            // presence that changed says only what moved inside it, as
-            // the node offers: of a 90 s catch-up of 207 KB on 2026-11-15,
-            // 128 KB was presence that hadn't moved, parsed and compared
-            // in each opening's frames. Asked the same both ways, since a
-            // watch asked another `deep` starts over whole.
-            watching: root.showing ? ({ deep: ["presence"] })
-                : ({ when: ["told"], deep: ["presence"] })
+            // shows, its largest waker (RO9YDD). Open or shut alike: what
+            // `told` leaves out is a session's step, what it used and its
+            // times, which only Agents' rows show, and those are the
+            // agents daemon's, which hears the node itself. The shell
+            // asked for them while the launcher showed a session, and at
+            // each opening the node sent all it had held back, which made
+            // every running session's record again just after the first
+            // frame: the longest stall of 8 of Joel's 82 openings on
+            // 2026-12-07, 15 to 53 ms each. A presence that changed says
+            // only what moved inside it, as the node offers.
+            watching: ({ when: ["told"], deep: ["presence"] })
             changesDiffer: true
             onHeard: (changed, gone) => root.hear(changed, gone)
             onTold: answer => root.resort(answer)
@@ -148,37 +149,18 @@ Singleton {
     readonly property var resting: sorting.resting
     readonly property var ending: sorting.ending
     signal sorted()
-    // Whether the launcher shows them (shell.qml). While it doesn't, a
-    // change only to what it alone shows is held back, by the node where
-    // it knows how (`watching`), else here (Pi.movesShut), and taken once
-    // it shows them again: just after, so opening isn't slowed by it,
-    // since what it first shows, how each session stands, was never held.
-    // Asking the node again under the same watch has it send what it held
-    // back, not every session whole; asked once the turn is over, so
-    // `watching` already says what showing now asks for.
-    property bool showing: false
-    onShowingChanged: {
-        Qt.callLater(rewatch);
-        if (showing && heldBack)
-            Qt.callLater(resort);
-    }
-    property bool heldBack: false
-    function rewatch() {
-        node?.watchAll();
-    }
     // Sorts what the node holds again for `answer`, one of its answers as
-    // Daemon.qml tells it, or for what was held back when there is none.
-    // An answer that holds no records moved nothing.
+    // Daemon.qml tells it. An answer that holds no records moved nothing,
+    // and neither did a change moving no session's `told`, which a node
+    // that holds none back still sends (Pi.movesRead): its sessions stay
+    // as they were sorted, their keys placed anew at the next that does.
     function resort(answer) {
-        if (answer && answer.records === undefined && answer.changed === undefined
+        if (answer.records === undefined && answer.changed === undefined
             && answer.gone === undefined)
             return;
         sorts.heard += 1;
-        if (answer && !showing && sorts.taken > 0 && !Pi.movesShut(answer)) {
-            heldBack = true;
+        if (sorts.taken > 0 && !Pi.movesRead(answer))
             return;
-        }
-        heldBack = false;
         sorts.taken += 1;
         const heard = Object.keys(unplaced);
         for (const key of heard)
@@ -189,8 +171,8 @@ Singleton {
     // The keys the node's changes named or let go since it last sorted,
     // heard before each change is told (Daemon.qml), and each key's place
     // as it last sorted, so a sorting places anew only those (Pi.resorted).
-    // Held back while the launcher is shut, they wait here until it
-    // shows them. Plain objects, so hearing notifies nothing, with no
+    // Those of a change that moved nothing read wait here for the next
+    // sorting. Plain objects, so hearing notifies nothing, with no
     // prototype, so a session keyed "__proto__" is placed as any other
     // rather than setting what the object inherits.
     readonly property var unplaced: Object.create(null)
@@ -205,8 +187,8 @@ Singleton {
     // object, so counting notifies nothing.
     readonly property var sorts: ({ heard: 0, taken: 0 })
 
-    // For the check that a shut launcher takes no change only it shows
-    // (vm-desktop-launcher-keeps-up).
+    // For the check that the shell takes no change moving only a session's
+    // step (vm-desktop-launcher-keeps-up).
     IpcHandler {
         target: "pi"
 
