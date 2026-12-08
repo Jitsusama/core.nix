@@ -25,7 +25,8 @@ onLinux {
   # The portal's tests run as it builds: the command itself, run on a
   # pseudo-terminal against a node standing in, opens the one cell a name
   # means the full width of the window over its one line, and with no
-  # name the first that needs Joel or the finder where none does, sends
+  # name the first that needs Joel, where none does the one he was in
+  # last and the finder where that is gone or unkept, sends
   # what's typed to the cell in the keyboard modes the cell asked for,
   # says on the line how many cells need Joel, where this one stands
   # among them and the chord to the next, as the node says each, holds

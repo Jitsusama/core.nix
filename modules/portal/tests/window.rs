@@ -59,7 +59,7 @@ struct Running {
     node: StandIn,
     /// Its home, which holds no theme unless the test gave it one, so
     /// it draws by what terminals agree on.
-    _home: Folder,
+    home: Folder,
 }
 
 /// Runs `portal gate room` against a node whose one session's cell is
@@ -138,6 +138,13 @@ fn asked_in(
         .status()
         .expect("a shell to write the stand-in");
     assert!(written.success(), "the stand-in wasn't written");
+    started(term, named, node, home)
+}
+
+/// Runs `portal` with `named` in a home that holds the stand-in for
+/// `mycelium`, against a node already there.
+fn started(term: &str, named: &[&str], node: StandIn, home: Folder) -> Running {
+    let tools = home.0.join("bin");
     let path = std::env::var("PATH").expect("a path to find a shell on");
     // The shell the portal runs under titles the terminal first. Once
     // the portal has gone, it says whether the terminal reads a line at
@@ -158,6 +165,8 @@ fn asked_in(
         &format!("SOCKET_GIVEN={}", node.socket.display()),
         "MYCELIUM_REALM=harbour",
         "XDG_CONFIG_HOME=",
+        // What the portal keeps is kept under the test's own home.
+        "XDG_STATE_HOME=",
         &format!("TERM={term}"),
         PORTAL,
         "--socket",
@@ -180,11 +189,17 @@ fn asked_in(
         went: Cell::new(false),
         closed: Cell::new(false),
         node,
-        _home: home,
+        home,
     }
 }
 
 impl Running {
+    /// Runs `portal` again with `named`, in the home and against the
+    /// node of this run, which has ended.
+    fn again(self, named: &[&str]) -> Self {
+        started("xterm-kitty", named, self.node, self.home)
+    }
+
     /// What the terminal says next, where it says anything within a
     /// moment, with the title it's left with kept, and how the portal
     /// ended, whichever wait hears of it.
@@ -718,6 +733,37 @@ fn with_no_cell_named_and_none_that_needs_him_the_finder_floats_over_the_first_j
     running.until("the cell chosen, in the window", |rows| {
         rows[0] == "the gate"
     });
+}
+
+#[test]
+fn with_no_cell_named_and_none_that_needs_him_it_opens_the_cell_he_was_in_last() {
+    let cells = json!([
+        cell("GATE01", "π - Gate on a Room - core.nix", "quiet"),
+        cell("MIRROR", "π - The Mirror Builds - world", "moving"),
+        cell("GONE01", "π - A Room Long Gone - world", "stuck"),
+    ]);
+    // He names the gate, which the list has after the mirror, is
+    // given its keys and closes the window.
+    let named = asked(&["gate"], cells, two_sessions_and_one_gone(), None);
+    named.until("the gate he named", |rows| rows[0] == "the gate");
+    named.press(KeyCode::Esc, KeyModifiers::SHIFT);
+    named.until("normal mode named", |rows| names_normal(&rows[23]));
+    named.type_in(":q");
+    named.until("the command typed", |rows| rows[23].starts_with(" CMD :q"));
+    named.press(KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(named.ended(), Some(0), "closing it isn't a failure");
+    // The next window, with no cell named, is on the gate again and
+    // not on the first listed: the keys the gate's, no finder over it.
+    let bare = named.again(&[]);
+    let rows = bare.until("the cell he was in last", |rows| {
+        rows[0] == "the gate" && rows[23] == " Shift+Esc normal"
+    });
+    assert!(
+        !rows
+            .iter()
+            .any(|row| row.trim_start().starts_with("Cells ")),
+        "a finder floats over the cell he left from: {rows:?}"
+    );
 }
 
 #[test]

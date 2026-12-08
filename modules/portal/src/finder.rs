@@ -211,7 +211,8 @@ pub struct Opening<Joins> {
     pub cell: Cell,
     /// What `joins` gave to join it.
     pub joins: Joins,
-    /// Whether the finder floats over it, for him to choose from.
+    /// Whether the finder floats over it, for him to choose from: it
+    /// does over a cell that neither needs him nor is where he was.
     pub chooses: bool,
     /// The addresses of the cells passed over for it, which couldn't
     /// be joined: the window's line names no key to those.
@@ -220,9 +221,12 @@ pub struct Opening<Joins> {
 
 /// The cell a window opens on where none was asked for, with what
 /// `joins` gave to join it, and whether the finder floats over it. That
-/// is the first cell that needs Joel, in the order the list shows, and
-/// where none does the first of any standing with the finder over it,
-/// since nothing says that one is the cell he came for. A cell `joins`
+/// is the first cell that needs Joel, in the order the list shows.
+/// Where none does it's the cell at `last`, the one he was in last,
+/// with no finder over it, since he left from there; and where that
+/// one is gone or none was kept, the first of any standing with the
+/// finder over it, since nothing says that one is the cell he came
+/// for. A cell `joins`
 /// says can't be joined is passed over for the next, so a machine the
 /// node says is out of reach keeps him from none of the cells listed
 /// after its own. That is as far as it looks: a join the node gave
@@ -239,18 +243,31 @@ pub struct Opening<Joins> {
 pub fn opening<Joins>(
     all: &[Cell],
     order: &Order,
+    last: Option<&str>,
     joins: impl Fn(&Cell) -> Result<Result<Joins, Failure>, Failure>,
 ) -> Result<Opening<Joins>, Failure> {
     let listed = matching(all, "", order);
     let mut refused = None;
     let mut shut = Vec::new();
-    for cell in &listed {
+    // The list has the cells that need him first. Among the rest the
+    // one he was in last is tried before any other.
+    let was = |cell: &&Cell| last == Some(cell.address.as_str());
+    let needs = listed
+        .iter()
+        .take_while(|cell| cell.standing == Standing::NeedsYou)
+        .count();
+    let (needing, rest) = listed.split_at(needs);
+    let tried = needing
+        .iter()
+        .chain(rest.iter().filter(was))
+        .chain(rest.iter().filter(|cell| !was(cell)));
+    for cell in tried {
         match joins(cell)? {
             Ok(joins) => {
                 return Ok(Opening {
                     cell: cell.clone(),
                     joins,
-                    chooses: cell.standing != Standing::NeedsYou,
+                    chooses: cell.standing != Standing::NeedsYou && !was(&cell),
                     shut,
                 });
             }
@@ -773,7 +790,16 @@ mod tests {
     /// What a window with no cell asked for opens on, where `joins`
     /// says which cells can be joined.
     fn opening_on(all: &[Cell], joins: impl Fn(&str) -> bool) -> Result<Opening<()>, Failure> {
-        opening(all, &Order::default(), |cell| {
+        opening_after(all, None, joins)
+    }
+
+    /// That, where the cell he was in last was kept as `last`.
+    fn opening_after(
+        all: &[Cell],
+        last: Option<&str>,
+        joins: impl Fn(&str) -> bool,
+    ) -> Result<Opening<()>, Failure> {
+        opening(all, &Order::default(), last, |cell| {
             Ok(if joins(&cell.address) {
                 Ok(())
             } else {
@@ -819,6 +845,52 @@ mod tests {
     }
 
     #[test]
+    fn where_none_needs_him_the_cell_he_was_in_last_opens_with_no_finder_over_it() {
+        let quiet: Vec<Cell> = some()
+            .into_iter()
+            .filter(|cell| cell.standing != Standing::NeedsYou)
+            .collect();
+        let after = |all: &[Cell], last: &str, joins: fn(&str) -> bool| {
+            opening_after(all, Some(last), joins)
+                .map(|opening| (opening.cell.address, opening.chooses, opening.shut))
+                .map_err(|why| why.what)
+        };
+        // The gate is listed after the stuck one, and is where he was.
+        assert_eq!(
+            after(&quiet, "GATE01", |_| true),
+            Ok(("GATE01".to_owned(), false, vec![]))
+        );
+        // A cell that needs him goes before where he was, as ever.
+        assert_eq!(
+            after(&some(), "GATE01", |_| true),
+            Ok(("ROOMS2".to_owned(), false, vec![]))
+        );
+        // One the node no longer holds is no cell to open: the portal
+        // guesses as it did, and floats the finder over its guess.
+        assert_eq!(
+            after(&quiet, "LONGGONE", |_| true),
+            Ok(("ROOMS1".to_owned(), true, vec![]))
+        );
+        // So does one that can't be joined, which is passed over once.
+        assert_eq!(
+            after(&quiet, "GATE01", |address| address != "GATE01"),
+            Ok(("ROOMS1".to_owned(), true, vec!["GATE01".to_owned()]))
+        );
+        // Where he was needs him and can't be joined: it's tried in its
+        // turn among those that do and not again after them.
+        assert_eq!(
+            after(&some(), "MIRROR", |address| {
+                !matches!(address, "ROOMS2" | "MIRROR")
+            }),
+            Ok((
+                "ROOMS1".to_owned(),
+                true,
+                vec!["ROOMS2".to_owned(), "MIRROR".to_owned()]
+            ))
+        );
+    }
+
+    #[test]
     fn where_no_cell_needs_him_the_first_listed_opens_under_the_finder() {
         let quiet: Vec<Cell> = some()
             .into_iter()
@@ -849,7 +921,7 @@ mod tests {
 
     #[test]
     fn none_that_joins_ends_with_the_code_the_first_was_refused_with() {
-        let out_of_reach = opening(&some(), &Order::default(), |_| {
+        let out_of_reach = opening(&some(), &Order::default(), None, |_| {
             Ok(Err::<(), _>(Failure::new(
                 Exit::Unavailable,
                 "out of reach",
@@ -864,7 +936,7 @@ mod tests {
     #[test]
     fn a_node_that_stops_answering_ends_the_search_at_the_cell_it_was_asked_of() {
         let asked = std::cell::Cell::new(0);
-        let opened = opening(&some(), &Order::default(), |_| {
+        let opened = opening(&some(), &Order::default(), None, |_| {
             asked.set(asked.get() + 1);
             Err::<Result<(), _>, _>(Failure::new(Exit::Unavailable, "the node isn't answering"))
         });
@@ -1096,7 +1168,7 @@ mod tests {
         // The first row is Tab's first offer and the cell a bare
         // portal opens on, with no finder over it.
         assert_eq!(offered(&all, &order)[0].0, "BEGUN1");
-        let opened = opening(&all, &order, |_| Ok(Ok(()))).expect("each joins");
+        let opened = opening(&all, &order, None, |_| Ok(Ok(()))).expect("each joins");
         assert_eq!(
             (opened.cell.address.as_str(), opened.chooses),
             ("BEGUN1", false)
@@ -1179,7 +1251,7 @@ mod tests {
         // Where none needs him, the window opens on the first of them.
         let moving = matching(&all, "a", &turns);
         assert_eq!(addresses(&moving), ["MAPSIT", "GATE01", "LAUNCH", "OLDONE"]);
-        let opened = opening(&moving, &turns, |_| Ok(Ok(())))
+        let opened = opening(&moving, &turns, None, |_| Ok(Ok(())))
             .map(|opening| (opening.cell.address, opening.chooses))
             .map_err(|why| why.what);
         assert_eq!(opened, Ok(("MAPSIT".to_owned(), true)));

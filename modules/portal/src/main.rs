@@ -3,9 +3,11 @@
 //! Opens one cell of the mycelium in this terminal: the cell's own
 //! terminal the full width, and one line under it (lib.rs says what the
 //! window is). CELL is a cell's address, or words only its name holds.
-//! With no cell named it opens the first that needs Joel, and where
-//! none does the first the finder lists, with the finder over it, so
-//! the launcher's row for it (home.nix) opens on something to do.
+//! With no cell named it opens the first that needs Joel; where none
+//! does, the cell he was in last (`last`), the keys its own; and
+//! where that one is gone or none was kept, the first the finder
+//! lists, with the finder over it. So the launcher's row for it
+//! (home.nix) opens on something to do.
 //! The node is asked which cell that is and what joins it, over its
 //! socket, and watched for as long as the window is open, so the line's
 //! counts are the node's own and nothing is polled.
@@ -36,10 +38,11 @@ use std::time::{Duration, Instant};
 
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use crossterm::terminal;
-use portal::cells::{self, Order};
+use portal::cells::{self, Order, Standing};
 use portal::chords;
 use portal::finder;
 use portal::keys;
+use portal::last::Last;
 use portal::node::{self, Named};
 use portal::reach::{self, Reach};
 use portal::theme::Theme;
@@ -60,7 +63,7 @@ fn help() -> Help {
     Help::new("portal", "opens one cell of the mycelium in this terminal")
         .example(
             "portal",
-            "the first cell that needs you, or the finder where none does",
+            "the first cell that needs you, else the one you were in last",
         )
         .example("portal U30BT9", "the cell of that address")
         .example(
@@ -277,7 +280,9 @@ fn open(
             .try_this("mycelium cells"));
     }
     let socket = asked.named.socket.clone();
+    let state = asked.named.state.clone();
     let node = asked.named.node()?;
+    let last = Last::of(state.as_deref(), node.realm.as_deref());
     let watch = tell.clone();
     let held = node::cells(&node, move |heard| {
         // A window that has closed hears nothing more.
@@ -292,15 +297,19 @@ fn open(
         (cell, words, Came::Named, Vec::new(), None)
     } else {
         // The cell that has waited on him longest is the one to open,
-        // so the waits are read before any is.
+        // so the waits are read before any is; where none waits, the
+        // one he was in last.
         let all = cells::sessions(&held);
         let waits = reach::waits(&reach.node, &held);
         let order = Order::of(&held, waits.clone());
-        let opening = finder::opening(&all, &order, |cell| reach.joins(cell))?;
+        let was = last.read();
+        let opening = finder::opening(&all, &order, was.as_deref(), |cell| reach.joins(cell))?;
         let came = if opening.chooses {
             Came::Listed
-        } else {
+        } else if opening.cell.standing == Standing::NeedsYou {
             Came::Needing
+        } else {
+            Came::Back
         };
         (opening.cell, opening.joins, came, opening.shut, waits)
     };
@@ -314,6 +323,7 @@ fn open(
         shut,
         leaves: chords::leaving(keys::tells_shift_escape(context.environment.var("TERM"))),
         waits,
+        last,
     };
     // The cell the window showed last is the one its end is said of.
     let (address, ended) = window::run(opens, tell, told);
