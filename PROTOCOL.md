@@ -7741,10 +7741,23 @@ session says of itself:
   its count of tools being full: that is read as strict, since a
   process of the account can fill the count for one listing and
   not the next. So is the listing that tells which sessions claim
-  the asker: never asked, the asker is judged under no fence, the
-  strictest, and named as claimed by none, where it would
-  otherwise be judged without the stricter word of a session
-  above it. A process whose parent ended hangs off the first
+  the asker: never asked, or asked and telling nothing, as a `ps`
+  that couldn't be started, ended badly or ran past its time
+  does, the asker is judged under no fence, the strictest, and
+  named as claimed by none, where it would otherwise be judged
+  without the stricter word of a session above it. The person's
+  own ask is judged so too where that listing fails once, so a
+  refusal that names how such an asker was judged says which of
+  the three made it strict and what mends it: `this node asked no
+  ps of the processes above it`, or `this machine's ps listed
+  nothing of the processes above it just now`, each with `asking
+  again`, or `hold "ID" is remembered by its holder's process id
+  N alone`, with that an ask from no process below that id isn't
+  judged so. The node's log says the same of each start so
+  judged: `the asker of a start, process N, is judged a strictly
+  fenced agent and claimed by no session`, and why. A start
+  nothing refuses is started strictly fenced, and only the log
+  says why. A process whose parent ended hangs off the first
   process, on no holder's line, and is judged by what its session
   says, or as the person where none claims it. Where a Mac's pi
   lays its own profile round each command, the fence told is the

@@ -7911,9 +7911,7 @@ fn judged_as(by: By, claims: &[String], unclaimed: &str) -> String {
 /// asking again mends it ([`asker::Unlisted`]). Nothing where the
 /// asker was judged by what was read of it.
 fn since_unlisted(unlisted: Option<&asker::Unlisted>) -> String {
-    unlisted
-        .filter(|_| false)
-        .map_or_else(String::new, |unlisted| format!(": {unlisted}"))
+    unlisted.map_or_else(String::new, |unlisted| format!(": {unlisted}"))
 }
 
 /// The machine and hold of each of `sessions` that names one, which the
@@ -17988,7 +17986,7 @@ impl<S: Store> Shared<S> {
     /// ([`asker::Unlisted`]), and otherwise by what
     /// [`asker::unclaimed_because`] reads of it now.
     fn judged_because(&self, by: By, (claims, unlisted): Above<'_>) -> (String, bool) {
-        if let (true, Some(unlisted)) = (claims.is_empty(), unlisted.filter(|_| false)) {
+        if let (true, Some(unlisted)) = (claims.is_empty(), unlisted) {
             return (judged_as(by, claims, &unlisted.to_string()), true);
         }
         let unclaimed = asker::unclaimed_because(self.client, &self.processes);

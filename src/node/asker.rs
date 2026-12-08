@@ -423,15 +423,9 @@ impl Processes {
                 named(&status).map(|(_, parent)| parent)
             }),
             Self::Listed(root) => {
-                let wrote = tool(root, PS).map(|mut ps| {
-                    ps.args(["-axo", "pid=,ppid=,comm="]);
-                    wrote(ps)
-                });
-                let listed = match wrote {
-                    Some(Err(Lack::Unasked)) => return Err(Lack::Unasked),
-                    Some(Ok(listed)) => listing(&String::from_utf8_lossy(&listed)),
-                    Some(Err(Lack::Untold)) | None => HashMap::default(),
-                };
+                let mut ps = tool(root, PS).ok_or(Lack::Untold)?;
+                ps.args(["-axo", "pid=,ppid=,comm="]);
+                let listed = listing(&String::from_utf8_lossy(&wrote(ps)?));
                 walk(&|process| listed.get(&process).map(|(_, parent)| *parent))
             }
             Self::Unattended(_) => vec![pid],
@@ -3711,11 +3705,7 @@ fn judged_as(
     // On a Mac, never looser than the hold the asker runs in.
     let (kinds, held) = above_held(asker, processes, kinds, holds);
     let unlisted = unlisted.or(held);
-    (
-        judge(asker, processes, &kinds),
-        above,
-        unlisted.filter(|_| false),
-    )
+    (judge(asker, processes, &kinds), above, unlisted)
 }
 
 /// The session whose cell a start `asker` asks counts toward: the one
