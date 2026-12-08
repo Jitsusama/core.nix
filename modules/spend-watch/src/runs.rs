@@ -6,6 +6,7 @@
 //! subagent's session be traced back to the session and quest above it.
 
 use rusqlite::{Connection, OpenFlags, params};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -98,17 +99,75 @@ pub fn bare(model: &str) -> String {
     model.rsplit('/').next().unwrap_or(model).to_owned()
 }
 
-/// Replaces the history's runs with what the harness holds now.
+/// The runs the history holds, in no order. A run whose list of agents
+/// can't be read names none, as every reader of the history takes it.
+fn kept(db: &Connection) -> Result<Vec<Run>, String> {
+    let mut statement = db
+        .prepare(
+            "SELECT run, agent, kind, model, persona, parent, started, ended, cost, input,
+             output, cache_read, cache_write, sessions FROM runs",
+        )
+        .map_err(|error| error.to_string())?;
+    let rows = statement
+        .query_map([], |row| {
+            let sessions: String = row.get(13)?;
+            Ok(Run {
+                run: row.get(0)?,
+                agent: row.get(1)?,
+                kind: row.get(2)?,
+                model: row.get(3)?,
+                persona: row.get(4)?,
+                parent: row.get(5)?,
+                started: row.get(6)?,
+                ended: row.get(7)?,
+                cost: row.get(8)?,
+                input: row.get(9)?,
+                output: row.get(10)?,
+                cache_read: row.get(11)?,
+                cache_write: row.get(12)?,
+                sessions: serde_json::from_str(&sessions).unwrap_or_default(),
+            })
+        })
+        .map_err(|error| error.to_string())?;
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|error| error.to_string())
+}
+
+/// Brings the history's runs to what the harness holds now, writing only
+/// those that differ: a run the harness dropped is removed, and one that
+/// is new or changed is written. The harness is read every five minutes
+/// and nearly all of its runs ended long ago, so replacing the table
+/// whole, as this did until 8 December, wrote every one of 57,986 rows
+/// and their index to the drive again at each read, changed or not.
 pub fn store(history: &crate::history::History, runs: &[Run]) -> Result<(), String> {
     let db = &history.db;
-    db.execute("DELETE FROM runs", [])
+    let held = kept(db)?;
+    let was: BTreeMap<(&str, &str), &Run> = held
+        .iter()
+        .map(|run| ((run.run.as_str(), run.agent.as_str()), run))
+        .collect();
+    // Of two rows the harness holds for one run and agent, the later stands.
+    let now: BTreeMap<(&str, &str), &Run> = runs
+        .iter()
+        .map(|run| ((run.run.as_str(), run.agent.as_str()), run))
+        .collect();
+    let mut remove = db
+        .prepare("DELETE FROM runs WHERE run = ?1 AND agent = ?2")
         .map_err(|error| error.to_string())?;
+    for (run, agent) in was.keys().filter(|key| !now.contains_key(*key)) {
+        remove
+            .execute(params![run, agent])
+            .map_err(|error| error.to_string())?;
+    }
     let mut insert = db
         .prepare(
             "INSERT OR REPLACE INTO runs VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)",
         )
         .map_err(|error| error.to_string())?;
-    for run in runs {
+    let differ = now
+        .iter()
+        .filter(|(key, run)| was.get(*key).copied() != Some(**run));
+    for (_, run) in differ {
         insert
             .execute(params![
                 run.run,
@@ -134,6 +193,81 @@ pub fn store(history: &crate::history::History, runs: &[Run]) -> Result<(), Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::history::History;
+
+    fn run(id: &str, cost: f64) -> Run {
+        Run {
+            run: id.into(),
+            agent: "a1".into(),
+            kind: "fleet".into(),
+            model: "opus".into(),
+            persona: "critic".into(),
+            parent: Some("me".into()),
+            started: 1_791_950_171.0,
+            ended: None,
+            cost,
+            input: 10.0,
+            output: 20.0,
+            cache_read: 30.0,
+            cache_write: 40.0,
+            sessions: vec!["s1".into()],
+        }
+    }
+
+    #[test]
+    fn runs_that_stand_as_they_were_are_not_written_again() {
+        let history = History::memory();
+        let runs = [run("r1", 1.5), run("r2", 2.5)];
+        store(&history, &runs).unwrap();
+        let before = history.written();
+        store(&history, &runs).unwrap();
+        assert_eq!(
+            history.written(),
+            before,
+            "a second read of the same runs wrote rows"
+        );
+        let mut held = kept(&history.db).unwrap();
+        held.sort_by(|one, other| one.run.cmp(&other.run));
+        assert_eq!(held, runs, "the history lost what it held");
+    }
+
+    #[test]
+    fn only_the_runs_that_differ_are_written() {
+        let history = History::memory();
+        store(&history, &[run("r1", 1.5), run("r2", 2.5), run("r3", 3.5)]).unwrap();
+        let before = history.written();
+        // One stands, one costs more, one is gone and one is new.
+        let now = [run("r1", 1.5), run("r2", 9.0), run("r4", 4.5)];
+        store(&history, &now).unwrap();
+        assert_eq!(
+            history.written() - before,
+            3,
+            "one removed, one replaced and one added is three rows written"
+        );
+        let mut held = kept(&history.db).unwrap();
+        held.sort_by(|one, other| one.run.cmp(&other.run));
+        assert_eq!(held, now, "the history holds other runs than the harness");
+    }
+
+    // The harness's later row for one run and agent stands, as it did when
+    // every row was written in turn.
+    #[test]
+    fn of_two_rows_for_one_run_the_later_stands() {
+        let history = History::memory();
+        store(&history, &[run("r1", 1.5)]).unwrap();
+        store(&history, &[run("r1", 7.0), run("r1", 1.5)]).unwrap();
+        assert_eq!(
+            kept(&history.db).unwrap(),
+            [run("r1", 1.5)],
+            "the earlier of two rows for one run was kept"
+        );
+        store(&history, &[run("r1", 1.5), run("r1", 7.0)]).unwrap();
+        assert_eq!(
+            kept(&history.db).unwrap(),
+            [run("r1", 7.0)],
+            "the later of two rows for one run was not kept"
+        );
+    }
 
     #[test]
     fn a_harness_from_before_sessions_were_recorded_still_reads() {

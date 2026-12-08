@@ -565,7 +565,8 @@ pub fn ask(socket: &Path, what: &str) -> Result<String, String> {
 pub fn harness(history: &History, config: &Config) {
     match crate::runs::read(&config.runs) {
         Ok(runs) => {
-            // Replaced in one transaction, so a report never sees none.
+            // Brought up to date in one transaction, so a report never
+            // sees them half changed.
             if let Err(error) = history.within(|| crate::runs::store(history, &runs)) {
                 eprintln!("keeping runs: {error}");
             }
