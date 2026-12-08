@@ -250,18 +250,71 @@ let
     # than building it again.
     mycelium-as-shipped = package;
 
-    # clippy finds nothing, tests included, at the lints Cargo.toml sets.
-    mycelium-passes-clippy = package.overrideAttrs (old: {
-      pname = "mycelium-passes-clippy";
-      nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.clippy ];
-      buildPhase = ''
-        cargo clippy --all-targets --offline -- -D warnings
-      '';
-      doCheck = false;
-      installPhase = ''
-        touch $out
-      '';
-    });
+    # clippy finds nothing, tests included, at the lints Cargo.toml sets,
+    # and the command's own tests pass, those in src/main.rs. The tests
+    # joined it on 8 December 2026: a verb landed whose first help line
+    # was four characters past what `every_command_says_one_plain_line_
+    # and_an_example_that_parses` allows, its writer's run of the
+    # library's tests and the checks a merge waited for all green,
+    # since none of them built the command's tests, and three mains
+    # stood red before the mend was under a green one. They run here
+    # and under no name of their own: `merge-gate.sh --after` asks a
+    # main's record for every name in main's lists, and a name that
+    # joins them is in the record of no main before it, which would
+    # then be given no yes. So a red here is what clippy found or a
+    # test that failed, and its last lines say which.
+    # Clippy runs beside the tests, what it found kept and said once
+    # they end, so a test that hangs is seen in the log as it hangs.
+    # The tests are built in a folder of their own, a debug build with
+    # no debug lines, and are the command's alone: no test of the
+    # library and none under tests/, which are left for main as before
+    # (scripts/merge-gate.sh). A run in which cargo ran none of them
+    # fails, since a run of no test ends as a pass does. They find on
+    # their path what the package gives its tests wherever they run.
+    # One of them holds a wait to 900 ms of the clock, `a_dialled_
+    # links_end_waits_for_the_mark_within_what_its_node_left`, as it
+    # does wherever main's checks run it. On a Mac it asks to be built
+    # outside Nix's sandbox, as every check that runs tests does there
+    # (nix/package.nix says what the sandbox refuses); no gate asks a
+    # Mac for it.
+    mycelium-passes-clippy =
+      let
+        judged = package.overrideAttrs (old: {
+          pname = "mycelium-passes-clippy";
+          nativeBuildInputs = old.nativeBuildInputs ++ old.nativeCheckInputs ++ [ pkgs.clippy ];
+          buildPhase = ''
+            set -o pipefail
+            found=$TMPDIR/clippy-found
+            cargo clippy --all-targets --offline -- -D warnings > "$found" 2>&1 &
+            clippy=$!
+            ran=$TMPDIR/command-tests-ran
+            tests=0
+            CARGO_TARGET_DIR=$TMPDIR/command-tests CARGO_PROFILE_DEV_DEBUG=0 \
+              cargo test --bin mycelium --offline 2>&1 | tee "$ran" || tests=1
+            lints=0
+            wait "$clippy" || lints=1
+            cat "$found"
+            if [ "$lints" = 1 ]; then
+              echo "mycelium-passes-clippy: clippy found what its lines above say"
+            fi
+            if [ "$tests" = 1 ]; then
+              echo "mycelium-passes-clippy: a test of the command's failed, named above clippy's lines"
+            elif ! grep -Eq '^test result: ok\. [1-9][0-9]* passed; 0 failed' "$ran"; then
+              echo "mycelium-passes-clippy: cargo's result line counts no test of the command's as passed, which proves nothing of them"
+              tests=1
+            fi
+            if [ "$lints" = 1 ] || [ "$tests" = 1 ]; then
+              exit 1
+            fi
+          '';
+          doCheck = false;
+          installPhase = ''
+            touch $out
+          '';
+        });
+        mac = pkgs.stdenv.hostPlatform.isDarwin;
+      in
+      if mac then judged.overrideAttrs { __noChroot = true; } else judged;
 
     # Rust is laid out as rustfmt lays it out.
     rust-is-formatted = inTree "rust-is-formatted" [ pkgs.rustfmt ] ''

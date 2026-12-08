@@ -70,9 +70,12 @@ How this repository keeps Joel's repository standard:
   commit and built from the flake at its root, never one in a folder
   it brings: every Linux check but the release builds and their tests
   (`mycelium`, `mycelium-as-shipped`, `mycelium-needs-no-libraries`)
-  and the tests in a debug build, `mycelium-tests-pass-in-dev`. The
-  tests a change can break are its writer's to run before it merges,
-  and its pull's Validation says which it ran.
+  and the tests in a debug build, `mycelium-tests-pass-in-dev`. Among
+  the checks a merge does wait for, `mycelium-passes-clippy` also
+  runs the command's own tests, those in `src/main.rs`, and no other
+  test, so a red there is a lint or a failed test. The other tests a
+  change can break are its writer's to run before it merges, and its
+  pull's Validation says which it ran.
   A change under `src/share` is held to that by the gate: those tests
   must be kept as passed at the pull's own head before it merges,
   built once as `nix-offload there github:Jitsusama/mycelium/HEAD
