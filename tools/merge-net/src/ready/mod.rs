@@ -35,6 +35,7 @@ pub mod stands;
 pub mod turn;
 pub mod unchanged;
 pub mod weighed;
+mod whole;
 
 use std::env;
 use std::fs;

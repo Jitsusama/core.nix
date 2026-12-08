@@ -24,6 +24,7 @@
 //! could close.
 
 use std::cell::RefCell;
+use std::path::Path;
 use std::process::ExitCode;
 
 use crate::git;
@@ -43,7 +44,10 @@ thread_local! {
 /// Origin's main as it is now.
 fn mains_head() -> Result<String, String> {
     git(&["fetch", "--quiet", "origin", "main"])?;
-    git(&["rev-parse", "refs/remotes/origin/main"])
+    let main = git(&["rev-parse", "refs/remotes/origin/main"])?;
+    // Nix is handed main to read, and what merges into it.
+    super::whole::fetched(Path::new("."), &main);
+    Ok(main)
 }
 
 /// What `weigh` answers of `commit` against origin's main, its yes said
@@ -58,6 +62,7 @@ pub fn asked(
     weigh: &dyn Fn(&str, &str) -> Result<ExitCode, String>,
 ) -> Result<ExitCode, String> {
     let commit = git(&["rev-parse", "--verify", &format!("{commit}^{{commit}}")])?;
+    super::whole::fetched(Path::new("."), &commit);
     after(super::turn::here(&commit, &|| held(&commit)), &|| {
         asked_with(&|main| weigh(&commit, main), &mains_head, &|line| {
             eprintln!("merge-net: {line}");
