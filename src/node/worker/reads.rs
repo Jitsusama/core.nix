@@ -1,8 +1,9 @@
 //! The realm as a room's session reads it, where it can't open the node's
 //! own socket: every session, machine and builder, where work would go,
-//! how a room's take went, the records a read of the cells lists, and
-//! the words its node holds of the mesh ([`WORDS`], and the latest
-//! messages), each as the node's own socket answers it (Joel, 4
+//! how a room's take went, the records a read of the cells lists, the
+//! words its node holds of the mesh ([`WORDS`], and the latest
+//! messages), and what a need reads to find who works on a thing
+//! ([`NEEDS`]), each as the node's own socket answers it (Joel, 4
 //! December: every cloud machine does everything). They start, end and
 //! steer nothing, and ask no other machine for a word.
 //!
@@ -32,7 +33,9 @@ use tokio::io::{AsyncWriteExt as _, BufReader, Interest, Lines};
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::sync::{Semaphore, SemaphorePermit, watch};
 
-use super::super::{BUILDER, Counts, Shared, Vouched, as_line, formed, team, woven, write};
+use super::super::{
+    BUILDER, Counts, Shared, Vouched, as_line, cell, formed, hub, team, tie, woven, write,
+};
 use super::own;
 use crate::daemon;
 use crate::declared::Kind;
@@ -64,9 +67,27 @@ const LISTED: [&str; 7] = [
 /// hold reads every session and quest of the room already.
 const WORDS: [&str; 2] = [unanswered::KIND, forage::KIND];
 
+/// The kinds a need reads, listed beside those, as a session's harness
+/// asks them of a node's own socket to find who works on a thing: the
+/// realm's cells, the ties between them and the hubs of the subjects
+/// they declare. A need asked from a room went nowhere without them (8
+/// December 2026), and none holds what its hold doesn't read here
+/// already: a cell is made of the teams, sessions, machines,
+/// receptors, builders and networks listed above and of which
+/// sessions are parked here, a hub of the subjects those sessions
+/// declare, and a tie says who talked with whom, when, how and in
+/// which groups, and which receptor here fed which cell, never the
+/// words, which the latest messages give it whole. Each is
+/// what this node holds: the cells are the realm's and the hubs those
+/// of the subjects a room is told, which is each session's but one on
+/// a quest kept home, and the ties are those the messages in this
+/// machine's store make, so its own cells' ties are whole and a tie
+/// between two cells elsewhere is seldom here.
+const NEEDS: [&str; 3] = [cell::KIND, tie::KIND, hub::KIND];
+
 /// Whether a read through this socket lists `kind`.
 fn listed(kind: &str) -> bool {
-    LISTED.contains(&kind) || WORDS.contains(&kind)
+    LISTED.contains(&kind) || WORDS.contains(&kind) || NEEDS.contains(&kind)
 }
 
 /// What refusing a strict hold is for, said in the line that refuses
@@ -648,8 +669,8 @@ pub(super) async fn keep<S: Store>(
 }
 
 /// The node as a read of the cells lists it, for the hold named, in the
-/// fence it was judged in: the kinds in [`LISTED`] and [`WORDS`], each
-/// as the node holds it for as long as the hold is [`still`] said to
+/// fence it was judged in: the kinds in [`LISTED`], [`WORDS`] and
+/// [`NEEDS`], each as the node holds it for as long as the hold is [`still`] said to
 /// run so, and nothing steered. It shares no build with the node's other watches,
 /// which would send a watch records without asking whether its hold
 /// still reads.
@@ -661,8 +682,8 @@ impl<S> Listed<S> {
         if !listed(kind) || !still(&self.0, &self.1, self.2) {
             return false;
         }
-        if WORDS.contains(&kind) {
-            // Which hold reads which words, never the words.
+        if WORDS.contains(&kind) || NEEDS.contains(&kind) {
+            // Which hold reads which kind, never what it held.
             let held = &self.1;
             told(format!(
                 "the worker's session in {held} reads its node's {kind} records"
