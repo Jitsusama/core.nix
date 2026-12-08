@@ -179,9 +179,20 @@ impl Through {
     /// Machine `to` as the node, carrying, knows it, or none where it
     /// knows of none so named.
     fn linked(&self, to: &str) -> Result<Option<crate::facts::Machine>, String> {
+        self.here_and(to).map(|(_, linked)| linked)
+    }
+
+    /// This machine, which the node answers first of its machines, and
+    /// machine `to` as [`Through::linked`] gives it.
+    fn here_and(
+        &self,
+        to: &str,
+    ) -> Result<(Option<crate::facts::Machine>, Option<crate::facts::Machine>), String> {
         match self.ask(&Request::Machines)? {
             Response::Machines(machines) => {
-                Ok(machines.into_iter().skip(1).find(|one| one.name == to))
+                let mut machines = machines.into_iter();
+                let here = machines.next();
+                Ok((here, machines.find(|one| one.name == to)))
             }
             other => Err(format!("the node answered {other:?} for its machines")),
         }
@@ -788,7 +799,7 @@ impl Hands for Through {
         // carry found `to` in reach, and knows no worker till it is back.
         // Refused in words of its own, since by now the sessions have
         // carried into the handover, so it says where they wait.
-        let linked = self.linked(to)?;
+        let (here, linked) = self.here_and(to)?;
         if out_of_reach(linked.as_ref()) {
             return Err(format!(
                 "{to} went out of reach once the carry found it, so {quest} isn't shared \
@@ -796,15 +807,33 @@ impl Hands for Through {
                  back, or carry to another machine"
             ));
         }
+        // Whether this machine and `to` each declare themselves a
+        // worker, as two rooms do. Neither having made the other, the
+        // link between them says of a quest only its handover, and
+        // only of one given ([`crate::share::exchange`]), whichever
+        // way that link was made: a room reaches the room beside it
+        // by a key's link and no provider's, so it isn't marked a
+        // worker here, and one paid for that names no day it leaves
+        // reads as one of the person's own in the cloud.
+        let works = |one: &crate::facts::Machine| {
+            let declared = one.declared.as_ref();
+            declared.is_some_and(crate::declared::Declared::is_worker)
+        };
+        let beside = here.as_ref().is_some_and(works) && linked.as_ref().is_some_and(works);
         let shared = match linked.as_ref().map_or(Lent::Not, Lent::of) {
             // A room is one of the person's own to a carry, but its link is
-            // a worker's, which serves only what it was given.
-            Lent::Not if !linked.as_ref().is_some_and(|one| one.worker) => {
+            // a worker's, which serves only what it was given. A worker
+            // beside this one is given it likewise: on 8 December 2026 a
+            // carry between two rooms only offered its quest, and its
+            // handover never crossed.
+            Lent::Not if !beside && !linked.as_ref().is_some_and(|one| one.worker) => {
                 self.shares.offer(quest, &scratch)
             }
             Lent::TakesNone => return Err(ground::takes_none(to)),
             lent @ (Lent::Not | Lent::TakesCarries) => {
-                let what = if lent == Lent::Not {
+                let what = if beside {
+                    "a worker as this machine is"
+                } else if lent == Lent::Not {
                     "a room lent for agents"
                 } else {
                     "a worker"
@@ -3527,12 +3556,15 @@ mod tests {
         let refused = hands
             .share(quest, "tern")
             .expect_err("a login is refused it");
-        assert!(
-            refused.starts_with(&format!(
-                "{} names a secret, so {quest} isn't given to tern, ",
+        assert_eq!(
+            refused,
+            format!(
+                "{} names a secret, so {quest} isn't given to tern, a worker as this machine \
+                 is; its sessions wait in the handover here, so take the secret out and \
+                 carry again, or carry to a machine of the person's own",
                 login.display()
-            )),
-            "a handover holding a login is refused the room beside, as any worker: {refused}"
+            ),
+            "a handover holding a login is refused the room beside, as any worker"
         );
         assert!(!places.given("tern", quest), "and nothing is given");
     }
