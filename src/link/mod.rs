@@ -48,6 +48,7 @@
 //! How an end is reached is [`dial`]'s, and which ends to reach is
 //! [`discovery`]'s.
 
+mod ahead;
 mod beside;
 mod brake;
 mod build_said;
@@ -1848,6 +1849,7 @@ async fn run_paced(
         said_again: said_again::SaidAgain::default(),
         late: late::Late::default(),
         aside: set_aside::Gathered::default(),
+        ahead: ahead::Ahead::default(),
         unkept_said: None,
         moving: BTreeMap::new(),
         longest_return: None,
@@ -4743,6 +4745,10 @@ struct End<S: Store> {
     /// What this link's keeps set aside of the messages held back,
     /// since its log last said so ([`set_aside`]).
     aside: set_aside::Gathered,
+    /// The lines of this machine's own sessions this link sent while
+    /// no session answering to their sender lived here, each to go
+    /// again behind that sender's presence ([`ahead`]).
+    ahead: ahead::Ahead,
     /// How many presences this link held unkept as its log last said
     /// so, and when that was; none while it holds none.
     unkept_said: Option<(usize, tokio::time::Instant)>,
@@ -11592,6 +11598,8 @@ impl<S: Store> End<S> {
         // keep's catch-up may send the next.
         self.mark_told_whole();
         self.day.went = false;
+        // And what is owed again behind a presence, as many a keep.
+        self.ahead.keep(now() - millis(READ_BACK));
         self.catch_up(writing).await?;
         self.keep_carried()?;
         self.keep_held_back(false);
@@ -11984,6 +11992,7 @@ impl<S: Store> End<S> {
     ) -> io::Result<()> {
         let mut lives = None;
         let mut linked = None;
+        let mut answered = None;
         // What is held moves the record as it moves, so a send that fails
         // after it still leaves it to be kept as the link ends.
         for id in ids {
@@ -12071,6 +12080,9 @@ impl<S: Store> End<S> {
             }
             self.held_back.release(&id);
             self.has.insert(id.clone());
+            if own {
+                self.went_ahead(&id, &body, &mut answered);
+            }
             // Where this machine heard it is its own to know.
             let body = unmarked(body);
             // Noted as sent before it is written, since a far end slow
@@ -12082,6 +12094,126 @@ impl<S: Store> End<S> {
             let path = self.path_of(own, &body, &mut linked);
             send(writing, &Frame::Message { id, body, path }).await?;
         }
+        Ok(())
+    }
+
+    /// Remembers the line `id`, which says `body` and is this
+    /// machine's own, as one sent ahead of its sayer ([`ahead`]):
+    /// this machine isn't known to be lasting
+    /// ([`Homed::marks_heard`]), so a far end may take a line only
+    /// from a sender holding a presence through the link, and no
+    /// session answering to this one's sender has had its presence
+    /// said over this link or lives here now, by `answered`, the
+    /// names such sessions answer to as the store last read, read
+    /// once for all the lines sent together. One whose sayer lives
+    /// is left out, though the link has yet to say its presence: a
+    /// link sends its words ahead of its presences as it opens, and
+    /// each line within reach would else go twice at every opening.
+    /// A line a node said under its name is no session's, and none
+    /// will answer to it. Where no more is remembered the log says
+    /// so, once a link.
+    fn went_ahead(&mut self, id: &str, body: &Value, answered: &mut Option<HashSet<String>>) {
+        if !self.homed.marks_heard() || said_by_a_node(body) {
+            return;
+        }
+        let Some(from) = body.get("from").and_then(Value::as_str) else {
+            return;
+        };
+        let said = (self.sent.iter()).any(|(session, said)| {
+            said.body.get(stubs::RELAYED_FROM).is_none()
+                && (names(session, &said.body).iter()).any(|its| its.eq_ignore_ascii_case(from))
+        });
+        if said {
+            return;
+        }
+        if answered.is_none() {
+            *answered = Some(self.answered_here());
+        }
+        let lives =
+            (answered.as_ref()).is_some_and(|names| names.contains(&from.to_ascii_uppercase()));
+        if lives {
+            return;
+        }
+        if self.ahead.is_full() {
+            if self.ahead.went_past() {
+                said!(
+                    "{} remembers no more than the {} lines it sent {} ahead of their sayer, so \
+                     one sent ahead past these goes once and is said again behind no presence",
+                    self.here,
+                    ahead::MOST,
+                    self.other
+                );
+            }
+            return;
+        }
+        self.ahead.went(from, id);
+    }
+
+    /// What the sessions of this machine's own that live answer to,
+    /// as the store last read, each in upper case.
+    fn answered_here(&self) -> HashSet<String> {
+        let boot = store::folders::boot_id();
+        (self.store.reading().presences.iter())
+            .filter(|presence| self.lives_here(presence, boot.as_deref()))
+            .flat_map(|presence| names(&presence.session, &presence.body))
+            .map(|name| name.to_ascii_uppercase())
+            .collect()
+    }
+
+    /// Says again the next lines owed so ([`ahead`]): each went
+    /// ahead of its sayer ([`Self::went_ahead`]), and this link has
+    /// since said the presence of a session answering to its
+    /// sender. The far end let it go if it waited its time out for
+    /// a presence, and judges it afresh now. Each goes as it went
+    /// the first time and is judged here no more: it stays counted
+    /// as sent, and is held back by nothing, so one whose reader
+    /// has left the far end since isn't told of as held. They go
+    /// [`ahead::A_KEEP`] a keep. The log says how many went, since
+    /// nothing else tells a line said twice from one the far end
+    /// asked for.
+    ///
+    /// Only a machine that has said it is a worker says any: one
+    /// whose node has yet to answer waits for a keep after it has,
+    /// and one known to be lasting forgets them all, since what it
+    /// kept unmarked meanwhile was not all its own.
+    async fn say_again(
+        &mut self,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        if !self.homed.marks_heard() {
+            self.ahead.forget();
+            return Ok(());
+        }
+        if !matches!(self.homed.here, Here::Worker) {
+            return Ok(());
+        }
+        let (mut went, mut linked) = (0_usize, None);
+        for id in self.ahead.next() {
+            let Some(body) = self.store.message(&id) else {
+                continue;
+            };
+            if is_filed(&body) || mesh::stays_here(&body, |earlier| self.store.message(earlier)) {
+                continue;
+            }
+            let body = unmarked(body);
+            let path = self.path_of(true, &body, &mut linked);
+            send(writing, &Frame::Message { id, body, path }).await?;
+            went += 1;
+        }
+        if went == 0 {
+            return Ok(());
+        }
+        let left = match self.ahead.left() {
+            0 => String::new(),
+            left => format!("; {left} still to go, {} a keep", ahead::A_KEEP),
+        };
+        said!(
+            "{} says {went} of its own sessions' lines to {} again, behind the presence of a \
+             session that answers to their sender: each went while none lived here, and an \
+             end that waited its time out for a presence let it go{left}",
+            self.here,
+            self.other
+        );
         Ok(())
     }
 
@@ -12841,6 +12973,9 @@ impl<S: Store> End<S> {
         let (mut first, rest): (Vec<_>, Vec<_>) = living
             .into_iter()
             .partition(|(session, _)| self.told_first.remove(session));
+        // What each session said in this pass answers to, while any
+        // line waits on its sayer.
+        let mut come = Vec::new();
         first.sort_by_cached_key(|(session, _)| taken_in_a_have(session));
         for (session, (body, held)) in first.into_iter().chain(rest) {
             if self.judged(&session, &body, held.as_deref(), pass) && !due.contains(&session) {
@@ -12886,10 +13021,14 @@ impl<S: Store> End<S> {
             }
             send(writing, &self.saying(&session, &said)).await?;
             self.pacing.sent(&session, now);
+            if !stub && self.ahead.waits() {
+                come.extend(names(&session, &whole));
+            }
             let said = said.going_after(self.sent.get(&session));
             self.sent.insert(session, said);
         }
-        Ok(())
+        self.ahead.behind(&come);
+        self.say_again(writing).await
     }
 
     /// The frame that says `said` of `session`: its presence, or, to
@@ -13472,17 +13611,23 @@ impl<S: Store> End<S> {
         reading
             .presences
             .iter()
-            .filter(|presence| {
-                presence.elsewhere.is_none()
-                    && (presence.lives
-                        || woken_here(presence)
-                        || (self.said.parks && parked_in(&presence.body, boot.as_deref())))
-            })
+            .filter(|presence| self.lives_here(presence, boot.as_deref()))
             .map(|presence| {
                 let id = mesh::held_by(presence, held).map(|one| one.id.clone());
                 (presence.session.clone(), (Arc::clone(&presence.body), id))
             })
             .collect()
+    }
+
+    /// Whether `presence` is of a session of this machine's own that
+    /// lives, as this link says its sessions ([`Self::living`]): one
+    /// living, one a host here woke, or, to an end that keeps a
+    /// parked session as parked, one parked since `boot`.
+    fn lives_here(&self, presence: &store::Presence, boot: Option<&str>) -> bool {
+        presence.elsewhere.is_none()
+            && (presence.lives
+                || woken_here(presence)
+                || (self.said.parks && parked_in(&presence.body, boot)))
     }
 
     /// Marks, for a link whose end runs apart from its node, that it
@@ -32573,6 +32718,40 @@ mod tests {
         .await;
         until(skiff, |store| store.message(&settled).is_some()).await;
         (far_writing, waits, looked)
+    }
+
+    // The far half of the say-again (K205V7 d45d44f4): a home that
+    // let a worker's line go at its time, its sender holding no
+    // presence through the link, takes that line when the worker
+    // says it again behind the presence of a session answering to
+    // its sender. Nothing a home keeps of one let go refuses it.
+    #[tokio::test(start_paused = true)]
+    async fn a_workers_line_let_go_at_its_time_is_taken_said_again_behind_its_presence() {
+        let skiff = Memory::default();
+        let (mut far_writing, _waits, looked) = two_wait(&skiff).await;
+        tokio::time::advance(waiting::WAITS_FOR + LOOK_EVERY).await;
+        let let_go = format!("tern said {looked} as LOOKED, which holds no presence");
+        let gone = said_holding(&format!("{let_go} through it within 120 s of it")).await;
+        assert!(
+            skiff.message(&looked).is_none(),
+            "it was let go at its time, kept nowhere: {gone}"
+        );
+
+        let seat = Frame::Presence {
+            session: "seat".to_owned(),
+            body: json!({"session": "seat", "addresses": ["LOOKED"]}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        says(&mut far_writing, &[seat, signed(&looked, "LOOKED")]).await;
+        until(&skiff, |store| store.message(&looked).is_some()).await;
+        let kept = skiff.message(&looked).expect("it is kept");
+        assert_eq!(
+            kept["from"],
+            json!("LOOKED"),
+            "kept as its sender's: {kept}"
+        );
     }
 
     // The owner's row of 4 December 2026 (b7ebcd4f): a room's seat signed
@@ -55676,6 +55855,210 @@ mod tests {
                 1,
                 "{case}: the machine that made a room heard the room's own word for a room \
                  beside it other than once: {heard:?}"
+            );
+        }
+    }
+
+    /// A session of skiff's own, `session`, answering to `address`,
+    /// living with `state` said of it.
+    fn seat_of(session: &str, address: &str, state: &str) -> Value {
+        json!({"session": session, "addresses": [address], "state": state})
+    }
+
+    // K205V7's read of 8 December 2026 (d45d44f4): a room of thirteen
+    // seats came back from a start, its link opened ahead of every
+    // seat, and it sent its home at once the lines those seats had
+    // said before the stop. Home held no presence for their senders,
+    // waited its 120 s on each and let 54 go, nine of them the
+    // Reader's, while the seats came back over five minutes: no link
+    // said one of them again, since each was counted as sent. A line
+    // that went while no session answering to its sender lived here
+    // goes again behind the presence of the first that does.
+    #[tokio::test(start_paused = true)]
+    async fn a_rooms_line_that_went_ahead_of_its_sayer_goes_again_behind_its_presence() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_among_rooms();
+        let (ahead, said) = line_to(0, "EBB002", "@WREN09");
+        skiff.send_here(&ahead, said);
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
+        let heard = through_keeps(&mut lines, 2).await;
+        assert_eq!(
+            times(&heard, &ahead),
+            1,
+            "a line whose sayer lives nowhere here goes as it did: {heard:?}"
+        );
+
+        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        let heard = through_keeps(&mut lines, 2).await;
+        let came = heard.iter().position(|frame| presence_of(frame, "ebb002"));
+        let again = heard.iter().position(|frame| message_of(frame, &ahead));
+        assert!(
+            came.is_some() && came < again,
+            "the line went again behind its sayer's presence: {heard:?}"
+        );
+        assert_eq!(times(&heard, &ahead), 1, "and once: {heard:?}");
+        let logged = said_holding("again, behind the presence of a session").await;
+        assert_eq!(
+            logged,
+            "skiff says 1 of its own sessions' lines to tern again, behind the presence of a \
+             session that answers to their sender: each went while none lived here, and an \
+             end that waited its time out for a presence let it go",
+            "the log says how many went again, to whom and why, as one sentence"
+        );
+
+        // Its sayer's presence moves after: the line is the far end's
+        // by now, and goes no more.
+        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "busy"), true);
+        let heard = through_keeps(&mut lines, 2).await;
+        assert!(
+            heard.iter().any(|frame| presence_of(frame, "ebb002")),
+            "its presence, moved, was said: {heard:?}"
+        );
+        assert_eq!(
+            times(&heard, &ahead),
+            0,
+            "a line said again went a third time as its sayer's presence moved: {heard:?}"
+        );
+
+        // It ends and starts again, as a node that says a session
+        // ended says it again a moment later: its presence is said
+        // for the first time once more, and brings back no line that
+        // went again already.
+        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "busy"), false);
+        let heard = through_keeps(&mut lines, 2).await;
+        let ended =
+            |frame: &Frame| matches!(frame, Frame::Ended { session } if session == "ebb002");
+        assert!(heard.iter().any(ended), "it was said ended: {heard:?}");
+        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        let heard = through_keeps(&mut lines, 2).await;
+        assert!(
+            heard.iter().any(|frame| presence_of(frame, "ebb002")),
+            "its presence was said anew: {heard:?}"
+        );
+        assert_eq!(
+            times(&heard, &ahead),
+            0,
+            "a line said again went once more as its sayer started again: {heard:?}"
+        );
+    }
+
+    /// Has EBB002 say `many` lines on `skiff` to wren's session
+    /// within the minute, and answers their ids.
+    fn lines_of_ebb(skiff: &Memory, many: usize) -> Vec<String> {
+        (0..many)
+            .map(|n| {
+                let (id, said) = line_to(n, "EBB002", "@WREN09");
+                skiff.send_here(&id, said);
+                id
+            })
+            .collect()
+    }
+
+    /// How many times the lines `ids` are among `heard`, in all.
+    fn times_in_all(heard: &[Frame], ids: &[String]) -> usize {
+        ids.iter().map(|id| times(heard, id)).sum()
+    }
+
+    // Council 000141: what goes again goes as a day's reading back
+    // does, two hundred a keep and never as one burst at the node
+    // every room's link ends at, and the log counts what went.
+    #[tokio::test(start_paused = true)]
+    async fn a_rooms_lines_that_went_ahead_of_their_sayer_go_again_two_hundred_a_keep() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_among_rooms();
+        let ahead = lines_of_ebb(&skiff, 201);
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
+        let heard = through_keeps(&mut lines, 2).await;
+        assert_eq!(times_in_all(&heard, &ahead), 201, "each went once");
+
+        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        let heard = through_keeps(&mut lines, 3).await;
+        assert_eq!(times_in_all(&heard, &ahead), 201, "each went again, once");
+        let first = said_holding("skiff says 200 of its own sessions' lines to tern again").await;
+        assert!(
+            first.ends_with("let it go; 1 still to go, 200 a keep"),
+            "the first two hundred went, and the log says what is left: {first}"
+        );
+        let last = said_holding("skiff says 1 of its own sessions' lines to tern again").await;
+        assert!(
+            last.ends_with("let it go"),
+            "the one left went behind a keep after, and none is left: {last}"
+        );
+    }
+
+    // Council 000141: what a link remembers is bounded, and one
+    // writer can fill it; the log says so once, and what went past
+    // it goes once, as every such line did before.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_that_remembers_no_more_lines_sent_ahead_says_so_once() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_among_rooms();
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
+        // Said once the link stands and its far end reads, since
+        // so many fill the pipe between the two.
+        let ahead = lines_of_ebb(&skiff, 4098);
+        let heard = through_keeps(&mut lines, 2).await;
+        assert_eq!(times_in_all(&heard, &ahead), 4098, "each went once");
+        let full = said_holding("lines it sent tern ahead of their sayer").await;
+        assert_eq!(
+            full,
+            "skiff remembers no more than the 4096 lines it sent tern ahead of their sayer, so \
+             one sent ahead past these goes once and is said again behind no presence",
+        );
+
+        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        let heard = through_keeps(&mut lines, 23).await;
+        assert_eq!(
+            times_in_all(&heard, &ahead),
+            4096,
+            "what was remembered went again, and the two past it didn't"
+        );
+        let said = crate::lines::said();
+        let fulls = said
+            .iter()
+            .filter(|line| line.contains("remembers no more"));
+        assert_eq!(
+            fulls.count(),
+            1,
+            "said once, though two went past: {said:?}"
+        );
+    }
+
+    // What the say-again must not move: a line whose sayer lives
+    // here as it goes is the far end's once, though the link sends
+    // its words ahead of its presences as it opens, and though that
+    // sayer's presence moves after; and a line whose sayer never
+    // comes goes once, whichever other session's presence is said.
+    #[tokio::test(start_paused = true)]
+    async fn a_rooms_line_goes_once_where_its_sayer_lives_or_never_comes() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, own) = skiff_said_to_wrens(0);
+        let (gone, said) = line_to(1, "G0NE01", "@WREN09");
+        skiff.send_here(&gone, said);
+        // A sender longer than any address a session goes by.
+        let long = "L0NG".repeat(17);
+        let (lengthy, said) = line_to(2, &long, "@WREN09");
+        skiff.send_here(&lengthy, said);
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
+        let mut heard = through_keeps(&mut lines, 2).await;
+        let tide = json!({"session": "tide01", "addresses": ["TIDE01"], "state": "busy"});
+        skiff.start_here("tide01", tide, true);
+        let ebb = json!({"session": "ebb002", "addresses": ["EBB002", long]});
+        skiff.start_here("ebb002", ebb, true);
+        heard.extend(through_keeps(&mut lines, 2).await);
+        assert!(
+            heard.iter().any(|frame| presence_of(frame, "ebb002")),
+            "another session's presence was said: {heard:?}"
+        );
+        for (whose, id) in [
+            ("a living sayer's", &own),
+            ("a sayer's that never came", &gone),
+            ("a sayer's of a name too long to keep, who came,", &lengthy),
+        ] {
+            assert_eq!(
+                times(&heard, id),
+                1,
+                "{whose} line went other than once: {heard:?}"
             );
         }
     }
