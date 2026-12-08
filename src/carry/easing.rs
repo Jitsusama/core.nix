@@ -2939,6 +2939,57 @@ mod tests {
         );
     }
 
+    // A session told of a carry may answer that it can't go, as one
+    // holding a tree no room takes does. Its carry then stands refused
+    // in the record, so the node tells each look that none is on its
+    // way. The look that chose it still remembers that it did: the
+    // session isn't asked again within the day, another is only once
+    // the cooldown is out, and each counts against the day's carries
+    // whatever became of it.
+    #[test]
+    fn a_session_whose_carry_stands_refused_is_not_asked_again() {
+        let none_on_its_way = |_| Some(Ok(Vec::new()));
+        let asked = |daily: usize| {
+            let mut easing = Easing::after(&[], Vec::new(), daily);
+            let cells = [cell("s1"), cell("s2"), cell("s3")];
+            looks_told(&short_realm(), &mut easing, &cells, &Ok(0), none_on_its_way)
+        };
+        let carried = |lines: &[Value]| -> Vec<(String, Timestamp)> {
+            lines
+                .iter()
+                .filter(|line| line["choice"] == "carry")
+                .map(|line| {
+                    (
+                        line["session"].as_str().expect("a session").to_owned(),
+                        line["at"]
+                            .as_str()
+                            .expect("a time")
+                            .parse()
+                            .expect("a time"),
+                    )
+                })
+                .collect()
+        };
+        let lines = asked(ease::DAILY);
+        let each = carried(&lines);
+        let sessions: BTreeSet<&str> = each.iter().map(|(session, _)| session.as_str()).collect();
+        assert!(each.len() > 1, "more than one is asked: {each:?}");
+        assert_eq!(sessions.len(), each.len(), "none is asked twice: {each:?}");
+        for pair in each.windows(2) {
+            assert!(
+                pair[1].1.duration_since(pair[0].1) >= ease::COOLDOWN,
+                "the next is asked only once the cooldown is out: {each:?}"
+            );
+        }
+        let lines = asked(1);
+        assert_eq!(carried(&lines).len(), 1, "one a day: {lines:?}");
+        assert_eq!(
+            lines.last().expect("a line")["why"],
+            json!("it carried 1 sessions within the day, and carries at most 1 a day"),
+            "one refused counts against the day"
+        );
+    }
+
     #[test]
     fn a_look_that_cant_read_the_carries_on_their_way_carries_none() {
         let unread = "the carries kept here can't be read (denied), so which of skiff's \

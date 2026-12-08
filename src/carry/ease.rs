@@ -2859,6 +2859,33 @@ pub(super) mod tests {
         );
     }
 
+    // #1664's council (8 December): each machine that test sets aside
+    // is one its link marks a worker. One that is a worker by its own
+    // word alone, reaching what only a lent machine does, is held to
+    // the same rule.
+    #[test]
+    fn a_worker_by_its_own_word_starts_no_carried_session_unsaid() {
+        let history = hot_for(&realm(), 11);
+        let mut paid = realm();
+        let said = paid[1].declared.as_mut().expect("declared");
+        said.costs_money = true;
+        said.reach.push("aquifer".to_owned());
+        said.takes_carries = true;
+        assert!(
+            matches!(
+                chose(&paid, &[cell("s1")], &history),
+                Choice::Nothing { .. }
+            ),
+            "it takes carries, but says nothing of one starting there"
+        );
+        paid[1].declared.as_mut().expect("declared").starts_carried = StartsCarried::Yes;
+        assert_eq!(
+            carries(&chose(&paid, &[cell("s1")], &history)),
+            Some(("s1", "tern")),
+            "saying one starts there, it takes the session"
+        );
+    }
+
     // Easing moves load into the cloud to keep the person's own machines
     // light, so a room goes first though one of theirs has more room.
     #[test]
