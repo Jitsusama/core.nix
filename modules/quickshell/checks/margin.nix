@@ -169,8 +169,8 @@
 
   # Every glyph in the margin stands the same height on the gap's middle line,
   # however tall its font draws it, and they line up from the corner by how much
-  # each asks, in the colour that says so, and For You's tray is lit by what For
-  # You holds, as modules/quickshell/tests/marks.qml holds them.
+  # each asks, in the colour that says so, and For You counts what waits on
+  # Joel, as modules/quickshell/tests/marks.qml holds them.
   the-margins-marks-stand-level =
     let
       qt = pkgs.qt6.qtdeclarative;
