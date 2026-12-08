@@ -41,9 +41,9 @@ says what crosses between machines and how clients speak to a node.
 ```sh
 nix flake check                    # the gate: every check there is
 nix-offload there . checks.aarch64-darwin.mycelium  # the gate on a Mac
-nix develop -c cargo fmt           # lay out the Rust
-nix develop -c cargo clippy --all-targets -- -D warnings  # before the tests
 nix develop -c cargo test          # the tests, as you go
+nix develop -c cargo clippy --all-targets -- -D warnings
+nix develop -c cargo fmt           # lay out the Rust
 nix fmt -- flake.nix nix/*.nix     # lay out the Nix
 ```
 
@@ -73,13 +73,6 @@ How this repository keeps Joel's repository standard:
   and the tests in a debug build, `mycelium-tests-pass-in-dev`. The
   tests a change can break are its writer's to run before it merges,
   and its pull's Validation says which it ran.
-  A writer's gate runs `cargo fmt --check` and clippy before
-  `scripts/red-first.sh` and the tests, or beside them in a build
-  folder of their own, so a lint's fault is said first and never after
-  the suite: on 8 December 2026 one said only after 7374 tests had
-  passed cost a change two rounds of ten minutes each. On a shared room
-  that day clippy took 215 seconds in a cold build folder and 48 after
-  one file changed, where the tests' build alone took 489.
   A change under `src/share` is held to that by the gate: those tests
   must be kept as passed at the pull's own head before it merges,
   built once as `nix-offload there github:Jitsusama/mycelium/HEAD
@@ -265,3 +258,12 @@ How this repository keeps Joel's repository standard:
   names that suite run's rc and the minute it ended at the head, so
   the one check such a pin has before the merge is seen by whoever
   reads the line.
+  Of what a writer runs before it merges, the lints come first: the
+  format check and `cargo clippy --all-targets -- -D warnings`, before
+  `scripts/red-first.sh` and the tests, or beside them in a build
+  folder of their own where a build slot is free, its cores asked as
+  `scripts/README.md` says of red-first, so a lint's fault is never
+  said after the suite. On 8 December 2026 one said only after 7374
+  tests had passed cost a change two rounds of ten minutes each; on a
+  shared room that day clippy took 215 seconds in a cold build folder
+  and 48 after one file changed, where the tests' build alone took 489.
