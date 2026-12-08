@@ -461,8 +461,19 @@ fn cut<'a, 'b>(tests: &'a [&'b str]) -> Vec<&'a [&'b str]> {
     (0..count).map(part).collect()
 }
 
+/// How many bytes of free memory a nix wants that says `tests` VM
+/// tests: 1 GB for each and one more. On 8 December a nix that said
+/// eight of the desktop's held 6.2 GB at its most, and took 90
+/// seconds; one that said one held 1.2 GB, and took 15. The 4 GB to
+/// a nix that the builds at the merge go by was measured over plain
+/// checks, and eight such nix would have held 50 GB between them.
+fn memory_to(tests: usize) -> u64 {
+    let tests = u64::try_from(tests).unwrap_or(u64::MAX);
+    tests.saturating_add(1).saturating_mul(1 << 30)
+}
+
 /// Makes the command that runs nix, told how many seconds it may
-/// take; by a thread for each part of the tests at each commit.
+/// take; by each thread that asks a part of the tests at a commit.
 type Timed<'a> = &'a (dyn Fn(&str) -> Command + Sync);
 
 /// The derivation of each of `tests`, in their order, at the head and
@@ -561,7 +572,13 @@ fn at_the_merge_by(
     let ((repo, top), (commit, main), (root, now)) = (at, of, weighed);
     let lands = lands_as(repo, main, commit).map_err(Uncarried::owed)?;
     let tests = tests(named);
-    let at_once = parts::at_once().0;
+    let (at_once, by_cores) = parts::at_once_with(memory_to(cut(&tests)[0].len()));
+    if at_once < by_cores {
+        eprintln!(
+            "merge-net: free memory holds the ask to {at_once} nix at once, where this \
+             machine's cores allow {by_cores}, so its parts go in turns"
+        );
+    }
     let (at_head, at_merge) = at_both(nix, top, (commit, &lands), &tests, at_once)?;
     let moved = moved(&tests, &at_head, &at_merge);
     if moved.is_empty() {
