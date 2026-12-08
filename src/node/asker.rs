@@ -4576,6 +4576,10 @@ mod tests {
                 "named more than pi",
             ),
             ("   58 Tue Dec  8 10:18:12 2026 node", "another program"),
+            (
+                "   58 Tue Dec  8 10:18:12 2026 my pi",
+                "named pi only by its last word",
+            ),
             ("   58 Tue Dec  8 10:18:12 2026", "named nothing"),
             ("   58 Tue Dec  8 10:18 2026 pi", "a start of no second"),
             (
@@ -4592,6 +4596,31 @@ mod tests {
                 proved_on_a_mac(&own, &[listed], &["s-own"]),
                 nothing,
                 "one listed as {why}"
+            );
+        }
+        // Each start that isn't a clock's, against the claim a
+        // lenient reading of it would back.
+        for (listed, at, why) in [
+            (
+                "   58 Tue Dec  8 10:18 2026 pi",
+                STARTED_58 - 12_000,
+                "no second, were that read as the minute's first",
+            ),
+            (
+                "   58 Tue Dec  8 10:18:60 2026 pi",
+                STARTED_58 + 48_000,
+                "a sixtieth second, were that read as the next minute",
+            ),
+            (
+                "   58 Tue Dec  8 10:18:12:00 2026 pi",
+                STARTED_58,
+                "a fourth part, were that left unread",
+            ),
+        ] {
+            assert_eq!(
+                proved_on_a_mac(&[macs_claim("s-own", 58, at)], &[listed], &["s-own"]),
+                nothing,
+                "a start of {why}"
             );
         }
         assert_eq!(
@@ -4701,6 +4730,59 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_claim_that_names_a_host_neither_proves_nor_bars_a_macs_own() {
+        let owner = json!({ "pid": 58, "startedAt": STARTED_58, "host": "k" });
+        let hosted = Claim::of("s-two", &json!({ "session": "s-two", "owner": owner }));
+        assert_eq!(
+            proved_on_a_mac(
+                &[
+                    hosted.expect("a claim"),
+                    macs_claim("s-own", 58, STARTED_58)
+                ],
+                &[LISTED_58],
+                &["s-own", "s-two"]
+            ),
+            Ok(owned(&[("s-own", 58)])),
+            "pi 58 holds both logs open: the claim that names a host proves nothing of \
+             its session, and doesn't count as a second claim of that pi"
+        );
+    }
+
+    #[test]
+    fn a_ps_that_lists_and_ends_badly_tells_a_mac_nothing() {
+        let (logs, hosts) = (
+            tempfile::tempdir().expect("pi's logs"),
+            tempfile::tempdir().expect("no hosts"),
+        );
+        let log = log_of(logs.path(), "s-own");
+        let root = tools(&[LISTED_58], &[(58, &log)], 0);
+        crate::stand_in::program(
+            &root.path().join("bin/ps"),
+            &format!(
+                "#!/bin/sh\n[ \"$*\" = '-axo pid=,lstart=,comm=' ] && echo '{LISTED_58}'\n\
+                 [ \"$*\" = '-axo pid=,ppid=,comm=' ] && echo '   70    58 pi-spawner' \
+                 && echo '   58     1 pi'\nexit 1\n"
+            ),
+        );
+        let listed = Processes::Listed(root.path().into());
+        assert!(
+            proved(
+                &[macs_claim("s-own", 58, STARTED_58)],
+                &listed,
+                hosts.path(),
+                logs.path()
+            )
+            .is_err_and(|why| why.contains("this machine's processes can't be listed")),
+            "what a `ps` that ends badly listed backs no claim"
+        );
+        assert!(
+            !listed.runs_below(70, 58),
+            "nor tells a process's forebears"
+        );
+        assert_eq!(listed.tell(70), Told::Untold, "nor whose a process is");
+    }
+
     /// Puts at `path` a stand-in tool that says `said` only once
     /// seven seconds have passed, longer than any tool is waited on.
     fn slow(path: &Path, said: &str) {
@@ -4807,6 +4889,10 @@ mod tests {
             .is_err_and(|why| why.contains("this machine's processes can't be listed")),
             "said from where the node stands, the same tools are not"
         );
+        assert!(
+            from_here(root.path()).join("bin/ps").is_file(),
+            "though that way of saying it does reach them"
+        );
         let lineage = tempfile::tempdir().expect("a root");
         fs::create_dir_all(lineage.path().join("bin")).expect("its folder");
         crate::stand_in::program(
@@ -4820,6 +4906,16 @@ mod tests {
         assert!(
             !Processes::Listed(from_here(lineage.path())).runs_below(70, 58),
             "and one said from where the node stands tells none"
+        );
+        assert_eq!(
+            Processes::Listed(lineage.path().into()).tell(70),
+            Told::Agent("pi's process 58".to_owned()),
+            "the same listing tells whose a process is"
+        );
+        assert_eq!(
+            Processes::Listed(from_here(lineage.path())).tell(70),
+            Told::Untold,
+            "and said from where the node stands it tells nothing"
         );
     }
 
@@ -6817,6 +6913,28 @@ mod tests {
                 &json!({"act": "pause"})
             ),
             Ok(false)
+        );
+    }
+
+    #[test]
+    fn an_asker_a_macs_tools_tell_nothing_of_is_taken_at_its_word_too() {
+        let pause = json!({"act": "pause"});
+        let none = tempfile::tempdir().expect("a root of no tools");
+        assert_eq!(
+            may_say(Some(70), &Processes::Listed(none.path().into()), &pause),
+            Ok(false),
+            "where no `ps` can be run, or one is cut off at its time, as either reads"
+        );
+        let root = tempfile::tempdir().expect("a root");
+        fs::create_dir_all(root.path().join("bin")).expect("its folder");
+        crate::stand_in::program(
+            &root.path().join("bin/ps"),
+            "#!/bin/sh\necho '   58     1 pi'\n",
+        );
+        assert_eq!(
+            may_say(Some(70), &Processes::Listed(root.path().into()), &pause),
+            Ok(false),
+            "where `ps` lists no such process: not seen, so its say crosses no link"
         );
     }
 
