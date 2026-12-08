@@ -190,3 +190,14 @@ does, since omni asks the portal; a second Tab taking the one that
 needs Joel, Return opening it and `:q` giving the prompt back. From
 that same check run once by hand with kitty starting zsh. Its own
 README has the table and what zsh showed for nine lines.
+
+## longest-wait-1
+
+Core's branch `jitsusama/portal-next-by-longest-wait` at
+8ec3286dbfd4: the portal in the account's kitty on niri, opened with
+no cell named on the one that has waited on Joel longest; the finder
+listing the four that need him by their waits, each said ("3 d",
+"2 h", "12 min"); and Space n going through them in that order and
+round, the line counting each one's place. From that same check run
+once by hand with four of the stand-in's cells needing him. Its own
+README has the table.
