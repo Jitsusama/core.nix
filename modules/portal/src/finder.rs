@@ -26,6 +26,7 @@ use terminal_kit::{Exit, Failure};
 use crate::cells::{self, Cell, Order, Standing, Waits};
 use crate::frame::{Caret, Float, Frame, Looks, Shape, Style};
 use crate::line::{marked, standing_mark};
+use crate::quests::Quest;
 use crate::theme::Theme;
 
 /// The squares of shade kept clear at each side of the float's words,
@@ -67,19 +68,36 @@ pub enum Lists {
     Cells,
     /// The cells that need Joel, each with what it asks.
     Needing,
+    /// The quests that have a cell, each a list of its cells.
+    Quests,
+    /// The cells of one quest, a level in from the quests.
+    Quest,
 }
 
 impl Lists {
     /// The lists a level in from the one that names them, in the order
     /// it names them.
-    pub const WITHIN: [Self; 2] = [Self::Cells, Self::Needing];
+    pub const WITHIN: [Self; 3] = [Self::Cells, Self::Needing, Self::Quests];
 
     /// What the float's title calls it, which is its row a level out.
+    /// One quest's cells are titled by the quest's own name, where the
+    /// float is given it.
     pub fn title(self) -> &'static str {
         match self {
             Self::All => "Portal",
             Self::Cells => "Cells",
             Self::Needing => "Needs you",
+            Self::Quests => "Quests",
+            Self::Quest => "Quest",
+        }
+    }
+
+    /// The list a level out from it, where there's one: `-` goes there.
+    pub fn parent(self) -> Option<Self> {
+        match self {
+            Self::All => None,
+            Self::Cells | Self::Needing | Self::Quests => Some(Self::All),
+            Self::Quest => Some(Self::Quests),
         }
     }
 
@@ -89,6 +107,8 @@ impl Lists {
             Self::All => "what the finder lists",
             Self::Cells => "every cell, by how it stands",
             Self::Needing => "the cells that wait on you, and what each asks",
+            Self::Quests => "each quest with a cell, by its worst cell",
+            Self::Quest => "the cells of one quest",
         }
     }
 
@@ -98,7 +118,10 @@ impl Lists {
     fn none(self, typed: &str) -> &'static str {
         match self {
             Self::Needing if typed.trim().is_empty() => "no cell needs you",
-            Self::Cells | Self::Needing => "no cell answers that",
+            Self::Quests if typed.trim().is_empty() => "no cell says its quest",
+            Self::Quest if typed.trim().is_empty() => "no cell works on it now",
+            Self::Cells | Self::Needing | Self::Quest => "no cell answers that",
+            Self::Quests => "no quest answers that",
             Self::All => "nothing answers that",
         }
     }
@@ -110,6 +133,8 @@ pub enum Found {
     Cell(Cell),
     /// A list a level in, and how many rows it holds.
     List(Lists, usize),
+    /// A quest, a level in from which are its cells.
+    Quest(Quest),
 }
 
 impl Found {
@@ -117,7 +142,7 @@ impl Found {
     pub fn cell(&self) -> Option<&Cell> {
         match self {
             Self::Cell(cell) => Some(cell),
-            Self::List(..) => None,
+            Self::List(..) | Self::Quest(_) => None,
         }
     }
 }
@@ -139,6 +164,7 @@ impl Keyed for Found {
         match self {
             Self::Cell(cell) => cell.key(),
             Self::List(lists, _) => lists.title(),
+            Self::Quest(quest) => &quest.id,
         }
     }
 }
@@ -503,6 +529,8 @@ impl Choice {
 pub struct Shows<'a> {
     /// Which list it is, by which the float is titled.
     pub lists: Lists,
+    /// The name of the quest whose cells it lists, where it lists one's.
+    pub quest: Option<&'a str>,
     pub typed: &'a str,
     /// The rows that answer what's typed, in the list's order.
     pub found: &'a [Found],
@@ -661,9 +689,17 @@ pub fn draw(frame: &mut Frame, rows: u16, shows: &Shows, theme: &Theme) -> Optio
     let first = laid.float.left + STEP.0;
     let title = laid.float.top + STEP.1;
     let (across, listed) = laid.list;
-    let titled = frame.write(first, title, shows.lists.title(), inks.strong, across);
     let count = format!("{} of {}", counted(shows.found.len()), counted(shows.all));
     let counted = u16::try_from(width(&count)).unwrap_or(u16::MAX);
+    // A quest's name is as long as its cells make it, so it's cut to
+    // leave the count after it its squares; a list's own title is short.
+    let quest = shows.quest.filter(|_| shows.lists == Lists::Quest);
+    let room = across.saturating_sub(counted + 2);
+    let named = quest.map_or_else(
+        || cut(shows.lists.title(), usize::from(across)),
+        |name| cut(name, usize::from(room)),
+    );
+    let titled = frame.write(first, title, &named, inks.strong, across);
     if counted + titled + 2 <= across {
         frame.write(first + across - counted, title, &count, inks.muted, counted);
     }
@@ -765,6 +801,13 @@ fn row<'a>(found: &'a Found, shows: &Shows<'a>) -> Row<'a> {
             standing: None,
             name: lists.title(),
             hint: counted(*holds),
+            waited: None,
+            asks: None,
+        },
+        Found::Quest(quest) => Row {
+            standing: Some(quest.worst()),
+            name: &quest.name,
+            hint: counted(quest.cells.len()),
             waited: None,
             asks: None,
         },
@@ -885,23 +928,31 @@ fn preview(
             frame.write(first, top + 1, &holds, inks.muted, across);
             return;
         }
+        Some(Found::Quest(quest)) => {
+            // A quest is said as a cell is, by its worst cell's
+            // standing and its id, and then by the first cells it
+            // holds, as a folder's preview is what's in it.
+            frame.write(first, top, &cut(&quest.name, room), inks.strong, across);
+            let stood = (quest.worst(), quest.id.as_str());
+            stands(frame, (first, top + 1), across, stood, theme, inks);
+            for (row, cell) in (top + 3..top + PREVIEW).zip(&quest.cells) {
+                let at = first + mark(frame, (first, row), across, cell.standing, theme, inks);
+                let room = first + across - at;
+                frame.write(
+                    at,
+                    row,
+                    &cut(&cell.name, usize::from(room)),
+                    inks.text,
+                    room,
+                );
+            }
+            return;
+        }
         None => return,
     };
     frame.write(first, top, &cut(&cell.name, room), inks.strong, across);
-    let stands = top + 1;
-    let (names, role) = standing_mark(cell.standing);
-    let mut at = first;
-    if let Some((mark, style)) = marked(theme, names, role) {
-        at += frame.write(at, stands, &mark, style.on(inks.shade.ground), across);
-    }
-    let word = cell.standing.word();
-    if !word.is_empty() {
-        at += frame.write(at, stands, word, inks.text, first + across - at);
-        let separator = format!(" {} ", theme.mark(&["separator"]));
-        at += frame.write(at, stands, &separator, inks.muted, first + across - at);
-    }
-    let address = one_line(&cell.address);
-    frame.write(at, stands, &address, inks.muted, first + across - at);
+    let stood = (cell.standing, cell.address.as_str());
+    stands(frame, (first, top + 1), across, stood, theme, inks);
     let mut row = top + 3;
     let Some(said) = shows.seen.map(|seen| &seen["presence"]["strip"]) else {
         frame.write(first, row, &cut(UNSEEN, room), inks.muted, across);
@@ -922,6 +973,43 @@ fn preview(
     }
 }
 
+/// Writes a standing's mark on the float's shade, and says how many
+/// squares it took.
+fn mark(
+    frame: &mut Frame,
+    (at, row): (u16, u16),
+    across: u16,
+    standing: Standing,
+    theme: &Theme,
+    inks: &Inks,
+) -> u16 {
+    let (names, role) = standing_mark(standing);
+    marked(theme, names, role).map_or(0, |(mark, style)| {
+        frame.write(at, row, &mark, style.on(inks.shade.ground), across)
+    })
+}
+
+/// Writes the preview's second row: how what's chosen stands, by its
+/// mark and in a word, and after them what names it on the mesh.
+fn stands(
+    frame: &mut Frame,
+    (first, row): (u16, u16),
+    across: u16,
+    (standing, named): (Standing, &str),
+    theme: &Theme,
+    inks: &Inks,
+) {
+    let mut at = first + mark(frame, (first, row), across, standing, theme, inks);
+    let word = standing.word();
+    if !word.is_empty() {
+        at += frame.write(at, row, word, inks.text, first + across - at);
+        let separator = format!(" {} ", theme.mark(&["separator"]));
+        at += frame.write(at, row, &separator, inks.muted, first + across - at);
+    }
+    // An address or an id is a word from outside, as a name is.
+    frame.write(at, row, &one_line(named), inks.muted, first + across - at);
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -935,6 +1023,7 @@ mod tests {
             name: name.to_owned(),
             session: format!("id-{address}"),
             standing,
+            quest: String::new(),
         }
     }
 
@@ -1213,6 +1302,7 @@ mod tests {
     fn resting<'a>(found: &'a [Found], seen: Option<&'a Value>) -> Shows<'a> {
         Shows {
             lists: Lists::Cells,
+            quest: None,
             asks: &[],
             typed: "",
             found,
@@ -1553,6 +1643,7 @@ mod tests {
         }}});
         let shows = Shows {
             lists: Lists::Cells,
+            quest: None,
             asks: &[],
             typed: "ro",
             found: &found,
@@ -1686,6 +1777,7 @@ mod tests {
         assert!(!fits(33, 8) && !fits(34, 7), "a smaller one floated one");
         let shows = Shows {
             lists: Lists::Cells,
+            quest: None,
             asks: &[],
             typed: "",
             found: &[],
@@ -1712,6 +1804,7 @@ mod tests {
             .collect();
         let shows = Shows {
             lists: Lists::Cells,
+            quest: None,
             asks: &[],
             typed: "",
             found: &many,
@@ -1746,6 +1839,7 @@ mod tests {
         let typed = "a very long line of words typed into a narrow prompt";
         let shows = Shows {
             lists: Lists::Cells,
+            quest: None,
             asks: &[],
             typed,
             found: &[],
@@ -1763,18 +1857,23 @@ mod tests {
 
     #[test]
     fn the_list_a_level_out_names_each_list_a_level_in_with_how_many_rows_it_holds() {
-        let holds = |lists: Lists| if lists == Lists::Needing { 2 } else { 1012 };
-        let both = [
+        let holds = |lists: Lists| match lists {
+            Lists::Needing => 2,
+            Lists::Quests => 3,
+            _ => 1012,
+        };
+        let each = [
             Found::List(Lists::Cells, 1012),
             Found::List(Lists::Needing, 2),
+            Found::List(Lists::Quests, 3),
         ];
-        assert_eq!(lists("", holds), both);
-        assert_eq!(lists("NEED  you", holds), both[1..]);
+        assert_eq!(lists("", holds), each);
+        assert_eq!(lists("NEED  you", holds), each[1..2]);
         assert_eq!(lists("cells lanes", holds), [], "a word no title holds");
         let shows = Shows {
             lists: Lists::All,
-            all: 2,
-            ..resting(&both, None)
+            all: 3,
+            ..resting(&each, None)
         };
         let (rows, _) = drawn(80, 24, &shows);
         // Sixty across: its title and count, then a row for each list
@@ -1783,9 +1882,10 @@ mod tests {
             let gap = " ".repeat(60 - words.len() - end.len());
             format!("{words}{gap}{end}")
         };
-        assert_eq!(rows[3].trim(), across("Portal", "2 of 2"));
+        assert_eq!(rows[3].trim(), across("Portal", "3 of 3"));
         assert_eq!(rows[6].trim(), across("Cells", "1,012"));
         assert_eq!(rows[7].trim(), across("Needs you", "2"));
+        assert_eq!(rows[8].trim(), across("Quests", "3"));
         assert_eq!(rows[14].trim(), "Needs you");
         assert_eq!(
             rows[15].trim(),
@@ -1798,6 +1898,101 @@ mod tests {
         };
         let (rows, _) = drawn(80, 24, &none);
         assert_eq!(rows[6].trim(), "nothing answers that");
+    }
+
+    #[test]
+    fn a_quest_is_a_row_by_its_worst_cell_and_its_cells_are_titled_by_its_name() {
+        let working = |address: &str, name: &str, standing: Standing| Cell {
+            quest: "QEST-A".to_owned(),
+            ..cell(address, name, standing)
+        };
+        let cells = [
+            working("MIRROR", "The Mirror Builds", Standing::NeedsYou),
+            working("GATE01", "Gate on a Room", Standing::Stuck),
+            working("GATE02", "Gate on a Room", Standing::Moving),
+            working("GATE03", "Gate on a Room", Standing::Quiet),
+        ];
+        let quest = Quest {
+            id: "QEST-A".to_owned(),
+            name: "Gate on a Room".to_owned(),
+            cells: cells.to_vec(),
+        };
+        let found = [Found::Quest(quest)];
+        let shows = Shows {
+            lists: Lists::Quests,
+            all: 1,
+            chosen: 0,
+            ..resting(&found, None)
+        };
+        let (rows, _) = drawn(80, 24, &shows);
+        // Its row is marked as its worst cell stands and ends in how
+        // many cells it has; its preview says that standing and its
+        // id, and then the first three of its cells.
+        assert_eq!(rows[3].trim(), format!("Quests{}1 of 1", " ".repeat(48)));
+        assert_eq!(
+            rows[6].trim(),
+            format!("W Gate on a Room{}4", " ".repeat(43))
+        );
+        let said: Vec<&str> = rows[14..20].iter().map(|row| row.trim()).collect();
+        assert_eq!(
+            said,
+            [
+                "Gate on a Room",
+                "W needs you \u{b7} QEST-A",
+                "",
+                "W The Mirror Builds",
+                "! Gate on a Room",
+                "~ Gate on a Room",
+            ]
+        );
+        assert_eq!(rows[20].trim(), "", "a fourth cell under the preview");
+        // A level in, its cells are titled by its name.
+        let within: Vec<Found> = cells.iter().cloned().map(Found::Cell).collect();
+        let shows = Shows {
+            lists: Lists::Quest,
+            quest: Some("Gate on a Room"),
+            all: 4,
+            ..resting(&within, None)
+        };
+        let (rows, _) = drawn(80, 24, &shows);
+        assert_eq!(
+            rows[3].trim(),
+            format!("Gate on a Room{}4 of 4", " ".repeat(40))
+        );
+        assert_eq!(
+            rows[6].trim(),
+            format!("W The Mirror Builds{}MIRROR", " ".repeat(35))
+        );
+        // A name longer than the row is cut for the count after it.
+        let long = "A Quest Whose Cells Go by a Name Longer Than the Row It Is Titled In";
+        let wordy = Shows {
+            quest: Some(long),
+            ..shows
+        };
+        let (rows, _) = drawn(80, 24, &wordy);
+        let titled = rows[3].trim();
+        assert!(
+            titled.starts_with("A Quest Whose Cells Go by a Name") && titled.ends_with("  4 of 4"),
+            "a long name took the count's squares: {titled}"
+        );
+        let none = Shows {
+            found: &[],
+            ..shows
+        };
+        let (rows, _) = drawn(80, 24, &none);
+        assert_eq!(rows[6].trim(), "no cell works on it now");
+        let none = Shows {
+            lists: Lists::Quests,
+            ..none
+        };
+        let (rows, _) = drawn(80, 24, &none);
+        assert_eq!(rows[6].trim(), "no cell says its quest");
+        let typed = Shows {
+            typed: "harbour",
+            ..none
+        };
+        let (rows, _) = drawn(80, 24, &typed);
+        assert_eq!(rows[6].trim(), "no quest answers that");
     }
 
     /// What a finder shows of cells that need him, each asking what

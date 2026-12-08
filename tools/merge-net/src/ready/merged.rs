@@ -254,19 +254,20 @@ fn weighed_by(
             checks.push(check);
         }
     }
-    let Err(mut unbuilt) = build(&lands, &checks) else {
+    let Err(mut unbuilt) = again::built(build, &lands, &checks) else {
         // Kept, so a main that moves apart from this weighing finds
         // its checks built (`weighed.rs`).
-        super::weighed::passed(commit, main);
+        super::weighed::passed(commit, main, also);
         return Ok(None);
     };
-    // Main is asked only once the head is refused, so a head that
+    // Main is asked only once the head is refused, a builder's
+    // failure having come twice (`again.rs`), so a head that
     // passes pays nothing for it, and not after a build stopped at
     // its limit or never begun: one at main would wait as long
     // again or fail to begin as well, and then say main fails for
     // what was the machine's fault.
     let mut mains = match unbuilt.ended {
-        Ended::Itself | Ended::Builder(_) => build(main, &checks).err(),
+        Ended::Itself | Ended::Builder(_) => again::built(build, main, &checks).err(),
         Ended::Stopped | Ended::Killed | Ended::Unrun => None,
     };
     // A main where a builder fails too is asked which checks it
@@ -696,6 +697,9 @@ fn failed(ran: &Output, said: &str, seconds: u64) -> Unbuilt {
     }
 }
 
+mod again;
+#[cfg(test)]
+mod kept;
 mod parts;
 mod red;
 #[cfg(test)]
