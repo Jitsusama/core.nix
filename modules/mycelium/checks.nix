@@ -9088,7 +9088,10 @@ onLinux {
     # keeps who put each change up whole it passes, and on one that keeps
     # none, part of an address, or other than was said, it fails naming
     # the item, as it does naming the saying on one that refuses an
-    # address's item or keeps another state than was said.
+    # address's item, keeps another state or another of the three counts
+    # than the table's, or keeps no file, a source's second saying
+    # among them. Its work goes under the folder it was given and none
+    # of it is left there, however the run ends.
     mycelium-fails-a-saying-kept-wrong =
       pkgs.runCommandLocal "mycelium-fails-a-saying-kept-wrong" { }
         ''
