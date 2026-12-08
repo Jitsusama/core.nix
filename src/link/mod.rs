@@ -12268,26 +12268,12 @@ impl<S: Store> End<S> {
             }
             return Ok(());
         }
-        let (mut went, mut linked) = (0_usize, None);
-        for id in self.ahead.next() {
-            let Some(body) = self.store.message(&id) else {
-                continue;
-            };
-            if is_filed(&body) || mesh::stays_here(&body, |earlier| self.store.message(earlier)) {
-                continue;
-            }
-            let from = body.get("from").and_then(Value::as_str);
-            if let Some(from) = from.filter(|from| !self.said_answering(from)) {
-                self.ahead.put_back(from, &id);
-                continue;
-            }
-            let body = unmarked(body);
-            let path = self.path_of(true, &body, &mut linked);
-            send(writing, &Frame::Message { id, body, path }).await?;
-            went += 1;
-        }
+        // Said whether or not each went: a link that ends on a
+        // write says how many had gone before it.
+        let mut went = 0_usize;
+        let said = self.say_owed(writing, &mut went).await;
         if went == 0 {
-            return Ok(());
+            return said;
         }
         let left = match self.ahead.left() {
             0 => String::new(),
@@ -12300,6 +12286,40 @@ impl<S: Store> End<S> {
             self.here,
             self.other
         );
+        said
+    }
+
+    /// Says a keep's worth of the lines owed again, adding to `went`
+    /// as each goes ([`Self::say_again`]). Each is settled as it
+    /// goes, or as it is found one not to say again, so where a
+    /// write fails those left of that worth are counted among what
+    /// the link forgets ([`ahead::Ahead::forgotten`]).
+    async fn say_owed(
+        &mut self,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+        went: &mut usize,
+    ) -> io::Result<()> {
+        let mut linked = None;
+        for id in self.ahead.next() {
+            let body = (self.store.message(&id)).filter(|body| {
+                !is_filed(body) && !mesh::stays_here(body, |earlier| self.store.message(earlier))
+            });
+            let Some(body) = body else {
+                self.ahead.settled(&id);
+                continue;
+            };
+            let from = body.get("from").and_then(Value::as_str);
+            if let Some(from) = from.filter(|from| !self.said_answering(from)) {
+                self.ahead.put_back(from, &id);
+                continue;
+            }
+            let body = unmarked(body);
+            let path = self.path_of(true, &body, &mut linked);
+            let said = id.clone();
+            send(writing, &Frame::Message { id, body, path }).await?;
+            self.ahead.settled(&said);
+            *went += 1;
+        }
         Ok(())
     }
 
@@ -56609,6 +56629,56 @@ mod tests {
         );
     }
 
+    // Council 000146: a link that died as it said lines again had
+    // taken its keep's worth out of what it owed before it wrote
+    // any, so those unwritten were in no count as it ended, and
+    // nothing said how many had gone: the loss #1759 was to end,
+    // with a count that hid it.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_that_dies_saying_lines_again_says_those_that_went_and_counts_the_rest() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_among_rooms();
+        let (end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
+        // Long enough that the far end's pipe fills before all go
+        // again, and said once the link stands: nothing reads that
+        // pipe as the link opens.
+        let long = "a line ".repeat(300);
+        let ahead: Vec<String> = (0..60)
+            .map(|n| {
+                let (id, mut said) = line_to(n, "EBB002", "@WREN09");
+                said["text"] = json!(long);
+                skiff.send_here(&id, said);
+                id
+            })
+            .collect();
+        let heard = through_keeps(&mut lines, 2).await;
+        assert_eq!(times_in_all(&heard, &ahead), 60, "each went once");
+
+        // Its seat comes back, and the far end reads no more.
+        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        let ended = tokio::time::timeout(SILENT_AFTER + PATIENCE, end).await;
+        assert!(ended.is_ok(), "the link ended on a write nothing took");
+        let went = said_holding("of its own sessions' lines to tern again").await;
+        let forgot = said_holding("ahead of their sayer as this link ends").await;
+        let count = |line: &str| line.split(' ').nth(2).and_then(|n| n.parse::<usize>().ok());
+        let (went, forgotten) = (count(&went), count(&forgot));
+        assert!(
+            went.is_some_and(|went| (1..60).contains(&went)),
+            "some went and not all: {went:?}"
+        );
+        assert_eq!(
+            went.zip(forgotten)
+                .map(|(went, forgotten)| went + forgotten),
+            Some(60),
+            "each that went not is forgotten, and counted: {forgot}"
+        );
+        let owed = forgotten.map(|owed| format!("ends, {owed} of them owed again"));
+        assert!(
+            owed.is_some_and(|owed| forgot.contains(&owed)),
+            "and each was owed again: {forgot}"
+        );
+    }
+
     // HBZALA's pin (7448b934) and council 000143: an end whose node
     // has yet to say what its machine is says no line again, since a
     // lasting machine's are not all its own, and nothing said that
@@ -56811,6 +56881,15 @@ mod tests {
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
         let old = recent(5 * HOUR, "EBB002", 0);
         let said = json!({"id": old, "from": "EBB002", "to": ["@WREN09"], "text": "a line"});
+        // Skiff says what its machine declares once its node has
+        // answered that. Until then it tells none of its own lines
+        // whole, so this one is held back, and three keeps can pass
+        // before it is judged again: one whole run of the suite in
+        // which the node answered late and the line never went
+        // (FCF1K1 5e61631e, 8 December 2026).
+        let declared =
+            |frame: &Frame| matches!(frame, Frame::Machine(said) if !said.declares_nothing);
+        heard_until(&mut lines, declared).await;
         skiff.send_here(&old, said);
         let heard = through_keeps(&mut lines, 3).await;
         assert_eq!(times(&heard, &old), 1, "it went once: {heard:?}");
