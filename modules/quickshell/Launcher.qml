@@ -6085,6 +6085,11 @@ Scope {
     function enter(row, walk) {
         if (!row || row.gone)
             return false;
+        // A step reads its row's source before it's held, and holds it
+        // wanted from then, so one still waiting to wake follows the open
+        // first, alone: a place a chord opens steps in with no key, which
+        // would have had them all follow (keyPressing).
+        followThose([row.from ?? null], "a step");
         const passing = walk?.passing === true;
         traces.began("step", { into: row.key ?? "", depth: held.length });
         // A step is timed to its frame as a key is, named by the arrow and
@@ -12179,9 +12184,14 @@ Scope {
 
     function intoWhole(name, passing) {
         openInto = "";
-        // Asked where they lead before the place is entered, so any still
-        // waiting to wake follow the open first.
-        followRest("a place entered");
+        // Of the sources still waiting to wake, only those asked where the
+        // name leads follow the open before they're asked, and the place's
+        // own before it's entered: the rest follow as each wakes, so a
+        // place a chord opens, two of every three of Joel's openings,
+        // carries one source's following in its turn rather than sixty's
+        // (his journal, 2026-12-07; Provider.qml's followsOpen).
+        followThose(sources.filter(one => typeof one.leadsTo === "function"),
+            "a place asked for");
         // A name a source leads somewhere deeper, as Now leads "notices"
         // to Desktop (`leadsTo`), opens on its place and steps
         // through those rows as Joel would, so - climbs back out the same
@@ -12200,6 +12210,7 @@ Scope {
             return;
         }
         const source = collections.find(s => s.settings.name === name) ?? null;
+        followThose([source], "a place entered");
         // Unless home is to be found as it opens, with none kept yet, since
         // the card's height is home's.
         entering = open || homeKept.length > 0 ? source : null;
@@ -13773,8 +13784,9 @@ Scope {
         wakeQueue = wakingOrder();
         // Each follows the open as it wakes, not in the turn the launcher
         // opens in (Provider.qml's followsOpen), unless its rows are wanted
-        // before then, as a place a chord opens wants them as it's entered.
-        const late = !wantedEarly && openInto === "" && by !== "key" && by !== "click";
+        // before then; a place a chord opens has its own follow as it's
+        // entered (intoWhole).
+        const late = !wantedEarly && by !== "key" && by !== "click";
         for (const source of wakeQueue) {
             source.followsOpen = !late;
             source.asleep = true;
@@ -14049,24 +14061,24 @@ Scope {
     // waking line say so where they're read, not only the warning.
     property bool fillFoundThrew: false
 
-    // Whether something wants a source's rows before its turn to wake: a
-    // word typed, a step held, a place entered, an act waiting to be
-    // agreed or a walk from outside (launcher/Wanted.js). Each source
-    // still waiting follows the open then, at once, so none makes rows
-    // for a find or a step while it still reads as shut. This is told of
+    // Whether something wants every source's rows before its turn to
+    // wake: a word typed, an act waiting to be agreed or a walk from
+    // outside (launcher/Wanted.js). Each source still waiting follows the
+    // open then, at once, so none makes rows for a find while it still
+    // reads as shut. A step held and a place entered want only their own
+    // sources' rows, each of which follows by the step's and the
+    // entering's own call (enter, intoWhole). This is told of
     // each before any source's `wanted` is, as the launcher's own bindings
     // are, which a source says if it ever isn't (Provider.qml's wanted).
     // Every one is read each time, never stopping at the first that holds:
     // a binding hears only what it last read, in the order it first read
     // it, so one that stopped at a word typed would hear of a step anew
     // once the word went, after every source's `wanted` (a round's
-    // finding, 2026-12-08). A step reads its row's source before it's
-    // held (enter), and a place entered asks each where its name leads, so
-    // a key, a click, a place entered and a walk each have them follow
-    // first by their own call (keyPressing, the card's click, intoWhole,
-    // walkTo).
-    readonly property bool wantedEarly: [typing, held.length > 0, entering !== null,
-        cataloguing, Object.keys(becoming).length > 0].some(wants => wants)
+    // finding, 2026-12-08). A key, a click and a walk may read any
+    // source, so each has them all follow first by its own call
+    // (keyPressing, the card's click, walkTo).
+    readonly property bool wantedEarly: [typing, cataloguing,
+        Object.keys(becoming).length > 0].some(wants => wants)
     onWantedEarlyChanged: {
         if (wantedEarly)
             followRest("rows wanted at once");
@@ -14076,7 +14088,12 @@ Scope {
     // each; said for nothing where nothing's said why, as an opening shut
     // before it opened, whose sources followed no open.
     function followRest(why) {
-        const late = wakeQueue.filter(source => !source.followsOpen);
+        followThose(wakeQueue, why);
+    }
+    // The same of `those` alone, each a source or null, leaving the rest
+    // to follow as they wake.
+    function followThose(those, why) {
+        const late = those.filter(source => source?.followsOpen === false);
         for (const source of late)
             source.followsOpen = true;
         if (late.length === 0 || why === undefined)
