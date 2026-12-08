@@ -258,6 +258,17 @@ does = "To the bottom, where the cell is now"
 act = "last"
 group = "scrolling"
 
+# The cell's screen is listed in the finder by the parts it falls into,
+# as his editor lists a page's headings: what the cell wrote on its
+# plain ground a row each, by its first line, and the boxes between a
+# row together, as a closed fold is said. The keys are the list's from
+# the first, and Return goes to the part chosen.
+[[key]]
+chord = "g O"
+does = "List the parts of the cell's screen, to go to one"
+act = "outline"
+group = "scrolling"
+
 # The cell's screen and all that scrolled off it are searched as his
 # editor searches a buffer: each match shows as the pattern is typed,
 # case counts only once a capital is typed, and a search that passes

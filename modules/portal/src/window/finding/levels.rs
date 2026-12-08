@@ -8,6 +8,7 @@ use super::super::Window;
 use crate::cells::{self, Cell, Standing};
 use crate::finder::{self, Found, Lists};
 use crate::modes::Step;
+use crate::outline;
 use crate::quests::{self, Quest};
 use crate::receptors;
 use crate::talks;
@@ -36,6 +37,13 @@ impl<Out: Write> Window<Out> {
         // row calls it.
         let named = |address: &str| cells::at(&self.held, address).map(|cell| cell.name);
         let talked = || talks::among(self.said.records(), cells::now(), named);
+        let lists = self.finding.lists;
+        // The screen of the cell shown is read once, and only where
+        // its parts are listed or counted: it holds ten thousand rows.
+        let parted = match lists {
+            Lists::Outline | Lists::All => self.joined.outline().0,
+            _ => Vec::new(),
+        };
         let holds = |lists: Lists| match lists {
             Lists::Needing => all.iter().filter(|cell| needs(cell)).count(),
             Lists::Cells => all.len(),
@@ -43,9 +51,9 @@ impl<Out: Write> Window<Out> {
             Lists::Quest => all.iter().filter(|cell| works(cell)).count(),
             Lists::Receptors => sensing().len(),
             Lists::Said => talked().len(),
+            Lists::Outline => parted.len(),
             Lists::All => Lists::WITHIN.len(),
         };
-        let lists = self.finding.lists;
         let cells = || ordered(typed).into_iter();
         let found = match lists {
             Lists::All => finder::lists(typed, holds),
@@ -67,6 +75,11 @@ impl<Out: Write> Window<Out> {
                 let answering = |talk: &_| talks::answers(talk, typed);
                 let answering = talked().into_iter().filter(answering);
                 answering.map(Found::Said).collect()
+            }
+            Lists::Outline => {
+                let answering = |part: &&_| outline::answers(part, typed);
+                let answering = parted.iter().filter(answering).cloned();
+                answering.map(Found::Part).collect()
             }
         };
         // A quest's name follows its cells, so the title over them
@@ -117,6 +130,9 @@ impl<Out: Write> Window<Out> {
     /// into a folder: nothing is typed over it, the choice is on its
     /// first row, and the keys stay the prompt's or the list's. Where
     /// it's a quest's cells he goes in to, `quest` is its id and name.
+    /// The outline is gone in to on the part he stands in, as `g O`
+    /// floats it: its first row is the oldest the screen keeps, as
+    /// far from what he reads as the list goes.
     pub(super) fn goes_in(&mut self, lists: Lists, quest: Option<(String, String)>) {
         let mut outer = std::mem::take(&mut self.finding.outer);
         outer.push(self.sought().unwrap_or_default().to_owned());
@@ -126,5 +142,19 @@ impl<Out: Write> Window<Out> {
         self.finding.quest = quest;
         self.modes.relisted(String::new());
         self.choose(Step::First);
+        if lists == Lists::Outline {
+            self.rests_where_he_stands();
+        }
+    }
+
+    /// Rests the outline's choice on the part the window's own cursor
+    /// is in, or the nearest above it, and leaves it on the first
+    /// where the cursor is over every part.
+    pub(super) fn rests_where_he_stands(&mut self) {
+        let (parts, stands) = self.joined.outline();
+        if let Some(part) = outline::holding(&parts, stands) {
+            let choice = &mut self.finding.choice;
+            choice.rest_on(&part.key, &self.finding.found);
+        }
     }
 }

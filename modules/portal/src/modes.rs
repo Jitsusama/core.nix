@@ -194,6 +194,9 @@ pub enum Does {
     /// What the finder's choice rests on is opened: a cell, or a list
     /// a level in.
     Open,
+    /// The finder floats on the outline of the cell shown: the parts
+    /// its screen falls into, the choice on the one he stands in.
+    Outline,
     /// The finder's list goes out a level, to the list that names
     /// each thing it lists.
     Out,
@@ -838,6 +841,14 @@ impl Modes {
             (Some(way @ (']' | '[')), KeyCode::Char('b')) if plain => {
                 self.asked = Some((key.code, now, Pressed::Once));
                 vec![Does::Along { back: way == '[' }]
+            }
+            // Vim's own key for a page's outline. The keys are the
+            // list's from the first, as they are in the window that
+            // key opens in his editor: nothing is typed there until
+            // he asks to.
+            (Some('g'), KeyCode::Char('O')) if plain => {
+                self.mode = Mode::Listed(String::new());
+                vec![Does::Outline]
             }
             // A key that makes no pair with the one waiting ends the
             // pair and is spent with it, the count too, as Vim's is:
