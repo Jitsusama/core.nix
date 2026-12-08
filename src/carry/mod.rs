@@ -2889,6 +2889,11 @@ mod tests {
         /// Each time words were taken away, the sessions whose
         /// alone were, or none where every word was.
         forgot_of: Vec<Option<Vec<String>>>,
+        /// The sessions, by id, whose done files another carry holds.
+        held_elsewhere: Vec<String>,
+        /// The sessions, by id, whose done files are started from as
+        /// this carry takes hold of what it gathered.
+        started_as_held: Vec<String>,
         /// The sessions, by id, for which a failed carry's word stands
         /// in the handover as this carry comes to start each.
         worded: Vec<String>,
@@ -7330,5 +7335,64 @@ mod tests {
         let words = "s-gone isn't started on tern: a carry of it that failed since this one \
                      gathered left word that nothing of it started, so it may run here again";
         assert!(said.contains(words), "{words}: {said}");
+    }
+
+    // Two carries gathered one done file and each started its session,
+    // on two machines where they went to two (council 000005 of 8
+    // December 2026).
+    #[test]
+    fn a_carry_starts_nothing_of_a_done_file_another_carry_holds() {
+        let mut realm = Realm {
+            held_elsewhere: vec!["s-gone".to_owned()],
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        done.unwrap_or_else(|_| panic!("the rest is carried: {}", last_said(&lines)));
+        assert_eq!(
+            arrivals(&realm.started),
+            ["s-busy01", "s-naps02", QUEST],
+            "every one it holds is started, and that one left to the carry that holds it"
+        );
+        assert_eq!(
+            realm.marks.get("s-gone"),
+            None,
+            "nor is its done file marked started"
+        );
+    }
+
+    #[test]
+    fn a_carry_told_a_session_whose_done_file_another_holds_fails_at_its_push() {
+        let mut realm = Realm {
+            held_elsewhere: vec!["s-busy01".to_owned()],
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(
+            done,
+            Err(Failed { step: Step::Push }),
+            "it fails before anything is shared or started"
+        );
+        assert!(realm.started.is_empty(), "nothing is started");
+        let said = last_said(&lines);
+        let words = "BUSY01's done file is held by another carry, which starts it where it \
+                     goes or fails saying so, so this carry goes no further";
+        assert!(said.contains(words), "{words}: {said}");
+    }
+
+    // A carry read the handover as it gathered and never again, so
+    // one started from since was started a second time.
+    #[test]
+    fn a_done_file_started_from_as_a_carry_takes_hold_is_started_by_nobody_again() {
+        let mut realm = Realm {
+            started_as_held: vec!["s-gone".to_owned()],
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        done.unwrap_or_else(|_| panic!("the rest is carried: {}", last_said(&lines)));
+        assert_eq!(
+            arrivals(&realm.started),
+            ["s-busy01", "s-naps02", QUEST],
+            "read again once held, the one started from meanwhile is left"
+        );
     }
 }

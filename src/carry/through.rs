@@ -8152,4 +8152,85 @@ mod tests {
             "and a folder at a word's name is none"
         );
     }
+
+    /// Has `hands` hold the done files of `sessions` for their carry
+    /// alone, and answers those another holds.
+    fn held_alone(hands: &mut super::Through, sessions: &[&str]) -> Vec<String> {
+        // Tells nothing yet.
+        let _ = (hands, sessions);
+        Vec::new()
+    }
+
+    #[test]
+    fn a_done_file_one_carry_holds_is_held_from_every_other_until_it_ends() {
+        let quest = "QEST-20261115-HARBOR";
+        let (_dir, places) = places_holding(quest);
+        let mut first = hands_over(&places, quest);
+        let mut second = hands_over(&places, quest);
+        fs::create_dir_all(&first.handover).expect("its handover");
+        let none = Vec::<String>::new();
+        assert_eq!(
+            held_alone(&mut first, &["s-told", "s-rested"]),
+            none,
+            "nothing held either before"
+        );
+        assert_eq!(
+            held_alone(&mut first, &["s-told"]),
+            none,
+            "and what it holds it holds still"
+        );
+        assert_eq!(
+            held_alone(&mut second, &["s-told", "s-other"]),
+            ["s-told"],
+            "another carry is told the one it can't hold, and holds the other"
+        );
+        drop(first);
+        assert_eq!(
+            held_alone(&mut second, &["s-told", "s-rested"]),
+            none,
+            "until the first ends"
+        );
+    }
+
+    /// Marks `session`'s done file in `handover` as the one its
+    /// session was brought back here from.
+    fn brought_back(handover: &Path, session: &str) {
+        // Tells nothing yet.
+        let _ = (handover, session);
+    }
+
+    #[test]
+    fn a_done_file_its_session_was_brought_back_from_is_started_from_by_no_carry() {
+        let quest = "QEST-20261115-HARBOR";
+        let (_dir, places) = places_holding(quest);
+        let handover = hands_over(&places, quest).handover.clone();
+        fs::create_dir_all(&handover).expect("its handover");
+        let write = |session: &str| {
+            let done = format!(r#"{{"session": "{session}"}}"#);
+            fs::write(handover.join(format!("{session}.done.json")), done).expect("a done file");
+        };
+        write("s-back");
+        write("s-rested");
+        brought_back(&handover, "s-back");
+        assert_eq!(
+            super::unstarted_in(&handover),
+            ["s-rested"],
+            "one its session runs here again from is no carry's to start"
+        );
+        // Carried again, it writes its done file afresh, newer than
+        // the mark, which is set back so no clock's grain hides it.
+        if let Ok(mark) = fs::File::options()
+            .write(true)
+            .open(handover.join("s-back.carry-back"))
+        {
+            let before = std::time::SystemTime::now() - Duration::from_secs(10);
+            mark.set_modified(before).expect("its time is set back");
+        }
+        write("s-back");
+        assert_eq!(
+            super::unstarted_in(&handover),
+            ["s-back", "s-rested"],
+            "and one written since is carried as any"
+        );
+    }
 }
