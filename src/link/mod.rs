@@ -56527,6 +56527,15 @@ mod tests {
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
         let old = recent(5 * HOUR, "EBB002", 0);
         let said = json!({"id": old, "from": "EBB002", "to": ["@WREN09"], "text": "a line"});
+        // Skiff says what its machine declares once its node has
+        // answered that. Until then it tells none of its own lines
+        // whole, so this one is held back, and three keeps can pass
+        // before it is judged again: one whole run of the suite in
+        // which the node answered late and the line never went
+        // (FCF1K1 5e61631e, 8 December 2026).
+        let declared =
+            |frame: &Frame| matches!(frame, Frame::Machine(said) if !said.declares_nothing);
+        heard_until(&mut lines, declared).await;
         skiff.send_here(&old, said);
         let heard = through_keeps(&mut lines, 3).await;
         assert_eq!(times(&heard, &old), 1, "it went once: {heard:?}");
