@@ -318,9 +318,16 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         "DB_PASS=" + "hunter8m" * 2,
         "passwd: " + "hunter8n" * 2,
         # A type between a name and its equals, set off by spaces alone, as written and as
-        # only the page names it, where the sign sits one place on in what is written.
+        # only the page names it, where the sign sits a place on for each escape written.
         'var password string = "' + "hunter8v" * 2 + '"',
         "var PASS\\_WO\\_RD string = " + "hunter8x" * 2,
+        # A flag between them gives a secret its value as a type stands before one, whether
+        # the name is the command's last word or another flag's; a command whose own name
+        # holds a secret's word is not told from these, and a flag may be the name itself.
+        "gh secret set DB_PASSWORD --body=" + "hunter7a" * 2,
+        "vault write --name db-password --value=" + "hunter7b" * 2,
+        "run print-identity-token --audiences=" + "hunter7c" * 2,
+        "deploy --password=" + "hunter7d" * 2,
         # A sentence under a name that gives a value at an equals no further on than a type.
         "the password: set mode=" + "hunter8w" * 2,
         # A name dotted as a file of settings dots one, and one in underscores for emphasis
@@ -456,8 +463,7 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
     plain += ["the password: see note: mode=" + "opensez" * 2]
     # One word between a name and a colon that only a space sets off, which is prose.
     plain += ["token usage: dashboards-everywhere", "make the pass faster: currently-slowest"]
-    # Before an equals: a command's name with a flag after it, and two words between.
-    plain += ["run print-identity-token --audiences=" + "opensez" * 2]
+    # Two words between a name and an equals that only spaces set off.
     plain += ["set the pass rate limit = " + "opensez" * 2]
     # A name in one run with sixty-four characters after it, which is no word of its own
     # before a colon or an equals.
