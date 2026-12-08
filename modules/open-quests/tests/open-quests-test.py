@@ -25,6 +25,9 @@ Json = dict[str, Any]
 # How large a part may be, and how long a line's words may run before they are cut.
 PART = 200 * 1024
 MOST = 600
+# How large a document may be and how many lines one may leave open, to be read at all.
+MOST_READ = 4 * 1024 * 1024
+MOST_BOXES = 5000
 # The mode of a file the account alone reads.
 ALONE = 0o600
 OPEN = "QEST-20261201-OPENED"
@@ -264,11 +267,17 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         "client_secret: " + "hunter8b" * 2,
         "AWS_SECRET_ACCESS_KEY=" + "hunter8c" * 2,
         "dbPassword = " + "hunter8d" * 2,
+        "secretKey: " + "hunter8e" * 2,
+        "AuthToken=" + "hunter8f" * 2,
+        "PASSWORD2=" + "hunter8g" * 2,
+        # Split by a mark that shows as nothing, which goes out joined.
+        "set pass" + "\u200b" + "word: " + "hunter8h" * 2,
+        "push with gh" + "\u200d" + "p_" + "A1b2C3d4" * 3,
     ]
     lines = [f"- [ ] {secret}" for secret in secrets]
     kept.quest(
         OPEN,
-        readme(OPEN, "Holds a Key", *lines, "- [ ] a plain line about a secret"),
+        readme(OPEN, "Holds a Key", *lines, "- [ ] a plain secret, to bypass: everything"),
         plans__PLAN_1=plan("build", "## Rotate password=hunter6hunter6", "", "- [ ] 1. Do it"),
     )
     kept.quest(HOME, readme(HOME, "Log in with password: hunter7hunter7", "- [ ] 1. Plain"))
@@ -300,7 +309,7 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
     assert (titled["title"], "title_withheld" in titled) == ("", True)
     items = said["items"]
     assert [sorted(item) for item in items[:-1]] == [["heading", "line", "withheld"]] * len(secrets)
-    assert items[-1]["text"] == "a plain line about a secret"
+    assert items[-1]["text"] == "a plain secret, to bypass: everything"
     assert kept.index()["withheld"] == len(secrets) + 1 + 2
     written = b"".join(path.read_bytes() for path in kept.into.iterdir())
     assert named.encode() not in written
@@ -342,6 +351,30 @@ def what_shows_as_nothing_is_left_out(kept: Kept) -> None:
     quest = kept.listed()[OPEN]
     assert quest["title"] == "Title[31m"
     assert quest["documents"][0]["items"][0]["text"] == "1. A line"
+
+
+def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
+    # Each of these once took a pass longer than its hour: a line of one long run of marks,
+    # a plan of fences nothing closes, and a plan of nothing but boxes.
+    run = "- [ ] 1. " + "a-b_" * 100_000 + " password: " + "hunter9z" * 2
+    stray = ["~~~x"] * 50_000
+    kept.quest(
+        OPEN,
+        readme(OPEN, "Pasted Into", run, "- [ ] 2. After it"),
+        plans__PLAN_1=plan("build", *stray, "- [ ] 1. Under them all"),
+        plans__PLAN_2=plan("build", *["- [ ] x"] * (MOST_BOXES + 1)),
+        plans__PLAN_3=plan("build", *["- [ ] x"] * MOST_BOXES),
+    )
+    ran = kept.run()
+    assert ran.returncode == 0
+    quest = kept.listed()[OPEN]
+    said, strays, most = quest["documents"]
+    long, after = said["items"]
+    assert (len(long["text"]), long["cut"], after["text"]) == (MOST, True, "2. After it")
+    assert [item["text"] for item in strays["items"]] == ["1. Under them all"]
+    assert (most["name"], len(most["items"])) == ("plans/PLAN_3.md", MOST_BOXES)
+    assert quest["unread_documents"] == 1
+    assert "PLAN_2.md is not counted: it leaves more than 5000 lines open" in ran.stderr
 
 
 def a_part_is_under_its_most_at_every_size(kept: Kept) -> None:
@@ -421,6 +454,7 @@ budget: none
     (folder / "attachments" / "sessions-from-zeta.json").write_text('{"gone": ["01a2f00d"]}')
     (folder / "attachments" / "sessions-from-odd.json").write_text('{"sessions": 1, "gone": 2}')
     (folder / "attachments" / "sessions-from-deep.json").write_text("[" * 200_000)
+    (folder / "attachments" / "sessions-from-folder.json").mkdir()
     assert kept.run().returncode == 0
     assert kept.listed()[OPEN]["seats"] == [
         {"id": "01a1f4ec", "host": "a-machine"},
@@ -546,7 +580,9 @@ def what_cant_be_read_is_said_and_costs_only_itself(kept: Kept) -> None:
     assert ran.returncode == 0
     listed = kept.listed()
     assert list(listed) == [OPEN]
-    assert listed[OPEN]["open"] == 1
+    # The three it turned away may leave work open, so each is counted, and that is said.
+    assert (listed[OPEN]["open"], listed[OPEN]["unread_documents"]) == (1, 3)
+    assert f"{OPEN}: 3 of its documents are no plain file under a document's name" in ran.stderr
     assert kept.index()["unread"] == ["QEST-20261207-LINKS0", "QEST-20261207-PIPED0"]
     assert "QEST-20261207-PIPED0 is not listed: it is no plain file" in ran.stderr
     assert "QEST-20261207-LINKS0 is not listed: " in ran.stderr
@@ -558,7 +594,7 @@ def a_document_that_cant_be_read_is_counted_as_unread(kept: Kept) -> None:
     )
     # More than a document may be, as a file with nothing in it but its length.
     with (folder / "plans" / "PLAN_1.md").open("wb") as file:
-        file.truncate(16 * 1024 * 1024 + 1)
+        file.truncate(MOST_READ + 1)
     ran = kept.run()
     assert ran.returncode == 0
     assert (kept.listed()[OPEN]["open"], kept.listed()[OPEN]["unread_documents"]) == (1, 1)
@@ -573,8 +609,9 @@ def no_quests_to_read_is_a_failure_that_writes_nothing(kept: Kept) -> None:
     assert not kept.into.exists(), "a pass with no quests to read writes no folder"
     # An account that has kept no quest yet lists none; quests gone from under a list don't.
     kept.quests.mkdir()
-    assert kept.run().returncode == 0
-    assert kept.index()["quests"] == 0
+    for _ in range(2):
+        assert kept.run().returncode == 0
+        assert kept.index()["quests"] == 0
     kept.quest(OPEN, readme(OPEN, "Here Now", "- [ ] 1. Here"))
     assert kept.run().returncode == 0
     (kept.quests / OPEN).rename(kept.root / "astray")
@@ -615,7 +652,7 @@ def a_linked_folder_is_no_quests_own(kept: Kept) -> None:
     (folder / "attachments").symlink_to(private / "attachments")
     assert kept.run().returncode == 0
     quest = kept.listed()[OPEN]
-    assert (quest["open"], quest["seats"]) == (1, [])
+    assert (quest["open"], quest["seats"], quest["unread_documents"]) == (1, [], 1)
     assert [document["name"] for document in quest["documents"]] == ["README.md"]
     written = b"".join(path.read_bytes() for path in kept.into.iterdir())
     assert b"rivate" not in written
@@ -635,6 +672,7 @@ def main() -> None:
         a_long_line_is_cut_and_says_so,
         a_box_inside_a_fence_is_no_open_line,
         what_shows_as_nothing_is_left_out,
+        a_document_no_person_wrote_costs_a_pass_little,
         a_part_is_under_its_most_at_every_size,
         a_quest_larger_than_a_part_lists_what_fits,
         a_quests_seats_are_the_sessions_its_record_calls_active,

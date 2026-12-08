@@ -19,7 +19,7 @@ files is sent every one. A pass lays its parts under the letter the standing ind
 them: the index a reader finds names whole parts for as long as it stands, and one caught
 copying the folder as the index turns still finds the parts it read of. The index names each
 part with its size and SHA-256, so a reader holding a folder half sent refuses it and keeps its
-last. One pass writes at a time, and one that finds no quest where a list stands leaves it be.
+last. One pass writes at a time, and one that finds no quest where a list names some leaves it.
 `open-quests-ended-a.json` lists the ids of the quests that have ended, named the same way, so a
 reader can tell a quest that ended from one this machine never held. A quest whose README can't
 be read is named in the index's `unread` and said on stderr, never left out unsaid.
@@ -38,11 +38,17 @@ each for what it keeps:
   counted and its words withheld, so a key pasted into a plan isn't copied to another machine.
   A heading so shaped is left blank, a field so shaped left out, and a document so named
   counted as unread. The shapes are a list, so a secret of no known shape still goes out.
+- A document that can't be read, is no plain file, goes by no document's name, or leaves
+  more lines open than a plan does is counted in its quest's `unread_documents`, as is a
+  folder of documents that is a link: what they leave open isn't listed, and that is said.
 - A title or line goes out without the characters that show as nothing or steer a terminal.
 - A quest with more open lines than a part holds lists those that fit and counts the rest.
 
 The words it lists are whatever a session wrote in a plan. A reader shows and counts them, and
 takes none as an instruction.
+
+Long because the one file is the whole program: its package lays it under an interpreter with
+no build and no library, so it can be read whole, and laid by hand where the package isn't.
 """
 
 import argparse
@@ -66,8 +72,13 @@ FOLDERS = ("plans", "research", "briefs", "reports")
 MOST = 600
 MOST_OF_A_TITLE = 200
 MOST_SEATS = 50
-# A README or a plan past this is no document a person wrote, and is not read.
-MOST_READ = 16 * 1024 * 1024
+# A README or a plan past this is no document a person wrote, and is not read; nor is one
+# that leaves more lines open than this, which no plan does and which a pass would choke on.
+MOST_READ = 4 * 1024 * 1024
+MOST_BOXES = 5000
+# How far past its cut a line is weighed for a secret, so one that straddles the cut is found
+# and one line of any length costs a pass no more than this much of it.
+WEIGHED = 1024
 MOST_OF_A_ROOM = 1024 * 1024
 # A part's own marks take 5 bytes about one quest's line and 3 more than is counted about many.
 PART = 200 * 1024 - 6
@@ -99,25 +110,33 @@ SECRET = re.compile(
     r"|\bAIza[A-Za-z0-9_-]{30,}"
     r"|\bya29\.[A-Za-z0-9_-]{20,}"
     r"|\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\."
-    r"|://[^\s/:@]*:[^\s@]+@"
+    r"|://[^\s/:@]{0,256}:[^\s@]{1,256}@"
     r"|(?i:\bbearer\s+[A-Za-z0-9._~+/-]{20,})"
-    # A name assigned: alone, or joined to others by a mark (DB_PASSWORD, client-secret-v2).
-    r"|(?i:(?<![A-Za-z0-9])(?:[A-Za-z0-9]+[_-])*"
-    r"(?:pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key)(?:[_-][A-Za-z0-9]+)*"
-    r"[\"']?\s*[:=]\s*[\"']?[^\s\"']{8,})"
-    # The same joined by a capital (dbPassword, clientSecret).
-    r"|\b[a-z][A-Za-z0-9]*(?:Pass(?:word|wd)|Secret|Token|ApiKey|AccessKey)[A-Za-z0-9]*"
-    r"[\"']?\s*[:=]\s*[\"']?[^\s\"']{8,}"
+)
+# A name given a value of some length, and the names that make it a secret's: the word alone
+# or anywhere in a longer name, however joined (DB_PASSWORD, secretKey, AuthToken, PASSWORD2).
+# The name is weighed apart from the search so a long run of marks costs no more than its length.
+ASSIGNED = re.compile(r"([A-Za-z0-9_-]{1,64})[\"']?\s*[:=](?=\s*[\"']?[^\s\"']{8,})")
+NAMES = re.compile(
+    r"(?i)passw(?:or)?d|secret|token|api[_-]?key|access[_-]?key|(?<![a-z0-9])pass(?![a-z0-9])"
 )
 WITHHELD = "it holds something shaped like a secret"
 NO_PLAIN_FILE = "it is no plain file"
 NO_QUESTS = "it holds no quest now, and a list of none would take the place of the last"
 BUSY = "another pass is writing it"
 NAMED_AS_ONE = "its name holds something shaped like a secret"
+TOO_MANY = f"it leaves more than {MOST_BOXES} lines open, past what a document may"
 
 
 class UnreadError(Exception):
     """A file that is there and can't be read as a document, with why."""
+
+
+def secret(words: str) -> bool:
+    """Say whether words hold something shaped like a secret."""
+    if SECRET.search(words):
+        return True
+    return any(NAMES.search(name.group(1)) for name in ASSIGNED.finditer(words))
 
 
 class UnwrittenError(Exception):
@@ -239,13 +258,17 @@ def contents(path: pathlib.Path, most: int) -> str:
         opened = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except OSError as why:
         raise UnreadError(why.strerror or str(why)) from why
+    found = os.fstat(opened)
+    refused = ""
+    if not stat.S_ISREG(found.st_mode):
+        # A folder among them, which the wrapping below would refuse in words of its own.
+        refused = NO_PLAIN_FILE
+    elif found.st_size > most:
+        refused = f"it is {found.st_size} bytes, past the {most} a document may be"
+    if refused:
+        os.close(opened)
+        raise UnreadError(refused)
     with os.fdopen(opened, "rb") as file:
-        found = os.fstat(file.fileno())
-        if not stat.S_ISREG(found.st_mode):
-            raise UnreadError(NO_PLAIN_FILE)
-        if found.st_size > most:
-            past = f"it is {found.st_size} bytes, past the {most} a document may be"
-            raise UnreadError(past)
         try:
             return file.read(most + 1).decode("utf-8", errors="replace")
         except OSError as why:
@@ -253,14 +276,18 @@ def contents(path: pathlib.Path, most: int) -> str:
 
 
 def shown(words: str, most: int) -> tuple[str, bool]:
-    """Give words as they may go out, cut to their most, or none and that they were withheld."""
-    if SECRET.search(words):
-        return "", True
+    """Give words as they may go out, cut to their most, or none and that they were withheld.
+
+    What shows as nothing is taken out first, so a secret split by such a mark is weighed as
+    it would go out: joined. The words are weighed as far as their cut and a little past it.
+    """
     plain = "".join(
         " " if mark == "\t" else mark
-        for mark in words
+        for mark in words[: most + WEIGHED]
         if mark == "\t" or unicodedata.category(mark) not in {"Cc", "Cf"}
     )
+    if secret(plain):
+        return "", True
     return plain[:most], False
 
 
@@ -314,12 +341,17 @@ def fenced(lines: list[str], body: int) -> set[int]:
     where listing an example costs a line.
     """
     inside: set[int] = set()
+    # The shortest fence of each mark that nothing closes from here on: one as long or longer
+    # is closed by nothing either, so a plan of stray marks is read once and not once a mark.
+    unclosed: dict[str, int] = {}
     at = body
     while at < len(lines):
         opened = opens(lines[at])
-        if opened:
+        if opened and opened[1] < unclosed.get(opened[0], sys.maxsize):
             end = next((to for to in range(at + 1, len(lines)) if closes(lines[to], *opened)), None)
-            if end is not None:
+            if end is None:
+                unclosed[opened[0]] = opened[1]
+            else:
                 inside.update(range(at, end + 1))
                 at = end
         at += 1
@@ -344,6 +376,8 @@ def open_lines(lines: list[str], body: int) -> list[Json]:
         box = BOX.match(line)
         if not box:
             continue
+        if len(found) == MOST_BOXES:
+            raise UnreadError(TOO_MANY)
         whole = carried(box.group(1), lines, at + 1)
         words, withheld = shown(whole, MOST)
         item: Json = {"line": at + 1, "heading": heading}
@@ -368,7 +402,7 @@ def read(path: pathlib.Path) -> Json:
         "fields": {
             name: named[name]
             for name in ("kind", "parent", "status", "priority", "rank", "updated", "stage")
-            if PLAIN.fullmatch(named.get(name, "")) and not SECRET.search(named[name])
+            if PLAIN.fullmatch(named.get(name, "")) and not secret(named[name])
         },
         # `documents` named at all, however spelled, or no field to say there is none.
         "home": any(KEPT_HOME.search(line) for line in head) or not named,
@@ -405,7 +439,7 @@ class Seen:
         It is read only where its size, its times or the file itself moved: ticking a box
         leaves its size as it was. A file named like a secret is not read: its name would go out.
         """
-        if SECRET.search(path.name):
+        if secret(path.name):
             raise UnreadError(NAMED_AS_ONE)
         try:
             found = path.lstat()
@@ -471,20 +505,32 @@ def journeyed(folder: pathlib.Path) -> float:
     return moved
 
 
-def documents(folder: pathlib.Path) -> list[pathlib.Path]:
-    """Give a quest's documents: the files of its plans, research, briefs and reports."""
+def documents(folder: pathlib.Path) -> tuple[list[pathlib.Path], int]:
+    """Give a quest's documents: the files of its plans, research, briefs and reports.
+
+    With them goes how many it turned away: a folder of them that is a link (another quest's
+    documents, or anything else it can read) or can't be listed, and each `.md` there that is
+    no plain file or goes by no document's name. Each may leave work open that isn't listed.
+    """
     found: list[pathlib.Path] = []
+    astray = 0
     for name in FOLDERS:
-        if not folder_itself(folder / name):
-            # A link to a folder is another quest's documents, or anything else it can read.
+        if not os.path.lexists(folder / name):
             continue
-        with contextlib.suppress(OSError):
-            found.extend(
-                pathlib.Path(entry.path)
-                for entry in os.scandir(folder / name)
-                if DOCUMENT.fullmatch(entry.name) and entry.is_file(follow_symlinks=False)
-            )
-    return sorted(found)
+        if not folder_itself(folder / name):
+            astray += 1
+            continue
+        try:
+            entries = list(os.scandir(folder / name))
+        except OSError:
+            astray += 1
+            continue
+        for entry in entries:
+            if DOCUMENT.fullmatch(entry.name) and entry.is_file(follow_symlinks=False):
+                found.append(pathlib.Path(entry.path))
+            elif entry.name.lower().endswith(".md"):
+                astray += 1
+    return sorted(found), astray
 
 
 def left_open(folder: pathlib.Path, seen: Seen) -> tuple[list[Json], int, int, float]:
@@ -493,9 +539,13 @@ def left_open(folder: pathlib.Path, seen: Seen) -> tuple[list[Json], int, int, f
     With them go how many lines its ended documents leave, and how many it couldn't read.
     """
     listed: list[Json] = []
-    ended = unread = 0
+    ended = 0
     moved = 0.0
-    for path in documents(folder):
+    found, unread = documents(folder)
+    if unread:
+        said = f"{unread} of its documents are no plain file under a document's name"
+        print(f"open-quests: {folder.name}: {said}, and are not counted", file=sys.stderr)
+    for path in found:
         try:
             holds = seen.of(path)
         except UnreadError as why:
@@ -595,16 +645,25 @@ def parts(lines: list[bytes]) -> list[list[bytes]]:
     return found
 
 
-def letter(into: pathlib.Path) -> str:
-    """Give the letter the standing index's parts don't go by, for this pass's to go by."""
+def standing(into: pathlib.Path) -> Json:
+    """Give the index that stands in a folder, or nothing where none can be read as one."""
     try:
         index = json.loads(contents(into / INDEX, MOST_OF_A_ROOM))
     except UnreadError, ValueError, RecursionError:
-        return "a"
-    named = index.get("parts") if isinstance(index, dict) else None
-    names = [part.get("name") for part in named or [] if isinstance(part, dict)]
-    standing = any(isinstance(name, str) and name.startswith("open-quests-a-") for name in names)
-    return "b" if standing else "a"
+        return {}
+    return index if isinstance(index, dict) else {}
+
+
+def letter(into: pathlib.Path) -> str:
+    """Give the letter the standing index's parts don't go by, for this pass's to go by."""
+    named = standing(into).get("parts")
+    names = [
+        part.get("name")
+        for part in (named if isinstance(named, list) else [])
+        if isinstance(part, dict)
+    ]
+    taken = any(isinstance(name, str) and name.startswith("open-quests-a-") for name in names)
+    return "b" if taken else "a"
 
 
 def every(quests: pathlib.Path, seen: Seen) -> tuple[list[Json], list[str], list[str]]:
@@ -644,10 +703,13 @@ def laid(path: pathlib.Path, holds: bytes) -> Json:
 def write(quests: pathlib.Path, into: pathlib.Path, seen: Seen) -> Json:
     """Read every quest and lay what each leaves open, one pass at a time."""
     found, ended, unread = every(quests, seen)
-    if not (found or ended or unread) and os.path.lexists(into / INDEX):
-        # Quests that all went at once are a folder gone astray, not work all done.
-        none = f"{quests}: {NO_QUESTS}"
-        raise UnwrittenError(none)
+    if not (found or ended or unread):
+        # Quests that all went at once are a folder gone astray, not work all done. A list
+        # that names none already is laid again, so an account with no quest yet fails nothing.
+        last = standing(into)
+        if any(isinstance(last.get(held), int) and last[held] > 0 for held in ("quests", "ended")):
+            none = f"{quests}: {NO_QUESTS}"
+            raise UnwrittenError(none)
     into.mkdir(parents=True, exist_ok=True)
     held = os.open(into, os.O_RDONLY | os.O_DIRECTORY)
     try:
