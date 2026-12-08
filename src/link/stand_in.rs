@@ -271,6 +271,27 @@ impl Asks {
     /// holds each end it was asked. The link stands for as long as
     /// these asks do.
     pub(crate) fn ending_as(&self, machine: &str, held: &str, refusing: Option<&str>) -> Ends {
+        self.ending(machine, held, refusing, None)
+    }
+
+    /// As [`Self::ending_as`] refusing nothing, its far end answering
+    /// each end as an end of the hold `says` names, on the machine it
+    /// names, whatever hold it was asked to end: what a far end
+    /// answers is its own word.
+    pub(crate) fn ending_another_as(&self, machine: &str, held: &str, says: (&str, &str)) -> Ends {
+        self.ending(machine, held, None, Some(says))
+    }
+
+    /// What [`Self::ending_as`] and [`Self::ending_another_as`] stand
+    /// in for.
+    fn ending(
+        &self,
+        machine: &str,
+        held: &str,
+        refusing: Option<&str>,
+        says: Option<(&str, &str)>,
+    ) -> Ends {
+        let says = says.map(|(machine, held)| (machine.to_owned(), held.to_owned()));
         let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
         let (mut asked, reaching) = self.reach(machine, there);
         let ends = Ends::default();
@@ -291,10 +312,11 @@ impl Asks {
                         kept.lock()
                             .unwrap_or_else(PoisonError::into_inner)
                             .push((held.clone(), by));
+                        let (machine, held) = says.clone().unwrap_or((machine.clone(), held));
                         match &refusing {
                             Some(why) => Err(why.clone()),
                             None => Ok(Response::Ended {
-                                machine: machine.clone(),
+                                machine,
                                 held,
                                 ending: crate::hold::end::Ending::Gently,
                             }),

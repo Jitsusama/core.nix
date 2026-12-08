@@ -21008,6 +21008,8 @@ mod tests {
     mod told_idle;
     // And a lane lost, told to the cells that started and own it.
     mod told_lost;
+    // And a lane that is no loss: ended as asked, or gone on.
+    mod lost_moved;
     // And a machine that holds this one off for a while.
     mod held_off;
     // Kept apart for the same reason: a machine that keeps which one
