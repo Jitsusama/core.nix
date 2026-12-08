@@ -6998,6 +6998,16 @@ mod tests {
             Ok(false),
             "where `ps` lists no such process: not seen, so its say crosses no link"
         );
+        // The control: the same `ps`, asked and heard, refuses one it
+        // lists below a pi, so the two above aren't a `ps` never read.
+        crate::stand_in::program(
+            &root.path().join("bin/ps"),
+            "#!/bin/sh\necho '   58     1 pi'\necho '   70    58 sh'\n",
+        );
+        assert!(
+            may_say(Some(70), &Processes::Listed(root.path().into()), &pause).is_err(),
+            "where `ps` lists it below a pi it is an agent, which can't pause"
+        );
     }
 
     #[test]
