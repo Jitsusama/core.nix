@@ -45562,6 +45562,11 @@ mod tests {
         /// That tern was given [`GIVEN`], and no machine that made
         /// skiff.
         Unmade,
+        /// That tern itself made skiff, and nothing of what it was
+        /// given.
+        MadeByIt,
+        /// As `Given`, and skiff shares [`GIVEN`] itself.
+        Shared,
     }
 
     /// How tern is proven to skiff: by the key its link came in by,
@@ -45596,28 +45601,18 @@ mod tests {
         }
     }
 
-    /// What skiff, a room kestrel made, says of each of `runs` as
-    /// tern, a room too, asks it: why it failed, which for one handed
-    /// on is that skiff's node refused it; and each run that node was
-    /// handed. tern is proven to skiff as `reached` says, and skiff
-    /// keeps of what tern was given what `word` says.
-    async fn runs_asked_of_skiff(
-        word: Word,
-        reached: Reached,
-        runs: Vec<Run>,
-    ) -> (Vec<String>, Vec<Run>) {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let kept = dir.path().join("room");
-        std::fs::create_dir_all(&kept).expect("its folder");
-        let declared = serde_json::to_vec(&declares(true)).expect("a declaration");
-        std::fs::write(kept.join("declared.json"), declared).expect("what it declares");
-        let (starting, shares) = (steering(&kept), places_in(&kept));
-        let (_node, mut heard) = keeping_node(&starting.node);
+    /// Lays in `shares`, skiff's places, what `word` says skiff keeps.
+    fn keeps(shares: &Places, word: Word) {
         std::fs::create_dir_all(&shares.state).expect("its state");
         if word != Word::Unmade {
-            std::fs::write(shares.state.join("made-by"), "kestrel").expect("its maker kept");
+            let maker = if word == Word::MadeByIt {
+                "tern"
+            } else {
+                "kestrel"
+            };
+            std::fs::write(shares.state.join("made-by"), maker).expect("its maker kept");
         }
-        if word != Word::Ungiven {
+        if !matches!(word, Word::Ungiven | Word::MadeByIt) {
             let pair = shares.state.join("siblings").join("tern").join(GIVEN);
             std::fs::create_dir_all(&pair).expect("the pair's folder");
             let mark = if word == Word::Reaches {
@@ -45630,6 +45625,48 @@ mod tests {
         if word == Word::Faulted {
             std::fs::write(shares.state.join("siblings-unkept"), "").expect("the fault's mark");
         }
+        let ledger = match word {
+            Word::Shared => Some(json!({"files": {}}).to_string()),
+            _ => None,
+        };
+        if let Some(ledger) = ledger {
+            let ledgers = shares.state.join("shared");
+            std::fs::create_dir_all(&ledgers).expect("its ledgers' folder");
+            std::fs::write(ledgers.join(format!("{GIVEN}.json")), ledger).expect("a ledger");
+        }
+    }
+
+    /// What skiff, a room kestrel made, says of each of `runs` as
+    /// tern, a room too, asks it: why it failed, which for one handed
+    /// on is that skiff's node refused it; and each run that node was
+    /// handed. tern is proven to skiff as `reached` says, and skiff
+    /// keeps of what tern was given what `word` says.
+    async fn runs_asked_of_skiff(
+        word: Word,
+        reached: Reached,
+        runs: Vec<Run>,
+    ) -> (Vec<String>, Vec<Run>) {
+        runs_asked_by_a_room_saying(word, reached, &[None], runs).await
+    }
+
+    /// As [`runs_asked_of_skiff`], tern's node saying of its machine,
+    /// before it asks, each of `makers` in turn as the machine that
+    /// made it, or that it reads none: the last is what stands as it
+    /// asks.
+    async fn runs_asked_by_a_room_saying(
+        word: Word,
+        reached: Reached,
+        makers: &[Option<&str>],
+        runs: Vec<Run>,
+    ) -> (Vec<String>, Vec<Run>) {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("room");
+        std::fs::create_dir_all(&kept).expect("its folder");
+        let declared = serde_json::to_vec(&declares(true)).expect("a declaration");
+        std::fs::write(kept.join("declared.json"), declared).expect("what it declares");
+        let (starting, shares) = (steering(&kept), places_in(&kept));
+        let (_node, mut heard) = keeping_node(&starting.node);
+        keeps(&shares, word);
         let (near, far) = tokio::io::duplex(1 << 16);
         let (reading, writing) = tokio::io::split(near);
         let _end = tokio::spawn(async move {
@@ -45656,7 +45693,14 @@ mod tests {
         });
         let (far_reading, mut far_writing) = tokio::io::split(far);
         let mut lines = BufReader::new(far_reading).lines();
-        says(&mut far_writing, &tern_opening(Some(declares(true)))).await;
+        let mut opening = tern_opens_taking(true);
+        opening.extend(makers.iter().map(|maker| {
+            let mut tern = tern_undeclared();
+            tern.declared = Some(declares(true));
+            tern.made_by = maker.map(str::to_owned);
+            Frame::Machine(Box::new(tern))
+        }));
+        says(&mut far_writing, &opening).await;
         heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
         let frames: Vec<Frame> = (1..)
             .zip(runs)
@@ -45974,6 +46018,171 @@ mod tests {
             [cut.as_str(), r#""say \"hi\"\nrun: let wren""#],
             "120 letters at most, a quote and a line's end written escaped"
         );
+    }
+
+    /// Whether `run` says the word that a link's end let it on which
+    /// machine made both rooms, read as the wire says it.
+    fn says_made_alike(run: &Run) -> bool {
+        let said = serde_json::to_value(run).expect("a run says itself");
+        said.get("made_alike") == Some(&json!(true))
+    }
+
+    /// `run`, saying too that a link's end let it on which machine
+    /// made both rooms, in the wire's own words.
+    fn marked_made_alike(run: Run) -> Run {
+        let mut said = serde_json::to_value(run).expect("a run says itself");
+        said["made_alike"] = json!(true);
+        serde_json::from_value(said).expect("a run is heard")
+    }
+
+    /// What the log says as skiff's end doesn't let tern on which
+    /// machine made it, short of why.
+    const NOT_ALIKE: &str = "run: tern, given no part in QEST-20261124-GIVEN1, isn't let on \
+                             which machine made it: ";
+
+    // TBJZX0, 8 December 2026: a seat's run named its own quest on
+    // the room beside its own, and every room refused it, since the
+    // machine that made them shares a seat's quest with its own room
+    // alone: «skiff keeps no word of the machine that made it that
+    // tern was given», on 33 rooms, so no room ran anything for
+    // another and one stood at load 372 beside twelve idle. A room
+    // the same machine made is let its run on that, for no quest.
+    #[tokio::test]
+    async fn a_sibling_rooms_run_goes_to_the_node_on_its_word_that_one_machine_made_both() {
+        for reached in [Reached::ByKey, Reached::ByLine] {
+            let before = crate::lines::said().len();
+            let said = Run {
+                by: None,
+                proven: true,
+                made: true,
+                ..packed(Some(GIVEN))
+            };
+            let runs = vec![packed(Some(GIVEN)), marked_made_alike(said)];
+            let (failed, handed) =
+                runs_asked_by_a_room_saying(Word::Ungiven, reached, &[Some("kestrel")], runs).await;
+            assert_eq!(
+                failed,
+                [HANDED, HANDED],
+                "{reached:?}: each goes to the node"
+            );
+            assert_eq!(handed.len(), 2, "{reached:?}: {handed:?}");
+            for run in handed {
+                assert!(
+                    says_made_alike(&run),
+                    "marked as let on which machine made both rooms: {run:?}"
+                );
+                assert!(
+                    !run.proven,
+                    "and never as one its maker gave the room a part in, which a node from \
+                     before the word would begin in the scratch of the quest named"
+                );
+                assert!(!run.made, "nor as its maker's, whatever it said");
+                assert_eq!(
+                    (run.by, run.from.as_deref()),
+                    (Some(By::Agent(Kind::Strict)), Some("tern")),
+                    "as a strictly fenced agent's, from the room that asked"
+                );
+                assert_eq!(
+                    (run.asked_by, &run.folder, run.work.fence),
+                    (None, &None, None),
+                    "asked by no person, in no folder it names, declaring no fence"
+                );
+                assert_eq!(
+                    run.quest.as_deref(),
+                    Some(GIVEN),
+                    "the quest it named goes on as said, for the node to keep as a name alone"
+                );
+            }
+            let let_in = "run: let tern, a sibling room, run for no quest of skiff's, on its \
+                          word that the machine that made skiff made it too: \"pick-room \
+                          --cores 8 --name\"";
+            let said = crate::lines::said();
+            assert!(
+                said[before..].iter().any(|line| line.contains(let_in)),
+                "{reached:?}: the log says what let it, and names no quest as given"
+            );
+        }
+    }
+
+    // What lets such a run is this machine's own record of its maker
+    // held against the word the asking room's node said of its own,
+    // so each that fails lets nothing: a room that says another
+    // machine made it, or none, or said one and then none; a record
+    // this machine doesn't keep; and the machine the record names,
+    // whose run is its maker's and no room's. The room is told what
+    // it was told before there was a second word, so it learns
+    // nothing of which machine this one keeps; the log says which
+    // failed.
+    #[tokio::test]
+    async fn a_sibling_room_is_let_no_run_where_its_word_of_its_maker_or_the_record_fails() {
+        let ungiven = "skiff runs nothing for tern: skiff keeps no word of the machine that \
+                       made it that tern was given QEST-20261124-GIVEN1";
+        let kestrel = Some("kestrel");
+        let cases: [(Word, &[Option<&str>], &str); 5] = [
+            (
+                Word::Ungiven,
+                &[Some("osprey")],
+                "tern says another machine made it than the one skiff keeps as its own",
+            ),
+            (Word::Ungiven, &[None], "tern has said no machine made it"),
+            (
+                Word::Ungiven,
+                &[kestrel, None],
+                "tern has said no machine made it",
+            ),
+            (
+                Word::Unmade,
+                &[kestrel],
+                "skiff keeps no record of which machine made it",
+            ),
+            (
+                Word::MadeByIt,
+                &[Some("tern")],
+                "tern is kept as the machine that made skiff, which is no room beside it",
+            ),
+        ];
+        for (word, makers, why) in cases {
+            let before = crate::lines::said().len();
+            let runs = vec![packed(Some(GIVEN))];
+            let (failed, handed) =
+                runs_asked_by_a_room_saying(word, Reached::ByKey, makers, runs).await;
+            assert_eq!(failed, [ungiven], "{word:?}, {makers:?}");
+            assert!(
+                handed.is_empty(),
+                "{word:?}, {makers:?}: its node is asked nothing: {handed:?}"
+            );
+            let logged = format!("{NOT_ALIKE}{why}");
+            let said = crate::lines::said();
+            assert!(
+                said[before..].iter().any(|line| line.contains(&logged)),
+                "{word:?}, {makers:?}: the log says why: {:?}",
+                &said[before..]
+            );
+        }
+    }
+
+    // One word or the other, never both: a node from before the
+    // second reads a run marked both as one its maker gave the room a
+    // part in, and begins it in the scratch of the quest named. So a
+    // room given the quest runs for it as before, whatever it says of
+    // its maker, and one given no part is never said to have been.
+    #[tokio::test]
+    async fn a_sibling_rooms_run_is_never_marked_both_as_given_and_as_made_alike() {
+        for (word, alike) in [(Word::Shared, false), (Word::Ungiven, true)] {
+            let runs = vec![packed(Some(GIVEN))];
+            let (failed, handed) =
+                runs_asked_by_a_room_saying(word, Reached::ByKey, &[Some("kestrel")], runs).await;
+            assert_eq!(failed, [HANDED], "{word:?}: it goes to the node");
+            let marks: Vec<(bool, bool)> = handed
+                .iter()
+                .map(|run| (run.proven, says_made_alike(run)))
+                .collect();
+            assert_eq!(
+                marks,
+                [(!alike, alike)],
+                "{word:?}: marked as given or as made alike, one of the two"
+            );
+        }
     }
 
     /// What skiff, a room, first answers a lend tern asks of it over a
