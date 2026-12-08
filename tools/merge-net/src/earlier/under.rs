@@ -63,6 +63,11 @@ pub(super) fn read_under(
     };
     let pinned = base(repo, main, commit).and_then(|from| {
         let pins = pinning(repo, &from, commit)?;
+        // No head held for its pins, so there is nothing a round
+        // under it could have read in its place.
+        if pins.is_empty() {
+            return Err("its change names no file it pins or judges by".to_owned());
+        }
         Ok((from, pins))
     });
     let (from, pins) = match pinned {
@@ -110,6 +115,48 @@ pub(super) fn base(repo: &Path, main: &str, at: &str) -> Result<String, String> 
     }
 }
 
+/// Whether `commit` meets `main` at more than one commit, in the repo
+/// at `repo`, and may go on all the same: why it waits, with the way
+/// out, where what it lands pins outside code or changes a file that
+/// judges this, or can't be read. Git reads a change from whichever
+/// of those commits it likes, and a round reads it from one as well:
+/// on 8 December a council found that from the lower change's own
+/// commit a lock the head kept over main's showed as no change, so a
+/// lock-only pin was vouched for, and a round's patch matched, by a
+/// change that isn't what lands. So such a head is judged by what it
+/// lands, main against the merge, which is plain from any of them;
+/// and one that lands a pin takes main in, which leaves it meeting
+/// main at that commit alone, where a round reads what git does. A
+/// git that can't say where they meet says nothing here, and the head
+/// is read as before.
+pub(super) fn crossed(repo: &Path, main: &str, commit: &str) -> Result<bool, String> {
+    let Ok(met) = git_at(repo, &["merge-base", "--all", main, commit]) else {
+        return Ok(false);
+    };
+    let met = met.lines().count();
+    if met < 2 {
+        return Ok(false);
+    }
+    let lands = match super::merged_tree(repo, main, commit) {
+        Some(lands) => match pinning(repo, main, &lands) {
+            Ok(pins) => match pins.first() {
+                Some(pin) => format!("what it lands pins or judges by {pin}"),
+                None => return Ok(true),
+            },
+            Err(why) => format!("what it lands can't be read ({why})"),
+        },
+        None => "it merges into main with a clash, or not at all, so what it lands can't \
+                 be read"
+            .to_owned(),
+    };
+    Err(format!(
+        "{} meets main at {met} commits, and {lands}, which a round reads from one of them \
+         and git from whichever it likes: take origin's main in by a merge, which leaves \
+         it meeting main at one commit, push, and ask merge-net ready of that head",
+        short(commit)
+    ))
+}
+
 /// Whether every file `head`'s change pins or judges by, `pins`, as
 /// [`pinning`] names them from where the head meets `main`, `from`,
 /// merges as the round of `under` read it: the file is at `head` as it
@@ -148,9 +195,8 @@ fn merges_as_read(
 /// after it where the name holds a space, and quotes one git would
 /// quote. A quoted name can't be looked for, and is why not: a file
 /// can be named as another's quoted name reads, and looked for as
-/// that it took the pin of the file that holds it. A change
-/// that pins by no file is no head held for its pins, so there is
-/// nothing a round under it could have read in its place.
+/// that it took the pin of the file that holds it. A change that
+/// pins by no file names none.
 fn pinning(repo: &Path, from: &str, head: &str) -> Result<Vec<String>, String> {
     let moved = names(
         repo,
@@ -167,9 +213,6 @@ fn pinning(repo: &Path, from: &str, head: &str) -> Result<Vec<String>, String> {
             return Err(format!("git names {file} in a way it can't be asked after"));
         }
         pins.insert(file.to_owned());
-    }
-    if pins.is_empty() {
-        return Err("its change names no file it pins or judges by".to_owned());
     }
     let mut pins: Vec<String> = pins.into_iter().collect();
     pins.sort();

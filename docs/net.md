@@ -375,11 +375,21 @@ file, a line that sets a fetch's pin (`url`, `urls`, `rev`, `tag`,
 name ending in `Hash`), renames
 read as a removal and an addition and every file as text; one touching a
 flake.nix, a flake.lock or a Cargo.lock at any depth, whose pins need
-no such line; one whose change git can't read, or that meets main at
-more than one commit, where what it changes can't be told; and
+no such line; one whose change git can't read; and
 one changing a file of merge-net's that judges this: `gits.rs`, or under
 `earlier/` its `critical.rs`, `patch.rs`, `pins.rs`, `same.rs`, `seen.rs`
 or `under.rs`.
+
+A head that meets main at more than one commit, as one stacked on a change
+that landed after the head took main in, is judged by what it lands: main
+against the merge. Git reads its change from whichever of those commits it
+likes and a round from one of them, and from the wrong one a pin the head
+kept over main's shows as no change at all. Where what it lands pins
+outside code, or changes a file that judges this, it is told to take main
+in, whether or not a round read it: a merge of main leaves it meeting main
+at that commit alone. One that lands nothing of the kind goes on as any
+head, though its change read from one of them holds a pin main already
+has.
 
 It passes, too, when the head
 is a clean rebase of a commit one read, by the same patch id taken with
@@ -402,8 +412,8 @@ it was under that commit. What the head pins was then read, and what else
 it adds merges as any change of ours does, on its green gate with its
 round beside it. A head that took main in and put a lock back as the
 commit read had it waits, since merging it undoes main's move unread; so
-does one that meets main at more than one commit, where which file main
-moved can't be told. A round that left a critical finding nobody decided,
+does one whose commit read meets main at more than one commit, where which
+file main moved can't be told. A round that left a critical finding nobody decided,
 or whose record can't be read, stands in for nothing, and neither does one
 only a mirror holds, since a mirror carries no findings.
 

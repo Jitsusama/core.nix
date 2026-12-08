@@ -1,0 +1,211 @@
+//! The tests of a head that meets main at more than one commit: one
+//! stacked on a change that landed after the head took main in. Git
+//! names whichever it likes as the base, and from the lower change's
+//! own commit what the head kept over main's reads as no change, so
+//! such a head is judged by what it lands.
+
+use std::fs;
+use std::path::PathBuf;
+
+use super::super::super::*;
+use super::super::{round, unmerged};
+use super::{committed, main_moves, taken, taken_past};
+use crate::tests::{git_in, scratch};
+
+/// How ready takes one head.
+type Taken = Result<Option<String>, String>;
+
+/// Whether `taken` is held with the way out of a head that crosses
+/// main, saying `why` of what it lands.
+fn sent_to_take_main_in(taken: &Taken, why: &str) -> bool {
+    taken.as_ref().is_err_and(|said| {
+        said.contains("meets main at 2 commits, and ")
+            && said.contains(why)
+            && said.ends_with(
+                "take origin's main in by a merge, which leaves it meeting main at one \
+                 commit, push, and ask merge-net ready of that head",
+            )
+    })
+}
+
+/// The change below the branch `pin` of `repo` lands on main, by a
+/// merge, as main takes them, with `pin` checked out again.
+fn lands(repo: &Path, lower: &str) {
+    git_in(repo, &["checkout", "-q", "main"]);
+    git_in(
+        repo,
+        &["merge", "-q", "--no-ff", "-m", "the lower lands", lower],
+    );
+    git_in(repo, &["checkout", "-q", "pin"]);
+}
+
+/// The branch `pin` of `repo` takes main in, by a merge.
+fn takes_main_in(repo: &Path) {
+    git_in(
+        repo,
+        &["merge", "-q", "--no-ff", "-m", "take main in", "main"],
+    );
+}
+
+/// A repo named for `name` whose main pins by pin.nix, and whose
+/// branch `pin` holds a change below that pins nothing and has since
+/// taken in a main that moved the pin: the repo, and that change.
+fn stacked(name: &str) -> (PathBuf, String) {
+    let repo = scratch(name);
+    fs::write(repo.join("pin.nix"), "{ url = \"https://old\"; }\n").unwrap();
+    committed(&repo, "base");
+    git_in(&repo, &["checkout", "-q", "-b", "pin"]);
+    fs::write(repo.join("lower.txt"), "ours\n").unwrap();
+    let lower = committed(&repo, "the lower");
+    main_moves(&repo, "pin.nix", "{ url = \"https://new\"; }\n");
+    takes_main_in(&repo);
+    (repo, lower)
+}
+
+// From the lower change's own commit the pin main moved reads as the
+// head's, and from main's the head's change is the lower one and a
+// note. It lands the note alone, and main's pin stays as main has
+// since moved it again.
+#[test]
+fn a_head_that_meets_main_at_two_commits_and_lands_no_pin_goes_on() {
+    let (repo, lower) = stacked("crossed-plain");
+    fs::write(repo.join("notes.txt"), "a note\n").unwrap();
+    let head = committed(&repo, "a note");
+    let once = under::crossed(&repo, "main", &head);
+    lands(&repo, &lower);
+    main_moves(&repo, "pin.nix", "{ url = \"https://newer\"; }\n");
+    let twice = under::base(&repo, "main", &head);
+    let crossed = under::crossed(&repo, "main", &head);
+    let goes = taken(&repo, (&head, "main", &["notes.txt"]), &unmerged());
+    let read = taken_past(&repo, &head, &[round(&head, None)], &[], false);
+    // A pin in a file git names in quotes can't be looked for.
+    fs::write(repo.join("q\"x.nix"), "{ url = \"https://x\"; }\n").unwrap();
+    let quoted = committed(&repo, "a quoted name");
+    let unsure = taken(&repo, (&quoted, "main", &["notes.txt"]), &unmerged());
+    fs::remove_dir_all(&repo).unwrap();
+    assert!(
+        twice
+            .as_ref()
+            .is_err_and(|why| why.ends_with("at one commit alone")),
+        "the head meets main at one commit, so the case shows nothing: {twice:?}"
+    );
+    assert_eq!(
+        (once, crossed),
+        (Ok(false), Ok(true)),
+        "a head wasn't told to meet main at one commit before the lower change landed, \
+         or at two, landing no pin, after"
+    );
+    assert!(
+        goes.as_ref().is_ok_and(Option::is_some),
+        "a head of ours that meets main at two commits and lands no pin didn't merge on \
+         its gate with its round beside it: {goes:?}"
+    );
+    assert_eq!(read, Ok(None), "a round that read such a head didn't count");
+    assert!(
+        sent_to_take_main_in(&unsure, "what it lands can't be read ("),
+        "a head that meets main at two commits, landing a pin git names in quotes, \
+         went on: {unsure:?}"
+    );
+}
+
+// The head puts the pin back as it was before main moved it. From the
+// lower change's own commit, which never held main's move, that reads
+// as no change, and merged it undoes main's move.
+#[test]
+fn a_head_that_meets_main_at_two_commits_and_lands_a_pin_takes_main_in() {
+    let (repo, lower) = stacked("crossed-back");
+    fs::write(repo.join("pin.nix"), "{ url = \"https://old\"; }\n").unwrap();
+    let head = committed(&repo, "the pin put back");
+    lands(&repo, &lower);
+    let from_lower = git_in(&repo, &["diff", "--name-only", &lower, &head]);
+    let unread = taken(&repo, (&head, "main", &["notes.txt"]), &unmerged());
+    let read = taken_past(&repo, &head, &[round(&head, None)], &[], false);
+    // Once it takes main in it meets main at one commit, the pin kept
+    // as the head had it, and waits for a round as any head that pins.
+    takes_main_in(&repo);
+    let again = git_in(&repo, &["rev-parse", "HEAD"]);
+    let met = under::crossed(&repo, "main", &again);
+    let waits = taken(&repo, (&again, "main", &["pin.nix"]), &unmerged());
+    fs::remove_dir_all(&repo).unwrap();
+    assert_eq!(
+        from_lower, "",
+        "the head's change shows from the lower one's commit, so the case shows nothing"
+    );
+    for (taken, how) in [(unread, "no round read it"), (read, "a round read it")] {
+        assert!(
+            sent_to_take_main_in(&taken, "what it lands pins or judges by pin.nix"),
+            "a head that meets main at two commits and puts back a pin main moved \
+             wasn't sent to take main in where {how}: {taken:?}"
+        );
+    }
+    assert_eq!(met, Ok(false), "a head that took main in met it at two");
+    assert!(
+        waits
+            .as_ref()
+            .is_err_and(|why| why.contains("ask ready again")),
+        "a head that pins went on once it took main in: {waits:?}"
+    );
+}
+
+// A head stacked on a change that pins, which landed after the head
+// took main in: the pin is main's by now, and the head lands a note.
+#[test]
+fn a_head_whose_lower_change_pinned_and_landed_goes_on() {
+    let (repo, lower) = pins::tests::pinned_to_b("taken-crossed", Some("module.nix"));
+    main_moves(&repo, "other.nix", "# main's\n");
+    takes_main_in(&repo);
+    fs::write(repo.join("notes.nix"), "# a note\n").unwrap();
+    let head = committed(&repo, "a comment");
+    lands(&repo, &lower);
+    let goes = taken(&repo, (&head, "main", &["notes.nix"]), &unmerged());
+    fs::remove_dir_all(&repo).unwrap();
+    assert!(
+        goes.as_ref().is_ok_and(Option::is_some),
+        "a head that lands a note alone, its lower change's pin landed before it, \
+         waited: {goes:?}"
+    );
+}
+
+// The head kept its own lock over main's as it took main in, and main
+// kept its own as the lower change landed: merged, the two clash.
+#[test]
+fn a_head_that_meets_main_at_two_commits_and_clashes_takes_main_in() {
+    let (repo, lower) = pins::tests::pinned_to_b("under-crossed", Some("module.nix"));
+    fs::write(repo.join(pins::LOCK), "{\"nodes\":{\"ours\":{}}}\n").unwrap();
+    let read = committed(&repo, "our lock");
+    main_moves(&repo, pins::LOCK, "{\"nodes\":{}}\n");
+    git_in(
+        &repo,
+        &["merge", "-q", "-s", "ours", "-m", "keep our lock", "main"],
+    );
+    git_in(&repo, &["checkout", "-q", "main"]);
+    let ours = ["merge", "-q", "-s", "ours", "--no-ff", "-m", "it lands"];
+    git_in(&repo, &[&ours[..], &[&lower]].concat());
+    git_in(&repo, &["checkout", "-q", "pin"]);
+    let head = git_in(&repo, &["rev-parse", "HEAD"]);
+    let under = taken_past(&repo, &head, &[round(&read, None)], &[], false);
+    // Once it takes main in again it meets main at one commit, but the
+    // commit a round read under it still met main at two.
+    git_in(
+        &repo,
+        &["merge", "-q", "-s", "ours", "-m", "keep it again", "main"],
+    );
+    fs::write(repo.join("notes.nix"), "# a note\n").unwrap();
+    let again = committed(&repo, "a comment");
+    let met = under::base(&repo, "main", &again);
+    let unsure = taken_past(&repo, &again, &[round(&head, None)], &[], false);
+    let landed = git_in(&repo, &["rev-parse", "main"]);
+    fs::remove_dir_all(&repo).unwrap();
+    assert_eq!(met, Ok(landed), "a head that took main in met it elsewhere");
+    assert!(
+        unsure
+            .as_ref()
+            .is_err_and(|why| why.contains("ask ready again")),
+        "a round of a commit that meets main at two commits stood in: {unsure:?}"
+    );
+    assert!(
+        sent_to_take_main_in(&under, "what it lands"),
+        "a head that meets main at two commits, its lock kept over main's, wasn't sent \
+         to take main in: {under:?}"
+    );
+}
