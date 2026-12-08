@@ -355,3 +355,20 @@ function drawer(record, place) {
         facts: facts.filter(one => one !== null)
     };
 }
+
+// A machine's drawer, worked out as it's first asked for and kept from
+// then. A row is made again at every change its node tells, when it was
+// measured among them, so each machine's drawer was worked out again as
+// the launcher woke Machines, for drawers nobody opened: two thirds of
+// what its rows cost, 6.4 of 9.7 ms for 50 machines on a cloud machine,
+// and Machines held 14 to 26 ms of each of Joel's openings' waking
+// (2026-12-08).
+function drawerLater(record, place) {
+    let drawn = null;
+    return () => {
+        if (drawn === null) {
+            drawn = drawer(record, place);
+        }
+        return drawn;
+    };
+}
