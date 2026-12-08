@@ -7872,11 +7872,14 @@ impl<S: Store> End<S> {
     /// isn't the other end, whose run is its maker's and no room's.
     /// And the other end last said over this link that the same
     /// machine made it ([`Self::said_maker`]), held to the very name
-    /// the record reads, so by the rule that record is read by. A
-    /// pinned key proves the other end
-    /// ([`Self::hears_a_proven_sibling`]); which machine made it is
-    /// its own word, so what this lets is only what the node bounds
-    /// for a run so marked ([`Run::made_alike`]).
+    /// the record reads, so by the rule that record is read by. The
+    /// other end is proved as any sibling is
+    /// ([`Self::hears_a_proven_sibling`]): by the key its link came
+    /// in by, or by this node's own dial of a line of its SSH file,
+    /// which proves the place reached and not its name. Which
+    /// machine made it is its own word, so what this lets is only
+    /// what the node bounds for a run so marked
+    /// ([`Run::made_alike`]).
     fn made_alike(&self, places: &Places) -> Result<LetBy, String> {
         let (room, here) = (&self.other, &self.here);
         let maker = match places.maker() {

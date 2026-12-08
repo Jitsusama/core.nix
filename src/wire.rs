@@ -974,7 +974,8 @@ pub struct Run {
     pub made: bool,
     /// Whether a link's end, handing this run to its own node, let it
     /// as one a room beside this machine asked on no word of the
-    /// quest it names: a pinned key proved that room, the machine
+    /// quest it names: that room was proved as a sibling is, by a
+    /// pinned key or by this node's dial of its line, the machine
     /// that made this one gave the room no part in that quest, or
     /// one in a quest this machine doesn't share itself, and the
     /// room said on that link that the same machine made it too.
