@@ -39,11 +39,15 @@
 //! that afternoon, and jobs could take every processor again with
 //! nobody told.
 //! So what a slice holds as it's braked is kept, the brake never raises
-//! it, and the call's end puts it back. One laid under the brake's
-//! while the call is on is somebody's as well, and stays at its end;
-//! one equal to the brake's can't be told from it, and goes with it.
+//! it, and the call's end puts it back. One laid or changed while the
+//! call is on is somebody's as well, and is what its end leaves: under
+//! the brake's it holds at once, and over it the slice is braked again
+//! till then. The brake's own is told by the quota it last laid, kept
+//! rather than worked out again, which another count of processors
+//! would move; one equal to it can't be told from it, and goes with it.
 //! A quota that stood and is cleared mid-call is laid on again, since
-//! nothing says who cleared it: a hand lifts its own outside a call.
+//! nothing says who cleared it, in the wait after a let-go that failed
+//! too: a hand lifts its own outside a call.
 //! It's kept in memory alone: a sorter that stops gives each slice back
 //! to no quota, as the unit's stop does, and one that starts takes a
 //! quota equal to the brake's own for a brake left behind. A brake left
@@ -172,6 +176,9 @@ pub struct Brake {
     /// end puts back: none where it held none or couldn't be read, and
     /// where a sorter before this one braked it.
     stood: [Option<u64>; BRAKED.len()],
+    /// The quota the brake last gave each slice to brake it, which its
+    /// cpu.max is read against: none where this sorter hasn't.
+    laid: [Option<u64>; BRAKED.len()],
 }
 
 impl Brake {
@@ -207,10 +214,12 @@ impl Brake {
     /// The quota that stands on the slice at `slice` but for the brake,
     /// `quota` there: taken from `cpu_max`, as just read, when the slice
     /// is about to be braked from standing let go, and kept until it's
-    /// let go again. A slice whose brake failed or was found cleared
-    /// mid-call isn't read afresh, since what it holds then may be the
-    /// brake's own. As the brake lets go, a quota read under the one it
-    /// laid is somebody's, laid through the call, and is kept instead.
+    /// let go again. After that, as the brake is tried again, set again
+    /// or let go, a quota read that isn't the one it last laid is
+    /// somebody's, laid through the call, and is kept instead. No quota
+    /// read isn't taken so, since nothing says who cleared it, and the
+    /// one last laid is the brake's own, or that of a set that failed
+    /// and landed late.
     pub fn stood(
         &mut self,
         slice: usize,
@@ -219,14 +228,13 @@ impl Brake {
         cpu_max: Option<&str>,
     ) -> Option<u64> {
         let reads = cpu_max.and_then(per_second);
-        let another = if calling {
-            self.stands[slice] == Some(false)
-        } else {
-            let laid = quota_for(true, quota, self.stood[slice]);
-            reads.is_some_and(|reads| reads < laid)
-        };
-        if another {
+        let laid = self.laid[slice].unwrap_or_else(|| quota_for(true, quota, self.stood[slice]));
+        let fresh = calling && self.stands[slice] == Some(false);
+        if fresh || reads.is_some_and(|reads| reads != laid) {
             self.stood[slice] = reads;
+        }
+        if calling {
+            self.laid[slice] = Some(quota_for(true, quota, self.stood[slice]));
         }
         self.stood[slice]
     }
@@ -238,6 +246,7 @@ impl Brake {
         self.failed[slice] = None;
         if !calling {
             self.stood[slice] = None;
+            self.laid[slice] = None;
         }
     }
 
@@ -430,6 +439,73 @@ mod tests {
             let after = brake.stood(0, false, 4_000_000, Some("max 100000\n"));
             assert_eq!(after, None, "a slice let go still kept a quota");
         }
+    }
+
+    // A hand that loosens its own hold mid-call, or lays one over the
+    // brake's, means it for after the call: the first holds at once, the
+    // second is braked again, and the call's end leaves either.
+    #[test]
+    fn a_quota_changed_mid_call_is_what_the_calls_end_leaves() {
+        let now = Instant::now();
+        let mut brake = let_go();
+        brake.stood(0, true, 4_000_000, Some("200000 100000\n"));
+        brake.set(0, true);
+        let unread = brake.stood(0, false, 4_000_000, None);
+        assert_eq!(unread, Some(2_000_000), "an unread cpu.max lost what stood");
+        let loosened = brake.stood(0, false, 4_000_000, Some("300000 100000\n"));
+        assert_eq!(
+            quota_for(false, 4_000_000, loosened),
+            3_000_000,
+            "a call's end tightened jobs back from the 3 processors a hand gave them"
+        );
+        brake.stood(2, true, 4_000_000, Some("max 100000\n"));
+        brake.set(2, true);
+        let over = || Some("800000 100000\n".to_owned());
+        assert_eq!(brake.check(|_| over(), ALL, QUOTAS, now), [0, 2]);
+        let stood = brake.stood(2, true, 4_000_000, over().as_deref());
+        assert_eq!(
+            quota_for(true, 4_000_000, stood),
+            4_000_000,
+            "a quota laid over the brake's mid-call kept the brake off"
+        );
+        brake.set(2, true);
+        let back = brake.stood(2, false, 4_000_000, Some("400000 100000\n"));
+        assert_eq!(
+            quota_for(false, 4_000_000, back),
+            8_000_000,
+            "a call's end wrote away the 8 processors a hand laid through it"
+        );
+    }
+
+    // A brake that failed leaves its slice unknown for half a minute, and
+    // a hand's hold laid then, under the brake's, isn't raised to it.
+    #[test]
+    fn a_quota_laid_while_a_brake_waits_to_be_tried_again_is_kept() {
+        let mut brake = let_go();
+        brake.stood(0, true, 4_000_000, Some("max 100000\n"));
+        brake.failed(0, true, Instant::now());
+        let laid = brake.stood(0, true, 4_000_000, Some("200000 100000\n"));
+        assert_eq!(
+            quota_for(true, 4_000_000, laid),
+            2_000_000,
+            "a brake tried again raised jobs from the 2 processors laid meanwhile"
+        );
+    }
+
+    // The quota is worked out on every look from the processors there
+    // are, and more of them by a call's end made the brake's own read as
+    // a smaller one somebody laid, kept for good with no call on.
+    #[test]
+    fn the_brakes_own_quota_is_told_by_what_it_laid_whatever_is_counted_after() {
+        let mut brake = let_go();
+        brake.stood(0, true, 4_000_000, Some("max 100000\n"));
+        brake.set(0, true);
+        let back = brake.stood(0, false, 8_000_000, Some("400000 100000\n"));
+        assert_eq!(
+            quota_for(false, 8_000_000, back),
+            u64::MAX,
+            "the brake's own quota was kept as another's once the processors doubled"
+        );
     }
 
     // The hand's figure for the agents that day was the brake's own, 4
