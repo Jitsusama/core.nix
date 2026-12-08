@@ -2561,6 +2561,39 @@ mod tests {
         );
     }
 
+    // A cell that reads on by count never reads a record under the
+    // count it was shown. A record set aside stood again at its own
+    // count all the same, so a move its cell had not read as the
+    // look left it out, passed by a read made meanwhile, was never
+    // told, where it was told before a record could wait for its
+    // sense.
+    #[test]
+    fn a_record_a_read_passed_while_the_look_left_its_cell_out_is_newly_taken() {
+        let (sensing, [twelve, three]) = both_sensed();
+        let said = [twelve.as_str(), three.as_str()];
+        let after = sensing.tray.seq();
+        assert_eq!(counts(&sensing, 0).len(), 2, "it reads both");
+        assert_eq!(said_draft(&sensing, &three, "yes", 2_500), 1);
+        sensing.keep(looked(&said, false), 3_000);
+        assert_eq!(said_draft(&sensing, &twelve, "yes", 4_000), 1);
+        let shown = counts(&sensing, after);
+        assert_eq!(
+            shown,
+            [("sense@0".to_owned(), after + 2)],
+            "left out, it reads on and is shown a count past the move it has not read"
+        );
+        sensing.keep(looked(&said, true), 15_000);
+        let read = sensing
+            .tray
+            .of("aaaaaa", "AAAAAA", shown[0].1, Proof::Alone);
+        assert_eq!(read.len(), 1, "it reads the sense as newly taken: {read:?}");
+        assert_eq!(
+            (&read[0]["want"], &read[0]["told"][0]["fields"]["draft"]),
+            (&json!("sense@1"), &json!("yes")),
+            "and so is told how the change it had not read of stands"
+        );
+    }
+
     // And a record waits through each gathering of the wait, one a
     // second, as it stood when it was set aside: a move beneath it
     // at any of them has its sense newly taken.
