@@ -242,6 +242,15 @@ fn asked_at(state: &Path) -> Vec<(String, Duration)> {
         .collect()
 }
 
+/// The time between the last thing a stop asked of systemd, which is
+/// ahead of its note, and the first it asked of mycelium, which is
+/// after it, as [`asked_at`] has them; none where either wasn't asked,
+/// or the stand-ins couldn't read when they ran.
+fn between_asks(at: &[(String, Duration)]) -> Option<Duration> {
+    let first = at.iter().position(|(name, _)| name == "mycelium")?;
+    at[first].1.checked_sub(at[..first].last()?.1)
+}
+
 /// The command [`stop_all`] runs, for a case to hand an output of its own.
 fn stopping(state: &Path, args: &[&str], pi_says: bool) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_pineapple"));
@@ -253,8 +262,9 @@ fn stopping(state: &Path, args: &[&str], pi_says: bool) -> Command {
         // would read in place of the kit's.
         .env("XDG_CONFIG_HOME", state.join("config"))
         // What would ink a stream that is no terminal, so a case reads a
-        // note's words bare unless it asks for ink, and what would have
-        // that ink be other than the sixteen colours a case's pen draws.
+        // note's words bare unless it asks for ink, and what would ask
+        // for more colours than the sixteen a case's pen draws, should
+        // the kit's colours with no theme ever differ between the two.
         .env_remove("FORCE_COLOR")
         .env_remove("COLORTERM");
     for var in ["PI_SESSION_ID", "PI_BASH_CALL", "PI_HOST_CONVERSATION"] {
@@ -410,6 +420,15 @@ fn a_stop_notes_whether_agents_here_are_held_before_it_asks_mycelium_a_thing() {
              stop waits on it, as a machine with no time to give leaves it: {first:?}, \
              {ended:?}"
         );
+        let at = asked_at(&state);
+        let waited = between_asks(&at);
+        assert!(
+            waited.is_some_and(|waited| waited < Duration::from_secs(1)),
+            "{name}: and a note taken at once costs the stop none of the second it \
+             would wait on one: between its last ask of systemd and its first of \
+             mycelium lay {waited:?}, unless the machine had no time to give the stop, \
+             or its stand-ins couldn't read when they ran: {at:?}"
+        );
         if inked {
             // As the kit's own pen marks each where there is no theme,
             // which the case's config folder leaves the command without.
@@ -518,9 +537,8 @@ fn a_note_never_taken_costs_a_stop_a_second_and_neither_its_asks_nor_its_end() {
         }
     }
     writes.set_nonblocking(false).expect("a socket that waits");
-    // How busy the machine is as the stop starts, and the six seconds
-    // one ask of mycelium is given, which the wait is held short of.
-    let pace = Timed::start().short_of(Duration::from_secs(6));
+    // How busy the machine is as the stop starts.
+    let pace = Timed::start();
     let mut stopped = stopping(&state, &["stop", "all"], false)
         .stderr(OwnedFd::from(writes))
         .stdout(Stdio::piped())
@@ -545,28 +563,27 @@ fn a_note_never_taken_costs_a_stop_a_second_and_neither_its_asks_nor_its_end() {
     }
     let said = stopped.wait_with_output().expect("pineapple ends");
     drop(reads);
-    // From the last thing asked of systemd, ahead of the note, to the
-    // first asked of mycelium, after it, as the stand-ins timed them.
     let at = asked_at(&state);
-    let waited = at
-        .iter()
-        .position(|(name, _)| name == "mycelium")
-        .and_then(|first| at[first].1.checked_sub(at[..first].last()?.1));
+    let waited = between_asks(&at);
     assert!(
         waited.is_some_and(|waited| waited >= Duration::from_secs(1)),
         "the stop waits a second on its note before it asks mycelium, so that a note \
          taken slowly is still said first; between its last ask of systemd and its \
          first of mycelium lay {waited:?}, so it didn't wait, or the socket took the \
-         note: {at:?}"
+         note, or its stand-ins couldn't read when they ran: {at:?}"
     );
-    // A second's wait, two starts of a program and a write synced are
-    // within two seconds where the machine is idle.
-    let allowed = pace.allowed(Duration::from_secs(2));
+    // Beside its second the stop starts two programs and syncs a write
+    // between the two asks, which are given a second more where the
+    // machine is idle, so that a wait of two seconds fails there, and
+    // little over three at its busiest, short of the six one ask of
+    // mycelium is given.
+    let allowed = Duration::from_secs(1) + pace.allowed(Duration::from_millis(750));
     assert!(
-        waited.is_some_and(|waited| waited <= allowed),
-        "and it waits no more than the second, well short of what one ask of mycelium \
-         is given, which the note is said to spare Joel; between the two asks lay \
-         {waited:?}, where a machine as busy as this one is allowed {allowed:?}"
+        waited.is_some_and(|waited| waited < allowed),
+        "and it waits no more than the second, which the note costs to spare Joel one \
+         ask of mycelium's six unknowing; between the two asks lay {waited:?}, where \
+         the second and what a machine as busy as this one is given beside it come \
+         to {allowed:?}"
     );
     assert!(
         ended.is_some_and(|ended| ended.success())
