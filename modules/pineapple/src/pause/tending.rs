@@ -52,7 +52,7 @@ pub struct Tending {
     failing: Lasting,
     passed: Option<Passed>,
     unlooked: Lasting,
-    unnoted: standing::Unnoted,
+    minded: standing::Minded,
 }
 
 /// Looks on end that held agents' timers and found none the stop had
@@ -131,7 +131,7 @@ impl Tending {
         at: u64,
         runs: &mut dyn Runs,
     ) -> Vec<String> {
-        let tended = tend_minding(plan, state, host, (at, &mut self.unnoted), runs);
+        let tended = tend_minding(plan, state, host, (at, &mut self.minded), runs);
         self.told(&tended, at)
     }
 

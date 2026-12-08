@@ -295,11 +295,11 @@ pub fn tend(
     at: u64,
     runs: &mut dyn Runs,
 ) -> io::Result<Tended> {
-    let mut unnoted = standing::Unnoted::default();
-    tend_minding(plan, state, host, (at, &mut unnoted), runs)
+    let mut minded = standing::Minded::default();
+    tend_minding(plan, state, host, (at, &mut minded), runs)
 }
 
-/// Tends as [`tend`] does, minding in `unnoted` when each standing
+/// Tends as [`tend`] does, minding in `minded` when each standing
 /// stop's starts were asked with its record unwritten, which only a
 /// caller that keeps it from look to look paces to each minute: `tend`
 /// keeps none, so asks at each look.
@@ -307,7 +307,7 @@ fn tend_minding(
     plan: &Plan,
     state: &Path,
     host: &str,
-    (at, unnoted): (u64, &mut standing::Unnoted),
+    (at, minded): (u64, &mut standing::Minded),
     runs: &mut dyn Runs,
 ) -> io::Result<Tended> {
     let Some(_held) = try_lock(state)? else {
@@ -359,7 +359,7 @@ fn tend_minding(
                 }
             }
             tended.unheld.extend(again.unheld);
-            if let Some(asked) = standing::hold_starts(plan, state, paused, at, unnoted, runs) {
+            if let Some(asked) = standing::hold_starts(plan, state, paused, at, minded, runs) {
                 starts.gather(&mut tended, asked);
             }
             tended.stood.push(id);

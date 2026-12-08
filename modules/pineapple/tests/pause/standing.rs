@@ -341,11 +341,17 @@ fn a_list_its_node_refuses_while_a_stop_stands_is_told_in_the_nodes_words() {
 }
 
 #[test]
-fn a_record_that_cant_be_written_still_has_agents_work_frozen_and_asks_nothing_of_starts() {
+fn a_record_naming_no_realm_that_cant_be_written_has_work_frozen_and_asks_nothing_of_starts() {
     let state = scratch("starts-unwritable");
     let mut here = machine();
     let realms = joining(&["late"]);
     pause::stop(&realms, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    assert_eq!(
+        json(&state.join("paused/stop-all-1.json"))["starts"],
+        serde_json::json!([]),
+        "the realm's node refused the stop's hold, so the record names no realm: one it \
+         named would be asked refused all the same"
+    );
     fs::create_dir_all(state.join("paused/stop-all-1.new")).expect("a folder in the way");
     for at in [60_001, 60_003] {
         // A switch starts a timer the stop stopped.

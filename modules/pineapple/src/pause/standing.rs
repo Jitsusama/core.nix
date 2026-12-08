@@ -247,8 +247,10 @@ pub(super) struct Asked {
 /// record can't be written, nothing is asked of starts it couldn't
 /// keep, but the realms it names already are listed and asked refused
 /// all the same, as nothing more need be kept for a resume to let them
-/// go: each minute too, by `unnoted`, which holds when in place of the
-/// record. Answers none while the ask waits its minute, or
+/// go: each minute too, by `minded`, which holds when in place of the
+/// record, until a look whose note takes, which asks at once, as it
+/// can keep the realms those asks left open. Answers none while the
+/// ask waits its minute, or
 /// else the realms mycelium says are refused now and each thing that
 /// couldn't be done, a record that couldn't be written among them and
 /// one whose folder the ask left unsynced, with what it leaves open and
@@ -258,7 +260,7 @@ pub(super) fn hold_starts(
     state: &Path,
     paused: &mut Value,
     at: u64,
-    unnoted: &mut Unnoted,
+    minded: &mut Minded,
     runs: &mut dyn Runs,
 ) -> Option<Asked> {
     let waits = paused["starts_asked"]
@@ -268,7 +270,7 @@ pub(super) fn hold_starts(
         return None;
     }
     let mut unsynced = None;
-    let mut asked = ask_starts(plan, state, paused, (at, unnoted), runs, &mut unsynced);
+    let mut asked = ask_starts(plan, state, paused, (at, minded), runs, &mut unsynced);
     if let Some(error) = unsynced {
         asked.failed.push(Unheld {
             what: SYNC.to_owned(),
@@ -292,14 +294,14 @@ fn waits(asked: u64, at: u64) -> bool {
 }
 
 /// When each standing stop's starts were last asked with the ask
-/// unnoted, by the stop's id, as the daemon holds it from one look to
+/// unnoted, by the stop's id, as the daemon minds it from one look to
 /// the next: where a stop's record can't be written, this keeps the
 /// ask of the realms it names to each minute, as the record does
-/// where it can. A stop's time is kept past a note that takes, and
-/// past the stop: the record's own then waits as long or longer, and
-/// no other stop has its id.
+/// where it can. A stop's time is forgotten once a note of its takes,
+/// as the record then holds when; one a stop left as it ended
+/// unwritten stays, and no other stop has its id.
 #[derive(Default)]
-pub(super) struct Unnoted(BTreeMap<String, u64>);
+pub(super) struct Minded(BTreeMap<String, u64>);
 
 /// Asks as [`hold_starts`] says, and leaves in `unsynced` why the last
 /// record it put in place was left with its folder unsynced, or none.
@@ -307,7 +309,7 @@ fn ask_starts(
     plan: &Plan,
     state: &Path,
     paused: &mut Value,
-    (at, unnoted): (u64, &mut Unnoted),
+    (at, minded): (u64, &mut Minded),
     runs: &mut dyn Runs,
     unsynced: &mut Option<io::Error>,
 ) -> Asked {
@@ -319,12 +321,14 @@ fn ask_starts(
     if let Err(error) = note(state, &id, paused, unsynced) {
         let again = "the note is tried again at each look";
         asked.failed.push(unasked(&error, &kept, again));
-        let waits = unnoted.0.get(&id).is_some_and(|&asked| waits(asked, at));
-        if kept.is_empty() || waits {
+        let minute = minded.0.get(&id).is_some_and(|&last| waits(last, at));
+        if kept.is_empty() || minute {
             return asked;
         }
-        unnoted.0.insert(id.clone(), at);
+        minded.0.insert(id.clone(), at);
         written = false;
+    } else {
+        minded.0.remove(&id);
     }
     let mut open = list_open(plan, runs, &mut asked);
     if open.is_empty() {
@@ -571,8 +575,12 @@ pub(super) fn each_look(what: &str) -> bool {
 /// Each thing whose failing at a look leaves that look saying nothing
 /// of `what` that couldn't be held: work that couldn't be listed leaves
 /// none to freeze, what couldn't be written down is left running, and
-/// starts whose asking couldn't be noted aren't asked, which leaves
-/// nothing said of the record's sync either, told only at an ask. Work
+/// where starts' asking couldn't be noted only those the record names
+/// are asked, the rest left open with no failure of their own to say
+/// so: such a look is taken as saying nothing of any realm's starts,
+/// so one it found refused has its end said only once the record is
+/// written, and nothing of the record's sync either, told only at an
+/// ask that puts a record in place. Work
 /// shown only in part leaves it unknown whether all of it is noted and
 /// frozen; and work that couldn't be listed, or was shown only in
 /// part, says nothing of whether systemd would show it all, in parts
