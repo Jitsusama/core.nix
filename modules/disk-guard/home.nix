@@ -141,6 +141,11 @@ in
       # daemon may expire for the account.
       nix.profiles = lib.mkDefault "${stateHome}/nix/profiles";
       nix.bin = lib.mkIf isDarwin (lib.mkDefault macNix);
+      # Where each account's calls-heard keeps whether a call is on
+      # (modules/calls), which holds the guard's walks off as a writers'
+      # hold does. An account's guard reads only its own, and where
+      # nothing keeps the file nothing is held.
+      calls_heard = lib.mkIf (!isDarwin) (lib.mkDefault "/run/user");
       # Each program's own data, state and cache, sized and named beside
       # what the sources clear, so a pile no source names still shows:
       # a package manager's every version, kept by nothing, once held 7 GiB

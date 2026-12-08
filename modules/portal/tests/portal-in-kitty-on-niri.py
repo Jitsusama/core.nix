@@ -137,13 +137,19 @@ NOTHING = "nothing to open: mail@kestrel is a receptor"
 SAID = "what you said to cells"
 SPOKEN = "occupied"
 # What the list a level out says of its search across what every cell says
-# once the choice is on it; a word two of the stand-in node's cells say they
+# once the choice is on it; the row of the newest thing one of the stand-in
+# node's cells says it did; a word two of its cells say they
 # do now and no cell is named by; and the end of what one of them does, with
-# how the title counts those two cells and their two lines.
+# how the title counts those two cells and their two lines. Before the
+# word, a word of the fourth thing that cell did, which is older than the
+# latest it lists, and how the title counts the rows shown of those held.
 SEARCH = "what every cell says it landed"
+LATELY = "merged    Link the Rooms a Pair at a Time  core.nix"
+OLDER = "feat(rooms)"
+LISTED = "32 of 33"
 AGAIN = "again"
 SAYS_IT = "the first pair again"
-FOUR = "4 of "
+FOUR = "4 of 33"
 # What the outline's row says of the stand-in cell's two boxes, which is
 # how his editor says a closed fold: how many rows, and the first's words.
 # Then a word of the second box's first line, how the finder's title counts
@@ -185,6 +191,10 @@ ENDING = ("sh", "-c", '"$@"; echo "$?" > "$0"')
 SHIFT_ESCAPE = ("-M", "shift", "-k", "Escape", "-m", "shift")
 # Ctrl held around f, the key his editor turns a page on by.
 CTRL_F = ("-M", "ctrl", "f", "-m", "ctrl")
+# Ctrl held around e, the key his editor moves its window a line on by.
+CTRL_E = ("-M", "ctrl", "e", "-m", "ctrl")
+# The cell's last line, as the window shows it.
+NEWEST = "~/src/core.nix  opus  41%  38 cents"
 # The lines his editor keeps over and under its cursor, as the view does.
 MARGIN = 4
 
@@ -337,6 +347,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     through_the_outline(desk, pictures)
     from_part_to_part(desk, pictures)
     to_rows_of_the_view(desk, pictures)
+    past_the_end(desk, pictures)
     through_folds(desk, pictures)
     press(" ")
     press("f")
@@ -428,6 +439,32 @@ def to_rows_of_the_view(desk: Desk, pictures: Path) -> None:
     )
     held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
     shot(pictures, "25-ctrl-f-capital-v-y")
+
+
+def past_the_end(desk: Desk, pictures: Path) -> None:
+    """Put the cell's last line first, go a line on past it, and fill the window again."""
+    held = desk.held
+
+    def rows() -> list[str]:
+        return [row.strip() for row in screen(desk.listening).splitlines()[:-1]]
+
+    def last_at(row: int) -> bool:
+        """Say whether the cell's last line is on that row, with nothing under it."""
+        shown = rows()
+        return shown[row:] == [NEWEST] + [""] * (len(shown) - row - 1)
+
+    press("G")
+    held(lambda: last_at(len(rows()) - 1), "G hadn't filled the window to the cell's last line")
+    press("zt")
+    held(
+        lambda: last_at(MARGIN),
+        "z and t on the last line hadn't put it first but for his margin, over rows of nothing",
+    )
+    shot(pictures, "25a-capital-g-z-t")
+    press(*CTRL_E)
+    held(lambda: last_at(MARGIN - 1), "Ctrl+E hadn't taken the view a line on past the end")
+    press("zb")
+    held(lambda: last_at(len(rows()) - 1), "z and b hadn't filled the window again")
 
 
 def through_folds(desk: Desk, pictures: Path) -> None:
@@ -589,8 +626,12 @@ def across_what_cells_say(desk: Desk, pictures: Path) -> None:
     held(lambda: shows(SEARCH), "- and j twice hadn't gone on to the search across the cells")
     press("-k", "Return")
     held(
-        lambda: shows(ASKS) and shows(SAYS_IT),
-        "Return hadn't gone in to what every cell says, under each cell",
+        lambda: shows(ASKS) and shows(SAYS_IT) and shows(LATELY),
+        "Return hadn't gone in to what every cell says and did, under each cell",
+    )
+    held(
+        lambda: shows(LISTED) and not shows(OLDER),
+        "an older thing a cell did wasn't held back, and counted, until a word is typed",
     )
     shot(pictures, "17a-minus-j-j-return")
     press(f"/{AGAIN}")

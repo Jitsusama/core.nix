@@ -93,9 +93,16 @@ onLinux {
   # one that is a link, no plain file or too large, and one dated before
   # any came or over ten minutes ahead of the clock each fail the pass
   # and lay the last whole record with why the one sent since can't be
-  # shown and how old it is, or with none kept a page that says why; a
-  # record that is gone lays the kept one, or a page that says none has
-  # come, and passes; a record that can't be kept is laid and fails the
+  # shown and how old it is, writing no page when the same refusal
+  # comes again, or with none kept a page that says why; a record that
+  # is gone lays the kept one, or a page that says none has come, and
+  # passes; a kept record that can't be read fails the pass and is said
+  # beside the record's own fault with where it is and what ends that:
+  # for a link or one not whole, a whole record kept in its place,
+  # written through no link, or its removal; for a folder, its removal
+  # alone; and for one dated ahead of a clock set back, the clock
+  # reaching its date or a whole record, since removing it would lose
+  # the last one; a record that can't be kept is laid and fails the
   # pass; a link laid where the page goes, or left by a pass that was
   # stopped, is replaced and never written through; and no folder for
   # the page fails saying what makes one
@@ -111,12 +118,12 @@ onLinux {
   # An account that names the folder and serves local sites lays the
   # record that comes back into it as their open-work page every quarter
   # of an hour, in the background, under a bound on its memory and its
-  # time, by the program the other check runs, seeing of the account's
-  # only the record's folder, which it reads, and the page's, which it
-  # writes, and reaching no network, only once a record has come, into a
-  # folder made for it; one that
-  # serves no sites, or names no folder, lays neither the unit nor the
-  # timer.
+  # time, by the program the other check runs, given of the account's
+  # home only the record's folder, which it reads and may be missing,
+  # the page's, which it writes, and its own state's, which it writes
+  # and the account alone reads, reaching no network, with a record
+  # there or none, into a folder made for it; one that serves no sites,
+  # or names no folder, lays neither the unit nor the timer.
   open-work-is-laid-as-a-page-as-it-comes =
     let
       served = account (bareNixos [
@@ -138,16 +145,22 @@ onLinux {
       inherit (served.systemd.user) services timers tmpfiles;
       page = "${served.xdg.dataHome}/jitsusama/sites/open-work";
       line = toString services.open-work-page.Service.ExecStart;
+      unit = services.open-work-page.Unit;
+      unstarted = key: lib.hasPrefix "Condition" key || lib.hasPrefix "Assert" key;
       program = "${pkgs.callPackage ./page.nix { }}/bin/open-work-page";
     in
     holds "open-work-is-laid-as-a-page-as-it-comes"
-      "An account that names a folder for the list of open quests and serves local sites doesn't lay the record that comes back into it as their open-work page every quarter of an hour, runs no pass while no record is there, lays it by another program, outside background.slice or with no bound on its memory or its time, keeps the last whole record where another account reads it, is given more of the account's home than the record's folder to read and the page's and its own state's to write, fails to start where the record's folder is not there, reaches a network, misses a quarter slept through, has a timer nothing starts or a folder nothing makes, or an account that serves no sites or names no folder lays the unit or its timer."
+      "An account that names a folder for the list of open quests and serves local sites doesn't lay the record that comes back into it as their open-work page every quarter of an hour, runs no pass while no record is there, lays it by another program, outside background.slice or with no bound on its memory or its time, keeps the last whole record where another account reads it, is given more of the account's home than the record's folder to read, the page's to write and its own state's to write, fails to start where the record's folder is not there, reaches a network, misses a quarter slept through, has a timer nothing starts or a folder nothing makes, or an account that serves no sites or names no folder lays the unit or its timer."
       (
         served.jitsusama.local-sites.documents == "${served.xdg.dataHome}/jitsusama/sites"
         && services.open-work-page.Service.Slice == "background.slice"
         && services.open-work-page.Service.MemoryHigh == "64M"
         && services.open-work-page.Service.RuntimeMaxSec == "1min"
-        && !(services.open-work-page.Unit ? ConditionPathExists)
+        # No condition or assertion of any spelling keeps a pass from starting:
+        # on the service, on its timer, or as a command run before the pass.
+        && !lib.any unstarted (lib.attrNames unit)
+        && !lib.any unstarted (lib.attrNames (timers.open-work-page.Unit or { }))
+        && !(services.open-work-page.Service ? ExecCondition)
         && services.open-work-page.Service.StateDirectory == "open-work-page"
         && services.open-work-page.Service.StateDirectoryMode == "0700"
         && services.open-work-page.Service.ProtectSystem == "strict"

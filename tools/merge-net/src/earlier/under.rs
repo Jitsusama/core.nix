@@ -232,6 +232,21 @@ fn lands(repo: &Path, main: &str, commit: &str) -> Result<String, Unlanded> {
 /// What this gives its writer: a pin the head lands over main's can't
 /// merge as read by a round that never saw it.
 ///
+/// A file the head pins that git reads as another's, renamed, was
+/// shown as that other's with the lines that differ, so the other must
+/// be at the commit read from as main had it where the head left it:
+/// a pin main has moved, carried back in under a new name, reads from
+/// an earlier commit as a rename and no line. The file's own name must
+/// be as main had it there too, which is held by neither: where main
+/// held a file of that name the head changed it, and the round was
+/// shown the other's lines for it. Main as it is now vouches for
+/// neither. Git is asked as it shows a diff when nothing sets it
+/// otherwise, which pairs no copies.
+///
+/// "As main has it now" is main as this ask read it. A round that
+/// counts by that alone stops counting when main moves the file again,
+/// and counts for the moment between a yes and its merge.
+///
 /// A head that pins nothing has nothing to hide, from any commit. A
 /// name that is no commit's id says what it points at now and not what
 /// the round read from, so for a head that pins it shows nothing.
@@ -258,8 +273,51 @@ pub(super) fn shown_from(repo: &Path, main: &str, commit: &str, read_from: &str)
     let (Ok(since_left), Ok(by_now)) = (moved(&from), moved(main)) else {
         return false;
     };
-    pins.iter()
-        .all(|pin| !since_left.contains(pin) || !by_now.contains(pin))
+    let Ok(renamed) = renamed(repo, read_from, commit) else {
+        return false;
+    };
+    let as_another = |pin: &String| renamed.iter().find(|(_, to)| to == pin);
+    pins.iter().all(|pin| match as_another(pin) {
+        None => !since_left.contains(pin) || !by_now.contains(pin),
+        Some((other, _)) => !since_left.contains(pin) && !since_left.contains(other),
+    })
+}
+
+/// Each file git reads as renamed between `from` and `to` in the repo
+/// at `repo`, as the name it had and the name it has. A git that fails,
+/// or names a file in bytes that are no text, is why not.
+fn renamed(repo: &Path, from: &str, to: &str) -> Result<Vec<(String, String)>, String> {
+    let asked = ["diff", "-M", "--diff-filter=R", "--name-status", "-z"];
+    let ran = crate::gits::git()
+        .arg("-C")
+        .arg(repo)
+        .args(asked)
+        .args([from, to])
+        .output()
+        .map_err(|error| format!("git diff -M didn't run: {error}"))?;
+    if !ran.status.success() {
+        let why = String::from_utf8_lossy(&ran.stderr);
+        return Err(format!("git diff -M failed: {}", why.trim()));
+    }
+    let said = String::from_utf8(ran.stdout)
+        .map_err(|_| "git diff -M named a file in bytes that are no text".to_owned())?;
+    pairs(&said)
+}
+
+/// The renames `said` names, as git says them with `--name-status -z`:
+/// how alike, the name a file had and the name it has, each ended by a
+/// NUL. Anything else is no answer to go by, and is why not.
+pub(super) fn pairs(said: &str) -> Result<Vec<(String, String)>, String> {
+    let mut said: Vec<&str> = said.split('\0').collect();
+    let ended = said.pop() == Some("");
+    let (each, rest) = said.as_chunks::<3>();
+    if !ended || !rest.is_empty() || each.iter().any(|[how, _, _]| !how.starts_with('R')) {
+        return Err("git diff -M named its renames in a shape that can't be read".to_owned());
+    }
+    Ok(each
+        .iter()
+        .map(|[_, was, is]| ((*was).to_owned(), (*is).to_owned()))
+        .collect())
 }
 
 /// Whether every file `head`'s change pins or judges by, `pins`, as

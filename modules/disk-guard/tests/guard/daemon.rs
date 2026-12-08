@@ -347,6 +347,141 @@ fn a_writers_hold_stops_a_pass_until_the_disk_is_nearly_full() {
     );
 }
 
+/// Has the account whose runtime folder is `1000` under `runtimes` say
+/// whether a call is on, as calls-heard writes it there, `ago` seconds
+/// before now.
+pub(crate) fn calls_heard(runtimes: &Path, says: &str, ago: u64) {
+    let folder = runtimes.join("1000");
+    fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("calls-heard");
+    fs::write(&file, format!("{says}\n")).unwrap();
+    let written = std::time::SystemTime::now() - std::time::Duration::from_secs(ago);
+    fs::File::options()
+        .write(true)
+        .open(&file)
+        .unwrap()
+        .set_modified(written)
+        .unwrap();
+}
+
+/// A config whose disk is filling, or nearly full where `nearly_full` is
+/// `100%`, and which hears calls in the runtime folders under `runtimes`.
+fn hearing_calls(home: &Home, runtimes: &Path, nearly_full: &str) -> Config {
+    let mut config = held_by(home, &home.root.join("never-held"), nearly_full);
+    config.calls_heard = Some(runtimes.to_owned());
+    config
+}
+
+#[test]
+fn a_call_stops_a_pass_until_it_ends_or_the_disk_is_nearly_full() {
+    // On 8 December a reach that surveyed for ten minutes and a measure
+    // that read 23 GB in seventeen both ran inside a call of Joel's.
+    let home = Home::new();
+    let runtimes = home.root.join("run-user");
+    calls_heard(&runtimes, "on", 0);
+    let cold = home.cold_scratch("run-1");
+    let mut guard = home.guard(hearing_calls(&home, &runtimes, "0%"));
+    guard.step(&tick_at(0.0), &CALM).unwrap();
+    assert!(cold.exists(), "a filling disk passed while a call was on");
+    assert_eq!(
+        home.status()["filesystems"][0]["waiting"],
+        true,
+        "a disk held for a call didn't say its clearing waits"
+    );
+    calls_heard(&runtimes, "off", 0);
+    guard.step(&tick_at(60.0), &CALM).unwrap();
+    assert!(!cold.exists(), "no pass came once the call ended");
+
+    calls_heard(&runtimes, "on", 0);
+    let cold = home.cold_scratch("run-2");
+    let mut nearly_full = home.guard(hearing_calls(&home, &runtimes, "100%"));
+    nearly_full.step(&tick_at(0.0), &CALM).unwrap();
+    assert!(!cold.exists(), "a nearly full disk waited on a call");
+}
+
+#[test]
+fn a_call_s_word_holds_nothing_once_stale_or_where_it_is_not_the_account_s_own() {
+    // calls-heard writes its file every two seconds, so one a minute old
+    // is a follower that stopped mid-call, which would hold the disk for
+    // good. And only a file is read, as what an account keeps in its
+    // runtime folder is the account's to point anywhere.
+    let home = Home::new();
+    let runtimes = home.root.join("run-user");
+    calls_heard(&runtimes, "on", 60);
+    let cold = home.cold_scratch("run-1");
+    let mut guard = home.guard(hearing_calls(&home, &runtimes, "0%"));
+    guard.step(&tick_at(0.0), &CALM).unwrap();
+    assert!(!cold.exists(), "a call's word a minute old held a pass");
+
+    let elsewhere = home.root.join("said-elsewhere");
+    fs::write(&elsewhere, "on\n").unwrap();
+    let heard = runtimes.join("1000/calls-heard");
+    fs::remove_file(&heard).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, &heard).unwrap();
+    let cold = home.cold_scratch("run-2");
+    let mut guard = home.guard(hearing_calls(&home, &runtimes, "0%"));
+    guard.step(&tick_at(0.0), &CALM).unwrap();
+    assert!(!cold.exists(), "a link in a runtime folder held a pass");
+}
+
+#[test]
+fn a_call_heard_on_goes_on_a_minute_while_its_account_says_nothing() {
+    // calls-heard starts again whenever PipeWire does, and a pass begun
+    // in that gap would survey for minutes beside the call.
+    let home = Home::new();
+    let runtimes = home.root.join("run-user");
+    calls_heard(&runtimes, "on", 0);
+    let cold = home.cold_scratch("run-1");
+    let mut guard = home.guard(hearing_calls(&home, &runtimes, "0%"));
+    guard.step(&tick_at(0.0), &CALM).unwrap();
+    calls_heard(&runtimes, "on", 30);
+    guard.step(&tick_at(30.0), &CALM).unwrap();
+    assert!(
+        cold.exists(),
+        "a call ended the moment its account's word went stale"
+    );
+    guard.step(&tick_at(90.0), &CALM).unwrap();
+    assert!(
+        !cold.exists(),
+        "a call whose account said nothing for a minute and a half still held a pass"
+    );
+}
+
+#[test]
+fn a_call_stops_a_measure_of_what_holds_the_disks_until_it_ends() {
+    // The measure sizes every tree, workspace and cache whole: 23 GB read
+    // in seventeen minutes on 8 December, begun three minutes into a call.
+    let home = Home::new();
+    let runtimes = home.root.join("run-user");
+    home.cold_scratch("build");
+    let mut guard = home.guard(hearing_calls(&home, &runtimes, "0%"));
+    let mut at = 0.0;
+    for _ in 0..4 {
+        calls_heard(&runtimes, "on", 0);
+        guard.step(&tick_at(at), &CALM).unwrap();
+        at += 5.0;
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    let walked = walks(&home, "holders");
+    assert!(
+        walked.is_empty(),
+        "what holds the disks was measured while a call was on: {walked:?}"
+    );
+    calls_heard(&runtimes, "off", 0);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while walks(&home, "holders").is_empty() && std::time::Instant::now() < deadline {
+        guard.step(&tick_at(at), &CALM).unwrap();
+        at += 5.0;
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    let walked = walks(&home, "holders");
+    assert_eq!(
+        walked.len(),
+        1,
+        "no measure came once the call ended: {walked:?}"
+    );
+}
+
 /// Asks a clear of cold scratch under a writers' hold, giving back the
 /// guard and the scratch entry it should take.
 fn clear_asked_under_a_hold(home: &Home) -> (Guard, PathBuf) {
@@ -2173,6 +2308,50 @@ fn a_guard_started_within_an_emptied_disk_s_hour_rests_it_for_what_is_left() {
     // found nothing left on a filling disk, and the new guard walked every
     // source again, reading 40 GB in ten minutes to find the same.
     rests_for_what_is_left(false, filling);
+}
+
+#[test]
+fn a_pass_a_survey_s_spacing_held_off_still_follows_its_rest_in_a_row() {
+    // On 8 December a filling laptop's surveys walked about five minutes
+    // each, so each spaced the next an hour off, four times the quarter
+    // hour a pass may follow its rest by. No pass followed in a row, no
+    // rest waited for what ripens, and 17 surveys an hour apart read
+    // 170 GB to free 7. No scenario's survey walks long enough to space
+    // the next, so the walk here is one an earlier guard kept.
+    let home = Home::new();
+    let (begun, at) = emptied_by_a_first_guard(&home);
+    assert_eq!(
+        rests(&home).len(),
+        1,
+        "the first guard's second pass didn't empty the disk"
+    );
+    // Its six hours end 21,670 s on. A survey that walked five minutes
+    // and ended 670 s before that spaces the next until 24,600 s on.
+    let mut kept = home.memory();
+    kept["surveyed"] = serde_json::json!([begun + 21_000.0, 300.0]);
+    fs::write(home.root.join("state/memory.json"), kept.to_string()).unwrap();
+    let mut next = home.guard(filling(&home));
+    let mut seen = Vec::new();
+    for (wall, monotonic) in [
+        (21_100.0, 24_700.0),
+        (21_700.0, 25_300.0),
+        (24_610.0, 28_210.0),
+    ] {
+        next.step(&at(wall, monotonic), &CALM).unwrap();
+        seen.push(passes(&home));
+    }
+    assert_eq!(
+        seen,
+        [2, 2, 3],
+        "the rest and then the spacing didn't hold the third pass off"
+    );
+    let rested = rests(&home);
+    assert_eq!(
+        rested.len(),
+        2,
+        "a pass ten seconds after the spacing let it go didn't follow its rest in a row, so \
+         the disk rests minutes and surveys again: {rested:?}"
+    );
 }
 
 #[test]

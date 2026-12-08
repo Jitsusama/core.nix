@@ -1,6 +1,8 @@
 //! What every cell says of itself, as one answer under the cells that
-//! say it: the three lines a session keeps above its prompt and what
-//! it asks of Joel, each a row under its cell's. A word typed over
+//! say it: the three lines a session keeps above its prompt, what it
+//! asks of Joel and what it says it did lately, its commits, pushes
+//! and changes proposed and merged, each a row under its cell's. A
+//! word typed over
 //! them is so looked for across every cell at once, and what holds
 //! it is read under the cell that said it, as his editor lists what a
 //! search of every file found under each file's name.
@@ -28,6 +30,22 @@ pub const KEPT: [(&str, &str); 3] = [
 /// and no line of its strip.
 const ASKS: (&str, &str) = ("asks", "asks");
 
+/// What a row calls each thing a session says it did, by the node's
+/// word for it (mycelium's PROTOCOL.md, the `event` kind). One the
+/// node comes to name otherwise goes by the node's own word.
+const DID: [(&str, &str); 5] = [
+    ("commit", "committed"),
+    ("push", "pushed"),
+    ("pr", "proposed"),
+    ("merge", "merged"),
+    ("stage", "moved"),
+];
+
+/// How many of the things a cell did are rows while nothing is typed:
+/// a session says dozens, which would bury what the cells say now.
+/// The rest are found by a word of theirs.
+pub const LATEST: usize = 3;
+
 /// The squares a row gives what its line is called, so each line's
 /// words start at one column: a gap past the longest of the names.
 const CALLED: usize = 10;
@@ -43,6 +61,9 @@ pub struct Line {
     /// The row's words: what the line is called and what it says, set
     /// in under its cell's name.
     pub says: String,
+    /// Whether it's a thing its cell did before the latest it says,
+    /// which is a row only for a word typed.
+    pub older: bool,
 }
 
 /// A cell and what it says, in the order its prompt keeps them.
@@ -53,12 +74,33 @@ fn line(cell: &Cell, (field, called): (&str, &str), words: &str) -> Option<Line>
     // Each is a word from outside, drawn on one line.
     let words = one_line(words);
     let words = words.trim();
-    let gap = " ".repeat(CALLED.saturating_sub(width(called)));
+    // A name the node gave, however long, stands apart from the words.
+    let gap = " ".repeat(CALLED.saturating_sub(width(called)).max(1));
     (!words.is_empty()).then(|| Line {
         key: format!("{} {field}", cell.address),
         cell: cell.clone(),
         says: format!("  {called}{gap}{words}"),
+        older: false,
     })
+}
+
+/// A thing a session says it did as a row under its cell: what it
+/// was, its title and where, a repository by its name alone. None
+/// for one that doesn't say what it was, or says neither a title nor
+/// where.
+fn did(cell: &Cell, event: &Value) -> Option<Line> {
+    let said = |field: &str| event[field].as_str().unwrap_or_default();
+    // The node's word is one from outside as the title is, and a
+    // row's name is drawn on its one line.
+    let what = one_line(said("what"));
+    let what = what.trim();
+    let called = DID.iter().find(|(word, _)| *word == what);
+    let called = called.map_or(what, |(_, called)| *called);
+    // A repository is said by its key, as `github:owner/name`.
+    let place = said("where").rsplit('/').next().unwrap_or_default();
+    let words = format!("{}  {place}", said("title"));
+    let field = format!("did {} {what} {}", said("at"), said("title"));
+    line(cell, (&one_line(&field), called), &words).filter(|_| !what.is_empty())
 }
 
 /// Whether `key` is that of a line the cell at `address` says, as
@@ -75,15 +117,24 @@ fn keyed(session: &Value) -> Option<(&str, &Value)> {
 
 /// Each of `cells` that says something, in their order, with what it
 /// says: the lines `sessions` holds for its session, as the node
-/// lists them (`node::lines`), and what it asks where it's among
-/// `wants`. A cell that says nothing is no row: there's nothing of
-/// its to find.
+/// lists them (`node::lines`), what it asks where it's among
+/// `wants`, and then what its session says it did, the newest first
+/// as its presence has them. A cell that says nothing is no row:
+/// there's nothing of its to find.
 pub fn among(cells: &[Cell], sessions: &[Value], wants: &Wants) -> Vec<Under> {
     let by: HashMap<&str, &Value> = sessions.iter().filter_map(keyed).collect();
     let said = |cell: &Cell| {
-        let strip = by
-            .get(format!("session:{}", cell.session).as_str())
-            .map(|session| &session["presence"]["strip"]);
+        let session = by.get(format!("session:{}", cell.session).as_str());
+        let strip = session.map(|session| &session["presence"]["strip"]);
+        let events = session.and_then(|session| session["events"].as_array());
+        let done = events
+            .into_iter()
+            .flatten()
+            .filter_map(|event| did(cell, event));
+        let done = done.enumerate().map(|(nth, line)| Line {
+            older: nth >= LATEST,
+            ..line
+        });
         let kept = KEPT.iter().filter_map(|kept| {
             let words = strip?[kept.0]["text"].as_str()?;
             line(cell, *kept, words)
@@ -92,7 +143,7 @@ pub fn among(cells: &[Cell], sessions: &[Value], wants: &Wants) -> Vec<Under> {
             .iter()
             .find(|want| want.address == cell.address)
             .and_then(|want| line(cell, ASKS, &want.asks));
-        kept.chain(asked).collect::<Vec<Line>>()
+        kept.chain(asked).chain(done).collect::<Vec<Line>>()
     };
     cells
         .iter()
@@ -108,7 +159,8 @@ pub fn among(cells: &[Cell], sessions: &[Value], wants: &Wants) -> Vec<Under> {
 /// and address, and what `quest` says the quest it works on is
 /// called. So a quest's name typed with a word narrows to that
 /// quest's cells that say the word, and a cell's name alone lists all
-/// that cell says.
+/// that cell says. With nothing typed a cell lists of what it did
+/// only the latest (`LATEST`).
 pub fn answering(all: Vec<Under>, typed: &str, quest: impl Fn(&Cell) -> String) -> Vec<Under> {
     let words: Vec<String> = typed.split_whitespace().map(str::to_lowercase).collect();
     let within = |(cell, lines): Under| {
@@ -116,7 +168,7 @@ pub fn answering(all: Vec<Under>, typed: &str, quest: impl Fn(&Cell) -> String) 
         let answers = |line: &Line| {
             let says = line.says.to_lowercase();
             let held = |word: &String| says.contains(word) || goes_by.contains(word);
-            words.iter().all(held)
+            words.iter().all(held) && !(words.is_empty() && line.older)
         };
         let lines: Vec<Line> = lines.into_iter().filter(answers).collect();
         (!lines.is_empty()).then_some((cell, lines))
@@ -222,6 +274,72 @@ mod tests {
             rows(&asked),
             [wanted[4], wanted[6]],
             "with no session listed"
+        );
+    }
+
+    /// A session that says a line and eight things it did, the newest
+    /// first: one among the latest doesn't say what it was, one says
+    /// no title, one neither a title nor where, and one is by a word
+    /// the rows have no name for, broken over two lines.
+    fn did_lately() -> Vec<Value> {
+        let did = |what: &str, title: &str, minute: u8| {
+            json!({"at": format!("2026-12-08T20:0{minute}:00Z"), "what": what,
+                "where": "github:rooms/core.nix", "title": title})
+        };
+        vec![json!({"key": "session:id-GATE01",
+        "presence": {"strip": {"now": {"text": "Reading the room's log"}}},
+        "events": [
+            did("merge", "Let the Gate Open Once", 9),
+            {"at": "2026-12-08T20:08:30Z", "title": "No word of what it was"},
+            did("pr", "Let the Gate Open Once", 8),
+            {"at": "2026-12-08T20:07:30Z", "what": "push"},
+            did("push", "jitsusama/gate-opens-once", 7),
+            did("commit", "fix(gate): open\nonce", 6),
+            {"at": "2026-12-08T20:05:00Z", "what": "stage", "where": "QEST-1"},
+            did("weighing\nin", "The gate's hinges", 4),
+        ]})]
+    }
+
+    #[test]
+    fn what_a_cell_did_is_listed_under_what_it_says_the_latest_alone_until_a_word_is_typed() {
+        let find = |typed: &str| {
+            let all = among(&three(), &did_lately(), &Wants::new());
+            rows(&answering(all, typed, quest))
+        };
+        let all = [
+            "Gate Keeper",
+            "  now       Reading the room's log",
+            "  merged    Let the Gate Open Once  core.nix",
+            "  proposed  Let the Gate Open Once  core.nix",
+            "  pushed    jitsusama/gate-opens-once  core.nix",
+            "  committed fix(gate): open once  core.nix",
+            "  moved     QEST-1",
+            "  weighing in The gate's hinges  core.nix",
+        ];
+        // The latest three are of those that are rows: one left out
+        // takes no row's place.
+        assert_eq!(find(""), all[..5], "nothing typed");
+        assert_eq!(find("gate01"), all, "the cell by its address");
+        assert_eq!(find("hinges"), [all[0], all[7]], "a word of an older one");
+        assert_eq!(
+            find("merged"),
+            [all[0], all[2]],
+            "what a thing done is called"
+        );
+        // Each row is known from every other, and by its cell.
+        let under_gate = &among(&three(), &did_lately(), &Wants::new())[0].1;
+        let keys: Vec<&str> = under_gate.iter().map(|line| line.key.as_str()).collect();
+        assert_eq!(
+            keys[1..3],
+            [
+                "GATE01 did 2026-12-08T20:09:00Z merge Let the Gate Open Once",
+                "GATE01 did 2026-12-08T20:08:00Z pr Let the Gate Open Once",
+            ],
+            "the rows of one title"
+        );
+        assert!(
+            under(keys[1], "GATE01"),
+            "a thing done isn't under its cell"
         );
     }
 

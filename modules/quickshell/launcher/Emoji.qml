@@ -51,6 +51,7 @@ Provider {
         drawn: provider.launcherOpen
         onSearched: words => provider.foundMore(
             Date.now() - Math.max(ready.askedAt, ready.typedAt) < provider.freshFor)
+        onTypedLetGo: provider.askLetGo()
     }
     // What the history serves, for a reader told of each change it hears.
     readonly property alias served: ready

@@ -188,6 +188,13 @@ pub fn relay_run() -> Option<String> {
     answered("systemctl", &args, SHOWN, PAUSE).ok()
 }
 
+/// What systemd shows when asked `args`, once it answers inside
+/// `deadline`; nothing where it refused or the machine's load kept the
+/// answer past it.
+pub fn shown(args: &[String], deadline: Duration) -> Option<String> {
+    said("systemctl", args, deadline).ok()
+}
+
 /// Why a program gave no answer.
 #[derive(Debug, PartialEq, Eq)]
 enum Unheard {

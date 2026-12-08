@@ -372,6 +372,16 @@ fn the_scripts_write_the_record_whole_under_its_name_there_and_drop_only_a_copy(
     // answer that couldn't be read is, with a quote in its words.
     let record = heard("slack:C1:1.000000");
     let name = "slack-C1-1.000000-unconfirmed-00ff";
+    // A sync that does nothing, so the case syncs no disk of this machine's.
+    fs::create_dir_all(home.join("bin")).expect("a bin folder");
+    {
+        let _held = FORKS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        crate::shell_written::program(&home.join("bin/sync"), "#!/bin/sh\n");
+    }
+    let path = std::env::var("PATH").unwrap_or_default();
+    let path = format!("{}:{path}", home.join("bin").to_string_lossy());
     let sh = |script: String| {
         let _held = FORKS
             .lock()
@@ -380,6 +390,7 @@ fn the_scripts_write_the_record_whole_under_its_name_there_and_drop_only_a_copy(
             .arg("-c")
             .arg(script)
             .env("HOME", &home)
+            .env("PATH", &path)
             .env_remove("XDG_STATE_HOME")
             .output()
             .expect("sh runs");

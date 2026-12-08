@@ -608,7 +608,9 @@ Scope {
     // search of words still asked took a late answer as its key's own wherever anything
     // searched again meanwhile, as the answer to the letters before does, and the cursor left
     // a row moved to for the first (a council, 2026-12-08). Words asked again at a hello keep
-    // their key's time, as those typed inside a row do (`typedAt`).
+    // their key's time, as those typed inside a row do (`typedAt`), and so do words lost that
+    // a refresh searches again with the daemon still gone: the link answers that ask at once,
+    // with nothing, and stamped there, the hello's answer was timed from the refresh.
     property double askedAt: 0
     // How many times the search has ended, so an answer asked before it
     // last did is let go.
@@ -638,6 +640,10 @@ Scope {
     readonly property int searchlessFor: 60000
     // Said once an answer to `words` is held, for the place to show it.
     signal searched(string words)
+    // Said as an ask for words typed inside a row is let go unanswered (typedTaken): its answer
+    // is dropped once it comes and `searched` never says it, so whoever marked a key as waiting
+    // on it has nothing else to end the mark by.
+    signal typedLetGo
     // The keys found before their rows were served, each said once.
     readonly property var unserved: ({})
 
@@ -655,8 +661,10 @@ Scope {
         const asks = !searchless || Date.now() - searchlessAt > searchlessFor;
         if (asking !== words && lostTwice !== words && asks && link) {
             asking = words;
+            // Words still lost here are these words, others having let it go above.
+            const keyed = lost === null && reasked !== words;
             lost = null;
-            if (reasked !== words)
+            if (keyed)
                 askedAt = Date.now();
             const ask = { ask: "search", place: ready.place, words: words };
             const ending = searchesEnded;
@@ -779,7 +787,10 @@ Scope {
     // other than those last listed is a key's doing; the same again is a refresh's, a late
     // answer's take-in or the rows let go, which may come while the next key is held for its
     // answer and lets no ask go: let go there, that key's answer was dropped, the key listed
-    // without it and its words asked a second time (a council, 2026-12-08).
+    // without it and its words asked a second time (a council, 2026-12-08). Nor does it ask
+    // over that key's ask where the words listed again were never answered, as they aren't
+    // once a slow daemon has let two keys' holds run out: asked again there, the ask took the
+    // held key's place and its answer was dropped the same way.
     function typedIn(within, words) {
         const asked = `${within}\n${words}`;
         const rows = typedTaken(within, words, typedListed !== asked);
@@ -799,8 +810,10 @@ Scope {
         if (typedAsking !== asked && !answered) {
             if (!link)
                 return null;
-            typedAt = Date.now();
-            typedAsk(within, words);
+            if (typedBack || typedAsking === "") {
+                typedAt = Date.now();
+                typedAsk(within, words);
+            }
         } else if (answered && !typing.refused && typedBack && typedAsking !== asked) {
             // Typed back to words already answered, as a letter and a Backspace are, the ask
             // for the words typed over is let go: taken, its answer stood as these words',
@@ -808,7 +821,10 @@ Scope {
             // few for gr, the cursor sent to the first, until gr's own came back (a council,
             // 2026-12-08). Words the daemon refused aren't answered: the ask typed over is
             // kept, since its answer coming is what has them asked again.
+            const owed = typedAsking !== "";
             typedAsking = "";
+            if (owed)
+                typedLetGo();
         }
         if (typing.within !== within)
             return [];
@@ -893,7 +909,6 @@ Scope {
         typedAsking = "";
         typedLost = null;
         typedReasked = "";
-        typedListed = "";
     }
 
     // The rows an answer found, in its order, each as the place made it.

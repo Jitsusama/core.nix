@@ -59,6 +59,11 @@ in
       status_file = lib.mkDefault true;
       boot = lib.mkDefault config.boot.loader.efi.efiSysMountPoint;
       nix.bin = lib.mkDefault (lib.getExe' nix "nix");
+      # Where each account's calls-heard keeps whether a call is on
+      # (modules/calls), which holds the guard's passes, listings and
+      # collections off as a writers' hold does. Where nothing keeps the
+      # file nothing is held.
+      calls_heard = lib.mkDefault "/run/user";
       dedupe.systemd_run = lib.mkDefault (lib.getExe' config.systemd.package "systemd-run");
       # A day of garbage stays while the disk is healthy, within the guard's
       # budget, so a switch the next morning finds what the last one fetched:

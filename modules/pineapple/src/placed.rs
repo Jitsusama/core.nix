@@ -8,7 +8,9 @@
 //! takes away a copy whose record is gone, and a stop on everything
 //! can't be sent on to be resumed without its record. The copy another
 //! machine is given, by a stop's carrier or a stop on everything, is
-//! written there by a script of its own and isn't synced yet.
+//! written there by a script of its own, which puts it in its place
+//! and then starts a sync of it and its folder that it doesn't wait
+//! for.
 
 use std::fs::{self, File};
 use std::io::{self, Write};
