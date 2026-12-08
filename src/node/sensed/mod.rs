@@ -567,12 +567,9 @@ impl Tray {
         // What it is shown is marked so, and is read once it asks on
         // past it, which rests with it: one read stands again at its
         // count, and one unread at the next.
-        let shown = read.filter_map(|((_, want), record)| {
-            let (shows, moved) = record.asked_by(after, may(record));
-            *unrested |= moved;
-            shows.then(|| record.shown(want, proof))
-        });
-        shown.collect()
+        let (shown, moved) = record::answered(read, after, proof, may);
+        *unrested |= moved;
+        shown
     }
 
     /// What the person reads of the cell at `cell`: each record cut for

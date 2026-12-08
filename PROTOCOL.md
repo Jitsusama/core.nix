@@ -18726,13 +18726,18 @@ session, and its ask on past a record of such a unit then confirms
 nothing of it, which costs a telling. An ask only named still
 speaks for a refusal, which every asker is shown, one only named
 in the words kept for a reader not known to be its cell. From
-beneath, an ask only named leaves a record it may not be shown
-unread again, standing or set aside: its answer passes over the
-record, so the count that answer gives is no word of it. That
-costs a telling and never loses one. A record shown again after
-such a count was given, in an answer its reader never got, is
-still read once that reader asks on by the earlier count. The
-person's read of a cell marks nothing. Where a change
+beneath, an ask only named too leaves a record set aside unread
+again. One that stands, which it may not be shown, is unread again
+only where its answer shows another at or past it: the answer
+passes over the record, so the count it gives, the highest it
+shows, is no word of it, and an answer that shows none so high
+gives none to spend on it. Each costs a telling and never loses
+one. A record shown again after such a count was given, in an
+answer its reader never got, is still read once that reader asks
+on by the earlier count; and one never shown, at or beneath such a
+count, is not shown to that reader asking on by it until the
+record moves or stands again, or the reader reads from nought.
+The person's read of a cell marks nothing. Where a change
 beneath the sense moved meanwhile, held by another cell's sense or by
 a room, or the sense was refused first, said no longer or said in
 other words, or the gatherings stopped for a minute, it is newly

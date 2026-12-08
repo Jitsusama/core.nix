@@ -84,7 +84,9 @@ a module of `tests.rs` that shares its helpers:
   reader has a fenced unit's record that answer passed over, so the
   record rests unread though that reader, proved as the cell again,
   asks on by the count. One its reader has stays read, and one the
-  named ask is not beneath is as it was shown.
+  named ask is not beneath is as it was shown. So is one where
+  that answer shows nothing, as a wait held open by name does at
+  each wake, or shows only records beneath it.
 - `refusals.rs`: whom a node refuses what a room senses, and what
   its log says of it, on the helpers of `rooms.rs`. A room no link
   of the node's process reaches is told and kept nothing, with no

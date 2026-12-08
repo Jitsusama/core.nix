@@ -66,3 +66,41 @@ fn an_answer_by_name_from_the_count_of_a_record_it_may_not_show_leaves_it_as_sho
         "an ask by osprey's count is not from beneath it, so its reader's ask on confirms it"
     );
 }
+
+// An answer that passes over a record left it unread wherever its
+// ask was from beneath it, though only a count at or past the
+// record can be spent as a word of it, and an answer gives none
+// past what it shows. A wait held open by one only named asks
+// again at each wake and is shown nothing, so it left unread, each
+// time, what the cell's reader had been shown and not yet asked
+// past.
+#[test]
+fn an_answer_by_name_that_shows_nothing_leaves_what_it_passes_over_as_shown() {
+    let (dir, _table, tray, _) = told_under_a_table(true);
+    assert_eq!(shown(&tray, 0).len(), 2, "an answer shows both");
+    assert_eq!(asked_by_name(&tray, 3).len(), 0, "one named waits on");
+    assert_eq!(asked_by_name(&tray, 3).len(), 0, "and wakes to nothing");
+    assert_eq!(shown(&tray, 4).len(), 0, "and then its own reader");
+
+    assert_eq!(
+        rests_read(&dir, &tray),
+        [json!(true), json!(true)],
+        "an answer that shows nothing gives no count, so osprey's is as shown and its reader's ask on confirms it"
+    );
+}
+
+#[test]
+fn an_answer_by_name_that_shows_only_beneath_a_record_leaves_it_as_shown() {
+    let (dir, _table, tray, _) = told_under_a_table(true);
+    assert_eq!(shown(&tray, 0).len(), 2, "an answer shows both");
+    let named = asked_by_name(&tray, 0);
+    assert_eq!(named.len(), 1, "one named starts over");
+    assert_eq!(named[0]["seq"], json!(3), "and is given tern's count");
+    assert_eq!(shown(&tray, 4).len(), 0, "and then its own reader");
+
+    assert_eq!(
+        rests_read(&dir, &tray),
+        [json!(true), json!(true)],
+        "a count beneath osprey's is no word of it, so it is as shown and its reader's ask on confirms it"
+    );
+}
