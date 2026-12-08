@@ -307,9 +307,10 @@ fn judged(
 /// last read, by id, and is left holding those none runs at this one,
 /// for the one read a move spares a quest (see `unrun`); one whose cells
 /// all parked is in neither, as a question wakes it. `with_cells` holds
-/// those a cell of their own ran or was parked on at the last read, and
-/// is left holding those of this one, for the one read a quest whose
-/// cell is listed nowhere since is spared (see `unrun`). Each is left as
+/// each cell that ran or was parked on one of them at the last read, as
+/// the quest's id, a space and the cell's address, and is left holding
+/// those of this one, for the one read a quest whose cell is listed
+/// nowhere since is spared (see `unrun`). Each is left as
 /// it was where a realm or the READMEs couldn't be read, which says
 /// nothing of them.
 #[must_use]
@@ -745,17 +746,21 @@ fn parked_done(all: &[Cell], readme: &BTreeMap<&str, &Quest>, owners: &Owners) -
 /// lost its line for an hour to a write, its ask closing as back in and
 /// the line that came back held unasked for a day.
 ///
-/// A quest none of whose cells the node lists at all is spared one read
-/// more where a cell of its own ran or was parked on it at the last:
-/// `with_cells` holds those quests and is left holding this read's. A
-/// cell that ends stays listed, as ended, for days, so one listed
-/// nowhere an hour after it sat there is on a machine starting again,
-/// whose cells the node drops until each is back. At 01:10 on 8
+/// A quest is spared one read more where a cell that ran or was parked
+/// on it at the last read is listed nowhere at this one: `with_cells`
+/// holds each such cell beside its quest and is left holding this
+/// read's. A cell that ends stays listed, as ended, for days, so one
+/// listed nowhere an hour after it sat there is on a machine starting
+/// again, whose cells the node drops until each is back. At 01:10 on 8
 /// December 3ZKUY6's room was forty minutes into a start, its quest
 /// read as one with no cell, and a parked cell was woken to be asked
-/// of it. Such a quest is kept among `cell_less`, so the read after
+/// of it. An older cell of the quest's still listed as ended says
+/// nothing of the one that left, so it doesn't end the spare; a cell
+/// the node lists as ended at this read did end, and its quest is
+/// said. Such a quest is kept among `cell_less`, so the read after
 /// says it if no cell of its own is back; one said at the last read is
-/// said on, its ask standing.
+/// said on, its ask standing, and one whose cells left are all parked
+/// is said as it was, since its line wakes one of those.
 ///
 /// The quests under one parent that no cell took up are one line, to
 /// whom the first of them is laid, which is the parent's cell where it
@@ -795,9 +800,12 @@ fn unrun(
         let of_quest = of(q);
         let asleep = !of_quest.is_empty() && of_quest.iter().all(|c| c.parked());
         let begun: Vec<&Cell> = of_quest.iter().copied().filter(|c| started(c)).collect();
-        if of_quest.iter().any(|c| c.runs(now) || c.parked()) {
-            with_cells.push(q.id.clone());
-        }
+        with_cells.extend(
+            of_quest
+                .iter()
+                .filter(|c| c.runs(now) || c.parked())
+                .map(|c| format!("{} {}", q.id, c.address)),
+        );
         if of_quest.iter().any(|c| c.runs(now))
             || carried(q, quests, &runs, CARRIED_DEPTH)
             || kept(q, all, now)
@@ -810,8 +818,9 @@ fn unrun(
         if in_a_move(q, now) && !asleep && !before.contains(&q.id) {
             continue;
         }
-        // Its cell sat there an hour ago and is listed nowhere, not ended.
-        if of_quest.is_empty() && had_cells.contains(&q.id) && !before.contains(&q.id) {
+        // A cell of its own sat there an hour ago and is listed nowhere,
+        // not ended.
+        if left(&had_cells, &q.id, &of_quest) && !asleep && !before.contains(&q.id) {
             continue;
         }
         let named = short_id(&q.id);
@@ -855,6 +864,21 @@ fn unrun(
         childless(parent, under, &to)
     }));
     [never, ended, parked]
+}
+
+/// Whether a cell that ran or was parked on `quest` at the last read,
+/// one of `had`, each a quest's id, a space and a cell's address, is none
+/// of `listed`, the quest's cells the node lists now, by its address or
+/// one a successor keeps.
+fn left(had: &[String], quest: &str, listed: &[&Cell]) -> bool {
+    had.iter()
+        .filter_map(|sat| sat.split_once(' '))
+        .filter(|(on, _)| *on == quest)
+        .any(|(_, address)| {
+            !listed
+                .iter()
+                .any(|c| c.address == address || c.lists(address))
+        })
 }
 
 /// The parked cell of `cells` a quest's line falls to: the first that is
@@ -2043,12 +2067,12 @@ pub(super) mod tests {
             (
                 vec![said("CCCCCC")],
                 vec![
-                    "QEST-20261116-AAAAAA".to_owned(),
-                    "QEST-20261116-BBBBBB".to_owned()
+                    "QEST-20261116-AAAAAA AAAAA1".to_owned(),
+                    "QEST-20261116-BBBBBB BBBBB1".to_owned()
                 ]
             ),
-            "a quest no cell ever took up was spared its first read, or the quests a \
-             cell ran or was parked on weren't kept for the next"
+            "a quest no cell ever took up was spared its first read, or the cells that \
+             ran or were parked on a quest weren't kept beside it for the next"
         );
         let err = ("work".to_owned(), json!({"Err": "no node"}).to_string());
         let unread = cells_since(
@@ -2080,6 +2104,73 @@ pub(super) mod tests {
             read(&elsewhere, &mut cell_less, &mut with),
             ["AAAAAA", "BBBBBB", "CCCCCC"].map(said),
             "a quest spared at the last read, its cell listed nowhere, was spared again"
+        );
+    }
+
+    /// A cell that ends stays listed, as ended, for days: an older one
+    /// says nothing of the cell that sat there at the last read, and one
+    /// listed as ended at this read did end. A quest already said keeps
+    /// its line when its cells leave the list.
+    #[test]
+    fn a_quest_is_spared_for_a_cell_that_left_the_list_never_one_that_ended_or_was_said() {
+        let quests = ["AAAAAA", "BBBBBB", "CCCCCC"].map(|q| quest_of(q, "active", "driving", None));
+        let mut parked = cell("CCCCC1", "ended", "CCCCCC");
+        parked["presence"]["state"] = json!("parked");
+        let seated = [
+            cell("AAAAA0", "ended", "AAAAAA"),
+            cell("AAAAA1", "busy", "AAAAAA"),
+            cell("BBBBB1", "busy", "BBBBBB"),
+            cell("CCCCC0", "ended", "CCCCCC"),
+            parked,
+        ];
+        let later = [
+            cell("AAAAA0", "ended", "AAAAAA"),
+            cell("BBBBB1", "ended", "BBBBBB"),
+        ];
+        // Each quest said, by its short id: those no cell is known for,
+        // then those whose every cell ended.
+        let read = |cells: &[Value], cell_less: &mut Vec<String>, with: &mut Vec<String>| {
+            let answers = [answer(cells)];
+            let since = (cell_less, with);
+            let all = cells_since(&answers, Some(&quests), HERE, &zone(), NOW, "F", since);
+            [UNTAKEN, "quests-cells-ended"].map(|key| {
+                let said = measure(&all, key).behind.iter();
+                said.map(|line| line.split(' ').next().unwrap_or_default().to_owned())
+                    .collect::<Vec<String>>()
+            })
+        };
+        let (mut cell_less, mut with) = (Vec::new(), Vec::new());
+        assert_eq!(
+            (read(&seated, &mut cell_less, &mut with), with.clone()),
+            (
+                [Vec::new(), vec!["CCCCCC".to_owned()]],
+                vec![
+                    "QEST-20261116-AAAAAA AAAAA1".to_owned(),
+                    "QEST-20261116-BBBBBB BBBBB1".to_owned(),
+                    "QEST-20261116-CCCCCC CCCCC1".to_owned(),
+                ]
+            ),
+            "a quest with a cell at work was said, one with a cell ended beside one parked \
+             wasn't, or an ended cell was kept as one that sat on its quest"
+        );
+        assert_eq!(
+            (
+                read(&later, &mut cell_less, &mut with),
+                cell_less.len(),
+                with.len()
+            ),
+            ([vec!["CCCCCC".to_owned()], vec!["BBBBBB".to_owned()]], 3, 0),
+            "a quest whose cell left the list was said for an older cell still listed as \
+             ended, one whose cell is listed as ended was spared, or one said at the last \
+             read lost its line when its cells left the list"
+        );
+        assert_eq!(
+            read(&later, &mut cell_less, &mut with),
+            [
+                vec!["CCCCCC".to_owned()],
+                vec!["AAAAAA".to_owned(), "BBBBBB".to_owned()]
+            ],
+            "a quest spared for a cell that left the list was spared a second read"
         );
     }
 

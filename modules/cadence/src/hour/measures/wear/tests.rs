@@ -27,7 +27,7 @@ fn drive(serial: &str, worn: f64, written: u64) -> Drive {
 fn found(drives: Vec<Drive>) -> Found {
     Found {
         drives,
-        missed: Vec::new(),
+        ..Found::default()
     }
 }
 
@@ -35,7 +35,13 @@ fn found(drives: Vec<Drive>) -> Found {
 fn kept(at: i64, written: &[(&str, u64)]) -> String {
     let written: BTreeMap<String, u64> =
         written.iter().map(|(s, n)| ((*s).to_owned(), *n)).collect();
-    Reading { at, written }.line() + "\n"
+    Reading {
+        at,
+        written,
+        from: None,
+    }
+    .line()
+        + "\n"
 }
 
 #[test]
@@ -425,7 +431,7 @@ fn a_drive_whose_log_didnt_read_is_named_and_leaves_the_day_unread() {
     let before = kept(NOW - DAY, &[(SERIAL, 1)]);
     let drives = [drive(SERIAL, 10.0, 9)];
     let missed = [path.clone()];
-    let ([worn, written], keep) = judged_missing(Some(&drives), &missed, &before, NOW);
+    let ([worn, written], keep) = judged_missing(Some(&drives), &missed, &before, NOW, None);
     assert_eq!(
         worn.target, None,
         "the share used read as a tick with a drive left out"
@@ -437,7 +443,7 @@ fn a_drive_whose_log_didnt_read_is_named_and_leaves_the_day_unread() {
         worn.says
     );
     let past = [drive(SERIAL, 85.0, 9)];
-    let ([worn, _], _) = judged_missing(Some(&past), &missed, &before, NOW);
+    let ([worn, _], _) = judged_missing(Some(&past), &missed, &before, NOW, None);
     assert_eq!((worn.now, worn.target), (85.0, Some(WORN_TARGET)));
     assert!(
         worn.behind.contains(&format!(
@@ -458,7 +464,7 @@ fn a_drive_whose_log_didnt_read_is_named_and_leaves_the_day_unread() {
         written.says
     );
     assert_eq!(keep, before, "an hour with a drive left out was kept");
-    let ([worn, _], _) = judged_missing(Some(&[]), &missed, &before, NOW);
+    let ([worn, _], _) = judged_missing(Some(&[]), &missed, &before, NOW, None);
     assert_eq!(worn.target, None, "the share used was judged from no drive");
     assert!(
         worn.says.contains(&format!("unread: {path}'s")),
@@ -564,6 +570,81 @@ fn a_days_writes_are_read_against_the_reading_nearest_a_day_old_and_held_to_the_
     );
     assert!(written.past().is_some(), "1.2 TB in a day read within 0.9");
     assert_eq!(written.behind, ["1.2 TB in the 24.0 hours since"]);
+}
+
+#[test]
+fn a_day_judged_says_who_the_kernel_charged_it_to_and_keeps_this_hours_counts() {
+    let counted = |none: u64, jobs: u64| slices::Slices {
+        boot: "boot-one".to_owned(),
+        wrote: BTreeMap::from([
+            ("no slice".to_owned(), none),
+            ("the user's jobs.slice".to_owned(), jobs),
+        ]),
+    };
+    let drives = [drive(SERIAL, 10.0, 165_200_000_000_000)];
+    let then = Reading {
+        at: NOW - DAY,
+        written: BTreeMap::from([(SERIAL.to_owned(), 164_000_000_000_000)]),
+        from: Some(counted(100_000_000_000, 0)),
+    };
+    let before = then.line() + "\n";
+    let now = counted(1_000_000_000_000, 300_000_000_000);
+    let ([_, written], keep) = judged_missing(Some(&drives), &[], &before, NOW, Some(&now));
+    assert_eq!(
+        written.behind,
+        [
+            "1.2 TB in the 24.0 hours since",
+            "0.9 TB of the kernel's 1.2 TB charged to no slice",
+            "most after it: the user's jobs.slice 0.3 TB",
+        ],
+        "the day's lines didn't say who the kernel charged its writes to"
+    );
+    let this_hour = Reading {
+        at: NOW,
+        written: BTreeMap::from([(SERIAL.to_owned(), 165_200_000_000_000)]),
+        from: Some(now),
+    };
+    assert_eq!(
+        keep.lines()
+            .filter_map(Reading::from_line)
+            .collect::<Vec<_>>(),
+        [then, this_hour],
+        "the counts a day ago weren't kept on, or this hour's weren't kept: {keep}"
+    );
+}
+
+#[test]
+fn a_day_against_a_reading_kept_before_the_counts_were_is_judged_and_says_by_slice_unread() {
+    let drives = [drive(SERIAL, 10.0, 165_200_000_000_000)];
+    let before = kept(NOW - DAY, &[(SERIAL, 164_000_000_000_000)]);
+    let now = slices::Slices {
+        boot: "boot-one".to_owned(),
+        wrote: BTreeMap::new(),
+    };
+    let ([_, written], _) = judged_missing(Some(&drives), &[], &before, NOW, Some(&now));
+    assert_eq!(
+        written.target,
+        Some(WRITTEN_TARGET),
+        "the day went unjudged for want of the counts by slice"
+    );
+    assert_eq!(
+        written.behind,
+        [
+            "1.2 TB in the 24.0 hours since",
+            "by slice unread: no counts by slice were kept a day ago",
+        ],
+        "a day with no counts kept a day ago named a slice, or said nothing of them"
+    );
+    let odd = "{\"at\":5,\"written\":{\"SERIAL-ONE\":1},\"from\":{\"boot\":7}}";
+    assert_eq!(
+        Reading::from_line(odd),
+        Some(Reading {
+            at: 5,
+            written: BTreeMap::from([(SERIAL.to_owned(), 1)]),
+            from: None,
+        }),
+        "a line whose counts by slice hold another shape didn't read with none"
+    );
 }
 
 #[test]
@@ -789,6 +870,7 @@ fn a_drive_missed_stale_or_saying_nothing_written_is_the_days_reason_over_the_ke
             Found {
                 drives: vec![drive(SERIAL, 10.0, 5)],
                 missed: vec![path.clone()],
+                from: None,
             },
             format!("unread: {path}'s health log didn't read"),
         ),
@@ -992,6 +1074,7 @@ fn the_drives_are_each_controllers_health_a_failed_call_named_missed() {
         Some(Found {
             drives: vec![drive(SERIAL, 10.0, 5)],
             missed: vec!["/org/freedesktop/UDisks2/drives/b".to_owned()],
+            from: None,
         }),
         "a drive whose call failed wasn't named as missed"
     );

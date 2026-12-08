@@ -12,7 +12,7 @@ use terminal_kit::layout::{cut, width};
 use super::{By, Told, Window};
 use crate::cell::Joined;
 use crate::cells::{self, Cell, Order, Standing};
-use crate::finder::{self, Choice, Shows};
+use crate::finder::{self, Choice, Found, Lists, Shows};
 use crate::frame::{Caret, Frame};
 use crate::modes::{Mode, Move, Step};
 use crate::reach::{Answered, Asked};
@@ -20,8 +20,14 @@ use crate::reach::{Answered, Asked};
 /// What a window holds while its finder floats.
 #[derive(Debug, Default)]
 pub(super) struct Finding {
-    /// The cells that answer what's typed, and how many the node holds.
-    found: Vec<Cell>,
+    /// Which list it shows: every cell as it floats, and another once
+    /// he has gone out a level and in to it.
+    lists: Lists,
+    /// What was typed a level out as he went in, which `-` goes out to.
+    outer: String,
+    /// The rows that answer what's typed, and how many the list holds
+    /// with nothing typed.
+    found: Vec<Found>,
     all: usize,
     /// When each cell had last taken a turn as the list was last laid
     /// for him, which is the order it keeps until he types: sixty cells
@@ -82,8 +88,65 @@ impl<Out: Write> Window<Out> {
             return;
         };
         let all = cells::sessions(&self.held);
-        self.finding.found = finder::matching(&all, typed, &self.finding.order);
-        self.finding.all = all.len();
+        let needs = |cell: &Cell| cell.standing == Standing::NeedsYou;
+        let within = |lists: Lists| match lists {
+            Lists::Needing => all.iter().filter(|cell| needs(cell)).count(),
+            Lists::Cells => all.len(),
+            Lists::All => Lists::WITHIN.len(),
+        };
+        let lists = self.finding.lists;
+        let cells = || finder::matching(&all, typed, &self.finding.order).into_iter();
+        let found = match lists {
+            Lists::All => finder::lists(typed, within),
+            Lists::Cells => cells().map(Found::Cell).collect(),
+            // In the order the list of every cell has them at its
+            // head, so the first row is the same cell in both.
+            Lists::Needing => cells().filter(needs).map(Found::Cell).collect(),
+        };
+        self.finding.all = within(lists);
+        self.finding.found = found;
+    }
+
+    /// The cell the finder's choice rests on, where it rests on one.
+    fn chosen(&self) -> Option<&Cell> {
+        let chosen = self.finding.choice.row(&self.finding.found);
+        chosen.and_then(Found::cell)
+    }
+
+    /// Goes out a level from the finder's list, as `-` goes up to the
+    /// folder that holds the one his file buffer shows: to the list
+    /// that names each thing the finder lists, the choice on the one
+    /// he came out of, with what he typed there. From that list
+    /// there's no further out, which it says, changing nothing.
+    pub(super) fn out(&mut self) {
+        if !self.floats() {
+            return;
+        }
+        let from = self.finding.lists;
+        if from == Lists::All {
+            self.modes.note = Some(vec!["nothing is further out".to_owned()]);
+            return;
+        }
+        let typed = std::mem::take(&mut self.finding.outer);
+        self.forgets();
+        self.modes.relisted(typed);
+        self.finding.lists = Lists::All;
+        self.finding.order.clone_from(&self.order);
+        self.find();
+        let choice = &mut self.finding.choice;
+        choice.rest_on(from.title(), &self.finding.found);
+    }
+
+    /// Goes in to a list from the one that names it, as Return goes
+    /// into a folder: nothing is typed over it, the choice is on its
+    /// first row, and the keys stay the prompt's or the list's.
+    fn goes_in(&mut self, lists: Lists) {
+        let outer = self.sought().unwrap_or_default().to_owned();
+        self.forgets();
+        self.finding.lists = lists;
+        self.finding.outer = outer;
+        self.modes.relisted(String::new());
+        self.choose(Step::First);
     }
 
     /// Moves the finder's choice, over what's now typed. A window with
@@ -238,8 +301,8 @@ impl<Out: Write> Window<Out> {
     /// rested on before ends as this one begins, and where it rests on
     /// none no session is watched.
     fn look(&mut self) {
-        let chosen = self.finding.choice.cell(&self.finding.found);
-        let session = chosen.map(|cell| cell.session.clone());
+        let chosen = self.chosen().cloned();
+        let session = chosen.as_ref().map(|cell| cell.session.clone());
         if session == self.finding.looked {
             return;
         }
@@ -249,7 +312,7 @@ impl<Out: Write> Window<Out> {
         self.finding.seen = None;
         // A thread that has gone leaves the preview saying the lines
         // aren't read, which is still true.
-        let _ = self.looks.send(chosen.cloned());
+        let _ = self.looks.send(chosen);
     }
 
     /// Opens the cell the choice rests on: the one already here by
@@ -259,10 +322,17 @@ impl<Out: Write> Window<Out> {
     /// here puts the list away and no more: it's the key his hands
     /// press to get past the list `:ls` writes in his editor, and what
     /// he types next from habit is a command, which a cell given the
-    /// keys would be sent.
+    /// keys would be sent. Where the choice rests on a list a level
+    /// in, Return goes in to it.
     pub(super) fn open_chosen(&mut self) {
-        let Some(cell) = self.finding.choice.cell(&self.finding.found).cloned() else {
-            return;
+        let chosen = self.finding.choice.row(&self.finding.found);
+        let cell = match chosen.cloned() {
+            Some(Found::Cell(cell)) => cell,
+            Some(Found::List(lists, _)) => {
+                self.goes_in(lists);
+                return;
+            }
+            None => return,
         };
         let listed = matches!(self.modes.mode, Mode::Listed(_));
         self.forgets();
@@ -684,7 +754,7 @@ impl<Out: Write> Window<Out> {
     /// its caret stands.
     pub(super) fn float(&self, frame: &mut Frame) -> Option<Caret> {
         let typed = self.sought()?;
-        let chosen = self.finding.choice.cell(&self.finding.found);
+        let chosen = self.chosen();
         let seen = self
             .finding
             .seen
@@ -694,18 +764,28 @@ impl<Out: Write> Window<Out> {
         // was laid by; what a row says is by the waits held now, so a
         // cell whose wait ended since says none of it.
         let waited = finder::waited(
-            &self.finding.found,
+            self.finding.found.iter().filter_map(Found::cell),
             &self.order.waits,
             self.unread_waits(),
             (self.clock)(),
         );
+        // The list of the cells that need him says what each asks,
+        // as the node says it now.
+        let asks: Vec<(String, String)> = if self.finding.lists == Lists::Needing {
+            let wants = cells::wants(&self.held).into_iter();
+            wants.map(|want| (want.address, want.asks)).collect()
+        } else {
+            Vec::new()
+        };
         let shows = Shows {
+            lists: self.finding.lists,
             typed,
             found: &self.finding.found,
             all: self.finding.all,
             chosen: self.finding.choice.at(),
             seen: seen.map(|(_, session)| session),
             waited: &waited,
+            asks: &asks,
             moving: matches!(self.modes.mode, Mode::Listed(_)),
         };
         finder::draw(frame, self.rows.saturating_sub(1), &shows, &self.theme)

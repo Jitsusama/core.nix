@@ -677,6 +677,54 @@ fn the_finder_opens_another_cell_in_the_window_and_its_end_is_said_of_that_cell(
     assert!(!said.contains("GATE01"), "the cell left was named: {said}");
 }
 
+#[test]
+fn minus_and_return_go_out_and_in_through_what_the_finder_lists_to_a_cell_that_needs_him() {
+    let mut mirror = cell("MIRROR", "π - The Mirror Builds - world", "needs-you");
+    mirror["asks"] = json!("Merge it?");
+    let gate = cell("GATE01", "π - Gate on a Room - core.nix", "moving");
+    let running = asked(
+        &["gate", "room"],
+        json!([gate, mirror]),
+        two_sessions_and_one_gone(),
+        None,
+    );
+    running.until("the cell", |rows| rows[0] == "the gate");
+    running.press(KeyCode::Esc, KeyModifiers::SHIFT);
+    running.until("normal mode named", |rows| names_normal(&rows[23]));
+    running.type_in(" f");
+    let lists = |title: &'static str| {
+        move |rows: &[String]| rows.iter().any(|row| row.trim_start().starts_with(title))
+    };
+    running.until("the finder over the cell", lists("Cells  "));
+    // From its list - goes out a level, to the list that names each
+    // thing the finder lists, and Return goes in to the one chosen.
+    running.press(KeyCode::Esc, KeyModifiers::NONE);
+    running.type_in("-");
+    let rows = running.until("the list a level out", lists("Portal  "));
+    assert!(
+        lists("Needs you  ")(&rows) && lists("Cells  ")(&rows),
+        "a list the finder holds isn't named: {rows:#?}"
+    );
+    running.type_in("j");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    let rows = running.until("what the mirror asks", |rows| {
+        rows.iter()
+            .any(|row| row.contains("The Mirror Builds  Merge it?"))
+    });
+    let gate = rows[..23].iter().any(|row| row.contains("Gate on a Room"));
+    assert!(
+        lists("Needs you  ")(&rows) && !gate,
+        "the list of what needs him holds a cell that doesn't: {rows:#?}"
+    );
+    // Typed into, it narrows as the list of every cell does, and
+    // Return opens the cell chosen in the window.
+    running.type_in("/mir");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    running.until("the cell chosen, in the window", |rows| {
+        rows[0] == "the mirror"
+    });
+}
+
 /// The sessions a node says of its cells: two joined by a shell that
 /// says which it is, and a third with nothing to join, whose cell is
 /// named to be listed before either.

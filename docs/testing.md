@@ -311,7 +311,11 @@ main's moves left stale, that test's pass at the head stands while the
 head is no more than ninety minutes behind main, counted from the first
 merge main made that the head lacks: a test of 26 minutes can't pass at
 the main of the minute while main moves every few, so the net runs it
-after the merge and holds a merge it fails at. Past ninety minutes, or
+after the merge and holds a merge it fails at. How far behind the head is
+gets read once, when `ready` first weighs it, and that answer holds for
+ninety minutes of the weighings and asks that follow, so the time `ready`
+itself takes, weighing again as main moves, never runs a writer's ninety
+out. Past either ninety, or
 where git doesn't say when that merge was made, it too runs again at a
 head that holds main. A VM test
 main has since made read the change is not
@@ -347,8 +351,9 @@ each judges the whole tree, so two changes that touch no file of each
 other's can fail one together, as two did the held count of repeated
 lines on 7 December. They are built on the asking machine, in seconds
 where its store holds code-health as the tree builds it and in minutes
-where it doesn't, each run of nix stopped at fifteen minutes, or at nine
-seconds for each check it builds where that is longer, up to an hour; a machine that
+where it doesn't, the build stopped at fifteen minutes, or at nine
+seconds for each check it builds where that is longer, up to an hour, however
+many nix build it at once; a machine that
 isn't x86_64-linux
 weighs nothing and says so, and a check the merge no longer has is
 passed over, which lets a change rename or drop one; the check

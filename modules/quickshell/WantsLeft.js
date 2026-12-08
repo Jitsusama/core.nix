@@ -162,6 +162,24 @@ function again(was, records, asked) {
     return { ask, asked: next };
 }
 
+// The names asked for without the one of `address` where it is `known`:
+// an ask the daemon wasn't there to hear, as it isn't while it starts
+// again at each switch, was asked of nothing, so it is held as asked no
+// longer and is asked again once the daemon next says anything. Held as
+// asked, it was never asked again, and Agents' row stood in alert with
+// For You quiet until its session asked something else (a review
+// round's finding, 2026-12-08).
+function unheard(asked, address, known) {
+    const upper = String(address ?? "").toUpperCase();
+    const next = {};
+    for (const at of Object.keys(asked ?? {})) {
+        if (at !== upper || asked[at] !== String(known ?? "")) {
+            next[at] = asked[at];
+        }
+    }
+    return next;
+}
+
 // The asks put off as their file keeps them; anything else there, or a
 // file that isn't one, is none.
 function read(text) {
