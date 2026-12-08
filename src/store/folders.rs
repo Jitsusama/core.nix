@@ -369,6 +369,8 @@ struct Counted {
     /// Whether the next open of the presence folder is refused, as for a
     /// while.
     refusing_folder: std::sync::atomic::AtomicBool,
+    /// Each listing of the messages kept.
+    messages_listed: AtomicU64,
 }
 
 /// What the scans of the presence folder keep of where they fell short.
@@ -472,6 +474,24 @@ impl Folders {
     /// from its body.
     pub(crate) fn facts_parsed(&self) -> u64 {
         self.counted.parsed.load(Ordering::Relaxed)
+    }
+
+    /// How often this store, or any clone of it, listed the messages
+    /// it keeps.
+    pub(crate) fn message_listings(&self) -> u64 {
+        self.counted.messages_listed.load(Ordering::Relaxed)
+    }
+
+    /// Keeps what was held back from `machine` as of `now`, the clock
+    /// a test gives its keep.
+    fn keep_held_as_of(
+        &self,
+        machine: &str,
+        ids: &BTreeSet<String>,
+        since: i64,
+        _now: i64,
+    ) -> io::Result<()> {
+        self.keep_held_back(machine, ids, since)
     }
 }
 
@@ -1740,6 +1760,8 @@ fn watch_ends(ends: &Ends, store: &Folders, names: Option<Vec<String>>) {
 
 impl Store for Folders {
     fn message_ids(&self, since: i64) -> Vec<String> {
+        #[cfg(test)]
+        (self.counted.messages_listed).fetch_add(1, Ordering::Relaxed);
         // A day folder holds only messages sent that day, so one before
         // `since`'s day holds none that new.
         let earliest = day_of(since).unwrap_or_default();
@@ -7884,6 +7906,301 @@ mod tests {
             said.len() == 1 && said[0].starts_with(wanted),
             "the log says the one that can't be read, and nothing of the other: {said:?}"
         );
+    }
+
+    /// An hour, in milliseconds.
+    const HOUR: i64 = 60 * 60 * 1000;
+
+    /// A minute, in milliseconds.
+    const MINUTE: i64 = 60 * 1000;
+
+    /// The clock a keep of what was held back is given here: seven
+    /// minutes past a ten of minutes, on 8 December 2026.
+    const KEPT_AT: i64 = 1_796_700_000_000 + 7 * MINUTE;
+
+    /// The id of a message sent at `at`, the `nth`.
+    fn sent_at_the(at: i64, nth: i64) -> String {
+        format!("{at}-TIDE01-1-{nth:04x}")
+    }
+
+    /// A message kept in `store`, sent at `at`, the `nth`, by its id.
+    fn kept_sent(store: &Folders, at: i64, nth: i64) -> String {
+        let id = sent_at_the(at, nth);
+        store
+            .put_message(&id, &json!({"id": id}))
+            .expect("the message is kept");
+        id
+    }
+
+    /// The ids a record at `file` names under `list`, or none where
+    /// it names no such list.
+    fn named_in(file: &Path, list: &str) -> Option<BTreeSet<String>> {
+        let kept: Value = read(file)?;
+        let ids = kept.get(list)?.as_array()?.iter();
+        Some(ids.filter_map(Value::as_str).map(str::to_owned).collect())
+    }
+
+    // KP0L6A (8fd813c2), 8 December 2026, on K205V7's reads of the
+    // claims on the machine every room's link ends at (41bac554,
+    // 148b30e1): each machine's record of what was held back from
+    // it was written whole each minute, some 380 KB of ids for each
+    // of 62 machines, 23 MB a minute on a laptop's drive. Of the
+    // 10,365 messages the store held of the hour, a room's record
+    // named all but 112: the hour's own traffic, which the store
+    // holds anyway. The hour is kept by what isn't held back.
+    #[test]
+    fn the_hour_held_back_is_kept_by_what_isnt_held() {
+        let (dir, store) = store();
+        let sent: Vec<String> = (0..40)
+            .map(|nth| kept_sent(&store, KEPT_AT - MINUTE - 1000 * nth, nth))
+            .collect();
+        let held: BTreeSet<String> = sent[2..].iter().cloned().collect();
+        store
+            .keep_held_as_of("kestrel", &held, 0, KEPT_AT)
+            .expect("what was held back is kept");
+
+        let file = dir.path().join("claims").join("kestrel.held");
+        assert_eq!(
+            named_in(&file, "but"),
+            Some(sent[..2].iter().cloned().collect()),
+            "it names other than the two of the hour that aren't held back"
+        );
+        let size = fs::metadata(&file).expect("the record stands").len();
+        assert!(
+            size < 200,
+            "38 held of the hour's 40 took {size} bytes, more than the two that aren't"
+        );
+        assert_eq!(
+            store.held_back("kestrel", 0),
+            held,
+            "and each held back is answered"
+        );
+    }
+
+    // A room's own store holds little but what its far end sent it,
+    // none of it held back from there: kept by what isn't held, its
+    // record would name nearly all the room holds each minute, where
+    // it named a handful before. Whichever is the fewer is written.
+    #[test]
+    fn little_held_of_the_hour_is_kept_by_what_is_held() {
+        let (dir, store) = store();
+        let sent: Vec<String> = (0..40)
+            .map(|nth| kept_sent(&store, KEPT_AT - MINUTE - 1000 * nth, nth))
+            .collect();
+        // Two it holds, and one of the hour that is no message here.
+        let held: BTreeSet<String> = (sent[..2].iter().cloned())
+            .chain([sent_at_the(KEPT_AT - 2 * MINUTE, 99)])
+            .collect();
+        store
+            .keep_held_as_of("kestrel", &held, 0, KEPT_AT)
+            .expect("what was held back is kept");
+
+        let file = dir.path().join("claims").join("kestrel.held");
+        assert_eq!(
+            (named_in(&file, "and"), named_in(&file, "but")),
+            (Some(held.clone()), None),
+            "it names other than the three held, and nothing of what isn't"
+        );
+        assert_eq!(
+            store.held_back("kestrel", 0),
+            held,
+            "and each held back is answered"
+        );
+    }
+
+    // G2E0EI (bec6e5bf): the hour is the one the record was written
+    // against, said in the record, and never the reader's own. A
+    // link that opens three hours after the last keep reads a line
+    // held ten minutes into that keep's hour as held still; read
+    // by its own hour, the line fell out of the store's last hour
+    // and so out of the answer, held back and judged again by
+    // nobody.
+    #[test]
+    fn one_held_within_the_hour_it_was_kept_against_is_answered_past_that_hour() {
+        let (dir, store) = store();
+        let kept_at = now() - 3 * HOUR;
+        let held = kept_sent(&store, kept_at - 50 * MINUTE, 0);
+        let unheld = kept_sent(&store, kept_at - 40 * MINUTE, 1);
+        // One from before that hour, which the record says nothing of.
+        kept_sent(&store, kept_at - HOUR - 10 * MINUTE, 2);
+        let record = json!({"at": kept_at, "but": [unheld], "and": []});
+        let file = dir.path().join("claims").join("kestrel.held");
+        fs::write(file, record.to_string()).expect("the record is written");
+        assert_eq!(
+            store.held_back("kestrel", 0),
+            BTreeSet::from([held]),
+            "what the record's own hour held, less what it names, and nothing else"
+        );
+    }
+
+    // G2E0EI (bec6e5bf): the listing of the hour is shared by the
+    // keeps alone, of every machine, for seconds: stale there it
+    // only names fewer as not held, and one held that it missed is
+    // named apart. A read lists anew each time, since one stale
+    // there would miss a line the record was written knowing. One
+    // the keep never saw is answered as held, to be judged again.
+    #[tokio::test(start_paused = true)]
+    async fn a_keep_shares_its_listing_for_seconds_and_a_read_lists_anew() {
+        let (_dir, store) = store();
+        let six: Vec<String> = (0..6)
+            .map(|nth| kept_sent(&store, KEPT_AT - MINUTE - 1000 * nth, nth))
+            .collect();
+        let all: BTreeSet<String> = six.iter().cloned().collect();
+        let five: BTreeSet<String> = six[1..].iter().cloned().collect();
+        let listed = store.message_listings();
+        store
+            .keep_held_as_of("kestrel", &all, 0, KEPT_AT)
+            .expect("kestrel's is kept");
+        store
+            .keep_held_as_of("tern", &five, 0, KEPT_AT)
+            .expect("tern's is kept");
+        let second = kept_sent(&store, KEPT_AT - MINUTE / 2, 6);
+        let third = kept_sent(&store, KEPT_AT - MINUTE / 3, 7);
+        let with_second: BTreeSet<String> = all.iter().chain([&second]).cloned().collect();
+        store
+            .keep_held_as_of("kestrel", &with_second, 0, KEPT_AT + 1000)
+            .expect("kestrel's is kept again");
+        assert_eq!(
+            store.message_listings() - listed,
+            1,
+            "three keeps in a moment listed the messages other than once between them"
+        );
+
+        let listed = store.message_listings();
+        let since: BTreeSet<String> = [&second, &third].into_iter().cloned().collect();
+        assert_eq!(
+            store.held_back("kestrel", 0),
+            &with_second | &since,
+            "one held that the shared listing missed, or one no keep saw, isn't answered"
+        );
+        assert_eq!(
+            store.held_back("tern", 0),
+            &five | &since,
+            "one no keep saw isn't answered as held, or one named as not held is"
+        );
+        assert_eq!(
+            store.message_listings() - listed,
+            2,
+            "each read lists the messages anew"
+        );
+
+        tokio::time::advance(Duration::from_secs(30)).await;
+        store
+            .keep_held_as_of("tern", &five, 0, KEPT_AT + 30_000)
+            .expect("tern's is kept again");
+        assert_eq!(
+            store.message_listings() - listed,
+            3,
+            "a listing was shared on, half a minute old"
+        );
+        assert_eq!(
+            store.held_back("tern", 0),
+            five,
+            "each of the hour that isn't held from tern is named so"
+        );
+    }
+
+    // What was let go stays in the record its week, 120 ids of one
+    // room's and 6,589 of the largest record's (K205V7, 148b30e1),
+    // and one more passes out of the hour about each minute: written
+    // with the hour's, or as each passes, it would be written each
+    // minute as before. It lies in a file of its own, written as the
+    // tens of minutes turn or as one of it goes, and those that
+    // passed the hour since wait in the hour's record.
+    #[tokio::test(start_paused = true)]
+    async fn what_was_held_before_the_hour_is_written_as_the_tens_of_minutes_turn() {
+        use std::os::unix::fs::MetadataExt;
+        let (dir, store) = store();
+        let written = |file: &Path| {
+            let kept = fs::metadata(file).expect("what is kept from before the hour stands");
+            (kept.ino(), kept.modified().ok())
+        };
+        let later = |seconds| tokio::time::advance(Duration::from_secs(seconds));
+        let long = dir.path().join("claims").join("kestrel.heldlong");
+        let hours = dir.path().join("claims").join("kestrel.held");
+        // The hour starts seven minutes past a ten: one sent three
+        // minutes before it, one nine, and one of the hour.
+        let passed = sent_at_the(KEPT_AT - HOUR - 3 * MINUTE, 0);
+        let older = sent_at_the(KEPT_AT - HOUR - 9 * MINUTE, 1);
+        let recent = kept_sent(&store, KEPT_AT - MINUTE, 2);
+        let both = BTreeSet::from([passed.clone(), older.clone()]);
+        let all: BTreeSet<String> = both.iter().chain([&recent]).cloned().collect();
+
+        store
+            .keep_held_as_of("kestrel", &all, 0, KEPT_AT)
+            .expect("kestrel's is kept");
+        assert_eq!(
+            read::<Vec<String>>(&long),
+            Some(vec![older.clone()]),
+            "the one from before the ten of minutes isn't kept apart, alone"
+        );
+        assert_eq!(store.held_back("kestrel", 0), all, "each is answered");
+        let first = written(&long);
+
+        later(11).await;
+        store
+            .keep_held_as_of("kestrel", &both, 0, KEPT_AT + 2 * MINUTE)
+            .expect("kestrel's is kept again");
+        assert_eq!(
+            written(&long),
+            first,
+            "the hour's moved, the ten of minutes didn't, and the older was written again"
+        );
+        assert_eq!(
+            named_in(&hours, "and"),
+            Some(BTreeSet::from([passed.clone()])),
+            "the one that passed the hour since the ten isn't kept with the hour's"
+        );
+        assert_eq!(
+            store.held_back("kestrel", 0),
+            both,
+            "the one let go is gone"
+        );
+
+        later(11).await;
+        store
+            .keep_held_as_of("kestrel", &both, 0, KEPT_AT + 4 * MINUTE)
+            .expect("kestrel's is kept a third time");
+        assert_eq!(
+            read::<Vec<String>>(&long),
+            Some(vec![older.clone(), passed.clone()]),
+            "the ten of minutes turned, and the one behind it wasn't moved"
+        );
+        assert_eq!(
+            store.held_back("kestrel", 0),
+            both,
+            "each is answered still"
+        );
+        let second = written(&long);
+
+        // One the week leaves behind is dropped by whoever reads, so
+        // its going is nothing to write.
+        let week = sent_at(&older).expect("it says a time") + 1;
+        later(11).await;
+        store
+            .keep_held_as_of("kestrel", &both, week, KEPT_AT + 5 * MINUTE)
+            .expect("kestrel's is kept a fourth time");
+        assert_eq!(
+            written(&long),
+            second,
+            "one passed out of the week, and all that is older was written again"
+        );
+        assert_eq!(
+            store.held_back("kestrel", week),
+            BTreeSet::from([passed]),
+            "and the one out of the week isn't answered"
+        );
+
+        later(11).await;
+        store
+            .keep_held_as_of("kestrel", &BTreeSet::new(), 0, KEPT_AT + 6 * MINUTE)
+            .expect("kestrel's is kept a fifth time");
+        assert_eq!(
+            read::<Vec<String>>(&long),
+            Some(Vec::new()),
+            "each was let go, and the older stand written still"
+        );
+        assert!(store.held_back("kestrel", 0).is_empty(), "none is held");
     }
 
     #[test]
