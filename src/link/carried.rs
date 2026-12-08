@@ -350,6 +350,11 @@ pub enum Newer {
     /// That such a take is asked only of an end that says it holds
     /// one under its machine's mark.
     Braked,
+    /// No kind of ask: that the link's end was started with the
+    /// word that its machine keeps copies of the quests shared with
+    /// it, which it says as it says the rest
+    /// ([`Carries::keeps_copies`]).
+    Copies,
 }
 
 /// What a link said it carries as it connected. A link runs apart from
@@ -368,6 +373,50 @@ impl Carries {
             .into_iter()
             .filter_map(|(kind, carries)| carries.then_some(kind));
         Self(carried.collect())
+    }
+
+    /// The machine a link's end names as it asks to carry its node's
+    /// asks of it (`Carry`), and what it said it carries; none of
+    /// any other request.
+    #[must_use]
+    pub fn asked(request: &Request) -> Option<(&str, Self)> {
+        let Request::Carry {
+            machine,
+            reopens,
+            hyphae,
+            senses,
+            runs,
+            takes,
+            stood,
+            stays,
+            held,
+            beside,
+            braked,
+            copies,
+        } = request
+        else {
+            return None;
+        };
+        let said = Self::of([
+            (Newer::Reopening, *reopens),
+            (Newer::Hypha, *hyphae),
+            (Newer::Senses, *senses),
+            (Newer::Run, *runs),
+            (Newer::Take, *takes),
+            (Newer::Stood, *stood),
+            (Newer::Stays, *stays),
+            (Newer::Held, *held),
+            (Newer::Beside, *beside),
+            (Newer::Braked, *braked),
+            (Newer::Copies, *copies),
+        ]);
+        Some((machine, said))
+    }
+
+    /// Whether the link said its end was started with the word that
+    /// its machine keeps copies of the quests shared with it.
+    fn keeps_copies(&self) -> bool {
+        self.0.contains(&Newer::Copies)
     }
 
     /// `carried` where the link can read it, or what its asker is told
@@ -498,7 +547,7 @@ pub async fn to_link<R, W>(
     // Reached before the link hears it is carried, so a link that waits
     // for that before saying its machine's facts never has the node read
     // the machine ready with no link to ask it through.
-    let (mut asked, _reaching) = asks.reach(machine, asks.way(machine));
+    let (mut asked, _reaching) = asks.reach_said(machine, asks.way(machine), said.keeps_copies());
     if write(&mut writing, &Reply::Ok(Response::Carrying))
         .await
         .is_err()
@@ -837,14 +886,16 @@ impl Drop for Carrying {
 /// What this machine's node at `node` asks of `machine`, for a link
 /// `machine` dialled: asked of the node over its socket for as long as
 /// what this answers is held, and asked again whenever the node can't be
-/// reached, as while it restarts. The last it answers hears once the node
+/// reached, as while it restarts. `copies` is whether this end was
+/// started with the word that `machine` keeps copies of the quests
+/// shared with it, said to the node each time it is asked. The last it answers hears once the node
 /// first takes the asks, or the first asking fails: a node that can't be
 /// reached places no start to miss them. What `machine` last `handed`
 /// this one goes to the node each time it reaches it, and again as it
 /// changes.
 pub(super) fn from_node(
     node: PathBuf,
-    machine: &str,
+    (machine, copies): (&str, bool),
     mut handed: watch::Receiver<Option<Hands>>,
 ) -> (
     mpsc::UnboundedReceiver<Ask>,
@@ -861,7 +912,7 @@ pub(super) fn from_node(
         loop {
             // Each new reason is said once, so a node that stays away for
             // long fills no log.
-            let carried = carry(&node, &machine, &asks, &mut taken, &mut handed).await;
+            let carried = carry(&node, (&machine, copies), &asks, &mut taken, &mut handed).await;
             if let Some(taken) = taken.take() {
                 let _ = taken.send(());
             }
@@ -881,8 +932,9 @@ pub(super) fn from_node(
 
 /// What a link of this build says to its node as it connects: that
 /// it carries its asks of `machine`, each kind added since the first
-/// links among them.
-fn carries(machine: &str) -> Request {
+/// links among them, and whether its end was started with the word
+/// that `machine` keeps `copies` of the quests shared with it.
+fn carries(machine: &str, copies: bool) -> Request {
     Request::Carry {
         machine: machine.to_owned(),
         reopens: true,
@@ -895,6 +947,7 @@ fn carries(machine: &str) -> Request {
         held: true,
         beside: true,
         braked: true,
+        copies,
     }
 }
 
@@ -906,14 +959,14 @@ fn carries(machine: &str) -> Request {
 /// changes, the last alone, so an older lend never follows a newer one.
 async fn carry(
     node: &Path,
-    machine: &str,
+    (machine, copies): (&str, bool),
     asks: &mpsc::UnboundedSender<Ask>,
     taken: &mut Option<oneshot::Sender<()>>,
     handed: &mut watch::Receiver<Option<Hands>>,
 ) -> io::Result<()> {
     let (reading, mut writing) = UnixStream::connect(node).await?.into_split();
     let mut lines = BufReader::new(reading).lines();
-    write(&mut writing, &carries(machine)).await?;
+    write(&mut writing, &carries(machine, copies)).await?;
     let first = tokio::time::timeout(ANSWERED_WITHIN, lines.next_line())
         .await
         .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "the node didn't answer"))??
@@ -1294,7 +1347,7 @@ mod tests {
             let (taken, _first_taken) = oneshot::channel();
             carry(
                 &path,
-                "tern",
+                ("tern", false),
                 &asks,
                 &mut Some(taken),
                 &mut watch::channel(None).1,
@@ -1739,7 +1792,7 @@ mod tests {
             let (taken, _first_taken) = oneshot::channel();
             carry(
                 &path,
-                "tern",
+                ("tern", false),
                 &asks,
                 &mut Some(taken),
                 &mut watch::channel(None).1,
@@ -1847,6 +1900,7 @@ mod tests {
             held: true,
             beside: true,
             braked: true,
+            copies: false,
         })
         .expect("a carry is said")
         .replace(",\"reopens\":true", "");
@@ -2102,7 +2156,7 @@ mod tests {
         let linking = tokio::spawn(async move {
             carry(
                 &path,
-                "tern",
+                ("tern", false),
                 &asks,
                 &mut Some(taken),
                 &mut watch::channel(None).1,
@@ -2235,7 +2289,7 @@ mod tests {
             let (taken, _first_taken) = oneshot::channel();
             carry(
                 &path,
-                "tern",
+                ("tern", false),
                 &asks,
                 &mut Some(taken),
                 &mut watch::channel(None).1,
@@ -2340,7 +2394,7 @@ mod tests {
             let (taken, _first_taken) = oneshot::channel();
             carry(
                 &path,
-                "tern",
+                ("tern", false),
                 &asks,
                 &mut Some(taken),
                 &mut watch::channel(None).1,
@@ -2413,6 +2467,7 @@ mod tests {
             held: true,
             beside: true,
             braked: true,
+            copies: false,
         })
         .expect("a carry is said");
         assert!(
@@ -2894,6 +2949,7 @@ mod tests {
             held: true,
             beside: true,
             braked: true,
+            copies: false,
         })
         .expect("a carry is said");
         assert!(
@@ -2980,7 +3036,7 @@ mod tests {
             let (taken, _first_taken) = oneshot::channel();
             carry(
                 &path,
-                "tern",
+                ("tern", false),
                 &asks,
                 &mut Some(taken),
                 &mut watch::channel(None).1,
@@ -3201,7 +3257,7 @@ mod tests {
         let linking = tokio::spawn(async move {
             carry(
                 &path,
-                "tern",
+                ("tern", false),
                 &asks,
                 &mut Some(taken),
                 &mut watch::channel(None).1,
@@ -3234,7 +3290,7 @@ mod tests {
         let linking = tokio::spawn(async move {
             carry(
                 &path,
-                "tern",
+                ("tern", false),
                 &asks,
                 &mut Some(taken),
                 &mut watch::channel(None).1,
@@ -3348,7 +3404,7 @@ mod tests {
         let path = folder.path().join("node.sock");
         let listener = tokio::net::UnixListener::bind(&path).expect("the node binds");
         let (_handing, handed) = watch::channel(None);
-        let (_asked, _carrying, _taken) = from_node(path, "tern", handed);
+        let (_asked, _carrying, _taken) = from_node(path, ("tern", false), handed);
         let mut asked_at = Vec::new();
         for nth in 0..5 {
             let (stream, _) = listener.accept().await.expect("the link asks its node");

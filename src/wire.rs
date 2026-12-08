@@ -562,6 +562,13 @@ pub enum Request {
         /// handed none.
         #[serde(default)]
         braked: bool,
+        /// Whether the link's end was started with the word that
+        /// `machine` keeps copies of the quests shared with it, as
+        /// the line that let its key in says ([`crate::link`]); a
+        /// link that doesn't say was started without it. It is that
+        /// link's word alone, for as long as it carries.
+        #[serde(default)]
+        copies: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:

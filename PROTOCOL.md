@@ -3606,25 +3606,50 @@ Three seams shape a link:
   is answered over such a line as over any: a room joins a session on
   the room beside it by those, under its own link key, where its
   maker asks through it. A line for a machine that keeps copies of the
-  quests shared with it, for this one to read a quest from where the
-  quest's home can't be asked, says so in the words it runs, as
-  `mycelium --realm REALM ssh --from NAME --keeps-copies` does, which
-  its end says on its error output as it opens: `NAME's link here was
-  started with the word that NAME keeps copies of the quests shared
-  with it: the word of whoever started this end as NAME's, as a line
-  of HERE's file of keys does`. It is read in those words alone, and
-  nothing in what the end is run with says it; a build from before it
-  refuses the words, so such a line lets no link in there. A line that
+  quests shared with it, for this one to read a quest's open view from
+  where the machine it hangs from is asked nothing or says nothing
+  ([The Worker Socket](#the-worker-socket)), says so in the words it
+  runs, as `mycelium --realm REALM ssh --from NAME --keeps-copies`
+  does, which its end says on its error output as it opens, so in the
+  log of the machine that dialled: `NAME's link here was started with
+  the word that NAME keeps copies of the quests shared with it: the
+  word of whoever started this end as NAME's, as a line of HERE's file
+  of keys does`. It is read in those words alone, and nothing in what
+  the end is run with says it; a build from before it refuses the
+  words, so such a line lets nothing in there, a link or an attach,
+  and whoever dialled reads only how the command is used. A line that
   says a way is a way's whatever else it says, and says so, `NAME's
   line here says both that NAME keeps copies of the quests shared with
   it and that its key came from a way passed on: a way's key is never
   read as that of a machine that keeps copies`. No machine says it in
   its hello or in what it declares. It is the word of whoever starts
   this end as this machine's node's account: whoever writes its file
-  of keys, and a program that carries the link itself ([A Shared
+  of keys; a program that carries the link itself ([A Shared
   Quest](#a-shared-quest)), whose words are as strong as whatever let
-  its caller reach that account and no stronger. As of 8 December 2026
-  nothing but that line reads it. That link
+  its caller reach that account and no stronger; and any command run
+  as that account that reaches its node's socket, which is every
+  session no fence keeps from it where sessions run as the node's
+  account, and none where they run as an account of their own, as on a
+  room. The word is that link's alone, by the key that let it in, and
+  never the name's: it stands from when the end starts until that link
+  ends, whatever the file of keys says by then, so a word taken off a
+  line is gone once the link it let in ends and not before, and a link
+  that takes that one's place under the same name says it for itself
+  or not at all. The end says it to its node as it asks to carry what
+  the node asks of NAME (`copies`, in [The Socket](#the-socket)'s
+  `Carry`), and the node says in its own log, each time it takes such
+  a link, `mycelium: NAME's link here says it was started with the
+  word that NAME keeps copies of the quests shared with it, for as
+  long as this link stands: a node that hangs from a machine other
+  than NAME asks NAME for a quest's open view where the one it hangs
+  from gives no answer, and asks none where the link of a second
+  machine, other than the one it hangs from, says the word`, ending `;
+  the link of OTHER says the word now too` where one does. The line
+  says what a node does with the word whatever this one hangs from,
+  since the link's side of a node knows nothing of that. A link the
+  node keeps in its own process never says it. One thing reads it: a
+  node that hangs from a machine, for a quest's open view and nothing
+  else. That link
   admits only NAME, since the key proved it, and refuses an end saying
   it is another; anything else asked is refused, said to the asker, and
   kept as a JSON line in `refused-keys.jsonl` in mycelium's folder.
@@ -9053,7 +9078,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Watch": {"groups", "recent"}}` | `"Watching"`, then events; no `groups`, no messages |
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -15619,10 +15644,46 @@ machine asks that machine for a view, even of a quest its own index
 holds, since that machine holds the quest whole and knows who works on
 it; its refusal, or why it couldn't be asked, is said as what came of
 asking it, and what it answers is remembered as no quest read
-elsewhere. It asks that machine alone, never one beside it, and takes
-its answer only where that is a view. A room that hangs from no
-machine answers a view from its own store alone, as any room does for
-an id not shaped as a quest's.
+elsewhere. Whatever that machine says stands, a refusal and a word to
+ask again among them, and an answer is taken only where it is a view.
+A room that hangs from no machine answers a view from its own store
+alone, as any room does for an id not shaped as a quest's.
+
+Where that machine is asked nothing (no link reaches it, or this
+machine's own link refuses for it) or says nothing (its link goes
+under the ask, or its wait runs out), the node asks one machine more,
+inside the same ninety seconds: the one machine a link here reaches
+whose end was started with the word that it keeps copies of the quests
+shared with it ([A Link](#a-link)). It is asked too once the machine
+hung from has said nothing for ten seconds with its link standing, and
+from then the first of the two to answer is taken, the machine hung
+from first where both have. It is asked through the link that says the
+word as the ask is put and through no other, in one step, so a link
+that took its name since it was chosen is asked nothing unless it says
+the word itself, and an ask its link drops is asked of no link again.
+Its answer is taken only where it is a view beside the quest's own
+record that says more than that the quest keeps its documents home,
+and is said with three words: `from`, that machine; `asked`, the
+machine the node hangs from, which gave no answer; and `asOf`, when
+the newest of the copy's documents changed on that machine, as a time,
+by its record's own word (`heard`), or `unknown` where it says none.
+That is that machine's word of one document's time: it says nothing of
+the copy's other documents, nor how much newer the quest is where it
+is whole. Who works on it is only who that machine's node knows of, so
+a copy that names nobody says nothing of a session elsewhere. A view
+that says `asked` is a copy, shown to be read: nothing in mycelium
+acts on one, and a reader removes and concludes nothing by it. Where
+more than one such machine is reached, nothing says which was meant,
+so none is asked, and the refusal says so where the machine hung from
+gave no answer. While that machine says nothing with its link
+standing, each view waits its own ten seconds and holds one of the
+node's turns as it does. No other machine beside is asked for a view;
+a record and a document are asked as before, the word changing nothing
+for them; and the ask tells that machine which quest was viewed and by
+which hold, as it tells the machine hung from. Who can bring the word
+about is said with the line that carries it ([A Link](#a-link)): on a
+room that is its root, and whoever writes what its root fills its file
+of keys from.
 
 Two more name no document, and no quest: `{"Hyphae": {"quest":
 machine, "document": "cells"}}` and `{"Hyphae": {"quest": cell,
@@ -20234,7 +20295,12 @@ view rides in, not that it carries one. A view past what a link
 writes in one line crosses as nothing, refused as `the quest's view
 is past what a link answers in one line`.
 `mycelium hyphae show ID --open` prints a view, and with `-o json`
-the answer as the node gave it.
+the answer as the node gave it. A view read of a copy ([The Worker
+Socket](#the-worker-socket)) is printed under a first line that says
+so: whose copy it is, when its newest change was there, which machine
+gave no answer, and that who works on it is said only as the copy's
+machine knows. In the answer itself only `asked` tells a copy from the
+quest whole.
 
 #### A Cell's Open View
 

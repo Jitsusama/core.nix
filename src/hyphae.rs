@@ -572,7 +572,22 @@ fn opened(answer: &Value) -> Result<String, String> {
             _ => format!("the node answered {quest}{read} and nothing of its open view"),
         });
     }
-    let mut drawn = from.map_or_else(String::new, |from| format!("read from {from}\n"));
+    let mut drawn = match (from, answer["asked"].as_str()) {
+        // A copy, read of the one machine that keeps them where the
+        // machine the room hangs from said nothing: said first, so
+        // nobody reads it as the quest whole and as it stands now.
+        (Some(from), Some(asked)) => {
+            let as_of = answer["asOf"].as_str().unwrap_or("unknown");
+            format!(
+                "read from {from}'s copy of it (newest change there: {}), since {} gave no \
+                 answer; who works on it is said only as {from} knows\n",
+                controls_escaped(as_of),
+                controls_escaped(asked)
+            )
+        }
+        (Some(from), None) => format!("read from {from}\n"),
+        (None, _) => String::new(),
+    };
     let _ = writeln!(drawn, "{quest}  {}", word(&record["title"]));
     let said = |field: &&str| {
         Some(format!(

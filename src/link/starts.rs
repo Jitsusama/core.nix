@@ -355,6 +355,11 @@ struct Reaches {
     link: u64,
     asks: mpsc::UnboundedSender<Ask>,
     there: There,
+    /// Whether the link's end said, as it asked to carry, that it
+    /// was started with the word that its machine keeps copies of
+    /// the quests shared with it ([`Asks::keepers`]): this link's
+    /// word, by the key that let it in, and never its name's.
+    copies: bool,
 }
 
 /// Why a machine asked through its link answered nothing.
@@ -783,34 +788,97 @@ impl Asks {
             document: document.map(str::to_owned),
             by: by.to_owned(),
         };
-        Ok(match self.send(machine, asked, Some(within)).await? {
-            Ok(Response::Hypha(answer)) => {
-                let named = answer.record.get("id").and_then(|id| id.as_str());
-                // A cell's view is of no quest, so it is its own
-                // answer only beside no record.
-                let of_cells = match document.and_then(View::named) {
-                    Some(view @ (View::Cell | View::Cells)) => Some(view.answers(&answer)),
-                    Some(View::Open) | None => None,
-                };
-                let asked = named == Some(quest) && document.is_some() == answer.document.is_some();
-                match of_cells {
-                    Some(true) => Ok(Response::Hypha(answer)),
-                    Some(false) => Err(format!(
-                        "{machine} answered no view of a cell that this machine's link reads"
-                    )),
-                    None if asked => Ok(Response::Hypha(answer)),
-                    None => Err(format!(
-                        "{machine} answered another quest or document than was asked"
-                    )),
-                }
-            }
-            Ok(_) => Err(format!(
-                "{machine} answered a quest's ask as no quest is answered"
-            )),
-            Err(why) => Err(why),
-        })
+        let said = self.send(machine, asked, Some(within)).await?;
+        Ok(hypha_said(machine, (quest, document), said))
     }
 
+    /// Asks `keeper` as [`Self::hypha_within`] does, of the link whose
+    /// end said its machine keeps copies of the quests shared with
+    /// it ([`Self::reach_said`]) and of no other: the ask is put, in
+    /// the one step that reads the word, only where a link reaching
+    /// `keeper` says it now and no link of another machine than
+    /// `but` does. So a link that took `keeper`'s name since it was
+    /// chosen is asked nothing unless it says the word itself, and a
+    /// second machine that says it since leaves none asked. An ask
+    /// its link drops is asked of no link again.
+    ///
+    /// # Errors
+    ///
+    /// When `keeper` answered nothing: no such link reaches it, its
+    /// link dropped, or it didn't answer `within`.
+    pub async fn hypha_of_copy(
+        &self,
+        (keeper, but): (&str, &str),
+        (quest, document, by): (&str, Option<&str>, &str),
+        within: Duration,
+    ) -> Result<Reply, Unsent> {
+        let asked = Asked::Hypha {
+            quest: quest.to_owned(),
+            document: document.map(str::to_owned),
+            by: by.to_owned(),
+        };
+        let unsent = |why: String| Unsent { why, sent: false };
+        let answered = {
+            let links = self.lock();
+            let mut keeping = (links.by_machine.iter())
+                .filter(|(machine, reaches)| reaches.copies && machine.as_str() != but);
+            let asks = match (keeping.next(), keeping.next()) {
+                (Some((machine, reaches)), None) if machine == keeper => &reaches.asks,
+                _ => return Err(unsent(format!("{NO_ONE_COPY} {keeper} now"))),
+            };
+            let (answer, answered) = oneshot::channel();
+            asks.send(Ask::of(asked, answer))
+                .map_err(|_| unsent(format!("the link to {keeper} has just dropped")))?;
+            answered
+        };
+        let said = waited(keeper, Some(within), answered).await?;
+        let said = said.ok_or_else(|| Unsent {
+            why: format!("the link to {keeper} dropped before it answered"),
+            sent: true,
+        })?;
+        Ok(hypha_said(keeper, (quest, document), said))
+    }
+}
+
+/// How an ask for a machine's copy of a quest's view says it went to
+/// no link, before that machine's name ([`Asks::hypha_of_copy`]).
+const NO_ONE_COPY: &str = "no link that alone says its machine keeps copies of the quests shared \
+                           with it reaches";
+
+/// What `machine` said to an ask for `quest`, with its `document`
+/// where one was asked, read as [`Asks::hypha`] says: only an answer
+/// for the quest asked is taken, with a document where one was asked
+/// and only there.
+fn hypha_said(machine: &str, (quest, document): (&str, Option<&str>), said: Reply) -> Reply {
+    match said {
+        Ok(Response::Hypha(answer)) => {
+            let named = answer.record.get("id").and_then(|id| id.as_str());
+            // A cell's view is of no quest, so it is its own
+            // answer only beside no record.
+            let of_cells = match document.and_then(View::named) {
+                Some(view @ (View::Cell | View::Cells)) => Some(view.answers(&answer)),
+                Some(View::Open) | None => None,
+            };
+            let asked = named == Some(quest) && document.is_some() == answer.document.is_some();
+            match of_cells {
+                Some(true) => Ok(Response::Hypha(answer)),
+                Some(false) => Err(format!(
+                    "{machine} answered no view of a cell that this machine's link reads"
+                )),
+                None if asked => Ok(Response::Hypha(answer)),
+                None => Err(format!(
+                    "{machine} answered another quest or document than was asked"
+                )),
+            }
+        }
+        Ok(_) => Err(format!(
+            "{machine} answered a quest's ask as no quest is answered"
+        )),
+        Err(why) => Err(why),
+    }
+}
+
+impl Asks {
     /// Asks `machine`, the one that made this room, what `units` hold
     /// of the outside `source` it reads, after the count `after`,
     /// through the link reaching it, answering as that end does, or
@@ -1094,15 +1162,70 @@ impl Asks {
         Arc::new(move |machine: &str, words: &[String]| ssh.joins(machine, words))
     }
 
-    /// Takes the starts asked of `machine` for the link reaching it, until
-    /// what this answers is dropped.
+    /// Takes the starts asked of `machine` as [`Self::reach_said`]
+    /// does, for a link that says no word of copies, as a test's is.
+    #[cfg(test)]
     pub(super) fn reach(
         &self,
         machine: &str,
         there: There,
     ) -> (mpsc::UnboundedReceiver<Ask>, Reaching) {
-        let (link, asked) = self.taken(machine, there, false);
+        self.reach_said(machine, there, false)
+    }
+
+    /// Takes the starts asked of `machine` for the link reaching it,
+    /// until what this answers is dropped, with whether that link's
+    /// end said it was started with the word that `machine` keeps
+    /// copies of the quests shared with it
+    /// (`copies`). The word is that link's alone, by the key that
+    /// let it in, and never the name's: it is kept with the link and
+    /// goes with it, and a link that takes its place says it for
+    /// itself or not at all. The log says each link taken with the
+    /// word, in this machine's own log, with which other machines'
+    /// links say it then; what it says a node does with the word
+    /// holds whatever this node hangs from, since nothing here
+    /// knows that.
+    pub(super) fn reach_said(
+        &self,
+        machine: &str,
+        there: There,
+        copies: bool,
+    ) -> (mpsc::UnboundedReceiver<Ask>, Reaching) {
+        let (link, asked) = self.taken(machine, there, (false, copies));
+        if copies {
+            let others = self.keepers(machine);
+            let too = if others.is_empty() {
+                String::new()
+            } else {
+                format!("; the link of {} says the word now too", others.join(", "))
+            };
+            said!(
+                "mycelium: {machine}'s link here says it was started with the word that \
+                 {machine} keeps copies of the quests shared with it, for as long as this \
+                 link stands: a node that hangs from a machine other than {machine} asks \
+                 {machine} for a quest's open view where the one it hangs from gives no \
+                 answer, and asks none where the link of a second machine, other than the \
+                 one it hangs from, says the word{too}"
+            );
+        }
         (asked, self.reaching(machine, link))
+    }
+
+    /// The machines other than `but` that a link here reaches whose
+    /// end said it was started with the word that its machine keeps
+    /// copies of the quests shared with it ([`Self::reach_said`]),
+    /// by name and in the order of their names. A link the node
+    /// keeps in its own process never says it.
+    #[must_use]
+    pub fn keepers(&self, but: &str) -> Vec<String> {
+        let links = self.lock();
+        let keeps = links
+            .by_machine
+            .iter()
+            .filter(|(machine, reaches)| reaches.copies && machine.as_str() != but);
+        let mut keepers: Vec<String> = keeps.map(|(machine, _)| machine.clone()).collect();
+        keepers.sort_unstable();
+        keepers
     }
 
     /// Takes the asks of `machine` as [`Self::reach`] does, for a
@@ -1120,7 +1243,7 @@ impl Asks {
         machine: &str,
         there: There,
     ) -> (mpsc::UnboundedReceiver<Ask>, Reaching, Keeping) {
-        let (link, asked) = self.taken(machine, there, true);
+        let (link, asked) = self.taken(machine, there, (true, false));
         let keeping = Keeping {
             asks: self.clone(),
             machine: machine.to_owned(),
@@ -1131,12 +1254,13 @@ impl Asks {
 
     /// Takes the asks of `machine` for a link new now, which it
     /// numbers, and where `kept` counts it as one the node keeps and
-    /// may ask for a word: all under one lock.
+    /// may ask for a word, with whether its end said its machine
+    /// keeps `copies`: all under one lock.
     fn taken(
         &self,
         machine: &str,
         there: There,
-        kept: bool,
+        (kept, copies): (bool, bool),
     ) -> (u64, mpsc::UnboundedReceiver<Ask>) {
         let (asks, asked) = mpsc::unbounded_channel();
         let mut links = self.lock();
@@ -1147,9 +1271,15 @@ impl Asks {
             own.push((link, asks.clone()));
             *links.kept.entry(machine.to_owned()).or_default() += 1;
         }
-        links
-            .by_machine
-            .insert(machine.to_owned(), Reaches { link, asks, there });
+        links.by_machine.insert(
+            machine.to_owned(),
+            Reaches {
+                link,
+                asks,
+                there,
+                copies,
+            },
+        );
         (link, asked)
     }
 
@@ -2464,5 +2594,82 @@ mod tests {
             kestrel_held(),
             "and it is sent none within its own ten minutes"
         );
+    }
+
+    // Our council on the head that first read the word (000028): a
+    // machine that keeps copies was chosen by its link's word and
+    // asked by its name, so a link that took the name since, saying
+    // no word, answered as the copy. The word is its link's: it is
+    // read and the ask put in one step, of the link that says it.
+    #[tokio::test]
+    async fn a_copy_is_asked_of_the_link_that_says_the_word_and_of_no_link_that_took_its_name() {
+        const NONE: &str = "no link that alone says its machine keeps copies of the quests \
+                            shared with it reaches tern now";
+        let asks = Asks::default();
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let asked = (
+            "QEST-20261115-HARBOR",
+            Some("open"),
+            "the worker's session in h-1",
+        );
+        let within = Duration::from_secs(5);
+        let copy = || asks.hypha_of_copy(("tern", "osprey"), asked, within);
+        let (mut said, going) = asks.reach_said("tern", there.clone(), true);
+        assert_eq!(asks.keepers("osprey"), ["tern"]);
+        assert!(asks.keepers("tern").is_empty(), "but the machine left out");
+
+        // A link takes tern's name and says no word: none keeps
+        // copies now, and neither link is asked.
+        let (mut plain, taking) = asks.reach("tern", there.clone());
+        assert!(
+            asks.keepers("osprey").is_empty(),
+            "the word went with its link"
+        );
+        let unsent = copy().await.expect_err("it is asked of no link");
+        assert_eq!((unsent.why.as_str(), unsent.sent), (NONE, false));
+        assert!(
+            said.try_recv().is_err(),
+            "the link that said it is asked nothing"
+        );
+        assert!(plain.try_recv().is_err(), "nor the one that took its name");
+        // The older link's going takes nothing of the newer's.
+        drop(going);
+        assert_eq!(asks.reached(), ["tern"]);
+        drop(taking);
+        assert!(asks.reached().is_empty(), "and its own going takes its own");
+
+        // A link that says the word for itself is asked, and an ask
+        // it drops is asked of no link that reaches tern by then.
+        let (mut said, going) = asks.reach_said("tern", there.clone(), true);
+        let mut copied = std::pin::pin!(copy());
+        let ask = tokio::select! {
+            biased;
+            ask = said.recv() => ask.expect("tern's link is asked"),
+            answered = &mut copied => panic!("tern was asked nothing: {answered:?}"),
+        };
+        let open = matches!(&ask.asked, Asked::Hypha { document, .. } if document.as_deref() == Some("open"));
+        assert!(open, "for the quest's open view");
+        let (mut later, _taking) = asks.reach_said("tern", there.clone(), true);
+        drop((ask, said, going));
+        let unsent = copied.await.expect_err("the link dropped it");
+        assert_eq!(unsent.why, "the link to tern dropped before it answered");
+        assert!(
+            later.try_recv().is_err(),
+            "and no other link is asked it again"
+        );
+
+        // A second machine that says the word leaves none asked, but
+        // where it is the machine left out.
+        let (mut wren, _reaching) = asks.reach_said("wren", there.clone(), true);
+        assert_eq!(asks.keepers("osprey"), ["tern", "wren"]);
+        let unsent = copy().await.expect_err("nothing says which was meant");
+        assert_eq!(unsent.why, NONE);
+        assert!(later.try_recv().is_err() && wren.try_recv().is_err());
+        let mut copied = std::pin::pin!(asks.hypha_of_copy(("tern", "wren"), asked, within));
+        tokio::select! {
+            biased;
+            ask = later.recv() => drop(ask.expect("tern's link is asked")),
+            answered = &mut copied => panic!("tern was asked nothing: {answered:?}"),
+        }
     }
 }

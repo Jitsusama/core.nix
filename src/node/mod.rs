@@ -23170,33 +23170,9 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             }
             return;
         }
-        if let Ok(Request::Carry {
-            machine,
-            reopens,
-            hyphae,
-            senses,
-            runs,
-            takes,
-            stood,
-            stays,
-            held,
-            beside,
-            braked,
-        }) = request
-        {
-            let said = link::carried::Carries::of([
-                (link::carried::Newer::Reopening, reopens),
-                (link::carried::Newer::Hypha, hyphae),
-                (link::carried::Newer::Senses, senses),
-                (link::carried::Newer::Run, runs),
-                (link::carried::Newer::Take, takes),
-                (link::carried::Newer::Stood, stood),
-                (link::carried::Newer::Stays, stays),
-                (link::carried::Newer::Held, held),
-                (link::carried::Newer::Beside, beside),
-                (link::carried::Newer::Braked, braked),
-            ]);
-            return carry_to_link(&shared, (&machine, said), lines, writing).await;
+        let carry = (request.as_ref().ok()).and_then(link::carried::Carries::asked);
+        if let Some((machine, said)) = carry {
+            return carry_to_link(&shared, (machine, said), lines, writing).await;
         }
         if let Ok(Request::Health) = request {
             own_health::tell(shared.health.subscribe(), lines, &mut writing).await;
