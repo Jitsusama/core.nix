@@ -82,7 +82,10 @@ async fn a_session_that_ended_here_is_kept_whatever_its_quest_and_past_the_nodes
     // It counts once it has stood as long as an end settles, from
     // when it was first seen.
     let now = jiff::Timestamp::now();
-    let settled = |at| first.ends.ended(at, ended::SETTLED_AFTER).len();
+    let settled = |at| {
+        let ends = first.ends.ended(at, ended::SETTLED_AFTER, &|_, _| true);
+        ends.len()
+    };
     assert_eq!(settled(now), 0, "it hasn't settled as it is first seen");
     let later = now + jiff::SignedDuration::from_mins(11);
     assert_eq!(settled(later), 1, "and has ten minutes on");
@@ -208,7 +211,7 @@ async fn a_session_that_left_for_another_machine_is_no_end() {
             .filter_map(|line| serde_json::from_str::<Value>(line).ok())
             .find(|line| line["session"] == session)
             .unwrap_or_else(|| panic!("{session} is kept as having left: {kept}"));
-        assert!(line["left"].is_string(), "it left: {line}");
+        assert!(line["until"].is_string(), "it left: {line}");
         assert!(line.get("why").is_none(), "and didn't end: {line}");
         line["to"].clone()
     };
