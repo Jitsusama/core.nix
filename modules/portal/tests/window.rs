@@ -681,7 +681,9 @@ fn the_finder_opens_another_cell_in_the_window_and_its_end_is_said_of_that_cell(
 fn minus_and_return_go_out_and_in_through_what_the_finder_lists_to_a_cell_that_needs_him() {
     let mut mirror = cell("MIRROR", "π - The Mirror Builds - world", "needs-you");
     mirror["asks"] = json!("Merge it?");
-    let gate = cell("GATE01", "π - Gate on a Room - core.nix", "moving");
+    mirror["quest"] = json!("QEST-MIRROR");
+    let mut gate = cell("GATE01", "π - Gate on a Room - core.nix", "moving");
+    gate["quest"] = json!("QEST-GATE");
     let running = asked(
         &["gate", "room"],
         json!([gate, mirror]),
@@ -716,6 +718,34 @@ fn minus_and_return_go_out_and_in_through_what_the_finder_lists_to_a_cell_that_n
         lists("Needs you  ")(&rows) && !gate,
         "the list of what needs him holds a cell that doesn't: {rows:#?}"
     );
+    // Out again and a row down are the quests the cells work on, and
+    // Return on the one typed for goes in to that quest's cells alone.
+    let titled = |title: &'static str, count: &'static str| {
+        move |rows: &[String]| {
+            let mut rows = rows.iter().map(|row| row.trim());
+            rows.any(|row| row.starts_with(title) && row.ends_with(count))
+        }
+    };
+    running.type_in("-j");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    running.until("a row for each quest", titled("Quests  ", "  2 of 2"));
+    running.type_in("/gat");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    let rows = running.until("the quest's cell", titled("Gate on a Room  ", "  1 of 1"));
+    let other = rows[..23]
+        .iter()
+        .any(|row| row.contains("The Mirror Builds"));
+    assert!(!other, "a quest's list holds another's cell: {rows:#?}");
+    // - comes out a level at a time, to the quests as he narrowed
+    // them and then to the list that names them.
+    running.press(KeyCode::Esc, KeyModifiers::NONE);
+    running.type_in("-");
+    running.until("the quests he narrowed", titled("Quests  ", "  1 of 2"));
+    running.type_in("-");
+    running.until("the list a level out again", lists("Portal  "));
+    running.type_in("k");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    running.until("what needs him again", titled("Needs you  ", "  1 of 1"));
     // Typed into, it narrows as the list of every cell does, and
     // Return opens the cell chosen in the window.
     running.type_in("/mir");

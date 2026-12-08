@@ -479,7 +479,7 @@ group = "finder/list"
 
 [[key]]
 chord = "-"
-does = "Go out to everything the finder lists"
+does = "Go out a level, to the list that holds this one"
 when = "in the finder's list"
 act = "out"
 group = "finder/list"

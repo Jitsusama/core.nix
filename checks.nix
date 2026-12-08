@@ -619,10 +619,10 @@ gather {
     ./modules/desk-facts/checks.nix
     ./modules/device-check/checks.nix
     ./modules/dictation/checks.nix
+    ./modules/disk-dirtiers/checks.nix
     ./modules/disk-guard/checks.nix
     ./modules/disk-loss-panic/checks.nix
     ./modules/disko/checks.nix
-    ./modules/drive-dirtiers/checks.nix
     ./modules/du/checks.nix
     ./modules/eero/checks.nix
     ./modules/elsewhere/checks.nix

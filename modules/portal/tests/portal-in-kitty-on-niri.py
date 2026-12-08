@@ -91,6 +91,13 @@ FINDER = "Cells"
 # that list the stand-in node's one cell that needs him asks this.
 NEEDING = "Needs you"
 ASKS = "Which room does it run in?"
+# What the list a level out says of its list of quests once the choice is
+# on it, the id of the quest the cell that needs Joel works on, which that
+# quest's preview says, and the address of the one more cell that works on
+# it, which no row says but that cell's own.
+QUESTS = "each quest with a cell"
+QUEST = "QEST-20261203-BLD7HR"
+WITHIN = "DRAWER"
 # The key of - as wtype names it, since - alone means what it is piped.
 MINUS = ("-k", "minus")
 # The realm the portal is told it's in, by which it finds the node's socket
@@ -243,6 +250,21 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: clipboard() == YANKED, f"the line yanked, {YANKED!r}, wasn't on the clipboard")
     held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
     shot(pictures, "5-y")
+    out_and_in(desk, pictures)
+    press(" ")
+    press("f")
+    held(lambda: shows(FINDER), "Space and f hadn't floated the finder again")
+    press(CHOSEN)
+    press("-k", "Return")
+    held(lambda: titles() == [left], f"no window was titled by the cell chosen, {left!r}")
+    held(lambda: opens(CELL), "Return in the finder hadn't given the chosen cell the keys")
+    shot(pictures, "12-a-cell-chosen")
+    desk.closed()
+
+
+def out_and_in(desk: Desk, pictures: Path) -> None:
+    """Float the finder and go through what it lists, picturing each step, and put it away."""
+    held, opens, shows = desk.held, desk.opens, desk.shows
     press(" ")
     press("f")
     held(lambda: shows(DOES[0]), "the finder hadn't said what its chosen cell does now")
@@ -257,19 +279,22 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     press("-k", "Return")
     held(lambda: shows(ASKS), "Return hadn't gone in to the cells that need him and what each asks")
     shot(pictures, "9-j-return")
+    press(*MINUS)
+    press("j")
+    held(lambda: shows(QUESTS), "- and j hadn't come out and gone on to the list of quests")
+    press("-k", "Return")
+    held(lambda: shows(QUEST), "Return hadn't gone in to the quests, the first the one needing him")
+    shot(pictures, "10-minus-j-return")
+    press("-k", "Return")
+    held(
+        lambda: shows(WITHIN) and not shows(QUEST),
+        "Return on a quest hadn't gone in to the cells that work on it",
+    )
+    shot(pictures, "11-return")
     press(":q")
     press("-k", "Return")
-    held(lambda: not shows(ASKS), ":q and Return hadn't put the finder away")
+    held(lambda: not shows(WITHIN), ":q and Return hadn't put the finder away")
     held(lambda: opens(NORMAL), "the finder put away hadn't left Normal")
-    press(" ")
-    press("f")
-    held(lambda: shows(FINDER), "Space and f hadn't floated the finder again")
-    press(CHOSEN)
-    press("-k", "Return")
-    held(lambda: titles() == [left], f"no window was titled by the cell chosen, {left!r}")
-    held(lambda: opens(CELL), "Return in the finder hadn't given the chosen cell the keys")
-    shot(pictures, "10-a-cell-chosen")
-    desk.closed()
 
 
 def back_in(desk: Desk, pictures: Path, left: str) -> None:
@@ -280,7 +305,7 @@ def back_in(desk: Desk, pictures: Path, left: str) -> None:
     if desk.shows(FINDER):
         sys.exit(f"a finder floated over the cell he left:\n{screen(desk.listening)}")
     niri("action", "maximize-column")
-    shot(pictures, "11-bare-again")
+    shot(pictures, "13-bare-again")
     desk.closed()
 
 

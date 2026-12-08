@@ -63,6 +63,8 @@ pub struct Cell {
     /// Its session's id, which keys its record.
     pub session: String,
     pub standing: Standing,
+    /// The quest it works on, by id; empty where its session says none.
+    pub quest: String,
 }
 
 /// A window's title as the name of what it works on: the words between
@@ -93,6 +95,8 @@ fn cell(record: &Value) -> Option<Cell> {
             .map_or_else(|| address.to_owned(), str::to_owned),
         session: text(record, "id").to_owned(),
         standing: Standing::of(record.get("standing").and_then(Value::as_str)),
+        // A word from outside, drawn as a title's is.
+        quest: one_line(text(record, "quest")).trim().to_owned(),
     })
 }
 

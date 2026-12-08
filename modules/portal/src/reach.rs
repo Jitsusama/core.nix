@@ -236,6 +236,7 @@ mod tests {
             name: address.to_owned(),
             session: format!("id-{address}"),
             standing: Standing::Quiet,
+            quest: String::new(),
         }
     }
 

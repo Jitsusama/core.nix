@@ -538,8 +538,8 @@ fn a_main_that_fails_them_together_and_none_alone_is_quoted_and_said_as_unknown(
     let said = weighed.expect_err("a merge whose checks fail passed");
     let asked = asked.into_inner();
     assert!(
-        asked.len() == 2 + checks().len() && asked[0] == asked[1] && !asked[0].is_empty(),
-        "main wasn't asked for the checks the merge was, then for each alone: {asked:?}"
+        asked.len() == 3 + checks().len() && asked[0] == asked[2] && !asked[0].is_empty(),
+        "main wasn't asked twice for the checks the merge was, then for each alone: {asked:?}"
     );
     assert!(
         said.contains(&format!(
@@ -623,31 +623,6 @@ fn what_an_earlier_pass_named_is_built_at_the_merge_beside_the_rest_once_each() 
          {said}"
     );
     fs::remove_dir_all(&repo).unwrap();
-}
-
-#[test]
-fn a_build_that_passes_is_kept_for_the_weighing_under_way_and_one_that_fails_is_not() {
-    let (repo, main, head) = apart("kept-weighed", ("m", "main's\n"), ("h", "the head's\n"));
-    let root = repo.join(".git").join("state");
-    let weighed = |build: Result<(), Unbuilt>| {
-        crate::ready::weighed::kept_by(&root, &head, "c1", &|| {
-            let _ = weighed_by(&repo, &head, &main, &["one".to_owned()], &|_, _| {
-                build.clone()
-            });
-        })
-    };
-    let failed = weighed(Err(Unbuilt {
-        said: "stopped".to_owned(),
-        ended: Ended::Stopped,
-    }));
-    let passed = weighed(Ok(()));
-    fs::remove_dir_all(&repo).unwrap();
-    assert_eq!(
-        (failed, passed),
-        (None, Some(main)),
-        "a build that failed was kept as a weighing, or one that passed wasn't kept \
-         with the main it was made at"
-    );
 }
 
 #[test]

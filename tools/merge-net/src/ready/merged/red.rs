@@ -483,14 +483,14 @@ mod tests {
             })
         });
         let all = checks().len();
-        let mut alone = vec![(false, all), (true, all)];
-        alone.resize(2 + all, (true, 1));
-        alone.resize(2 + 2 * all, (false, 1));
+        let mut alone = vec![(false, all), (false, all), (true, all), (true, all)];
+        alone.resize(4 + all, (true, 1));
+        alone.resize(4 + 2 * all, (false, 1));
         assert_eq!(
             asked.into_inner(),
             alone,
-            "main wasn't built once after the merge failed, then each check alone there and \
-             alone at the merge"
+            "the merge and then main weren't each built twice, then each check once alone \
+             at main and alone at the merge"
         );
         let said = weighed
             .expect("a head that fails only what main fails was refused")

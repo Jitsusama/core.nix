@@ -150,6 +150,19 @@ ShellRoot {
         Expect.expect("this machine first, then reached, then out of reach",
             rows().map(row => row.name).join(" ") === "anchor lantern skiff hermit",
             rows().map(row => row.name).join(" "));
+        // Each row's drawer waits to be asked for: this machine's and
+        // another's give the machine's own, the same one asked again, and
+        // stepping into another reads its figures from it.
+        const drawers = ["anchor", "skiff"].map(name => {
+            const row = named(name);
+            const drawn = typeof row.drawer === "function" ? row.drawer() : null;
+            return [typeof row.drawer, drawn?.title, drawn !== null && row.drawer() === drawn];
+        });
+        const stepped = named("skiff").verbs().map(row => row.name);
+        Expect.expect("a row's drawer is worked out as it's asked for, and a step in reads it",
+            JSON.stringify(drawers) === JSON.stringify([["function", "anchor", true],
+                ["function", "skiff", true]]) && stepped.length > 1,
+            JSON.stringify([drawers, stepped]));
         root.before = rows().slice();
         root.counted = theMachines.tally.rows;
         Watch.tell(root.watch, { changed: [{ key: "machine:skiff", kind: "machine",

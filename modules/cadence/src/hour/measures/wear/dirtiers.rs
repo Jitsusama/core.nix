@@ -25,7 +25,7 @@ use serde_json::Value;
 use crate::hour::measures::{Measure, ruled};
 
 /// Where a workstation leaves its last count.
-pub const LEFT: &str = "/run/drive-dirtiers/last.json";
+pub const LEFT: &str = "/run/disk-dirtiers/last.json";
 
 /// The shape of the file this reads.
 const VERSION: u64 = 1;

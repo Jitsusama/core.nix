@@ -26,17 +26,23 @@ from pathlib import Path
 
 # How the node says a cell stands that needs Joel.
 NEEDS = "needs-you"
-# Each cell's address, its name, and how it stands in the node's words. Only
-# one needs Joel, so which a portal given no name opens rests on no order.
+# The quests the cells work on, by id: the one that needs Joel and one more
+# on the first, three on the second, two on the third.
+BUILDS = "QEST-20261203-BLD7HR"
+ROOMS = "QEST-20261204-RM5LNK"
+FINDS = "QEST-20261205-LNCH3R"
+# Each cell's address, its name, how it stands in the node's words and the
+# quest it works on, the last cell on none. Only one needs Joel, so which a
+# portal given no name opens rests on no order.
 CELLS = [
-    ("GATE01", "Gate on a Room, Run in the Sandbox It Builds", "moving"),
-    ("MIRROR", "The Mirror Builds Every Hour", NEEDS),
-    ("ROOMS1", "Rooms Link to Rooms", "moving"),
-    ("KEYS02", "Keys for Rooms, Cut by the Node", "stuck"),
-    ("DRAWER", "A Drawer Draws in Time While Joel Types", "stuck"),
-    ("LAUNCH", "The Launcher Finds a Cell by Its Name", "moving"),
-    ("STEWRD", "The Steward Keeps What Waits on Joel", "quiet"),
-    ("OLDONE", "An Old Room Nobody Has Opened Since Spring", "dormant"),
+    ("GATE01", "Gate on a Room, Run in the Sandbox It Builds", "moving", ROOMS),
+    ("MIRROR", "The Mirror Builds Every Hour", NEEDS, BUILDS),
+    ("ROOMS1", "Rooms Link to Rooms", "moving", ROOMS),
+    ("KEYS02", "Keys for Rooms, Cut by the Node", "stuck", ROOMS),
+    ("DRAWER", "A Drawer Draws in Time While Joel Types", "stuck", BUILDS),
+    ("LAUNCH", "The Launcher Finds a Cell by Its Name", "moving", FINDS),
+    ("STEWRD", "The Steward Keeps What Waits on Joel", "quiet", FINDS),
+    ("OLDONE", "An Old Room Nobody Has Opened Since Spring", "dormant", ""),
 ]
 # What the cell that needs Joel asks him, in a line, as its record says it
 # for as long as it needs him.
@@ -70,8 +76,9 @@ def cells(*, needing: bool) -> list[dict[str, str]]:
             "id": f"id-{address}",
             "standing": standing if needing or standing != NEEDS else "moving",
             "asks": ASKS if needing and standing == NEEDS else "",
+            "quest": quest,
         }
-        for address, name, standing in CELLS
+        for address, name, standing, quest in CELLS
     ]
 
 
@@ -101,7 +108,7 @@ def waits(*, needing: bool) -> list[dict[str, object]]:
             "kind": "session",
             "wants": {"since": since.strftime("%Y-%m-%dT%H:%M:%SZ")},
         }
-        for address, _, standing in CELLS
+        for address, _, standing, _ in CELLS
         if needing and standing == NEEDS
     ]
 
