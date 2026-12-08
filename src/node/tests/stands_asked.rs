@@ -89,6 +89,40 @@ async fn a_session_is_answered_as_it_stands_here_by_its_id() {
     );
 }
 
+// HBZALA's word on what purges trees by this answer (323d7b21): it
+// removes nothing on an end a node judged by older rules than it
+// needs, by that node's own answer. No answer said what its end was
+// judged by. Where sessions run as the node's own account, that is
+// the hold's own session alone.
+#[tokio::test]
+async fn an_end_is_answered_with_the_rules_it_was_noted_by() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    session(&store, "0e57", false, 0, &json!({}));
+    session(&store, "0e58", true, 0, &json!({}));
+    let skiff = started(dir.path(), &store);
+    looks(&skiff);
+    let stands = stands(&skiff, &["0e57", "0e58", "0e99"]);
+    assert_eq!(
+        stands["0e57"]["by"],
+        json!(["own"]),
+        "each rule by its word: {stands}"
+    );
+    for other in ["0e58", "0e99"] {
+        assert!(stands[other].get("by").is_none(), "{other}: {stands}");
+    }
+}
+
+// A purger reads the rules an end was judged by as its node said
+// them, whichever build of this program the purger is.
+#[test]
+fn the_rules_an_end_was_judged_by_are_read_as_they_were_said() {
+    let said = json!({"is": "ended", "since": "2026-12-08T12:00:00Z", "by": ["seat"]});
+    let read: crate::wire::Stands = serde_json::from_value(said.clone()).expect("it reads");
+    assert_eq!(serde_json::to_value(read).expect("it writes"), said);
+}
+
 // One coming back through a turn is being woken: its holder waits,
 // or its pi has started and is yet to say it runs.
 #[tokio::test]

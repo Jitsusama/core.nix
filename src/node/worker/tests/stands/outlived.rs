@@ -1,0 +1,244 @@
+//! A hold that outlives the session it was for, on a room: the end
+//! of such a hold is no word of a session later than that session
+//! itself last said anything in its seat. The node keeps a seat's
+//! presence standing after its program went, past a hang-up while
+//! the hold lives and as parked where its last word was that it
+//! parked, so each case here leaves its seat as the worker socket
+//! does: one carried away whose hold ended hours after is kept as
+//! having left, by the node that saw it and by one started since,
+//! and one that spoke on past its leaving is ended by its hold's end
+//! all the same.
+
+use std::fs;
+use std::path::Path;
+
+use serde_json::{Value, json};
+
+use super::kept::rests;
+use super::seated::{line_of, looks, minted, room_keeping};
+use super::{connects, records, runs_below, stands};
+use crate::node::Shared;
+use crate::node::tests::{P4242, P4343};
+use crate::node::worker::Holdings;
+use crate::store::Store as _;
+use crate::store::memory::Memory;
+
+/// The hold this process is below, as the worker's stand-in lays it,
+/// and the one beside it.
+const HOLD: &str = "5e551011";
+const OTHER: &str = "b0b0d1ce";
+
+fn mins(minutes: i64) -> jiff::SignedDuration {
+    jiff::SignedDuration::from_mins(minutes)
+}
+
+/// The time `ago` before now.
+fn back(ago: jiff::SignedDuration) -> jiff::Timestamp {
+    jiff::Timestamp::now() - ago
+}
+
+/// The presence of `session` as it last said anything `ago` before
+/// now, in `state`.
+fn said(session: &str, ago: jiff::SignedDuration, state: &str) -> Value {
+    let mut said = super::super::presence(session, "7WRKR1");
+    said["at"] = json!(back(ago).to_string());
+    said["state"] = json!(state);
+    said
+}
+
+/// Keeps, in `room`, a carry of `session` to kestrel ordered `ago`
+/// before now.
+fn carried(room: &Shared<Memory>, session: &str, ago: jiff::SignedDuration) {
+    let carry = json!({"at": back(ago).to_string(), "by": "person", "session": session,
+                       "address": "0E98", "quest": "QEST-20261115-HARBOR", "from": "skiff",
+                       "to": "kestrel"});
+    crate::carry::ordered::keep(&room.carries, &carry).expect("the carry is kept");
+}
+
+/// Ends `hold` of `room` as its holder does, `ago` before now: its
+/// record goes, how it ended is kept, and the node lets go what
+/// stood for it.
+fn over(room: &Shared<Memory>, holdings: &Holdings, hold: &str, ago: jiff::SignedDuration) {
+    fs::remove_file(room.held.join(format!("{hold}.json"))).expect("its record goes");
+    let outcome = json!({"id": hold, "command": ["pi"], "since": "2026-11-28T06:00:00Z",
+                         "at": back(ago).to_string(), "code": 0, "asked": true});
+    fs::write(room.held.join(format!("{hold}.ended")), outcome.to_string()).expect("kept");
+    holdings.let_go_ended(room);
+}
+
+/// The line the file of seats in `dir` keeps of `session`, if any.
+fn seat_of(dir: &Path, session: &str) -> Option<Value> {
+    let kept = fs::read_to_string(dir.join("seats-work.jsonl")).ok()?;
+    (kept.lines())
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .find(|line| line["session"] == session)
+}
+
+/// Whether `kept`, a line of the ends, says its session left.
+fn left(kept: Option<&Value>) -> bool {
+    kept.is_some_and(|kept| kept["until"].is_string() && kept["why"].is_null())
+}
+
+// Our round on the marked holds (000016 F16), and HBZALA's word that
+// it is the wrong end still on main (323d7b21): a hold's end was
+// read as its seat saying something here then. A seat carried away
+// whose program went and whose hold lived on past the hour its
+// carry is taken for, the node keeping its presence standing all
+// the while, was noted ended as that hold ended, while it ran where
+// it went.
+#[tokio::test]
+async fn a_hold_that_outlives_a_seat_that_hung_up_and_left_ends_no_such_seat() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = minted(mins(200), 21);
+    let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let holdings = Holdings::default();
+    let present = connects(&room, &holdings, Some(500));
+    present.be(said(&seat, mins(180), "idle")).expect("present");
+    looks(&room);
+    carried(&room, &seat, mins(150));
+    // Its program goes, carried on, and the hold lives.
+    present.leave();
+    assert!(stands(&room.store, &seat), "the node keeps its presence");
+    looks(&room);
+    assert_eq!(line_of(&file, &seat), None, "it stands, its hold living");
+    over(&room, &holdings, HOLD, mins(10));
+    assert!(!stands(&room.store, &seat), "let go as its hold ended");
+    looks(&room);
+    let kept = line_of(&file, &seat);
+    assert!(left(kept.as_ref()), "it is kept as having left: {kept:?}");
+}
+
+// The same of a seat that left as a room's session leaves on a
+// carry: it says it parked and marks its own hold parked, so the
+// node keeps it there, to be woken, until the other machine holds
+// it. Where that hold is ended later than one leaving could still
+// speak here, its end is no end of that seat.
+#[tokio::test]
+async fn a_hold_a_carried_seat_left_parked_ends_no_such_seat_hours_after() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = minted(mins(200), 22);
+    let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let holdings = Holdings::default();
+    let hold = room.held.join(format!("{HOLD}.json"));
+    rests(&hold, false);
+    let present = connects(&room, &holdings, Some(500));
+    present.be(said(&seat, mins(180), "idle")).expect("present");
+    looks(&room);
+    carried(&room, &seat, mins(150));
+    (present.be(said(&seat, mins(149), "parked"))).expect("it says it parked");
+    rests(&hold, true);
+    present.leave();
+    assert!(stands(&room.store, &seat), "the node keeps its park");
+    looks(&room);
+    assert_eq!(line_of(&file, &seat), None, "it stands, parked to be woken");
+    over(&room, &holdings, HOLD, mins(10));
+    looks(&room);
+    let kept = line_of(&file, &seat);
+    assert!(left(kept.as_ref()), "it is kept as having left: {kept:?}");
+}
+
+// What a seat last said is kept past the node's life once its
+// presence is seen there no more, and a node started after reads
+// it: of a seat kept before any node kept that, when it was taken
+// as the hold's. Neither node saw a presence of either since.
+#[tokio::test]
+async fn a_node_started_since_knows_what_a_seat_last_said_as_the_one_before_kept_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (spoke, taken) = (minted(mins(400), 23), minted(mins(400), 24));
+    let seats = [
+        json!({"session": spoke, "hold": HOLD, "since": back(mins(390)).to_string(),
+               "seen": back(mins(390)).to_string(), "spoke": back(mins(180)).to_string()}),
+        json!({"session": taken, "hold": HOLD, "since": back(mins(180)).to_string(),
+               "seen": back(mins(180)).to_string()}),
+    ];
+    let laid: Vec<String> = seats.iter().map(Value::to_string).collect();
+    fs::write(dir.path().join("seats-work.jsonl"), laid.join("\n") + "\n").expect("laid");
+    let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    for session in [&spoke, &taken] {
+        carried(&room, session, mins(150));
+    }
+    over(&room, &Holdings::default(), HOLD, mins(10));
+    looks(&room);
+    for session in [&spoke, &taken] {
+        let kept = line_of(&file, session);
+        assert!(left(kept.as_ref()), "{session} left: {kept:?}");
+    }
+}
+
+// What the node started after reads is written as a seat's presence
+// is first seen there no more: what it last said, as it said it.
+#[tokio::test]
+async fn what_a_seat_last_said_is_kept_once_its_presence_is_gone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = minted(mins(200), 25);
+    let (room, _file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let holdings = Holdings::default();
+    let present = connects(&room, &holdings, Some(500));
+    present.be(said(&seat, mins(180), "idle")).expect("present");
+    looks(&room);
+    let last = said(&seat, mins(170), "idle");
+    present.be(last.clone()).expect("it says more");
+    looks(&room);
+    present.leave();
+    over(&room, &holdings, HOLD, mins(10));
+    looks(&room);
+    let kept = seat_of(dir.path(), &seat).expect("its seat is kept");
+    assert_eq!(kept["spoke"], last["at"], "what it last said: {kept}");
+}
+
+// A held program that says a seat whose hold is over keeps that
+// hold's end from being judged while it says so. One that left, its
+// hold ending hours after, was let stand so, since the end read as
+// its own word here, and noted ended once what said it left was
+// cleared away and the program said it no more (our round 000020
+// F7).
+#[tokio::test]
+async fn a_seat_another_hold_says_is_judged_as_having_left_though_its_hold_ended_late() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = minted(mins(200), 28);
+    let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let holdings = Holdings::default();
+    let present = connects(&room, &holdings, Some(500));
+    present.be(said(&seat, mins(180), "idle")).expect("present");
+    looks(&room);
+    carried(&room, &seat, mins(150));
+    present.leave();
+    over(&room, &holdings, HOLD, mins(10));
+    // A program of the hold beside it says that session.
+    runs_below(dir.path(), P4343);
+    let other = connects(&room, &holdings, Some(500));
+    other.be(said(&seat, mins(0), "idle")).expect("present");
+    looks(&room);
+    let kept = line_of(&file, &seat);
+    assert!(left(kept.as_ref()), "it is kept as having left: {kept:?}");
+    fs::remove_file(&room.carries).expect("its carry is cleared away");
+    over(&room, &holdings, OTHER, mins(0));
+    other.leave();
+    looks(&room);
+    let kept = line_of(&file, &seat);
+    assert!(left(kept.as_ref()), "and stays so: {kept:?}");
+}
+
+// An end keeps the rules its node judged it by, as it is noted: on
+// a room, that a hold's end ends only its seat, and no later than
+// that seat spoke. What purges on an end reads them (HBZALA,
+// 323d7b21), and a line an older node wrote says none.
+#[tokio::test]
+async fn an_end_a_room_notes_keeps_the_rules_it_was_judged_by() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = minted(mins(200), 29);
+    let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let holdings = Holdings::default();
+    let present = connects(&room, &holdings, Some(500));
+    present.be(said(&seat, mins(20), "idle")).expect("present");
+    looks(&room);
+    over(&room, &holdings, HOLD, mins(10));
+    present.leave();
+    looks(&room);
+    let kept = line_of(&file, &seat).expect("it is kept");
+    assert_eq!(
+        (&kept["why"], &kept["by"]),
+        (&json!("ended"), &json!(["seat", "spoke"])),
+        "as ended, by a room's rules: {kept}"
+    );
+}

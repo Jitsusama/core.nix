@@ -22,7 +22,7 @@ use crate::store::Store;
 use crate::store::memory::Memory;
 
 /// The id of a session begun `ago` before now, as pi mints one.
-fn minted(ago: jiff::SignedDuration, mark: u8) -> String {
+pub(super) fn minted(ago: jiff::SignedDuration, mark: u8) -> String {
     let at = (jiff::Timestamp::now() - ago).as_millisecond();
     crate::fork::new_id(u64::try_from(at).expect("after 1970"), [mark; 10])
 }
@@ -49,9 +49,13 @@ fn left_for_kestrel(session: &str) -> Value {
 
 /// A room's node in `dir`, this process below `program`, whose record
 /// of every end began nine days ago and keeps `lines`, and which
-/// finds no seats kept; with the file it keeps the ends in. It has
-/// not looked.
-fn room_keeping(dir: &Path, program: Option<u32>, lines: &[Value]) -> (Shared<Memory>, PathBuf) {
+/// reads what seats `dir` keeps, none unless a case laid them; with
+/// the file it keeps the ends in. It has not looked.
+pub(super) fn room_keeping(
+    dir: &Path,
+    program: Option<u32>,
+    lines: &[Value],
+) -> (Shared<Memory>, PathBuf) {
     let mut room = room_below(dir, Some("\"fence\""), program);
     room.launches_as = Some(own_uid());
     room.carries = dir.join("carries.jsonl");
@@ -66,13 +70,13 @@ fn room_keeping(dir: &Path, program: Option<u32>, lines: &[Value]) -> (Shared<Me
 
 /// Has `room` read its sessions and look at them as it does each
 /// minute.
-fn looks(room: &Shared<Memory>) {
+pub(super) fn looks(room: &Shared<Memory>) {
     room.read_sessions();
     room.tell_idle();
 }
 
 /// The line the file of ends keeps of `session`, if any.
-fn line_of(file: &Path, session: &str) -> Option<Value> {
+pub(super) fn line_of(file: &Path, session: &str) -> Option<Value> {
     let kept = fs::read_to_string(file).expect("the file");
     (kept.lines())
         .filter_map(|line| serde_json::from_str::<Value>(line).ok())
