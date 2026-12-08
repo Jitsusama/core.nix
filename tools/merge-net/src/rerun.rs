@@ -347,7 +347,8 @@ pub fn said(done: &Rerun, commit: &str, log: &Path, stop: &str) -> Option<String
             "merge-net started changed-checks at {short} in this tree itself, its words \
              going to {log}, so start no other run here and change nothing in this tree \
              until it ends; it still runs, a quarter hour or more; {quiet}: merge again \
-             once it has passed"
+             from this tree, where the ask waits for the run to end, or from any once it \
+             has passed"
         )),
         Rerun::Runs => Some(format!(
             "merge-net's own run of changed-checks at {short} still runs, its words going \
@@ -444,8 +445,7 @@ fn speaks_with(
     }
     // `ready` sends a head to take main in and gate it: asked again
     // while that gate goes, the head would be weighed over it.
-    let here = |gate: &crate::going::Gate| gate.folder == folder && crate::going::alive(gate);
-    if gates.iter().any(here) {
+    if gated(folder, gates) {
         return true;
     }
     let shown = match manager.reached(&["show", &unit(folder), SHOWN]) {
@@ -460,6 +460,57 @@ fn speaks_with(
     // One that goes at another commit says nothing of the run at this.
     // A log that isn't there is of no run started here, so none speaks.
     std::fs::read_to_string(log(root, commit)).is_ok_and(|words| !passed(&words))
+}
+
+/// Whether one of the `gates` goes in the tree at `folder`.
+fn gated(folder: &Path, gates: &[crate::going::Gate]) -> bool {
+    let here = |gate: &crate::going::Gate| gate.folder == folder && crate::going::alive(gate);
+    gates.iter().any(here)
+}
+
+/// Whether a full run is seen going where `ready` can wait for it to
+/// end (`ready/turn.rs`): a gate that goes in the tree asked from, or
+/// the run `ready` started there at `commit`.
+///
+/// Less than `speaks` says. A run started from another tree, one
+/// stopped with no ending in its log, a folder that ends in no name
+/// and a manager that gave no answer each speak for the head, and
+/// none is seen going: nothing here says when such a run ends, so
+/// none is waited for.
+///
+/// Every ask of `ready` begins here, so the manager is asked only of
+/// a commit whose log is there and has no ending: a commit `ready`
+/// started no run at has no log, and one whose run ended says how.
+#[must_use]
+pub fn goes(commit: &str) -> bool {
+    let root = crate::state::State::from_env().root;
+    let gates = crate::going::folder()
+        .map(|folder| crate::going::gates(&folder))
+        .unwrap_or_default();
+    std::env::current_dir()
+        .is_ok_and(|here| goes_with(&root, &here, commit, &gates, &Manager::of_the_user()))
+}
+
+/// As `goes`, of the tree at `folder`, the `gates` that go and the
+/// manager `manager` reaches, for an asker whose state folder is `root`.
+fn goes_with(
+    root: &Path,
+    folder: &Path,
+    commit: &str,
+    gates: &[crate::going::Gate],
+    manager: &Manager,
+) -> bool {
+    if folder.file_name().is_none() {
+        return false;
+    }
+    if gated(folder, gates) {
+        return true;
+    }
+    let unended = |words: &String| !passed(words) && !failed(words);
+    std::fs::read_to_string(log(root, commit)).is_ok_and(|words| unended(&words))
+        && manager
+            .reached(&["show", &unit(folder), SHOWN])
+            .is_ok_and(|(_, shown)| going_at(&shown) == Some(commit))
 }
 
 /// What `offer` is asked: the change at `commit` in the tree at
@@ -1246,7 +1297,7 @@ mod tests {
         for done in [Rerun::Start, Rerun::Restart] {
             let said = said(&done, "c1", Path::new("/logs/c1.log"), "stop it").unwrap_or_default();
             assert!(
-                said.ends_with("merge again once it has passed") && !said.contains("nothing more"),
+                said.ends_with("or from any once it has passed") && !said.contains("nothing more"),
                 "a run started was said to be all that stands before the merge: {said}"
             );
         }
@@ -1449,6 +1500,105 @@ mod tests {
             assert_eq!(
                 spoke, speaks,
                 "{name}: whether a gate going in the tree speaks for its head was misread"
+            );
+        }
+    }
+
+    /// Whether a run at `c1` is seen going from the tree at `at`, for
+    /// `ready` to wait for, with what the manager was asked: beside
+    /// the `gates` that go, a log that says `words` where it is there,
+    /// and the unit a manager shows as `shown`.
+    fn seen_going(
+        name: &str,
+        at: &Path,
+        gates: &[crate::going::Gate],
+        (words, shown): (Option<&str>, Option<&str>),
+    ) -> (bool, Vec<String>) {
+        let root = state(name);
+        if let Some(words) = words {
+            let log = log(&root, "c1");
+            std::fs::create_dir_all(log.parent().unwrap()).unwrap();
+            std::fs::write(&log, words).unwrap();
+        }
+        let stand_ins = StandIns::new(&format!("rerun-{name}"), "machine");
+        if let Some(shown) = shown {
+            stand_ins.shows(shown);
+        }
+        let seen = stand_ins.with(nothing, |manager| {
+            goes_with(&root, at, "c1", gates, manager)
+        });
+        let _ = std::fs::remove_dir_all(&root);
+        (seen, stand_ins.asked())
+    }
+
+    // `ready` waits for a run that ends by itself. One that speaks
+    // for a head without being seen going would be waited for in
+    // vain: a unit at another commit or one that ended, a log that
+    // says how its run ended, and a manager that gave no answer.
+    #[test]
+    fn only_its_own_run_seen_going_at_the_head_is_one_to_wait_for() {
+        let folder = Path::new("/trees/a-tree");
+        let unit = |at: &str, state: &str| {
+            format!("Description={AT}{at}\nActiveState={state}\nMainPID=7\n")
+        };
+        let (going, ended) = ("along the way\n", ending("c1", Some(1)));
+        let (here, soon) = (unit("c1", "active"), unit("c1", "activating"));
+        let (elsewhere, over) = (unit("c0", "active"), unit("c1", "inactive"));
+        for (name, words, shown, goes) in [
+            ("goes-none", going, None, false),
+            ("goes-here", going, Some(&here), true),
+            ("goes-soon", going, Some(&soon), true),
+            ("goes-another", going, Some(&elsewhere), false),
+            ("goes-over", going, Some(&over), false),
+            ("goes-ended", ended.as_str(), Some(&here), false),
+        ] {
+            let shown = shown.map(String::as_str);
+            let (seen, _) = seen_going(name, folder, &[], (Some(words), shown));
+            assert_eq!(
+                seen, goes,
+                "{name}: whether a run is seen going, for ready to wait for, was misread"
+            );
+        }
+        // Every ask begins here: one of a commit no run was started
+        // at asks the manager nothing.
+        let (seen, asked) = seen_going("goes-unlogged", folder, &[], (None, Some(&here)));
+        assert!(
+            !seen && asked.is_empty(),
+            "a commit with no log of a run was asked after: {asked:?}"
+        );
+        let root = state("goes-silent");
+        std::fs::create_dir_all(root.join("reruns")).unwrap();
+        std::fs::write(log(&root, "c1"), going).unwrap();
+        let stand_ins = StandIns::new("rerun-goes-silent", "plain");
+        let bound = ["/bin/sh", "-c", "exit 126", "timeout"];
+        let silent = stand_ins.within(&bound, nothing, |manager| {
+            goes_with(&root, folder, "c1", &[], manager)
+        });
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(
+            !silent,
+            "a manager that gave no answer was read as holding a run to wait for"
+        );
+    }
+
+    // A gate that goes in the tree asked from is waited for whatever
+    // the log says, and one that ended, goes elsewhere or goes in a
+    // folder that names no tree isn't.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_gate_going_in_the_asking_tree_is_one_to_wait_for() {
+        let folder = Path::new("/trees/a-tree");
+        for (name, at, gate, goes) in [
+            ("goes-g-here", folder, gate_in("/trees/a-tree", 0), true),
+            ("goes-g-over", folder, gate_in("/trees/a-tree", 1), false),
+            ("goes-g-else", folder, gate_in("/trees/b", 0), false),
+            ("goes-g-none", Path::new("."), gate_in(".", 0), false),
+        ] {
+            let (seen, asked) = seen_going(name, at, &[gate], (None, None));
+            assert!(
+                seen == goes && asked.is_empty(),
+                "{name}: whether a gate is seen going, for ready to wait for, was misread, \
+                 or the manager was asked: {asked:?}"
             );
         }
     }

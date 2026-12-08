@@ -28,10 +28,11 @@
 //!   own. A pass sent to a lent builder, or brought from another
 //!   machine, left what it built there, so each check named would be
 //!   built here from nothing, beside the person's work.
-//! - a gate goes in the tree asked from, or a run of changed-checks
-//!   that `ready` started itself at the head, from any tree, goes on,
-//!   didn't pass or can't be asked after. A full run speaks for its
-//!   head, and nothing narrower is weighed over it.
+//! - a run of changed-checks that `ready` started itself at the head
+//!   didn't pass, was stopped, goes from another tree or can't be
+//!   asked after. A full run speaks for its head, and nothing narrower
+//!   is weighed over it. One seen going in the tree asked from, as a
+//!   gate there is, was waited for before any of this (`turn.rs`).
 //! - `needs` wasn't heard, or named a VM test that nix didn't speak
 //!   for, or one the merge builds otherwise than the head does, but
 //!   for the desktop's pace test at a head no more than ninety minutes
@@ -53,8 +54,10 @@
 //! but for two that ask nothing of them: the machine builds none of
 //! its own checks, or kept no run that passed with its names. Those
 //! aren't said (`Uncarried::quietly`), and the first is met before
-//! any other, so on such a machine none is said. A full run is said
-//! still: the lines after don't always name it. Of the 346 answers one
+//! any other, so on such a machine none is said. A full run that
+//! goes where the ask sees it is waited for and not said; one that
+//! didn't pass, or that the ask can't see the end of, is said still:
+//! the lines after don't always name it. Of the 346 answers one
 //! room kept to 8 December, one said a cause, for a VM test.
 //!
 //! Where a nix file is among those main moved that left the pass
@@ -235,8 +238,8 @@ fn cheaply(asked: &Asked) -> Result<Vec<String>, Uncarried> {
     }
     if asked.full_run {
         return Err(Uncarried::owed(
-            "a gate goes in this tree, or a run of changed-checks that merge-net started \
-             at this head goes on, didn't pass or can't be asked after, and a full run \
+            "a run of changed-checks that merge-net started at this head didn't pass, was \
+             stopped, goes from another tree or can't be asked after, and a full run \
              speaks for its head"
                 .to_owned(),
         ));

@@ -49,12 +49,17 @@ fn mains_head() -> Result<String, String> {
 /// What `weigh` answers of `commit` against origin's main, its yes said
 /// through [`yes`], so only where main still stood. The commit is named
 /// once: `HEAD`, asked of a tree that commits meanwhile, would have a
-/// later round weigh another head.
+/// later round weigh another head. A full run that goes at it is
+/// waited for first (`turn.rs`), before main is read, so the head is
+/// weighed against the main that is once that run has ended.
 pub fn asked(
     commit: &str,
     weigh: &dyn Fn(&str, &str) -> Result<ExitCode, String>,
 ) -> Result<ExitCode, String> {
     let commit = git(&["rev-parse", "--verify", &format!("{commit}^{{commit}}")])?;
+    if super::turn::here(&commit) == super::turn::Waited::Still {
+        return Ok(ExitCode::FAILURE);
+    }
     asked_with(&|main| weigh(&commit, main), &mains_head, &|line| {
         eprintln!("merge-net: {line}");
     })
