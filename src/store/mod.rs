@@ -68,6 +68,13 @@ pub fn refused_as_anothers(why: String) -> io::Error {
     io::Error::new(io::ErrorKind::PermissionDenied, Anothers(why))
 }
 
+/// The key a link writes into a message it files
+/// ([`Store::file_message`]), true: this machine's own word that the
+/// line lies in its day's folder, told to nobody. It is no part of
+/// what a line says, so a closed folder weighs no words by it and
+/// takes it from no file another account laid.
+pub(crate) const FILED: &str = "filed";
+
 /// Why a parked presence stood against the node's own presence of its
 /// session ([`Store::put_own_presence`]), as that refusal says after
 /// whose the session is: the process it names may be long gone, so

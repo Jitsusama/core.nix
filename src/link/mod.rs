@@ -6817,8 +6817,14 @@ impl<S: Store> End<S> {
             // over a link is no word said here, whatever label it lacks.
             let here = (self.homed.may_be_kept_as_a_workers() && !heard_over_a_link(&held))
                 .then_some(self.here.as_str());
-            let held = unmarked(held);
-            if held == said_on_worker(body.clone(), other) {
+            // Nor is this machine's word that it filed the line any
+            // part of them, nor the worker's own word of that, which
+            // is struck as a line is kept: with it weighed, a filed
+            // line its worker said again was a line in the log each
+            // time, a day of them where a reading back was cut short
+            // (council 000136: F1, F15, F19).
+            let held = unfiled(unmarked(held));
+            if held == said_on_worker(unfiled(body.clone()), other) {
                 return Some(Untaken::Held);
             }
             let cant = "which a worker can't write over";
@@ -14213,7 +14219,7 @@ fn heard_from(mut body: Value, machine: &str) -> Value {
 /// F9, F17, F23) nothing said so, and a filed line went on by each
 /// other link whose reach was before its stamp, a keep later, and
 /// woke a room's seat at its node's next read of the store whole.
-const FILED: &str = "filed";
+const FILED: &str = store::FILED;
 
 /// The lowest stamp an id stamped in milliseconds holds: thirteen
 /// digits, as the store's tidy asks of a name that says a time.

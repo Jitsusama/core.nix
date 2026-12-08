@@ -85,8 +85,17 @@ const STAGED: &str = ".mycelium.tmp";
 const STAGED_KEPT: i64 = 60 * 60 * 1000;
 
 /// What a message says that only a node writes: where it was said or
-/// heard, and which realm it crossed from or is for.
-const NODES_WORDS: [&str; 4] = ["worker", "heardFrom", "fromRealm", "forRealm"];
+/// heard, which realm it crossed from or is for, and that a link
+/// here filed it. Until council 000136 (F2, F20) the last was taken
+/// from any account, and a line laid saying it was heard on its own
+/// machine and sent by no link.
+const NODES_WORDS: [&str; 5] = [
+    "worker",
+    "heardFrom",
+    "fromRealm",
+    "forRealm",
+    crate::store::FILED,
+];
 
 /// Why a file with no copy is no message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
