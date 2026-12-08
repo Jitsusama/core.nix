@@ -71,10 +71,12 @@ impl Part {
 }
 
 /// What Vim says of a closed fold of so many lines, before the fold's
-/// first line.
+/// first line. Vim sets the count in three squares; here it's as wide
+/// as it is, since this tree pads nothing to a width by hand
+/// (docs/commands.md), and a count of two figures reads the same.
 fn fold(rows: usize) -> String {
     let lines = if rows == 1 { "line" } else { "lines" };
-    format!("+--{rows:>3} {lines}: ")
+    format!("+-- {rows} {lines}: ")
 }
 
 /// The parts a screen falls into, from the first row it keeps to its
@@ -223,7 +225,7 @@ mod tests {
             parted(&of(&screen)),
             [
                 ("I looked.", 0, 3),
-                ("+--  5 lines: $ ls", 3, 5),
+                ("+-- 5 lines: $ ls", 3, 5),
                 ("Done: it is Fixed.", 8, 1),
             ],
             "an answer keeps its paragraphs, and boxes a blank row apart are one fold"
@@ -240,7 +242,7 @@ mod tests {
             parted(&of(&screen)),
             [
                 ("A lit word  in it.", 0, 1),
-                ("+--  1 line: $ ls", 1, 1),
+                ("+-- 1 line: $ ls", 1, 1),
                 ("After.", 2, 1),
             ],
             "a row is a box's where its first square is"
@@ -275,9 +277,9 @@ mod tests {
         assert_eq!(
             parted(&of(&screen)),
             [
-                ("+--  1 line: $ ls", 0, 1),
+                ("+-- 1 line: $ ls", 0, 1),
                 ("ok", 1, 1),
-                ("+--  1 line: ", 2, 1)
+                ("+-- 1 line: ", 2, 1)
             ]
         );
     }
@@ -318,7 +320,7 @@ mod tests {
         let after = of(&screen)[1].clone();
         assert_eq!(after.key, before.key, "the fold's first line is its key");
         assert_eq!((before.rows, after.rows), (1, 8), "and it grew by each row");
-        assert_eq!(after.says, "+--  8 lines: $ ls");
+        assert_eq!(after.says, "+-- 8 lines: $ ls");
     }
 
     #[test]
@@ -383,10 +385,10 @@ mod tests {
         let held = |row: usize| holding(&parts, row).map(|part| part.says.as_str());
         assert_eq!(held(0), None, "a row over the first part");
         assert_eq!(held(1), Some("one"));
-        assert_eq!(held(2), Some("+--  1 line: two"));
+        assert_eq!(held(2), Some("+-- 1 line: two"));
         assert_eq!(
             held(5),
-            Some("+--  1 line: two"),
+            Some("+-- 1 line: two"),
             "a row under the last part"
         );
     }

@@ -15,7 +15,6 @@ use crate::cells::{self, Cell, Order, Standing};
 use crate::finder::{self, Choice, Found, Lists, Shows};
 use crate::frame::{Caret, Frame};
 use crate::modes::{Mode, Move, Step};
-use crate::outline;
 use crate::reach::{Answered, Asked};
 
 mod levels;
@@ -273,14 +272,23 @@ impl<Out: Write> Window<Out> {
     /// On something he said, Return opens the cell it went to, or
     /// says that the node holds that cell no more. On a part of the
     /// cell's screen, Return puts the list away and takes the
-    /// window's own cursor to that part, the keys the window's still.
+    /// window's own cursor to that part, the keys the window's still,
+    /// and lists the parts anew where that one is there no more.
     pub(super) fn open_chosen(&mut self) {
         if self.finding.lists == Lists::Outline {
             // A cell goes on writing under its outline, and a screen
             // that keeps no more rows loses one at its top for each:
-            // where a part is now is read as he goes to it.
+            // where a part is now is read as he goes to it. One that
+            // isn't there now is gone to nowhere: the list is as the
+            // screen is, for him to choose from again.
+            let was = self.finding.choice.keyed(&self.finding.found);
             self.find();
             self.finding.choice.settle(&self.finding.found);
+            if self.finding.choice.keyed(&self.finding.found) != was {
+                let changed = "the screen changed: its parts as they are now";
+                self.modes.note = Some(vec![changed.to_owned()]);
+                return;
+            }
         }
         let chosen = self.finding.choice.row(&self.finding.found);
         let cell = match chosen.cloned() {
@@ -341,11 +349,7 @@ impl<Out: Write> Window<Out> {
     pub(super) fn outlines(&mut self) {
         self.finding.lists = Lists::Outline;
         self.choose(Step::First);
-        let (parts, stands) = self.joined.outline();
-        if let Some(part) = outline::holding(&parts, stands) {
-            let choice = &mut self.finding.choice;
-            choice.rest_on(&part.key, &self.finding.found);
-        }
+        self.rests_where_he_stands();
     }
 
     /// Opens the cell this window showed before the one it shows now,

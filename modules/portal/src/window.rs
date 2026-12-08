@@ -2126,7 +2126,7 @@ mod tests {
         // The box between the answers is one row, said as a closed
         // fold is, and its lines are the preview.
         opened.type_in("k");
-        assert_eq!(outlined(&opened).1, "+--  2 lines: $ ls");
+        assert_eq!(outlined(&opened).1, "+-- 2 lines: $ ls");
         assert_eq!(previewed(&opened, "$ ls")[..2], ["$ ls", "src"]);
         opened.type_in("k");
         assert_eq!(outlined(&opened).1, "I looked at it.");
@@ -2136,12 +2136,15 @@ mod tests {
         let (titled, _) = outlined(&opened);
         assert!(titled.ends_with("  1 of 3"), "one part holds it: {titled}");
         assert_eq!(previewed(&opened, "src")[..2], ["src", ""]);
+        let above = floated(&opened).iter().any(|row| row == "$ ls");
+        assert!(!above, "the preview begins over the line that holds it");
         // Return puts the list away and goes to that line, the keys
         // the window's still.
         let went = Instant::now();
         opened.returns(went);
         let rows = opened.rows();
-        assert_eq!(rows[0], "I looked at it.", "the finder still floats");
+        let floats = rows.iter().any(|row| row.contains("Outline"));
+        assert!(!floats, "the finder still floats: {rows:#?}");
         assert!(rows[23].starts_with(" NOR "), "{:?}", rows[23]);
         let caret = opened.window.frame().caret.expect("a caret");
         assert_eq!((caret.column, caret.row), (1, 3), "the line that holds it");
@@ -2149,16 +2152,24 @@ mod tests {
         // out to the list that names it, on its row, and Return goes
         // in to it again, on its first part.
         opened.type_in("gO");
-        assert_eq!(outlined(&opened).1, "+--  2 lines: $ ls");
+        assert_eq!(outlined(&opened).1, "+-- 2 lines: $ ls");
         opened.type_in("-");
         let (_, named) = outlined(&opened);
         assert!(named.starts_with("Outline  "), "{named}");
         assert!(named.ends_with("  3"), "three parts: {named}");
         opened.returns(went + Duration::from_secs(4));
-        assert_eq!(outlined(&opened).1, "I looked at it.");
+        assert_eq!(outlined(&opened).1, "+-- 2 lines: $ ls");
         opened.returns(went + Duration::from_secs(8));
         let caret = opened.window.frame().caret.expect("a caret");
-        assert_eq!((caret.column, caret.row), (0, 0), "the first part's start");
+        assert_eq!((caret.column, caret.row), (1, 2), "the box's first line");
+        // An outline closed leaves no list of parts behind it: the
+        // finder floated next lists cells.
+        opened.type_in("gO");
+        opened.type_in("ZZ");
+        opened.finds();
+        let rows = floated(&opened);
+        let titled = rows.iter().find(|row| row.starts_with("Cells  "));
+        assert!(titled.is_some(), "the finder lists no cells: {rows:#?}");
     }
 
     #[test]
@@ -2185,6 +2196,33 @@ mod tests {
         let caret = opened.window.frame().caret.expect("a caret");
         assert_eq!(rows[usize::from(caret.row)], "It is the key.");
         assert_eq!((caret.column, caret.row), (0, 6), "where it is now");
+    }
+
+    #[test]
+    fn return_on_a_part_the_cell_has_drawn_over_lists_the_parts_as_they_are_now() {
+        let script = "stty -echo; printf 'I looked at it.\\n\\n'; \
+            printf '\\033[48;5;236m $ ls \\033[m\\n'; printf 'It is the key.\\nready\\n'; \
+            read -r go; printf '\\033[2J\\033[H\\033[3J'; printf 'Begun anew.\\ndone\\n'; \
+            sleep 30";
+        let mut opened = opened_in(script, (60, 24));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.type_in("gO");
+        assert_eq!(outlined(&opened).1, "It is the key.");
+        opened.told_until("done");
+        // The part he chose is on the screen no more, so Return goes
+        // nowhere: the list stays, of the parts there now, and says
+        // why.
+        opened.returns(Instant::now());
+        let (titled, chosen) = outlined(&opened);
+        assert!(titled.ends_with("  1 of 1"), "one part now: {titled}");
+        assert_eq!(chosen, "Begun anew.");
+        let line = opened.rows().swap_remove(23);
+        assert!(line.contains("the screen changed"), "{line:?}");
+        // And Return on what's there now goes to it.
+        opened.returns(Instant::now() + Duration::from_secs(4));
+        let caret = opened.window.frame().caret.expect("a caret");
+        assert_eq!((caret.column, caret.row), (0, 0), "the part that's there");
     }
 
     #[test]

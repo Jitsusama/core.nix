@@ -505,7 +505,7 @@ pub struct Choice {
 
 impl Choice {
     /// The key of the row the choice is at.
-    fn keyed(&self, found: &[impl Keyed]) -> Option<String> {
+    pub fn keyed(&self, found: &[impl Keyed]) -> Option<String> {
         found.get(self.at).map(|row| row.key().to_owned())
     }
 
@@ -961,7 +961,8 @@ fn list(
         // before its address, which the preview says too.
         let least = asks.as_ref().map_or(NAME, |asks| brief + 2 + width(asks));
         let mut end = first + across;
-        if named >= least + 2 + wide {
+        // A row with no hint keeps the squares one would end it in.
+        if wide > 0 && named >= least + 2 + wide {
             end -= u16::try_from(wide).unwrap_or(across);
             frame.write(end, row, &said.hint, hint, across);
             named -= wide + 2;

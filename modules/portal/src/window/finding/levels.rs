@@ -130,6 +130,9 @@ impl<Out: Write> Window<Out> {
     /// into a folder: nothing is typed over it, the choice is on its
     /// first row, and the keys stay the prompt's or the list's. Where
     /// it's a quest's cells he goes in to, `quest` is its id and name.
+    /// The outline is gone in to on the part he stands in, as `g O`
+    /// floats it: its first row is the oldest the screen keeps, as
+    /// far from what he reads as the list goes.
     pub(super) fn goes_in(&mut self, lists: Lists, quest: Option<(String, String)>) {
         let mut outer = std::mem::take(&mut self.finding.outer);
         outer.push(self.sought().unwrap_or_default().to_owned());
@@ -139,5 +142,19 @@ impl<Out: Write> Window<Out> {
         self.finding.quest = quest;
         self.modes.relisted(String::new());
         self.choose(Step::First);
+        if lists == Lists::Outline {
+            self.rests_where_he_stands();
+        }
+    }
+
+    /// Rests the outline's choice on the part the window's own cursor
+    /// is in, or the nearest above it, and leaves it on the first
+    /// where the cursor is over every part.
+    pub(super) fn rests_where_he_stands(&mut self) {
+        let (parts, stands) = self.joined.outline();
+        if let Some(part) = outline::holding(&parts, stands) {
+            let choice = &mut self.finding.choice;
+            choice.rest_on(&part.key, &self.finding.found);
+        }
     }
 }

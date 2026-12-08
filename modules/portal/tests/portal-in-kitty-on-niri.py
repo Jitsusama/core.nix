@@ -118,7 +118,7 @@ SPOKEN = "occupied"
 # Then a word of the second box's first line, how the finder's title counts
 # the parts that hold it, and that line as it's yanked, without the blanks
 # the box is painted with.
-FOLDED = "+--  4 lines: Does the gate run on a room yet?"
+FOLDED = "+-- 4 lines: Does the gate run on a room yet?"
 WITHIN_IT = "room-7"
 NARROWED = "1 of 3"
 WENT = "$ gate --on room-7"
