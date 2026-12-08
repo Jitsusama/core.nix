@@ -99,6 +99,141 @@ fn a_home_mark_below_its_key_is_read_from_the_next_line_alone() {
     }
 }
 
+// Machine security's ruling on a row of our council's: a letter that
+// can't be seen above or on the line that opens a README's front
+// matter made it a README with none, to an answer and the share
+// alike, so a mark a person laid after in the front matter they saw
+// was void. The opening is read as a person sees it: with what can't
+// be seen taken off it and off the lines above it, and with a line
+// ended where any reader of text ends one. A key is read so too.
+#[test]
+fn a_home_mark_is_read_in_the_front_matter_a_person_sees() {
+    for front in [
+        "\u{200b}---\ndocuments: home\n---\n",
+        "\u{1}---\ndocuments: home\n---\n",
+        "---\u{200d}\ndocuments: home\n---\n",
+        "-\u{2060}--\ndocuments: home\n---\n",
+        "\u{2060}\n \u{200e}\n---\ndocuments: home\n---\n",
+        "\u{feff}\u{200b}---\ndocuments: home\n---\n",
+        "\u{85}---\ndocuments: home\n---\n",
+        "\u{2028}---\ndocuments: home\n---\n",
+        "---\u{2028}status: active\ndocuments: home\n---\n",
+        "---\u{2029}documents: home\u{2029}---\u{2029}",
+        "---\u{c}documents: home\n---\n",
+        "---\ndocu\u{200b}ments: home\n---\n",
+        "---\ndocuments:\n\u{200b}  - home\n---\n",
+        // Each kind of letter that draws as nothing, and a blank line
+        // of spaces no key lays.
+        "\u{61c}---\ndocuments: home\n---\n",
+        "\u{3164}\n---\ndocuments: home\n---\n",
+        "---\u{fe0f}\ndocuments: home\n---\n",
+        "\u{e0041}---\ndocuments: home\n---\n",
+        "\u{a0}\n\u{3000}\n---\ndocuments: home\n---\n",
+        // Each line end only some readers keep.
+        "---\u{b}documents: home\n---\n",
+        "---\u{1c}documents: home\n---\n",
+        "---\u{1d}documents: home\n---\n",
+        "---\u{1e}documents: home\n---\n",
+        "---\u{85}documents: home\n---\n",
+        // A reader may keep some of those line ends and not others.
+        "-\u{2028}--\ndocuments: home\n---\n",
+        "\u{2028}---\nstatus: a\u{2028}---\ndocuments: home\n---\n",
+        "\u{2028}-\u{c}--\ndocuments: home\n---\n",
+        "\u{2028}---\n# -----\u{1c}---\u{1c}\nstatus: active\ndocuments: home\n---\n",
+        // So where one is, no reading is sure of where a front matter
+        // closes, and a whole line that says the mark keeps them.
+        "---\u{2028}# ---\u{1c}---\u{1c}\nstatus: active\ndocuments: home\n---\n",
+        "---\u{2028}status: active\u{2028}---\u{2028}documents: home\n",
+    ] {
+        let (dir, documents) = kept(front, HOVERS);
+        assert_eq!(
+            asked(&documents, PLAN),
+            Ok(Document::Kept(Kept::Home)),
+            "a quest opening {front:?} keeps its documents home"
+        );
+        assert!(
+            kept_home(dir.path(), KESTRL),
+            "and a link that asks before it answers is told so: {front:?}"
+        );
+    }
+    // What a person sees no mark in holds none.
+    for front in [
+        "\u{200b}---\nstatus: active\n---\n",
+        "x\u{200b}---\ndocuments: home\n---\n",
+        "\u{200b} ---\ndocuments: home\n---\n",
+        "\u{200b}\t---\ndocuments: home\n---\n",
+        "---\u{2028}status: active\u{2028}---\u{2028}# Documents\n",
+        "\u{2010}\u{2010}\u{2010}\ndocuments: home\n\u{2010}\u{2010}\u{2010}\n",
+    ] {
+        let (dir, _documents) = kept(front, HOVERS);
+        assert!(
+            !kept_home(dir.path(), KESTRL),
+            "a quest opening {front:?} says no word for its documents"
+        );
+    }
+}
+
+// The same reading, of this machine's README on its disk, for the
+// weighing of a worker's README against it.
+#[test]
+fn this_machines_readme_says_a_mark_behind_what_cant_be_seen() {
+    for (readme, says) in [
+        ("\u{200b}---\nid: a\ndocuments: home\n---\n", "Ok(Marked)"),
+        ("\u{1}\n---\nid: a\ndocuments: home\n---\n", "Ok(Marked)"),
+        ("---\u{200d}\nid: a\ndocuments: home\n", "Ok(Marked)"),
+        (
+            "---\nid: a\ndocuments: home\u{2028}---\u{2028}# A Quest\u{2028}",
+            "Ok(Marked)",
+        ),
+        ("\0# A Quest\u{2028}documents: home\u{2028}", "Ok(Marked)"),
+        // Left open under each reading, a line that says it under
+        // either says it.
+        (
+            "---\nid: a\ndocuments:\u{2028}  - home\u{2028}",
+            "Ok(Marked)",
+        ),
+        // Left open under one reading and closed with no mark under
+        // the other, or opened under one alone: nothing certain.
+        ("---\nid: a\u{2028}---\u{2028}x\n", "Ok(Unsure)"),
+        ("---\u{c}id: a\n", "Ok(Unsure)"),
+        ("\u{200b}---\nid: a\n---\n# A Quest\n", "Ok(Unmarked)"),
+        ("\u{200b}---\nid: a\n", "Ok(Unsure)"),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        write(dir.path(), &format!("{KESTRL}/README.md"), readme);
+        let read = format!("{:?}", readme_says_home(dir.path(), KESTRL));
+        assert_eq!(read, says, "a README that begins {readme:?}");
+    }
+}
+
+// What kept a quest's documents home before the opening was read as
+// a person sees it keeps them still: the wider reading only finds
+// more front matters and more marks, and takes none away. A line
+// that closes a front matter only once what can't be seen is taken
+// off it closes none, and a mark below a line end only some readers
+// keep is a mark on its line as it was.
+#[test]
+fn a_home_mark_read_before_the_opening_was_read_as_seen_is_read_still() {
+    for front in [
+        "---\nstatus: active\n---\u{200b}\ndocuments: home\n---\n",
+        "---\nstatus: active\n---\u{2028}documents: home\n---\n",
+        "---\ndocuments: \u{200b}\n---\n",
+        "---\ndocuments:\u{2028}home\n---\n",
+        "\u{feff}\n\t \n---\ndocuments: home\n---\n",
+    ] {
+        let (dir, documents) = kept(front, HOVERS);
+        assert_eq!(
+            asked(&documents, PLAN),
+            Ok(Document::Kept(Kept::Home)),
+            "a quest opening {front:?} keeps its documents home"
+        );
+        assert!(
+            kept_home(dir.path(), KESTRL),
+            "and a link that asks before it answers is told so: {front:?}"
+        );
+    }
+}
+
 // What this machine's README says of the mark on its disk, to the
 // weighing of a worker's README against it, read beside the reader:
 // the mark wherever a line says it or it can't be known that none
