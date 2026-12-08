@@ -5440,7 +5440,7 @@ onLinux {
             in
             if strays == [ ] then { read = true; } else { failed = lib.head strays; };
           # What strayScan is handed for a line that holds WORD.
-          holding = word: {
+          lineHolding = word: {
             what = "'${word}'";
             says = lib.hasInfix word;
           };
@@ -6784,8 +6784,8 @@ onLinux {
               strayScan "which this check reads in src/link/mod.rs alone"
                 (lib.filter (held: held.file != "src/link/mod.rs") linkFiles)
                 [
-                  (holding "carrying_back")
-                  (holding "CarryingBack")
+                  (lineHolding "carrying_back")
+                  (lineHolding "CarryingBack")
                 ]
             )
             && reading (
@@ -6794,7 +6794,7 @@ onLinux {
                   what = "an attribute that names a `path`";
                   says = line: builtins.match "[[:space:]]*#!?\\[.*path.*" line != null;
                 }
-                (holding "include!(")
+                (lineHolding "include!(")
               ]
             )
             && reading (ofLink (countScan "src/link/mod.rs" linked "/*" 0))
@@ -7000,7 +7000,7 @@ onLinux {
                         inherit lines;
                       }
                     ]
-                    [ (holding "more") ] == {
+                    [ (lineHolding "more") ] == {
                     read = true;
                   }
                 )
@@ -7023,7 +7023,7 @@ onLinux {
                         inherit lines;
                       }
                     ]
-                    [ (holding "more") ]
+                    [ (lineHolding "more") ]
                 ))
                 [
                   {
