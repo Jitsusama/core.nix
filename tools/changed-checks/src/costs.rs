@@ -200,6 +200,12 @@ pub fn learn(costs: &mut Costs, chunk: &[String], took: Duration) {
 /// word that one was: its keeps after that ask for their turn once
 /// and don't wait, as whatever held the turn likely holds it still.
 pub fn take_in(at: &Path, unkept: &AtomicBool, chunk: &[String], took: Duration) {
+    take_in_asking(at, unkept, chunk, took, ASKS);
+}
+
+/// [`take_in`], asking for the turn `asks` times where no keep of the
+/// evaluation was given up.
+fn take_in_asking(at: &Path, unkept: &AtomicBool, chunk: &[String], took: Duration, asks: u32) {
     static SAID: AtomicBool = AtomicBool::new(false);
     // One name serves every keep, as each has its turn: what a keep
     // killed before its rename left there, the next writes over.
@@ -207,7 +213,7 @@ pub fn take_in(at: &Path, unkept: &AtomicBool, chunk: &[String], took: Duration)
     let asks = if unkept.load(Ordering::Relaxed) {
         1
     } else {
-        ASKS
+        asks
     };
     let written = turn(&at.with_extension("lock"), asks).and_then(|turn| {
         let written = read(at)
@@ -519,6 +525,12 @@ mod tests {
     // had learnt.
     #[test]
     fn keeps_made_at_once_each_stay() {
+        // A minute of asks, where a run's keep waits a second: the case
+        // is of what two keeps write, not of how long one waits. On
+        // 8 December, built on a loaded machine whose disk was slow to
+        // sync, one of these 96 keeps outwaited its second, the 22
+        // after it asked once each, and a change's merge check failed.
+        const PATIENT: u32 = 6_000;
         let cache = Scratch::new("costs-at-once");
         let at = keeping(&cache, "x86_64-linux");
         let all = named("check", 96);
@@ -528,7 +540,7 @@ mod tests {
                 let (at, unkept) = (&at, &unkept);
                 scope.spawn(move || {
                     for one in mine.chunks(1) {
-                        take_in(at, unkept, one, Duration::from_secs(8));
+                        take_in_asking(at, unkept, one, Duration::from_secs(8), PATIENT);
                     }
                 });
             }
