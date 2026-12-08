@@ -79,6 +79,9 @@ fn line(m: &Measure) -> String {
 /// count, so a row within its target can hold one.
 /// The claims of his rule are one a message, not one a cell, so only some
 /// senders are named, as [`ruled_named`] picks them, and the rest counted.
+/// A day's writes to the drive name every line they hold, each being of
+/// its own kind: counting the last away would hide the slices that wrote
+/// most behind who dirtied its pages.
 fn behind(m: &Measure) -> Vec<String> {
     if m.key == spent::KEY || m.key == SAID_NONE || m.key == SAID_FIXED {
         return m.behind.iter().map(|line| format!("  {line}")).collect();
@@ -104,8 +107,13 @@ fn behind(m: &Measure) -> Vec<String> {
     if pains {
         return m.behind.iter().map(|line| format!("  {line}")).collect();
     }
-    let mut named: Vec<String> = m.behind.iter().take(NAMED).cloned().collect();
-    let rest = m.behind.len().saturating_sub(NAMED);
+    let most = if m.key == wear::WRITTEN {
+        wear::SAID
+    } else {
+        NAMED
+    };
+    let mut named: Vec<String> = m.behind.iter().take(most).cloned().collect();
+    let rest = m.behind.len().saturating_sub(most);
     if rest > 0 {
         named.push(format!("and {rest} more"));
     }
@@ -326,6 +334,29 @@ mod tests {
             owner: "OWNER".to_owned(),
             behind: behind.iter().map(|b| (*b).to_owned()).collect(),
         }
+    }
+
+    #[test]
+    fn a_days_writes_past_the_target_name_all_four_of_their_lines() {
+        let lines = [
+            "2.0 TB in the 24.0 hours since",
+            "of 9 pages dirtied in a 180 s count: nix in build.slice 100%",
+            "1.5 TB of the kernel's 2.0 TB charged to no slice",
+            "most after it: build.slice 0.3 TB",
+        ];
+        let mut day = measure(Class::Functional, 2.0, &lines);
+        day.key = wear::WRITTEN.to_owned();
+        day.target = Some(wear::WRITTEN_TARGET);
+        assert_eq!(
+            shown_lines(Class::Functional, &[&day])[1],
+            format!("  {}", lines.join("; ")),
+            "a day's writes past the target counted one of its four lines away"
+        );
+        day.behind.push("a fifth".to_owned());
+        assert!(
+            shown_lines(Class::Functional, &[&day])[1].ends_with("0.3 TB; and 1 more"),
+            "a fifth line behind a day's writes wasn't counted"
+        );
     }
 
     #[test]

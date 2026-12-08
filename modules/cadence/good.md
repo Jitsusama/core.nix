@@ -117,7 +117,10 @@ holding a space, as one broken across two lines does, is counted too.
   shows on the card today, where the share used moves a percent in about two and a half weeks at
   that rate. A day past the target says who the kernel charged its writes to: the share charged
   to no slice first, then the slices that wrote most, since on 8 December the units running
-  accounted for under a third of a day's 2 TB.
+  accounted for under a third of a day's 2 TB. Where the machine left a count of who dirtied
+  the pages written, the day names the three commands that dirtied most before those, each with
+  its slice and its share of the count, and a count left that can't be read is said after them
+  with why. The card names all of these lines and counts none away.
 
 ## Sessions Here
 

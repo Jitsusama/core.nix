@@ -9,7 +9,10 @@
 //! A count is one dirtying, not a byte written, so each is said as its
 //! share of the count's whole. Its rows are by cgroup; here they are
 //! summed by the nearest slice, since a session's or a build's cgroup is
-//! new each time and its slice is what stays.
+//! new each time and its slice is what stays. A slice is taken only
+//! where systemd's tree puts one, and one of an account's own manager is
+//! said as the user's, so a cgroup an account makes and names as the
+//! system's slice isn't said as it.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -19,7 +22,7 @@ use std::path::Path;
 use jiff::Timestamp;
 use serde_json::Value;
 
-use crate::hour::measures::Measure;
+use crate::hour::measures::{Measure, ruled};
 
 /// Where a workstation leaves its last count.
 pub const LEFT: &str = "/run/drive-dirtiers/last.json";
@@ -35,6 +38,14 @@ const FRESH_WITHIN: i64 = 2 * 3600;
 /// How many dirtiers are named.
 const NAMED: usize = 3;
 
+/// The most of a name that is said, in characters: a command's is at
+/// most fifteen bytes, and a cgroup's whatever its maker chose.
+const LONGEST: usize = 40;
+
+/// The marks a name may hold beside letters and digits and still be said
+/// bare, as systemd's names and most commands' do.
+const BARE: &str = "._@:+-/";
+
 /// What the line opens with where the count can't be said.
 const UNREAD: &str = "who dirtied its pages unread";
 
@@ -48,29 +59,38 @@ const NO_SLICE: &str = "no slice";
 const GONE: &str = "a cgroup gone before it was named";
 
 /// Says who dirtied the pages behind `written`, the day's writes, from
-/// the count left at `left`, second among its lines so the card names it
-/// with the day's total. Where the count can't be said, the line says
-/// why. A day unread says nothing more, as its own reason is the news.
+/// the count left at `left`, second among its lines, after the day's
+/// total. A count left that can't be said is said last, with why, and
+/// in the hour's own log, so the lines the day had keep their places. A
+/// count never left says nothing, as on a machine that keeps none and in
+/// a boot's first hour, and a day unread says nothing more, as its own
+/// reason is the news.
 pub fn say(written: &mut Measure, left: &Path, now: i64) {
     if written.target.is_none() {
         return;
     }
-    // A count never left and one that didn't read are each said on the
-    // line, so neither reads as an hour in which nothing was dirtied.
-    let said = match fs::read_to_string(left) {
+    // A count never left adds no line, and one left that didn't read is
+    // said as that, so neither reads as an hour in which none dirtied.
+    let read = match fs::read_to_string(left) {
         Ok(text) => line(&text, now),
-        Err(e) if e.kind() == ErrorKind::NotFound => {
-            Err("no count has been left on this machine since it booted".to_owned())
-        }
+        Err(e) if e.kind() == ErrorKind::NotFound => return,
         Err(e) => Err(format!("the count left didn't read: {e}")),
     };
-    let said = said.unwrap_or_else(|why| format!("{UNREAD}: {why}"));
-    let after = written.behind.len().min(1);
-    written.behind.insert(after, said);
+    match read {
+        Ok(named) => {
+            let after = written.behind.len().min(1);
+            written.behind.insert(after, named);
+        }
+        Err(why) => {
+            eprintln!("cadence: who dirtied the drive's pages is unread: {why}");
+            written.behind.push(format!("{UNREAD}: {why}"));
+        }
+    }
 }
 
 /// The line for the count a file holds as `text`, read at `now`: the
-/// dirtiers with the largest shares, most first, or why it can't be said.
+/// dirtiers with the largest shares, most first, and the share of those
+/// the count left unnamed, or why it can't be said.
 fn line(text: &str, now: i64) -> Result<String, String> {
     let count: Value =
         serde_json::from_str(text).map_err(|e| format!("the count left isn't JSON: {e}"))?;
@@ -102,6 +122,35 @@ fn line(text: &str, now: i64) -> Result<String, String> {
     let rows = count["dirtiers"]
         .as_array()
         .ok_or_else(|| "the last count lists no dirtiers".to_owned())?;
+    // The count names its first forty rows and sums the rest, so what it
+    // left unnamed is said too: the three named are of the rows named.
+    let unnamed = count["rest"]["pages"]
+        .as_u64()
+        .ok_or_else(|| "the last count doesn't say what it left unnamed".to_owned())?;
+    let named = most(rows, whole)?;
+    let torn = count["unread"]
+        .as_u64()
+        .filter(|unread| *unread > 0)
+        .map_or_else(String::new, |unread| {
+            format!(", {unread} of the tracer's lines unread")
+        });
+    let rest = if unnamed > 0 {
+        format!(
+            "; {}% by dirtiers the count left unnamed",
+            unnamed.saturating_mul(100) / whole
+        )
+    } else {
+        String::new()
+    };
+    Ok(format!(
+        "of {whole} pages dirtied in a {seconds} s count{torn}: {}{rest}",
+        named.join(", ")
+    ))
+}
+
+/// The dirtiers of `rows` with the most pages, summed by command and
+/// slice, each with its share of `whole`, most first.
+fn most(rows: &[Value], whole: u64) -> Result<Vec<String>, String> {
     let mut summed: BTreeMap<(String, String), u64> = BTreeMap::new();
     for row in rows {
         let (Some(command), Some(pages)) = (row["command"].as_str(), row["pages"].as_u64()) else {
@@ -113,11 +162,11 @@ fn line(text: &str, now: i64) -> Result<String, String> {
         let held = summed.entry((plain(command), place)).or_default();
         *held = held.saturating_add(pages);
     }
-    let mut most: Vec<(&(String, String), u64)> =
+    let mut by_pages: Vec<(&(String, String), u64)> =
         summed.iter().map(|(who, pages)| (who, *pages)).collect();
     // Sorting is stable, so dirtiers level in pages stay in name order.
-    most.sort_by_key(|(_, pages)| std::cmp::Reverse(*pages));
-    let named: Vec<String> = most
+    by_pages.sort_by_key(|(_, pages)| std::cmp::Reverse(*pages));
+    let named: Vec<String> = by_pages
         .iter()
         .take(NAMED)
         .map(|((command, place), pages)| {
@@ -130,30 +179,46 @@ fn line(text: &str, now: i64) -> Result<String, String> {
     if named.is_empty() {
         return Err("the last count names no dirtier".to_owned());
     }
-    let torn = count["unread"]
-        .as_u64()
-        .filter(|unread| *unread > 0)
-        .map_or_else(String::new, |unread| {
-            format!(", {unread} of the tracer's lines unread")
-        });
-    Ok(format!(
-        "of {whole} pages dirtied in a {seconds} s count{torn}: {}",
-        named.join(", ")
-    ))
+    Ok(named)
 }
 
-/// The nearest slice a cgroup's path is under, by its own name.
+/// The nearest slice a cgroup's path is under, as systemd lays its tree:
+/// slices hold slices from the root down, and an account's manager holds
+/// that account's own, said as the user's. The walk ends at the first
+/// cgroup that is neither, so a folder named as a slice under a unit,
+/// which whoever runs the unit can make, names nothing.
 fn slice(cgroup: &str) -> String {
-    cgroup
-        .rsplit('/')
-        .find(|part| part.ends_with(SLICE))
-        .map_or_else(|| NO_SLICE.to_owned(), plain)
+    let mut nearest = None;
+    let mut users = false;
+    for part in cgroup.split('/').filter(|part| !part.is_empty()) {
+        if part.ends_with(SLICE) {
+            nearest = Some((users, part));
+        } else if !users && part.starts_with("user@") && part.ends_with(".service") {
+            users = true;
+        } else {
+            break;
+        }
+    }
+    match nearest {
+        Some((true, name)) => format!("the user's {}", plain(name)),
+        Some((false, name)) => plain(name),
+        None => NO_SLICE.to_owned(),
+    }
 }
 
-/// A name as one plain run of text: a command's name is any bytes its
-/// process chose, and a cgroup's any its account did.
+/// A name as the line says it: a command's name is any bytes its process
+/// chose, and a cgroup's any its maker did. One made of letters, digits
+/// and the marks such names use is said bare. Any other is cleaned of
+/// what draws as nothing or breaks a line, cut, and said in quotes, so a
+/// name holding a comma, a percent or " in " can't read as an entry of
+/// its own.
 fn plain(name: &str) -> String {
-    name.replace(char::is_control, " ").trim().to_owned()
+    let said: String = ruled::clean(name).trim().chars().take(LONGEST).collect();
+    let bare = !said.is_empty()
+        && said
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || BARE.contains(c));
+    if bare { said } else { format!("{said:?}") }
 }
 
 #[cfg(test)]
@@ -220,8 +285,8 @@ mod tests {
         assert_eq!(
             line(&count.to_string(), NOW),
             Ok(
-                "of 1000 pages dirtied in a 180 s count: pi in agents.slice 41%, nix in \
-                build.slice 30%, git in a cgroup gone before it was named 9%"
+                "of 1000 pages dirtied in a 180 s count: pi in the user's agents.slice 41%, \
+                 nix in build.slice 30%, git in a cgroup gone before it was named 9%"
                     .to_owned()
             ),
             "two sessions' pages weren't summed under their slice, a share was of other than \
@@ -230,30 +295,71 @@ mod tests {
     }
 
     #[test]
-    fn a_cgroup_under_no_slice_says_so_and_names_are_said_as_plain_text() {
+    fn a_slice_is_taken_only_where_systemds_tree_puts_one_and_an_accounts_is_said_as_its() {
         let count = a_count(
             LAID,
             10,
             &[
-                (Some("/init.scope"), "a\nb", 6),
-                (Some("/odd\u{7}.slice/x.scope"), "c", 4),
+                (Some("/background.slice/a.service"), "w", 4),
+                (
+                    Some("/user.slice/user-1000.slice/user@1000.service/background.slice/b.scope"),
+                    "w",
+                    3,
+                ),
+                (
+                    Some("/user.slice/user-1000.slice/session-3.scope/system.slice/c"),
+                    "w",
+                    2,
+                ),
+                (Some("/init.scope"), "w", 1),
             ],
         );
         assert_eq!(
             line(&count.to_string(), NOW),
             Ok(
-                "of 10 pages dirtied in a 180 s count: a b in no slice 60%, c in odd .slice 40%"
+                "of 10 pages dirtied in a 180 s count: w in background.slice 40%, w in the \
+                 user's background.slice 30%, w in user-1000.slice 20%"
                     .to_owned()
             ),
-            "a cgroup under no slice was named by another's, or a control character was kept"
+            "an account's slice was summed with the system's of its name, or a folder named \
+             as a slice under a unit was taken as one"
+        );
+        assert_eq!(
+            slice("/init.scope"),
+            "no slice",
+            "a cgroup under no slice was named by one"
         );
     }
 
     #[test]
-    fn dirtiers_level_in_pages_are_named_in_name_order_and_torn_lines_are_said() {
+    fn a_name_of_other_than_plain_marks_is_cleaned_cut_and_said_in_quotes() {
+        let long = format!("/{}.slice/x.scope", "s".repeat(50));
+        let count = a_count(
+            LAID,
+            10,
+            &[
+                (Some("/init.scope"), "a\nb", 5),
+                (Some("/odd\u{7}.slice/x.scope"), "x 9%, y", 3),
+                (Some(long.as_str()), "kworker/u16:3", 2),
+            ],
+        );
+        assert_eq!(
+            line(&count.to_string(), NOW),
+            Ok(format!(
+                "of 10 pages dirtied in a 180 s count: \"a b\" in no slice 50%, \"x 9%, y\" \
+                 in \"odd .slice\" 30%, kworker/u16:3 in {} 20%",
+                "s".repeat(40)
+            )),
+            "a control character was kept, a name that could read as an entry went bare, a \
+             plain name was quoted, or a long one wasn't cut"
+        );
+    }
+
+    #[test]
+    fn level_dirtiers_keep_name_order_and_torn_lines_and_the_unnamed_share_are_said() {
         let mut count = a_count(
             LAID,
-            9,
+            12,
             &[
                 (Some(BUILD), "b", 3),
                 (Some(BUILD), "c", 3),
@@ -261,14 +367,17 @@ mod tests {
             ],
         );
         count["unread"] = serde_json::json!(2);
+        count["rest"] = serde_json::json!({"rows": 7, "pages": 3});
         assert_eq!(
             line(&count.to_string(), NOW),
             Ok(
-                "of 9 pages dirtied in a 180 s count, 2 of the tracer's lines unread: a in \
-                 build.slice 33%, b in build.slice 33%, c in build.slice 33%"
+                "of 12 pages dirtied in a 180 s count, 2 of the tracer's lines unread: a in \
+                 build.slice 25%, b in build.slice 25%, c in build.slice 25%; 25% by dirtiers \
+                 the count left unnamed"
                     .to_owned()
             ),
-            "level dirtiers left name order, or the tracer's unread lines went unsaid"
+            "level dirtiers left name order, or the tracer's unread lines or the share the \
+             count left unnamed went unsaid"
         );
     }
 
@@ -328,6 +437,10 @@ mod tests {
                 "the last count lists no dirtiers",
             ),
             (
+                with("rest", Value::Null),
+                "the last count doesn't say what it left unnamed",
+            ),
+            (
                 with("dirtiers", serde_json::json!([])),
                 "the last count names no dirtier",
             ),
@@ -358,16 +471,21 @@ mod tests {
         let left = folder.path().join("last.json");
         let count = a_count(LAID, 5, &[(Some(BUILD), "nix", 5)]);
         fs::write(&left, count.to_string()).expect("the count wasn't written");
+        let named = "of 5 pages dirtied in a 180 s count: nix in build.slice 100%";
         let mut day = a_day();
         say(&mut day, &left, NOW);
         assert_eq!(
             day.behind,
-            [
-                "2.0 TB in the 24.0 hours since",
-                "of 5 pages dirtied in a 180 s count: nix in build.slice 100%",
-                "by slice",
-            ],
+            ["2.0 TB in the 24.0 hours since", named, "by slice"],
             "the dirtiers weren't said second among the day's lines"
+        );
+        let mut lone = a_day();
+        lone.behind.clear();
+        say(&mut lone, &left, NOW);
+        assert_eq!(
+            lone.behind,
+            [named],
+            "a day with no line behind it wasn't given the one"
         );
         let mut unread = a_day();
         unread.target = None;
@@ -380,31 +498,55 @@ mod tests {
     }
 
     #[test]
-    fn a_count_never_left_or_one_that_doesnt_read_is_said_as_unread_with_why() {
+    fn a_count_never_left_says_nothing_and_one_that_doesnt_read_is_said_last_with_why() {
         let folder = tempfile::tempdir().expect("no folder for the count");
+        let left = folder.path().join("last.json");
         let mut absent = a_day();
-        say(&mut absent, &folder.path().join("last.json"), NOW);
+        say(&mut absent, &left, NOW);
         assert_eq!(
-            absent.behind[1],
-            "who dirtied its pages unread: no count has been left on this machine since it \
-             booted",
-            "a count never left wasn't said as that"
+            absent.behind,
+            a_day().behind,
+            "a count never left changed the day's lines"
         );
         let mut barred = a_day();
         say(&mut barred, folder.path(), NOW);
         let opens = [UNREAD, ": the count left didn't read: "].concat();
         assert!(
-            barred.behind[1].starts_with(&opens),
-            "a folder where the count should be gave another line: {}",
-            barred.behind[1]
+            barred.behind.len() == 3 && barred.behind[2].starts_with(&opens),
+            "a folder where the count should be wasn't said last as unread: {:?}",
+            barred.behind
         );
-        let mut lone = a_day();
-        lone.behind.clear();
-        say(&mut lone, &folder.path().join("last.json"), NOW);
+        fs::write(&left, "{\"v\": 3}").expect("the count wasn't written");
+        let mut other = a_day();
+        say(&mut other, &left, NOW);
         assert_eq!(
-            lone.behind.len(),
-            1,
-            "a day with no line behind it wasn't given the one"
+            other.behind,
+            [
+                "2.0 TB in the 24.0 hours since",
+                "by slice",
+                "who dirtied its pages unread: the count left is of version 3, and version 1 \
+                 is read here",
+            ],
+            "a count of another version moved the day's lines, or wasn't said last"
+        );
+    }
+
+    #[test]
+    fn the_hours_two_measures_keep_the_share_used_as_it_was_and_the_day_names_its_dirtiers() {
+        let folder = tempfile::tempdir().expect("no folder for the count");
+        let left = folder.path().join("last.json");
+        let count = a_count(LAID, 5, &[(Some(BUILD), "nix", 5)]);
+        fs::write(&left, count.to_string()).expect("the count wasn't written");
+        let [worn, written] = super::super::with_dirtiers([a_day(), a_day()], &left, NOW);
+        assert_eq!(
+            worn.behind,
+            a_day().behind,
+            "the share used was given the day's line of who dirtied its pages"
+        );
+        assert_eq!(
+            written.behind.len(),
+            3,
+            "the day's writes weren't given who dirtied its pages"
         );
     }
 }
