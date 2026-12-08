@@ -79,6 +79,9 @@ struct Held {
     /// When a newer link whose far end's name is its word alone last
     /// asked for each.
     superseded_unproved: BTreeMap<String, i64>,
+    /// How many links whose far end's name is proved keep each
+    /// machine's claim for such as they ask.
+    kept_for_proved: BTreeMap<String, usize>,
     /// Whether reading when a claim was last asked for fails, as a mark
     /// the folders can't read does.
     asks_unread: bool,
@@ -226,6 +229,28 @@ impl Drop for Claimed {
         let opened = &self.store.1.claimed;
         (opened.lock().unwrap_or_else(PoisonError::into_inner)).remove(&self.machine);
         self.store.held().claimed.remove(&self.machine);
+    }
+}
+
+/// A proved link's hold on a machine's claim as it asks, given up when
+/// dropped.
+struct KeptForProved {
+    store: Memory,
+    machine: String,
+}
+
+impl Drop for KeptForProved {
+    fn drop(&mut self) {
+        let mut held = self.store.held();
+        let left = held
+            .kept_for_proved
+            .get(&self.machine)
+            .map_or(0, |kept| kept - 1);
+        if left == 0 {
+            held.kept_for_proved.remove(&self.machine);
+        } else {
+            held.kept_for_proved.insert(self.machine.clone(), left);
+        }
     }
 }
 
@@ -967,6 +992,20 @@ impl Store for Memory {
 
     fn superseded_unproved(&self, machine: &str) -> io::Result<Option<i64>> {
         Ok(self.held().superseded_unproved.get(machine).copied())
+    }
+
+    fn keep_for_proved(&self, machine: &str) -> io::Result<Option<Claim>> {
+        *(self.held().kept_for_proved)
+            .entry(machine.to_owned())
+            .or_default() += 1;
+        Ok(Some(Box::new(KeptForProved {
+            store: self.clone(),
+            machine: machine.to_owned(),
+        })))
+    }
+
+    fn kept_for_proved(&self, machine: &str) -> io::Result<bool> {
+        Ok(self.held().kept_for_proved.contains_key(machine))
     }
 
     fn linked_until(&self, machine: &str) -> Option<i64> {

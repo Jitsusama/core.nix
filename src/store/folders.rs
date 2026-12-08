@@ -96,6 +96,11 @@ const ASKED: &str = ".newer";
 /// ([`Store::supersede_unproved`]).
 const ASKED_UNPROVED: &str = ".unproved";
 
+/// What the name of the file ends with that a link whose far end's
+/// name is proved keeps a shared lock on while it asks for a
+/// machine's claim ([`Store::keep_for_proved`]).
+const KEPT: &str = ".asking";
+
 /// What the name of a file holding the carries a machine's node told of
 /// ends with, after the machine's name.
 const TOLD: &str = ".carries";
@@ -727,6 +732,32 @@ impl Folders {
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
             Err(error) => Err(error),
         }
+    }
+
+    /// `machine`'s file that a link whose far end's name is proved
+    /// keeps a shared lock on while it asks, opened as the claim's
+    /// own is: made where `make` and none is there, and else `None`
+    /// where none is.
+    fn asking(&self, machine: &str, make: bool) -> io::Result<Option<fs::File>> {
+        use rustix::fs::{Mode, OFlags};
+        // To read as well as write: where a file's lock is kept as one
+        // on its bytes, a shared one wants the file open to read.
+        let flags = OFlags::RDWR | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC;
+        let flags = if make { flags | OFlags::CREATE } else { flags };
+        let name = format!("{}{KEPT}", safe(machine)?);
+        let file =
+            match rustix::fs::open(self.claims.join(&name), flags, Mode::from_raw_mode(0o666)) {
+                Ok(file) => fs::File::from(file),
+                Err(rustix::io::Errno::NOENT) if !make => return Ok(None),
+                Err(error) => return Err(error.into()),
+            };
+        if !file.metadata()?.is_file() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("{name} is no plain file"),
+            ));
+        }
+        Ok(Some(file))
     }
 
     /// `machine`'s claim, taken, or `None` while another holds it.
@@ -1858,6 +1889,35 @@ impl Store for Folders {
 
     fn superseded_unproved(&self, machine: &str) -> io::Result<Option<i64>> {
         self.asked_in(machine, ASKED_UNPROVED)
+    }
+
+    fn keep_for_proved(&self, machine: &str) -> io::Result<Option<Claim>> {
+        let Some(file) = self.asking(machine, true)? else {
+            return Ok(None);
+        };
+        // Shared, so every link that asks keeps it at once; not waited
+        // for, as the one lock in its way is a look's, let go at once.
+        match rustix::fs::flock(&file, FlockOperation::NonBlockingLockShared) {
+            Ok(()) => Ok(Some(Box::new(Held(file)))),
+            Err(rustix::io::Errno::WOULDBLOCK) => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    fn kept_for_proved(&self, machine: &str) -> io::Result<bool> {
+        let Some(file) = self.asking(machine, false)? else {
+            return Ok(false);
+        };
+        // The file's lock can't be read, only tried: taken whole where
+        // none keeps it, and let go through every copy as it is dropped.
+        match rustix::fs::flock(&file, FlockOperation::NonBlockingLockExclusive) {
+            Ok(()) => {
+                drop(Held(file));
+                Ok(false)
+            }
+            Err(rustix::io::Errno::WOULDBLOCK) => Ok(true),
+            Err(error) => Err(error.into()),
+        }
     }
 
     fn linked_until(&self, machine: &str) -> Option<i64> {

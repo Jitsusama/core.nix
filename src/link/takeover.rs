@@ -78,12 +78,25 @@ pub(super) struct Asks {
 /// here under the name, and no more. This holds at the end a hand's
 /// pin let in alone: the link's other end is a dial, unproved where
 /// it began, which lets go there for any newer link that says this
-/// machine's name and so ends the link at both. A claim let go is
-/// free to the
-/// link that looks first, proved or not: at a proved link's end, or
-/// as it hands over to a newer, an unproved one that waited may
-/// carry the name until a proved link asks after that, and a proved
-/// one that asked before is refused when its ten seconds pass.
+/// machine's name and so ends the link at both.
+///
+/// A proved link keeps the claim for such as it asks
+/// ([`Store::keep_for_proved`]), from before it asks until it has
+/// the claim or is refused, and an unproved one takes no claim it
+/// finds kept so: a claim let go was free to whichever looked first,
+/// so an unproved end that waited, or dialled just then, took the
+/// claim a proved link let go for its newer one, which was refused
+/// when its ten seconds passed. Where the store can't keep it, or
+/// can't say whether it is kept, the link asks or takes as if none
+/// did. Two things stay as they were. A link heeds an ask only once
+/// its opening is written, so an unproved one that holds the claim
+/// already keeps it from a proved one for as long as that takes. And
+/// one that couldn't read the asks as it took the claim takes the
+/// first it reads after for the one that stood, which costs the
+/// proved link that made it one refusal. A claim no proved link asks
+/// for is free to the link that
+/// looks first: at a proved link's end an unproved one that waited
+/// may carry the name until a proved link asks after that.
 pub(super) async fn claimed_as(
     store: &impl Store,
     machine: &str,
@@ -92,6 +105,12 @@ pub(super) async fn claimed_as(
     if let Some(taken) = taken(store, machine, name)? {
         return Ok(taken);
     }
+    // Kept from before the ask, so no unproved link that reads this
+    // ask as the one that stood finds the claim free to it.
+    let _kept = match name {
+        Name::Proved => kept_for_proved(store, machine).await,
+        Name::Unproved => None,
+    };
     match name {
         Name::Proved => store.supersede(machine)?,
         Name::Unproved => store.supersede_unproved(machine)?,
@@ -112,15 +131,40 @@ pub(super) async fn claimed_as(
     })
 }
 
+/// `machine`'s claim kept for the proved links, for one of them that
+/// is about to ask: tried again while an unproved link's look is in
+/// its way, for no longer than one [`LOOK_EVERY`], and `None` where
+/// the store can't keep it, so the link asks as it did before there
+/// was such a hold.
+async fn kept_for_proved(store: &impl Store, machine: &str) -> Option<Claim> {
+    let kept = tokio::time::timeout(LOOK_EVERY, async {
+        loop {
+            match store.keep_for_proved(machine) {
+                Ok(Some(kept)) => return Some(kept),
+                Ok(None) => tokio::time::sleep(LOOK_EVERY / 40).await,
+                Err(_) => return None,
+            }
+        }
+    });
+    kept.await.unwrap_or(None)
+}
+
 /// `machine`'s claim, where no link holds it, with the newest asks for
 /// it that a link whose far end's name is proved as `name` says heeds,
 /// read just before, so only an ask made since counts against it; this
-/// link's own ask, made before, never does.
+/// link's own ask, made before, never does. None for an unproved link
+/// while a proved one keeps the claim as it asks, looked for after
+/// the asks are read: a proved link that keeps it later asked later,
+/// so a link that read the proved ask that stood lets go for that
+/// one, once it heeds asks ([`superseded_as`]).
 fn taken(store: &impl Store, machine: &str, name: Name) -> io::Result<Option<(Claim, Asks)>> {
     let asks = Asks {
         proved: asked(store.superseded(machine)),
         unproved: (name == Name::Unproved).then(|| asked(store.superseded_unproved(machine))),
     };
+    if name == Name::Unproved && store.kept_for_proved(machine).unwrap_or(false) {
+        return Ok(None);
+    }
     Ok(store.claim(machine)?.map(|claim| (claim, asks)))
 }
 

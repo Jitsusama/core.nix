@@ -879,11 +879,24 @@ such a link stands here and no more. That holds where the hand's pin
 let the link in and not at its other end: that end is a dial, whose
 far end's name nothing proves for a takeover, so it ends for any
 newer link there that says this machine's name, which ends the link
-at both. A claim let go is free to
-whichever link looks first: as a link a hand's pin let in ends, or
-hands over to a newer, one no such pin let in may carry the name
-until one so let in asks after that. A newer link from a machine
-means
+at both. While a link a hand's pin let in asks for a claim, it keeps
+a shared lock on the machine's `.asking` file there, from before it
+asks until it has the claim or is refused, and a link no such pin let
+in takes no claim it finds kept so, looking after it read the asks:
+as one link a hand's pin let in hands over to a newer, the claim goes
+to the newer, and an end no such pin let in that waited for it, or
+dialled just then, is refused as above. Where that lock can't be
+taken, or looked for, the link asks or takes as if none kept it. Two
+things stay as they were. A link heeds an ask only once its opening
+is written, so one no such pin let in that carries the name already,
+its far end reading slowly, keeps it from one so let in for as long
+as that opening lasts. And one that couldn't read the asks as it
+took the claim takes the first ask it reads after for the one that
+stood, which costs the link that asked one refusal. A
+claim that no such link asks for is free to whichever link looks
+first: as a link a hand's pin let in ends, one no such pin let in may
+carry the name until one so let in asks after that. A newer link from
+a machine means
 the older one's other end is gone, though it may not have heard so, as
 when that machine's node restarted while its end of the link waited on
 a write. Two of one node's own ways in to one machine, as its
@@ -904,10 +917,13 @@ it, and may take a link over once before it gives way. A way that
 never keeps its machine's name, as the node's own `--ssh`, is
 dialled as ever, so such a way and any other to one machine still
 take each other's link over. A link the machine itself dialled in by
-a key a hand pinned isn't asked here to let go for such a way. Where
+a key a hand pinned reads no ask such a way's dial writes here. Where
 the way reaches that machine, though, the machine's own end of that
-link lets go for the way's as it arrives there, so the two still take
-each other's link over, by that end. Two rooms beside
+link lets go for the way's as it arrives there, which frees the claim
+here to the way's dial where that comes within its ten seconds; the
+machine's next dial then takes the way's link over here, as a newer
+link a hand's pin let in. So the two still take each other's link
+over. Two rooms beside
 each other, each told
 of the other, are a third case: each dials the other, and each dial
 would take the other's link over, about once a minute for as long as
