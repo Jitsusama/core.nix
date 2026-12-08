@@ -1689,6 +1689,49 @@ mod tests {
         );
     }
 
+    /// A presence that says parked and names its process alone, with
+    /// what it says of its wake file where it says anything, and one
+    /// holder here whose program has that process's number.
+    fn parked_by_number(wake: Option<Value>, lives: bool) -> (Presence, [Held; 1]) {
+        let mut body = json!({"session": "01a1", "state": "parked", "owner": {"pid": 4242}});
+        if let Some(wake) = wake {
+            body["wake"] = wake;
+        }
+        let presence = Presence {
+            session: "01a1".to_owned(),
+            body: body.into(),
+            elsewhere: None,
+            lives,
+            unreachable_since: None,
+        };
+        let here = [Held {
+            id: "5b992038".to_owned(),
+            command: vec!["pi".to_owned()],
+            folder: "/home/jitsusama".into(),
+            holder: 1,
+            pid: 4242,
+            parked: false,
+            since: "2026-10-28T23:00:00Z".to_owned(),
+            windows: Vec::new(),
+        }];
+        (presence, here)
+    }
+
+    // Our council on the change before (8 December): the same presence
+    // once its pi has gone, its number given since to another holder's
+    // program, was that holder's still, so it was in that one's window
+    // and a steer woke that one. Its process lives no more, so it is
+    // no process's holder's.
+    #[test]
+    fn a_parked_session_naming_no_wake_file_is_no_ones_once_its_process_has_gone() {
+        let (presence, here) = parked_by_number(None, false);
+        assert_eq!(
+            held_by(&presence, &here).map(|one| one.id.as_str()),
+            None,
+            "the program that has its number now is another's"
+        );
+    }
+
     #[test]
     fn a_hosted_session_is_in_the_window_whose_holder_joins_it() {
         let hosted = |elsewhere: Option<&str>| Presence {
