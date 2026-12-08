@@ -757,6 +757,10 @@ mod tests {
             [2],
             "the agents weren't let go as the call here ended"
         );
+    }
+
+    #[test]
+    fn each_slice_is_looked_for_under_its_own_manager() {
         assert_eq!(
             cgroup(0, Path::new("/c"), Path::new("/c/u")),
             Path::new("/c/u/jobs.slice"),
