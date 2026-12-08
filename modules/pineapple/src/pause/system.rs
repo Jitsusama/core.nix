@@ -7,6 +7,8 @@ use std::process::{Child, Command, ExitStatus, Stdio};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use super::words::says;
+
 /// Runs a program to its end: what it printed, or why it failed.
 pub trait Runs {
     /// Runs `program` with `args`, answering its output when it exits 0.
@@ -202,9 +204,26 @@ impl Running {
             return Ok(out);
         }
         let err = String::from_utf8_lossy(&self.err.join().unwrap_or_default()).into_owned();
-        let said = if err.trim().is_empty() { out } else { err };
-        Err(format!("{} ({status})", said.trim()))
+        let said = if spoken(&err).is_empty() { &out } else { &err };
+        Err(format!("{} ({status})", spoken(said)))
     }
+}
+
+/// What a failed run said, up to the end of its last line that says
+/// something. How it ended is set after that: set after a line that
+/// draws nothing, a colour's end or a title on a line of its own, it
+/// would make of that one a line that says something, of no work or of
+/// whatever its title names, and so change which work is told as left
+/// (src/pause/units.rs).
+fn spoken(said: &str) -> &str {
+    let (mut end, mut at) = (0, 0);
+    for line in said.split_inclusive('\n') {
+        at += line.len();
+        if says(line) {
+            end = at;
+        }
+    }
+    said[..end].trim()
 }
 
 /// Reads all a pipe gives, on a thread of its own, or why no thread could
@@ -356,6 +375,42 @@ mod tests {
             answers[0].as_ref().is_err_and(|why| !didnt_run(why)),
             "its words unread, it may have begun, so it isn't read as never run: {answers:?}"
         );
+    }
+
+    #[test]
+    fn how_a_failed_run_ended_is_set_after_its_last_line_that_says_something() {
+        let mut system = System {
+            limit: Duration::from_secs(5),
+        };
+        for (name, script, said, holds) in [
+            (
+                "a colour's end",
+                r"printf 'a cause\n\033[0m\n' >&2; exit 1",
+                "a cause (exit status: 1)",
+                "a line that only ends a colour is left out, so the status joins the cause",
+            ),
+            (
+                "a title",
+                r"printf '\033]0;freeze timed.service\007' >&2; exit 3",
+                " (exit status: 3)",
+                "a title alone says nothing, so the status stands alone and names no work",
+            ),
+            (
+                "a title over words printed",
+                r"printf 'listed\n'; printf '\033]0;x\007\n' >&2; exit 1",
+                "listed (exit status: 1)",
+                "errors that say nothing give way to what it printed",
+            ),
+            (
+                "a coloured cause",
+                r"printf '\n\033[1ma cause\033[0m\nand more\n\n' >&2; exit 1",
+                "\u{1b}[1ma cause\u{1b}[0m\nand more (exit status: 1)",
+                "lines that say something are kept as they stand, each on its own line",
+            ),
+        ] {
+            let answers = system.run_all(&[(Path::new("sh"), &sh(script))]);
+            assert_eq!(answers, [Err(said.to_owned())], "{name}: {holds}");
+        }
     }
 
     #[test]

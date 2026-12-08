@@ -337,25 +337,18 @@ fn what_a_refused_freezes_lines_name_says_which_work_is_left_and_which_line_is_t
             "\u{1b}]0;freeze timed.service\u{7}".to_owned(),
             running.as_str(),
             "it failed",
-            "a title alone names no other work, so nothing says which froze: each still \
-             running is told, as failed with no cause and not as said of other work",
+            "a title alone, as a runner that sets no status after it hands one on, \
+             names no other work, so nothing says which froze: each still running is \
+             told, as failed with no cause and not as said of other work",
         ),
         (
             "left-of-nothing",
             "\u{1b}[0m".to_owned(),
             running.as_str(),
             "it failed",
-            "a refusal that says nothing names no work, so each still running is told, \
-             as failed with no cause and not as said of other work",
-        ),
-        (
-            "left-of-a-status",
-            format!("{ended}\n\u{1b}[0m (exit status: 1)"),
-            running.as_str(),
-            "(exit status: 1)",
-            "the runner sets how systemctl ended after its last line, so one that only \
-             ends a colour there becomes a line that names no work: each still running \
-             is told, with the status alone",
+            "a refusal that says nothing, as a runner that sets no status after it \
+             hands one on, names no work, so each still running is told, as failed \
+             with no cause and not as said of other work",
         ),
         (
             "left-of-others",

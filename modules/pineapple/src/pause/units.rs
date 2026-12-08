@@ -318,7 +318,8 @@ pub fn show(plan: &Plan, runs: &mut dyn Runs, units: &[String]) -> Result<Vec<Sh
 /// cause, those no line names too. A free line beside one that names
 /// a unit left has every unit still running told, and the line told is
 /// still the one that names: the free line widens who is told, and is
-/// the cause shown only where no line names a unit left.
+/// the cause shown only where no line that says something names a unit
+/// left.
 /// One that ended meanwhile is as good as frozen or thawed, so it isn't
 /// a failure; only one systemd shows as `inactive` or `failed` has
 /// ended, so one it shows reloading or stopping still runs, and so
@@ -360,7 +361,10 @@ pub fn settle(
     };
     let freezes = verb == "freeze";
     // Something was said, and each line that says something names work
-    // asked: only then is work that no line names passed over.
+    // asked: only then is work that no line names passed over. The
+    // system's runner sets how a run ended after its last line that
+    // says something, so there something always is; a refusal of
+    // nothing drawn is another runner's.
     let unnamed = free(&why, units);
     let named = unnamed.is_none() && why.lines().any(says);
     let left = |unit: &&String| {
