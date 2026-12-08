@@ -37,30 +37,47 @@ pub(super) fn survey_spacing(seconds: f64) -> f64 {
     (SURVEY_SPACING * seconds).min(SURVEY_SPACING_LONGEST)
 }
 
-/// When the spacing after the whole survey `surveyed`, its end on the
-/// wall clock and its walk's length, ended, on `tick`'s monotonic clock:
-/// none while it lasts, where the survey walked too little to space any,
-/// or where it is dated after `tick`, as a clock set back leaves it, which
-/// spaces nothing.
-pub(super) fn spacing_ended(surveyed: Option<(f64, f64)>, tick: &Tick) -> Option<f64> {
+/// The spacing after a whole survey, from the survey's end to its own,
+/// on the monotonic clock.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Spaced {
+    pub from: f64,
+    pub until: f64,
+}
+
+/// The spacing after the whole survey `surveyed`, its end on the wall
+/// clock and its walk's length, once it has ended, on `tick`'s monotonic
+/// clock: none while it lasts, where the survey walked too little to
+/// space any, or where it is dated after `tick`, as a clock set back
+/// leaves it, which spaces nothing.
+pub(super) fn spacing_ended(surveyed: Option<(f64, f64)>, tick: &Tick) -> Option<Spaced> {
     let (ended, seconds) = surveyed?;
     let spacing = survey_spacing(seconds);
     let since = tick.wall - ended - spacing;
-    (spacing > 0.0 && tick.wall >= ended && since >= 0.0).then_some(tick.monotonic - since)
+    let until = tick.monotonic - since;
+    (spacing > 0.0 && tick.wall >= ended && since >= 0.0).then_some(Spaced {
+        from: until - spacing,
+        until,
+    })
 }
 
 /// Whether a pass begun at `now` follows in a row the one whose rest ended
 /// at `rested`: within `longest` of when it could first go, which is the
 /// rest's end, or the end of the survey's spacing that `held` it past
-/// that. All on the monotonic clock.
+/// that. Only a spacing that stood as the rest ended held the pass: one
+/// whose survey came later, another disk's that went while a writers'
+/// hold kept this one waiting, began after hours this pass must judge
+/// afresh. All on the monotonic clock.
 ///
 /// On 8 December a filling disk's surveys walked about five minutes
 /// each, so each spaced the next an hour off, four times the quarter hour
 /// a pass may follow its rest by. Counted from the rest's end alone no
 /// pass followed in a row, no rest waited for what ripens, and 17 surveys
 /// an hour apart read 170 GB to free 7.
-pub(super) fn in_a_row(rested: f64, held: Option<f64>, now: f64, longest: f64) -> bool {
-    let could_go = held.map_or(rested, |held| held.max(rested));
+pub(super) fn in_a_row(rested: f64, held: Option<Spaced>, now: f64, longest: f64) -> bool {
+    let could_go = held
+        .filter(|spaced| spaced.from <= rested)
+        .map_or(rested, |spaced| spaced.until.max(rested));
     now - could_go <= longest
 }
 
@@ -103,7 +120,7 @@ impl Guard {
 
 #[cfg(test)]
 mod tests {
-    use super::{in_a_row, spacing_ended, survey_spacing};
+    use super::{Spaced, in_a_row, spacing_ended, survey_spacing};
 
     #[test]
     fn a_survey_shorter_than_five_seconds_spaces_nothing() {
@@ -122,19 +139,28 @@ mod tests {
     #[test]
     fn a_pass_follows_in_a_row_from_when_the_spacing_let_it_go() {
         // A rest that ended at 1,000 s, with a quarter hour to follow it
-        // in, and a spacing that ended at 4,600 s or not at all.
-        let follows = |held: Option<f64>, now: f64| in_a_row(1000.0, held, now, 900.0);
+        // in, and a spacing of an hour.
+        let follows = |held: Option<(f64, f64)>, now: f64| {
+            let held = held.map(|(from, until)| Spaced { from, until });
+            in_a_row(1000.0, held, now, 900.0)
+        };
         assert!(
             follows(None, 1900.0) && !follows(None, 1901.0),
             "a pass nothing held off didn't count from its rest's end"
         );
+        let held = Some((1000.0, 4600.0));
         assert!(
-            follows(Some(4600.0), 5500.0) && !follows(Some(4600.0), 5501.0),
+            follows(held, 5500.0) && !follows(held, 5501.0),
             "a pass the spacing held off didn't count from the spacing's end"
         );
         assert!(
-            !follows(Some(400.0), 1901.0),
+            !follows(Some((-3200.0, 400.0)), 1901.0),
             "a spacing that ended before the rest moved when the pass could go"
+        );
+        // Another disk's survey, while a hold kept this one waiting.
+        assert!(
+            !follows(Some((1001.0, 4601.0)), 4700.0),
+            "a spacing whose survey came after the rest ended counted as what held the pass"
         );
     }
 
@@ -148,14 +174,20 @@ mod tests {
         };
         // A walk of 300 s that ended at 10,000 s spaces until 13,600 s.
         let surveyed = Some((10_000.0, 300.0));
-        let ended: Vec<Option<f64>> = [9000.0, 13_599.0, 13_600.0, 13_700.0]
+        let ended: Vec<Option<(f64, f64)>> = [9000.0, 13_599.0, 13_600.0, 13_700.0]
             .into_iter()
             .map(|wall| spacing_ended(surveyed, &tick(wall)))
+            .map(|spaced| spaced.map(|spaced| (spaced.from, spaced.until)))
             .collect();
         assert_eq!(
             ended,
-            [None, None, Some(50_000.0), Some(49_900.0)],
-            "a spacing ended other than twelve walks after a survey behind the clock"
+            [
+                None,
+                None,
+                Some((46_400.0, 50_000.0)),
+                Some((46_300.0, 49_900.0))
+            ],
+            "a spacing ran other than twelve walks from a survey behind the clock"
         );
         assert_eq!(
             spacing_ended(Some((10_000.0, 4.0)), &tick(13_700.0)),

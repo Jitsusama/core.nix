@@ -2343,6 +2343,35 @@ fn a_guard_started_within_an_emptied_disk_s_hour_rests_it_for_what_is_left() {
 }
 
 #[test]
+fn a_nearly_full_disk_s_pass_follows_its_rest_whatever_a_survey_spaced() {
+    // A survey's spacing holds off no pass of a disk worse than filling,
+    // so it moves none of when that pass could first go: one begun hours
+    // after its rest ended, as a guard started again then begins it,
+    // judges what those hours built and rests the disk no six hours.
+    let home = Home::new();
+    let (begun, at) = emptied_in_a_band_by_a_first_guard(&home, nearly_full);
+    let rested = rests(&home).len();
+    // A survey that walked five minutes, its spacing ended ten seconds
+    // before the next guard's second step.
+    let mut kept = home.memory();
+    kept["surveyed"] = serde_json::json!([begun + 21_000.0, 300.0]);
+    fs::write(home.root.join("state/memory.json"), kept.to_string()).unwrap();
+    let mut next = home.guard(nearly_full(&home));
+    // Inside the rest, which the next guard keeps for what is left of
+    // it, and then not again until hours after its end.
+    next.step(&at(21_100.0, 24_700.0), &CALM).unwrap();
+    assert_eq!(passes(&home), 2, "the next guard didn't keep the rest");
+    next.step(&at(24_610.0, 28_210.0), &CALM).unwrap();
+    assert_eq!(passes(&home), 3, "the next guard's pass didn't come");
+    assert_eq!(
+        rests(&home).len(),
+        rested,
+        "a nearly full disk's pass hours after its rest followed it in a row, for a \
+         spacing that never held it off"
+    );
+}
+
+#[test]
 fn a_pass_a_survey_s_spacing_held_off_still_follows_its_rest_in_a_row() {
     // On 8 December a filling laptop's surveys walked about five minutes
     // each, so each spaced the next an hour off, four times the quarter

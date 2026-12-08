@@ -271,7 +271,9 @@ or launchd, and [`home.nix`][2] the account's.
   on a filling or nearly full disk that finds nothing left to clear, after
   one before it that found nothing too and whose rest ended at most the
   band's longest rest before, or whose survey's spacing did where that
-  held this pass off longer, rests it until what frees a gigabyte of what its survey offered
+  stood as the rest ended and held this pass off longer (one begun
+  later, by another disk's survey while a hold kept this pass waiting,
+  moves nothing), rests it until what frees a gigabyte of what its survey offered
   there, by each kind's learned share of its size, has idled into the
   band's windows, at least a minute and at most six hours
   (six too when less ever will, and offers of no size count for nothing),
