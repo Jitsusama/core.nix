@@ -212,6 +212,7 @@ impl Arrivals {
         });
         let before = cells_of(&kept);
         kept.retain(|id, one| runs(id) || now.saturating_sub(one.ran) < KEPT);
+        let mut arrived = Vec::new();
         for session in &here {
             if let Some(one) = kept.get_mut(&session.id) {
                 one.ran = now;
@@ -230,6 +231,7 @@ impl Arrivals {
                     stands: true,
                 };
                 kept.insert(session.id.clone(), one);
+                arrived.push((session.id.clone(), waited.carry.clone()));
             }
         }
         // Only a cell whose session no longer runs here is let go, so
@@ -273,6 +275,7 @@ impl Arrivals {
         for (id, one) in kept.iter_mut() {
             one.stands = !taken.contains(id);
         }
+        says_arrived(&kept, &arrived);
         cells_of(&kept) != before
     }
 
@@ -393,6 +396,35 @@ impl Arrivals {
             if !later {
                 made.insert(key, daemon::Record::from(record));
             }
+        }
+    }
+}
+
+/// Says of each of `arrived`, a session whose cell was read just
+/// now and the carry it was started by, which cell it stands as and
+/// where it was carried from, or that the cell it brought stands as
+/// none for now: once, as its cell is read. The cell is named by a
+/// file in the handover of the machine it left, which that
+/// machine's sessions can write, so the log is where a person reads
+/// what a carried session came to stand as. Quoted, since a linked
+/// node and that file said them.
+fn says_arrived(kept: &BTreeMap<String, Kept>, arrived: &[(String, Carried)]) {
+    for (id, Carried { from, quest, .. }) in arrived {
+        let Some(one) = kept.get(id) else {
+            continue;
+        };
+        let cell = &one.brought.cell;
+        if one.stands {
+            said!(
+                "session {id:?}, carried from {from:?} in {quest:?}, stands here as the cell \
+                 {cell:?}, which a file in its handover names"
+            );
+        } else {
+            said!(
+                "session {id:?}, carried from {from:?} in {quest:?}, brought the cell \
+                 {cell:?}, which a file in its handover names: another session here goes by \
+                 it, or two brought it, so it stands as none for now"
+            );
         }
     }
 }

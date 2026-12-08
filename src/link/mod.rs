@@ -4101,10 +4101,33 @@ fn names_its_own(once: Option<&str>, machine: &str) -> bool {
         })
 }
 
+/// A carry this end asked the other machine to make back to this
+/// one: its quest, when it was asked, and each session this
+/// machine's node listed with it, under the name its arrival was
+/// first let by, none until one is.
+struct AskedBack {
+    /// Its quest.
+    quest: String,
+    /// When it was asked.
+    at: tokio::time::Instant,
+    /// Each session listed, and the name its arrival was let under.
+    lets: BTreeMap<String, Option<String>>,
+}
+
+impl AskedBack {
+    /// Whether this is a carry of `quest` asked no longer before
+    /// `now` than [`CARRIES_BACK_WITHIN`].
+    fn stands(&self, quest: &str, now: tokio::time::Instant) -> bool {
+        self.quest == quest && now.saturating_duration_since(self.at) <= CARRIES_BACK_WITHIN
+    }
+}
+
 /// The carries this end asked the other machine to make back to this
 /// one for the person, each by its ask until the other end answers
-/// it: the quest, and when it was asked. Only what this machine's
-/// node asked is kept, so nothing the other end says adds one.
+/// it: the quest, when it was asked, and the sessions this machine's
+/// node listed with it from its own record. Only what this machine's
+/// node asked is kept, so nothing the other end says adds one, nor a
+/// session to one.
 #[derive(Default)]
 struct CarryingBack {
     /// Whether a make of this node's booked the other end's very
@@ -4116,7 +4139,7 @@ struct CarryingBack {
     /// arrival let ([`End::carried_back`]).
     booked: bool,
     /// Each carry kept, by its ask.
-    asked: HashMap<u64, (String, tokio::time::Instant)>,
+    asked: HashMap<u64, AskedBack>,
 }
 
 impl CarryingBack {
@@ -4129,8 +4152,20 @@ impl CarryingBack {
                 quest,
                 to,
                 checked: true,
+                back,
             } if to == here => {
-                self.asked.insert(ask, (quest.clone(), now));
+                let lets = back
+                    .sessions
+                    .iter()
+                    .cloned()
+                    .map(|one| (one, None))
+                    .collect();
+                let kept = AskedBack {
+                    quest: quest.clone(),
+                    at: now,
+                    lets,
+                };
+                self.asked.insert(ask, kept);
             }
             _ => {}
         }
@@ -4142,12 +4177,36 @@ impl CarryingBack {
         self.asked.remove(&ask);
     }
 
-    /// Whether a carry of `quest` kept here stands unanswered at
-    /// `now`, asked no longer before it than [`CARRIES_BACK_WITHIN`].
-    fn stands(&self, quest: &str, now: tokio::time::Instant) -> bool {
-        self.asked.values().any(|(asked, at)| {
-            asked == quest && now.saturating_duration_since(*at) <= CARRIES_BACK_WITHIN
-        })
+    /// Whether the arrival of `session` in `quest`, asked under the
+    /// name `once`, is let at `now`: a carry of that quest kept here
+    /// stands unanswered, asked no longer before than
+    /// [`CARRIES_BACK_WITHIN`], and listed that session, and none
+    /// that stands let its arrival under another name. One asked
+    /// again under the name it was let by joins the first at this
+    /// machine's node; under another it would be a second arrival of
+    /// the session.
+    fn lets(&self, (quest, session): (&str, &str), once: &str, now: tokio::time::Instant) -> bool {
+        let mut listed = self
+            .asked
+            .values()
+            .filter(|asked| asked.stands(quest, now))
+            .filter_map(|asked| asked.lets.get(session))
+            .peekable();
+        listed.peek().is_some()
+            && listed.all(|under| under.as_deref().is_none_or(|under| under == once))
+    }
+
+    /// Keeps `once` as the name the arrival of `session` in `quest`
+    /// was let under, with each carry of that quest that stands at
+    /// `now` and listed it.
+    fn let_under(&mut self, (quest, session): (&str, &str), once: &str, now: tokio::time::Instant) {
+        let standing = self
+            .asked
+            .values_mut()
+            .filter(|asked| asked.stands(quest, now));
+        for under in standing.filter_map(|asked| asked.lets.get_mut(session)) {
+            *under = Some(once.to_owned());
+        }
     }
 }
 
@@ -7449,7 +7508,9 @@ impl<S: Store> End<S> {
                 sends_a_quest(self.homed.here, self.proved()).refusal(&self.here, &self.other)
             }
             Asked::Stood => self.takes_no_word_because(),
-            Asked::Carry { quest, to, .. } => self.asks_no_carry_back(quest, to),
+            Asked::Carry {
+                quest, to, back, ..
+            } => self.asks_no_carry_back(quest, to, back),
             _ => None,
         }
     }
@@ -7460,45 +7521,69 @@ impl<S: Store> End<S> {
     /// carry it asked of a machine its node made
     /// ([`Self::carried_back`]), so each session such a worker told
     /// would end there, its start here be refused, and it would run
-    /// nowhere. Nor is it asked of a machine this node made for the
-    /// person, no worker by its way in, while this end would weigh
-    /// what it asks as a worker's all the same, by what the two
-    /// machines declare or while one has yet to say
-    /// ([`Homed::hears_a_worker`], [`Homed::refuses_asks`]): its
-    /// arrival would be no carry's this end asked, but a room
-    /// beside's, or a start refused. What the refusal gives the
+    /// nowhere. Nor is one asked of a worker a make of this node's
+    /// booked where this machine's node says, with the carry, that
+    /// it would refuse a start in the agent fence as it stands
+    /// (`back`): this end starts each arrival in that fence at least
+    /// ([`Self::answer_back`]), and the room's look ahead weighs an
+    /// arrival only as the arrival declares it. Nor is it asked of a
+    /// machine this node made for the person, no worker by its way
+    /// in, unless this machine has said it declares itself no
+    /// worker, or its end judges none: one that declares itself a
+    /// worker weighs what that machine asks as a worker's whenever
+    /// that machine declares itself one too, and the arrival is
+    /// weighed minutes after the ask, by what the two declare then;
+    /// one that has yet to say can't tell which it will be, and is
+    /// to be asked again in a moment. What each refusal gives the
     /// person: no session is told, and each runs on where it is. A
     /// room lifts its own refusal of the carry back on this end's
     /// `homes` ([`Hello::homes`]), so for a carry this end asks of a
-    /// machine its node made, this holds it. A carry to this machine
-    /// that another machine's end asks is held by neither: its
-    /// arrivals are no carry's this end asked, and are weighed as any
-    /// other start of the machine that asks them.
-    fn asks_no_carry_back(&self, quest: &str, to: &str) -> Option<String> {
+    /// machine its node made, these hold it while this link stands:
+    /// a link made again between the ask and an arrival loses the
+    /// ask in hand, and that arrival is refused. A carry to this
+    /// machine that another machine's end asks is held by neither:
+    /// its arrivals are no carry's this end asked, and are weighed
+    /// as any other start of the machine that asks them.
+    fn asks_no_carry_back(&self, quest: &str, to: &str, back: &starts::Homing) -> Option<String> {
         let (here, other) = (&self.here, &self.other);
         let booked = self.carrying_back.booked;
         if to != here {
             return None;
         }
+        let none = format!("{here} asks {other} to carry none of {quest}'s sessions back to it");
+        let runs_on = "None was told to carry, and each runs on where it is";
         if self.worker && !booked {
             return Some(format!(
-                "{here} asks {other} to carry none of {quest}'s sessions back to it: {here} \
-                 hears {other} as a worker whose name no make of its own booked, and starts \
-                 nothing such a worker asks but a gate, so each session would end on {other} \
-                 and start nowhere. None was told to carry, and each runs on where it is"
+                "{none}: {here} hears {other} as a worker whose name no make of its own \
+                 booked, and starts nothing such a worker asks but a gate, so each session \
+                 would end on {other} and start nowhere. {runs_on}"
             ));
         }
-        let as_a_workers = self.homed.hears_a_worker() || self.homed.refuses_asks();
-        (!self.worker && booked && as_a_workers).then(|| {
-            format!(
-                "{here} asks {other} to carry none of {quest}'s sessions back to it: {here} \
-                 made {other} for the person and, as the two stand now, weighs what it asks \
-                 as a worker's, by what the two machines declare or while one has yet to say \
-                 what it declares, so it would start none of them as this carry's arrival, \
-                 and each could end on {other} and start nowhere. None was told to carry, and \
-                 each runs on where it is"
-            )
-        })
+        if let (true, Some(why)) = (self.worker, &back.unfenced) {
+            return Some(format!(
+                "{none}: {here} would start each that came back in the agent fence or a \
+                 stricter one, and it would refuse a start in the agent fence as it stands \
+                 now: {why}. So each session could end on {other} and start nowhere. {runs_on}"
+            ));
+        }
+        if self.worker || !booked {
+            return None;
+        }
+        match self.homed.here {
+            Here::Unjudged | Here::Lasting => None,
+            Here::Worker => Some(format!(
+                "{none}: {here} made {other} for the person and declares itself a worker, so \
+                 it would weigh what {other} asks as a worker's whenever {other} declares \
+                 itself one too, and start none of them as this carry's arrival: each could \
+                 end on {other} and start nowhere. {runs_on}"
+            )),
+            Here::Asking | Here::Unsaid => Some(format!(
+                "{none}: {here} made {other} for the person and has yet to say what it \
+                 declares itself, and until it has it can't tell that it would start them \
+                 as this carry's arrival, so each could end on {other} and start nowhere. \
+                 Ask again in a moment. {runs_on}"
+            )),
+        }
     }
 
     /// Asks the other machine to start what this machine's node placed
@@ -7576,7 +7661,9 @@ impl<S: Store> End<S> {
             Asked::Stays { lift } => Frame::Stays { ask: id, lift },
             Asked::Take(take) => self.take_of(id, take, false),
             Asked::Passed(take) => self.take_of(id, take, true),
-            Asked::Carry { quest, to, checked } => Frame::Carry {
+            Asked::Carry {
+                quest, to, checked, ..
+            } => Frame::Carry {
                 ask: id,
                 quest,
                 to,
@@ -10104,9 +10191,13 @@ impl<S: Store> End<S> {
     /// that machine's own ([`names_its_own`]); and a carry of its quest
     /// to this machine, which this machine's node said the person's
     /// own login asked, sent over this link within the hour and not
-    /// yet answered ([`CarryingBack`]). A carry's steps ask each start
-    /// before the carry is answered, so the ask in hand holds what the
-    /// room may start to that one carry, for as long as it runs.
+    /// yet answered, listed the session that arrives, or the quest
+    /// itself for its own trees, and has let that arrival under no
+    /// other name ([`CarryingBack::lets`]). A carry's steps ask each
+    /// start before the carry is answered, so the ask in hand holds
+    /// what the room may start to that one carry, for as long as it
+    /// runs, and to the sessions this machine's own node held of
+    /// that quest on that room as it asked, each once.
     ///
     /// What holds the room to its name is this node's own make: such
     /// a carry is asked of a worker only where a make of this node's
@@ -10117,27 +10208,37 @@ impl<S: Store> End<S> {
     ///
     /// Every other start of a worker's stays refused as it was: an
     /// agent on a room starts nothing on the machine that made it,
-    /// and this lets only what the person asked here. Which session
-    /// arrives is the room's word, as what its handover holds is.
+    /// and this lets only what the person asked here. Which of the
+    /// sessions listed arrives is the room's word, as what its
+    /// handover holds is.
     fn carried_back(&self, start: &Start) -> bool {
         let now = tokio::time::Instant::now();
         let asked = crate::carry::sibling_arrival(start, &self.other, &self.here);
+        let once = start.once.as_deref();
+        let named = once.filter(|_| names_its_own(once, &self.other));
         self.worker
             && self.carrying_back.booked
-            && names_its_own(start.once.as_deref(), &self.other)
-            && asked.is_ok_and(|asked| {
-                asked.ordered.is_none() && self.carrying_back.stands(asked.arrives.quest, now)
+            && named.zip(asked.ok()).is_some_and(|(once, asked)| {
+                let arrives = (asked.arrives.quest, asked.arrives.session);
+                asked.ordered.is_none() && self.carrying_back.lets(arrives, once, now)
             })
     }
 
     /// Hands the arrival `start` of a carry this end asked back
-    /// ([`Self::carried_back`]) to this machine's node, as any start
-    /// handed on is ([`Self::answer`]): its mark as the person's
-    /// carry passes only over a link a key proved, which no dial of a
-    /// node's is. By reading the node, run at no home: without that
-    /// mark it notes no cell for the session, which so arrives under
-    /// a new address, the alias and ties it had on the room left
-    /// behind. One that declares no fence is handed on declaring
+    /// ([`Self::carried_back`]) to this machine's node, said unproven
+    /// as any start over a node's dial is, and keeps the name it was
+    /// asked under with the carry, so the session's arrival is let
+    /// under no other ([`CarryingBack::let_under`]). Its mark as the
+    /// person's carry goes on as the room said it, though no key
+    /// proved the room: this end's own ask listed the session, from
+    /// its node's own record, and by reading the node, run at no
+    /// home, a machine that keeps no maker then notes the session's
+    /// cell, so it arrives as the cell it was, its address there an
+    /// alias of it. Which cell that is a file in the room's handover
+    /// says, which the room's sessions can write: one a session here
+    /// that has not ended goes by stands as none, and the node's log
+    /// says which cell each carried session stands as. One that
+    /// declares no fence is handed on declaring
     /// the agent fence, a session's and the quest's own trees' alike:
     /// a machine a person works on starts a link's relay as the
     /// person's, in the fence it declares and no other, and an agent
@@ -10149,12 +10250,19 @@ impl<S: Store> End<S> {
     /// the arrival's steps before pi read that handover as the
     /// node's own account and only pi is fenced. The room's look
     /// ahead weighed the arrival as it declared it, before this
-    /// raised it: a machine that can't start it in the agent fence
-    /// refuses it here, its session ended on the room.
-    fn answer_back(&self, ask: u64, mut start: Start) {
+    /// raised it, so the carry is asked only where this machine's
+    /// node said it would start one in the agent fence as it stood
+    /// then ([`Self::asks_no_carry_back`]); one that can't by the
+    /// time the arrival comes refuses it here, its session ended on
+    /// the room.
+    fn answer_back(&mut self, ask: u64, mut start: Start) {
         let room = &self.other;
         let arrival = crate::carry::unordered_arrival(&start.command);
         let (session, quest) = arrival.map_or(("", ""), |one| (one.session, one.quest));
+        if let Some(once) = start.once.as_deref() {
+            let now = tokio::time::Instant::now();
+            self.carrying_back.let_under((quest, session), once, now);
+        }
         let what = if session == quest {
             format!("{quest}'s own trees")
         } else {
@@ -10171,7 +10279,7 @@ impl<S: Store> End<S> {
                 kind: crate::placement::FenceKind::Fence,
                 from: crate::placement::FenceFrom::Default,
             });
-        self.answer(ask, start);
+        self.hand_on(ask, start);
     }
 
     /// Hands a start the other end asks of this machine to its node, away
@@ -10293,7 +10401,7 @@ impl<S: Store> End<S> {
     /// the arrival of a carry this end asked it to make back here
     /// ([`Self::answer_back`]), and any other's goes whole to the
     /// node.
-    fn answer_start(&self, ask: u64, mut start: Start) {
+    fn answer_start(&mut self, ask: u64, mut start: Start) {
         if self.carried_back(&start) {
             self.answer_back(ask, start);
         } else if self.starts_for_a_sibling() {
@@ -52143,8 +52251,16 @@ mod tests {
     ) -> Option<tokio::task::JoinHandle<Result<Reply, starts::Unsent>>> {
         let (quest, to, checked) = back.carry?;
         let (asks, quest, to) = (asks.clone(), quest.to_owned(), to.to_owned());
+        let homing = starts::Homing {
+            sessions: back.lists.iter().map(|&one| one.to_owned()).collect(),
+            unfenced: back.unfenced.map(str::to_owned),
+        };
         Some(tokio::spawn(async move {
-            asks.carry("tern", &quest, &to, checked).await
+            if checked && to == "skiff" {
+                asks.carry_back("tern", &quest, &to, homing).await
+            } else {
+                asks.carry("tern", &quest, &to, checked).await
+            }
         }))
     }
 
@@ -52341,37 +52457,57 @@ mod tests {
         }
     }
 
-    /// Holds that a carry asked back lets its arrivals for the hour
-    /// and until it is answered, and only one bound here that the node
-    /// said the person's login asked (KP0L6A's 57512a5d, 8 December
-    /// 2026).
+    /// Holds that a carry asked back lets the arrivals it listed for
+    /// the hour and until it is answered, each under one name, and
+    /// only one bound here that the node said the person's login
+    /// asked (KP0L6A's 57512a5d and HBZALA's bound, 8 December 2026).
     fn a_carry_asked_back_stands_for_the_hour_and_until_answered() {
         let now = tokio::time::Instant::now();
         let carry = |to: &str, checked| Asked::Carry {
             quest: CARRIED.to_owned(),
             to: to.to_owned(),
             checked,
+            back: starts::Homing {
+                sessions: BTreeSet::from(["01b2".to_owned()]),
+                unfenced: None,
+            },
         };
+        let name = "tern-0123456789abcdef";
+        let lets = |asked: &CarryingBack, quest: &str, at| asked.lets((quest, "01b2"), name, at);
         let mut asked = CarryingBack::default();
         asked.keep(1, &carry("wren", true), "skiff", now);
         asked.keep(2, &carry("skiff", false), "skiff", now);
         assert!(
-            !asked.stands(CARRIED, now),
+            !lets(&asked, CARRIED, now),
             "neither one bound elsewhere nor one unchecked is kept"
         );
         asked.keep(3, &carry("skiff", true), "skiff", now);
         let late = now + CARRIES_BACK_WITHIN;
-        assert!(asked.stands(CARRIED, late), "one kept stands to the hour");
+        assert!(lets(&asked, CARRIED, late), "one kept stands to the hour");
         assert!(
-            !asked.stands(CARRIED, late + Duration::from_secs(1)),
+            !lets(&asked, CARRIED, late + Duration::from_secs(1)),
             "and no longer"
         );
         assert!(
-            !asked.stands("QEST-20261124-SKIFF2", now),
+            !lets(&asked, "QEST-20261124-SKIFF2", now),
             "nor for another quest"
         );
+        assert!(
+            !asked.lets((CARRIED, "01b3"), name, now),
+            "nor for a session it never listed"
+        );
+        // Two asks of one carry out at once hold a session to one
+        // name between them.
+        asked.keep(4, &carry("skiff", true), "skiff", now);
+        asked.let_under((CARRIED, "01b2"), name, now);
+        assert!(lets(&asked, CARRIED, now), "under its name again");
+        assert!(
+            !asked.lets((CARRIED, "01b2"), "tern-fedcba9876543210", now),
+            "and under no other, whichever ask let it"
+        );
         asked.answered(3);
-        assert!(!asked.stands(CARRIED, now), "nor once it is answered");
+        asked.answered(4);
+        assert!(!lets(&asked, CARRIED, now), "nor once it is answered");
     }
 
     // KP0L6A's 517e9fc5, 8 December 2026: the person carried a quest
@@ -52383,8 +52519,9 @@ mod tests {
     // unanswered, whatever gates it answers: in the agent fence at
     // least, since an agent on the room wrote what arrives. The room
     // is linked as the node's own dial of a machine it made links it,
-    // which proves none, so the start is said unproven and its mark
-    // as the person's carry doesn't pass.
+    // which proves none, so the start is said unproven. Its mark as
+    // the person's carry passes since the carry listed the session
+    // (the test of that mark, below).
     #[tokio::test]
     async fn a_room_starts_at_its_maker_a_session_of_the_carry_that_maker_asked_back() {
         use crate::placement::{DeclaredFence, FenceFrom, FenceKind};
@@ -52408,10 +52545,7 @@ mod tests {
                 "tern's, by a dial"
             );
             assert_eq!(start.command, home.command, "the arrival as it was asked");
-            assert!(
-                !start.carries,
-                "its mark passes only over a link a key proved"
-            );
+            assert!(start.carries, "its mark passes, as the carry listed it");
             assert!(!start.may_cost, "and free to cost nothing here");
             let fence = DeclaredFence {
                 kind: FenceKind::Fence,
