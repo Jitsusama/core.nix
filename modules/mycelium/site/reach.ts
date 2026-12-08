@@ -237,9 +237,10 @@ function hangsFrom(maker: string, cell: string, model: Model): boolean {
 
 /**
  * The cells a map laid out by its cells laid out wrongly, each with why:
- * one the node says a drawn cell made, the first said of it, that isn't
- * drawn standing by that maker, and one drawn alone though a tie of any
- * strength joins it to a cell drawn. None on a map laid out otherwise.
+ * one the node says a drawn cell made, the first said of it, that is
+ * drawn standing neither by that maker nor by a cell said to have asked
+ * for it; and one drawn alone though a tie of any strength joins it to a
+ * cell drawn. None on a map laid out otherwise.
  */
 function mislaid(reading: Reading, model: Model): Map<string, Why> {
   const wrong = new Map<string, Why>();
@@ -252,14 +253,23 @@ function mislaid(reading: Reading, model: Model): Map<string, Why> {
     const drawn = model.byAddress.get(address);
     return drawn !== undefined && drawn.kind !== "receptor";
   };
-  const judged = new Set<string>();
-  for (const { cell, by } of reading.made ?? []) {
-    const drawn = model.byAddress.get(cell);
-    if (judged.has(cell) || !drawn || !woven(cell) || !woven(by) || cell === by) {
+  // A cell's starter and its asker may both be said, and it stands by
+  // whichever the weave could hang it from (weave.ts).
+  const makers = new Map<string, string[]>();
+  for (const { cell, by, asked } of reading.made ?? []) {
+    if (!woven(cell) || !woven(by) || cell === by) {
       continue;
     }
-    judged.add(cell);
-    if (drawn.stem?.from !== by && !hangsFrom(by, cell, model)) {
+    const its = makers.get(cell);
+    if (its === undefined) {
+      makers.set(cell, [by]);
+    } else if (asked) {
+      its.push(by);
+    }
+  }
+  for (const [cell, its] of makers) {
+    const stem = model.byAddress.get(cell)?.stem;
+    if (!its.some((by) => stem?.from === by || hangsFrom(by, cell, model))) {
       wrong.set(cell, "apart from its maker");
     }
   }

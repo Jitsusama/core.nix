@@ -171,12 +171,31 @@ function rootOf(stems: ReadonlyMap<string, Stem>, cell: string): string {
 /**
  * Hangs each cell a start made by a cell drawn from its maker: the first
  * said of each, and none that would hang a cell from one hanging from it.
+ * Then each cell another is said to have asked for from that one, in
+ * place of the stem its start gave it, and only where the asker doesn't
+ * hang from it: an asking is a word the node proves nothing of, so it
+ * changes the stem of the cell it is said of alone and unseats no stem
+ * the node's book gave another. The cells hanging from it go where it
+ * goes. In the order of the cells' names, so of a ring of askers the
+ * same one is refused however they were told.
  */
 function hangMade(stems: Map<string, Stem>, cells: ReadonlySet<string>, made: readonly Made[]) {
-  for (const { cell, by, asked } of made.filter((each) => !each.split)) {
-    const drawn = cells.has(cell) && cells.has(by) && cell !== by;
-    if (drawn && !stems.has(cell) && rootOf(stems, by) !== cell) {
-      stems.set(cell, { from: by, by: "made", ...(asked ? { asked } : {}) });
+  const said = made.filter(
+    (each) => !each.split && cells.has(each.cell) && cells.has(each.by) && each.cell !== each.by,
+  );
+  for (const { cell, by } of said.filter((each) => !each.asked)) {
+    if (!stems.has(cell) && rootOf(stems, by) !== cell) {
+      stems.set(cell, { from: by, by: "made" });
+    }
+  }
+  const asked = said
+    .filter((each) => each.asked)
+    .sort((one, other) => collate(one.cell, other.cell) || collate(one.by, other.by));
+  const hung = new Set<string>();
+  for (const { cell, by } of asked) {
+    if (!hung.has(cell) && !under(stems, by, cell)) {
+      stems.set(cell, { from: by, by: "made", asked: true });
+      hung.add(cell);
     }
   }
 }

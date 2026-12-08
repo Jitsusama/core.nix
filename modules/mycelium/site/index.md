@@ -10,7 +10,8 @@ Nothing on it acts on the network.
 
 - **Cells stand by cells.** Two things place a cell and no third: which
   cell made it, and which cells it talks with. A cell stands by the cell
-  that asked for it, where its start names one the map draws; else by
+  that asked for it, where its start names one the map draws that
+  doesn't stand by it; else by
   the cell that made it, where the node says which did; else by the cell it talks
   with most, where that one carries more talk than it does, and
   otherwise by none. A cell others stand by has a thin ring round it, with them seeded round it
@@ -34,7 +35,11 @@ Nothing on it acts on the network.
   who made whom alone, and the page says it was not told rather than
   that a cell talked with none.
 - **A making is only what the node says is one.** It says it of a cell
-  started through its book of starts, and a forage here passes on which
+  started through its book of starts. It also keeps which cell a start
+  said asked for the cell, which is that asker's word and proves
+  nothing: the cell stands by its asker ahead of its starter, unless the
+  asker already stands by it, and the word unseats no other cell. And a
+  forage here passes on which
   cell a cell says its purpose split from, which is that cell's word and
   moves only that cell: it stands by the cell it names unless that one
   already stands by it, and what another cell says split into it places
@@ -42,7 +47,8 @@ Nothing on it acts on the network.
   started it, which is the cell's quest again under another name, and
   the map never draws that as a making. Now counts how the cells stand,
   of how many the node names a maker, and apart from those how many
-  only say what they split from.
+  only name the cell that asked for them and how many only say what
+  they split from.
 - **Machines stand to one side, when asked for.** `m` shows them in
   columns beside the map: each machine's mark is its name in a hairline
   box, with how busy it is under it; the box is dashed while the machine
@@ -267,7 +273,7 @@ The keyboard comes first and the pointer works too.
 - **Return** opens what you reached: the map centres on it and the
   drawer shows its details. Opening a ground goes in to its cells. Its
   drawer says how many cells stand by the one at its middle, how many
-  of them were made by it, split from it or talk with it, and how
+  of them were made by it or split from it, were asked for by it or talk with it, and how
   many have cells standing by them in turn.
   The address records it, so the browser's back goes back.
 - **Zooming changes the level too**: zoom in on a ground until it fills

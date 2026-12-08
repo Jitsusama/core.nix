@@ -768,10 +768,12 @@ import {
     // those a cell is only said to have asked for and those that only
     // say themselves which cell they split from: the first is the
     // node's knowledge, the second an asker's word and the third a
-    // cell's.
+    // cell's. A cell the book names a maker for stays among the first
+    // whoever is said to have asked for it.
     const askedBy = new Map((now.made || []).filter((x) => x.asked).map((x) => [x.cell, x.by]));
     const inBook = new Set((now.made || []).filter((x) => !x.split && !x.asked).map((x) => x.cell));
-    return { at: now.at, aside: !BY_QUESTS, weave, said: saidOf(now), madeKnown: inBook.size, askedBy, splitOnly: new Set((now.made || []).filter((x) => x.split && !inBook.has(x.cell) && !askedBy.has(x.cell)).map((x) => x.cell)).size, hubs, cells, byAddress, byId, startedBy, splitFrom, foraged, foragesHeard: Array.isArray(now.foraged), shared, machines, builders: now.builders || [], standOf, messages: now.messages || [], messagesHeard: Array.isArray(now.messages), unread: now.unread || null, judged: Array.isArray(now.waits), balance: now.balance || null, ties: Array.isArray(now.ties) ? now.ties : null, fed, repositories };
+    const askedOnly = [...askedBy.keys()].filter((cell) => !inBook.has(cell)).length;
+    return { at: now.at, aside: !BY_QUESTS, weave, said: saidOf(now), madeKnown: inBook.size, askedBy, askedOnly, splitOnly: new Set((now.made || []).filter((x) => x.split && !inBook.has(x.cell) && !askedBy.has(x.cell)).map((x) => x.cell)).size, hubs, cells, byAddress, byId, startedBy, splitFrom, foraged, foragesHeard: Array.isArray(now.foraged), shared, machines, builders: now.builders || [], standOf, messages: now.messages || [], messagesHeard: Array.isArray(now.messages), unread: now.unread || null, judged: Array.isArray(now.waits), balance: now.balance || null, ties: Array.isArray(now.ties) ? now.ties : null, fed, repositories };
   };
 
   // ---- Places that never move. ----
@@ -3591,7 +3593,7 @@ import {
     // By a cell they talk with, not the one they talk with most: a cell
     // kept where it stood may talk more with another by now.
     const byTalk = m.ties ? `${talks} by a cell they talk with` : `none by a cell it talks with, since ${NOT_TOLD_OF_TALK}`;
-    return `${made} stand by the cell that made ${m.askedBy.size ? "or asked for " : ""}them, ${byTalk}, ${heads} by no other and ${alone} alone. The node says which cell made ${NUMBER.format(m.madeKnown)} of the ${NUMBER.format(sessions.length)}${m.askedBy.size ? `, ${NUMBER.format(m.askedBy.size)} more name the cell that asked for them` : ""}${m.splitOnly ? `, ${NUMBER.format(m.splitOnly)} more say which cell they split from` : ""}, and the map guesses at none of the rest.`;
+    return `${made} stand by the cell that made ${sessions.some((s) => s.stem?.asked) ? "or asked for " : ""}them, ${byTalk}, ${heads} by no other and ${alone} alone. The node says which cell made ${NUMBER.format(m.madeKnown)} of the ${NUMBER.format(sessions.length)}${m.askedOnly ? `, ${NUMBER.format(m.askedOnly)} more name the cell that asked for them` : ""}${m.splitOnly ? `, ${NUMBER.format(m.splitOnly)} more say which cell they split from` : ""}, and the map guesses at none of the rest.`;
   };
   const overview = () => {
     const m = current;
@@ -3792,7 +3794,7 @@ import {
   const cellPanel = (s) => {
     const m = current;
     const u = s.usage || {};
-    const from = splitSaid(m.splitFrom.get(s.address), m.startedBy.get(s.address));
+    const from = splitSaid(splitSaid(m.splitFrom.get(s.address), m.startedBy.get(s.address)), m.askedBy.get(s.address));
     const facts = [
       ["Repository", s.repo],
       // Its quest is a word on it, where the map is laid out by its cells.
@@ -3804,7 +3806,7 @@ import {
       ["Asked for by", m.askedBy.has(s.address) ? m.byAddress.get(m.askedBy.get(s.address))?.short || m.askedBy.get(s.address) : ""],
       // What its purpose split from, as its forage says, where it names a
       // cell its start doesn't or says it once the start is let go: a split
-      // from the cell that started it is said once, as the network's drawer does.
+      // from the cell that started it or asked for it is said once, as that.
       ["Split from", from ? m.byAddress.get(from)?.short || from : ""],
       ["Last turn", u.last_turn ? agoWords(u.last_turn) : ""],
     ].filter(([, v]) => v);
@@ -4007,9 +4009,12 @@ import {
     // map, is said here without it.
     if (h.lone) return `${LONE_WORDS} It talks with ${plural(talkersOf(current, h.headCell.address).length, "cell")}.`;
     if (h.head) {
-      const by = (kind) => h.headCell.hangs.filter((s) => (s.stem?.by === "talks") === (kind === "talks")).length;
-      const [made, talks] = [by("made"), by("talks")];
-      const why = [made ? `${NUMBER.format(made)} it made or that split from it` : "", talks ? `${NUMBER.format(talks)} that talk with it` : ""].filter(Boolean).join(" and ");
+      // One it asked for is said apart from one it made: that is its
+      // own word, which the node proves nothing of.
+      const by = (kind) => h.headCell.hangs.filter((s) => (s.stem?.by === "talks" ? "talks" : s.stem?.asked ? "asked" : "made") === kind).length;
+      const [made, asked, talks] = [by("made"), by("asked"), by("talks")];
+      const whys = [made ? `${NUMBER.format(made)} it made or that split from it` : "", asked ? `${NUMBER.format(asked)} it asked for` : "", talks ? `${NUMBER.format(talks)} that talk with it` : ""].filter(Boolean);
+      const why = whys.length > 2 ? `${whys.slice(0, -1).join(", ")} and ${whys.at(-1)}` : whys.join(" and ");
       const further = h.children.length ? `; ${NUMBER.format(h.children.length)} of them ${h.children.length === 1 ? "has" : "have"} cells standing by in turn` : "";
       return `A cell with ${plural(h.headCell.hangs.length, "cell")} standing by it: ${why}${further}.`;
     }
