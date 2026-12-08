@@ -183,6 +183,7 @@ fn newer(asked: &mut Asked, read: io::Result<Option<i64>>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::store::folders::Folders;
     use crate::store::memory::Memory;
 
     /// How long a test waits on what it needs before failing.
@@ -429,5 +430,89 @@ mod tests {
             assert_eq!(seen.is_ok(), lets_go, "{holds:?} asked by {asks:?}");
             newer.abort();
         }
+    }
+
+    /// Holds `skiff` to giving kestrel's claim, as a proved link lets
+    /// it go for its newer one, to that one and not to an end whose
+    /// name isn't proved that looks for it first: one waiting since
+    /// before the newer link asked where `waited`, and else one that
+    /// dials as the claim is let go.
+    async fn a_proved_ask_is_first_at_the_claim<S>(skiff: S, waited: bool)
+    where
+        S: Store + Clone + Send + Sync + 'static,
+    {
+        let (older, asks) = claimed_as(&skiff, "kestrel", Name::Proved)
+            .await
+            .expect("none holds it");
+        let unproved = || {
+            let skiff = skiff.clone();
+            tokio::spawn(async move { claimed_as(&skiff, "kestrel", Name::Unproved).await })
+        };
+        // One that waits looks each quarter of a second from now, and
+        // the newer proved link each quarter from a tenth on.
+        let waiting = waited.then(unproved);
+        tokio::time::sleep(LOOK_EVERY / 10).await;
+        let newer = tokio::spawn({
+            let skiff = skiff.clone();
+            async move { claimed_as(&skiff, "kestrel", Name::Proved).await }
+        });
+        let asked = tokio::time::timeout(PATIENCE, superseded_as(&skiff, "kestrel", asks)).await;
+        assert!(asked.is_ok(), "the newer link didn't ask in time");
+        // The older link saw the ask on a second from when the newer
+        // began, which is one of the newer's own looks. An eighth on,
+        // the one that waits looks next, 25 milliseconds later and a
+        // tenth of a second before the newer does.
+        tokio::time::sleep(LOOK_EVERY / 8).await;
+        drop(older);
+        // One that dials just then looks at once, before the newer.
+        let unproved = waiting.unwrap_or_else(unproved);
+        tokio::task::yield_now().await;
+        let newer = tokio::time::timeout(PATIENCE, newer)
+            .await
+            .expect("the newer link is answered in time")
+            .expect("its task runs to its end");
+        assert!(
+            newer.is_ok(),
+            "waited {waited}: the newer proved link takes the claim: {:?}",
+            newer.as_ref().err()
+        );
+        let unproved = tokio::time::timeout(PATIENCE, unproved)
+            .await
+            .expect("the unproved end is answered in time")
+            .expect("its task runs to its end");
+        let why = unproved.err().map(|why| why.to_string());
+        assert!(
+            matches!(&why, Some(why) if why.contains("already carries it here")),
+            "waited {waited}: and the unproved end is refused as any is: {why:?}"
+        );
+    }
+
+    // Council 000037 (F2, F12, F15, F23) and HBZALA 1563e184, 8
+    // December 2026: a claim let go was free to whichever link
+    // looked first. So an end no hand's pin let in, waiting out its
+    // ten seconds under a name or dialling just then, took the
+    // claim a proved link let go for its newer one, with that one's
+    // ask read as the one that stood: the newer proved link was
+    // refused when its ten seconds passed, as often as such an end
+    // dialled. While a proved link asks for a claim, none whose name
+    // isn't proved takes it, on the tests' store and on the folders
+    // a machine runs.
+    #[tokio::test(start_paused = true)]
+    async fn no_unproved_end_that_waited_takes_the_claim_a_proved_link_asks_for() {
+        a_proved_ask_is_first_at_the_claim(Memory::default(), true).await;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mesh, claims) = (dir.path().join("mesh"), dir.path().join("claims"));
+        let folders = Folders::open(&mesh, &claims).expect("the folders open");
+        a_proved_ask_is_first_at_the_claim(folders, true).await;
+    }
+
+    // The same, for an end that dials as the claim is let go.
+    #[tokio::test(start_paused = true)]
+    async fn no_unproved_end_that_dials_takes_the_claim_a_proved_link_asks_for() {
+        a_proved_ask_is_first_at_the_claim(Memory::default(), false).await;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mesh, claims) = (dir.path().join("mesh"), dir.path().join("claims"));
+        let folders = Folders::open(&mesh, &claims).expect("the folders open");
+        a_proved_ask_is_first_at_the_claim(folders, false).await;
     }
 }
