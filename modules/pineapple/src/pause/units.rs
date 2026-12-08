@@ -366,7 +366,7 @@ pub fn settle(
     if left.is_empty() {
         return None;
     }
-    let said = match of_one(&why, &left) {
+    let said = match of_one(&why, &left, units) {
         Some(line) => line.to_owned(),
         None if unnamed => first(&why).to_owned(),
         None => {
@@ -377,16 +377,23 @@ pub fn settle(
     Some((left, said))
 }
 
-/// The line of what systemctl said, `why`, to tell of the units `left`:
-/// the first that names one of them, as [`says_of`] reads a name, and
-/// says something once made plain. A line naming one that says
-/// nothing then, as a title alone does, is passed over for it; where
-/// only such lines name one, the first line that says anything is
-/// told, as where none is named. None where no line names one.
-fn of_one<'a>(why: &'a str, left: &[String]) -> Option<&'a str> {
+/// The line of what systemctl said, `why`, to tell of the units `left`
+/// among those `asked`: the first that names one of them, as
+/// [`says_of`] reads a name, and says something once made plain. A
+/// line naming one that says nothing then, as a title alone does, is
+/// passed over for it. Where only such lines name one, the first line
+/// that says something and names none of those asked is told, so that
+/// another's cause isn't told of these; where there is none, a line of
+/// nothing, which is told as a failure with no cause. None where no
+/// line names one of those left.
+fn of_one<'a>(why: &'a str, left: &[String], asked: &[String]) -> Option<&'a str> {
     let names = |line: &&str| left.iter().any(|unit| says_of(line, unit));
+    let free = |line: &&str| says(line) && !asked.iter().any(|unit| says_of(line, unit));
     let told = why.lines().find(|line| names(line) && says(line));
-    told.or_else(|| why.lines().find(names).map(|_| first(why)))
+    told.or_else(|| {
+        why.lines().find(names)?;
+        Some(why.lines().map(str::trim).find(free).unwrap_or_default())
+    })
 }
 
 /// Whether what systemctl said, `why`, names `unit`: whole, with
@@ -705,6 +712,7 @@ mod tests {
         let linked = "\u{1b}]8;;file:///run/a.scope\u{7}see the unit\u{1b}]8;;\u{7}";
         let title = "\u{1b}]0;freeze a.scope\u{7}";
         let unnamed = "Failed to freeze: Connection timed out";
+        let other = "Failed to freeze unit b.scope: busy";
         let rows = [
             (
                 format!("{busy}\nSee \"systemctl status a.scope\" for details."),
@@ -734,19 +742,36 @@ mod tests {
                 "one naming it in a link's address alone is told for what it draws",
             ),
             (
-                format!("\u{1b}[0m\n{title}\n  {unnamed}\nSee b.scope."),
+                format!("\u{1b}[0m\n  {unnamed}\n{title}\nlater"),
                 Some(unnamed),
-                "where only a line that says nothing names it, the first line that says \
-                 anything is told",
+                "where only a line that says nothing names it, the first line of all \
+                 that says something is told, though it stands ahead of that line",
             ),
             (
-                "Failed to freeze unit b.scope: busy".to_owned(),
+                format!("{other}\n{title}\n{unnamed}"),
+                Some(unnamed),
+                "a line of other work that was asked is passed over there, so its cause \
+                 isn't told of this",
+            ),
+            (
+                format!("{other}\n{title}"),
+                Some(""),
+                "and where no other line says a thing, nothing is, which is told as a \
+                 failure with no cause",
+            ),
+            (
+                other.to_owned(),
                 None,
-                "and a line naming other work alone is never told of it",
+                "where no line names it, none is told of it",
             ),
         ];
+        let (left, asked) = (["a.scope".to_owned()], ["a.scope", "b.scope"]);
         for (why, line, holds) in rows {
-            assert_eq!(of_one(&why, &["a.scope".to_owned()]), line, "{holds}");
+            assert_eq!(
+                of_one(&why, &left, &asked.map(str::to_owned)),
+                line,
+                "{holds}"
+            );
         }
     }
 

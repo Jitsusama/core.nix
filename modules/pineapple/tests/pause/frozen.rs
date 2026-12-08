@@ -255,6 +255,53 @@ fn a_freeze_refused_whose_show_fails_is_told_with_what_each_said() {
     let _ = fs::remove_dir_all(&state);
 }
 
+/// The fake machine, whose every freeze is done and then answered as
+/// refused with `said`.
+struct Saying {
+    machine: Machine,
+    said: String,
+}
+
+impl Runs for Saying {
+    fn run(&mut self, program: &Path, args: &[String]) -> Result<String, String> {
+        let answer = self.machine.run(program, args);
+        if args.iter().any(|arg| arg == "freeze") {
+            return Err(self.said.clone());
+        }
+        answer
+    }
+}
+
+#[test]
+fn work_named_by_a_line_that_says_nothing_isnt_told_with_what_was_said_of_other_work() {
+    let state = scratch("left-untold");
+    let mut here = Saying {
+        machine: machine(),
+        said: format!(
+            "{}\n\u{1b}]0;freeze work-1-2.scope\u{7}\nJob failed (exit status: 1)",
+            "Failed to freeze unit timed.service: Device or resource busy"
+        ),
+    };
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here.machine).expect("stops");
+    // Systemd shows the one whose cause is said as ended, so it isn't
+    // left, and the other as frozen, though a title names it.
+    here.machine.shown_as.push(("timed.service", "inactive"));
+    let look = {
+        let _held = FORKS.lock().unwrap_or_else(PoisonError::into_inner);
+        pause::tend(&plan(), &state, "here", 2, &mut here).expect("tends")
+    };
+    assert_eq!(
+        whys(&look),
+        [
+            "couldn't freeze work-1-2.scope: Job failed (exit status: 1); it is frozen again \
+             at each look"
+        ],
+        "work a title alone names is told with the first line that says something and \
+         names none of the work asked, never with the cause of other work that ended"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
 /// The fake machine, with `unit` shown after each freeze or thaw as
 /// what wasn't asked of it, though systemctl said nothing of it: work
 /// systemd doesn't show as asked and gave no word of.
