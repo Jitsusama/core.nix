@@ -22,6 +22,7 @@
 //! stands, [`tend`] freezes agents' work started since, as `pineapple
 //! serve` asks it to each time it looks.
 
+mod beyond;
 pub mod carry;
 mod cgroup;
 mod reach;
@@ -192,13 +193,15 @@ pub fn id(at: u64) -> String {
 /// it reaches, under the state folder `state`: its record, then what it
 /// pauses, written down before any of it is done. Agents' timers and
 /// work here are stopped and frozen first, ahead of all it asks of
-/// mycelium, whose node may answer nothing for each ask's whole wait.
+/// mycelium ([`beyond`]), whose node may answer nothing for each ask's
+/// whole wait; so a systemd slow to answer holds those asks back by its
+/// own waits instead.
 ///
 /// # Errors
 ///
-/// Why the record or what it paused couldn't be written; the steps after
-/// are taken whether or not each succeeds, and each one that fails is
-/// said in the answer.
+/// Why the record or what it pauses here couldn't be written, with
+/// nothing stopped or frozen yet; the steps after are taken whether or
+/// not each succeeds, and each one that fails is said in the answer.
 pub fn stop(
     plan: &Plan,
     state: &Path,
@@ -238,7 +241,8 @@ pub fn stop(
     } else {
         paused[standing::UNLISTED] = json!(unlisted);
     }
-    // Written down, then done at once: see above.
+    // Written down, then done at once, with nothing asked of mycelium
+    // between: each ask of it may wait its whole limit.
     write_paused(state, id, &paused)?;
     if !timers.is_empty() {
         let asked = units::user(&["stop"], &timers);
@@ -253,28 +257,8 @@ pub fn stop(
     if let Some((running, why)) = units::settle(plan, runs, "freeze", &work) {
         failed.push(couldnt(&format!("freeze {}", named(&running)), &why));
     }
-    let machines = reach::others(plan, host, runs, &mut failed);
-    // Kept as asked before each is asked, so a stop cut off part way
-    // still has each resumed that it may have reached.
-    let asked: Vec<Reached> = machines
-        .iter()
-        .map(|machine| Reached {
-            asked: true,
-            ..machine.clone()
-        })
-        .collect();
-    paused["machines"] = json!(asked.iter().map(Reached::kept).collect::<Vec<_>>());
-    write_paused(state, id, &paused)?;
-    // Kept as refused before each is too, and those whose node said it
-    // refused nothing forgotten after.
-    let open = reach::open_starts(plan, runs);
-    paused["starts"] = json!(open.iter().map(|one| &one.0).collect::<Vec<_>>());
-    write_paused(state, id, &paused)?;
-    let mut unrefused = Vec::new();
-    let refused = reach::refuse_starts(plan, runs, &open, &mut unrefused);
-    failed.extend(unrefused.into_iter().map(|(_, why)| why));
-    paused["starts"] = json!(refused.into_iter().map(|one| one.0).collect::<Vec<_>>());
-    write_paused(state, id, &paused)?;
+    let keep = |paused: &Value| write_paused(state, id, paused);
+    let others = beyond::asked(plan, host, &said, &keep, &mut paused, &mut failed, runs);
     let mut took = vec![Took {
         machine: host.to_owned(),
         failed,
@@ -282,30 +266,7 @@ pub fn stop(
         reached: true,
         realm: None,
     }];
-    let mut kept = Vec::new();
-    for machine in &asked {
-        let one = reach::elsewhere(plan, runs, machine, &said, "stop");
-        // A machine mycelium never ran the stop on is kept as not asked:
-        // its resume is tried once, which does nothing there if the stop
-        // never landed, and is let go if mycelium never runs that either,
-        // rather than tried each minute.
-        kept.push(
-            Reached {
-                asked: one.reached,
-                ..machine.clone()
-            }
-            .kept(),
-        );
-        took.push(one);
-    }
-    paused["machines"] = json!(kept);
-    // The stop is done by now, so failing to note this keeps the record
-    // above, where every machine is resumed until it can be.
-    if let Err(why) = write_paused(state, id, &paused) {
-        took[0].failed.push(format!(
-            "couldn't note which machines it reached, so each is resumed until it can be: {why}"
-        ));
-    }
+    took.extend(others);
     Ok(took)
 }
 
