@@ -142,10 +142,13 @@ pub struct Hand<'a> {
 /// Ask main's merge-net `needs`, saying each line it answers, since the
 /// one line a caller of `ready` keeps is `ready`'s own. One that can't
 /// answer is said, and `ready` is asked all the same: its refusal names
-/// what is owed.
+/// what is owed. It is told that `ready` asks (`gated.rs`'s
+/// `ASKED_BY_READY`), as it is where main's `ready` asks it itself: no
+/// writer ran it, so its line isn't one that says he read a step.
 fn needs(program: &Path, hand: &Hand) {
     let asked = (hand.run)(program)
         .arg("needs")
+        .env(crate::gated::ASKED_BY_READY, "1")
         .stdin(Stdio::null())
         .stderr(Stdio::inherit())
         .output();
@@ -371,9 +374,10 @@ mod tests {
         let script = format!(
             "printf '%s|%s\\n' \"$*\" \"${{{HANDED}-untold}}\" >> '{at}/asked'\n\
              case \"$1\" in\n\
-             needs) echo vm-one; exit {needs} ;;\n\
+             needs) echo \"${{{}-untold}}\" > '{at}/needs-told'; echo vm-one; exit {needs} ;;\n\
              *) exit {ready} ;;\n\
-             esac\n"
+             esac\n",
+            crate::gated::ASKED_BY_READY
         );
         fs::write(folder.join("bin/merge-net"), script).expect("the stand-in");
         folder
@@ -417,6 +421,12 @@ mod tests {
                 asked(&folder),
                 ["needs|untold", "ready abc|1"],
                 "main's wasn't asked needs and then ready of the commit, told it was handed"
+            );
+            // A needs never asked kept nothing, which reads as untold.
+            let told = fs::read_to_string(folder.join("needs-told")).unwrap_or_default();
+            assert_eq!(
+                told, "1\n",
+                "main's needs wasn't told that ready asks, so its line reads as its writer's"
             );
             assert!(
                 said.iter()
