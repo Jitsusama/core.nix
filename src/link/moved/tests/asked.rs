@@ -75,3 +75,44 @@ async fn an_ask_kept_unwritten_says_that_it_waits() {
         )]
     );
 }
+
+// Where skiff kept two links to wren and the one asked for a word
+// ended, the one still standing was not asked in its place: the
+// word went by the link wren dialled, which can't say when it
+// writes, so the standing link went unjudged.
+#[tokio::test(start_paused = true)]
+async fn a_kept_link_still_standing_is_asked_once_the_one_kept_after_it_ends() {
+    let link = minded(true);
+    let (mut first, _kept_first) = kept_link(&link.asks);
+    let (_last, kept_last) = kept_link(&link.asks);
+    let (mut carried, _carrying) = link.asks.reach("wren", there());
+    drop(kept_last);
+    link.moves(Duration::from_secs(2)).await;
+    assert!(
+        carried.try_recv().is_err() && first.try_recv().is_ok(),
+        "the link skiff still keeps is the one asked"
+    );
+}
+
+// A link whose write of the ask fails lets go of the signal there,
+// and of the answer only as it ends, a moment on. That read as an
+// ask kept where nothing says when it is written: said so in the
+// log, and put no second time, though its link was ending.
+#[tokio::test(start_paused = true)]
+async fn an_ask_whose_link_lets_go_its_signal_and_then_its_answer_is_put_once_more() {
+    let link = minded(true);
+    let (mut asked, _reaching) = link.asks.reach("wren", there());
+    link.moves(Duration::from_secs(2)).await;
+    let Ask {
+        answer, written, ..
+    } = asked.try_recv().expect("wren is asked for a word");
+    drop(written);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    drop(answer);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert!(
+        asked.try_recv().is_ok() && said_unjudged().is_empty(),
+        "the ask was let go, so it is put once more, and nothing is said of it: {:?}",
+        said_unjudged()
+    );
+}
