@@ -23,7 +23,8 @@ each is read for; the ones it leaves out are found here.
 | [delivery.md][15]    | how a change reaches Joel's screen, and spending builders  |
 
 [`decisions/`][16] holds the decision records, one a file, with an index of
-its own.
+its own. The net that follows main keeps its account beside its code, in
+[tools/merge-net/README.md][17].
 
 [agents]: ../AGENTS.md
 [1]: architecture.md
@@ -42,3 +43,4 @@ its own.
 [14]: testing.md
 [15]: delivery.md
 [16]: decisions/README.md
+[17]: ../tools/merge-net/README.md

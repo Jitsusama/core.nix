@@ -184,7 +184,7 @@ filled them was runs that told nobody anything new.
   no gate asks for it: on 2026-11-06 one run for a change to the shell
   alone held every VM builder for 66 minutes. The one case for it is a
   test `merge-net needs` names whole whose quarantined subtest fails every
-  time, which keeps a pass no other way (docs/testing.md).
+  time, which keeps a pass no other way (`tools/merge-net/README.md`).
 - A flake.lock bump of one input that moves no VM test, by `merge-net
   needs`, is gated by `changed-checks` alone, and so is one moving only
   inputs [`lock-after.txt`][6] names, whose VM tests the net runs after
@@ -228,7 +228,8 @@ the measurement that shows it. A rule that no longer holds a number goes.
   build: the guide's takes 2.3, and moving it would cost the install's VM
   tests.
 - The net runs twelve VM tests at once, three builders' room, or the
-  count a machine sets as `MERGE_NET_AT_ONCE` (docs/testing.md). At four on
+  count a machine sets as `MERGE_NET_AT_ONCE` (`tools/merge-net/README.md`).
+  At four on
   2026-11-06 a round of 33 tests took 85 minutes and filled one builder of
   six, while 13 merges landed behind it untested, finishing 35 runs in 81
   minutes; at twelve the next round finished 29 in its first 33.

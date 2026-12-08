@@ -181,7 +181,7 @@ runs those too: its VM tests first unless it moves only inputs
 `tools/merge-net/lock-after.txt` names.
 None needs `nix flake check`: a whole run evaluates every check, about 15
 minutes and over 20 GB on a machine other work shares. There's no CI, and nothing runs
-on a schedule but the net, which follows main ([docs/testing.md][1]). A
+on a schedule but the net, which follows main ([its own page][30]). A
 refactor is done when the machine repositories' machines evaluate to the same
 derivations as before. A new check has to earn its place. All of
 it is in [docs/testing.md][1]. How to spend the shared builders, and the
@@ -255,3 +255,4 @@ Renaming or removing an output or a `jitsusama.*` option is breaking: mark it
 [27]: modules/margin-cat/AGENTS.md
 [28]: modules/local-sites/AGENTS.md
 [29]: modules/net/AGENTS.md
+[30]: tools/merge-net/README.md

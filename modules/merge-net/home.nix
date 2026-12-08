@@ -10,7 +10,7 @@
 # room for fewer; with the quick look, the searches, what settles
 # beside a round and the tests that run long behind one, it may run 24
 # at once at three and 92 at twelve, which its log says as it starts
-# (docs/testing.md). It reads the count as it
+# (tools/merge-net/README.md). It reads the count as it
 # starts, so a changed one takes a restart of the unit, which a switch
 # doesn't do.
 #
