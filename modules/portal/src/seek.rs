@@ -16,6 +16,8 @@ use alacritty_terminal::index::{Boundary, Column, Direction, Line, Point, Side};
 use alacritty_terminal::term::Term;
 use alacritty_terminal::term::search::{Match, RegexIter, RegexSearch};
 
+use crate::view;
+
 /// The most matches the place among them is counted to, as his status
 /// line's `searchcount` has it: past it the count says so and stops.
 pub const MOST: usize = 999;
@@ -256,7 +258,7 @@ impl Seeking {
             .and_then(|sought| next(screen, sought, from, false, 1));
         if let Some((matched, _)) = found {
             screen.vi_mode_cursor.point = *matched.start();
-            screen.scroll_to_point(*matched.start());
+            view::bring(screen);
         }
         if !owed {
             typing.counts(screen, began);
@@ -333,7 +335,7 @@ impl Seeking {
         };
         let at = *matched.start();
         screen.vi_mode_cursor.point = at;
-        screen.scroll_to_point(at);
+        view::bring(screen);
         self.place = Some((at, placed(screen, kept, &matched)));
         // Whichever step went round, the end it went round is said, as
         // Vim says it of a counted `n`.
@@ -504,10 +506,12 @@ mod tests {
         };
         seeking.tries(&mut screen, "", false, false);
         assert!(seeking.lights(&screen).is_empty(), "nothing typed was lit");
+        // Line 1 has one line over it: the view is on the oldest
+        // six, as near his margin over it as they let it be.
         seeking.tries(&mut screen, "line 1", false, false);
         assert_eq!(
             stands(&screen),
-            (-3, 0, 3),
+            (-3, 0, 4),
             "line 1 wasn't gone to as typed"
         );
         assert_eq!(seeking.lights(&screen).len(), 1);
@@ -545,10 +549,10 @@ mod tests {
         // its lines: the search began where it began, and what's shown
         // is what was shown then, as far back as the cell has written.
         seeking.tries(&mut screen, "line 2", false, false);
-        assert_eq!(stands(&screen), (-4, 0, 4), "it isn't on line 2");
+        assert_eq!(stands(&screen), (-4, 0, 6), "it isn't on line 2");
         goes_on(&mut screen, "\r\nline 12\r\nline 13");
         seeking.tries(&mut screen, "line 3", false, false);
-        assert_eq!(stands(&screen), (-5, 0, 5), "it isn't on line 3");
+        assert_eq!(stands(&screen), (-5, 0, 7), "it isn't on line 3");
         goes_on(&mut screen, "\r\nline 14");
         seeking.drops(&mut screen);
         assert_eq!(stands(&screen), (-2, 0, 3), "given up, it's elsewhere");
@@ -562,7 +566,7 @@ mod tests {
         let mut seeking = Seeking::default();
         seeking.tries(&mut screen, "line 1", false, false);
         let was = (screen.vi_mode_cursor.point, screen.grid().display_offset());
-        assert_eq!(was, (at(-3, 0), 3));
+        assert_eq!(was, (at(-3, 0), 4));
         // A key over what a cell has drawn so far goes where it goes,
         // and the cell puts him back where the key before left him.
         seeking.tries(&mut screen, "line 3", false, true);
@@ -588,7 +592,7 @@ mod tests {
         // Eight lines under a cursor the screen has brought onto its
         // first row is no line it has.
         goes_on(&mut screen, "\x1b[3J");
-        assert_eq!(seeking.drops(&mut screen), (8, -3));
+        assert_eq!(seeking.drops(&mut screen), (8, -4));
         assert_eq!(
             (screen.vi_mode_cursor.point, screen.grid().display_offset()),
             (at(5, 0), 0),
