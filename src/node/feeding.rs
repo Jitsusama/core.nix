@@ -87,10 +87,17 @@ const FEED_EVERY: Duration = Duration::from_secs(30);
 /// What a node says of the desks its table names as it starts: how
 /// many of them, and whether any can be fed, which wants a
 /// receptors' folder (`folder`) and a table saying a source fed from
-/// (`feeds`). None where the table names no desk.
-#[allow(clippy::missing_const_for_fn, dead_code)]
-fn desks_said(_desks: usize, _folder: bool, _feeds: bool) -> Option<String> {
-    None
+/// (`feeds`). None where the table names no desk. A feeding that goes
+/// well to a cell that runs says no line, so without this a journal
+/// can't tell a desk taken and idle from one never taken.
+fn desks_said(desks: usize, folder: bool, feeds: bool) -> Option<String> {
+    let fed = match (desks, folder, feeds) {
+        (0, _, _) => return None,
+        (_, false, _) => "and none is fed, since this node has no receptors' folder",
+        (_, true, false) => "and none is fed, since the table says no source that feeds",
+        (_, true, true) => "fed from what this node's receptors say",
+    };
+    Some(format!("desks the person's table names: {desks}, {fed}"))
 }
 
 impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
@@ -98,16 +105,19 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// live cells whose quests claim it, as the receptors or the quests
     /// change and every [`FEED_EVERY`], until the node ends. Nothing is
     /// fed where the node has no receptors' folder or the table names no
-    /// source that feeds.
+    /// source that feeds. The desks the table names are said once, as
+    /// this starts, with whether any can be fed (`desks_said`).
     pub(super) async fn feed_cells(self) {
-        let Some(folder) = self.receptors_at.clone() else {
-            return;
-        };
         // What the table couldn't say is said once, by the signalling.
         let (table, _) = Table::read(self.stimuli.as_deref(), &self.runs.declarers);
-        if feeding_sources(|source| table.says(source)).is_empty() {
-            return;
+        let feeds = !feeding_sources(|source| table.says(source)).is_empty();
+        let folder = self.receptors_at.clone();
+        if let Some(desks) = desks_said(table.desks().len(), folder.is_some(), feeds) {
+            said!("mycelium: {desks}");
         }
+        let Some(folder) = folder.filter(|_| feeds) else {
+            return;
+        };
         let mut receptors = self.said.receptors.subscribe();
         let mut forages = self.said.forages.subscribe();
         let mut every = super::ticking(FEED_EVERY);
