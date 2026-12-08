@@ -3,13 +3,14 @@
 //!
 //! A node that tells stubs tells one link no more than
 //! [`MOST_FROM`](super::stubs::MOST_FROM) sessions of a machine and
-//! [`MOST`](super::stubs::MOST) in all ([`super::stubs`]), and each
-//! past them was said in a line of its own, once a link. With some
-//! fifty rooms linked, every link is at its most in all, so about a
-//! hundred sessions a link are left out: one home's node said 5,480
-//! such lines in the minute it dialled its rooms again on 7 December
-//! 2026 and 879 in the ten minutes after, over a third of its log,
-//! each naming no session and all but alike.
+//! [`TOLD_MOST`](super::stubs::TOLD_MOST) in all ([`super::stubs`]),
+//! and each past them was said in a line of its own, once a link.
+//! With some fifty rooms linked and 256 told in all, every link was
+//! at its most in all, so about a hundred sessions a link were left
+//! out: one home's node said 5,480 such lines in the minute it
+//! dialled its rooms again on 7 December 2026 and 879 in the ten
+//! minutes after, over a third of its log, each naming no session
+//! and all but alike.
 //!
 //! So they are counted, and one line says how many and why: at the
 //! link's first keep after any is left out, then at a keep once
@@ -214,7 +215,7 @@ mod tests {
             gathered.owed("kestrel", Instant::now()).is_some(),
             "the first"
         );
-        gathered.add("256 are told in all");
+        gathered.add("4096 are told in all");
 
         let line = gathered.left("kestrel").expect("a line of the one since");
 

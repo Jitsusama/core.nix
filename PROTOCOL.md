@@ -3867,7 +3867,7 @@ Three seams shape a link:
   says no `at`, and one told with it is kept without: a stub that
   said an address and the time it was written would read, at the node
   it lands on, as a session of the machine that relayed it, and each
-  would be told again as that time moved, up to 256 a link, where a
+  would be told again as that time moved, up to 4096 a link, where a
   stub is read by what else it says. It
   is in no group, and says so as `groups`, a list of none: the mesh
   reads a presence only where it lists its `addresses` and its
@@ -3876,7 +3876,7 @@ Three seams shape a link:
   lease and has no
   holder, so no group send and no hold's count reaches it. A stub left
   with no address is still told, reached by its id. Any past 64 of one
-  machine or 256 in all is left unsaid, and counted once in the
+  machine or 4096 in all is left unsaid, and counted once in the
   node's log for as long as its link stands: one line says how many a
   link left out and for which cap, at its first keep after any is,
   then at a keep no sooner than ten minutes after the last line, and

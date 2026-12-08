@@ -61,8 +61,20 @@ pub const RELAYED_FROM: &str = "relayedFrom";
 /// can hold many lanes.
 pub const MOST_FROM: usize = 64;
 
-/// The most stubs a link is told in all.
+/// The most machines an end is heard to link, or says it links, and
+/// the most of its sessions a worker that says it tells `many` tells
+/// another. Until 8 December 2026 the most stubs a link was told in
+/// all too ([`TOLD_MOST`]).
 pub const MOST: usize = 256;
+
+/// The most stubs a link is told in all: what a node keeps made
+/// ([`KEPT_MOST`]), so a bound on what one link costs and no bar a
+/// fleet in working order meets. At 256, with some 315 sessions on
+/// rooms, every room's link was at its most and the newest sessions
+/// on other rooms were told to none of them (8 December 2026): a
+/// session a room holds no stub of is one its harness refuses to
+/// write to, and nothing told its sender why.
+pub const TOLD_MOST: usize = 4096;
 
 /// The most characters of a title a stub carries.
 const TITLE_MOST: usize = 120;
@@ -765,7 +777,7 @@ pub fn told(
 /// on any machine, this one's own and `there`'s included, is left off its
 /// stub, so a stub never stands for a name another holds where it lands;
 /// one left with none is told by its id alone, which is its own. Any past
-/// [`MOST_FROM`] of its machine or [`MOST`] in all is left unsaid. Those
+/// [`MOST_FROM`] of its machine or [`TOLD_MOST`] in all is left unsaid. Those
 /// of machines that are no worker go first, told before or new, since a
 /// worker heard of them before it heard of any other worker's and many
 /// rooms shouldn't crowd them out: one new at a cap takes the place of
@@ -859,8 +871,8 @@ fn chosen(
         let count = from.entry(machine).or_default();
         let full = if *count >= MOST_FROM {
             Some(format!("{machine} already has {MOST_FROM} told"))
-        } else if told.stubs.len() >= MOST {
-            Some(format!("{MOST} are told in all"))
+        } else if told.stubs.len() >= TOLD_MOST {
+            Some(format!("{TOLD_MOST} are told in all"))
         } else {
             None
         };
@@ -1658,13 +1670,15 @@ mod tests {
     #[test]
     fn a_link_is_told_no_more_than_its_cap_in_all() {
         // The #744 round (D): the cap over every machine had no test.
-        let presences: Vec<Presence> = (0..5)
+        // One machine more than fill it, each at its own most.
+        const MACHINES: usize = TOLD_MOST / MOST_FROM + 1;
+        let presences: Vec<Presence> = (0..MACHINES)
             .flat_map(|machine| {
                 (0..MOST_FROM).map(move |n| {
                     lane(
-                        &format!("m{machine}s{n:03}"),
-                        &format!("kestrel{machine}"),
-                        &[&format!("M{machine}S{n:03}")],
+                        &format!("m{machine:02}s{n:03}"),
+                        &format!("kestrel{machine:02}"),
+                        &[&format!("M{machine:02}{n:03}")],
                     )
                 })
             })
@@ -1678,16 +1692,51 @@ mod tests {
             |_| false,
         );
 
-        assert_eq!(to_tern.stubs.len(), MOST, "capped in all");
-        assert_eq!(to_tern.unsaid.len(), 5 * MOST_FROM - MOST);
+        assert_eq!(to_tern.stubs.len(), TOLD_MOST, "capped in all");
+        assert_eq!(to_tern.unsaid.len(), MACHINES * MOST_FROM - TOLD_MOST);
         assert!(
             to_tern
                 .unsaid
                 .values()
-                .all(|why| why == &format!("{MOST} are told in all")),
+                .all(|why| why == &format!("{TOLD_MOST} are told in all")),
             "which cap is said: {:?}",
             to_tern.unsaid
         );
+    }
+
+    // KP0L6A (fbff18fb, 8 December 2026): the fleet held some 315
+    // sessions on rooms, each room was told 256 of those living
+    // elsewhere, and the newest on other rooms were left out at every
+    // room at once, so a session there could write to none of them
+    // and nothing told it why.
+    #[test]
+    fn a_room_is_told_of_every_session_of_a_fleet_of_rooms() {
+        let presences: Vec<Presence> = (0..60)
+            .flat_map(|room| {
+                (0..8).map(move |n| {
+                    lane(
+                        &format!("r{room:02}s{n}"),
+                        &format!("kestrel{room:02}"),
+                        &[&format!("R{room:02}S0{n}")],
+                    )
+                })
+            })
+            .collect();
+
+        let to_tern = told(
+            &presences,
+            "tern",
+            true,
+            |machine| machine.starts_with("kestrel") || machine == "tern",
+            |_| false,
+        );
+
+        assert_eq!(
+            to_tern.stubs.len(),
+            480,
+            "each session of the fleet is told"
+        );
+        assert!(to_tern.unsaid.is_empty(), "{:?}", to_tern.unsaid.keys());
     }
 
     #[test]
@@ -1696,13 +1745,13 @@ mod tests {
         // hold more lanes than a link is told in all: a peer's sessions,
         // which a worker heard of before any of theirs, keep their place
         // ahead of them, whatever the ids and whoever was told first.
-        let presences: Vec<Presence> = (0..5)
+        let presences: Vec<Presence> = (0..=TOLD_MOST / MOST_FROM)
             .flat_map(|machine| {
                 (0..MOST_FROM).map(move |n| {
                     lane(
-                        &format!("m{machine}s{n:03}"),
-                        &format!("kestrel{machine}"),
-                        &[&format!("M{machine}S{n:03}")],
+                        &format!("m{machine:02}s{n:03}"),
+                        &format!("kestrel{machine:02}"),
+                        &[&format!("M{machine:02}{n:03}")],
                     )
                 })
             })
@@ -1719,7 +1768,7 @@ mod tests {
 
         assert_eq!(
             to_wren.stubs.len(),
-            MOST,
+            TOLD_MOST,
             "a worker is told of other workers' sessions, up to the cap"
         );
         assert!(
@@ -1727,7 +1776,7 @@ mod tests {
             "with each of a peer's among them, though their ids sort last"
         );
 
-        // Our round on it (F1, F10, F11, F17, F24): a link whose 256 were
+        // Our round on it (F1, F10, F11, F17, F24): a link whose most were
         // other workers' already left a peer's new session unsaid for as
         // long as they lived, so a room never heard of a laptop's lane.
         let to_wren = told(
@@ -1741,7 +1790,7 @@ mod tests {
             (0..3).all(|n| to_wren.stubs.contains_key(&format!("z{n}"))),
             "a peer's new sessions are told though other workers' filled the cap first"
         );
-        assert_eq!(to_wren.stubs.len(), MOST, "and the cap still holds");
+        assert_eq!(to_wren.stubs.len(), TOLD_MOST, "and the cap still holds");
     }
 
     // A lane kept with a name whose holder's machine is long out of
