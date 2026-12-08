@@ -6013,6 +6013,49 @@ mod tests {
     }
 
     #[test]
+    fn a_pass_behind_a_round_that_goes_on_says_so_with_the_newest_green() {
+        // 8 December: four lines "… passed at 75866ffc, behind its
+        // round" came thirteen minutes before that round passed, and
+        // were read as the round being past it.
+        let state = long("trails-on");
+        let world = long_at("h");
+        let settler = Settler::new(&world, &state);
+        let beside = names("vm-a vm-long");
+        let passes = |base: &str, head: &str| {
+            trailing::run(&settler, (&world, &state), (base, head), "vm-long", &beside).unwrap();
+            let log = said(&state);
+            log.lines().last().unwrap_or_default().to_owned()
+        };
+        // No round has passed yet, and the round at h goes on.
+        state.begin("h").unwrap();
+        let first = passes("s", "h");
+        // A round passed at g, one failed at f since, and the one at i
+        // goes on.
+        state.set_heads("g", "f").unwrap();
+        state.begin("i").unwrap();
+        let on = passes("g", "i");
+        // The round at i is over; and a run at a head no round is at.
+        state.set_heads("i", "i").unwrap();
+        state.begin("k").unwrap();
+        let over = passes("i", "j");
+        assert_eq!(
+            [first, on, over].map(|line| {
+                let from = line.find("vm-long passed").unwrap_or(0);
+                line[from..].to_owned()
+            }),
+            [
+                "vm-long passed at h, behind its round, which goes on still: the newest \
+                 head a round has passed at is none yet",
+                "vm-long passed at i, behind its round, which goes on still: the newest \
+                 head a round has passed at is g",
+                "vm-long passed at j, behind its round",
+            ],
+            "a pass behind a round that goes on didn't say so with the newest head a \
+             round has passed at, or one behind a round that is over said it goes on"
+        );
+    }
+
+    #[test]
     fn the_long_test_of_8_december_trails_and_the_next_longest_does_not() {
         // 8 December, the round at 953f2a19: vm-desktop-looks took
         // 1165 s and the next longest test 795 s. From twenty minutes

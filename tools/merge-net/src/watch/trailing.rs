@@ -134,6 +134,23 @@ pub fn said(head: &str, behind: &[String]) -> String {
     )
 }
 
+/// What is said where `test` passed at `head` behind its round. A
+/// test is handed as its round begins, so it may pass while that
+/// round goes on, and the line then names a head no round has passed
+/// at: on 8 December four such lines at 75866ffc, thirteen minutes
+/// before its round passed, were read as the round being past it.
+/// So the line says where the round goes on still, with the newest
+/// head a round has passed at.
+fn passed(state: &State, test: &str, head: &str) -> String {
+    let said = format!("{test} passed at {}, behind its round", short(head));
+    if state.under_way().as_deref() != Some(head) {
+        return said;
+    }
+    let green = state.heads().0;
+    let green = green.as_deref().map_or("none yet", short);
+    format!("{said}, which goes on still: the newest head a round has passed at is {green}")
+}
+
 /// Run `test` at `head` behind its round, which compared `head` with
 /// `base` and ran `beside`, and settle what it comes to as the round
 /// would have, handing on the search or the list that takes. A run no
@@ -159,10 +176,7 @@ pub fn run(
     let owner = || owner_of(world, base, head, test, beside);
     match outcome {
         Outcome::Passed => {
-            state.say(&format!(
-                "{test} passed at {}, behind its round",
-                short(head)
-            ));
+            state.say(&passed(state, test, head));
             // A hold made since the test was handed is cleared as a
             // round's own pass clears one.
             if state.hold_of(test).is_some() {
