@@ -221,16 +221,10 @@ fn a_record_set_aside_as_its_reader_asks_on_past_it_stands_at_its_count() {
 fn the_persons_read_of_a_cell_leaves_its_records_unread() {
     let (_dir, tray) = told_of_both();
     let [both, second] = both_and_second();
-    assert_eq!(
-        tray.of_address("AAAAAA", 0).len(),
-        2,
-        "the person reads both"
-    );
-    assert_eq!(
-        tray.of_address("AAAAAA", 4).len(),
-        0,
-        "and asks on past both"
-    );
+    let person = Reader::Person("AAAAAA".to_owned());
+    let reads = |after: u64| tray.read(&person, "AAAAAA", after).len();
+    assert_eq!(reads(0), 2, "the person reads both");
+    assert_eq!(reads(4), 0, "and asks on past both");
 
     tray.stand_asked(&second, &first_asked(), 4_000);
     tray.stand(&both, 5_000);
@@ -277,6 +271,9 @@ fn a_record_shown_and_never_asked_past_rests_as_one_unread() {
     assert_eq!(told[0]["want"], json!("sense@1"));
 }
 
+// The node can't tell that ask from nought from the one a reader
+// makes each time a wait of its ends, so a reader that had the
+// record is told it once more here too: never once fewer.
 #[test]
 fn a_record_set_aside_as_its_reader_starts_over_stands_again_as_one_unread() {
     let (_dir, tray) = told_of_both();
@@ -338,4 +335,62 @@ fn a_record_shown_twice_from_nought_rests_as_one_unread() {
         "an ask from nought is no word that its reader had the record: {told:?}"
     );
     assert_eq!(told[0]["want"], json!("sense@1"));
+}
+
+// Pins of the read proof beside its plainest orders. A record shown
+// and set aside, with no ask between, is unread as it stands again;
+// an ask beneath it need not be from nought to leave it so; an ask
+// that may be shown nothing of a record marks nothing of it.
+#[test]
+fn a_record_shown_and_set_aside_with_no_ask_between_stands_again_as_one_unread() {
+    let (_dir, tray) = told_of_both();
+    let [both, second] = both_and_second();
+    assert_eq!(shown(&tray, 0).len(), 2, "an answer shows both");
+
+    tray.stand_asked(&second, &first_asked(), 4_000);
+    tray.stand(&both, 5_000);
+    assert_eq!(tray.seq(), 5, "the node counts on as it stands again");
+    let told = shown(&tray, 4);
+    assert_eq!(
+        told.len(),
+        1,
+        "nothing said its reader had it, so it is past the count it read to: {told:?}"
+    );
+    assert_eq!(told[0]["want"], json!("sense@1"));
+}
+
+#[test]
+fn an_ask_beneath_a_record_shown_and_set_aside_leaves_it_unread_though_not_from_nought() {
+    let (_dir, tray) = told_of_both();
+    let [both, second] = both_and_second();
+    assert_eq!(shown(&tray, 0).len(), 2, "an answer shows both");
+
+    tray.stand_asked(&second, &first_asked(), 4_000);
+    assert_eq!(shown(&tray, 2).len(), 1, "an ask beneath its first");
+    assert_eq!(shown(&tray, 4).len(), 0, "and one on past both");
+    tray.stand(&both, 5_000);
+    let told = shown(&tray, 4);
+    assert_eq!(
+        told.len(),
+        1,
+        "the ask beneath it was no word that its reader had it: {told:?}"
+    );
+    assert_eq!(told[0]["want"], json!("sense@1"));
+}
+
+#[test]
+fn an_ask_that_may_be_shown_nothing_of_a_record_leaves_it_unread() {
+    let (_dir, tray) = told_of_both();
+    let [both, second] = both_and_second();
+    let named = |after: u64| tray.of("aaaaaa", "AAAAAA", after, Proof::Named);
+    assert_eq!(named(0).len(), 0, "one only named is shown no sense");
+    assert_eq!(named(4).len(), 0, "and asks on past both");
+
+    tray.stand_asked(&second, &first_asked(), 4_000);
+    tray.stand(&both, 5_000);
+    assert_eq!(
+        first_at(&tray),
+        json!(5),
+        "an ask shown nothing of it read nothing of it"
+    );
 }
