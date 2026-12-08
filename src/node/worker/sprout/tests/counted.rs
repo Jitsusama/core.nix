@@ -1,7 +1,7 @@
 //! What a room counts a lane from the room beside it toward: that
 //! room's relays alone, where the link's key proved the relay and the
-//! link's own end asks, and the agents no cell is charged for
-//! otherwise.
+//! end holding this node's claim on that room asks, and the agents no
+//! cell is charged for otherwise.
 
 use super::beside::{a_room, skiff_beside_rooms, sprouts};
 use super::*;
@@ -106,14 +106,17 @@ async fn refused_with_the_rest(
 // for, one number shared by every room's relays and every agent here
 // no session claims, so one busy room spent the hour of all the rest.
 // A relay the link's key proved, asked by the link's own end, is
-// booked so and counted beside that room's relays alone.
+// booked so and counted beside that room's relays alone. Since our
+// council 000130 the end that asks is told by the claim it holds on
+// skiff, not by its word.
 #[tokio::test]
 async fn a_room_counts_a_lane_from_beside_it_toward_that_rooms_relays_alone() {
     let start = sent_to_tern().await;
     let far = tempfile::tempdir().expect("a temporary folder");
     // Others spent the hour of the agents no cell is charged for.
     hour_spent(far.path(), &json!({}));
-    let (tern, _given, _cut) = a_room(far.path(), "tern");
+    let (mut tern, _given, _cut) = a_room(far.path(), "tern");
+    ends_link_with(&mut tern, far.path(), "skiff");
     match tern.relayed_over("skiff", start.clone(), true).await {
         Ok(Response::Started(started)) => assert_eq!(started.machine, "tern"),
         other => panic!("skiff's lane has room of its own: {other:?}"),
@@ -131,7 +134,8 @@ async fn a_room_counts_a_lane_from_beside_it_toward_that_rooms_relays_alone() {
         far.path(),
         &json!({"relayed_from": "skiff", "relay_proven": true}),
     );
-    let (tern, _given, _cut) = a_room(far.path(), "tern");
+    let (mut tern, _given, _cut) = a_room(far.path(), "tern");
+    ends_link_with(&mut tern, far.path(), "skiff");
     let refused = tern
         .relayed_over("skiff", start, true)
         .await
@@ -156,6 +160,8 @@ async fn a_relay_unproven_or_asked_by_no_links_end_counts_with_the_rest() {
         let far = tempfile::tempdir().expect("a temporary folder");
         hour_spent(far.path(), &json!({}));
         let (mut tern, _given, _cut) = a_room(far.path(), "tern");
+        // Its asker holds skiff's claim either way.
+        ends_link_with(&mut tern, far.path(), "skiff");
         if !ends_a_link {
             // When its asker started can't be read, so it speaks as
             // no link's end.

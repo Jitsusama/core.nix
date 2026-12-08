@@ -155,6 +155,29 @@ impl<S: Store> Shared<S> {
         Err(refusal)
     }
 
+    /// Whether the process asking relays as the end of this node's
+    /// link with `from`, so that a start it relays counts beside that
+    /// machine's relays alone ([`crate::node::starts::Kept::relay`]):
+    /// it may speak as a link's end, no session's claim in `claims`
+    /// marking it, and holds this node's claim on `from`
+    /// ([`Self::ends_link_with`]), on a machine whose sessions run as
+    /// an account of their own. Where they run as the node's, a
+    /// process of that account nothing marks could take a claim no
+    /// link holds and so name any machine. Until 8 December 2026 an
+    /// asker that spoke as a link's end named the machine itself, and
+    /// each name it said bought a cell's number of its own.
+    pub(super) async fn relays_as_end_of(&self, from: &str, claims: &[String]) -> bool {
+        if !self.starts_apart {
+            return false;
+        }
+        let (shared, with, claims) = (self.clone(), from.to_owned(), claims.to_vec());
+        // Apart from the node's one thread: it is files, as many as
+        // the asker opened.
+        tokio::task::spawn_blocking(move || shared.ends_link_with(&with, &claims))
+            .await
+            .is_ok_and(|ends| ends.is_some())
+    }
+
     /// Why the process asking isn't proved the end of this node's
     /// link with `machine` ([`Self::carries_for`]), where the
     /// kernel's own folder tells this machine's processes, or nothing

@@ -61,6 +61,19 @@ pub const CELL_AN_HOUR: usize = 160;
 /// hour before the person's stop: 1,408, where it was 384.
 pub const NODE_AN_HOUR: usize = 640;
 
+/// The most sessions the relays counted by machine ([`Kept::relay`])
+/// may start together through one node in an hour: three machines'
+/// whole hours, so a cell's number of the [`NODE_AN_HOUR`] is left
+/// for the cells that live here. Until 8 December 2026 four busy
+/// rooms beside a node could spend its whole hour between them, and a
+/// cell of its own was refused for starts none of its machine asked.
+pub const RELAYED_AN_HOUR: usize = 480;
+
+const _: () = assert!(
+    RELAYED_AN_HOUR == 480 && RELAYED_AN_HOUR + CELL_AN_HOUR <= NODE_AN_HOUR,
+    "PROTOCOL.md tells this number too, and it leaves a cell's of the node's"
+);
+
 /// What a refusal of an agent's start, while the person's stop stands,
 /// ends by telling it to do: only the person lifts it, and an agent is
 /// to ask no one but its orchestrator.
@@ -223,10 +236,14 @@ pub struct Kept {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relayed_from: Option<String>,
     /// Whether a link's key proved that relay and the link's own end
-    /// asked it, as the node that wrote this line read both. Only
-    /// then is the start counted beside its machine's relays alone
-    /// ([`Kept::relay`]): any other asker chose the machine its relay
-    /// names, and a name must buy no hour.
+    /// asked it, one holding the node's claim on that machine, as the
+    /// node that wrote this line read both. Only then is the start
+    /// counted beside its machine's relays alone ([`Kept::relay`]),
+    /// and with every machine's toward the [`RELAYED_AN_HOUR`]: any
+    /// other asker chose the machine its relay names, and a name
+    /// must buy no hour. An agent's start alone says it: the
+    /// person's relay, booked only over a link a key proved, counts
+    /// toward no number and leaves it unsaid.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub relay_proven: bool,
     /// What its cell is called on the map in place of its window's name,
@@ -1024,6 +1041,12 @@ impl Starts {
             .map(|one| one.at)
             .collect();
         let all: Vec<i64> = counted.iter().map(|one| one.at).collect();
+        // Every machine's relays, which only another relay is held by.
+        let relayed: Vec<i64> = counted
+            .iter()
+            .filter(|one| asked.relay().is_some() && one.relay().is_some())
+            .map(|one| one.at)
+            .collect();
         let cell = match (asked.started_by.as_deref(), asked.relay()) {
             (Some(cell), _) => cell.to_owned(),
             (None, Some(machine)) => format!("agents of no known cell relayed from {machine}"),
@@ -1047,12 +1070,21 @@ impl Starts {
             );
             (why, room)
         });
-        // The limit said is the one whose room comes last.
-        match (cell_limit, node_limit) {
-            (Some(cell), Some(node)) if node.1 > cell.1 => Some(node),
-            (Some(cell), _) => Some(cell),
-            (None, node) => node,
-        }
+        let relays_limit = room_after(relayed.clone(), RELAYED_AN_HOUR).map(|room| {
+            let why = format!(
+                "machines beside this one relayed {} starts for agents of no known cell in \
+                 the last hour, and their relays together start at most {RELAYED_AN_HOUR} an \
+                 hour",
+                relayed.len()
+            );
+            (why, room)
+        });
+        // The limit said is the one whose room comes last, and of two
+        // that come together the narrower.
+        [cell_limit, relays_limit, node_limit]
+            .into_iter()
+            .flatten()
+            .reduce(|said, next| if next.1 > said.1 { next } else { said })
     }
 
     /// Keeps how `admitted` ended: where it started, or why it didn't, as
@@ -3069,23 +3101,26 @@ mod tests {
     }
 
     // The node's own number is the bound on what agents spend through
-    // it, and a count for each machine moves none of it.
+    // it, and a count for each machine moves none of it: the relays'
+    // whole number and one cell's fill it.
     #[test]
     fn relays_counted_by_machine_stay_within_the_nodes_number() {
         let (_dir, starts) = book();
-        let machines = ["wren", "tern", "heron", "gull"];
-        assert_eq!(machines.len() * CELL_AN_HOUR, NODE_AN_HOUR);
-        kept_each(&starts, NODE_AN_HOUR, |number, at| {
+        let machines = ["wren", "tern", "heron"];
+        assert_eq!(machines.len() * CELL_AN_HOUR, RELAYED_AN_HOUR);
+        assert_eq!(RELAYED_AN_HOUR + CELL_AN_HOUR, NODE_AN_HOUR);
+        kept_each(&starts, RELAYED_AN_HOUR, |number, at| {
             relayed(Some(machines[number % machines.len()]), true, at)
         });
+        kept_each(&starts, CELL_AN_HOUR, |_, at| agent("OSPREY", at));
         let why = starts
-            .admit(relayed(Some("kite"), true, NOW + 900))
+            .admit(agent("KESTREL", NOW + 900))
             .expect_err("the node's hour is spent");
         assert!(
             why.contains(&format!(
                 "agents started {NODE_AN_HOUR} sessions through this node"
             )),
-            "a fifth machine's relay is held by the node's number: {why}"
+            "another cell's start is held by the node's number: {why}"
         );
     }
 
