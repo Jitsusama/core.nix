@@ -435,10 +435,11 @@ async fn a_run_is_asked_only_from_a_hold_its_rooms_node_says_it_started_looser_t
     );
 }
 
-// A run counts toward its hold's four until it ends, however it ends:
-// one that ended by itself gives its place back as one let go does.
+// A run that ends by itself ends its asker's connection, and leaves
+// nothing that holds the next: five asked one after another are each
+// taken.
 #[tokio::test]
-async fn a_run_that_ends_by_itself_gives_its_holds_place_back() {
+async fn a_run_that_ends_by_itself_ends_its_askers_connection() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, _given, _book) = skiff_beside_rooms(dir.path());
     let tern = room.asks.running_as("tern", vec![Ran::Exited(0)]);
