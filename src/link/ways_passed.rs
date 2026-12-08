@@ -486,4 +486,262 @@ mod tests {
             "both are said to the end that said them"
         );
     }
+
+    // Council 000018 (F7), 8 December 2026: a way an end said back as
+    // it is held was said to it again where its name is the maker's
+    // and, this machine's own aside, under no other, so the frame
+    // that answered an end that had said back every way it learnt,
+    // before this end said any, told it which name the record holds.
+    #[test]
+    fn a_way_said_back_under_the_makers_name_is_said_again_no_more_than_any_other() {
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let said = now - SignedDuration::from_mins(1);
+        let maker = Maker::Another("skiff".to_owned());
+        // Said back as of the time it is held, and as of two hours
+        // before, which is noted as told at the time held.
+        for before in [SignedDuration::ZERO, SignedDuration::from_hours(2)] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            // Kestrel holds skiff's way by skiff's own word, tern's as
+            // skiff passed it on and osprey's by osprey's own word.
+            for (name, from) in [("skiff", "skiff"), ("tern", "skiff"), ("osprey", "osprey")] {
+                holds(dir.path(), name, from, said);
+            }
+            assert_eq!(
+                with_osprey(dir.path()).say(now).len(),
+                2,
+                "skiff's and tern's are said to an end that said neither back"
+            );
+            let mut passing = with_osprey(dir.path());
+            passing.hear(
+                vec![
+                    says("osprey", said),
+                    says("skiff", said - before),
+                    says("tern", said - before),
+                ],
+                now,
+                &maker,
+            );
+            assert_eq!(
+                passing.say(now),
+                Vec::new(),
+                "none said back as of {before:?} before is said again, the maker's among them"
+            );
+        }
+    }
+
+    /// What `passing` says as of `now`, in the order of its lines.
+    fn said_by(passing: &mut Passing, now: Timestamp) -> Vec<Said> {
+        let mut said = passing.say(now);
+        said.sort_by(|one, other| one.way.cmp(&other.way));
+        said
+    }
+
+    // Council 000047 (F1, F7, F8, F11): and it is noted as of the
+    // later of the time said and the time held, as any other is, so
+    // it is said to that end again by the one rule: not while its
+    // machine has said it less than an hour after the time noted,
+    // and once it has said it an hour after.
+    #[test]
+    fn a_way_said_back_under_the_makers_name_is_said_again_an_hour_after_the_time_said() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let held = now - SignedDuration::from_hours(3);
+        for (name, from) in [("skiff", "skiff"), ("tern", "skiff"), ("osprey", "osprey")] {
+            holds(dir.path(), name, from, held);
+        }
+        // Osprey says each back as of an hour after the time held.
+        let said = held + SignedDuration::from_hours(1);
+        let mut passing = with_osprey(dir.path());
+        passing.hear(
+            vec![
+                says("osprey", held),
+                says("skiff", said),
+                says("tern", said),
+            ],
+            now,
+            &Maker::Another("skiff".to_owned()),
+        );
+        // Skiff and tern each say their own way half an hour after
+        // that, over their own links, and then half an hour on.
+        let sooner = said + SignedDuration::from_mins(30);
+        for name in ["skiff", "tern"] {
+            holds(dir.path(), name, name, sooner);
+        }
+        assert_eq!(
+            said_by(&mut passing, now),
+            Vec::new(),
+            "neither is said again half an hour after the time it was said back"
+        );
+        let an_hour_on = said + SignedDuration::from_hours(1);
+        for name in ["skiff", "tern"] {
+            holds(dir.path(), name, name, an_hour_on);
+        }
+        assert_eq!(
+            said_by(&mut passing, now),
+            vec![says("skiff", an_hour_on), says("tern", an_hour_on)],
+            "and both are an hour after it, the maker's among them"
+        );
+    }
+
+    // Council 000048 (F1, F8), 8 December 2026: said back a second
+    // time, as of before the time held, each stays noted at the
+    // later time it was said back, the maker's as another's, whose
+    // file holds that time.
+    #[test]
+    fn a_makers_way_said_back_twice_stays_noted_at_the_later_time() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let held = now - SignedDuration::from_hours(3);
+        for (name, from) in [("skiff", "skiff"), ("tern", "skiff"), ("osprey", "osprey")] {
+            holds(dir.path(), name, from, held);
+        }
+        let maker = Maker::Another("skiff".to_owned());
+        let said = held + SignedDuration::from_hours(1);
+        let mut passing = with_osprey(dir.path());
+        passing.hear(
+            vec![
+                says("osprey", held),
+                says("skiff", said),
+                says("tern", said),
+            ],
+            now,
+            &maker,
+        );
+        let earlier = held - SignedDuration::from_hours(1);
+        passing.hear(
+            vec![says("skiff", earlier), says("tern", earlier)],
+            now,
+            &maker,
+        );
+        let sooner = said + SignedDuration::from_mins(30);
+        for name in ["skiff", "tern"] {
+            holds(dir.path(), name, name, sooner);
+        }
+        assert_eq!(
+            said_by(&mut passing, now),
+            Vec::new(),
+            "neither is said again half an hour after the later time it was said back"
+        );
+    }
+
+    /// Another way to `name` than [`way`] gives, as an end says it,
+    /// dated `at`.
+    fn says_another(name: &str, at: Timestamp) -> Said {
+        let another: Way = format!("{name} 192.0.2.9 ssh-ed25519 AAAA ssh-ed25519 BBBB")
+            .parse()
+            .expect("a way");
+        Said {
+            way: another.to_string(),
+            at: at.to_string(),
+        }
+    }
+
+    // Council 000048 (F1): where none is held, a second way said
+    // under a name leaves the note of the first as it is: under
+    // another's name it is refused as one that differs from the way
+    // just kept, and under the maker's it is let go.
+    #[test]
+    fn a_second_way_under_the_makers_name_while_none_is_held_leaves_the_firsts_note() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let said = now - SignedDuration::from_hours(2);
+        holds(dir.path(), "osprey", "osprey", said);
+        let mut passing = with_osprey(dir.path());
+        passing.hear(
+            vec![
+                says("skiff", said),
+                says_another("skiff", said),
+                says("tern", said),
+                says_another("tern", said),
+            ],
+            now,
+            &Maker::Another("skiff".to_owned()),
+        );
+        // Skiff and tern then say the first of those ways as their
+        // own word, each over its own link.
+        for name in ["skiff", "tern"] {
+            holds(dir.path(), name, name, said);
+        }
+        assert_eq!(
+            passing.say(now),
+            Vec::new(),
+            "neither is said back to the end that said it first, the maker's among them"
+        );
+    }
+
+    // And a note a day old, as a way kept that long would have
+    // lapsed, stands in the way of no other way said after it.
+    #[test]
+    fn a_note_under_the_makers_name_a_day_old_gives_way_to_another_way_said() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let maker = Maker::Another("skiff".to_owned());
+        holds(dir.path(), "osprey", "osprey", now);
+        let mut passing = with_osprey(dir.path());
+        passing.hear(vec![says("skiff", now), says("tern", now)], now, &maker);
+        // A day and an hour on, tern's file has lapsed, and osprey,
+        // its own way said anew, says another way under each name.
+        let later = now + SignedDuration::from_hours(25);
+        holds(dir.path(), "osprey", "osprey", later);
+        passing.hear(
+            vec![says_another("skiff", later), says_another("tern", later)],
+            later,
+            &maker,
+        );
+        // Skiff and tern then say that other way as their own word.
+        for name in ["skiff", "tern"] {
+            let heard = Heard {
+                way: says_another(name, later).way.parse().expect("a way"),
+                from: name.to_owned(),
+                at: later,
+            };
+            keep_one(&dir.path().join(name), &heard).expect("the way is kept");
+        }
+        assert_eq!(
+            passing.say(later),
+            Vec::new(),
+            "neither is said back to the end that said it, the maker's among them"
+        );
+    }
+
+    // Council 000045 (F3), 8 December 2026: the same where none was
+    // held under the maker's name as the end said it.
+    #[test]
+    fn a_way_said_under_the_makers_name_while_none_is_held_is_said_back_no_more_than_any_other() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let said = now - SignedDuration::from_hours(2);
+        holds(dir.path(), "osprey", "osprey", said);
+        let mut passing = with_osprey(dir.path());
+        passing.hear(
+            vec![says("skiff", said), says("tern", said)],
+            now,
+            &Maker::Another("skiff".to_owned()),
+        );
+        // Skiff and tern then say those ways as their own word, each
+        // over its own link.
+        for name in ["skiff", "tern"] {
+            holds(dir.path(), name, name, said);
+        }
+        assert_eq!(
+            with_osprey(dir.path()).say(now).len(),
+            2,
+            "both are said to an end that said neither"
+        );
+        assert_eq!(
+            passing.say(now),
+            Vec::new(),
+            "neither is said back to the end that said it, the maker's among them"
+        );
+        // And each says it again an hour after.
+        let an_hour_on = said + SignedDuration::from_hours(1);
+        for name in ["skiff", "tern"] {
+            holds(dir.path(), name, name, an_hour_on);
+        }
+        assert_eq!(
+            said_by(&mut passing, now),
+            vec![says("skiff", an_hour_on), says("tern", an_hour_on)],
+            "and both are, an hour after the time each was said"
+        );
+    }
 }
