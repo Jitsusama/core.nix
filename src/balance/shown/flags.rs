@@ -246,11 +246,16 @@ fn key_of(one: &Load) -> String {
 /// The flags held, each in a few words, but a machine that is over
 /// said once, with how many have room beside it where more than one
 /// does. One that refuses by `reading`'s rows is counted out, as its
-/// sentence leaves it out; where none is left and runs still go to
-/// each ([`Load::takes_runs`]), what they refuse is said as sessions.
+/// sentence leaves it out, and so is one whose facts there aren't
+/// fresh; where none is left it says which: that none has fresh
+/// facts where each is stale, that each refuses or has no fresh
+/// facts where some are stale and the rest refuse, and that each
+/// refuses where each does, what they refuse said as sessions where
+/// runs still go to each ([`Load::takes_runs`]).
 pub(super) fn shorts(held: &[Flag], reading: &Reading) -> Vec<String> {
     let load = |name: &str| reading.machines.iter().find(|one| one.machine == name);
     let refuses = |name: &str| load(name).is_some_and(|one| one.refuses.is_some());
+    let unheard = |name: &str| load(name).is_some_and(|one| !one.fresh());
     let only_sessions = |hot: &str| {
         (held.iter()).all(|other| match other {
             Flag::HotWhileCool { hot: theirs, cool } if theirs == hot => {
@@ -270,13 +275,33 @@ pub(super) fn shorts(held: &[Flag], reading: &Reading) -> Vec<String> {
             continue;
         }
         said.push(hot);
-        let cools: Vec<&Flag> = (held.iter())
+        let beside: Vec<&Flag> = (held.iter())
             .filter(|other| {
                 matches!(other, Flag::HotWhileCool { hot: theirs, cool }
                     if theirs == hot && !refuses(cool))
             })
             .collect();
+        let cools: Vec<&Flag> = (beside.iter().copied())
+            .filter(|other| !matches!(other, Flag::HotWhileCool { cool, .. } if unheard(cool)))
+            .collect();
+        let all = (held.iter())
+            .filter(
+                |other| matches!(other, Flag::HotWhileCool { hot: theirs, .. } if theirs == hot),
+            )
+            .count();
         shorts.push(match cools.as_slice() {
+            [] if beside.len() == all => {
+                format!("{} hot while none with room has fresh facts", unmarked(hot))
+            }
+            // Some are stale and the rest refuse. It says no more of
+            // one that refuses than its row's own word, since a room
+            // that lacks a thing still takes runs.
+            [] if !beside.is_empty() => {
+                format!(
+                    "{} hot while each with room refuses or has no fresh facts",
+                    unmarked(hot)
+                )
+            }
             [] if only_sessions(hot) => {
                 format!(
                     "{} hot while each with room refuses sessions",
@@ -469,10 +494,15 @@ fn imbalanced(reading: &Reading) -> String {
         return format!("the machines' loads spread past {IMBALANCE:.2}");
     };
     // New work leans to the least loaded machine that takes it: one
-    // that refuses is passed over for the next, and named only where
-    // none is left but the one that carries most.
-    let least = (known.iter().rev())
-        .find(|one| one.refuses.is_none() && one.machine != most.machine)
+    // that refuses is passed over for the next, and so is one whose
+    // facts aren't fresh, which placement places none by. A stale
+    // one is named only where no other that doesn't refuse is left,
+    // and one that refuses only where none is left at all but the
+    // one that carries most.
+    let others =
+        || (known.iter().rev()).filter(|one| one.refuses.is_none() && one.machine != most.machine);
+    let least = (others().find(|one| one.fresh()))
+        .or_else(|| others().next())
         .unwrap_or(end);
     let per_core = |one: &Load, long: bool| match (one.busy_per_core, long) {
         (Some(each), true) => format!(" and {each:.2} busy sessions a core"),
@@ -488,6 +518,11 @@ fn imbalanced(reading: &Reading) -> String {
             "which would lean new work to {}, but it {}",
             unmarked(&least.machine),
             tolerating(least)
+        )
+    } else if !least.fresh() {
+        format!(
+            "which would lean new work to {}, but its facts can't be placed by",
+            unmarked(&least.machine)
         )
     } else if least.cordoned.is_some() {
         format!(

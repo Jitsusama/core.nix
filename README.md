@@ -192,10 +192,17 @@ The harness mesh's messages and presence, carried between machines:
   cordoned still where no machine that isn't cordoned is within
   its limits, since a cordoned machine goes before one that is
   over. Where each with room refuses it says that, and that runs
-  still go to them, or to how many, where they do. The sentence
-  `imbalanced` leans new work
-  to the least loaded machine that doesn't refuse, and says so
-  where that one is cordoned. In `pack`, `cordoned`, `refuses` and
+  still go to them, or to how many, where they do. A machine whose
+  facts are too old to place by, dated too far ahead, or say no
+  time is no place new work should go either: it is counted out
+  of those new work should go to, and the flags held count it out
+  of those with room too. The
+  sentence `imbalanced` leans new work
+  to the least loaded machine that doesn't refuse and whose facts
+  are fresh, and says so
+  where that one is cordoned, or where the only one left that
+  doesn't refuse has facts that aren't fresh. In `pack`,
+  `cordoned`, `refuses` and
   `would move` alone, a name that couldn't be a machine's, or
   that holds no letter or digit, is said in quotes as it was given,
   in plain ASCII with any other character as its escape, and cut
