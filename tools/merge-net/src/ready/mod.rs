@@ -249,6 +249,37 @@ pub fn gone_in(repo: &Path, base: &str, head: &str) -> Result<Vec<String>, Strin
         .collect())
 }
 
+/// What `file` holds at `rev` in the repo at `repo`: nothing where
+/// the commit has no such path, and git's reason where it has one git
+/// couldn't show. Until 8 December both read as an empty file, so a
+/// file whose object a clone lacked named no path the other side took
+/// away, and a pass that move had left stale stood.
+pub fn text_at(repo: &Path, rev: &str, file: &str) -> Result<String, String> {
+    let named = format!("{rev}:{file}");
+    let shown = crate::git_at(repo, &["show", &named]);
+    if shown.is_ok() {
+        return shown;
+    }
+    // The path is asked after by its name, which reads no file: where
+    // git knows the commit's tree, and ends with 1 and no word for the
+    // path, the commit has none such.
+    let asked = |name: &str| {
+        let quietly = ["rev-parse", "--verify", "--quiet", "--end-of-options"];
+        let git = crate::gits::git()
+            .arg("-C")
+            .arg(repo)
+            .args(quietly)
+            .arg(name)
+            .output();
+        git.map_err(|error| format!("running git: {error}"))
+    };
+    let (tree, path) = (asked(&format!("{rev}^{{tree}}"))?, asked(&named)?);
+    if tree.status.success() && path.status.code() == Some(1) && path.stderr.is_empty() {
+        return Ok(String::new());
+    }
+    shown
+}
+
 /// One side of a rebase: the files it changed, the paths it renamed or
 /// deleted, and what a file holds on that side.
 pub struct Side<'a> {
