@@ -376,7 +376,18 @@ mod tests {
     #[test]
     fn a_holds_seat_is_carried_one_at_a_time_and_told_once_a_minute() {
         let folder = Path::new("/skiff/paced/held");
-        let now = Instant::now();
+        // The holds are one process's, every test's among them, and
+        // a look lets go each whose carry ended and whose seat was
+        // told a minute or more before it. So this tells 55 s back
+        // and looks 5 s on at most: no look here lets go another
+        // test's hold told less than 55 s before this began, and no
+        // other's look lets go one of these until 5 s after. Until
+        // 8 December 2026 this told at the clock's time and looked
+        // a minute and an hour on, and where it ran as the carry of
+        // another test's seat ended, that seat's next ask was
+        // carried on where its test held it refused.
+        let back = Duration::from_secs(55);
+        let now = (Instant::now().checked_sub(back)).expect("an instant 55 s before the clock's");
         let only = |hold: &str, after: u64| {
             Going::only(folder, hold, now + Duration::from_secs(after)).map_err(|why| {
                 let still = why.contains("still carries on the carry");
@@ -398,9 +409,9 @@ mod tests {
         let again = only("5e551011", 0).expect("a carry never told paces none");
         Going::told(folder, "5e551011", now);
         assert_eq!(
-            only("5e551011", 3600).err(),
+            only("5e551011", 60).err(),
             Some(true),
-            "however long it goes on"
+            "a minute on too, while it goes on"
         );
         drop(again);
         assert_eq!(
