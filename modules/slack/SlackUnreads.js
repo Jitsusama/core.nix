@@ -10,9 +10,11 @@
 // were Slack's (Joel, 2026-10-28: "out of date information also sucks
 // ass"). Why there's no count is said on Slack's program row
 // (SlackProgram.qml), not in Now, since Slack out of reach doesn't want
-// Joel (VKCF3Z, b8c8920e). Slack's own desktop notices of what was read in
-// Slack are found here too, so the shell reads them. Kept apart from the
-// QML so Qt's own engine runs it (tests/slack-unreads.qml).
+// Joel (VKCF3Z, b8c8920e). Slack's own desktop notices whose conversation
+// was read in Slack past them are found here too (seenRead), and those of
+// a message read there beside it (SlackReadThere.js), so the shell reads
+// them. Kept apart from the QML so Qt's own engine runs it
+// (tests/slack-unreads.qml).
 .pragma library
 
 // The order what's unread comes in, as Slack's daemon says it: direct
@@ -378,9 +380,9 @@ function sameWords(said, held) {
 // sender, its notice coming as Slack raises one, its conversation, a
 // direct message by who it's with and a channel by its name (a group's
 // notice names it by its title and the daemon by its members' handles,
-// "ada, grace", so a group is known by being such a list), and its words.
-function isNoticed(said, held) {
-    const one = held.one;
+// "ada, grace", so a group is known by being such a list), and its words,
+// which are read last, so a message is worded only once the rest fits.
+function isNoticed(said, one) {
     if (one.who !== said.who || !raisedFor(said.at, one)) {
         return false;
     }
@@ -390,7 +392,7 @@ function isNoticed(said, held) {
         channel: place === said.place,
         group: !place.startsWith("#") && place.includes(", ")
     }[said.kind];
-    return placed && sameWords(said, held);
+    return placed && sameWords(said, worded(one));
 }
 
 // Whether a notice come at `at` came as Slack raises one of the message
