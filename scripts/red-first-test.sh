@@ -56,7 +56,10 @@ failed=0
 # where `BUILT_AS` names a file it writes how each run was asked to
 # build: the debug lines and the units, and the program the compiler
 # is run through with that program's last line; a file `breaks` has
-# its compiler break wherever it is run through such a program; a
+# its compiler break wherever it is run through such a program, and
+# a file `refuses` has it refused there before anything is built, as
+# one that takes no threads is; a file `broken-in` stops it compiling
+# wherever the target it names is among those built; a
 # file `aborts` has its tests die by a signal, as cargo says that;
 # asked for colour, it says in colour that it compiled; a
 # file `silent` has it run no test, and a test listed in `elsewhere` is
@@ -85,6 +88,15 @@ if [[ -n ${BUILT_AS:-} ]]; then
   echo "debug=${CARGO_PROFILE_DEV_DEBUG:-unset} units=${CARGO_PROFILE_DEV_CODEGEN_UNITS:-unset}" \
     "through=${through}" >> "${BUILT_AS}"
 fi
+if [[ -e refuses && -n ${RUSTC_WORKSPACE_WRAPPER:-} ]]; then
+  echo 'error: failed to run `rustc` to learn about target-specific information'
+  echo
+  echo 'Caused by:'
+  echo "  process didn't exit successfully: \`${RUSTC_WORKSPACE_WRAPPER} rustc - --crate-name ___\` (exit status: 1)"
+  echo '  --- stderr'
+  echo '  error: unknown unstable option: `threads`'
+  exit 101
+fi
 if [[ -e broken ]]; then
   echo 'error[E0425]: cannot find value `gone` in this scope'
   echo 'error: could not compile `mycelium` (lib test) due to 1 previous error'
@@ -103,6 +115,11 @@ if [[ -n ${BUILT_FOR:-} ]]; then
 fi
 if [[ -n ${LAID_AT:-} ]]; then
   pwd -P > "${LAID_AT}"
+fi
+if [[ -e broken-in ]] && [[ -z ${targets} || ${targets} == *"$(< broken-in)"* ]]; then
+  echo 'error[E0425]: cannot find value `gone` in this scope'
+  echo 'error: could not compile `mycelium` (test "old") due to 1 previous error'
+  exit 101
 fi
 if [[ -e breaks && -n ${RUSTC_WORKSPACE_WRAPPER:-} ]]; then
   echo 'error: internal compiler error: a thread of the compiler fell'
@@ -3232,6 +3249,109 @@ rm -rf "${work}/tree/built-here" "${work}/built-as"
 # asks them in.
 CARGO_TERM_COLOR=always expect 0 main red "red: holds" \
   "a shell that asks cargo's words in colour is judged all the same"
+
+# A compiler that won't take its threads is refused as cargo first
+# asks it what it builds for, before any crate is built, so cargo
+# never says it couldn't compile one: it too is run once more as it
+# comes, and that run is judged. Until the change after 8 December
+# 2026's third such a run ended unjudged, every time.
+git checkout -q -b refuses main
+add_test holds '#[test]'
+touch refuses
+commit 'test(src): hold it where the compiler takes no threads'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+RED_FIRST_THREADS=4 kept_run "${work}/tree" main refuses
+kept 0 "red: holds" built-for "--lib" \
+  "a compiler that takes no threads is run once more as it comes, and judged"
+if [[ ${said} != *"the compiler broke building main's code on 4 threads"* ]]; then
+  echo "FAIL and the run says the compiler was run again: ${said}" >&2
+  failed=1
+fi
+
+# An old test changed to ask what only the fix adds ends the run as
+# one that doesn't compile, which is what building its target is for.
+git checkout -q -b old-broken older
+add_test holds '#[test]'
+echo '// an old test, asking what only the fix adds' > tests/old.rs
+echo '--test old' > broken-in
+commit 'test(src): hold it, and ask of an old test what breaks it'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+kept_run "${work}/tree" older old-broken
+kept 2 "main's code with HEAD's tests doesn't compile" built-for "--lib --test old" \
+  "an old test a test commit edits to need the fix ends the run unjudged"
+
+# What a `test` commit touches that names no one target has every
+# target built: a file under `src` or `tests` that is no Rust, which
+# a test of any target may take in whole; a file whose name git
+# quotes; a program it removes, which cargo can't be asked for by
+# name; and Rust that lies outside both folders.
+git checkout -q -b rows-edited older
+add_test holds '#[test]'
+echo 'rows' > tests/rows.txt
+commit 'test(src): hold it, with rows a test takes in whole'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+kept_run "${work}/tree" older rows-edited
+kept 0 "red: holds" built-for "every target" \
+  "a file under tests that is no Rust, edited by a test commit, has every target built"
+git checkout -q -b quoted-base older
+echo '// an old test' > 'tests/o"ld.rs'
+commit 'feat: an old test git quotes the name of'
+git checkout -q -b quoted-edited quoted-base
+add_test holds '#[test]'
+echo '// an old test, asking more' > 'tests/o"ld.rs'
+commit 'test(src): hold it, and ask more of a test git quotes'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+kept_run "${work}/tree" quoted-base quoted-edited
+kept 0 "red: holds" built-for "every target" \
+  "a file whose name git quotes, edited by a test commit, has every target built"
+git checkout -q -b old-removed older
+add_test holds '#[test]'
+git rm -q tests/old.rs
+commit 'test(src): hold it, and drop an old test'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+kept_run "${work}/tree" older old-removed
+kept 0 "red: holds" built-for "every target" \
+  "a program a test commit removes is asked of cargo by no name"
+git checkout -q -b bench-edited older
+add_test holds '#[test]'
+mkdir benches
+echo '// how fast it holds' > benches/speed.rs
+commit 'test(src): hold it, and time it'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+kept_run "${work}/tree" older bench-edited
+kept 0 "red: holds" built-for "every target" \
+  "Rust a test commit touches outside src and tests has every target built"
+git checkout -q -b lib-edited older
+printf '%s\n' '#[test]' 'fn holds() {}' > tests/added.rs
+echo '// tests, asking what only the fix adds' >> src/tests.rs
+commit 'test: hold it from outside, and ask more of an old test within'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+kept_run "${work}/tree" older lib-edited
+kept 0 "red: holds" built-for "--lib --test added" \
+  "an old test under src a test commit edits has the library's tests built too"
+
+# A build folder named from a folder under the top is the one cargo
+# itself would read those words as, asked there.
+got=0
+rm -f "${work}/built-as"
+said=$(cd "${work}/tree/src" && BUILT_AS="${work}/built-as" RED_FIRST_THREADS=4 \
+  RED_FIRST_FLOCK="${work}/no-such-flock" CARGO_TARGET_DIR=built-here \
+  bash "${check}" main red 2>&1) || got=$?
+read=""
+[[ ! -e ${work}/built-as ]] || read=$(< "${work}/built-as")
+if ((got != 0)) || [[ ${read} != *"/tree/src/built-here/red-first-"*"/red-first-compiler: ${on_threads}4" ]]; then
+  echo "FAIL a build folder named from a folder under the top is named from there: it exited" \
+    "${got}, cargo was asked: ${read}, and it said: ${said}" >&2
+  failed=1
+fi
+rm -rf "${work}/tree/built-here" "${work}/tree/src/built-here" "${work}/built-as"
 
 # With the flock a host has, where it has one: a place another shell
 # holds is passed over for as long as that shell holds it, and taken
