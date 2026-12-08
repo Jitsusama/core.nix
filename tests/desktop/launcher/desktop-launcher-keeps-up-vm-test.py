@@ -67,7 +67,7 @@ CHANGING = 10
 BEAT = 0.3
 PEOPLE = 2000
 # As many sessions as Joel's on 2026-11-09, one moving its step each beat as it keeps working or
-# listening, and how many such moves the shut launcher hears before saying it took none.
+# listening, and how many such moves the node makes before a case says the shell took none.
 WORKING = 113
 STEPS = 20
 CROWD = "/run/user/1000/crowd"
@@ -418,15 +418,12 @@ def stepped(desktop: Desktop) -> int:
     )
 
 
-def unheard(desktop: Desktop, where: str) -> None:
-    """Hold that the shell sorts pi's sessions no more while the node moves their steps on."""
-    before, at = sorts(desktop), stepped(desktop)
+def unheard(desktop: Desktop, where: str, before: dict[str, int]) -> None:
+    """Hold the shell's sortings of pi's sessions at `before` as the node moves their steps on."""
+    at = stepped(desktop)
     retry(lambda _: stepped(desktop) >= at + STEPS, REACHING)
     after = sorts(desktop)
-    assert after == before, (
-        f"{where}, the shell sorted pi's sessions as the node moved {stepped(desktop) - at}"
-        f" steps and nothing else: {before} then {after}"
-    )
+    assert after == before, f"{where}, only steps moved and the shell sorted: {before} then {after}"
 
 
 def test_the_shell_takes_no_change_moving_only_a_sessions_step(desktop: Desktop) -> None:
@@ -434,27 +431,29 @@ def test_the_shell_takes_no_change_moving_only_a_sessions_step(desktop: Desktop)
 
     Joel's 113 sessions changed 26 times in 30 s, 21 of them only in step and usage, each
     costing his shut shell's main thread 20 to 370 ms (2026-11-09), so the shell asks the node
-    for a change only as what it reads moves. Working turning to listening moves that (mycelium
-    #201), so these sessions keep theirs. Opened into Agents it once asked for all the node held
-    back, 15 to 53 ms of his openings (2026-12-07), for steps only the agents daemon's rows show.
+    for a change only as what it reads moves. Opened into Agents it once asked for all the node
+    held back, 15 to 53 ms of his openings (2026-12-07), so the opening is inside what's held. It
+    runs before the arrows, whose sessions turn between working and listening, which it takes.
     """
     machine = desktop.machine
     machine.wait_until_fails(desktop.in_session(LAUNCHER_OPEN), timeout=timedelta(seconds=10))
     working = f"{desktop.values['stand_in_sessions']} {PI_PRESENCE} {WORKING} 1 {BEAT} still"
+    came = sorts(desktop)
     desktop.as_account(f"systemd-run --user --collect --quiet --unit=working-sessions {working}")
     try:
-        # Every session is heard of before counting, since a new one is taken as it comes: they're
-        # all written before the first step, and the node tells of them within a second or two
-        # (mycelium's PROTOCOL.md).
+        # Every session is taken as it comes, before counting: all are written before the first
+        # step, and the node tells of them within a second or two (mycelium's PROTOCOL.md).
         retry(lambda _: stepped(desktop) >= STEPS, REACHING)
-        unheard(desktop, "shut")
+        before = sorts(desktop)
+        assert before["taken"] > came["taken"], f"the shell took no session as they came: {came}"
+        unheard(desktop, "shut", before)
         desktop.as_account("qs ipc call launcher toggle")
         try:
             desktop.launcher_ready()
             desktop.down_to("Agents")
             desktop.step_in()
             desktop.launcher_until(lambda shown: len(shown["held"]) == 1)
-            unheard(desktop, "open inside Agents")
+            unheard(desktop, "opened into Agents", before)
         finally:
             desktop.close_launcher()
     finally:

@@ -265,12 +265,25 @@ function side(doing, spent, filled) {
         { said: spent, keep: costs }].filter(item => item.said !== "");
 }
 
-// Whether a row's side says how full its session is: it holds the item
-// kept longest, as the agents daemon's rows keep it too
-// (modules/agents/src/figures.rs's side). Read from the row, since the
-// shell isn't told what a session used (PiSource.qml).
-function saysFull(items) {
-    return (items ?? []).some(item => item.keep === KEPT_LONGEST);
+// Whether a row's side says how full its session is: one of its items
+// reads as `full`, the vocabulary's words for it ("{share}% full"), with
+// a number for its share, as the agents daemon's rows say it from the
+// same words (modules/agents/src/figures.rs's full). Read from the row,
+// since the shell isn't told what a session used (PiSource.qml), and by
+// its words, never by how long the item is kept: the daemon keeps "1
+// needs you" as long on an orchestrator's row, which made its waking row
+// read as nearly full.
+function saysFull(items, full) {
+    const [before, after] = String(full ?? "").split("{share}");
+    if (after === undefined) {
+        return false;
+    }
+    return (items ?? []).some(item => {
+        const said = String(item.said ?? "");
+        const share = said.slice(before.length, said.length - after.length);
+        return said.startsWith(before) && said.endsWith(after) && share !== ""
+            && Number.isFinite(Number(share));
+    });
 }
 
 // When a closed session ended, at its right: "closed 23:41" today, and

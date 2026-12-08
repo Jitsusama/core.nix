@@ -40,7 +40,7 @@ QtObject {
         const at = "2026-11-08T01:00:00Z";
         return {
             "session:s-busy": { state: "busy", standing: "running", here: true, at,
-                window: { id: 7 }, presence: presence("s-busy", "A001", { busy: true,
+                window: { id: 7 }, presence: presence("s-busy", "A001", { busy: true, since: at,
                     questInfo: { id: "QEST-1", title: "Lights", short: "AAA111", status: "active" },
                     orchestratedBy: "P9R1KI",
                     stepDetail: { kind: "tool", name: "bash", detail: "nix fmt", since: at },

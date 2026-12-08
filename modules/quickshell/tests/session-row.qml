@@ -437,15 +437,25 @@ QtObject {
             + "stillComing startedStillComing cameAfterAll startedCameAfterAll")
             failures.push(`the whys said plainly: "${plainWhys}"`);
 
-        // A row says how full its session is by the item its side keeps
-        // longest, the daemon's rows and the shell's alike; one that says
-        // only how it stands and what it spent says none.
+        // A row says how full its session is in the vocabulary's words for
+        // it, wherever the item stands and however long it's kept, as
+        // behind a talk's; one saying only how it stands and what it
+        // spent says none, nor does an orchestrator's "1 needs you", which
+        // the agents daemon keeps as long (modules/agents/src/top.rs).
+        const full = "{share}% full";
         const fills = JSON.stringify([
-            SessionRow.saysFull(SessionRow.side("working", "$4.20", "84% full")),
-            SessionRow.saysFull([{ said: "84% full", keep: 5 }, { said: "parked", keep: 4 }]),
-            SessionRow.saysFull(SessionRow.side("working", "$4.20", "")),
-            SessionRow.saysFull([]), SessionRow.saysFull(undefined)]);
-        if (fills !== "[true,true,false,false,false]")
+            SessionRow.saysFull(SessionRow.side("working", "$4.20", "84% full"), full),
+            SessionRow.saysFull([{ said: "84% full", keep: 5 }, { said: "parked", keep: 4 }], full),
+            SessionRow.saysFull([{ said: "answered", keep: 6 }, { said: "100% full", keep: 5 }],
+                full),
+            SessionRow.saysFull([{ said: "1 needs you", keep: 5 }, { said: "2 working", keep: 4 }],
+                full),
+            SessionRow.saysFull([{ said: "% full", keep: 5 }, { said: "very% full", keep: 5 }],
+                full),
+            SessionRow.saysFull(SessionRow.side("working", "$4.20", ""), full),
+            SessionRow.saysFull([], full), SessionRow.saysFull(undefined, full),
+            SessionRow.saysFull([{ said: "84% full", keep: 5 }], undefined)]);
+        if (fills !== "[true,true,true,false,false,false,false,false,false]")
             failures.push(`how full a row says it is, by its side: ${fills}`);
         // Landed's row says at its right how many landed today, never
         // how many are to read, which For You alone counts.

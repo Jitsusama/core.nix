@@ -1598,6 +1598,8 @@ ShellRoot {
             PiSource.sorts.taken - sortsBefore.taken];
         expect("a change moving only a session's step is heard and not taken, the next is",
             sorts[0] === 2 && sorts[1] === 1, `heard ${sorts[0]}, taken ${sorts[1]}`);
+        expect("and the one passed over is placed anew by the change taken after it",
+            find("NOWIN6").presence.step === "edit", JSON.stringify(find("NOWIN6").presence));
         stage = "lost";
         node.active = false;
         root.answering.connected = false;

@@ -1838,10 +1838,12 @@ Provider {
         const items = now ? now.sideItems.map(item => (item.said === asleep
             ? Object.assign({}, item, { said: awake }) : item))
             : SessionRow.side(awake, "");
-        // How full it is leads its row as the agents daemon serves it, kept
-        // longest of what the row says (modules/agents/src/figures.rs's
-        // side): the shell isn't told what a session used (PiSource.qml).
-        const warns = SessionRow.saysFull(now?.sideItems);
+        // How full it is, as its row from the agents daemon says it: the
+        // shell isn't told what a session used (PiSource.qml). One whose
+        // row isn't among these, as a member's inside an orchestration
+        // while the top level is served, wakes in a program's hue until
+        // the daemon's row says how it stands.
+        const warns = SessionRow.saysFull(now?.sideItems, Words.of("agents").said?.full);
         provider.becomes(key, {
             side: items.map(item => item.said).join(" \u00b7 "),
             sideItems: items,

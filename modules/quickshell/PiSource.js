@@ -102,10 +102,15 @@ function resorted(held, kept, heard) {
 }
 
 // Whether a change the node told (Daemon.qml's `told`) moves anything
-// the shell reads: a session new, gone, or carrying a new digest of what
-// it reads (the node's `told`, which leaves out a session's step, what it
-// used and its times, shown only on rows the agents daemon makes). A
-// whole answer always does. Each change of a session's step had cost the
+// the shell reads: a session gone, or one carrying a digest of what it
+// reads, as a new one's whole record does and a changed one's only as
+// the digest moves (the node's `told`, which leaves out a session's
+// step, what it used and its times, shown only on rows the agents daemon
+// makes). Such a change brings all that moved since this watch was last
+// sent that session, what was held back with it (mycelium's
+// daemon/watching.rs), so when a session last changed, read here as
+// `changed`, is as of its digest's last move. A whole answer always
+// does. Each change of a session's step had cost the
 // shell's main thread 20 to 370 ms of sorting and binding that nothing
 // on screen read; of Joel's 113 sessions' changes in 30 s on 2026-11-09,
 // 21 of 26 moved nothing else.

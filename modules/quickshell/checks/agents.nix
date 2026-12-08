@@ -194,7 +194,8 @@
 
   # pi, as an agent source, sorts the node's sessions into those running,
   # parked and closed this boot, and says each as the agent source
-  # contract's record, leaving out what pi didn't say, as
+  # contract's record, leaving out what pi didn't say and what the shell
+  # is no longer told (a session's step, what it used and since when), as
   # modules/quickshell/tests/pi-source.qml holds PiSource.js to it in Qt's own
   # engine.
   pi-tells-of-its-sessions-as-an-agent-source =
@@ -466,8 +467,8 @@
     pkgs.callPackage ../mycelium-link/package.nix { }
   );
 
-  # pi's sessions, as many and as large as Joel's, each changing its step
-  # with the launcher shut and then showing them, sorted and lived again as
+  # pi's sessions, as many and as large as Joel's, half their changes
+  # moving a step alone and half what the shell reads, sorted and lived again as
   # Sessions.qml does, start a garbage collection in well under one change
   # in five, as QV4's own report of each collection counts them. Told apart
   # as text they had started one nearly every change (99 in 100), each a
