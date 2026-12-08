@@ -4543,6 +4543,37 @@ mod tests {
     }
 
     #[test]
+    fn a_macs_lsof_is_asked_to_look_up_no_name_and_to_warn_of_nothing() {
+        let (logs, hosts) = (
+            tempfile::tempdir().expect("pi's logs"),
+            tempfile::tempdir().expect("no hosts"),
+        );
+        let log = log_of(logs.path(), "s-own");
+        let root = tools(&[LISTED_58], &[], 0);
+        // One that names the log only where asked for no host's or
+        // port's name and no warning, which a Mac's own answers
+        // without a lookup for each socket.
+        crate::stand_in::program(
+            &root.path().join("usr/sbin/lsof"),
+            &format!(
+                "#!/bin/sh\n[ \"$*\" = '-n -P -w -p 58 -Fn' ] || exit 64\n\
+                 echo p58\necho 'n{}'\n",
+                log.display()
+            ),
+        );
+        assert_eq!(
+            proved(
+                &[macs_claim("s-own", 58, STARTED_58)],
+                &Processes::Listed(root.path().into()),
+                hosts.path(),
+                logs.path(),
+            ),
+            Ok(owned(&[("s-own", 58)])),
+            "lsof is asked with -n, -P and -w before the process and the form"
+        );
+    }
+
+    #[test]
     fn a_macs_claim_is_proved_by_what_its_tools_list() {
         let beside = [
             "    1 Sun Nov 15 12:00:00 2026 /sbin/launchd",
