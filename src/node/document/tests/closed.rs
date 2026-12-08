@@ -161,6 +161,7 @@ fn a_home_mark_is_read_in_the_front_matter_a_person_sees() {
         "\u{200b}---\nstatus: active\n---\n",
         "x\u{200b}---\ndocuments: home\n---\n",
         "\u{200b} ---\ndocuments: home\n---\n",
+        "\u{200b}\t---\ndocuments: home\n---\n",
         "---\u{2028}status: active\u{2028}---\u{2028}# Documents\n",
         "\u{2010}\u{2010}\u{2010}\ndocuments: home\n\u{2010}\u{2010}\u{2010}\n",
     ] {
