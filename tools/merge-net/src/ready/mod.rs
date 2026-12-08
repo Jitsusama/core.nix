@@ -20,6 +20,7 @@
 //! for each changed-checks run sent that passed, with its arguments.
 
 pub mod added;
+pub mod brought;
 pub mod built;
 pub mod carried;
 pub mod draft;
