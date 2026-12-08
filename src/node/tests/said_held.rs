@@ -229,3 +229,259 @@ async fn an_orchestrator_not_proved_over_both_sessions_found_in_a_hold_ends_it_n
         );
     }
 }
+
+/// What keeps a node and the hold `e0d4` of its tests standing.
+struct Stood {
+    _node: (
+        tokio::sync::oneshot::Sender<()>,
+        tokio::task::JoinHandle<io::Result<()>>,
+        Speaking,
+    ),
+    _let_go: LetGo,
+    _dir: tempfile::TempDir,
+    socket: PathBuf,
+    held: PathBuf,
+    holder: u32,
+    program: u32,
+}
+
+impl Stood {
+    /// Whether the hold stands as it was held.
+    fn stands(&self) -> bool {
+        runs(self.holder) && runs(self.program) && self.held.join("e0d4.json").exists()
+    }
+}
+
+/// How the node at `socket` answers that `session` stands, as it is
+/// asked by its id from a thread that waits on it.
+fn stands_as(socket: &Path, session: &str) -> Value {
+    let mut client = Client::connect(socket).expect("the client connects");
+    let asked = Request::Stands(vec![session.to_owned()]);
+    let Ok(Ok(Response::Stands(all))) = client.ask(&asked) else {
+        panic!("the node answers how a session stands");
+    };
+    serde_json::to_value(&all[session]).expect("an answer")["is"].clone()
+}
+
+/// As [`stands_as`], asked apart from the thread the node runs on.
+async fn stands(socket: &Path, session: &str) -> Value {
+    let (socket, session) = (socket.to_path_buf(), session.to_owned());
+    let asked = tokio::task::spawn_blocking(move || stands_as(&socket, &session));
+    asked.await.expect("the client asks")
+}
+
+/// A node whose record says WCJQSG orchestrates HARBOR's quest and
+/// not STRNGR, and a real hold `e0d4` each session here is found in
+/// as its own, by the wake file its presence names or, for the one
+/// `program_of` names, HARBOR or STRNGR, by the hold's running
+/// program being its own process. STRNGR ended there an hour ago,
+/// before the node started, saying `says`. Where `told`, the node's
+/// record of every end began before that, so the node tells it as
+/// ended, and this answers once it does; where not, it began as the
+/// node started, so nothing is known of STRNGR. Of `beside`, HARBOR
+/// is found there living, and DINGHY, another session of HARBOR's
+/// quest, ended there as STRNGR did.
+async fn found_in_e0d4(beside: &[&str], program_of: &str, (says, told): (&str, bool)) -> Stood {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        let own = fs::DirBuilder::new()
+            .mode(0o700)
+            .create(dir.path().join("skiff"));
+        own.expect("the node's folder, open to nobody else");
+    }
+    let now = jiff::Timestamp::now();
+    if told {
+        let began = now - jiff::SignedDuration::from_hours(48);
+        let line = json!({"began": began.to_string()});
+        fs::write(
+            socket.with_file_name("ends-work.jsonl"),
+            format!("{line}\n"),
+        )
+        .expect("its beginning");
+    }
+    let store = Memory::default();
+    let held = held_of(&socket);
+    let (holder, program) = holds_for_real(&held, "e0d4");
+    let let_go = LetGo(vec![holder, program]);
+    // Whose process the hold's program is, by what its presence says.
+    let owned = |address: &str, other: i32| {
+        if program_of == address {
+            json!({"pid": program})
+        } else {
+            json!({"pid": other, "startTicks": started_at(other)})
+        }
+    };
+    let ended = (now - jiff::SignedDuration::from_hours(1)).to_string();
+    let mut gone = vec![("t-stranger", "STRNGR")];
+    if beside.contains(&"DINGHY") {
+        gone.push(("s-dinghy", "DINGHY"));
+    }
+    for (session, address) in &gone {
+        store.start_here(
+            session,
+            json!({
+                "session": session, "addresses": [address],
+                "groups": ["#repo/mycelium"], "busy": false, "state": says,
+                "at": ended, "fence": "strict", "wake": held.join("e0d4.wake"),
+                "owner": owned(address, P7004),
+            }),
+            false,
+        );
+    }
+    let mut quests = orchestrations();
+    quests["quests"][2]["sessions"] = json!(["s-harbour", "s-dinghy"]);
+    let node = orchestrated_in(&store, &socket, &quests, &[]).await;
+    steward_claims(&socket).await;
+    if beside.contains(&"HARBOR") {
+        store.start_here(
+            "s-harbour",
+            json!({
+                "session": "s-harbour", "addresses": ["HARBOR"],
+                "groups": ["#orchestration/wcjqsg", "#repo/mycelium"],
+                "busy": false, "state": "listening", "at": now.to_string(),
+                "quest": "QEST-20261115-HARBOR", "orchestratedBy": "WCJQSG",
+                "fence": "strict", "wake": held.join("e0d4.wake"),
+                "owner": owned("HARBOR", P7003),
+            }),
+            true,
+        );
+    }
+    listed_in_e0d4(
+        &socket,
+        gone.len() + usize::from(beside.contains(&"HARBOR")),
+    )
+    .await;
+    let asking = socket.clone();
+    let settled = tokio::task::spawn_blocking(move || {
+        // Nothing tells a client when the node has looked, so it asks
+        // again every few milliseconds until it has, and no longer
+        // than a test waits.
+        let ended = |session: &str| stands_as(&asking, session) == "ended";
+        let since = std::time::Instant::now();
+        while told && !gone.iter().all(|(session, _)| ended(session)) {
+            assert!(
+                since.elapsed() < PATIENCE,
+                "the node tells them as ended in time"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    });
+    settled.await.expect("the client asks");
+    Stood {
+        _node: node,
+        _let_go: let_go,
+        _dir: dir,
+        socket,
+        held,
+        holder,
+        program,
+    }
+}
+
+/// Whether `refused` is WCJQSG refused the end of `e0d4` for
+/// STRNGR, one of the two sessions found there.
+fn refused_for_strngr(refused: &Result<Response, String>) -> bool {
+    let for_it = "WCJQSG isn't proved to orchestrate STRNGR of the 2 sessions found in e0d4";
+    refused.as_ref().is_err_and(|why| why.starts_with(for_it))
+}
+
+// One whose presence says parked bars an orchestrator not proved of
+// it, though the node would answer ended of it and the hold's
+// program runs as HARBOR: its word that it is to be woken is taken
+// as it is.
+#[tokio::test]
+async fn one_that_says_parked_in_a_hold_bars_an_orchestrator_not_proved_of_it() {
+    let stood = found_in_e0d4(&["HARBOR"], "HARBOR", ("parked", true)).await;
+    let refused = ends_e0d4(&stood.socket, P7001).await;
+    assert!(
+        refused_for_strngr(&refused),
+        "STRNGR says parked there, and WCJQSG doesn't orchestrate it: {refused:?}"
+    );
+    assert!(stood.stands(), "the hold stands");
+}
+
+// One whose presence reads as ended, and that the node doesn't tell
+// as ended, bars it too. Here the node's record of ends began after
+// STRNGR last said anything, so it knows nothing of it.
+#[tokio::test]
+async fn one_the_node_tells_as_ended_of_no_one_bars_an_orchestrator_not_proved_of_it() {
+    let stood = found_in_e0d4(&["HARBOR"], "HARBOR", ("listening", false)).await;
+    assert_eq!(
+        stands(&stood.socket, "t-stranger").await,
+        "unknown",
+        "nothing is known of STRNGR"
+    );
+    let refused = ends_e0d4(&stood.socket, P7001).await;
+    assert!(
+        refused_for_strngr(&refused),
+        "STRNGR isn't told as ended, and WCJQSG doesn't orchestrate it: {refused:?}"
+    );
+    assert!(stood.stands(), "the hold stands");
+}
+
+// One the node tells as ended bars it where the hold's program runs
+// as that very session: a pi that hung up from the node reads as
+// ended, and is told so ten minutes on, while its process runs.
+#[tokio::test]
+async fn one_told_as_ended_that_the_hold_runs_as_bars_an_orchestrator_not_proved_of_it() {
+    let stood = found_in_e0d4(&["HARBOR"], "STRNGR", ("listening", true)).await;
+    let refused = ends_e0d4(&stood.socket, P7001).await;
+    assert!(
+        refused_for_strngr(&refused),
+        "the hold's program is STRNGR's, and WCJQSG doesn't orchestrate it: {refused:?}"
+    );
+    assert!(stood.stands(), "the hold stands");
+}
+
+// One the node tells as ended bars it in a hold whose record names
+// no running program: its holder parked it, as one that quit
+// unasked too often is parked, without its presence saying so, and
+// a key still wakes it.
+#[tokio::test]
+async fn one_told_as_ended_in_a_hold_its_holder_parked_bars_an_orchestrator_not_proved_of_it() {
+    let stood = found_in_e0d4(&["HARBOR"], "HARBOR", ("listening", true)).await;
+    let kept = stood.held.join("e0d4.json");
+    let mut record: Value =
+        serde_json::from_slice(&fs::read(&kept).expect("the record")).expect("a record");
+    record["pid"] = json!(0);
+    record["parked"] = json!(true);
+    fs::write(&kept, record.to_string()).expect("the record says parked");
+    let refused = ends_e0d4(&stood.socket, P7001).await;
+    assert!(
+        refused_for_strngr(&refused),
+        "the hold is parked, and WCJQSG doesn't orchestrate STRNGR: {refused:?}"
+    );
+    assert!(stood.stands(), "the hold stands");
+}
+
+// And where the hold's program runs as none of those found in it,
+// each is still to be proved, though the node tells both as ended
+// and WCJQSG orchestrated DINGHY: whose that program is, nothing
+// says.
+#[tokio::test]
+async fn two_told_as_ended_bar_an_orchestrator_of_one_where_the_hold_runs_as_neither() {
+    let stood = found_in_e0d4(&["DINGHY"], "", ("listening", true)).await;
+    let refused = ends_e0d4(&stood.socket, P7001).await;
+    assert!(
+        refused_for_strngr(&refused),
+        "the hold's program is neither's, and WCJQSG didn't orchestrate STRNGR: {refused:?}"
+    );
+    assert!(stood.stands(), "the hold stands");
+}
+
+// And one the node tells as ended, found in a hold alone, is still
+// the session an orchestrator is to be proved of.
+#[tokio::test]
+async fn an_orchestrator_not_proved_of_the_one_session_that_ended_in_a_hold_ends_it_not() {
+    let stood = found_in_e0d4(&[], "", ("listening", true)).await;
+    let refused = ends_e0d4(&stood.socket, P7001).await;
+    assert!(
+        refused.as_ref().is_err_and(
+            |why| why.contains("WCJQSG isn't proved to orchestrate the session held as e0d4")
+        ),
+        "STRNGR ended there, and WCJQSG didn't orchestrate it: {refused:?}"
+    );
+    assert!(stood.stands(), "the hold stands");
+}
