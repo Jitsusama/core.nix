@@ -269,7 +269,7 @@ fn dated(name: &str) -> (std::path::PathBuf, String, String) {
 }
 
 #[test]
-fn only_the_pace_tests_pass_stands_and_only_while_its_head_is_known_to_be_close() {
+fn of_tests_named_whole_only_the_pace_tests_pass_stands_and_only_at_a_head_known_close() {
     let (repo, main, head) = dated("stood");
     let top = repo.display().to_string();
     // A nix that gives each test one derivation at the head and
@@ -361,7 +361,7 @@ fn only_the_pace_tests_pass_stands_and_only_while_its_head_is_known_to_be_close(
 }
 
 #[test]
-fn an_ask_that_weighs_no_pace_pass_keeps_no_first_weighing() {
+fn an_ask_that_weighs_no_pass_that_may_stand_keeps_no_first_weighing() {
     let (repo, main, head) = dated("unweighed");
     let top = repo.display().to_string();
     let root = repo.join(".git").join("kept");

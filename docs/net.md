@@ -159,8 +159,10 @@ at the head stands.
 Where main's moves do reach one, it runs again at a
 head that holds main only where a revert comes too late for it: a test
 named to run whole, but for `vm-desktop-keeps-pace`, the one test
-`tools/merge-net/must-run.txt` says a revert mends. That test's pass at
-the head, and the pass of any test named by its subtests, stands while the
+`tools/merge-net/must-run.txt` says a revert mends, and a test of an area
+on that list that main itself moved since the head parted from it, which
+nothing has run with both changes. That test's pass at
+the head, and the pass of any other test named by its subtests, stands while the
 head is no more than ninety minutes behind main, counted from the first
 merge main made that the head lacks: a test of 26 minutes, or fifty
 minutes of subtests, can't pass at the main of the minute while main moves

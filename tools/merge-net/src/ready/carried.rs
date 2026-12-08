@@ -13,8 +13,9 @@
 //! Where they differ the test is named, and passes only at a head that
 //! holds main where a revert comes too late for it: a test `needs`
 //! named to run whole (`tools/merge-net/must-run.txt`), the desktop's
-//! pace test aside, which that list says a revert mends. Any other
-//! test's pass at the head stands while the head is no more than
+//! pace test aside, which that list says a revert mends, and a test
+//! of an area on that list that main itself moved (`late.rs`). Any
+//! other test's pass at the head stands while the head is no more than
 //! ninety minutes behind main (`STANDS_FOR`), read when `ready` first
 //! weighs that pass (`first_weighed`): the pace test's, and that of a
 //! test named by its subtests, which is named because it owns a file
@@ -252,7 +253,7 @@ fn at_the_merge(commit: &str, main: &str, named: &Named) -> Result<Option<String
     at_the_merge_by(&stopped_within, at, (commit, main), named, weighed)
 }
 
-/// When `ready` first weighed the pace test's pass at `commit`, a head
+/// When `ready` first weighed a pass that may stand at `commit`, a head
 /// that has lacked a merge of main's since `parted`, in seconds since
 /// the epoch, kept under the net's state folder at `root`: `now` where
 /// it never did, which is kept for the asks that follow.
@@ -335,18 +336,12 @@ pub(super) fn forget(folder: &Path, old: &dyn Fn(&str) -> bool) {
 /// the weighings and asks that follow. On 7 December the desktop's
 /// pace test took 26 minutes and a merge's build is allowed an hour.
 ///
-/// What the bound gives: a change lands on a pace pass made no more
-/// than three hours of main's merges ago, so a slowed desktop is one
-/// of a few dozen merges to revert, and `ready`'s own weighings never
-/// use up the time a writer had when it asked.
+/// What the bound gives: a change lands on a pass made no more than
+/// three hours of main's merges ago, so a slowed desktop, or a test
+/// the net then fails on main, is one of a few dozen merges to
+/// revert, and `ready`'s own weighings never use up the time a writer
+/// had when it asked.
 const STANDS_FOR: u64 = 90 * 60;
-
-/// The VM tests named to run whole whose pass at a head stands so:
-/// those `tools/merge-net/must-run.txt` runs before a merge though a
-/// revert mends what they find. Every other named whole is there
-/// because a revert comes too late for a machine that switched to a
-/// main it fails at.
-const A_REVERT_MENDS: [&str; 1] = ["vm-desktop-keeps-pace"];
 
 /// How far ahead of this machine's clock main's merge may be dated and
 /// still be read as made now, in seconds: two clocks drift by seconds,
@@ -597,18 +592,17 @@ fn at_the_merge_by(
         "what main moved reaches what these VM tests are built from: {}",
         moved.join(", ")
     );
-    // Only a test named whole is one a revert comes too late for: one
-    // named by its subtests owns a file the change touched, and the
-    // net runs it after the merge, where a revert mends what it finds.
-    let late = |test: &&str| {
-        let whole = named.whole.iter().any(|whole| whole == test);
-        whole && !A_REVERT_MENDS.contains(test)
+    // What a revert comes too late for holds the head to main: a test
+    // named whole, or one of an area main itself moved (`late.rs`).
+    let to_main = |why: String| {
+        Uncarried::owed(format!(
+            "{said}; {why}, so each passes only at a head that holds main"
+        ))
     };
-    if let Some(early) = moved.iter().copied().find(late) {
-        return Err(Uncarried::owed(format!(
-            "{said}; a revert comes too late for {early}, so each passes only at a head \
-             that holds main"
-        )));
+    let mains = late::mains_moves(repo, commit, &lands)
+        .map_err(|why| to_main(format!("which files main moved couldn't be read ({why})")))?;
+    if let Some(early) = late::late(&crate::rules::areas(), named, &moved, &mains) {
+        return Err(to_main(early));
     }
     // Read here, where a pass that may stand is weighed and not before:
     // an ask that nix didn't answer, or that main's moves don't reach,
@@ -771,5 +765,6 @@ fn moved<'a>(tests: &[&'a str], at_head: &[String], at_merge: &[String]) -> Vec<
     moved.map(|(test, _)| *test).collect()
 }
 
+mod late;
 #[cfg(test)]
 mod tests;
