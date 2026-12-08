@@ -1122,31 +1122,44 @@ impl Hands for Through {
                 // To write, since the session arriving there writes the
                 // quest it came with. Given so already, its mark is left
                 // as it stands, so a carry made again never reads for a
-                // moment as given only to read.
+                // moment as given only to read. Given nothing of it
+                // before, the gift is this carry's own, to take back
+                // should the share fail ([`Hands::gift_back`]).
+                let mut own = false;
                 let given = self.shares.offer(quest, &scratch).and_then(|said| {
-                    self.shares.give_to_write(to, quest).map_err(|error| {
-                        io::Error::new(
-                            error.kind(),
-                            format!(
-                                "{quest} is shared with this machine's links, but the \
+                    own = self
+                        .shares
+                        .give_to_write_for_a_carry(to, quest)
+                        .map_err(|error| {
+                            io::Error::new(
+                                error.kind(),
+                                format!(
+                                    "{quest} is shared with this machine's links, but the \
                                  mark giving it to {to} to write couldn't be written, \
                                  so what a session there wrote of it wouldn't come \
                                  back; its sessions wait in the handover here, so \
                                  carry again once it can be, or take back what of \
                                  it was given with `mycelium unshare {quest} --from \
                                  {to}`: {error}"
-                            ),
-                        )
-                    })?;
+                                ),
+                            )
+                        })?;
                     Ok(said)
                 });
-                // Said with how it is taken back, since it stands whether
-                // the carry's later steps start a session there or not.
+                // Said with how it is taken back, since once shared it
+                // stands whether the carry's later steps start a session
+                // there or not.
                 if given.is_ok() {
+                    let unless = if own {
+                        "this carry takes it back if it can't share the quest there, and \
+                         otherwise it"
+                    } else {
+                        "it"
+                    };
                     said!(
-                        "mycelium: {quest} given to {to}, {what}, to write, for a carry; it \
-                         stays so until the quest ends or `mycelium unshare {quest} --from \
-                         {to}`"
+                        "mycelium: {quest} given to {to}, {what}, to write, for a carry; \
+                         {unless} stays so until the quest ends or `mycelium unshare {quest} \
+                         --from {to}`"
                     );
                     // A person's word took it back and none gave it
                     // by hand since, and this gives it again unasked
@@ -1237,6 +1250,24 @@ impl Hands for Through {
         let now = Instant::now();
         let most = self.held.map_or(now + HELD_AT_MOST, |(_, most)| most);
         self.held = Some(((now + HELD_WITHIN).min(most), most));
+    }
+
+    fn gift_stands(&mut self, quest: &str, to: &str) -> Result<(), String> {
+        self.shares.carrys_gift_stands(to, quest).map_err(|error| {
+            format!(
+                "{quest} is shared with {to}, but what this carry gave {to} of it to \
+                 write couldn't be marked as standing, and a carry that failed later \
+                 would then take it from under a session started there, so none was \
+                 started; each waits in the handover here. Carry again once it can \
+                 be: {error}"
+            )
+        })
+    }
+
+    fn gift_back(&mut self, quest: &str, to: &str) -> Result<bool, String> {
+        self.shares
+            .take_back_a_carrys_gift(to, quest)
+            .map_err(|error| error.to_string())
     }
 
     /// As the last [`Hands::share`] with `to` read it
@@ -7484,16 +7515,15 @@ mod tests {
     /// What `hands` took back of the gift its share made `to`
     /// ([`super::Hands::gift_back`]).
     fn gift_back(hands: &mut super::Through, quest: &str, to: &str) -> Result<bool, String> {
-        // Main takes no gift back: this tells nothing yet.
-        let _ = (hands, quest, to);
-        Ok(false)
+        use super::Hands as _;
+        hands.gift_back(quest, to)
     }
 
     /// Has `hands` say the gift its share made `to` stands
     /// ([`super::Hands::gift_stands`]).
     fn gift_stands(hands: &mut super::Through, quest: &str, to: &str) {
-        // Main says no gift stands: this tells nothing yet.
-        let _ = (hands, quest, to);
+        use super::Hands as _;
+        hands.gift_stands(quest, to).expect("said to stand");
     }
 
     // KP0L6A's abb0a17b (8 December 2026): a carry whose share failed

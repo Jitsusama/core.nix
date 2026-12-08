@@ -446,6 +446,27 @@ pub trait Hands {
     /// word on who is given a quest, which leaves out the worker
     /// that made this machine where this takes it in.
     fn started_first(&mut self, to: &str) -> bool;
+    /// Says that what the last [`Self::share`] gave `to` of `quest`
+    /// for this carry, where it gave any, stands from now as a gift
+    /// made by hand does: said once the quest is shared and before
+    /// any start is asked, since a session started there writes the
+    /// quest, and no carry that fails later may take the gift from
+    /// under it.
+    ///
+    /// # Errors
+    ///
+    /// When it can't be said, with why, so nothing is started.
+    fn gift_stands(&mut self, quest: &str, to: &str) -> Result<(), String>;
+    /// Takes back what the last [`Self::share`] gave `to` of `quest`
+    /// for this carry, as the share step fails, and answers whether
+    /// any was taken: none where `to` was given the quest before
+    /// the carry, where a person gave it since, or where the share
+    /// gave nothing. What `to` holds already stays there.
+    ///
+    /// # Errors
+    ///
+    /// When what the carry gave couldn't be taken back, with why.
+    fn gift_back(&mut self, quest: &str, to: &str) -> Result<bool, String>;
     /// The sessions among `done` whose done file `to` hasn't said it
     /// holds as it stands here: none where it holds each, and each
     /// where it has said nothing of the quest.
@@ -848,7 +869,13 @@ type Watched<'a> = (&'a [Done], &'a [Session]);
 /// of the carry's own: the sessions here have as long to end after
 /// it as before it, and the starts there as long to run. A machine
 /// asked each start first is so asked as before, and what it never
-/// came to hold is said after ([`unheld`]).
+/// came to hold is said after ([`unheld`]). What this carry itself
+/// gave `to` of the quest is taken back where the wait fails
+/// ([`gift_said`]), and stands from the moment the step is done
+/// ([`Hands::gift_stands`]), before any start is asked: a failed
+/// carry left `to` given the quest to write until a person took it
+/// back by hand, and a carry made by software has nobody to
+/// (KP0L6A's abb0a17b, 8 December 2026).
 fn shared_there<F: FnMut(&Value)>(
     hands: &mut impl Hands,
     (quest, to): (&str, &str),
@@ -868,6 +895,7 @@ fn shared_there<F: FnMut(&Value)>(
         });
         said.or_failed(Step::Share, holding)?;
     }
+    said.or_failed(Step::Share, hands.gift_stands(quest, to))?;
     said.line(
         Step::Share,
         Stood::Done,
@@ -876,8 +904,35 @@ fn shared_there<F: FnMut(&Value)>(
     Ok(first)
 }
 
+/// How often a carry that waits for done files to be held says so
+/// again, with how long it has waited: the wait may last half an
+/// hour, and one line followed by nothing reads as a carry that
+/// hung.
+const STILL_EVERY: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// What a share step that fails says of the gift this carry made
+/// `to` of `quest`, taking it back ([`Hands::gift_back`]): that it
+/// is taken back, or, where it couldn't be, that it stands and how
+/// a person takes it back. Nothing where the carry gave none, so a
+/// gift that stood before it, or one a person made since, is left
+/// and unsaid. Led by `, and `, to follow where the sessions wait.
+fn gift_said(hands: &mut impl Hands, quest: &str, to: &str) -> String {
+    match hands.gift_back(quest, to) {
+        Ok(true) => {
+            format!(", and {quest} is taken back from {to}, which this carry gave it to write")
+        }
+        Ok(false) => String::new(),
+        Err(why) => format!(
+            ", and {quest} stays given to {to} to write, as this carry gave it, since it \
+             couldn't be taken back ({why}); `mycelium unshare {quest} --from {to}` takes \
+             it back"
+        ),
+    }
+}
+
 /// Waits until `to` says it holds the done file of each of `done` as
-/// it stands here, saying once to `waiting` which it waits for; a
+/// it stands here, saying to `waiting` which it waits for, and again
+/// each [`STILL_EVERY`] with how long it has; a
 /// look that can't tell what `to` holds is waited on as one that
 /// found each owed, and said as what it was where the wait ends on
 /// it. The wait is the share step's own ([`Hands::hold_wait`]), and
@@ -894,6 +949,9 @@ fn held_there(
     let each = || done.iter().map(|one| one.session.clone()).collect();
     let mut fewest: Option<usize> = None;
     let mut crossed = Crossed::default();
+    let mut now = hands.clock();
+    let began = now();
+    let mut said_at = began;
     loop {
         let (owed, untold): (Vec<String>, _) = match hands.done_owed(quest, to, done) {
             Ok(owed) => (owed, None),
@@ -907,6 +965,12 @@ fn held_there(
         if fewest.is_none() {
             waiting(format!(
                 "waiting for {to} to say it holds the done file of {names}"
+            ));
+        } else if now().duration_since(said_at) >= STILL_EVERY {
+            said_at = now();
+            waiting(format!(
+                "still waiting for {to} to say it holds the done file of {names}, {} s",
+                said_at.duration_since(began).as_secs()
             ));
         }
         if moved || fewest.is_none_or(|fewest| owed.len() < fewest) {
@@ -947,8 +1011,9 @@ fn held_there(
             };
             return Err(format!(
                 "{why}, so no session was started there; each waits in the handover \
-                 here{}. Carry again{again}{back}",
-                crossed.ended_said(quest, to)
+                 here{}{}. Carry again{again}{back}",
+                crossed.ended_said(quest, to),
+                gift_said(hands, quest, to)
             ));
         }
     }
@@ -3184,6 +3249,21 @@ mod tests {
         }
         fn started_first(&mut self, _to: &str) -> bool {
             self.far == Far::StartedFirst
+        }
+        fn gift_stands(&mut self, _quest: &str, to: &str) -> Result<(), String> {
+            self.stood.push((to.to_owned(), self.started.len()));
+            Ok(())
+        }
+        fn gift_back(&mut self, _quest: &str, to: &str) -> Result<bool, String> {
+            let given = self.given.iter().any(|one| one == to);
+            match &self.gift {
+                Gift::Kept(why) => Err(why.clone()),
+                Gift::Own if given => {
+                    self.taken_back.push(to.to_owned());
+                    Ok(true)
+                }
+                Gift::Own | Gift::StoodBefore => Ok(false),
+            }
         }
         fn hold_wait(&mut self) -> bool {
             if self.stopped() {
