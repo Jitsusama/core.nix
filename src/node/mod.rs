@@ -8496,7 +8496,8 @@ impl<S: Store> Shared<S> {
     /// another machine told of once no link has carried it for a day,
     /// under that machine's claim, so never while a link holds it:
     /// the claim is what keeps each put of what a machine told apart
-    /// from the next ([`link::run`] takes it before it keeps anything).
+    /// from the next ([`link::run`] takes it before it keeps anything
+    /// a machine told).
     ///
     /// It reads each carry's handover files every time, which is cheap at
     /// the carries of one day and a minute between, but not at a second

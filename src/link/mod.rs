@@ -5867,10 +5867,10 @@ impl<S: Store> End<S> {
     /// other way is held off too. The look for the mark and the put
     /// are two asks of the store, and no other link's put comes
     /// between them: this end holds its machine's claim
-    /// ([`takeover::claimed`]) from before it keeps anything until
-    /// it ends, a lock every process over these folders shares, so
-    /// no two links under one name stand at once, and each writes
-    /// only what its own name told.
+    /// ([`takeover::claimed`]) from before it keeps anything its
+    /// machine told until it ends, a lock every process over these
+    /// folders shares, so no two links under one name stand at once,
+    /// and each writes only what its own name told.
     fn put_told(&self, told: &[Value]) -> io::Result<()> {
         let makers = |carry: &Value| carry.get(crate::carry::MAKERS).is_some();
         let by_a_hands_pin = self.proven && self.pinned == membership::Pinned::ByAHand;
