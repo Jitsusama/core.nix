@@ -1204,7 +1204,11 @@ or launchd, and [`home.nix`][2] the account's.
   hourly marks, which read it for as long: the marks still mark again
   what the last walks kept, which reads nothing, and come to walk as the
   hold ends, not an hour on. A guard's first marks walk whatever, as it
-  hears no build's use without them. A call holds as a
+  hears no build's use without them. A measure under way as a hold
+  begins stands down at the next folder, keeping what it sized, and
+  begins again as the hold ends: on 8 December one read 20 GB in nine
+  minutes at 70 MB a second, and would have read on through a call
+  begun under it. Its `walk` line says `cut_short`. A call holds as a
   mark does: `calls_heard` names the folder of the accounts' runtime
   folders, `/run/user` on Linux by default, in each of which calls-heard
   (`modules/calls`, started by `modules/shaper`) keeps `on` or `off` in
@@ -1320,9 +1324,10 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/hearing.rs`   | marking builds for fanotify, and what says a path is in use |
 | `src/daemon/holds.rs`     | the writers' hold, by a mark or by a call an account hears |
 | `src/daemon/keeps_now.rs` | the keeps judged again as a pass takes each thing        |
+| `src/daemon/measuring.rs` | the thread that measures who holds a disk, and its standing down |
 | `src/daemon/nix_garbage.rs` | Nix's garbage, generations and linking as the guard runs them |
 | `src/daemon/passes.rs`    | which passes are due, how each runs, and a disk's rest after one |
-| `src/daemon/runaways.rs`  | who holds a disk, and freezing a runaway until there is room |
+| `src/daemon/runaways.rs`  | freezing a runaway writer until there is room, and its owners |
 | `src/daemon/short.rs`     | which disks a survey walks as for one short of room      |
 | `src/daemon/spacing.rs`   | how a long survey spaces the next, and when a held pass could go |
 | `src/daemon/status.rs`    | the status file, its heartbeat, and the previews it answers |

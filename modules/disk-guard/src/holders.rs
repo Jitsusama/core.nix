@@ -6,7 +6,7 @@
 //! the rest, and whose it is.
 
 use crate::activity::Use;
-use crate::anchor::Dir;
+use crate::anchor::{Counted, Dir};
 use crate::config::{Config, Source};
 use crate::keeps::{Keep, Keeps, covering};
 use crate::ledger::{Grown, Growth};
@@ -16,6 +16,7 @@ use crate::words::{span, tilde};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
 /// How many holders a status file lists, biggest first.
@@ -245,49 +246,60 @@ pub struct Sized {
 /// so a change during the walk moves the stamp past the one kept. A place
 /// no stamp is told for, or whose walk failed, is kept no longer, and
 /// neither is one no longer named.
+///
+/// None once `stop` says yes at a folder on the way, as a writers' hold
+/// beginning has it say: the walk ends there, `kept` taking what was
+/// sized before it and keeping what it held of every place not reached,
+/// so the measure that begins again walks only those.
 pub fn measure(
     places: Vec<Place>,
     kept: &mut Sized,
     stamp: &dyn Fn(&Path, &Dir) -> Option<Stamp>,
-) -> (Vec<(Place, u64)>, usize) {
+    stop: &dyn Fn() -> bool,
+) -> Option<(Vec<(Place, u64)>, usize)> {
     let mut sized = BTreeMap::new();
     let mut spared = 0;
-    let measured = places
-        .into_iter()
-        .map(|place| {
-            let Ok(dir) = Dir::open(&place.path) else {
-                return (place, 0);
-            };
-            let stamped = stamp(&place.path, &dir);
-            let known = kept.places.get(&place.path);
-            let bytes = match stamped.zip(known) {
-                Some((now, &(then, bytes))) if now == then => {
-                    spared += 1;
-                    Ok(bytes)
-                }
-                _ => dir.size(),
-            };
-            if let (Some(stamped), Ok(bytes)) = (stamped, &bytes) {
-                sized.insert(place.path.clone(), (stamped, *bytes));
+    let mut measured = Vec::with_capacity(places.len());
+    for place in places {
+        let Ok(dir) = Dir::open(&place.path) else {
+            measured.push((place, 0));
+            continue;
+        };
+        let stamped = stamp(&place.path, &dir);
+        let known = kept.places.get(&place.path);
+        let bytes = match stamped.zip(known) {
+            Some((now, &(then, bytes))) if now == then => {
+                spared += 1;
+                Ok(bytes)
             }
-            (place, bytes.unwrap_or(0))
-        })
-        .collect();
+            _ => dir.size_until(&mut Counted::default(), stop),
+        };
+        if matches!(&bytes, Err(error) if error.kind() == io::ErrorKind::Interrupted) {
+            kept.places.extend(sized);
+            return None;
+        }
+        if let (Some(stamped), Ok(bytes)) = (stamped, &bytes) {
+            sized.insert(place.path.clone(), (stamped, *bytes));
+        }
+        measured.push((place, bytes.unwrap_or(0)));
+    }
     kept.places = sized;
-    (measured, spared)
+    Some((measured, spared))
 }
 
-/// Each place's size and how many were spared the walk, as `measure`
-/// says, by the sizes kept in the state folder `state`, keeping what
-/// this measure sized there. Sizes kept in a boot other than `boot`, or
-/// when the boot can't be told, are let go, since a machine that went
-/// down hard comes back with what was synced and the stamps of before it.
+/// Each place's size and how many were spared the walk, or none once
+/// `stop` cut it short, as `measure` says, by the sizes kept in the state
+/// folder `state`, keeping what this measure sized there. Sizes kept in a
+/// boot other than `boot`, or when the boot can't be told, are let go,
+/// since a machine that went down hard comes back with what was synced
+/// and the stamps of before it.
 pub fn measure_kept(
     state: &Path,
     places: Vec<Place>,
     boot: Option<String>,
     stamp: &dyn Fn(&Path, &Dir) -> Option<Stamp>,
-) -> (Vec<(Place, u64)>, usize) {
+    stop: &dyn Fn() -> bool,
+) -> Option<(Vec<(Place, u64)>, usize)> {
     let file = state.join(SIZED);
     // Sizes that won't read are sized again, as a guard's first are.
     let mut kept = crate::state::load::<Sized>(&file)
@@ -296,7 +308,7 @@ pub fn measure_kept(
         .filter(|kept| boot.is_some() && kept.boot == boot)
         .unwrap_or_default();
     kept.boot = boot;
-    let measured = measure(places, &mut kept, stamp);
+    let measured = measure(places, &mut kept, stamp, stop);
     // Sizes that won't save cost the next measure its spares, no more.
     if let Err(error) = crate::state::save(&file, &kept) {
         say!("disk-guard: keeping what each holder took: {error}");
