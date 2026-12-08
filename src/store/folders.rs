@@ -8076,6 +8076,44 @@ mod tests {
         );
     }
 
+    // Council 000127, four readers: kept by what isn't held, a
+    // record answered every message the store came by after it was
+    // listed, with no end, and a link writes its record only as
+    // what it holds moves. A room whose link held nothing new for
+    // two days answered two days of talk as held back at its next
+    // link, each read from its file and sent again, some to a peer
+    // come to live there since. A record speaks of what was sent
+    // up to its listing: all after lies in the next link's reach.
+    #[test]
+    fn a_record_by_what_isnt_held_answers_none_sent_since_it_was_listed() {
+        let (dir, store) = store();
+        let sent: Vec<String> = (0..10)
+            .map(|nth| kept_sent(&store, KEPT_AT - MINUTE - 1000 * nth, nth))
+            .collect();
+        // Two stamped by a clock a little ahead: one held, one not.
+        let ahead = kept_sent(&store, KEPT_AT + 1000, 10);
+        kept_sent(&store, KEPT_AT + 2000, 11);
+        let held: BTreeSet<String> = sent[1..].iter().chain([&ahead]).cloned().collect();
+        store
+            .keep_held_as_of("kestrel", &held, 0, KEPT_AT)
+            .expect("what was held back is kept");
+        let file = dir.path().join("claims").join("kestrel.held");
+        assert_eq!(
+            named_in(&file, "but"),
+            Some(BTreeSet::from([sent[0].clone()])),
+            "it names other than the one sent by its listing that isn't held back"
+        );
+
+        // What the store came by since: a minute on, and two days.
+        kept_sent(&store, KEPT_AT + MINUTE, 12);
+        kept_sent(&store, KEPT_AT + 48 * HOUR, 13);
+        assert_eq!(
+            store.held_back("kestrel", 0),
+            held,
+            "one sent since the record was listed is answered, or one held then isn't"
+        );
+    }
+
     // G2E0EI (bec6e5bf): the listing of the hour is shared by the
     // keeps alone, of every machine, for seconds: stale there it
     // only names fewer as not held, and one held that it missed is
