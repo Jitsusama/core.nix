@@ -13,6 +13,11 @@
 //! is, since a box is painted from the window's edge and a word lit
 //! within an answer isn't.
 //!
+//! A run of more than one box holds each as a fold within it, as Vim
+//! nests one fold in another: a box is the rows one under the next
+//! on the one ground, so two boxes part at a blank row between them
+//! or where the ground changes.
+//!
 //! What a session's own prompt draws under its last answer is on the
 //! plain ground too, and is read as the end of that answer, or after a
 //! box as a part of its own: nothing on the screen tells it apart.
@@ -50,6 +55,11 @@ pub struct Part {
     /// Each row of it that holds words, by how many rows down from
     /// its first, without the blanks at the row's ends.
     pub lines: Vec<(usize, String)>,
+    /// The boxes of a run of more than one, each a fold within it
+    /// and a part as the run is, with `down` from the first row the
+    /// screen keeps: none for an answer, and none for a box by
+    /// itself, which is the run.
+    pub boxes: Vec<Part>,
 }
 
 impl Part {
@@ -71,15 +81,54 @@ impl Part {
         let within = self.lines.get(self.from(typed));
         self.down + within.map_or(0, |(down, _)| *down)
     }
+
+    /// A part that begins at a row, with that row yet to be taken
+    /// in and the part to be named.
+    fn begun(down: usize, folded: bool) -> Self {
+        Self {
+            key: String::new(),
+            down,
+            rows: 1,
+            folded,
+            says: String::new(),
+            lines: Vec::new(),
+            boxes: Vec::new(),
+        }
+    }
+
+    /// Takes a row in: it runs as far as that row, and holds what
+    /// the row says where every line is read or it has none yet.
+    fn takes(&mut self, down: usize, text: Option<&String>, whole: bool) {
+        self.rows = down - self.down + 1;
+        if let Some(text) = text.filter(|_| whole || self.lines.is_empty()) {
+            self.lines.push((down - self.down, text.clone()));
+        }
+    }
+
+    /// Names it by its first line and how many of its kind above it
+    /// begin with the same, and says its row: as a closed fold a
+    /// fold deep, or two for a box within a run.
+    fn named(&mut self, begun: &mut HashMap<String, usize>, deep: usize) {
+        let first = self.lines.first().map_or("", |(_, line)| line.as_str());
+        let above = begun.entry(first.to_owned()).or_default();
+        // A run begins with its first box's line, so a box says
+        // what it is to be told from the run it's in.
+        let within = if deep > 1 { "\nboxed" } else { "" };
+        self.key = format!("{first}\n{above}{within}");
+        *above += 1;
+        let folds = self.folded.then(|| fold(self.rows, deep));
+        self.says = format!("{}{first}", folds.unwrap_or_default());
+    }
 }
 
 /// What Vim says of a closed fold of so many lines, before the fold's
-/// first line. Vim sets the count in three squares; here it's as wide
+/// first line, with a dash more for each fold it's within. Vim sets
+/// the count in three squares; here it's as wide
 /// as it is, since this tree pads nothing to a width by hand
 /// (docs/commands.md), and a count of two figures reads the same.
-fn fold(rows: usize) -> String {
+fn fold(rows: usize, deep: usize) -> String {
     let lines = if rows == 1 { "line" } else { "lines" };
-    format!("+-- {rows} {lines}: ")
+    format!("+-{} {rows} {lines}: ", "-".repeat(deep))
 }
 
 /// The parts a screen falls into, from the first row it keeps to its
@@ -123,14 +172,24 @@ fn scan<T>(screen: &Term<T>, whole: bool) -> Vec<Part> {
     let grid = screen.grid();
     let plain = Color::Named(NamedColor::Background);
     let mut parts: Vec<Part> = Vec::new();
+    // The ground of the row over this one, where that's a box's.
+    let mut over = None;
     let kept = screen.topmost_line().0..=screen.bottommost_line().0;
     for (down, line) in kept.enumerate() {
         let squares = &grid[Line(line)];
-        let folded = squares[Column(0)].bg != plain;
+        let ground = squares[Column(0)].bg;
+        let folded = ground != plain;
+        // A box goes on with the row under it on the same ground.
+        let joins = folded && over == Some(ground);
+        over = folded.then_some(ground);
         // A row of the kind the last part is goes on with it, over
         // any rows between that held nothing.
         let last = parts.last_mut().filter(|part| part.folded == folded);
-        let read = whole || last.as_ref().is_none_or(|part| part.lines.is_empty());
+        let unsaid = |part: &&mut Part| {
+            let boxed = part.boxes.last().filter(|_| joins);
+            part.lines.is_empty() || folded && boxed.is_none_or(|boxed| boxed.lines.is_empty())
+        };
+        let read = whole || last.as_ref().is_none_or(unsaid);
         let text = read.then(|| said(squares, grid.columns()));
         let holds = match &text {
             Some(text) => !text.is_empty(),
@@ -140,30 +199,31 @@ fn scan<T>(screen: &Term<T>, whole: bool) -> Vec<Part> {
             continue;
         }
         let text = text.filter(|text| !text.is_empty());
-        let Some(part) = last else {
-            parts.push(Part {
-                key: String::new(),
-                down,
-                rows: 1,
-                folded,
-                says: String::new(),
-                lines: text.map(|text| (0, text)).into_iter().collect(),
-            });
-            continue;
+        let part = if let Some(part) = last {
+            part
+        } else {
+            let next = parts.len();
+            parts.push(Part::begun(down, folded));
+            &mut parts[next]
         };
-        part.rows = down - part.down + 1;
-        if let Some(text) = text {
-            part.lines.push((down - part.down, text));
+        part.takes(down, text.as_ref(), whole);
+        if folded && !joins {
+            part.boxes.push(Part::begun(down, true));
+        }
+        if let Some(boxed) = part.boxes.last_mut().filter(|_| folded) {
+            boxed.takes(down, text.as_ref(), whole);
         }
     }
-    let mut begun: HashMap<String, usize> = HashMap::new();
+    let (mut runs, mut boxes) = (HashMap::new(), HashMap::new());
     for part in &mut parts {
-        let first = part.lines.first().map_or("", |(_, line)| line.as_str());
-        let above = begun.entry(first.to_owned()).or_default();
-        part.key = format!("{first}\n{above}");
-        *above += 1;
-        let folds = part.folded.then(|| fold(part.rows));
-        part.says = format!("{}{first}", folds.unwrap_or_default());
+        part.named(&mut runs, 1);
+        // A box by itself is its run, and no fold within it.
+        if part.boxes.len() < 2 {
+            part.boxes.clear();
+        }
+        for boxed in &mut part.boxes {
+            boxed.named(&mut boxes, 2);
+        }
     }
     parts
 }
@@ -286,6 +346,51 @@ mod tests {
                 ("Done: it is Fixed.", 8, 1),
             ],
             "an answer keeps its paragraphs, and boxes a blank row apart are one fold"
+        );
+    }
+
+    #[test]
+    fn a_run_of_boxes_holds_each_as_a_fold_within_it_and_a_box_by_itself_none() {
+        let talk = screen(&talked());
+        for (parts, read) in [(of(&talk), "whole"), (spans(&talk), "by first lines")] {
+            let run = &parts[1];
+            let boxes = [
+                ("+--- 2 lines: $ ls", 3, 2),
+                ("+--- 2 lines: $ wc -l", 6, 2),
+            ];
+            assert_eq!(parted(&run.boxes), boxes, "a run's boxes, read {read}");
+            let keys: Vec<&str> = run.boxes.iter().map(|boxed| boxed.key.as_str()).collect();
+            assert_eq!(keys, ["$ ls\n0\nboxed", "$ wc -l\n0\nboxed"], "read {read}");
+            assert_eq!(
+                run.key, "$ ls\n0",
+                "a run is told from its first box, read {read}"
+            );
+            let plain = parts[0].boxes.len() + parts[2].boxes.len();
+            assert_eq!(plain, 0, "an answer holds boxes, read {read}");
+        }
+        // Two boxes part where the ground changes with no row between
+        // them, the second said by the line under its bare first row,
+        // and one box of two rows is its run and no fold in it.
+        let other = |words: &str| format!("\x1b[48;5;22m{words:<20}\x1b[m");
+        let said = [
+            boxed(" $ ls"),
+            other(""),
+            other(" ok"),
+            "Done.".to_owned(),
+            boxed(" $ wc"),
+            boxed(" 12"),
+        ];
+        let parts = spans(&screen(&said.join("\r\n")));
+        let boxes = [("+--- 1 line: $ ls", 0, 1), ("+--- 2 lines: ok", 1, 2)];
+        assert_eq!(parted(&parts[0].boxes), boxes, "boxes on two grounds");
+        assert_eq!(
+            parted(&parts[2..]),
+            [("+-- 2 lines: $ wc", 4, 2)],
+            "a box alone"
+        );
+        assert!(
+            parts[2].boxes.is_empty(),
+            "a box by itself is a fold in itself"
         );
     }
 

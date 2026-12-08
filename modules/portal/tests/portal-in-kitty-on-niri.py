@@ -151,6 +151,10 @@ FOUR = "4 of "
 # the box is painted with.
 FOLDED = "+-- 4 lines: Does the gate run on a room yet?"
 WITHIN_IT = "room-7"
+# What each of that run's two boxes reads closed by itself, as his editor
+# says a fold nested in another.
+TOLD = "+--- 1 line: Does the gate run on a room yet?"
+DID = "+--- 2 lines: $ gate --on room-7"
 NARROWED = "1 of 3"
 WENT = "$ gate --on room-7"
 # What V and y take once [ twice has gone from that line to the fold's
@@ -453,18 +457,25 @@ def through_folds(desk: Desk, pictures: Path) -> None:
     press(f"/{WITHIN_IT}")
     press("-k", "Return")
     held(unfolded, "a search that found a word in a closed fold hadn't opened it")
+    held(lambda: shows(TOLD), "the box beside the one the word is in wasn't closed still")
     held(lambda: opens(NORMAL), "Return hadn't ended the search into the fold")
     shot(pictures, "27-slash-a-word-return")
     press("za")
-    held(folded, "z and a hadn't closed the fold the cursor is in")
+    held(
+        lambda: shows(DID) and shows(TOLD) and not shows(FOLDED),
+        "z and a hadn't closed the box the cursor is in, and that alone",
+    )
     shot(pictures, "28-z-a")
+    press("zc")
+    held(folded, "z and c on a closed box hadn't closed the run it's in")
+    shot(pictures, "28a-z-c")
     # A selection on the closed fold holds its four lines, and copies them.
     press("V")
     held(
         lambda: opens(LINES) and "4 lines" in line(desk.listening),
         "V on a closed fold hadn't selected the four lines it holds",
     )
-    shot(pictures, "28a-capital-v")
+    shot(pictures, "28b-capital-v")
     press("y")
     held(lambda: copied() == PARTED[:4], f"the fold's lines, {PARTED[:4]!r}, weren't yanked whole")
     held(lambda: opens(NORMAL) and folded(), "y hadn't gone back to Normal, the fold closed still")
