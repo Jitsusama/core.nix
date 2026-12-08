@@ -281,3 +281,12 @@ to where the part of the shown cell's screen he is in begins, and
 `]` twice on to where the next begins, a selection following. From
 the kept check as it stands at that commit, run once; nothing was
 changed by hand. Its own README has the table and the keys.
+
+## view-1
+
+Core's branch `jitsusama/view-keys` at 744c0b13ad14 (pull request
+8868): the portal in the account's kitty on niri, where `z` and then
+`t`, `z` or `b` puts the line the cursor is on first, in the middle
+or last in view, on a stand-in session two hundred lines long. From
+the kept check as it stands at that commit, run once; nothing was
+changed by hand. Its own README has the table and the keys.
