@@ -18477,29 +18477,61 @@ impl<S: Store> Shared<S> {
     /// `from`, and one whose arrival has yet to begin doesn't run
     /// here. Nor is one of a session parked here to wake
     /// ([`stands`]), as a room beside's word is held
-    /// ([`Self::stands_as_its_cell`]): the end lets an arrival of a
-    /// carry asked back only for a session this node listed
-    /// ([`Self::homing`]), which its record held on `from` then.
+    /// ([`Self::stands_as_its_cell`]), or of one its presence here
+    /// says stands, or a pi host here woke lately, though the
+    /// record has yet to hold it so ([`Self::stands_here_as`]): the
+    /// end lets an arrival of a carry asked back only for a session
+    /// this node listed ([`Self::homing`]), which its record held
+    /// on `from` then.
     fn persons_carry_noted(
         &self,
         (from, proven): (&str, bool),
         asked: &Start,
     ) -> Option<(String, arrival::Carried)> {
         let (session, carried) = carry_noted(from, &asked.command).filter(|_| asked.carries)?;
-        let stands_here = !proven && {
-            let inner = self.lock();
-            let mut each = inner.state.each_session();
-            each.any(|one| one.id == session && one.machine == self.machine && stands(one))
-        };
-        if stands_here {
+        let stands_here = (!proven).then(|| self.stands_here_as(&session)).flatten();
+        if let Some(how) = stands_here {
             said!(
                 "{session:?} carried from {from:?} wouldn't be noted: it stands here \
-                 already, running or parked, as its start is asked, so it keeps what it \
-                 stands as"
+                 already, {how}, as its start is asked, so it keeps what it stands as"
             );
             return None;
         }
         Some((session, carried))
+    }
+
+    /// How `session` stands on this machine, where it does: running
+    /// or parked to wake as the node's record holds it ([`stands`]),
+    /// which is judged again as a relayed start that names a session
+    /// is asked ([`Self::judged_since_asked`]); or by one reading of
+    /// the store's presences ([`Self::standing_and_woken`]): one a
+    /// pi host here woke lately, its own pi yet to name itself,
+    /// which the record holds as neither for that half minute or
+    /// so, or one that runs or waits parked there. Both lists are
+    /// asked, since a session whose pi names itself between that
+    /// judgement and this reading is among the woken no longer. A
+    /// wake stands no longer than [`WOKEN_STANDS`].
+    fn stands_here_as(&self, session: &str) -> Option<&'static str> {
+        let recorded = {
+            let inner = self.lock();
+            let mut each = inner.state.each_session();
+            each.any(|one| one.id == session && one.machine == self.machine && stands(one))
+        };
+        if recorded {
+            return Some("running or parked");
+        }
+        let (standing, woken) = self.standing_and_woken();
+        let among = |those: &[store::Presence]| those.iter().any(|one| one.session == session);
+        if among(&standing) {
+            Some(
+                "running or parked as its presence here says now, which this node's record \
+                 doesn't hold",
+            )
+        } else if among(&woken) {
+            Some("just woken by its host")
+        } else {
+            None
+        }
     }
 
     /// Notes the arrival of `session`, which [`Self::stands_as_its_cell`]
@@ -65500,6 +65532,86 @@ esac
             stands(&shared),
             "STAND1",
             "one parked here as its carry is asked keeps what it stands as once it wakes"
+        );
+        let said = crate::lines::said();
+        let unnoted = "\"s-harbour\" carried from \"tern\" wouldn't be noted: it stands here";
+        assert_eq!(
+            said[before..]
+                .iter()
+                .filter(|line| line.contains(unnoted))
+                .count(),
+            1,
+            "and the log says once that it isn't noted: {said:?}"
+        );
+    }
+
+    // What already held, pinned for our round on the change after
+    // this (000126), which took the node's record for what it last
+    // read: the sessions are judged again as a relayed start that
+    // names a session is asked, so one that began to run here since
+    // any reading before the ask is held all the same.
+    #[tokio::test]
+    async fn an_unproven_carry_takes_no_cell_from_one_that_began_to_run_here_since_a_reading() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shared, store, handover) = skiff_with_terns_handover(dir.path());
+        leaves_harbours_cell(&handover, "HARBOR", None);
+        shared.read_sessions();
+        harbour_presents(&store, "working", true);
+        let mut asker = shared.clone();
+        asker.client = i32::try_from(std::process::id()).ok();
+        let before = crate::lines::said().len();
+        asker
+            .relayed("tern", carried_from_tern(HARBOURS))
+            .await
+            .expect("its start is the carry's to judge");
+        shared.read_sessions();
+        assert_eq!(
+            stands(&shared),
+            "STAND1",
+            "one that began to run here since the node last read keeps what it stands as"
+        );
+        let said = crate::lines::said();
+        let unnoted = "\"s-harbour\" carried from \"tern\" wouldn't be noted: it stands here";
+        assert_eq!(
+            said[before..]
+                .iter()
+                .filter(|line| line.contains(unnoted))
+                .count(),
+            1,
+            "and the log says once that it isn't noted: {said:?}"
+        );
+    }
+
+    // The security register's row on the change above, 8 December
+    // 2026, and our round on it (000125): a session parked here that
+    // its pi host has just woken is neither parked nor running in
+    // the node's record until its own pi names itself, half a minute
+    // or so, and for that long its carry was noted still.
+    #[tokio::test]
+    async fn an_unproven_carry_takes_no_cell_from_a_session_a_host_here_just_woke() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shared, store, handover) = skiff_with_terns_handover(dir.path());
+        leaves_harbours_cell(&handover, "HARBOR", None);
+        let woken = json!({"session": "s-harbour", "addresses": ["STAND1"], "groups": [],
+                           "busy": false, "state": "listening", "quest": HARBOURS,
+                           "hosted": {"host": "work-background", "conversation": "c-harbour"},
+                           "boot": store::folders::boot_id(),
+                           "at": jiff::Timestamp::now().to_string()});
+        store.start_here("s-harbour", woken, false);
+        shared.read_sessions();
+        let mut asker = shared.clone();
+        asker.client = i32::try_from(std::process::id()).ok();
+        let before = crate::lines::said().len();
+        asker
+            .relayed("tern", carried_from_tern(HARBOURS))
+            .await
+            .expect("its start is the carry's to judge");
+        harbour_presents(&store, "working", true);
+        shared.read_sessions();
+        assert_eq!(
+            stands(&shared),
+            "STAND1",
+            "one a host here just woke keeps what it stands as once its pi names itself"
         );
         let said = crate::lines::said();
         let unnoted = "\"s-harbour\" carried from \"tern\" wouldn't be noted: it stands here";
