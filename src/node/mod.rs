@@ -35801,6 +35801,25 @@ esac
         tern.stopped().await;
     }
 
+    // KP0L6A's bd6e2ce0, 8 December 2026: the person whose carry back
+    // lost its link was told only that the link dropped, and nothing
+    // of what stands for the link made again.
+    #[tokio::test]
+    async fn a_carry_asked_back_its_link_dropped_says_what_stands_for_the_hour() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shares, store) = harbour_shared_with_a_room(dir.path(), "osprey");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let mut tern = PlayedTern::sharing(&store, &socket, Some(shares.clone())).await;
+        tern.asks_carry(2, "skiff").await;
+        let answered = tern.drops().await.to_string();
+        assert!(
+            answered.contains("dropped before it answered; tern may carry it yet")
+                && answered.contains("is kept on skiff for up to an hour"),
+            "the person is told what stands for the link made again: {answered}"
+        );
+        tern.stopped().await;
+    }
+
     // Only a carry to this machine brings a handover here, so only
     // one marks a handover as taken.
     #[tokio::test]

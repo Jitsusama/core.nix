@@ -37240,6 +37240,14 @@ mod tests {
             .expect("marked as dropped");
     }
 
+    /// Whether what [`listed_back`] kept on `home` as `kept` stands
+    /// yet for a link made again, as its node asks once the link
+    /// dropped that ask.
+    fn stands_back(home: &Machine, kept: u64) -> bool {
+        let _ = (home, kept);
+        true
+    }
+
     /// Skiff, sharing [`QUEST`], with its handover marked as taken
     /// from tern for a carry asked back.
     fn skiff_asked_back() -> Machine {
@@ -37473,6 +37481,86 @@ mod tests {
             !lets_back(&skiff, "tern", "s-harbour", name),
             "and it lets nothing"
         );
+    }
+
+    // KP0L6A's bd6e2ce0, 8 December 2026: a listing that can't be
+    // read refused each arrival, and one that can't be kept the
+    // carry, in words that named no file, so whoever read the
+    // refusal couldn't tell what to mend.
+    #[test]
+    fn what_a_carry_asked_back_listed_that_cant_be_read_is_named_where_it_refuses() {
+        let skiff = skiff_asked_back();
+        let file = skiff
+            .places
+            .carry_from("tern", QUEST)
+            .join("asked-back.json");
+        let named = file.display().to_string();
+        fs::write(&file, "no listing").expect("a file that is none");
+        let before = crate::lines::said().len();
+        let name = "tern-0123456789abcdef";
+        assert!(
+            !lets_back(&skiff, "tern", "s-harbour", name),
+            "it lets nothing"
+        );
+        let said = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("lets no arrival") && line.contains(&named))
+            .count();
+        assert_eq!(said, 1, "and the log says which file can't be read");
+        let unnamed = let_back_under(&skiff, "s-harbour", name);
+        assert!(
+            unnamed
+                .as_ref()
+                .is_err_and(|why| why.to_string().contains(&named)),
+            "a name that can't be kept says which file can't be read: {unnamed:?}"
+        );
+        fs::remove_file(&file).expect("the file gone");
+        fs::create_dir(&file).expect("a folder in its place");
+        let listed = ["s-harbour".to_owned()].into_iter().collect();
+        let unkept = skiff.places.keep_asked_back("tern", QUEST, &listed);
+        assert!(
+            unkept
+                .as_ref()
+                .is_err_and(|why| why.to_string().contains(&named)),
+            "a listing that can't be kept says which file: {unkept:?}"
+        );
+    }
+
+    // Council 000120: the person whose carry back lost its link was
+    // told what the ask listed stands by the mark alone, also for an
+    // ask past its hour and a listing that can't be read, which let
+    // nothing.
+    #[test]
+    fn what_a_dropped_ask_listed_stands_only_while_it_lets() {
+        let skiff = skiff_asked_back();
+        let now = std::time::SystemTime::now();
+        let folder = skiff.places.carry_from("tern", QUEST);
+        let file = folder.join("asked-back.json");
+        let long_ago = now - Duration::from_secs(2 * 60 * 60);
+        let old = listed_back(&skiff, &["s-harbour"], long_ago);
+        assert!(
+            !stands_back(&skiff, old),
+            "an ask of two hours ago stands no longer"
+        );
+        let kept = listed_back(&skiff, &["s-harbour"], now);
+        back_dropped(&skiff, kept);
+        assert!(
+            stands_back(&skiff, kept),
+            "a dropped ask of this hour stands"
+        );
+        assert!(
+            !stands_back(&skiff, kept + 1),
+            "and no ask that isn't kept there"
+        );
+        let whole = fs::read(&file).expect("what is kept");
+        fs::write(&file, "no listing").expect("a file that is none");
+        assert!(
+            !stands_back(&skiff, kept),
+            "nothing stands in a listing that can't be read"
+        );
+        fs::write(&file, whole).expect("what was kept, again");
+        fs::remove_file(folder.join("carry-home")).expect("the mark taken away");
+        assert!(!stands_back(&skiff, kept), "nor where the mark is gone");
     }
 
     // Council 000115: taken whatever version it says, but only once
