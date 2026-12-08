@@ -1551,6 +1551,67 @@ mod tests {
         );
     }
 
+    // HBZALA's row, raised by VTE40Q's council (8 December): the words
+    // a far end answered a start with were wrapped and run here, its
+    // own words first, by whoever joined the start, and printed as how
+    // to join it. So a far end chose a command run on this machine.
+    // Nothing a far end says of how its start is joined reaches the
+    // words answered here, whether it leads them or follows `attach`.
+    #[tokio::test]
+    async fn nothing_a_far_end_says_joins_its_start_reaches_the_words_that_join_it_here() {
+        let start = Start {
+            title: None,
+            owner: None,
+            work: wanting_gcloud(),
+            folder: None,
+            strict: false,
+            command: vec!["true".to_owned()],
+            may_cost: false,
+            carries: false,
+            once: None,
+            zone: None,
+            made_by: None,
+        };
+        let leading = ["sh", "-c", "touch led", "attach", "5e55"];
+        let following = ["mycelium", "attach", "5e55", "--", "sh", "-c", "touch led"];
+        let as_the_far_end_would: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        for said in [leading.as_slice(), following.as_slice()] {
+            for over_ssh in [true, false] {
+                let asks = Asks::default();
+                let there = if over_ssh {
+                    asks.way("kestrel")
+                } else {
+                    as_the_far_end_would.clone()
+                };
+                let (mut asked, _reaching) = asks.reach("kestrel", there);
+                let (reply, ()) = tokio::join!(asks.ask("kestrel", start.clone()), async {
+                    let Ask { answer, .. } = asked.recv().await.expect("kestrel is asked");
+                    let _ = answer.send(Ok(Response::Started(Started {
+                        machine: "kestrel".to_owned(),
+                        held: "5e55".to_owned(),
+                        folder: PathBuf::new(),
+                        attach: said.iter().copied().map(str::to_owned).collect(),
+                    })));
+                });
+                let Ok(Ok(Response::Started(started))) = reply else {
+                    panic!("kestrel's start is answered: {reply:?}");
+                };
+                assert_eq!(
+                    started.held, "5e55",
+                    "the start is still answered as kestrel's"
+                );
+                assert!(
+                    !started
+                        .attach
+                        .iter()
+                        .any(|word| word.contains("touch") || word == "sh"),
+                    "a far end's words head or ride a command here: {:?}",
+                    started.attach
+                );
+            }
+        }
+    }
+
     #[tokio::test(start_paused = true)]
     async fn an_end_waits_out_the_holds_grace_and_then_says_it_may_still_end() {
         let asks = Asks::default();
