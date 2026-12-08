@@ -1539,12 +1539,7 @@ fn parked_presence(session: &Session) -> bool {
 /// node saw hold it is a join the session names of itself
 /// ([`mesh::joined_by`]), which says nothing of its park.
 fn unparked(session: &Session, held: &[hold::Held]) -> Option<&'static str> {
-    let hosted = session
-        .presence
-        .get("hosted")
-        .is_some_and(serde_json::Value::is_object);
-    let named = session.held.as_deref().filter(|_| !hosted);
-    let Some(holder) = named.and_then(|id| held.iter().find(|one| one.id == id)) else {
+    let Some(holder) = own_hold(session).and_then(|id| held.iter().find(|one| one.id == id)) else {
         return Some("is parked where no holder or host would wake it");
     };
     if holder.parked {
@@ -1570,14 +1565,21 @@ fn unparked(session: &Session, held: &[hold::Held]) -> Option<&'static str> {
 /// look to let go. One parked in a host is woken by its host, which
 /// watches the inbox the carry is told into.
 fn unjoined(session: &Session) -> Session {
+    Session {
+        held: own_hold(session).map(str::to_owned),
+        ..session.clone()
+    }
+}
+
+/// The hold `session` is in by a holder's own word: none where its
+/// presence says it is hosted, since what the node saw hold such a one
+/// is a join the session names of itself ([`mesh::joined_by`]).
+fn own_hold(session: &Session) -> Option<&str> {
     let hosted = session
         .presence
         .get("hosted")
         .is_some_and(serde_json::Value::is_object);
-    Session {
-        held: session.held.clone().filter(|_| !hosted),
-        ..session.clone()
-    }
+    session.held.as_deref().filter(|_| !hosted)
 }
 
 /// Those of `sessions` whose presence says parked in no host, which
@@ -12524,7 +12526,11 @@ impl<S: Store> Shared<S> {
 
     /// Proves `address`, asking from its session `asking`, orchestrates the
     /// session held here as `held`, by its ordered carry or the quests it
-    /// ended, so an agent ends only a hold it orchestrates.
+    /// ended, so an agent ends only a hold it orchestrates. The session
+    /// is the one the hold's own word names ([`own_hold`]), never one
+    /// that says of itself it is joined there: the proof then rests on
+    /// nothing a session says of itself, so no session's word ends
+    /// another's program.
     async fn orchestrates_held(
         &self,
         held: &str,
@@ -12534,9 +12540,7 @@ impl<S: Store> Shared<S> {
     ) -> Result<(), String> {
         let target = sessions
             .iter()
-            .find(|session| {
-                session.machine == self.machine && session.held.as_deref() == Some(held)
-            })
+            .find(|session| session.machine == self.machine && own_hold(session) == Some(held))
             .ok_or_else(|| {
                 format!(
                     "no session here runs in {held}, so {address} isn't proved to \
@@ -27857,6 +27861,13 @@ esac
             }),
             true,
         );
+        listed_in_e0d4(socket).await;
+        (held, holder, program)
+    }
+
+    /// Answers once the node at `socket` lists a session as held in
+    /// `e0d4`.
+    async fn listed_in_e0d4(socket: &Path) {
         let listing = socket.to_path_buf();
         let listed = tokio::task::spawn_blocking(move || {
             let mut client = Client::connect(&listing).expect("the client connects");
@@ -27876,7 +27887,6 @@ esac
             .await
             .expect("the node reads HARBOR's hold in time")
             .expect("the client asks");
-        (held, holder, program)
     }
 
     /// What the node at `socket` answers pi `asker` as it ends `e0d4`.
@@ -27920,6 +27930,52 @@ esac
         assert!(
             !held.join("e0d4.json").exists() && !held.join("e0d4.sock").exists(),
             "its record and socket are taken away"
+        );
+    }
+
+    // Our council on #1764 (8 December): who may end a hold took as its
+    // session the first one the node saw held in it, which for a
+    // presence that says it is hosted is a join the session names of
+    // itself. An orchestrator whose session named the conversation
+    // another's window joins was so proved to orchestrate that window's
+    // hold, and ended it.
+    #[tokio::test]
+    async fn an_orchestrator_ends_no_hold_its_session_only_says_joins_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let (_stop, _node, _client) =
+            orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
+        steward_claims(&socket).await;
+        // Another's window, held as `e0d4`, whose words join `c7`.
+        let held = held_of(&socket);
+        let (holder, program) = joins_for_real(&held, "e0d4", "c7");
+        let _let_go = LetGo(vec![holder, program]);
+        store.start_here(
+            "s-harbour",
+            json!({
+                "session": "s-harbour", "addresses": ["HARBOR"],
+                "groups": ["#orchestration/wcjqsg", "#repo/mycelium"],
+                "busy": false, "state": "listening",
+                "at": jiff::Timestamp::now().to_string(),
+                "quest": "QEST-20261115-HARBOR", "orchestratedBy": "WCJQSG",
+                "fence": "strict", "hosted": {"conversation": "c7"},
+                "owner": {"pid": P7003, "startTicks": started_at(P7003)},
+            }),
+            true,
+        );
+        listed_in_e0d4(&socket).await;
+
+        let refused = ends_e0d4(&socket, P7001).await;
+        assert!(
+            refused.as_ref().is_err_and(|why| why.contains(
+                "no session here runs in e0d4, so WCJQSG isn't proved to orchestrate it"
+            )),
+            "HARBOR, which WCJQSG orchestrates, only says it is joined there: {refused:?}"
+        );
+        assert!(
+            runs(holder) && runs(program) && held.join("e0d4.json").exists(),
+            "the window's hold stands"
         );
     }
 
