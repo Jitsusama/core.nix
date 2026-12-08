@@ -105,6 +105,13 @@ areas sharing one would hide one from a reader:
   joined is known by the one joined; and an orchestrator ends a
   hold two sessions are each found in as its own only if proved of
   both.
+- `moved_alone.rs`: a judgement of the sessions makes again and
+  compares only those that moved. Each thing that shapes a session
+  makes it again where it moves alone: its presence's body, whether
+  it lives, where it runs and whether that is in reach, the hold
+  found of it and what the book names that hold. Nothing is kept of
+  a presence that is gone, and a judgement after another hand set
+  the sessions gives the state every one.
 - `every_end.rs`: every session a node saw end for good. One that
   ended here is kept whatever its quest, as first seen, past the
   node's own life and for thirty days; on a room, the session a hold
