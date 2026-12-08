@@ -270,14 +270,19 @@ or launchd, and [`home.nix`][2] the account's.
   while filling, five when nearly full and one when critically full. One
   on a filling or nearly full disk that finds nothing left to clear, after
   one before it that found nothing too and whose rest ended at most the
-  band's longest rest before, rests it until what frees a gigabyte of what its survey offered
+  band's longest rest before, or whose survey's spacing did where that
+  held this pass off longer, rests it until what frees a gigabyte of what its survey offered
   there, by each kind's learned share of its size, has idled into the
   band's windows, at least a minute and at most six hours
   (six too when less ever will, and offers of no size count for nothing),
   since what the band takes ripens by idle time alone and each survey
   reads the metadata of all it walks: on 1 December seven an hour apart
   read 9.3 to 13.5 GB apiece and freed 0.2 to 1.75 GB, and on 3 December
-  ten in six hours on a nearly full disk read 104 GB. A worse band, or a
+  ten in six hours on a nearly full disk read 104 GB. Counted from the
+  rest's end alone, no pass followed in a row once a survey walked 75
+  seconds, since twelve times that is the quarter hour: on 8 December
+  surveys of five minutes came an hour apart, 17 of them reading 170 GB to
+  free 7, and no disk was ever rested so. A worse band, or a
   forecast of one, ends that rest, and a forecast's pass starts none.
   Builds an owner
   left spent end that rest too, once a survey's spacing allows. The first
@@ -1118,13 +1123,28 @@ or launchd, and [`home.nix`][2] the account's.
   did on 24 November while Chrome stalled for seconds at a time. While any
   of them exists, a daemon starts no pass, listing of Nix's garbage, delete
   batch or store dedupe short of nearly full, and runs no producer, whose
-  news keeps for the hold's end, since each writes the disk for minutes. A
+  news keeps for the hold's end, since each writes the disk for minutes.
+  Nor does it begin a measure of what holds the disks or its hourly
+  marks, which read it for as long, though a guard's first marks come
+  whatever, as it hears no build's use without them. A call holds as a
+  mark does: `calls_heard` names the folder of the accounts' runtime
+  folders, `/run/user` on Linux by default, in each of which calls-heard
+  (`modules/calls`) keeps `on` or `off` in a file it writes every two
+  seconds, where a machine runs it. A plain file written in the last ten
+  seconds counts, a link is never followed, and a folder the guard can't
+  read says nothing, as another account's is to an account's guard. A
+  call heard on goes on through a minute of nothing said, since
+  calls-heard starts again with PipeWire, and no longer, or a follower
+  that stopped mid-call would hold the disks for good. On 8 December a
+  reach that surveyed ten minutes and a measure that read 23 GB in
+  seventeen both ran inside one call. A
   user daemon's ask to collect is answered as waiting, as the deletes'
   rest is, so its pass waits with the store's garbage rather than counting
   a failure. Only a mark's presence counts, never what it says. A nearly
   full disk is answered as ever, as is a clear Joel asked for, and what is
   already running goes on, a dedupe included. The log says when a hold
-  begins and ends. While it stands, a filling disk's status says its
+  begins and ends, and of each pass that goes though one stands, that its
+  disk is nearly or critically full. While it stands, a filling disk's status says its
   clearing waits, never that it is clearing, unless it has cleared all it
   may or Joel asked for a clear there; the launcher's row says so too.
   A clear is told as at work on the disk its first asked folder lies on
@@ -1132,6 +1152,7 @@ or launchd, and [`home.nix`][2] the account's.
   ends, whether it found anything or failed.
   The system's guard and the account's each read their own config, so a
   machine names its marks in both: core knows no program that leaves one.
+  `src/calls.rs` reads the calls.
   A mark's path must be plain and absolute, since one the guard can't
   find would never hold it, and a mistyped one is refused when the config
   is read.
@@ -1177,6 +1198,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/sizes.rs`            | what surveys sized, by each entry's stamp, kept on disk  |
 | `src/marks.rs`            | the targets each walk of a root found, kept for the marks |
 | `src/holders.rs`          | what holds each disk, and whose it is                    |
+| `src/calls.rs`            | whether a call is on, as each account's calls-heard says |
 | `src/disk_reads.rs`       | what a walk read from disk, by its thread's count        |
 | `src/disks.rs`            | how hard each disk is written, and how worn              |
 | `src/keeps.rs`            | the folders Joel keeps, and why                          |
@@ -1193,10 +1215,12 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/asked.rs`     | the clears asked for, and the collects run for them      |
 | `src/daemon/deletes.rs`   | how a pass spaces Nix's deletes, and their rest after it |
 | `src/daemon/hearing.rs`   | marking builds for fanotify, and what says a path is in use |
+| `src/daemon/holds.rs`     | the writers' hold, by a mark or by a call an account hears |
 | `src/daemon/keeps_now.rs` | the keeps judged again as a pass takes each thing        |
 | `src/daemon/nix_garbage.rs` | Nix's garbage, generations and linking as the guard runs them |
 | `src/daemon/passes.rs`    | which passes are due, how each runs, and a disk's rest after one |
 | `src/daemon/runaways.rs`  | who holds a disk, and freezing a runaway until there is room |
+| `src/daemon/spacing.rs`   | how a long survey spaces the next, and when a held pass could go |
 | `src/daemon/status.rs`    | the status file, its heartbeat, and the previews it answers |
 | `src/daemon/steps.rs`     | the guard's making and its step, and what it resumes after a sleep |
 | `src/daemon/surveying.rs` | walking a disk's sources for offers, and learning from a pass |

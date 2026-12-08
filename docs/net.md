@@ -91,8 +91,8 @@ taken in.
 
 A weighing that passes is kept with the checks it built, and for a
 day it is a pass made at its main: at a later main that has since moved
-nothing that reaches the change, as any pass is judged, nor a nix file, a
-lock or a file no crate holds but Markdown, those checks aren't built again,
+nothing that reaches the change, as any pass is judged, nor a lock or the
+flake's own file, those checks aren't built again,
 only the ones that
 judge the whole tree and any the weighing didn't build
 (`tools/merge-net/src/ready/weighed.rs`).
@@ -173,8 +173,8 @@ every few, so the net runs them after the merge and holds a merge they
 fail at. How far behind the head is
 gets read once, when `ready` first weighs it, and that answer holds for
 ninety minutes of the weighings and asks that follow, so the time `ready`
-itself takes, weighing again as main moves, never runs a writer's ninety
-out. Past either ninety, or
+itself takes, weighing again as main moves, runs a writer's ninety out
+only where its builds alone take that long. Past either ninety, or
 where git doesn't say when that merge was made, each runs again at a
 head that holds main.
 
@@ -245,7 +245,7 @@ each judges the whole tree, so two changes that touch no file of each
 other's can fail one together, as two did the held count of repeated
 lines on 7 December. They are built on the asking machine, in seconds
 where its store holds code-health as the tree builds it and in minutes
-where it doesn't, the build stopped at fifteen minutes, or at nine
+where it doesn't, the build stopped at fifteen minutes, or at thirty
 seconds for each check it builds where that is longer, up to an hour, however
 many nix build it at once; a machine that
 isn't x86_64-linux
@@ -408,9 +408,10 @@ It passes, too, when the head
 is a clean rebase of a commit one read, by the same patch id taken with
 its context lines and whitespace, so a block moved within its file is
 another change. A round over a range of commits stands for its head only
-when the range starts on main, at or after the commit the head left it
-at or at an earlier one that held each file the head
-pins or judges by as main did where the head left it, or its diff is the
+when the range starts on main, at a commit that held each file the head
+pins or judges by as main did where the head left it or as main does
+now (one git reads as another file renamed, only where both names stood there as where
+the head left main), or its diff is the
 head's whole change against main, as from a stacked parent since squashed into main, so one
 over the newest commit alone doesn't. A stack round's witness counts too
 when its diff from the witness below it in that round is the head's

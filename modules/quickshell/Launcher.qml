@@ -229,6 +229,7 @@ Scope {
             source.answered.connect(() => root.reanswer(source));
             source.changed.connect(() => root.refreshed(source));
             source.foundMore.connect(fresh => root.foundMore(fresh, source));
+            source.askLetGo.connect(() => root.askLetGo(source));
             source.thingsChanged.connect(root.stale);
             // Counted, so a closing can say which sources changed since
             // the last (madeSaid).
@@ -7319,6 +7320,17 @@ Scope {
         if (!open || asking || typed.trim() === "")
             return;
         lateAnswers.found(fresh, typed);
+    }
+
+    // A source let an ask go unanswered (Provider's askLetGo), so the key
+    // listed without its answer is late for it no longer, and nothing is
+    // said: kept, the mark stood till that source next answered anything,
+    // which was then said late by all the seconds since. A letter typed in
+    // a group of Emoji with the history slow, then Backspace, left one,
+    // and the next letter's answer, come on time, was journalled as late
+    // by however long Joel had paused (a council, 2026-12-08).
+    function askLetGo(source) {
+        answersLate = Awaited.answerTakes(null, answersLate, source).lateLeft;
     }
 
     // What sources found after a key's search is taken in once, all

@@ -218,23 +218,38 @@ fn lands(repo: &Path, main: &str, commit: &str) -> Result<String, Unlanded> {
 }
 
 /// Whether a round of `commit` that read it from `read_from`, a commit
-/// of `main`'s, in the repo at `repo`, was shown what the head pins:
-/// each file its change pins or judges by, from the one commit it
-/// meets main at, is on main there as it was at the commit read from.
-/// From an older commit of main's, a pin main has since moved and the
-/// head put back reads as no change, and merging it undoes main's move
-/// unread: so such a round doesn't count as one that read the whole
-/// change, and the head is taken as any no round read. What this
-/// gives its writer: a head sent to take main in for a pin it kept
-/// over main's can't then merge as read by a round that never saw it.
+/// of `main`'s, in the repo at `repo`, was shown what the head pins.
+/// Each file its change pins or judges by, from the one commit it
+/// meets main at, must be at the commit read from as main had it
+/// there, where the round's diff of the file is the head's change to
+/// it, or as main has it now, where that diff holds each line the
+/// merge lands. From a commit that held the file otherwise than both,
+/// what lands can read as no change: from an earlier one, a pin main
+/// has since moved and the head put back; from a later one, a pin
+/// main took as the head has it and has since put back. Merged, either
+/// moves main's pin unread, so such a round doesn't count as one that
+/// read the whole change, and the head is taken as any no round read.
+/// What this gives its writer: a pin the head lands over main's can't
+/// merge as read by a round that never saw it.
 ///
-/// A head that pins nothing has nothing to hide, from any commit. From
-/// a later commit of main's than the head left it at, the round was
-/// shown the head's whole change with main's moves since turned about,
-/// which hides no pin either, so that counts whatever main moved
-/// between. A name that is no commit's id says what it points at now
-/// and not what the round read from, so for a head that pins it shows
-/// nothing.
+/// A file the head pins that git reads as another's, renamed, was
+/// shown as that other's with the lines that differ, so the other must
+/// be at the commit read from as main had it where the head left it:
+/// a pin main has moved, carried back in under a new name, reads from
+/// an earlier commit as a rename and no line. The file's own name must
+/// be as main had it there too, which is held by neither: where main
+/// held a file of that name the head changed it, and the round was
+/// shown the other's lines for it. Main as it is now vouches for
+/// neither. Git is asked as it shows a diff when nothing sets it
+/// otherwise, which pairs no copies.
+///
+/// "As main has it now" is main as this ask read it. A round that
+/// counts by that alone stops counting when main moves the file again,
+/// and counts for the moment between a yes and its merge.
+///
+/// A head that pins nothing has nothing to hide, from any commit. A
+/// name that is no commit's id says what it points at now and not what
+/// the round read from, so for a head that pins it shows nothing.
 pub(super) fn shown_from(repo: &Path, main: &str, commit: &str, read_from: &str) -> bool {
     let Ok(from) = base(repo, main, commit) else {
         return false;
@@ -251,18 +266,58 @@ pub(super) fn shown_from(repo: &Path, main: &str, commit: &str, read_from: &str)
     if !super::seen::is_commit_id(read_from) {
         return false;
     }
-    if git_at(repo, &["merge-base", "--is-ancestor", &from, read_from]).is_ok() {
-        return true;
+    let moved = |to: &str| {
+        let between = ["diff", "--no-renames", "--name-only", "-z", read_from, to];
+        names(repo, &between)
+    };
+    let (Ok(since_left), Ok(by_now)) = (moved(&from), moved(main)) else {
+        return false;
+    };
+    let Ok(renamed) = renamed(repo, read_from, commit) else {
+        return false;
+    };
+    let as_another = |pin: &String| renamed.iter().find(|(_, to)| to == pin);
+    pins.iter().all(|pin| match as_another(pin) {
+        None => !since_left.contains(pin) || !by_now.contains(pin),
+        Some((other, _)) => !since_left.contains(pin) && !since_left.contains(other),
+    })
+}
+
+/// Each file git reads as renamed between `from` and `to` in the repo
+/// at `repo`, as the name it had and the name it has. A git that fails,
+/// or names a file in bytes that are no text, is why not.
+fn renamed(repo: &Path, from: &str, to: &str) -> Result<Vec<(String, String)>, String> {
+    let asked = ["diff", "-M", "--diff-filter=R", "--name-status", "-z"];
+    let ran = crate::gits::git()
+        .arg("-C")
+        .arg(repo)
+        .args(asked)
+        .args([from, to])
+        .output()
+        .map_err(|error| format!("git diff -M didn't run: {error}"))?;
+    if !ran.status.success() {
+        let why = String::from_utf8_lossy(&ran.stderr);
+        return Err(format!("git diff -M failed: {}", why.trim()));
     }
-    let between = [
-        "diff",
-        "--no-renames",
-        "--name-only",
-        "-z",
-        read_from,
-        &from,
-    ];
-    names(repo, &between).is_ok_and(|moved| !pins.iter().any(|pin| moved.contains(pin)))
+    let said = String::from_utf8(ran.stdout)
+        .map_err(|_| "git diff -M named a file in bytes that are no text".to_owned())?;
+    pairs(&said)
+}
+
+/// The renames `said` names, as git says them with `--name-status -z`:
+/// how alike, the name a file had and the name it has, each ended by a
+/// NUL. Anything else is no answer to go by, and is why not.
+pub(super) fn pairs(said: &str) -> Result<Vec<(String, String)>, String> {
+    let mut said: Vec<&str> = said.split('\0').collect();
+    let ended = said.pop() == Some("");
+    let (each, rest) = said.as_chunks::<3>();
+    if !ended || !rest.is_empty() || each.iter().any(|[how, _, _]| !how.starts_with('R')) {
+        return Err("git diff -M named its renames in a shape that can't be read".to_owned());
+    }
+    Ok(each
+        .iter()
+        .map(|[_, was, is]| ((*was).to_owned(), (*is).to_owned()))
+        .collect())
 }
 
 /// Whether every file `head`'s change pins or judges by, `pins`, as

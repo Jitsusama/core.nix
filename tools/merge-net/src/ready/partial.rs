@@ -257,6 +257,38 @@ mod tests {
         );
     }
 
+    // 8 December: in a clone cut without blobs, each weighing of one
+    // head asked the remote for 429 commits the rounds and runs kept
+    // on that machine named, which other clones had made. Each was a
+    // fetch the remote refused, 16 s for one, and an ask that takes
+    // 1 min 27 s without them took 25 minutes.
+    #[test]
+    fn a_commit_a_partial_clone_lacks_is_left_out_and_asked_of_no_remote() {
+        let (from, clone) = cut("whole-lacked", "--filter=blob:none");
+        // The remote is asked through a program, which leaves a mark.
+        let (asker, mark) = (clone.join("asker.sh"), clone.join("asked"));
+        fs::write(&asker, format!("touch '{}'\nexit 1\n", mark.display())).unwrap();
+        let through = format!("sh '{}'", asker.display());
+        git_in(&clone, &["config", "remote.origin.uploadpack", &through]);
+        let held = git_in(&clone, &["rev-parse", "HEAD"]);
+        let named = ["0123456789abcdef0123456789abcdef01234567".to_owned(), held];
+        let said = crate::logged(&clone, &named, &["--format=%H"]);
+        let reached = mark.exists();
+        for repo in [&from, &clone] {
+            fs::remove_dir_all(repo).unwrap();
+        }
+        assert_eq!(
+            said,
+            Some(format!("{}\n", named[1])),
+            "git didn't say the commit the clone holds, and that one alone"
+        );
+        assert!(
+            !reached,
+            "the clone's remote was asked for a commit the clone lacks, which only \
+             another clone's round or run names"
+        );
+    }
+
     // Its top folder is all such a clone lacks of a commit at first,
     // and the files under it show as lacking only once that is held.
     #[test]

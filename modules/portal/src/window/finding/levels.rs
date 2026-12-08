@@ -59,17 +59,21 @@ impl<Out: Write> Window<Out> {
         // them; a quest's name stands for its cells there. Until it
         // has listed them no cell is a row, one that asks neither:
         // what the cells ask alone would read as all they say.
+        let every = || {
+            let listed = self.finding.lines.as_ref()?;
+            Some(lines::among(
+                &ordered(""),
+                listed,
+                &cells::wants(&self.held),
+            ))
+        };
         let said = |typed: &str| {
-            let Some(listed) = &self.finding.lines else {
-                return Vec::new();
-            };
             let quests = grouped();
             let quested = |cell: &Cell| {
                 let named = quests.iter().find(|quest| quest.id == cell.quest);
                 named.map(|quest| quest.name.clone()).unwrap_or_default()
             };
-            let all = lines::among(&ordered(""), listed, &cells::wants(&self.held));
-            lines::answering(all, typed, quested)
+            lines::answering(every().unwrap_or_default(), typed, quested)
         };
         let rows = |(cell, lines): Under| {
             let lines = lines.into_iter().map(Found::Line);
@@ -84,7 +88,10 @@ impl<Out: Write> Window<Out> {
             Lists::Receptors => sensing().len(),
             Lists::Said => talked().len(),
             Lists::Outline => parted.len(),
-            Lists::Search => said("").into_iter().flat_map(rows).count(),
+            // Every row a word could find, the older things a cell
+            // did among them, which nothing typed doesn't list: a
+            // word then never finds more than the list is said to hold.
+            Lists::Search => every().into_iter().flatten().flat_map(rows).count(),
             Lists::All => Lists::WITHIN.len(),
         };
         let cells = || ordered(typed).into_iter();

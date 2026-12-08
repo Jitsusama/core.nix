@@ -486,11 +486,14 @@ fn what_every_cell_keeps_above_its_prompt_is_read_from_the_node_s_sessions() {
         gate("moving"),
         cell("MIRROR", "π - The Mirror Builds - world", "quiet"),
     ]);
-    // The node is asked for the lines alone, whatever else a session
-    // holds, and one that keeps none is listed by its key.
+    // The node is asked for the lines and what a session did alone,
+    // whatever else it holds, and one that keeps neither is listed by
+    // its key.
     let strip = json!({"now": {"text": "Reading the room's log", "at": 1}});
+    let events = json!([{"at": "2026-12-08T20:09:00Z", "what": "merge",
+        "where": "github:rooms/core.nix", "title": "Let the Gate Open Once"}]);
     let sessions = json!([
-        {"key": "session:id-GATE01", "held": "h1",
+        {"key": "session:id-GATE01", "held": "h1", "events": events,
             "presence": {"strip": strip, "seat": "the first"}},
         {"key": "session:id-MIRROR", "held": "h2"},
     ]);
@@ -498,10 +501,14 @@ fn what_every_cell_keeps_above_its_prompt_is_read_from_the_node_s_sessions() {
     let node = node_of(&stand_in);
     let listed = node::lines(&node).expect("the stand-in lists them");
     let wanted = [
-        json!({"key": "session:id-GATE01", "kind": "session", "presence": {"strip": strip}}),
+        json!({"key": "session:id-GATE01", "kind": "session", "events": events,
+            "presence": {"strip": strip}}),
         json!({"key": "session:id-MIRROR", "kind": "session"}),
     ];
-    assert_eq!(listed, wanted, "more of a session than its lines, or less");
+    assert_eq!(
+        listed, wanted,
+        "more of a session than its lines and what it did, or less"
+    );
     // What it lists is what each cell says, under the cell.
     let held = node::cells(&node, |_| {}).expect("the stand-in answers");
     let under = lines::among(&cells::sessions(&held), &listed, &cells::wants(&held));
@@ -513,7 +520,11 @@ fn what_every_cell_keeps_above_its_prompt_is_read_from_the_node_s_sessions() {
                 .map(|line| (cell.address.as_str(), &*line.says))
         })
         .collect();
-    assert_eq!(said, [("GATE01", "  now       Reading the room's log")]);
+    let wanted = [
+        ("GATE01", "  now       Reading the room's log"),
+        ("GATE01", "  merged    Let the Gate Open Once  core.nix"),
+    ];
+    assert_eq!(said, wanted, "what the cell says and did");
     // A node that isn't there, or lists nothing, says no lines: which
     // isn't every cell saying nothing.
     let folder = Folder::new();

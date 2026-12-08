@@ -217,8 +217,9 @@ in
     systemd.user.services.code-health = {
       Unit = {
         Description = "Reads how messy each repository is getting";
-        # A laptop asleep at both times starts both on waking; the day is
-        # read once its figures are written.
+        # A laptop asleep at both times starts both on waking; cadence's
+        # day is read once this start has ended, having read or been
+        # stopped by one of its conditions.
         Before = [ "cadence-day.service" ];
       };
       Service = {
@@ -259,7 +260,11 @@ in
         # (src/due.rs): none once the day's is made, so the first start of
         # a day clear of a call is the day's one read, but one more where
         # that read left a repository out or never wrote its hour, which
-        # the next start then mends. It's asked first, as it costs a file's
+        # the next start then mends. Only its no, which it ends at 1 to
+        # say, stops a start: ended any other way, as by a fault of its
+        # own, it stops nothing, so the read starts and fails aloud if it's
+        # broken too, where a start stopped would end unfailed each day
+        # with nothing said. It's asked first, as it costs a file's
         # read where the second asks PipeWire. The second stops a start
         # while a call is on in this account, since a read's core and the
         # pages it pulls in are taken from beside the call, as one was on
@@ -270,7 +275,7 @@ in
         # begins once a read is under way isn't seen: the read's minute and
         # a half then runs beside it, held to its core and its mark.
         ExecCondition = [
-          "${lib.getExe package} due"
+          "${pkgs.runtimeShell} -c '${lib.getExe package} due; [ $$? -ne 1 ]'"
           "${pkgs.runtimeShell} -c '! ${pkgs.coreutils}/bin/timeout 10 ${lib.getExe callIsOn} --here'"
         ];
         Slice = "background.slice";

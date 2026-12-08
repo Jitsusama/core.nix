@@ -1,9 +1,16 @@
 ''
   a record of open work lays as a page that shows its words as text, each character escaped,
   loading and running nothing, without control and format characters, and says when the record
-  came and, once that is two hours past, that none has come since; a page nobody changed isn't
-  written again; a record caught half-written or empty, one that is a link, no plain file or
-  too large, and one whose time no clock tells each leave the last page standing; a link laid
-  where the page goes, or left by a pass that was stopped, is replaced and never written
-  through; and no record or no folder fails saying why
+  came and, from a minute past two hours on, that none has come since; a page nobody changed
+  isn't written again; the last whole record is kept as it came; a record caught half-written
+  or empty, one whose last line ends a longer one, one that is a link, no plain file or too
+  large, and one dated before any came or over ten minutes ahead of the clock each fail the
+  pass and lay the last whole record with why the one sent since can't be shown and how old
+  it is, or with none kept a page that says why; a record that is gone lays the kept one, or a
+  page that says none has come, and passes; a kept record that can't be read, a link, one
+  not whole or one dated ahead of a clock set back, is said beside the record's own fault with
+  where it is and what ends it, fails the pass, and gives way to the next whole record,
+  written through no link; the same refusal again writes no page; a record that can't be kept is laid and fails the
+  pass; a link laid where the page goes, or left by a pass that was stopped, is replaced and
+  never written through; and no folder for the page fails saying what makes one
 ''

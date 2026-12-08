@@ -88,7 +88,10 @@ function awaitedOf(steps, sources, text) {
 // hold, its answer taken there, and called a later answer late by all the
 // seconds since (a council, 2026-12-08). So what's said is the first
 // answer that source gave since the key, which inside a row is the next
-// key's where the late one's was typed over and let go. `waiting` is the
+// key's where the late one's was typed over by words asked in their turn.
+// Typed back to words answered, nothing is asked and the ask is let go:
+// the source says so and the mark goes with it (Launcher.qml's askLetGo),
+// `lateLeft` read with no key held. `waiting` is the
 // sources the held key still waits on, or null where none is held or it
 // doesn't wait on this one.
 function answerTakes(held, late, source) {

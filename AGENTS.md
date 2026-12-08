@@ -118,7 +118,7 @@ one that does, on x86_64-linux alone: it builds the few checks
 `tools/merge-net/at-the-merge.txt` names at what a head lands as, each
 reading the tree's text or no more of the flake than its checks' names,
 in seconds where the store holds code-health and minutes where it
-doesn't. That build is stopped at fifteen minutes, or at nine seconds for each
+doesn't. That build is stopped at fifteen minutes, or at thirty seconds for each
 check it builds where that is longer, up to an hour, however many nix build it at
 once, and a head whose
 checks fail has main built the same way. Where a builder fails, at the merge or at
@@ -146,8 +146,8 @@ pass named, VM tests apart, which takes minutes where main's moves reach them
 (`tools/merge-net/src/ready/overlap.rs`), and where main moved a nix file among
 them it evaluates the checks' names at the pass and at the merge, to build each
 check main has added (`tools/merge-net/src/ready/added.rs`). Once that build passes it isn't
-made again while main moves nothing that reaches the change, no nix file or lock, and no
-file outside every crate but Markdown
+made again while main moves nothing that reaches the change, as any pass is judged, and no
+lock or `flake.nix`
 (`tools/merge-net/src/ready/weighed.rs`). For such a head behind main whose
 `needs` named VM tests, and that nothing cheaper refuses, it evaluates those
 tests too, at the head and at the merge, to say whether each is the same build

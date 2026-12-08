@@ -393,8 +393,8 @@ pub fn base_named(base: &str) -> String {
 pub fn read_from_no_base(short: &str, named: &str) -> String {
     format!(
         "a review round read {short} only over a range from a base that isn't a commit on \
-         main and doesn't show its whole change, from an earlier commit of main's that \
-         didn't show what it pins, or that git couldn't check (read from: {named}), so it \
+         main and doesn't show its whole change, from a commit of main's that didn't \
+         show each file it pins, or that git couldn't check (read from: {named}), so it \
          doesn't stand for the commits under it"
     )
 }

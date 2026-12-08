@@ -25,21 +25,38 @@ fn an_end_stuck_past_its_kill_holds_health_by_its_own_bound() {
     // health's own followers won't end (`source/tests/followers.rs`).
     let within = WRITES_WITHIN + Duration::from_secs(1);
     let (ended, waited) = mpsc::channel();
+    // Where a builder starts no thread for the end, it's called by the
+    // one that asked, unbounded, as `ended_within` says: the end returns
+    // then, and the case says so in place of holding to its guard.
+    let (unstarted, asked_itself) = mpsc::channel();
     thread::spawn(move || {
         let since = Instant::now();
+        let asked = thread::current().id();
         let returned = ended_within(
-            || loop {
-                thread::park();
+            move || {
+                if thread::current().id() == asked {
+                    let _ = unstarted.send(());
+                    return;
+                }
+                loop {
+                    thread::park();
+                }
             },
             within,
         );
         let _ = ended.send((returned, since.elapsed()));
     });
-    // Only a guard against a hang, long enough for a loaded builder: a
-    // whole system's build at load 55 left this thread unscheduled past a
-    // second. How long the end held health is the thread's own measure.
-    let guard = within + Duration::from_secs(30);
+    // Only a guard against a hang, so minutes long: it costs a passing
+    // run nothing, and half a minute was passed once, on a builder with a
+    // set of twenty-seven runs beside it, which failed another writer's
+    // change here. How long the end held health is the thread's own
+    // measure.
+    let guard = within + Duration::from_secs(300);
     let took = waited.recv_timeout(guard);
+    assert!(
+        asked_itself.try_recv().is_err(),
+        "this builder started no thread for the end, so nothing bounded it: {took:?}"
+    );
     assert!(
         took.is_ok(),
         "an end that never returns still held health {guard:?} on, its bound {within:?}"
