@@ -59086,11 +59086,11 @@ exec sleep 30 >/dev/null 2>&1
             matches!(&judged, Ok((declaring, by, _)) if (*declaring, *by) == (strict, strict)),
             "its start is judged strictly fenced: {judged:?}"
         );
-        let line = "the asker of a start, process 58, is judged a strictly fenced agent and \
-                    claimed by no session: this machine's `ps` listed nothing";
+        let why = "the asker of a start, process 58, is judged a strictly fenced agent and \
+                   claimed by no session: this machine's `ps` listed nothing";
         let said = crate::lines::said();
         assert!(
-            said.iter().any(|one| one.starts_with(line)),
+            said.iter().any(|one| one.starts_with(why)),
             "the log says why, by the asker's own number: {said:?}"
         );
     }
