@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 
 use daemon_client::until;
 use serde_json::{Value, json};
+use terminal_kit::{Ink, Pen};
 
 mod shell_written;
 
@@ -385,14 +386,18 @@ fn a_stop_notes_whether_agents_here_are_held_before_it_asks_mycelium_a_thing() {
              {ended:?}"
         );
         if inked {
-            // The kit's own mark and colour for each, there being no theme.
+            // As the kit's own pen marks each where there is no theme,
+            // which the case's config folder leaves the command without.
+            let pen = Pen::new(Ink::sixteen(), None).onto(false);
             let opens = if unlists {
-                "\u{1b}[33m!\u{1b}[0m not all of agents' timers and work on "
+                let mark = pen.marked("caution", "warning");
+                format!("{mark}not all of agents' timers and work on ")
             } else {
-                "\u{1b}[32m\u{2713}\u{1b}[0m agents' timers and work on "
+                let mark = pen.marked("done", "success");
+                format!("{mark}agents' timers and work on ")
             };
             assert!(
-                first.starts_with(opens),
+                first.starts_with(&opens),
                 "{name}: where it is inked the note opens with the mark of a thing done, \
                  in success's colour, only where agents here are held, and with a \
                  caution's in warning's where not all are, then its words: {first:?}"
@@ -488,14 +493,24 @@ fn a_note_never_taken_costs_a_stop_a_second_and_neither_its_asks_nor_its_end() {
         .stdout(Stdio::piped())
         .spawn()
         .expect("pineapple runs");
+    let asks = |what: &'static str| {
+        let asked = state.join("asked");
+        move || fs::read_to_string(&asked).is_ok_and(|asked| asked.contains(what))
+    };
+    until(
+        "a stop whose note was never taken asked systemd nothing in ten seconds",
+        asks("systemctl "),
+    );
+    let here = Instant::now();
     until(
         "a stop whose note was never taken asked mycelium nothing in ten seconds",
-        || {
-            fs::read_to_string(state.join("asked"))
-                .is_ok_and(|asked| asked.contains("mycelium starts stop"))
-        },
+        asks("mycelium "),
     );
-    let asked_after = began.elapsed();
+    let (asked_after, waited) = (began.elapsed(), here.elapsed());
+    until(
+        "a stop whose note was never taken didn't ask mycelium all it asks",
+        asks("mycelium starts stop"),
+    );
     // The socket is still unread, so the stop ends with its note untaken.
     let deadline = Instant::now() + Duration::from_secs(10);
     let mut ended = None;
@@ -515,10 +530,10 @@ fn a_note_never_taken_costs_a_stop_a_second_and_neither_its_asks_nor_its_end() {
          wait, or the socket took the note"
     );
     assert!(
-        asked_after < Duration::from_secs(6),
-        "and it waits less than one ask of mycelium is given, which the note is said \
-         to spare Joel; it asked after {asked_after:?}, unless the machine had no time \
-         to give the stop"
+        waited < Duration::from_secs(6),
+        "and from its first ask of systemd to its first of mycelium it takes less than \
+         one ask of mycelium is given, which the note is said to spare Joel; it took \
+         {waited:?}, unless the machine had no time to give the stop"
     );
     assert!(
         ended.is_some_and(|ended| ended.success())
