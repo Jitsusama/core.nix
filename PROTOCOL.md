@@ -17428,8 +17428,26 @@ change no desk holds is fed to nobody. The desk's cells are fed as a
 claimant is: each session of this machine, running and not ended or
 out of reach, that says it works on the desk's quest and that the
 quest's README lists as `active`, the README's `realm` the node's.
-Nothing is started or woken for a desk: one with no such cell is fed
-once it has one, while the change still stands. A desk's cell is fed a
+Where none such runs, one cell parked on this machine stands in for
+the desk: a session that ended with its presence saying `parked`, on
+the desk's quest and listed by its README as a running one is, whose
+park marker, this account's and written since the machine started,
+names its session and answers to its address. Of a desk's several the
+one whose presence was written last is taken, then the least by its
+session's id, and no other is fed. It is fed as a running cell is, and
+the node wakes it for the question that starts its turn, writing
+`{"session", "messageId", "at"}` whole as the wake file its marker
+names, as a sender on its machine does, and saying `woke desk cell
+CELL, parked, for CHANGE` in its log. A wake file in a folder another
+account may write is never written, and one that can't be written
+leaves the question said and counted as fed, to be read at the cell's
+next start: the log says `desk cell CELL, parked, was fed CHANGE and
+couldn't be woken: WHY`. A desk with a cell running wakes none. A
+parked cell on a quest no desk names is fed nothing, and so is every
+parked cell where the node's sessions run as an account of their own,
+whose markers aren't the node's to read. Nothing else is started or
+woken for a desk: one with no such cell is fed once it has one, while
+the change still stands. A desk's cell is fed a
 change once while it stands, by the count a claimant's feedings keep,
 so a quest that claims the change later has its cell fed as any
 claimant, and the desk hears nothing more of it. While the quest of

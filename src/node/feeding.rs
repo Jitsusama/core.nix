@@ -10,7 +10,10 @@
 //! here, at most once in ten minutes, everything held for a cell said
 //! together: each but the last as an fyi from the receptor's cell, and
 //! the last as a question from the node itself, which starts the
-//! cell's turn. Nothing is started or woken for a desk, and while
+//! cell's turn. A desk's cell parked here, its process gone and its
+//! park marked since the machine started, is fed the same and then
+//! woken by that mark, as a sender here wakes a parked peer it
+//! questions. Nothing else is started or woken for a desk, and while
 //! any running cell's quest is still unread no desk is fed, since what
 //! that quest claims isn't known; the wait ends once the quest was
 //! read for, whatever was found. What the node fed its desks it keeps
@@ -28,9 +31,10 @@ use super::Shared;
 use crate::feed::{self, Claimant, Desked, Item};
 use crate::mesh;
 use crate::receptor::{self, Source};
-use crate::record::{Intent, State as SessionState};
+use crate::record::{Intent, Session, State as SessionState};
 use crate::stimuli::{self, Table};
 use crate::store::Store;
+use crate::wake::Parked;
 use crate::wire::Draft;
 
 /// The sources whose receptors keep items to feed: GitHub's, the
@@ -115,11 +119,47 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         let items = read_items(folder.to_owned(), sources, self.realm.clone(), now).await;
         let read = items.iter().map(|(source, _)| *source).collect();
         self.take_up_desks(folder, read, now).await;
-        let (moved, to_keep) = self.feed_read(items, table, now);
+        let parks = self.parks(table).await;
+        let (moved, to_keep) = self.feed_read(items, table, &parks, now);
         if moved {
             self.said.fed.send_modify(|said| *said += 1);
         }
         self.keep_desks(folder, to_keep).await;
+    }
+
+    /// The parks marked on this machine since it started, read off the
+    /// runtime's threads, of the sessions that ended parked here on a
+    /// quest `table` names a desk for: only a desk's cell is fed while
+    /// parked, so a table naming none, or a machine where no such
+    /// session is parked, reads no marker, and a marker of any other
+    /// session is let go. The one whose presence was written last
+    /// leads, as the cell that worked its desk most lately, then by
+    /// its session's id: the first of a desk's is the one woken.
+    async fn parks(&self, table: &Table) -> Vec<Parked> {
+        let desks: BTreeSet<&str> = table.desks().iter().map(stimuli::Desk::quest).collect();
+        let mut at_a_desk: Vec<(Timestamp, String)> = (self.lock().state.sessions().into_iter())
+            .filter(|session| session.machine == self.machine && super::parked_presence(session))
+            .filter(|session| {
+                let quest = session.quest.as_deref();
+                quest.is_some_and(|quest| desks.contains(quest))
+            })
+            .map(|session| {
+                let written = session.at.parse().unwrap_or(Timestamp::UNIX_EPOCH);
+                (written, session.id)
+            })
+            .collect();
+        if at_a_desk.is_empty() {
+            return Vec::new();
+        }
+        at_a_desk.sort_by(|one, other| other.0.cmp(&one.0).then_with(|| one.1.cmp(&other.1)));
+        let (folder, booted) = (self.parked.clone(), self.boot.began);
+        let marked = tokio::task::spawn_blocking(move || crate::wake::parked(&folder, booted))
+            .await
+            .unwrap_or_default();
+        (at_a_desk.iter())
+            .filter_map(|(_, session)| marked.iter().find(|park| park.session == *session))
+            .cloned()
+            .collect()
     }
 
     /// Has the feeder of each of the sources `read` that this node
@@ -222,11 +262,30 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         &self,
         items: Vec<(Source, Vec<Item>)>,
         table: &Table,
+        parks: &[Parked],
         now: Timestamp,
     ) -> (bool, Vec<(Source, feed::Desks)>) {
         // Only a desk is fed by what cells elsewhere claim, so a
         // table naming none has no quest of theirs read.
-        let (claimants, whole) = self.claimants(!table.desks().is_empty());
+        let (claimants, whole) = self.claimants(!table.desks().is_empty(), parks);
+        // The mark each parked cell is woken by, with its address,
+        // in the marks' order: one that names the cell's session and
+        // answers to its address. A cell that runs is never woken,
+        // whatever a mark says.
+        let wakes: Vec<(&str, &Parked)> = (parks.iter())
+            .filter_map(|park| {
+                let cell = (claimants.iter())
+                    .find(|cell| !cell.live && cell.session == park.session)
+                    .map(|cell| cell.address.as_str())?;
+                let its = |own: &String| own.eq_ignore_ascii_case(cell);
+                park.addresses.iter().any(its).then_some((cell, park))
+            })
+            .collect();
+        let woken: Vec<String> = wakes.iter().map(|(cell, _)| (*cell).to_owned()).collect();
+        let wake = |cell: &str| {
+            let found = wakes.iter().find(|(parked, _)| *parked == cell);
+            found.map(|(_, park)| *park)
+        };
         let mut moved = false;
         let mut feeders = self
             .feeders
@@ -251,6 +310,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 .flat_map(|(_, feeder)| feeder.heard().iter().cloned())
                 .collect();
             let feeder = feeders.entry(source).or_default();
+            feeder.wakes(woken.clone());
             // Each feeding is said before it's kept, so one that couldn't
             // be said is neither served nor marked fed, and is tried again.
             let feeding =
@@ -272,7 +332,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 let desks = table.desks();
                 let desked =
                     feeder.feed_desks(&items, desks, &claimants, &self.realm, now, |each| {
-                        self.say_desked(source, each)
+                        self.say_desked(source, each, wake(&each.fed.cell))
                     });
                 moved |= desked.moved;
             }
@@ -291,8 +351,12 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
 
     /// Says a desk's feeding: as a question from the node itself where
     /// it starts the cell's turn, and as an fyi from the receptor's
-    /// cell where it rides between. Whether it was said.
-    fn say_desked(&self, source: Source, each: &Desked) -> bool {
+    /// cell where it rides between. Whether it was said. A cell parked
+    /// is woken by `park`, its mark, once the question that starts its
+    /// turn is said: one said and not woken is said in the log and
+    /// counts as fed, read at the cell's next start, since saying it
+    /// again each pass would fill a folder nothing reads.
+    fn say_desked(&self, source: Source, each: &Desked, park: Option<&Parked>) -> bool {
         let Some(mut draft) = fed_draft(source, &self.machine, &each.fed.cell, &each.fed.item)
         else {
             return false;
@@ -301,7 +365,11 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         let told = if each.starts {
             draft.from = self.speaker();
             draft.intent = Some(Intent::Question);
-            self.say(&draft).map(drop)
+            self.say(&draft).map(|said| {
+                if let Some(park) = park {
+                    wake_desked(park, &said.id, each);
+                }
+            })
         } else {
             self.speak(&draft).map_err(|why| why.to_string())
         };
@@ -318,20 +386,32 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         .is_ok()
     }
 
+    /// Whether `session` ended parked on this machine with its park
+    /// marked among `parks`, so the node can wake it.
+    fn parked_cell(&self, session: &Session, parks: &[Parked]) -> bool {
+        session.machine == self.machine
+            && super::parked_presence(session)
+            && parks.iter().any(|park| park.session == session.id)
+    }
+
     /// The running cells that work on a quest, here and, where `far`,
     /// elsewhere, each with what its quest's README claims, asking for
     /// each quest not yet read to be read, and whether every one was
     /// read. Only this machine's are live, so only they are fed; one
     /// running elsewhere is held for what its quest claims, which says
     /// whether a change is a desk's and which quest the desk is told
-    /// of, so it is held only where a desk is named. A cell ended or
+    /// of, so it is held only where a desk is named. So is a cell that
+    /// ended parked here and is marked in `parks`, which holds only
+    /// the parks of a desk's quest: it isn't live, so what its quest
+    /// claims feeds it nothing, and a desk's feeding reaches it only
+    /// where the node can wake it. Any other cell ended or
     /// out of reach claims nothing, so its quest isn't read for it. A
     /// cell whose quest isn't read yet claims nothing until it is,
     /// which it is once the quests' reader read for it,
     /// a quest with no README here reading as one that claims nothing;
     /// and one saying what names no quest's folder claims nothing and
     /// is never waited on, since nothing reads such a name.
-    fn claimants(&self, far: bool) -> (Vec<Claimant>, bool) {
+    fn claimants(&self, far: bool, parks: &[Parked]) -> (Vec<Claimant>, bool) {
         let sessions = self.lock().state.sessions();
         let mut unread = Vec::new();
         let claimants = {
@@ -342,10 +422,13 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             sessions
                 .into_iter()
                 .filter(|session| {
-                    (far || session.machine == self.machine)
-                        && matches!(session.state, SessionState::Busy | SessionState::Idle)
+                    let runs = matches!(session.state, SessionState::Busy | SessionState::Idle);
+                    ((far || session.machine == self.machine) && runs)
+                        || (far && self.parked_cell(session, parks))
                 })
                 .filter_map(|session| {
+                    // Of those kept above, only one parked has ended.
+                    let runs = session.state != SessionState::Ended;
                     let quest = session
                         .quest
                         .filter(|quest| crate::forage::is_quest_id(quest))?;
@@ -358,7 +441,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                         quest,
                         address: session.address,
                         session: session.id,
-                        live: session.machine == self.machine,
+                        live: session.machine == self.machine && runs,
                         realm: claims.realm,
                         changes: claims.changes,
                         events: claims.events,
@@ -420,6 +503,20 @@ async fn read_items(
     .await
     // A read that panicked feeds nothing this pass.
     .unwrap_or_default()
+}
+
+/// Wakes the desk's cell `park` marks for the question `id`, which
+/// starts its turn on `each`, writing its wake file as a sender here
+/// does ([`crate::wake::wake`]), and says in the log which way it
+/// went.
+fn wake_desked(park: &Parked, id: &str, each: &Desked) {
+    let (cell, change) = (&each.fed.cell, each.fed.item.named().claim());
+    match crate::wake::wake(park, id, Timestamp::now().as_millisecond()) {
+        Ok(()) => said!("mycelium: woke desk cell {cell}, parked, for {change}"),
+        Err(why) => said!(
+            "mycelium: desk cell {cell}, parked, was fed {change} and couldn't be woken: {why}"
+        ),
+    }
 }
 
 /// The fyi feeding `item` to the cell at `address`, from `source`'s
