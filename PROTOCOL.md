@@ -4255,7 +4255,8 @@ Three seams shape a link:
   sibling no part in the quest it names,
   the run is taken all the same where one machine made
   both rooms. This machine keeps a record of the machine that made
-  it; that machine isn't the sibling, whose run
+  it, laid as it was made and not kept on the first word of an end
+  that said it did; that machine isn't the sibling, whose run
   would be its maker's; and the sibling's node last said over this
   link, as `made_by` of its machine, the very name that record
   reads. Which machine made it is the sibling's own word, where

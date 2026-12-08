@@ -7835,7 +7835,9 @@ impl<S: Store> End<S> {
     /// machine made both, or says why not, for the log alone: said to
     /// that room, it would tell which machine this one keeps as its
     /// maker. This machine keeps a record of the machine that made it
-    /// ([`Places::maker`]), read as the run is weighed. That machine
+    /// ([`Places::maker`]), read as the run is weighed, and laid as
+    /// it was made, not kept on the first word of an end that said it
+    /// made it ([`Places::maker_said_first`]). That machine
     /// isn't the other end, whose run is its maker's and no room's.
     /// And the other end last said over this link that the same
     /// machine made it ([`Self::said_maker`]), held to the very name
@@ -7855,6 +7857,24 @@ impl<S: Store> End<S> {
                 ));
             }
         };
+        // The node judges this again, as it judges its maker's own
+        // run ([`crate::node`]); said here so this end's log holds
+        // why, and it hands its node nothing that node would refuse.
+        match places.maker_said_first() {
+            Ok(false) => {}
+            Ok(true) => {
+                return Err(format!(
+                    "{here}'s record of which machine made it was kept on the first word \
+                     of an end that said it did, not laid as {here} was made"
+                ));
+            }
+            Err(error) => {
+                return Err(format!(
+                    "whether {here}'s record of which machine made it was laid as {here} \
+                     was made can't be read: {error}"
+                ));
+            }
+        }
         if maker == *room {
             return Err(format!(
                 "{room} is kept as the machine that made {here}, which is no room beside it"
