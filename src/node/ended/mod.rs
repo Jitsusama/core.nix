@@ -29,7 +29,9 @@
 //! told only where it reads as a mesh address.
 //!
 //! Every session ended for good, whatever its quest, is kept apart,
-//! past the node's own life ([`every`]).
+//! past the node's own life ([`every`]), and where sessions run as
+//! another account than the node, only of a session in the hold that
+//! is its seat ([`seats`]).
 //!
 //! A lane that ended with no end asked is told another way, to the
 //! cells this node's book says started and own it ([`lost`]): a quest's
@@ -46,6 +48,7 @@ pub mod asked;
 pub mod every;
 pub mod lost;
 pub mod relayed;
+pub mod seats;
 
 /// The kind of an ended session's records.
 pub const KIND: &str = "ended";

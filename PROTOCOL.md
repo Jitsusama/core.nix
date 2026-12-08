@@ -17103,29 +17103,40 @@ after the node first saw it. Its quest and orchestrator change
 only as the quests' record does. A node serving no quests holds none.
 It is told as the sessions or the quests change, and each minute.
 
-The `end` kind holds every session of this machine's the node has
-seen end for good, whatever its quest, keyed `end:<session>`, so
-whoever holds something in a session's name, as a tree cut for it,
-can be told the session is over. A session counts once the node has
-seen it ended for ten minutes, unparked or parked with nothing left
-to wake it; on a machine whose node lets a seat's presence go as its
-hold ends, by what the holder kept of the hold's end and the session
-the node last saw run in it. One that stands here again, running,
-parked to be woken or waiting its turn, is forgotten, and ends
-afresh should it end again. A park the node marked beside its hold
-stands whatever reads of the hold. One that left for another machine
-is never one: a carry kept for it that it didn't refuse, the done
-file it wrote in its quest's handover as it left, the mark there
-that the other machine started it, or that machine's own word of it
-standing there, each unless the session said something here later
-than one leaving by it could, an hour after the carry was ordered
-or a quarter of an hour after any of the others, as only one that
-came back does. What the node saw of a leaving is kept with the
-ends, so a handover cleared away later makes no end of it. A node
-holds one presence a session, so one kept as ended that another
-machine then says anything of, by its own word or one relayed, is
-kept as having left too: how it stands is that machine's to say,
-though it forgets it later.
+The `end` kind holds every session of this machine's the node has seen
+end for good, whatever its quest, keyed `end:<session>`, so whoever
+holds something in a session's name, as a tree cut for it, can be told
+the session is over. A session counts once the node has seen it ended
+for ten minutes, unparked or parked with nothing left to wake it; on a
+machine whose node lets a seat's presence go as its hold ends, by what
+the holder kept of the hold's end and the session the node last saw
+run in it. Where a machine's sessions run as another account than its
+node, each presence there is said on the worker socket by some program
+of that account, of any id it likes, so only a session in its own seat
+counts for any of this. Its seat is the hold the node first saw it in
+within a quarter of an hour of when its id, a UUID version 7, says it
+began, or the hold whose command, as its holder kept it, names it:
+after `--session` or `--session-id`, or as the session a carry's
+arrival brings. A session has one seat, the latest, and only a start
+that names it moves it. A hold's end is then the end of each session
+whose seat it was, and what a presence says of a session in no hold,
+or in a hold that is not its seat, ends nothing and forgets nothing.
+The seats are kept beside the ends (`seats-<realm>.jsonl`), each for
+thirty days past its hold. One that stands here again, running, parked
+to be woken or waiting its turn, is forgotten, and ends afresh should
+it end again. A park the node marked beside its hold stands whatever
+reads of the hold. One that left for another machine is never one: a
+carry kept for it that it didn't refuse, the done file it wrote in its
+quest's handover as it left, the mark there that the other machine
+started it, or that machine's own word of it standing there, each
+unless the session said something here later than one leaving by it
+could, an hour after the carry was ordered or a quarter of an hour
+after any of the others, as only one that came back does. What the
+node saw of a leaving is kept with the ends, so a handover cleared
+away later makes no end of it. A node holds one presence a session, so
+one kept as ended that another machine then says anything of, by its
+own word or one relayed, is kept as having left too: how it stands is
+that machine's to say, though it forgets it later.
 
 What the node can't know is no end. The ends are kept in a file of
 the realm's own in the node's state, beside its runs
