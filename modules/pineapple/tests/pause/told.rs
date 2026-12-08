@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 
 use pineapple::pause::{self, Plan, Runs};
 
+use super::ahead::refusing;
 use super::{Machine, machine, plan, scratch};
 
 /// The fake machine, keeping apart what was asked of it once `told`
@@ -34,14 +35,6 @@ impl Runs for Marked<'_> {
 fn stuck() -> Machine {
     Machine {
         stuck: vec!["work-1-2.scope"],
-        ..machine()
-    }
-}
-
-/// The machine whose mycelium refuses each thing asked of it.
-fn refusing() -> Machine {
-    Machine {
-        refusing: Some("mycelium"),
         ..machine()
     }
 }
