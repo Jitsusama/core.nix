@@ -340,7 +340,12 @@ fn home() -> PathBuf {
 /// cases given one home are told at once and not by each other's records.
 fn home_at(nanos: u128) -> PathBuf {
     let home = home_named(nanos, HOMES.fetch_add(1, Ordering::Relaxed));
-    std::fs::create_dir(&home).expect("a home no other case has");
+    if let Err(why) = std::fs::create_dir(&home) {
+        panic!(
+            "{} can't be made as a home no other case has: {why}",
+            home.display()
+        );
+    }
     let signed_in = home.join("config/agentic-harness/slack");
     std::fs::create_dir_all(&signed_in).expect("a home for the case");
     let account = json!({"token": {
@@ -368,12 +373,16 @@ fn home_named(nanos: u128, turn: usize) -> PathBuf {
 
 #[test]
 fn a_home_already_there_fails_the_case_given_it() {
-    let instant = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("after the epoch")
-        .as_nanos();
+    // An instant of this run's own that no case's clock reads, so the
+    // folders put here are in no other case's way, nor an earlier run's
+    // in this one's.
+    let instant = u128::MAX
+        - SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("after the epoch")
+            .as_nanos();
     // Every turn this case could be given next, were each other case of
-    // the run to ask for homes meanwhile.
+    // the run to ask for homes meanwhile: a run asks for under a hundred.
     let next = HOMES.load(Ordering::Relaxed);
     let there: Vec<PathBuf> = (next..next + 1024)
         .map(|turn| home_named(instant, turn))
@@ -385,9 +394,14 @@ fn a_home_already_there_fails_the_case_given_it() {
     for home in &there {
         let _ = std::fs::remove_dir_all(home);
     }
+    let why = given.expect_err("a home that is already there is never handed out as a case's own");
+    let why = why.downcast_ref::<String>().cloned().unwrap_or_default();
+    let named = there
+        .iter()
+        .any(|home| why.starts_with(&*home.to_string_lossy()));
     assert!(
-        given.is_err(),
-        "a home that is already there is never handed to a case as its own: {given:?}"
+        named && why.contains(" can't be made as a home no other case has: "),
+        "and the case given it fails naming the home and why it can't be its own: {why}"
     );
 }
 
@@ -403,17 +417,14 @@ fn two_cases_asking_in_one_instant_are_each_given_a_home_of_their_own() {
         let asking: Vec<_> = (0..4)
             .map(|_| scope.spawn(|| [home_at(instant), home_at(instant)]))
             .collect();
-        let each = asking.into_iter().map(|one| one.join().expect("asked"));
+        // One given a home another has fails as it is made.
+        let each = asking.into_iter().map(|one| {
+            one.join()
+                .expect("each case asking in one instant is given a home no other has")
+        });
         each.flatten().collect()
     });
-    let mut apart = given.clone();
-    apart.sort();
-    apart.dedup();
-    assert_eq!(
-        apart.len(),
-        given.len(),
-        "homes asked for in one instant, as cases on threads ask, are each their own: {given:?}"
-    );
+    assert_eq!(given.len(), 8, "and each was given its homes: {given:?}");
     for home in given {
         let _ = std::fs::remove_dir_all(home);
     }
