@@ -7241,22 +7241,26 @@ in order and says each step:
    as read, since the session arriving there writes the quest it came
    with: its journal, what it attaches. Where the worker was given
    nothing of the quest before, the gift is the carry's own until the
-   step is done: its mark under `given` holds the line `write for a
-   carry`, served as one given to write is, and a step whose wait for
-   the done files fails takes it back, keeping no time as a person's
-   taking back does and leaving what a carry that comes from the
-   worker marked, and says so in its line, or says that it stands and
-   how a person takes it back where it couldn't be. What the worker holds by
-   then stays there. A gift that stood before the carry is left, and
-   so is one a person gave since, by `--write`, `--seat` or sharing
-   the quest with the worker again, each of which writes the mark as
-   theirs. Once the step is done, and before any start is asked, the
-   carry writes the mark as one given to write by hand, since a
-   session started there writes the quest; where it can't, the step
-   fails with nothing started. A carry that ended without doing
-   either, as one killed while it waited, leaves its mark, which the
-   next carry of the quest to that worker takes up as its own. From
-   then it stays given so until a
+   step is done. Its mark under `given` is the one a gift to write
+   made by hand has, so every build serves it alike; that this one
+   carry made it is noted beside the pair's other marks, under
+   `siblings/MACHINE/QEST-.../carrys-gift`. A step whose wait for the
+   done files fails takes its own gift back, keeping no time as a
+   person's taking back does and leaving what a carry that comes from
+   the worker marked, and says so in its line, or says that it stands
+   and how a person takes it back where it couldn't be. What the
+   worker holds by then stays there. A gift that stood before the
+   carry is left, another carry's own among them, and so is one a
+   person gave since, by sharing the quest with the worker in any
+   way, each of which ends the note. Once the step is done, and
+   before any start is asked, the carry ends the note itself, since a
+   session started there writes the quest; where it can't, or where
+   the worker is given the quest to write no longer, the step fails
+   with nothing started and the gift is taken back as above. A carry
+   that ended without doing either, as one killed while it waited,
+   leaves its gift standing, and no later carry takes it up, since
+   one that did might take it from under a session started there
+   meanwhile. From then it stays given so until a
    person takes it back (`mycelium unshare QEST-... --from MACHINE`,
    which the carry names as it gives and which stops the machine
    reading the quest as well, or `mycelium share QEST-... --to

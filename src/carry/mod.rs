@@ -455,7 +455,9 @@ pub trait Hands {
     ///
     /// # Errors
     ///
-    /// When it can't be said, with why, so nothing is started.
+    /// When it can't be said, or `to` is given the quest to write no
+    /// longer, with why as words that follow `but`, so nothing is
+    /// started.
     fn gift_stands(&mut self, quest: &str, to: &str) -> Result<(), String>;
     /// Takes back what the last [`Self::share`] gave `to` of `quest`
     /// for this carry, as the share step fails, and answers whether
@@ -895,7 +897,18 @@ fn shared_there<F: FnMut(&Value)>(
         });
         said.or_failed(Step::Share, holding)?;
     }
-    said.or_failed(Step::Share, hands.gift_stands(quest, to))?;
+    if let Err(why) = hands.gift_stands(quest, to) {
+        // A gift that can't be said to stand is taken back as one
+        // whose wait failed is, and said so, rather than left with
+        // nothing started under it.
+        let gift = gift_said(hands, quest, to);
+        let unsaid = format!(
+            "{quest} is shared with {to}, but {why}, so no session was started there; \
+             each waits in the handover here{gift}. Carry again, which gives {to} the \
+             quest to write again and goes on from what it holds by then"
+        );
+        said.or_failed(Step::Share, Err::<(), _>(unsaid))?;
+    }
     said.line(
         Step::Share,
         Stood::Done,
@@ -3254,6 +3267,9 @@ mod tests {
             self.far == Far::StartedFirst
         }
         fn gift_stands(&mut self, _quest: &str, to: &str) -> Result<(), String> {
+            if let Some(why) = &self.unsaid {
+                return Err(why.clone());
+            }
             self.stood.push((to.to_owned(), self.started.len()));
             Ok(())
         }

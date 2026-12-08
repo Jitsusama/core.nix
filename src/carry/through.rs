@@ -107,6 +107,12 @@ pub struct Through {
     /// is asked each start before it holds a done file
     /// ([`started_first`]), as that share read the two machines.
     first: Option<String>,
+    /// What this one carry goes by among this machine's carries
+    /// ([`carrys_name`]), which a gift it makes is noted under.
+    carry: String,
+    /// What the last [`Hands::share`] gave the machine it shared
+    /// with of the quest to write.
+    gave: Gave,
     /// Whether these hands say of the tell and the takes they put to
     /// the node that a link proved them ([`Self::proven`]).
     proven: bool,
@@ -127,6 +133,37 @@ pub struct Through {
     /// The sessions whose refusals [`Hands::refused`] last found but
     /// couldn't read, each with why.
     refusals_unread: Vec<(String, String)>,
+}
+
+/// What a carry's share gave the machine it went to of the quest to
+/// write, which says what the carry owes that gift after: nothing
+/// asks this machine's gifts of a carry that gave none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Gave {
+    /// Nothing: the machine is one of the person's own, or a room
+    /// the quest is only shared with.
+    Nothing,
+    /// To write, where the machine was given the quest already, by
+    /// a person or by another carry: none of this carry's to take
+    /// back.
+    Stood,
+    /// To write, where the machine was given nothing of it: this
+    /// carry's own, to take back should its share fail.
+    Own,
+}
+
+/// A name no other carry on this machine goes by, for what one
+/// makes to be told from another's: this process, the moment, and
+/// how many it has named.
+fn carrys_name() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NAMED: AtomicU64 = AtomicU64::new(0);
+    format!(
+        "{}-{}-{}",
+        std::process::id(),
+        jiff::Timestamp::now().as_nanosecond(),
+        NAMED.fetch_add(1, Ordering::Relaxed)
+    )
 }
 
 impl Through {
@@ -156,6 +193,8 @@ impl Through {
             afresh_by: None,
             held: None,
             first: None,
+            carry: carrys_name(),
+            gave: Gave::Nothing,
             proven: false,
             began: jiff::Timestamp::now(),
             read: BTreeMap::new(),
@@ -1067,6 +1106,7 @@ impl Hands for Through {
 
     fn share(&mut self, quest: &str, to: &str) -> Result<(), String> {
         debug_assert_eq!(quest, self.quest, "a carry shares its own quest");
+        self.gave = Gave::Nothing;
         let scratch = ["handover".to_owned()];
         // Asked again, since the node may have opened again since the
         // carry found `to` in reach, and knows no worker till it is back.
@@ -1129,7 +1169,7 @@ impl Hands for Through {
                 let given = self.shares.offer(quest, &scratch).and_then(|said| {
                     own = self
                         .shares
-                        .give_to_write_for_a_carry(to, quest)
+                        .give_to_write_for_a_carry(to, quest, &self.carry)
                         .map_err(|error| {
                             io::Error::new(
                                 error.kind(),
@@ -1150,6 +1190,7 @@ impl Hands for Through {
                 // stands whether the carry's later steps start a session
                 // there or not.
                 if given.is_ok() {
+                    self.gave = if own { Gave::Own } else { Gave::Stood };
                     let unless = if own {
                         "this carry takes it back if it can't share the quest there, and \
                          otherwise it"
@@ -1252,21 +1293,38 @@ impl Hands for Through {
         self.held = Some(((now + HELD_WITHIN).min(most), most));
     }
 
+    /// Asked of this machine's gifts only where the last share gave
+    /// `to` the quest to write: a carry that gave nothing has none
+    /// to say stands, and fails on no gifts it never touched.
     fn gift_stands(&mut self, quest: &str, to: &str) -> Result<(), String> {
-        self.shares.carrys_gift_stands(to, quest).map_err(|error| {
-            format!(
-                "{quest} is shared with {to}, but what this carry gave {to} of it to \
-                 write couldn't be marked as standing, and a carry that failed later \
-                 would then take it from under a session started there, so none was \
-                 started; each waits in the handover here. Carry again once it can \
-                 be: {error}"
-            )
+        if self.gave == Gave::Nothing {
+            return Ok(());
+        }
+        let said = self.shares.carrys_gift_stands(to, quest);
+        if said.is_ok() {
+            self.gave = Gave::Stood;
+        }
+        said.map_err(|error| match error.kind() {
+            io::ErrorKind::NotFound => format!(
+                "{to} is no longer given it to write, which a person or another carry \
+                 took back as this one waited"
+            ),
+            _ => format!(
+                "what {to} was given of it to write couldn't be said to stand ({error}), \
+                 and a carry that failed later might then take it from under a session \
+                 started there"
+            ),
         })
     }
 
+    /// Asked of this machine's gifts only where the last share made
+    /// `to` a gift of this carry's own.
     fn gift_back(&mut self, quest: &str, to: &str) -> Result<bool, String> {
+        if self.gave != Gave::Own {
+            return Ok(false);
+        }
         self.shares
-            .take_back_a_carrys_gift(to, quest)
+            .take_back_a_carrys_gift(to, quest, &self.carry)
             .map_err(|error| error.to_string())
     }
 
@@ -7650,8 +7708,8 @@ mod tests {
     /// What `hands` answers as it says the gift its share made `to`
     /// stands ([`super::Hands::gift_stands`]).
     fn gift_said_to_stand(hands: &mut super::Through, quest: &str, to: &str) -> Result<(), String> {
-        let _ = (hands, quest, to);
-        Ok(())
+        use super::Hands as _;
+        hands.gift_stands(quest, to)
     }
 
     // The council on #1844 (000003, 8 December 2026): the gift was
