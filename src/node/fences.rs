@@ -163,8 +163,21 @@ impl Holds {
     /// forgotten unawares would leave its session told a looser fence
     /// where it runs in two.
     pub fn remember(&self, started: HoldStarted, runs: impl Fn(i32) -> bool) -> Result<(), String> {
-        let _ = (&self.file, started, &runs);
-        Err(String::new())
+        let mut held = self.lock();
+        let mut holds = (*held).clone()?;
+        holds.retain(|hold| {
+            runs(hold.holder) && hold.holder != started.holder && hold.id != started.id
+        });
+        holds.push(started);
+        *held = keep_holds(&self.file, &holds)
+            .map(|()| holds)
+            .map_err(|error| {
+                format!(
+                    "{} can't be kept ({error}), so the holds this node started can't be told",
+                    self.file.display()
+                )
+            });
+        held.as_ref().map(|_| ()).map_err(Clone::clone)
     }
 
     /// Each hold this node remembers starting.
@@ -173,7 +186,7 @@ impl Holds {
     ///
     /// Where they can't be told, as when the file can't be read.
     pub fn all(&self) -> Result<Vec<HoldStarted>, String> {
-        Err(String::new())
+        self.lock().clone()
     }
 
     /// Remembers `started` as [`Self::remember`] does, forgetting the

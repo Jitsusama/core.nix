@@ -656,8 +656,25 @@ pub fn held_fence(
     holds: &[HoldStarted],
     session: &str,
 ) -> Result<Kind, String> {
-    let _ = (claims, processes, hosts, logs, holds, session);
-    Err(String::new())
+    let unproved = || {
+        format!("who owns {session} can't be proved here, so the fence it runs in can't be told")
+    };
+    let Processes::Listed(root) = processes.kernel() else {
+        return Err(unproved());
+    };
+    let owners = proved(claims, processes, hosts, logs)?;
+    let pid = owners
+        .iter()
+        .find_map(|(owned, pid)| (owned == session).then_some(*pid))
+        .ok_or_else(unproved)?;
+    let untold = |why: String| format!("{why}, so the fence {session} runs in can't be told");
+    held_on_line(root, pid, holds)
+        .map_err(untold)?
+        .ok_or_else(|| {
+            untold(format!(
+                "its process {pid} runs in no hold this node remembers starting"
+            ))
+        })
 }
 
 /// The fences [`judge`] is told stand above process `asker`: those
@@ -679,7 +696,17 @@ pub fn above_held(
     mut said: Vec<Option<Kind>>,
     holds: &Result<Vec<HoldStarted>, String>,
 ) -> Vec<Option<Kind>> {
-    let _ = (asker, processes, holds);
+    let (Some(pid), Processes::Listed(root)) = (asker, processes.kernel()) else {
+        return said;
+    };
+    if said.is_empty() {
+        return said;
+    }
+    match holds.as_ref().map(|holds| held_on_line(root, pid, holds)) {
+        Ok(Ok(None)) => {}
+        Ok(Ok(held)) => said.push(held),
+        Ok(Err(_)) | Err(_) => said.push(None),
+    }
     said
 }
 
@@ -688,8 +715,83 @@ pub fn above_held(
 /// or its listing tells nothing ([`parents_listed`]).
 #[must_use]
 pub fn listed_now(processes: &Processes) -> Option<HashSet<i32>> {
-    let _ = processes;
-    None
+    let Processes::Listed(root) = processes.kernel() else {
+        return None;
+    };
+    Some(parents_listed(root)?.into_keys().collect())
+}
+
+/// The strictest fence the holds of `holds` that process `pid` runs
+/// in were started in, none where it runs in none, as two listings of
+/// the tools under `root` both tell its line.
+///
+/// # Errors
+///
+/// Where the line leaves a doubt, as [`held_fence`] says of each.
+fn held_on_line(root: &Path, pid: i32, holds: &[HoldStarted]) -> Result<Option<Kind>, String> {
+    let unlisted = || "this machine's processes can't be listed by number".to_owned();
+    let first = parents_listed(root).ok_or_else(unlisted)?;
+    let line = line_listed(&first, pid)?;
+    let again = parents_listed(root).ok_or_else(unlisted)?;
+    if line_listed(&again, pid).as_ref() != Ok(&line) {
+        return Err(format!("two listings tell two lines above process {pid}"));
+    }
+    Ok(holds
+        .iter()
+        .filter(|hold| line.contains(&hold.holder))
+        .map(|hold| hold.fence)
+        .max())
+}
+
+/// Process `pid` and each of its forebears as the listing `parents`
+/// tells them, nearest first, up to the one the first process
+/// started.
+///
+/// # Errors
+///
+/// Where one of them isn't listed, or there are more than
+/// [`FOREBEARS`] of them.
+fn line_listed(parents: &HashMap<i32, i32>, pid: i32) -> Result<Vec<i32>, String> {
+    let mut line = Vec::new();
+    let mut at = pid;
+    while line.len() < FOREBEARS {
+        let Some(parent) = parents.get(&at).copied() else {
+            return Err(format!("process {at} isn't in the listing"));
+        };
+        line.push(at);
+        if parent <= 1 {
+            return Ok(line);
+        }
+        at = parent;
+    }
+    Err(format!(
+        "process {pid} has more than {FOREBEARS} forebears, itself counted"
+    ))
+}
+
+/// Each process's parent, by its id, as `ps -axo pid=,ppid=` under
+/// `root` lists them: two numbers a line and no name, so nothing a
+/// process chose for itself is read, and no line of one is taken for
+/// another's. None where `ps` tells nothing ([`ran`]) or lists no
+/// process at all, where a line holds anything but its two numbers,
+/// or where a process is listed twice.
+fn parents_listed(root: &Path) -> Option<HashMap<i32, i32>> {
+    let listed = tool(root, PS).and_then(|mut ps| {
+        ps.args(["-axo", "pid=,ppid="]);
+        ran(ps)
+    })?;
+    let listed = String::from_utf8(listed).ok()?;
+    let lines = listed.lines().filter(|line| !line.trim().is_empty());
+    let mut parents = HashMap::new();
+    for line in lines {
+        let mut numbers = line.split_whitespace();
+        let pid: i32 = numbers.next()?.parse().ok()?;
+        let parent: i32 = numbers.next()?.parse().ok()?;
+        if numbers.next().is_some() || parents.insert(pid, parent).is_some() {
+            return None;
+        }
+    }
+    (!parents.is_empty()).then_some(parents)
 }
 
 /// The fence `session`, proved to be owned by process `pid`, shows it
@@ -1886,9 +1988,11 @@ fn left_at_its_time(mut child: std::process::Child) {
 /// no other process of the account stands in for one that isn't
 /// running. A start is told to the second, so a later process given
 /// the same id within it reads as the first. What reads a session's
-/// fence stays refused here ([`shown_fence`], [`shown_fences`]), as
-/// does a host's word for a spawner ([`Spawners::register`]), so a
-/// carry ordered on a Mac is refused where its fence is asked for.
+/// fence off its process stays refused here ([`shown_fence`],
+/// [`shown_fences`]), as does a host's word for a spawner
+/// ([`Spawners::register`]); a carry ordered on a Mac is told its
+/// session's fence from the node's own word of the hold it started
+/// ([`held_fence`]), and refused where the node remembers none.
 /// Every other ask this proof backs is
 /// open there to whatever passes as a session not standing: a
 /// reopening that leaves its fence behind for a looser machine and

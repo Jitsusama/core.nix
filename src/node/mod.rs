@@ -14089,7 +14089,12 @@ impl<S: Store> Shared<S> {
             self.logs.clone(),
             session.to_owned(),
         );
+        let holders = Arc::clone(&self.holders);
         tokio::task::spawn_blocking(move || {
+            if matches!(processes.kernel(), Processes::Listed(_)) {
+                let holds = holders.all()?;
+                return asker::held_fence(&claims, &processes, &hosts, &logs, &holds, &session);
+            }
             asker::shown_fence(&claims, &processes, &hosts, &logs, &session)
         })
         .await
@@ -20380,7 +20385,29 @@ impl<S: Store> Shared<S> {
         holder: Option<u32>,
         fence: crate::declared::Kind,
     ) {
-        let _ = (held, holder, fence, &self.holders);
+        let Some(holder) = holder.and_then(|holder| i32::try_from(holder).ok()) else {
+            return;
+        };
+        if !matches!(self.processes.kernel(), Processes::Listed(_)) {
+            return;
+        }
+        let started = asker::HoldStarted {
+            id: held.to_owned(),
+            holder,
+            fence,
+        };
+        let (holders, processes) = (Arc::clone(&self.holders), self.processes.clone());
+        let kept =
+            tokio::task::spawn_blocking(move || holders.remember_among(started, &processes)).await;
+        if let Err(error) = kept
+            .map_err(|error| error.to_string())
+            .and_then(|kept| kept)
+        {
+            said!(
+                "the holder of {held} couldn't be remembered, so the fence its session runs \
+                 in can't be told here: {error}"
+            );
+        }
     }
 
     /// Has `starter` hold `command` within `within`, begun in `begins`,
@@ -21415,12 +21442,15 @@ impl<S: Store> Shared<S> {
         }
         let (claims, fences) = self.claims_saying_fences();
         let (client, processes) = (self.client, self.processes.clone());
+        let holders = Arc::clone(&self.holders);
         tokio::task::spawn_blocking(move || {
             let above = asker::claimed_above(client, &processes, &claims);
             let kinds: Vec<_> = above
                 .iter()
                 .map(|session| fences.get(session).copied().flatten())
                 .collect();
+            // On a Mac, never looser than the hold the asker runs in.
+            let kinds = asker::above_held(client, &processes, kinds, &holders.all());
             let charged = asker::charged(client, &processes, &claims);
             (asker::judge(client, &processes, &kinds), above, charged)
         })

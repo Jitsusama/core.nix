@@ -388,7 +388,7 @@ impl Starter {
                 Stdio::null()
             })
             .spawn()?;
-        let own = None;
+        let own = matches!(self.scope, Scope::None).then(|| holder.id());
         let out = holder.stdout.take();
         let (told, said) = mpsc::channel();
         std::thread::spawn(move || {
