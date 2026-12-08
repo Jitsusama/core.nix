@@ -65699,6 +65699,42 @@ esac
         );
     }
 
+    // Our council 000140: that a cell named opens with no dash was
+    // pinned where the command judges for itself and at the worker
+    // socket, and never here, where the node judges again for
+    // whoever speaks its socket without the command. Its word goes
+    // into a command the new session is told to run.
+    #[test]
+    fn a_sprout_naming_what_is_no_cell_is_refused_where_the_node_judges() {
+        let place = tempfile::tempdir().expect("a place");
+        let home = place.path().canonicalize().expect("real");
+        let rows = home.join("src/rows");
+        fs::create_dir_all(rows.join(".git")).expect("a checkout");
+        let named = rows.to_str().expect("a folder named in UTF-8");
+        let seen = sprout::tests::Held::of(&[named], &[named]);
+        let mut asked = sprout_here(Some(&rows));
+        judged_on(&asked, &rows, (&home, "osprey"), &seen, None)
+            .map(|_| ())
+            .map_err(|_| ())
+            .expect("it starts where it names no cell");
+        for from in ["--how", "-h", "A B"] {
+            asked.from = Some(from.to_owned());
+            let Err(Answer::Refused(refused)) =
+                judged_on(&asked, &rows, (&home, "osprey"), &seen, None)
+            else {
+                panic!("{from:?} names no cell, so nothing starts");
+            };
+            assert_eq!(
+                refused,
+                flow::Refusal::new(
+                    flow::Code::NotACell,
+                    format!("{from:?} isn't a cell: give its address or its quest's id"),
+                ),
+                "refused as no cell, in the words the protocol gives: {from:?}"
+            );
+        }
+    }
+
     #[test]
     fn a_preference_by_name_opens_no_booking() {
         let mut preferring = work(Vec::new());

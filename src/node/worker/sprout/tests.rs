@@ -244,6 +244,14 @@ async fn a_sprout_is_refused_what_it_may_not_ask_and_starts_nothing() {
     )
     .await;
     refused_saying(&settings, "may_cost");
+    // Our council 000140: and a model that is none is refused by the
+    // socket's own reading, not only by the reading its tests share.
+    let flagged = asks(
+        &worker,
+        json!({"Sprout": {"words": ["hello"], "model": "--continue"}}),
+    )
+    .await;
+    refused_saying(&flagged, "names no model");
     // ISXEG8 ca987a4d: nor does anything it adds choose its lane's
     // fence or command, and the worker socket takes no start but a
     // sprout, so a session asks for no bare pi told a fence of its
