@@ -101,6 +101,7 @@ TOO_LARGE = "it is larger than a record of open work is"
 NOT_WHOLE = "it does not end as a whole record does"
 TOO_EARLY = "it is dated before any record came"
 AHEAD_OF_CLOCK = "it is dated ahead of this machine's clock"
+ENDS_UNREAD = "the next whole record takes its place, and with none to come removing it ends this"
 GONE = "it is not there"
 SINCE = " No whole record has come since, so what it says may no longer be so."
 UNSHOWN = "One sent since can't be shown"
@@ -290,7 +291,7 @@ def main() -> int:
         return 0
     print(f"open-work-page: {told.record} can't be read: {why}", file=sys.stderr)
     if isinstance(why, KeptUnreadError):
-        print(f"open-work-page: the last one kept is {told.kept}", file=sys.stderr)
+        print(f"open-work-page: the last one kept is {told.kept}: {ENDS_UNREAD}", file=sys.stderr)
     return 1
 
 
