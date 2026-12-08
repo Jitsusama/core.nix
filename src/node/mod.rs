@@ -29480,7 +29480,11 @@ esac
         );
         assert_eq!(
             ends_e0d4_saying(&socket, P7002, pushed).await,
-            Err("no link reaches tern now".to_owned()),
+            Err(
+                "e0d4 wasn't ended on tern, as it or the link to it said: no link reaches \
+                 tern now"
+                    .to_owned()
+            ),
             "OSPHT4's end goes to tern, over its link"
         );
     }
@@ -39368,11 +39372,12 @@ exec sleep 30 >/dev/null 2>&1
         // read it as asked for its starter.
         assert_eq!(
             ended,
-            Err(
-                "kestrel ends a start for its starter only when asked over a link its key \
-                 proved, which this one isn't"
-                    .to_owned()
-            ),
+            Err(format!(
+                "{} wasn't ended on kestrel, as it or the link to it said: kestrel ends a \
+                 start for its starter only when asked over a link its key proved, which \
+                 this one isn't",
+                started.held
+            )),
             "ASKER1's end of its own start goes to kestrel as its starter's"
         );
 
