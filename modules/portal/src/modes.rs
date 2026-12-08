@@ -197,6 +197,13 @@ pub enum Does {
     /// The finder floats on the outline of the cell shown: the parts
     /// its screen falls into, the choice on the one he stands in.
     Outline,
+    /// Normal's cursor goes to the start of the next part of the
+    /// cell's screen, or of the part it's in and then the one before,
+    /// as many parts on as the count before the key said.
+    Part {
+        back: bool,
+        times: u32,
+    },
     /// The finder's list goes out a level, to the list that names
     /// each thing it lists.
     Out,
@@ -785,6 +792,25 @@ impl Modes {
         vec![Does::Seek(seek)]
     }
 
+    /// Takes a pair's first key, which waits for its second. A count
+    /// goes with it but after a bracket, whose pair with itself goes
+    /// that many parts on. The key waiting is said where a count is,
+    /// after the count it keeps, as his editor's `showcmd` says them.
+    fn waits_on(&mut self, pair: char, count: Option<u32>, now: Instant) {
+        self.pair = Some((pair, now));
+        self.count = count.filter(|_| "][".contains(pair));
+        let kept = self.count.map(|count| count.to_string());
+        self.note = Some(vec![format!("{}{pair}", kept.unwrap_or_default())]);
+    }
+
+    /// Says that a key which made no pair with the one waiting isn't
+    /// here, by both keys; Escape ends a pair and says nothing.
+    fn spends(&mut self, pair: char, code: KeyCode, named: &str) {
+        if code != KeyCode::Esc {
+            self.note = Some(self.not_here(&format!("{pair} {named}")));
+        }
+    }
+
     /// Takes a figure as the start of a count or as more of one, said
     /// at the line's right as Vim says one.
     fn counts_on(&mut self, figure: char, count: Option<u32>) {
@@ -850,17 +876,19 @@ impl Modes {
                 self.mode = Mode::Listed(String::new());
                 vec![Does::Outline]
             }
+            // Vim's own keys from heading to heading of a page, which
+            // here go from part to part of the cell's screen.
+            (Some(way @ (']' | '[')), KeyCode::Char(again)) if plain && again == way => {
+                let (back, times) = (way == '[', count.unwrap_or(1));
+                vec![Does::Part { back, times }]
+            }
             // A key that makes no pair with the one waiting ends the
             // pair and is spent with it, the count too, as Vim's is:
-            // `3g5j` there goes down one line, not thirty-five. A
-            // bracket again makes no pair here either.
+            // `3g5j` there goes down one line, not thirty-five.
             (Some(pair @ ('g' | 'Z' | ']' | '[')), code)
-                if !plain || code != KeyCode::Char(pair) || "][".contains(pair) =>
+                if !plain || code != KeyCode::Char(pair) =>
             {
-                if code != KeyCode::Esc {
-                    let both = format!("{pair} {}", named(code, control, plain));
-                    self.note = Some(self.not_here(&both));
-                }
+                self.spends(pair, code, &named(code, control, plain));
                 vec![]
             }
             // Space held, or pressed again, is the leader waiting still.
@@ -873,11 +901,7 @@ impl Modes {
             }
             (Some('g'), KeyCode::Char('g')) if plain => vec![Does::Scroll(Move::Top)],
             (_, KeyCode::Char(pair @ ('g' | 'Z' | ']' | '['))) if plain => {
-                // A count goes with the pair's first key: no pair
-                // here takes one. The key waiting is said where a
-                // count is, as his editor's `showcmd` says one.
-                self.pair = Some((pair, now));
-                self.note = Some(vec![pair.to_string()]);
+                self.waits_on(pair, count, now);
                 vec![]
             }
             // A figure begins a count or goes on with one, said at the
@@ -2825,11 +2849,65 @@ mod tests {
     }
 
     #[test]
-    fn a_bracket_makes_a_pair_with_b_alone() {
+    fn a_bracket_pressed_again_goes_a_part_on_or_back_as_many_as_counted() {
+        for (way, back) in [(']', false), ('[', true)] {
+            let mut modes = normal();
+            let did = pressed(&mut modes, &[letter(way), letter(way)]);
+            assert_eq!(did, [Does::Part { back, times: 1 }], "{way} {way}");
+            assert_eq!(modes.mode, Mode::Normal);
+            assert_eq!(modes.note, None, "the pair done is still said");
+            // A count before the bracket is the pair's, and is said
+            // before the bracket while it waits.
+            let keys = [letter('1'), letter('2'), letter(way)];
+            assert_eq!(pressed(&mut modes, &keys), []);
+            assert_eq!(noted(&modes), [format!("12{way}")], "while it waits");
+            let did = pressed(&mut modes, &[letter(way)]);
+            assert_eq!(did, [Does::Part { back, times: 12 }], "12 {way} {way}");
+            // And is spent with it: the next key has none.
+            assert_eq!(
+                pressed(&mut modes, &[letter('j')]),
+                [Does::Go(Motion::Down, 1)],
+                "a count ran on past the pair that took it"
+            );
+            // The pair with b takes none, and leaves none behind it.
+            let keys = [letter('3'), letter(way), letter('b')];
+            assert_eq!(pressed(&mut modes, &keys), [Does::Along { back }]);
+            assert_eq!(
+                pressed(&mut modes, &[letter('j')]),
+                [Does::Go(Motion::Down, 1)],
+                "a count ran on past a pair it had no part in"
+            );
+            // Held with anything, the second bracket is no pair's.
+            let held = key(KeyCode::Char(way), CONTROL);
+            assert_eq!(pressed(&mut modes, &[letter(way), held]), []);
+            assert_eq!(noted(&modes)[0], format!("{way} Ctrl+{way} not here"));
+        }
+    }
+
+    #[test]
+    fn a_count_before_g_or_capital_z_goes_with_it() {
+        // No pair those two begin takes a count here, and the key
+        // waiting is said alone.
+        for first in ['g', 'Z'] {
+            let mut modes = normal();
+            assert_eq!(pressed(&mut modes, &[letter('4'), letter(first)]), []);
+            assert_eq!(noted(&modes), [first.to_string()], "4 {first} waiting");
+            pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
+            assert_eq!(
+                pressed(&mut modes, &[letter('j')]),
+                [Does::Go(Motion::Down, 1)],
+                "a count ran on past {first}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_bracket_makes_a_pair_with_b_and_with_itself_alone() {
         for first in [']', '['] {
             // A key with work of its own does none of it after one,
-            // the other bracket and the same again among them.
-            for spent in ['w', 'j', 'i', ':', 'B', ']', '[', 'n'] {
+            // the other bracket among them.
+            let other = if first == ']' { '[' } else { ']' };
+            for spent in ['w', 'j', 'i', ':', 'B', other, 'n'] {
                 let mut modes = normal();
                 assert_eq!(pressed(&mut modes, &[letter(first), letter(spent)]), []);
                 assert_eq!(modes.mode, Mode::Normal, "{first} {spent} left Normal");

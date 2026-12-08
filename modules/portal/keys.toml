@@ -269,6 +269,23 @@ does = "List the parts of the cell's screen, to go to one"
 act = "outline"
 group = "scrolling"
 
+# From part to part of the cell's screen, as his editor goes from
+# heading to heading of a page: to the first line of the next part
+# under Normal's cursor, or of the part it's in and then the one
+# before, as many parts on as a count says. Past the last part it's the
+# screen's last line, and past the first its first.
+[[key]]
+chord = "] ]"
+does = "To the start of the next part of the cell's screen"
+act = "heading-on"
+group = "scrolling"
+
+[[key]]
+chord = "[ ["
+does = "To the start of this part of the cell's screen, then the one before"
+act = "heading-back"
+group = "scrolling"
+
 # The cell's screen and all that scrolled off it are searched as his
 # editor searches a buffer: each match shows as the pattern is typed,
 # case counts only once a capital is typed, and a search that passes
