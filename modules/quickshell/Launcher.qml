@@ -6085,11 +6085,6 @@ Scope {
     function enter(row, walk) {
         if (!row || row.gone)
             return false;
-        // A step reads its row's source before it's held, and holds it
-        // wanted from then, so one still waiting to wake follows the open
-        // first, alone: a place a chord opens steps in with no key, which
-        // would have had them all follow (keyPressing).
-        followThose([row.from ?? null], "a step");
         const passing = walk?.passing === true;
         traces.began("step", { into: row.key ?? "", depth: held.length });
         // A step is timed to its frame as a key is, named by the arrow and
@@ -14095,7 +14090,11 @@ Scope {
     // wantedEarly is, and the rest follow as they wake. Read whole each
     // time, as wantedEarly is; a step put there by no step of the
     // launcher's own, as a place drawn from what was kept is, is so
-    // covered too. An act's hold had every source follow each opening
+    // covered too. A step taken with no key, click or walk behind it is
+    // one a place's name leads through, each a row of that place's own
+    // source, which its entering names before the first is held; no case
+    // reaches one of another source's, which only the held steps here
+    // would have follow. An act's hold had every source follow each opening
     // until it was agreed, which a carry home's is only minutes on
     // (CarryBack.js's PATIENCE_MS).
     readonly property var wantedOf: held.map(step => step.row?.from ?? null)
