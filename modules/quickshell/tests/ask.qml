@@ -107,6 +107,19 @@ ShellRoot {
         const question = ask.answer("what is a fjord?");
         expect("a question is answered", question.fallback !== true
             && question.note === "a quick answer, in a sentence or two", question);
+        // A question by its first word alone, with no "?": "what's" is one however its
+        // apostrophe is written, since a phone's keyboard and a pasted line curl it.
+        for (const [written, typed] of [["a keyboard's", "what's a fjord made of"],
+            ["a curled", "What\u2019s a fjord made of"], ["no", "whats a fjord made of"]]) {
+            const worded = ask.answer(typed);
+            expect(`what's with ${written} apostrophe asks a question, after anything found`,
+                worded !== null && worded.fallback === true
+                && worded.note === "a quick answer, in a sentence or two", worded);
+        }
+        const possessed = ask.answer("fjord's water level");
+        expect("and a word that only holds an apostrophe is a request still",
+            possessed !== null && possessed.note === "done through the launcher, where it can be",
+            possessed);
     }
 
     function answers() {
