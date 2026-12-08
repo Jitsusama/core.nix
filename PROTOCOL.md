@@ -2522,7 +2522,28 @@ The lines are:
     own end and never over the link, the sessions its record holds
     of the quest on that worker; the arrival of any other is
     refused, and one listed is let once, and again only under the
-    name it was first asked by, which joins the first. It
+    name it was first asked by, which joins the first. The node
+    keeps what the carry listed on disk too, beside the mark of
+    the quest's handover as taken (`carry`, Daemon Interface),
+    from just before it asks until the carry's answer reaches
+    it, and on where the link dropped the ask unanswered; where
+    it can't keep it for a machine its record holds as a worker,
+    the carry isn't asked. A dropped ask, or one a run of the
+    node before this one kept, gives a later ask no name it let.
+    An end of a
+    link made again after the ask holds no such `Carry`, and lets
+    an arrival by what is kept, read last: the mark stands, an
+    ask kept was made within the hour and no later than now and
+    listed the session, and the newest such holds no other name
+    for its arrival, nor a name a run of the node before this
+    one kept, whose start may have begun with nothing left here
+    to join it to. Each name let is kept there first, with each
+    ask kept that lists the session, whichever let it; an
+    arrival whose name can't be kept is refused. So a session
+    listed and not yet arrived can be asked by that worker for
+    the rest of the hour after its link dropped, once. The
+    quest's own trees are handed on under no mark as a session's
+    carry. It
     sends a worker such a `Carry` only where a make of its own
     node's booked that worker's name, so its dial held the worker's
     hello to that name before the machine linked; of any other
