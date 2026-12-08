@@ -356,9 +356,11 @@ mod tests {
             flags.contains(&stale("osprey")) && !flags.contains(&stale("skiff")),
             "the cores left out are those of the machine its row flags: {flags:?}"
         );
-        // Facts that can't be placed in time are taken as of now, as
-        // the machine's row takes them: a node that says no time, and
-        // one whose clock runs ahead of the reader's.
+        // Facts that can't be placed in time say nothing of now, as
+        // the machine's row flags them: a node that says no time, and
+        // one whose clock runs too far ahead of the reader's. They
+        // were taken as of now until our council on a move's target
+        // (8 December 2026), which left such a machine fresh for good.
         let mut untimed = machine("osprey", true, Readiness::Ready, 96, Some(0.25), Some(3));
         untimed.measured_at = String::new();
         let mut ahead = machine("skiff", true, Readiness::Ready, 96, Some(0.5), Some(2));
@@ -370,13 +372,13 @@ mod tests {
                 &line(&machines, &[])["paid"]["measured"],
                 &line(&machines, &[])["paid"]["cores_busy"]
             ),
-            (&json!(2), &json!(72.0)),
-            "a time unsaid or ahead is no time too long ago"
+            (&json!(0), &json!(0.0)),
+            "a time unsaid or too far ahead is no time to count by"
         );
         let flags = read(&machines, &[], now()).flags;
         assert!(
-            !flags.iter().any(|flag| matches!(flag, Flag::Stale { .. })),
-            "and its row flags neither: {flags:?}"
+            flags.contains(&stale("osprey")) && flags.contains(&stale("skiff")),
+            "and its row flags both: {flags:?}"
         );
     }
 

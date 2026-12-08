@@ -2009,4 +2009,64 @@ mod tests {
             "and in turn among those it is kept off where no other has room"
         );
     }
+
+    /// A time `seconds` ahead of the reading's, as a machine says one.
+    fn ahead(seconds: i64) -> String {
+        (now() + jiff::SignedDuration::from_secs(seconds)).to_string()
+    }
+
+    // Our council on the turns by name (8 December 2026): a machine
+    // that said no time it measured at, or a time ahead, counted as
+    // fresh for good, and so stayed every node's lightest target
+    // however long ago it said so. Packing refuses both.
+    #[test]
+    fn it_would_move_to_no_machine_that_says_no_time_or_one_too_far_ahead() {
+        let to = |measured_at: String| {
+            let mut kestrel = machine("kestrel", 16, 64, 40, 4.6, 20);
+            kestrel.measured_at = measured_at;
+            let realm = [machine("osprey", 12, 48, 41, 86.0, 40), kestrel];
+            let sessions = [waiting("C", "osprey", "22:50")];
+            would_move(&read(&realm, &sessions, now()), "osprey")
+        };
+        assert_eq!(
+            to("lately".to_owned()),
+            json!({"session": "C"}),
+            "one that says no time it reads is as old as any"
+        );
+        assert_eq!(
+            to(ahead(STALE_SECONDS + 1)),
+            json!({"session": "C"}),
+            "one dated further ahead than may be placed by is no newer"
+        );
+        assert_eq!(
+            to(ahead(STALE_SECONDS)),
+            json!({"session": "C", "to": "kestrel"}),
+            "as far ahead as may be placed by, it still is"
+        );
+    }
+
+    // Our council on that (8 December 2026): the row was still flagged
+    // as having room and never as stale, and the flags are what a
+    // node reads before it carries a session to a machine.
+    #[test]
+    fn a_machine_that_says_no_time_or_one_too_far_ahead_is_flagged_stale() {
+        let stale = |measured_at: String| {
+            let mut kestrel = machine("kestrel", 16, 64, 40, 4.6, 20);
+            kestrel.measured_at = measured_at;
+            let realm = [machine("osprey", 12, 48, 41, 86.0, 40), kestrel];
+            let flags = read(&realm, &[], now()).flags;
+            flags.contains(&Flag::Stale {
+                machine: "kestrel".to_owned(),
+            })
+        };
+        assert!(stale("lately".to_owned()), "no time it reads");
+        assert!(stale(String::new()), "no time at all");
+        assert!(stale(ahead(STALE_SECONDS + 1)), "too far ahead");
+        assert!(!stale(ahead(STALE_SECONDS)), "as far ahead as may be");
+        assert!(!stale(ahead(-STALE_SECONDS)), "as far behind as may be");
+        assert!(
+            stale(ahead(-STALE_SECONDS - 1)),
+            "too far behind, as before"
+        );
+    }
 }
