@@ -3064,6 +3064,60 @@ mod tests {
     }
 
     #[test]
+    fn a_probe_that_answered_is_known_by_its_answer_for_seconds() {
+        use std::time::{Duration, Instant};
+
+        let pmset = "/usr/bin/pmset -g batt";
+        let mut asked = macos::Asked::new();
+        let answered = Instant::now();
+        asked.heard(pmset, answered, Some("on its battery"));
+        assert_eq!(
+            asked.known(pmset, answered + Duration::from_secs(4)),
+            macos::Known::Said(Some("on its battery".to_owned())),
+            "four seconds on, what it said stands"
+        );
+        assert_eq!(
+            asked.known("/usr/bin/pmset -g ps", answered + Duration::from_secs(4)),
+            macos::Known::Unasked,
+            "the same program asked another thing is still to be asked"
+        );
+        assert_eq!(
+            asked.known(pmset, answered + Duration::from_secs(5)),
+            macos::Known::Unasked,
+            "five seconds on, it is asked again"
+        );
+    }
+
+    #[test]
+    fn a_probe_is_known_by_what_was_heard_of_it_last() {
+        use std::time::{Duration, Instant};
+
+        let pmset = "/usr/bin/pmset -g batt";
+        let mut asked = macos::Asked::new();
+        let failed = Instant::now();
+        asked.heard(pmset, failed, None);
+        let answered = failed + Duration::from_secs(1);
+        asked.heard(pmset, answered, Some("on its battery"));
+        assert_eq!(
+            asked.known(pmset, answered + Duration::from_secs(1)),
+            macos::Known::Said(Some("on its battery".to_owned())),
+            "an answer heard after a failure is what stands"
+        );
+        assert_eq!(
+            asked.known(pmset, answered + Duration::from_secs(5)),
+            macos::Known::Unasked,
+            "and the failure before it is no longer waited out"
+        );
+        let failed_again = answered + Duration::from_secs(5);
+        asked.heard(pmset, failed_again, None);
+        assert_eq!(
+            asked.known(pmset, failed_again + Duration::from_secs(6)),
+            macos::Known::Said(None),
+            "a failure heard after an answer is what stands"
+        );
+    }
+
+    #[test]
     fn this_machine_is_measured_without_guessing() {
         let home = tempfile::tempdir().expect("a temporary folder");
         let machine = measure(
