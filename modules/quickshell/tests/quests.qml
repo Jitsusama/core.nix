@@ -187,6 +187,22 @@ ShellRoot {
             root.shutTurnsOn += 1;
             theQuests.served.aheadShutAfter = 3600000;
         }
+
+        function onAheadShutWaitingChanged() {
+            if (!theQuests.served.aheadShutWaiting)
+                Qt.callLater(root.shutRested);
+        }
+    }
+    // The step waiting on the clock of the rows made shut coming to rest,
+    // run a turn after it stops with none started in its place, so the
+    // case waits on the clock itself and on no time of its own.
+    property var shutRests: null
+    function shutRested() {
+        if (theQuests.served.aheadShutWaiting || root.shutRests === null)
+            return;
+        const then = root.shutRests;
+        root.shutRests = null;
+        then();
     }
     Connections {
         target: theQuests
@@ -958,9 +974,13 @@ ShellRoot {
             theLauncher.opening = true;
             theLauncher.afterFrame(() => ran = true);
             const heldBack = !ran;
+            const waitsBegun = served.aheadShutWaiting;
             theLauncher.opening = false;
             expect("the stand-in's opening holds what waits on a frame, run once it ends unopened",
                 heldBack && ran, JSON.stringify([heldBack, ran]));
+            expect("an opening that ends unopened starts the owed rows' while again",
+                !waitsBegun && served.aheadShutWaiting,
+                JSON.stringify([waitsBegun, served.aheadShutWaiting]));
             // An opening begun, not yet open, the rows owed wait no while
             // and a turn of the rows made shut makes none, nor once it's
             // open; shut again, they wait theirs from its start.
@@ -983,8 +1003,8 @@ ShellRoot {
             // here, and the rest a turn on.
             root.shutTurnsOn = 0;
             served.aheadShutTurn = 1;
+            root.shutRests = root.madeShut;
             served.aheadShutAfter = 1;
-            root.settleThen(root.madeShut);
         } catch (error) {
             fail(error.message);
         }

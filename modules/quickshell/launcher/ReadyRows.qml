@@ -268,17 +268,19 @@ Scope {
     // made: told while shut, each was made as the launcher woke its place, in the turns an
     // opening keeps short: with 50 of Quests' rows owed a waking took 5.5 to 6.3 ms on a cloud
     // machine, and 1.3 to 2.2 with them made shut before (2026-12-08). They wait
-    // `aheadShutAfter` from the first owed, a minute, so a row told over and over is made
-    // once in each such while, not at each telling, as Joel's shut launcher once made 184
-    // rows in 240 s (2026-11-10), and an opening owes only the rows told since the last
-    // while ended, a minute's at most. Then a turn's worth go each `aheadShutTurn`, the
-    // shell's other work between them. An opening stops it as it begins, before its first
-    // frame, the rest still owed: the launcher's `open` follows that frame, 81 to 258 ms on
-    // in a VM under load (Launcher.qml), and a turn in that while would make its rows in the
-    // turns an opening keeps shortest. Shut is read from `drawn`, the place's own word for
-    // the launcher's open, and only by a place that makes its rows ahead, so no other
-    // place's binding hears an opening for it.
-    property int aheadShutAfter: 60000
+    // `aheadShutAfter` from the first owed, so a burst of tellings is made as one batch,
+    // and an opening owes only the rows told since they were last made. It is kept short:
+    // a row told again once made is made again whatever the while, about 0.07 ms each on
+    // that machine, and a longer one only leaves more owed at an opening (Joel's shut
+    // launcher once made 184 rows in 240 s, 2026-11-10, which a minute's while would leave
+    // 46 of). Then a turn's worth go each `aheadShutTurn`, the shell's other work between
+    // them. An opening stops it as it begins, before its first frame, the rest still owed,
+    // and one that ends unopened starts their while again: the launcher's `open` follows
+    // that frame, 81 to 258 ms on in a VM under load (Launcher.qml), and a turn in that
+    // while would make its rows in the turns an opening keeps shortest. Shut is read from
+    // `drawn`, the place's own word for the launcher's open, and only by a place that makes
+    // its rows ahead, so no other place's binding hears an opening for it.
+    property int aheadShutAfter: 10000
     property int aheadShutTurn: 50
     readonly property bool makingShut: madeAhead && active && !drawn
         && maker?.launcher?.opening !== true
@@ -302,7 +304,7 @@ Scope {
             aheadShut.start();
     }
     function makeShut() {
-        if (!makingShut || maker?.launcher?.open !== false)
+        if (!makingShut)
             return;
         aheadShutMore = makeOwed();
         shutSoon();
