@@ -39244,6 +39244,24 @@ exec sleep 30 >/dev/null 2>&1
         );
     }
 
+    // Pinned with it: the same presence naming a wake file, as the
+    // node stamps one for a worker's lane, whose holder runs on. It
+    // isn't read as kept parked by the parked join it names.
+    #[test]
+    fn a_park_that_says_hosted_isnt_kept_parked_by_a_join_while_its_own_holder_runs() {
+        let presence =
+            parked_saying_hosted(Some("/run/user/1000/mycelium/work.held/685a586d.wake"));
+        let held = [
+            holder_running("685a586d", P4242, &["pi"], false),
+            holder_running("5b992038", 7003, &["pi", "--session", "c7"], true),
+        ];
+        let session = session_held(&presence, "skiff", &held).expect("a session here");
+        assert!(
+            unparked(&session, &held).is_some(),
+            "its own holder runs on, whatever the join it names has done"
+        );
+    }
+
     #[test]
     fn a_hosted_session_is_in_the_window_its_join_holds() {
         let presence = store::Presence {
