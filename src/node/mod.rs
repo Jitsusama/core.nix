@@ -61643,6 +61643,82 @@ esac
         );
     }
 
+    // The reading of what a room lacks (2026-12-08): only the start a
+    // machine was made or woken for waited for its room to be fed.
+    // Another asked meanwhile that the lack alone kept off the room
+    // was judged at once and, where it may cost, went on to a make:
+    // each such start to a machine of its own, beside a room minutes
+    // from being fed. It waits beside the start the room linked for,
+    // and where the room's time runs out it is refused as that one
+    // is, with no machine made for it.
+    #[tokio::test]
+    async fn a_start_a_lack_alone_keeps_off_a_room_in_its_wait_waits_beside_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut first =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut first, &mut dials).await;
+        osprey_links_lacking(&skiff, &["delta"]);
+        assert!(
+            turn(&mut first).await.is_none(),
+            "the start osprey linked for waits for its room to be fed"
+        );
+        let mut second =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        let early = tokio::time::timeout(Duration::from_millis(500), &mut second).await;
+        assert!(
+            early.is_err(),
+            "a second start the lack alone keeps off osprey waits beside the first: {early:?}"
+        );
+        osprey_links_lacking(&skiff, &[]);
+        let asked = tokio::time::timeout(PATIENCE, &mut second)
+            .await
+            .expect("its room fed, it waits no longer")
+            .expect_err("no link reaches osprey in this test");
+        assert!(
+            asked.contains(ASKED_OF_OSPREY) && !asked.contains("was given"),
+            "fed, it was placed on osprey and asked there: {asked}"
+        );
+        assert!(
+            told("waits beside the start it linked for"),
+            "the log is told it waited beside the first: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    #[tokio::test]
+    async fn a_start_beside_a_wait_that_ran_out_is_refused_and_no_machine_made() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        skiff.lock().fed_within = Some(Duration::from_secs(1));
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut first =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut first, &mut dials).await;
+        osprey_links_lacking(&skiff, &["delta"]);
+        assert!(
+            turn(&mut first).await.is_none(),
+            "the start osprey linked for waits for its room to be fed"
+        );
+        let second = skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false);
+        let both = tokio::time::timeout(PATIENCE, async { tokio::join!(&mut first, second) });
+        let (first, second) = both
+            .await
+            .expect("neither waits past the second its room was given");
+        let first = first.expect_err("a room never fed takes no start");
+        let second = second.expect_err("a room never fed takes no start");
+        assert!(
+            first.contains("its room was given 1s to be handed what it lacks"),
+            "the start osprey linked for is told the time its room was given: {first}"
+        );
+        assert!(
+            second.contains("its room was given 1s to be handed what it lacks")
+                && second.contains("so no machine is made for it"),
+            "the start that waited beside it is refused as it is, and no machine made: {second}"
+        );
+    }
+
     // Our council on what a room lacks (2026-12-07): the wait ended the
     // moment the room's link dropped, as one out of reach lays no taint
     // for what it lacks, and the start was refused for being out of
