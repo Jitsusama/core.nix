@@ -1883,10 +1883,12 @@ struct Holds {
     /// What is done to it: `attach` joins it from this terminal, `again`
     /// names the program after `--` as its next start, and `end` ends it
     /// for good, on whichever machine holds it. `self end` ends the hold
-    /// this command runs in, through the worker socket, as a fenced
-    /// session that isn't told its hold's id may, `self again` names
-    /// that hold's next program the same way, and `self park` has its
-    /// node mark it parked just before its program quits to park.
+    /// this command runs in: through the worker socket where one is
+    /// named to it, as a fenced session that isn't told its hold's id
+    /// may, and else as `ID end` ends the hold its holder named it.
+    /// `self again` names that hold's next program through the worker
+    /// socket, and `self park` marks it parked just before its program
+    /// quits to park, by its node there or in the file its holder named.
     #[arg(requires = "id")]
     act: Option<HoldAct>,
     /// For `self again`: starts it at once when the program running
@@ -4160,7 +4162,7 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
         Tree::Attach(id) => return attach_named(socket, realm, &held, &id),
         Tree::AttachNext => return attach_next(socket, realm, &held),
         Tree::End(id, tree) => print_reply(socket, &Request::End { held: id, tree }),
-        Tree::EndOwn => end_own(),
+        Tree::EndOwn => end_own(socket),
         Tree::ParkOwn => park_own(),
         Tree::AgainOwn { command, at_once } => again_own(&command, at_once),
         Tree::Again { id, command } => hold::name_next(&held, &id, &command)
@@ -9204,12 +9206,30 @@ fn named_too(
     Ok(more)
 }
 
-/// Asks the node whose worker socket this command was told to end the
-/// hold the command runs in, and prints its answer, failing where it
-/// refuses. The node judges the ask by the process the kernel names alone.
-fn end_own() -> io::Result<()> {
-    let ask = serde_json::json!({"EndOwn": {}});
-    asked_of_own(&ask, "no hold ends itself; use holds ID end")
+/// Ends the hold this command runs in, and prints the answer, failing
+/// where it is refused. Where a worker socket is named to it, as on a
+/// room, the node there is asked, and judges the ask by the process
+/// the kernel names alone. Where none is, the hold its holder named it
+/// is ended as `holds ID end` ends it, by the node at `socket`; a
+/// terminal in no hold is told so, and what ends one.
+fn end_own(socket: &Path) -> io::Result<()> {
+    if let Some(worker) = std::env::var_os(hold::start::WORKER_SOCKET_SAID) {
+        let ask = serde_json::json!({"EndOwn": {}});
+        return asked_of_worker(Path::new(&worker), &ask);
+    }
+    // No worker socket is named to a hold on a machine of the person's
+    // own, whose holder still named it its id: that one is meant, and
+    // the node at `socket` judges who asks its end as it does any.
+    let held = std::env::var(hold::HELD_SAID)
+        .ok()
+        .filter(|held| !held.is_empty())
+        .ok_or_else(|| {
+            io::Error::other(
+                "this terminal runs in no hold, so it has none of its own to end: \
+                 `mycelium holds` lists what is held here, and holds ID end ends one",
+            )
+        })?;
+    print_reply(socket, &Request::End { held, tree: None })
 }
 
 /// Ends the lane held as `id` that this session's cell sprouted on a
@@ -9244,13 +9264,23 @@ fn again_own(command: &[String], at_once: bool) -> io::Result<()> {
 /// Has the node mark the hold this command runs in as parked, by
 /// asking the worker socket it named: a program writes that mark just
 /// before it quits to park, in a folder that on a room is the node's
-/// alone, so a session there can't.
+/// alone, so a session there can't. Where none is named, the mark is
+/// written in the file its holder named it ([`hold::say_parked`]).
 fn park_own() -> io::Result<()> {
-    let ask = serde_json::json!({"ParkOwn": {}});
-    asked_of_own(
-        &ask,
-        "no hold is marked parked; its program writes the file MYCELIUM_PARKED names",
-    )
+    if let Some(worker) = std::env::var_os(hold::start::WORKER_SOCKET_SAID) {
+        let ask = serde_json::json!({"ParkOwn": {}});
+        return asked_of_worker(Path::new(&worker), &ask);
+    }
+    // Where no worker socket is named, the folder of holds is this
+    // account's own, and the holder named the mark's file to what it
+    // holds: the command writes it as the program would.
+    if hold::say_parked()? {
+        return print_line(&serde_json::json!({"Ok": "Parked"}));
+    }
+    Err(io::Error::other(
+        "this terminal runs in no hold, so there is none to mark parked: holds self park \
+         is asked from within the hold it marks",
+    ))
 }
 
 /// Has the node carry the seat this command runs in to `to`, a room
