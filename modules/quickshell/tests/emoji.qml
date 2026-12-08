@@ -61,12 +61,12 @@ ShellRoot {
         function onFoundMore(itsOwn) {
             root.fresh = root.fresh.concat([itsOwn]);
         }
-        function onAskLetGo() {
-            root.letGo += 1;
+        function onAnswerDropped(came) {
+            root.dropped = root.dropped.concat([came]);
         }
     }
-    // How many asks Emoji told the launcher it let go unanswered.
-    property int letGo: 0
+    // Each answer Emoji told the launcher it dropped, by whether the history gave one.
+    property var dropped: []
 
     // The cases run once ReadyRows' daemon is loaded, which its LazyLoader may do after the
     // shell starts, and nothing here waits forever: a daemon that never loads, or a hello
@@ -152,7 +152,14 @@ ShellRoot {
             // their key a tenth of a second ago, and read as their key's own. What's typed in
             // the group, listed again, asks nothing: unanswered, it stands as answered with
             // nothing till its hello.
+            const refreshed = link.asked;
+            const keyedAt = served.askedAt;
             theEmoji.search("turt");
+            Expect.expect("the history gone, words searched again are lost again, their time kept",
+                link.asked === refreshed + 1 && served.lost?.words === "turt"
+                    && served.asking === "" && served.askedAt === keyedAt,
+                JSON.stringify([link.asked - refreshed, served.lost, served.asking,
+                    served.askedAt - keyedAt]));
             const unasked = link.asked;
             theEmoji.typedInGroup(root.group, "smil");
             Expect.expect("the history still gone, what's typed in a group isn't asked again",
@@ -238,21 +245,29 @@ ShellRoot {
             Expect.expect("letters typed in a group wait on the history, asked as they're weighed",
                 row.awaits("gr") === true && link.asked === asked + 1
                     && served.typedAsking === `${root.group}\ngr`, root.said());
-            // Typed back to letters answered, the ask typed over is let go, and Emoji says
-            // so: its answer is dropped, so no foundMore would end a mark the launcher kept
-            // for a key listed without it, which the next answer, whenever it came, was
-            // then said late by.
+            // Typed back to letters answered, the ask typed over is let go and its answer
+            // dropped as it comes, which Emoji says: no foundMore would end a mark the
+            // launcher kept for a key listed without it, which the next answer, whenever it
+            // came, was then said late by. Said as the answer comes, not as the ask is let
+            // go, so the mark says how late the history truly was.
             link.said(JSON.stringify({ id: `find-${asked + 1}`, keys: [], rows: {} }));
+            root.dropped = [];
             const typedOn = row.awaits("gra");
-            Expect.expect("letters typed on are asked, nothing let go",
-                typedOn === true && link.asked === asked + 2 && root.letGo === 0,
-                JSON.stringify([typedOn, link.asked - asked, root.letGo]));
+            Expect.expect("letters typed on are asked, nothing dropped",
+                typedOn === true && link.asked === asked + 2 && root.dropped.length === 0,
+                JSON.stringify([typedOn, link.asked - asked, root.dropped]));
             const typedBack = row.awaits("gr");
-            Expect.expect("typed back to letters answered, Emoji says the ask is let go",
-                typedBack === false && root.letGo === 1 && served.typedAsking === "",
-                JSON.stringify([typedBack, root.letGo, served.typedAsking]));
-            Expect.expect("and says none let go where none is owed",
-                row.awaits("gr") === false && root.letGo === 1, root.letGo);
+            Expect.expect("typed back to letters answered, the ask is let go, nothing said yet",
+                typedBack === false && root.dropped.length === 0 && served.typedAsking === "",
+                JSON.stringify([typedBack, root.dropped, served.typedAsking]));
+            root.fresh = [];
+            link.said(JSON.stringify({ id: `find-${asked + 2}`, keys: [], rows: {} }));
+            Expect.expect("its answer come, Emoji says an answer dropped and none found",
+                root.dropped.length === 1 && root.dropped[0] === true && root.fresh.length === 0
+                    && served.typing.words === "gr",
+                JSON.stringify([root.dropped, root.fresh, served.typing.words]));
+            Expect.expect("and says none where none is owed",
+                row.awaits("gr") === false && root.dropped.length === 1, root.dropped);
             link.wire = null;
             Expect.expect("the history gone, letters typed in a group wait on nothing, unasked",
                 row.awaits("gri") === false && link.asked === asked + 2, root.said());

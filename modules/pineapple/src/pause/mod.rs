@@ -642,7 +642,7 @@ fn paused_file(state: &Path, id: &str) -> PathBuf {
 }
 
 fn write_paused(state: &Path, id: &str, paused: &Value) -> io::Result<()> {
-    place_paused(state, id, paused, File::sync_all).map(|_unsynced| ())
+    place_paused(state, id, paused, crate::placed::synced).map(|_unsynced| ())
 }
 
 /// Puts `paused` in place as the record of the stop `id`, and answers
@@ -665,7 +665,7 @@ fn place_paused(
     // Synced before it takes the record's place, as a tend writes it each
     // minute: a machine that loses power keeps the old record or the new,
     // never an empty one that no resume could undo.
-    file.sync_all()?;
+    crate::placed::synced(&file)?;
     fs::rename(&written, &path)?;
     // And its folder, so a realm written down before it is asked is still
     // written down after a power loss that its node's hold outlasts.

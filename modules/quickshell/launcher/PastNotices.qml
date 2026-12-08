@@ -597,8 +597,12 @@ Provider {
     }
 
     // An answer is kept, and the launcher told it found more when it's for
-    // what was searched last. One the daemon couldn't give is let go, to be
-    // asked again by the next search.
+    // what was searched last. One to words typed back from, with nothing
+    // asked since, is kept too and said as dropped, so a key listed without
+    // it waits on it no longer (Launcher.qml's answerDropped); one to words
+    // typed over says nothing, the answer to what was asked after still to
+    // come. One the daemon couldn't give is let go, to be asked again by the
+    // next search.
     function searchAnswered(asked, answer) {
         const at = answers.asking[asked];
         delete answers.asking[asked];
@@ -609,6 +613,8 @@ Provider {
                 found: answer.found ?? answer.keys.length, at: at }]).slice(-answersKept);
         if (answers.wanted === asked)
             provider.foundMore(false);
+        else if (Object.keys(answers.asking).length === 0)
+            provider.answerDropped(true);
     }
 
     function everything() {

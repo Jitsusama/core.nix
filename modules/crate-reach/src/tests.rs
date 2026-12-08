@@ -336,11 +336,14 @@ fn a_manifest_git_takes_for_binary_is_still_a_crate() {
 // One match that reads vouches for no other. Each must name a
 // manifest at the commit asked, on a line that is a number: a
 // stretch this can't read, joined to the next match's name, read
-// as a crate of that name and lost the two it held. So each row
-// here, with a match that reads after it, is no reading: a line
-// with no NUL, another commit's name, one this commit's only
-// begins, a line that is a word or nothing, and two files named
-// nearly as a manifest is.
+// as a crate of that name and lost the two it held. And one after
+// the last match that reads was dropped unread, where no NUL
+// follows it or only one does, so the matches before it vouched for
+// it. So each row here, with a match that reads after it or before
+// it, is no reading: a line with no NUL, another commit's name, one
+// this commit's only begins, a line that is a word or nothing, two
+// files named nearly as a manifest is, and a match cut short after
+// its name or in its line's number.
 #[test]
 fn a_match_that_names_no_manifest_at_the_commit_asked_is_no_reading() {
     let odd = [
@@ -351,15 +354,44 @@ fn a_match_that_names_no_manifest_at_the_commit_asked_is_no_reading() {
         "abc:a/Cargo.toml\x00\x00[package]\n",
         "abc:a/cargo.toml\x001\x00[package]\n",
         "abc:e/NotCargo.toml\x001\x00[package]\n",
+        "abc:a/Cargo.toml\x00",
+        "abc:a/Cargo.toml\x005",
     ];
+    let reads = "abc:b/Cargo.toml\x001\x00[package]\n";
     for odd in odd {
-        let said = format!("{odd}abc:b/Cargo.toml\x001\x00[package]\n");
+        for said in [format!("{odd}{reads}"), format!("{reads}{odd}")] {
+            let answered = Crates::answered("abc", Some(0), said.as_bytes(), b"");
+            let told = answered.err().unwrap_or_default();
+            assert!(
+                told.contains("crates at abc: ")
+                    && told.contains("is no manifest's at that commit"),
+                "a search that said {said:?}, whose match {odd:?} names no manifest at \
+                 the commit asked, was taken as read, or refused in words that don't say \
+                 so: {told:?}"
+            );
+        }
+    }
+}
+
+// A last match cut within its name reads as a manifest's name
+// whole, so only its line, which is none, tells it from a match.
+// One cut within its text lacks only the line's end git gives
+// every match, and may have lost the path it named. Before a match
+// that reads neither can be told from a longer name or text, and
+// git's answer is cut only at its end.
+#[test]
+fn a_last_match_cut_within_its_name_or_its_text_is_no_reading() {
+    for cut in [
+        "abc:a/Cargo.toml",
+        "abc:a/Cargo.toml\x005\x00b = { path = \"../b",
+    ] {
+        let said = format!("abc:b/Cargo.toml\x001\x00[package]\n{cut}");
         let answered = Crates::answered("abc", Some(0), said.as_bytes(), b"");
         let told = answered.err().unwrap_or_default();
         assert!(
             told.contains("crates at abc: ") && told.contains("is no manifest's at that commit"),
-            "a search whose match {odd:?} names no manifest at the commit asked was taken \
-             as read, or refused in words that don't say so: {told:?}"
+            "a search whose last match was cut to {cut:?} was taken as read, or refused \
+             in words that don't say so: {told:?}"
         );
     }
 }
@@ -373,15 +405,15 @@ type Search<'a> = (Option<i32>, &'a [u8], &'a [u8], Option<&'a str>);
 // crates is told so by each sign: a word of complaint, however
 // the search ended, an ending no search that read every manifest
 // has, however quiet, and a search that says it matched in
-// words that name no manifest, as git's answer in a shape this
-// can't read is no tree without crates. The refusal names the
-// commit and says why: git's own words, or how the search ended
-// where it said none, as one a signal ended does.
+// words that name no manifest, or in none at all, as git's answer
+// in a shape this can't read is no tree without crates. The
+// refusal names the commit and says why: git's own words, or how
+// the search ended where it said none, as one a signal ended does.
 #[test]
 fn a_search_that_complained_or_ended_strangely_is_no_reading() {
     let said = b"abc:a/Cargo.toml\x001\x00[package]\n";
     let unread = b"warning: a manifest couldn't be read\n";
-    let rows: [Search; 8] = [
+    let rows: [Search; 9] = [
         (Some(0), said, b"", None),
         (Some(1), b"", b"\n", None),
         (Some(0), said, unread, Some("a manifest couldn't be read")),
@@ -393,8 +425,9 @@ fn a_search_that_complained_or_ended_strangely_is_no_reading() {
             Some(0),
             b"Binary file abc:a/Cargo.toml matches\n",
             b"",
-            Some("names no manifest"),
+            Some("is no manifest's at that commit"),
         ),
+        (Some(0), b"", b"", Some("names no manifest")),
     ];
     for (ended, said, complaint, why) in rows {
         let answered = Crates::answered("abc", ended, said, complaint).map(|crates| crates.reads);

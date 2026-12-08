@@ -3,7 +3,7 @@
 
 use super::revived::{GaveUp, judged};
 use super::{Guard, Why};
-use crate::band::{Band, Thresholds};
+use crate::band::Thresholds;
 use crate::clock::Tick;
 use crate::config::{Config, Source};
 use crate::disk_reads::{Walk, Walked};
@@ -379,7 +379,7 @@ impl Guard {
             scan.unheard().map(str::to_owned),
         );
         let boot = crate::sys::boot(Path::new("/proc/stat"))?;
-        let (uses, pressed) = (self.uses_now(), self.worst_band() >= Band::NearlyFull);
+        let (uses, short) = (self.uses_now(), self.short_of_room());
         let (predicates, answers) = (&self.predicates, &mut self.answers);
         // A tree a finished quest cut is finished with it, whatever its
         // branch says: its builds were the quest's. So is one nobody holds
@@ -449,7 +449,8 @@ impl Guard {
             // the sources or one a stop ended later, so all are kept; but
             // one walked within `only`, which keeps none.
             marks: &mut self.marks,
-            pressed,
+            pressed: &short,
+            unread: Vec::new(),
             stop: &*self.stop,
         };
         let mut offers = survey(part.unwrap_or(&self.config), &mut world);
@@ -460,6 +461,7 @@ impl Guard {
             walked: world.walked,
             spared: world.spared,
             reads: std::mem::take(&mut world.reads),
+            unread: std::mem::take(&mut world.unread),
         };
         drop(world);
         // Only a whole survey asks for every size it would, so only one

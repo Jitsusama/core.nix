@@ -295,10 +295,13 @@ pub struct World<'a> {
     /// folder straight under it, kept for the marks a daemon places
     /// hourly, so they walk only what changed.
     pub marks: &'a mut crate::marks::Marks,
-    /// Whether a disk is nearly full or worse, so the walks spare a
-    /// folder an hour and no longer: a build no walk has found is one
-    /// the pass such a disk needs can't take.
-    pub pressed: bool,
+    /// The devices of the disks nearly full or worse, so the walks of
+    /// the roots on them spare a folder an hour and no longer: a build
+    /// no walk has found is one the pass such a disk needs can't take.
+    pub pressed: &'a std::collections::BTreeSet<u64>,
+    /// The folders those walks couldn't list, or list all of, which the
+    /// journal names: what lies past one is offered by nobody.
+    pub unread: Vec<PathBuf>,
     /// Whether the daemon has been told to stop, asked as the survey walks,
     /// so a stop never waits on a walk. A stopped survey offers nothing
     /// more, and what it offered is acted on by nobody.
@@ -643,18 +646,18 @@ pub(crate) fn says_a_keep(why: &str) -> bool {
 /// draw as it is, a control, a mark that turns text about or breaks its
 /// line, or one that draws nothing, by the kit's own word of which
 /// those are, and a blank that ends the name, a space or what the kit
-/// counts as one, which the end of a line hides. How many keeps is
-/// said before the name, which could otherwise say it.
+/// counts as one, which the end of a line hides. The kit is asked of
+/// each run of text whole, since it draws a tag character only where
+/// one spells a flag's region, straight after the flag. How many keeps
+/// is said before the name, which could otherwise say it.
 pub fn held_by(kept: &Path, more: usize) -> String {
-    let undrawn = |character: char| {
-        let mut bytes = [0; 4];
-        let alone = &*character.encode_utf8(&mut bytes);
-        terminal_kit::layout::one_line(alone) != alone
-    };
     let mut name = String::new();
     for chunk in kept.as_os_str().as_encoded_bytes().utf8_chunks() {
-        for character in chunk.valid().chars() {
-            if character == '\\' || undrawn(character) {
+        // Each character the kit keeps from the terminal comes back a
+        // space, in its own place.
+        let drawn = terminal_kit::layout::blanked(chunk.valid());
+        for (character, drawn) in chunk.valid().chars().zip(drawn.chars()) {
+            if character == '\\' || drawn != character {
                 name.extend(character.escape_default());
             } else {
                 name.push(character);
