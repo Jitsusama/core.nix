@@ -8,6 +8,10 @@ module of its `tests` that shares its helpers:
   just before, and once more as the beat ends however many came within
   it, while a message goes as it is told, a change of presence held
   ahead of it, and a rescan stands for one held.
+- `held.rs`: the record of what was held back from a machine where a
+  part of it can't be read. One whose hour's messages can't be listed
+  stands until a keep can list them, a file of what is older that
+  can't be read takes none of the hour with it, and each is said.
 - `laid.rs`: messages in a folder other accounts may write in. What
   the node's account wrote is read from its own copy, and a file with
   no copy speaks only by a message's mark and, another account's, only
