@@ -405,11 +405,11 @@ pub(super) fn asked_by_name(tray: &Tray, after: u64) -> Vec<Value> {
 
 /// Another source's changes, which the table of these cases opens
 /// to fenced cells alone.
-const OSPREY: &str = "changes/git.example/jsama/osprey";
+pub(super) const OSPREY: &str = "changes/git.example/jsama/osprey";
 
 /// A table that opens tern's changes to every cell and osprey's to
 /// fenced cells alone, as a node reads it, with its folder.
-fn tern_open_to_every_cell() -> (tempfile::TempDir, Open) {
+pub(super) fn tern_open_to_every_cell() -> (tempfile::TempDir, Open) {
     let dir = tempfile::tempdir().expect("a folder");
     let file = dir.path().join("senses.json");
     let table = json!({"open": [TERN], "fenced": [OSPREY]}).to_string();
