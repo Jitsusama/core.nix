@@ -156,7 +156,8 @@ fn it_resumes_what_a_scope_names_out_of_pis_reach() {
 /// A pause plan naming a fake systemctl and mycelium, each writing down
 /// what it was asked in `asked`, and the plan's path. The mycelium
 /// answers each act on starts with how they then stand, as its node
-/// does, since only that says one was done.
+/// does, since only that says one was done; where `state` holds a file
+/// named `refuses`, each fails what is asked of starts.
 fn pause_plan(state: &Path) -> PathBuf {
     let asked = state.join("asked");
     let fake = |name: &str| {
@@ -165,11 +166,13 @@ fn pause_plan(state: &Path) -> PathBuf {
             &path,
             &format!(
                 "#!/bin/sh\necho \"{name} $*\" >> '{}'\n\
+                 [ -e '{}' ] && [ \"$1\" = starts ] && exit 1\n\
                  [ \"$1\" = sessions ] && echo '{{\"Ok\":{{\"Sessions\":[]}}}}'\n\
                  [ \"$1\" = starts ] && echo \"{{\\\"Ok\\\":{{\\\"Starts\\\":\
                  {{\\\"stopped\\\":$([ \"$2\" = stop ] && echo true || echo false)}}}}}}\"\n\
                  exit 0\n",
-                asked.to_string_lossy()
+                asked.to_string_lossy(),
+                state.join("refuses").to_string_lossy()
             ),
         );
         path
@@ -292,6 +295,27 @@ fn it_stops_all_and_resuming_undoes_it_out_of_pis_reach() {
     assert!(
         asked.contains("mycelium starts resume"),
         "agents may start again: {asked}"
+    );
+}
+
+#[test]
+fn a_stop_that_left_something_undone_doesnt_end_saying_nothing_starts() {
+    let state = scratch("stop-left");
+    fs::write(state.join("refuses"), "").expect("a mark that starts are refused");
+    let said = stop_all(&state, &["stop", "all"], false);
+    if std::env::var_os("PI_SESSION_ID").is_some() || in_agents_cgroup("a stop left undone") {
+        // As above: an agent running this case sees only the refusal.
+        assert_eq!(said.status.code(), Some(77), "refused for agents: {said:?}");
+        return;
+    }
+    let out = String::from_utf8_lossy(&said.stdout);
+    assert!(said.status.success(), "the stop stands: {said:?}");
+    assert!(
+        out.contains("couldn't refuse agents' starts")
+            && out.contains("0 parked here; what it couldn't do is said above")
+            && !out.contains("nothing starts until pineapple resume all"),
+        "a stop that couldn't refuse agents' starts says so, and its last line doesn't \
+         say nothing starts: {out}"
     );
 }
 

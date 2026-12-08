@@ -49,13 +49,13 @@ impl Runs for Peeking {
 /// A stop of `realms` said under `state` on `machine`, its record
 /// blocked from and until the asks `blocked` names: the machine after
 /// it, with the record as each thing was asked, and how the stop was
-/// taken here.
+/// taken, here first.
 fn stopped(
     realms: &Plan,
     state: &Path,
     machine: Machine,
     blocked: (Option<&'static str>, Option<&'static str>),
-) -> (Peeking, Took) {
+) -> (Peeking, Vec<Took>) {
     let mut here = Peeking {
         machine,
         record: state.join("paused/stop-all-1.json"),
@@ -63,32 +63,44 @@ fn stopped(
         blocked_at: blocked.0,
         cleared_at: blocked.1,
     };
-    let mut took = pause::stop(realms, state, "stop-all-1", "here", 1, &mut here)
+    let took = pause::stop(realms, state, "stop-all-1", "here", 1, &mut here)
         .expect("a stop that wrote down what it pauses here stops");
-    (here, took.remove(0))
+    (here, took)
+}
+
+/// The machine whose mycelium refuses each thing asked of it.
+fn refusing() -> Machine {
+    Machine {
+        refusing: Some("mycelium"),
+        ..machine()
+    }
+}
+
+/// The machine whose mycelium never runs what is asked of the Mac.
+fn unreaching() -> Machine {
+    Machine {
+        unreached: Some("machine=mac"),
+        ..machine()
+    }
 }
 
 #[test]
 fn a_stop_stops_and_freezes_what_runs_here_ahead_of_all_it_asks_of_mycelium() {
+    let left = "what it couldn't do is said above, and the rest holds until pineapple resume all";
     let rows = [
-        ("ahead", None, "nothing starts until pineapple resume all"),
         (
-            "ahead-refused",
-            Some("mycelium"),
-            "what it couldn't do is said above, and the rest holds until pineapple resume all",
+            "ahead",
+            machine as fn() -> Machine,
+            true,
+            "nothing starts until pineapple resume all",
         ),
+        ("ahead-refused", refusing, false, left),
+        // All is done here, and only the Mac's stop is left undone.
+        ("ahead-unreached", unreaching, true, left),
     ];
-    for (name, refusing, ends) in rows {
+    for (name, machine, whole, ends) in rows {
         let state = scratch(name);
-        let (here, took) = stopped(
-            &plan(),
-            &state,
-            Machine {
-                refusing,
-                ..machine()
-            },
-            (None, None),
-        );
+        let (here, took) = stopped(&plan(), &state, machine(), (None, None));
         let (asked, held) = (&here.machine.asked, &here.held);
         let first = |words: &str| asked.iter().position(|asked| asked.starts_with(words));
         let (timers, freeze, node) = (
@@ -124,11 +136,10 @@ fn a_stop_stops_and_freezes_what_runs_here_ahead_of_all_it_asks_of_mycelium() {
             "{name}: the work is asked frozen once, not again after the asks: {asked:?}"
         );
         assert_eq!(
-            pause::ends(std::slice::from_ref(&took)),
-            ends,
+            (took[0].failed.is_empty(), pause::ends(&took)),
+            (whole, ends),
             "{name}: and the last line Joel reads says nothing starts only where the \
-             stop left nothing undone: {:?}",
-            took.failed
+             stop left nothing undone, here or on another machine: {took:?}"
         );
         let _ = fs::remove_dir_all(&state);
     }
@@ -147,7 +158,7 @@ fn what_a_stop_couldnt_do_here_is_told_ahead_of_what_mycelium_refused() {
         },
         (None, None),
     );
-    let opens: Vec<&str> = took
+    let opens: Vec<&str> = took[0]
         .failed
         .iter()
         .map(|why| why.split(':').next().unwrap_or_default())
@@ -160,7 +171,7 @@ fn what_a_stop_couldnt_do_here_is_told_ahead_of_what_mycelium_refused() {
             "couldn't refuse agents' starts"
         ],
         "work systemd wouldn't freeze is told first, as it is done first: {:?}",
-        took.failed
+        took[0].failed
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -199,8 +210,9 @@ const UNASKED: &str = "couldn't note which machines it asks, so no other machine
 
 /// What he is told where it couldn't name the realms whose starts the
 /// stop refuses.
-const OPEN: &str = "couldn't note whose starts it refuses, so agents' starts weren't refused; \
-                    a look refuses those mycelium lists open, once it can note them";
+const OPEN: &str = "couldn't note whose starts it refuses, so agents' starts weren't refused, \
+                    and a look refuses those mycelium lists open within a minute, once it can \
+                    note them";
 
 /// What he is told where it couldn't name the realms that took it.
 const WIDE: &str = "couldn't note which starts it refused, so a resume lets each realm it \
@@ -214,7 +226,8 @@ const UNREACHED: &str =
 /// mycelium to another, or on, is held to: what it says of that, whether
 /// agents' starts were asked refused and the Mac asked to stop, the
 /// machines and starts the record names after, and when a look while
-/// it stands refuses the starts it left open, where it left them.
+/// it stands refuses the starts it left open, where it left them: one
+/// a minute on is the first to, none inside the minute asking.
 struct Unkept {
     name: &'static str,
     plan: fn() -> Plan,
@@ -259,7 +272,16 @@ fn alone() -> Machine {
     }
 }
 
-const UNKEPT: [Unkept; 8] = [
+/// The machine whose mycelium lists no sessions, so that it names no
+/// other machine, with agents' starts standing open.
+fn solo() -> Machine {
+    Machine {
+        refusing: Some("mycelium sessions"),
+        ..machine()
+    }
+}
+
+const UNKEPT: [Unkept; 11] = [
     // The machines' note fails and the starts' lands, carrying it.
     Unkept {
         name: "unkept-machines-once",
@@ -283,6 +305,33 @@ const UNKEPT: [Unkept; 8] = [
         refused: false,
         reached: true,
         machines: 1,
+        starts: &[],
+        look: None,
+    },
+    // The machines' note fails, the starts' lands and carries it, and
+    // none lands after, so the Mac is asked on the starts' note alone.
+    Unkept {
+        name: "unkept-machines-carried",
+        plan,
+        machine,
+        blocked: ("mycelium s", Some("mycelium starts list")),
+        said: &[WIDE, UNREACHED],
+        refused: true,
+        reached: true,
+        machines: 1,
+        starts: &[""],
+        look: None,
+    },
+    // Both its tries fail where no starts stand open, so none is asked.
+    Unkept {
+        name: "unkept-machines-alone",
+        plan,
+        machine: held,
+        blocked: ("mycelium sessions", None),
+        said: &[UNASKED],
+        refused: false,
+        reached: false,
+        machines: 0,
         starts: &[],
         look: None,
     },
@@ -348,6 +397,20 @@ const UNKEPT: [Unkept; 8] = [
         starts: &["work", "late"],
         look: None,
     },
+    // The starts' note fails where no other machine is named, so no
+    // note of the stop's comes after it.
+    Unkept {
+        name: "unkept-starts-alone",
+        plan: lone,
+        machine: solo,
+        blocked: ("mycelium starts list", None),
+        said: &["couldn't list the sessions", OPEN],
+        refused: false,
+        reached: false,
+        machines: 0,
+        starts: &[],
+        look: Some(60_002),
+    },
     // Nothing to note: no other machine, and no starts standing open.
     Unkept {
         name: "unkept-nothing",
@@ -370,6 +433,16 @@ fn looked(row: &Unkept, realms: &Plan, state: &Path, here: &mut Machine) -> u64 
     let Some(at) = row.look else {
         return 1;
     };
+    if at > 60_000 {
+        tended(realms, state, 2, here);
+        assert_eq!(
+            asked_with(here, "mycelium starts stop"),
+            Vec::<String>::new(),
+            "{}: a look inside the minute asks nothing of agents' starts, the record \
+             in place saying they were asked at the stop",
+            row.name
+        );
+    }
     tended(realms, state, at, here);
     let kept = super::json(&state.join("paused/stop-all-1.json"));
     assert_eq!(
@@ -402,7 +475,7 @@ fn a_stop_whose_record_cant_be_written_once_it_froze_holds_here_and_says_what_it
             },
             (Some(row.blocked.0), row.blocked.1),
         );
-        let opens: Vec<&str> = took
+        let opens: Vec<&str> = took[0]
             .failed
             .iter()
             .map(|why| why.split(':').next().unwrap_or_default())
@@ -413,7 +486,24 @@ fn a_stop_whose_record_cant_be_written_once_it_froze_holds_here_and_says_what_it
             opens, said,
             "{name}: the stop isn't failed, and says after what it couldn't freeze only \
              what it left unasked for want of a record: {:?}",
-            took.failed
+            took[0].failed
+        );
+        let first = |words: &str| {
+            let asked = &here.machine.asked;
+            asked.iter().position(|asked| asked.contains(words))
+        };
+        assert_eq!(
+            (
+                first("machine=mac").map(|at| &here.held[at]["machines"][0]["asked"]),
+                first("mycelium starts stop").map(|at| &here.held[at]["starts"]),
+            ),
+            (
+                row.reached.then_some(&json!(true)),
+                row.refused.then_some(&json!(row.starts))
+            ),
+            "{name}: the record in place as the Mac and as agents' starts were first \
+             asked named each as asked: {:?}",
+            here.held
         );
         assert_eq!(
             (

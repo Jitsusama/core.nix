@@ -108,12 +108,15 @@ fn refuse(
     paused["starts"] = asked.clone();
     if let Err(why) = keep(paused) {
         failed.push(format!(
-            "couldn't note whose starts it refuses, so agents' starts weren't refused; a look \
-             refuses those mycelium lists open, once it can note them: {why}"
+            "couldn't note whose starts it refuses, so agents' starts weren't refused, and a \
+             look refuses those mycelium lists open within a minute, once it can note them: \
+             {why}"
         ));
         paused["starts"] = json!([]);
         // They weren't asked, so a note of this stop's that lands after
-        // has the next look ask them, and not one a minute on.
+        // has the next look ask them. Where none does, the record in
+        // place says they were asked at the stop, so a look asks them a
+        // minute on.
         paused["starts_asked"] = Value::Null;
         return false;
     }
