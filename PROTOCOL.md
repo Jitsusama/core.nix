@@ -15958,11 +15958,30 @@ asked there counts nothing, is kept in no placements log, and is held
 to the machines an agent in the hold's fence may run on. A connection
 opening with the daemon interface's `hello` speaks that interface for
 the kinds `mycelium cells` lists, `team`, `session`, `machine`,
-`receptor`, `builder`, `formed` and `woven`, and for `health`, which
+`receptor`, `builder`, `formed` and `woven`; for the two that hold
+its node's words of the mesh, `unanswered` and `forage`; for the
+three a need reads to find who works on a thing, `cell`, `tie` and
+`hub`; and for `health`, which
 says that the node answers and nothing of its sources: any other kind
 is refused as unknown, and `steer`, `update` and `carry` are refused.
 Nothing asked so starts, ends or steers anything. Asked after a
 presence, each is refused.
+
+What a need reads is what the room's node holds, and no other machine
+is asked for it. Its cells and hubs are the realm's: a room is told
+each session's title and the subjects it declares, whatever else of
+it is cut. Its ties are those the messages in the room's own store
+make, and a room is carried only what goes to a peer on it, to a
+group one of its sessions lists or to a group no presence names: so
+the ties of its own cells are whole, a tie between two cells
+elsewhere is seldom there, and a hub's fits are ordered by the talk
+this room heard. A need a session routes there
+finds a subject's hub as it would at home, and walks ties whole for
+its first hop and short past it. A node from before this refuses the
+three kinds as unknown there. The log says which hold read which of
+the five kinds beyond those `mycelium cells` lists, `the worker's
+session in HOLD reads its node's KIND records`, once a minute at most
+and never what they held.
 
 Who reads is judged as an end is, by the hold the kernel shows the
 connection's process below here, never by what it says, and only while

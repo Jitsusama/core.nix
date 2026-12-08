@@ -341,14 +341,13 @@ async fn a_read_through_the_worker_socket_keeps_nothing_and_tells_no_more() {
     let mut room = room(dir.path(), Some("\"fence\""));
     let kept = dir.path().join("placements");
     room.placements = Some(Arc::new(crate::placements::Log::at(kept.clone())));
-    // Every record the node holds of a kind no read of the cells lists,
+    // Every record the node holds of a kind this socket doesn't list,
     // each of which its own socket gets by its key.
-    let listed = [
-        "builder", "formed", "machine", "receptor", "session", "team", "woven",
-    ];
+    let listed =
+        "builder cell forage formed hub machine receptor session team tie unanswered woven";
     let mut keys: Vec<String> = crate::daemon::Holds::kinds(&room)
         .into_keys()
-        .filter(|kind| !listed.contains(&kind.as_str()))
+        .filter(|kind| !listed.split(' ').any(|listed| listed == kind))
         .filter_map(|kind| crate::daemon::Holds::records(&room, &kind))
         .flat_map(std::collections::BTreeMap::into_keys)
         .collect();
@@ -414,8 +413,8 @@ async fn a_read_through_the_worker_socket_keeps_nothing_and_tells_no_more() {
             .collect();
         assert_eq!(
             kinds.join(" "),
-            "builder forage formed machine receptor session team unanswered woven",
-            "only what a read of the cells lists, and its node's words: {hello}"
+            "builder cell forage formed hub machine receptor session team tie unanswered woven",
+            "only what a read of the cells lists, its node's words and what a need reads: {hello}"
         );
         let watched = cells.ask(&json!({"id": 2, "ask": "watch", "kind": "message"}));
         assert_eq!(
