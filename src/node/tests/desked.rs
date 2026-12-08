@@ -636,9 +636,8 @@ async fn a_node_says_as_it_starts_whether_its_tables_desks_can_be_fed() {
         given,
         "a table naming no desk feeds its cells all the same"
     );
-    assert_eq!(
-        crate::lines::said()[before..],
-        [String::new(); 0],
+    assert!(
+        crate::lines::said()[before..].is_empty(),
         "a table naming no desk had a line said of its desks"
     );
 }
