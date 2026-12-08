@@ -394,3 +394,12 @@ it from outside its window, and a word typed finds a cell by
 what he told it as by what it says. From the kept check as it
 stands at that commit, run once. Its own README has the table,
 the keys and what the run doesn't show.
+
+## search-whole-1
+
+Core's branch `jitsusama/portal-search-whole` at b087395b978d:
+a row of the finder's Search list that is cut where the list
+ends is said whole in the preview beside it once it is chosen,
+under its cell's name. From the kept check as it stands at that
+commit, run once. Its own README has the table, the keys and
+what the run doesn't show.
