@@ -125,7 +125,7 @@ SECRET = re.compile(
 # value is any eight characters with no space among them: a password may hold a mark itself.
 # A value of several short words is not told from a sentence, and is not weighed.
 ASSIGNED = re.compile(
-    r"([A-Za-z0-9_-]{1,64})[\"'`*]{0,4}\s*[:=](?=[\"'`*]{0,4}\s*[\"'`*]{0,4}\S{8,})"
+    r"([A-Za-z0-9_-]{1,64})[\"'`*]{0,4}\s*[:=](?=[\"'`*]{0,4}\s*[\"'`*]{0,4}\S{8})"
 )
 # The words that make a key a secret's, joined to it in a name (PRIVATE_KEY, signingKey) or
 # standing before a bare `key`: spaced as prose spaces a name (the API key: ...), or dotted
@@ -142,11 +142,14 @@ KEYS = re.compile(rf"(?i)(?:{OF_KEYS})[\s\"'`*.]{{1,4}}$")
 # name what they name: underscores on a word's edge go, and inside a name one at least stays.
 ESCAPES = re.compile(r"\\(?=[!-/:-@\[-`{-~])")
 MARKS = re.compile(r"[*`]|(?<![A-Za-z0-9_])_+|_+(?![A-Za-z0-9])")
-# Where a value is given, as written: its marks are its own, and are not taken off it. What
-# stands before it, within this many characters, is read as the page shows it for a name.
-GIVEN = re.compile(r"[:=](?=[\"'`*_]{0,4}\s*[\"'`*_]{0,4}\S{8,})")
-NAME = re.compile(r"([A-Za-z0-9_-]{1,64})[\"']{0,4}$")
-NEAR = 96
+# Where a value may be given. Neither escapes nor marks hold one of these, so a line holds
+# as many as written as its page shows, in the same order.
+GIVEN = re.compile(r"[:=]")
+# The name before one, read backward from it over the line as its page shows it, and the
+# value after one, measured as written: marks, escapes, quotes and spaces may stand before
+# it however they fall, and the marks a value holds are its own and count toward its eight.
+NAME_BACKWARD = re.compile(r"\s*[\"']{0,4}([A-Za-z0-9_-]{1,64})")
+VALUE = re.compile(r"[\s\\\"'`*_]*\S{8}")
 WITHHELD = "it holds something shaped like a secret"
 NO_PLAIN_FILE = "it is no plain file"
 NO_QUESTS = "it holds no quest now, and a list of none would take the place of the last"
@@ -166,16 +169,17 @@ def secret(words: str) -> bool:
     A token is sought in both readings. A name is read as the page shows it and its value
     measured as written, so a short password that holds a mark is not shortened under eight.
     """
-    if weighed(words) or SECRET.search(unmarked(words)):
+    shown = unmarked(words)
+    if weighed(words) or SECRET.search(shown):
         return True
-    for given in GIVEN.finditer(words):
-        end = given.start()
-        while end and words[end - 1].isspace():
-            end -= 1
-        before = unmarked(words[max(0, end - NEAR) : end]).rstrip()
-        name = NAME.search(before)
-        if name and named(name.group(1), before[: name.start(1)]):
-            return True
+    backward, size = shown[::-1], len(shown)
+    places = zip(GIVEN.finditer(words), GIVEN.finditer(shown), strict=True)
+    for written, given in places:
+        name = NAME_BACKWARD.match(backward, size - given.start())
+        if name and VALUE.match(words, written.end()):
+            start, end = size - name.end(1), size - name.start(1)
+            if named(shown[start:end], shown[max(0, start - BEFORE) : start]):
+                return True
     return False
 
 
