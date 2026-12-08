@@ -37,11 +37,16 @@
 //! nowhere, so a file new, lost or unreadable knows nothing of the
 //! sessions before it. None is told until this node has looked for
 //! itself, nor after a look that couldn't read what says who is away
-//! or parked, until one reads again; and one kept as ended is told
-//! only while it still stands so as it is asked ([`Ends::ended`]).
+//! or parked, or a reading of the presences that came up short,
+//! until one reads again; and one kept as ended is told only while
+//! it still stands so as it is asked ([`Ends::ended`]). A node holds
+//! one presence a session, so one kept as ended that another machine
+//! then says anything of stands however that machine says, which
+//! this node can't tell: it is kept as having left.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::{fs, io};
 
@@ -49,6 +54,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::forage;
+use crate::record::Session;
 
 /// The kind of the records of sessions ended for good.
 pub const KIND: &str = "end";
@@ -75,6 +81,14 @@ pub const CARRIED_WITHIN: jiff::SignedDuration =
 /// The most the file of ends is read to, in bytes, and so the most
 /// that is written of it.
 const KEPT_MOST: u64 = 8 << 20;
+
+/// `at` and `within` more, or the last time there is where that is
+/// past it: a time no clock reaches says its session left, and stops
+/// no look.
+#[must_use]
+pub fn by(at: jiff::Timestamp, within: jiff::SignedDuration) -> jiff::Timestamp {
+    at.checked_add(within).unwrap_or(jiff::Timestamp::MAX)
+}
 
 /// Why a session counts as ended, as the record beside this one says.
 pub const ENDED: &str = "ended";
@@ -130,7 +144,9 @@ pub struct Leaving {
 /// is when a carry it refused was ordered, so that carry says no
 /// leaving once its refusal is cleared away. `left` is what a line
 /// written before `until` said in its place, when what told of the
-/// leaving said so, and is read as an hour before `until`.
+/// leaving said so, and is read as an hour before `until`; it is
+/// written as `until` beside it, so a node taken back to the build
+/// that reads `left` alone keeps each that left as having left.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct Line {
     session: String,
@@ -140,7 +156,7 @@ struct Line {
     why: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     until: Option<jiff::Timestamp>,
-    #[serde(default, skip_serializing)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     left: Option<jiff::Timestamp>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     to: Option<String>,
@@ -153,7 +169,7 @@ impl Line {
     /// an hour on, and none that says neither that nor `why` is kept.
     fn read(mut self) -> Option<Self> {
         if let Some(left) = self.left.take() {
-            self.until.get_or_insert(left + CARRIED_WITHIN);
+            self.until.get_or_insert(by(left, CARRIED_WITHIN));
         }
         (self.why.is_some() || self.until.is_some()).then_some(self)
     }
@@ -195,6 +211,9 @@ struct Kept {
 #[derive(Debug)]
 pub struct Ends {
     kept: Mutex<Kept>,
+    /// Whether the node's last reading of the presences came up
+    /// short, so that it says nothing of the sessions it left out.
+    short: AtomicBool,
     /// Held while the file is written, so two writes never cross.
     writing: Mutex<()>,
     file: Option<PathBuf>,
@@ -218,6 +237,7 @@ impl Ends {
         };
         Self {
             kept: Mutex::new(kept),
+            short: AtomicBool::new(false),
             writing: Mutex::default(),
             file,
         }
@@ -225,9 +245,13 @@ impl Ends {
 
     /// What `file` keeps, and kept there from here on; none, begun at
     /// `now`, where nothing stands there. A line that doesn't read as
-    /// one is passed over, and a file that says no beginning begins
-    /// at `now`. It is read where it is a plain file of [`KEPT_MOST`]
-    /// bytes at most, never through a link.
+    /// one is passed over, as is one that says a session ended that
+    /// last said anything before the file began, and a file that
+    /// says no beginning begins at `now`. One that says it began
+    /// later than `now` began then all the same: a clock that went
+    /// back says nothing of what the file knows. It is read where it
+    /// is a plain file of [`KEPT_MOST`] bytes at most, never through
+    /// a link.
     ///
     /// # Errors
     ///
@@ -259,9 +283,10 @@ impl Ends {
         let lines = said
             .filter_map(|line| serde_json::from_slice::<Line>(line).ok())
             .filter_map(Line::read)
+            .filter(|line| line.why.is_none() || line.at.parse().is_ok_and(|at| began <= at))
             .map(|line| (line.session.clone(), line))
             .collect();
-        let ends = Self::of(lines, began.min(now), Some(file));
+        let ends = Self::of(lines, began, Some(file));
         ends.lock().unwritten = false;
         Ok(ends)
     }
@@ -276,6 +301,23 @@ impl Ends {
         self.lock().looked = false;
     }
 
+    /// Takes in whether the node's last reading of the presences was
+    /// `whole`. One that came up short says nothing of the sessions
+    /// it left out, each of which may stand as it did, so no end is
+    /// told from it, nor until a look at a whole one.
+    pub fn heard(&self, whole: bool) {
+        let mut kept = self.lock();
+        self.short.store(!whole, Ordering::SeqCst);
+        kept.looked &= whole;
+    }
+
+    /// Whether the node's last reading of the presences came up
+    /// short ([`Self::heard`]).
+    #[must_use]
+    pub fn short(&self) -> bool {
+        self.short.load(Ordering::SeqCst)
+    }
+
     /// Takes in one look at the sessions here, at `now`: each of
     /// `stand`, which stands here, is forgotten; each of `gone` is
     /// kept as ended from now, or as having left where `left` says
@@ -283,7 +325,12 @@ impl Ends {
     /// could; and what is older than [`KEPT_FOR`] and seen gone no
     /// more is let go. One that last said anything before the record
     /// began, or at no time that reads, is never noted: who left
-    /// before then was kept nowhere. `left` is handed when the carry
+    /// before then was kept nowhere. One kept as ended that `away`
+    /// names, as a session another machine says anything of, is
+    /// kept as having left instead, by the latest `away` says it
+    /// could have said anything here: how it stands is that
+    /// machine's to say from then on, whatever it says and though it
+    /// forgets it. `left` is handed when the carry
     /// a session is kept as having refused was ordered, and is asked
     /// with nothing held, since it reads files. One kept as having
     /// left stays so though nothing says it any more, until it says
@@ -300,6 +347,7 @@ impl Ends {
         &self,
         stand: &HashSet<String>,
         gone: &[Gone],
+        away: &HashMap<String, jiff::Timestamp>,
         left: &dyn Fn(&Gone, Option<jiff::Timestamp>) -> Leaving,
         now: jiff::Timestamp,
     ) -> io::Result<bool> {
@@ -332,6 +380,13 @@ impl Ends {
                     Some(line) => kept.lines.insert(one.session.clone(), line),
                     None => kept.lines.remove(&one.session),
                 };
+            }
+            for (session, until) in away {
+                if let Some(line) = kept.lines.get_mut(session)
+                    && line.why.take().is_some()
+                {
+                    line.until = Some(*until);
+                }
             }
             kept.looked = true;
             let changed = kept.lines != before;
@@ -422,7 +477,7 @@ impl Ends {
         still: &dyn Fn(&str, &str) -> bool,
     ) -> Vec<(String, i64, Value)> {
         let kept = self.lock();
-        if !kept.looked {
+        if !kept.looked || self.short() {
             return Vec::new();
         }
         let mut ended: Vec<(String, i64, Value)> = (kept.lines.values())
@@ -477,7 +532,11 @@ impl Ends {
             let mut unkept = 0;
             let most = usize::try_from(KEPT_MOST).unwrap_or(usize::MAX);
             for line in lines {
-                let text = serde_json::to_string(line).map_err(io::Error::other)?;
+                let line = Line {
+                    left: line.until,
+                    ..line.clone()
+                };
+                let text = serde_json::to_string(&line).map_err(io::Error::other)?;
                 // One that left is written whatever the file's size:
                 // left out, a node started again could take it for
                 // one that ended.
@@ -519,6 +578,27 @@ pub fn kept_in(file: &Path) -> Ends {
     })
 }
 
+/// The sessions of `sessions` that a machine other than `here` says
+/// anything of, by its own word or one relayed, each with the latest
+/// it could have said anything here: [`LEFT_WITHIN`] after that
+/// machine last heard it, or after `now` where that reads as no
+/// time. A node holds one presence a session, so each stands however
+/// that machine says.
+#[must_use]
+pub fn away(
+    sessions: &[Session],
+    here: &str,
+    now: jiff::Timestamp,
+) -> HashMap<String, jiff::Timestamp> {
+    (sessions.iter())
+        .filter(|one| one.machine != here)
+        .map(|one| {
+            let at = one.at.parse().unwrap_or(now);
+            (one.id.clone(), by(at, LEFT_WITHIN))
+        })
+        .collect()
+}
+
 /// The sessions parked here to be woken, read so that nothing unread
 /// passes for no park: those the harness marked in `markers`, and
 /// each a mark the node kept in `held` names, whatever is read of its
@@ -528,8 +608,10 @@ pub fn kept_in(file: &Path) -> Ends {
 /// # Errors
 ///
 /// Where either folder is there and can't be listed, an entry of it
-/// can't be read, or a mark in `held` reads as nothing: which session
-/// is parked can't be told then.
+/// can't be read, or a mark in `held` is there and can't be read as
+/// a small plain file: which session is parked can't be told then. A
+/// mark that reads empty names none, as one its node is yet to
+/// write.
 pub fn parked(markers: &Path, held: &Path) -> io::Result<HashSet<String>> {
     let listed = |dir: &Path| -> io::Result<Vec<PathBuf>> {
         match fs::read_dir(dir) {

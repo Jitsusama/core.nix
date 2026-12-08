@@ -3,6 +3,10 @@
 //! with nothing left to wake it, and on a room the one a hold that is
 //! over ran; never one that stands here again, nor one that left for
 //! another machine.
+//!
+//! Long because each way the record could say more than its node
+//! knows has its case here, and they share what stands a session, a
+//! hold and a look.
 
 use super::told_lost::{ended_here, started};
 use super::*;
@@ -212,6 +216,10 @@ async fn a_session_that_left_for_another_machine_is_no_end() {
             .find(|line| line["session"] == session)
             .unwrap_or_else(|| panic!("{session} is kept as having left: {kept}"));
         assert!(line["until"].is_string(), "it left: {line}");
+        assert_eq!(
+            line["left"], line["until"],
+            "said as the build before this one reads it, too: {line}"
+        );
         assert!(line.get("why").is_none(), "and didn't end: {line}");
         line["to"].clone()
     };

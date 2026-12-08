@@ -16689,23 +16689,29 @@ standing there, each unless the session said something here later
 than one leaving by it could, an hour after the carry was ordered
 or a quarter of an hour after any of the others, as only one that
 came back does. What the node saw of a leaving is kept with the
-ends, so a handover cleared away later makes no end of it.
+ends, so a handover cleared away later makes no end of it. A node
+holds one presence a session, so one kept as ended that another
+machine then says anything of, by its own word or one relayed, is
+kept as having left too: how it stands is that machine's to say,
+though it forgets it later.
 
 What the node can't know is no end. The ends are kept in a file of
 the realm's own in the node's state, beside its runs
 (`ends-<realm>.jsonl`), which opens with when the record began; a
 session that last said anything before that is never noted, since
-who left before then was kept nowhere. A file new, lost or
-unreadable begins again, so a node started over one says ended of
-no session from before it. None is told until the node has looked
-for itself, nor after a look that couldn't read the carries, the
-park markers or the holds, which the node's log says once, until
-one reads again. And one kept is told only while, as it is asked,
-its session doesn't wait its turn, its presence here says neither
-that it runs nor anything since the look, and no other machine says
-by its own word that it runs there. The file is the node's own, so
-what it says is the word of the account the node runs as and of no
-session.
+who left before then was kept nowhere, and a line of the file that
+says one such ended is not kept. A file new, lost or unreadable
+begins again, so a node started over one says ended of no session
+from before it; one that says it began later than the node's clock
+reads began then all the same. None is told until the node has
+looked for itself, nor after a look that couldn't read the carries,
+the park markers or the holds, or a reading of the presences that
+came up short, which the node's log says once, until one reads
+again. And one kept is told only while, as it is asked, its session
+doesn't wait its turn, its presence here says neither that it runs
+nor anything since the look, and no other machine says anything of
+it. The file is the node's own, so what it says is the word of the
+account the node runs as and of no session.
 
 A record says the `session`, `since`, when the node first saw it
 ended, `at`, when the session last said anything here or its hold
