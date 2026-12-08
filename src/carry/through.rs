@@ -3457,6 +3457,86 @@ mod tests {
         assert!(!places.given("osprey", quest), "and nothing is given");
     }
 
+    // 8 December 2026: the first carry from one room to the room
+    // beside it ended its seat on the first and started its arrival
+    // on the second, which waited ten minutes for a handover and
+    // found none. Neither room's log says a file of it was asked or
+    // sent, and the first room's says of no gift to the second. By
+    // reading: a room reaches the room beside it by no provider's
+    // link, so, paid for and naming no day it leaves, that room read
+    // as one of the person's own in the cloud and was given nothing,
+    // and two workers' link says of a quest only what was given.
+    #[test]
+    fn a_room_gives_the_room_beside_it_the_quest_its_carry_shares() {
+        use super::{Hands, Places, Through};
+        use crate::declared::Declared;
+        use crate::facts;
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let quest = "QEST-20261115-HARBOR";
+        fs::create_dir_all(places.record(quest)).expect("its record");
+        let notes = places.scratch.join(quest).join("handover").join("skiff");
+        fs::create_dir_all(&notes).expect("a handover");
+        fs::write(notes.join("s-busy01.done.json"), "{}").expect("a done file");
+        // Paid for, as a room says it is, and reached by no provider's
+        // link, as one room reaches another: by a key's.
+        let paid = |name: &str| facts::Machine {
+            declared: Some(Declared {
+                costs_money: true,
+                ..Declared::default()
+            }),
+            ..facts::measure(name, &facts::Sources::nowhere())
+        };
+        let lasting = facts::measure("wren", &facts::Sources::nowhere());
+        // This machine first, as the node answers them: a room too.
+        let machines = vec![paid("skiff"), paid("tern"), lasting];
+        let mut hands = Through::new(
+            dir.path().join("work.sock"),
+            places.clone(),
+            quest,
+            Duration::from_secs(1),
+        )
+        .asking(Box::new(move |request| match request {
+            Request::Machines => Ok(Response::Machines(machines.clone())),
+            other => Err(format!("asked {other:?}")),
+        }));
+        hands
+            .share(quest, "tern")
+            .expect("shared to the room beside");
+        assert!(
+            places.given_to_write("tern", quest),
+            "the link between two workers says of a quest only what was given, so the \
+             room beside this one is given it, as a room is by the machine that made it"
+        );
+        hands
+            .share(quest, "wren")
+            .expect("shared to a lasting machine");
+        assert!(
+            !places.given("wren", quest),
+            "while one of the person's own is given nothing by a room either"
+        );
+        let login = notes.join("cells").join("auth.json");
+        fs::create_dir_all(notes.join("cells")).expect("a cells folder");
+        fs::write(&login, "{}").expect("a login");
+        fs::remove_dir_all(places.state.join("given")).expect("the gift taken back");
+        let refused = hands
+            .share(quest, "tern")
+            .expect_err("a login is refused it");
+        assert!(
+            refused.starts_with(&format!(
+                "{} names a secret, so {quest} isn't given to tern, ",
+                login.display()
+            )),
+            "a handover holding a login is refused the room beside, as any worker: {refused}"
+        );
+        assert!(!places.given("tern", quest), "and nothing is given");
+    }
+
     // A session carried from one room to another writes its quest's
     // record where it lands, and the node that asked the carry takes
     // nothing a worker says of a quest it wasn't given.
