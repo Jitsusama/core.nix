@@ -62887,6 +62887,95 @@ esac
         );
     }
 
+    // Our council on the asking ridden (2026-12-08), and the reading
+    // of it: an asking that ended well was let go only by a start
+    // that rode it and saw the machine link. One nobody waited on,
+    // each asker having given up, stood its five minutes past the
+    // link; so did one answered after its machine read up, which the
+    // start that found it up no longer rides. A machine stopped again
+    // within that time was then asked for by none: the next start
+    // shared the old answer and waited for a link nothing brought.
+    // The asking is let go as its machine links, whoever waited.
+    #[tokio::test]
+    async fn an_asking_nobody_waits_on_is_let_go_as_its_machine_links() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, _dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let made = osprey_as_made(&skiff);
+        let provider = skiff.providers[0].clone();
+        let mut going = skiff.started_again(&made, provider, "unknown".to_owned());
+        let answered = tokio::time::timeout(PATIENCE, going.wait_for(Option::is_some)).await;
+        assert!(
+            answered.is_ok_and(|answered| answered
+                .is_ok_and(|answer| { answer.as_ref().is_some_and(|(answer, _)| answer.is_ok()) })),
+            "its provider started osprey"
+        );
+        drop(going);
+        watched().await;
+        assert!(
+            skiff.lock().starting_again.contains_key("osprey"),
+            "ended well, it stands while its machine has yet to link"
+        );
+        osprey_links_lacking(&skiff, &[]);
+        watched().await;
+        assert!(
+            skiff.lock().starting_again.is_empty(),
+            "its machine linked, so it is let go though no start waited on it"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_asking_answered_once_its_machine_reads_up_is_let_go_at_once() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let go = dir.path().join("go");
+        let waits = format!(
+            "while [ ! -e '{}' ]; do sleep 0.05; done\nexit 0",
+            go.display()
+        );
+        let (skiff, _dials) = skiff_with_osprey_stopped(dir.path(), &waits);
+        let made = osprey_as_made(&skiff);
+        let provider = skiff.providers[0].clone();
+        let mut asked = skiff.started_again(&made, provider.clone(), "unknown".to_owned());
+        osprey_links_lacking(&skiff, &[]);
+        let going = skiff.started_again(&made, provider, "another".to_owned());
+        assert!(
+            !going.same_channel(&asked) && asked.borrow().is_none(),
+            "up beside an asking not yet answered, the second start rides none"
+        );
+        fs::write(&go, "").expect("its provider is let answer");
+        let answered = tokio::time::timeout(PATIENCE, asked.wait_for(Option::is_some)).await;
+        assert!(
+            answered.is_ok_and(|answered| answered
+                .is_ok_and(|answer| { answer.as_ref().is_some_and(|(answer, _)| answer.is_ok()) })),
+            "its provider started osprey"
+        );
+        watched().await;
+        assert!(
+            skiff.lock().starting_again.is_empty(),
+            "its machine reads up already, so it is let go as it ends well"
+        );
+    }
+
+    // And the log said the same line of a machine up whether no
+    // asking stood or one stood not yet answered, which is the case
+    // to tell apart where the start is refused later. It says which.
+    #[tokio::test]
+    async fn the_log_is_told_of_an_asking_not_yet_answered_left_to_stand() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, _dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let made = osprey_as_made(&skiff);
+        let (_answers, asked) = watch::channel(None);
+        (skiff.lock().starting_again).insert("osprey".to_owned(), asked);
+        osprey_links_lacking(&skiff, &[]);
+        let provider = skiff.providers[0].clone();
+        let _going = skiff.started_again(&made, provider, "unknown".to_owned());
+        assert!(
+            told("isn't asked to start it again for unknown, and the asking to start it")
+                && told("again not yet answered is left to stand"),
+            "the log says an asking not yet answered stands: {:?}",
+            crate::lines::said()
+        );
+    }
+
     // Our council on the asking a start rides (2026-12-08): the look a
     // wait takes once more as its time runs out kept a stop and a
     // leaving and dropped a feeding, so a room that stopped saying
