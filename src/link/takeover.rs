@@ -403,4 +403,31 @@ mod tests {
         let seen = tokio::time::timeout(3 * LOOK_EVERY, superseded(&skiff, "kestrel", asked)).await;
         assert!(seen.is_err(), "its own ask let the newer link's claim go");
     }
+
+    // Council 000037 (F4, F20), 8 December 2026: which asks a link
+    // heeds was held only through whole links. A link whose far
+    // end's name is proved lets go for one so proved alone; any
+    // other lets go for either.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_lets_go_for_one_whose_name_is_proved_no_worse() {
+        for (holds, asks, lets_go) in [
+            (Name::Proved, Name::Proved, true),
+            (Name::Proved, Name::Unproved, false),
+            (Name::Unproved, Name::Proved, true),
+            (Name::Unproved, Name::Unproved, true),
+        ] {
+            let skiff = Memory::default();
+            let (_claim, stood) = claimed_as(&skiff, "kestrel", holds)
+                .await
+                .expect("none holds it");
+            let newer = tokio::spawn({
+                let skiff = skiff.clone();
+                async move { claimed_as(&skiff, "kestrel", asks).await.map(drop) }
+            });
+            let seen = superseded_as(&skiff, "kestrel", stood);
+            let seen = tokio::time::timeout(3 * LOOK_EVERY, seen).await;
+            assert_eq!(seen.is_ok(), lets_go, "{holds:?} asked by {asks:?}");
+            newer.abort();
+        }
+    }
 }

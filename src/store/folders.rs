@@ -7632,6 +7632,42 @@ mod tests {
         );
     }
 
+    // HBZALA 1563e184 and council 000037 (F3, F9, F24), 8 December
+    // 2026: the link's cases of an end no hand's pin let in all run
+    // on the tests' store, so the store a machine runs could have
+    // written such an end's ask in the proved mark's file, which is
+    // that fault back whole, and every case passed. Each kind of ask
+    // moves its own file and leaves the other's as it stood.
+    #[test]
+    fn an_unproved_ask_and_a_proved_one_are_kept_in_files_apart() {
+        let (_dir, store) = store();
+        let (newer, unproved) = ("kestrel.newer", "kestrel.unproved");
+        store
+            .supersede_unproved("kestrel")
+            .expect("the unproved ask is kept");
+        let first = store.superseded_unproved("kestrel").expect("it reads");
+        assert!(first.is_some(), "the unproved ask is marked");
+        assert!(store.claims.join(unproved).is_file(), "in its own file");
+        assert!(!store.claims.join(newer).exists(), "and in no other");
+        let proved = store.superseded("kestrel").expect("the proved mark reads");
+        assert_eq!(proved, None, "so no proved ask stands");
+
+        store.supersede("kestrel").expect("the proved ask is kept");
+        let proved = store.superseded("kestrel").expect("it reads");
+        assert!(proved.is_some(), "the proved ask is marked");
+        assert!(store.claims.join(newer).is_file(), "in its own file");
+        let stood = store.superseded_unproved("kestrel").expect("it reads");
+        assert_eq!(stood, first, "and the unproved ask is as it stood");
+
+        store
+            .supersede_unproved("kestrel")
+            .expect("a second unproved ask is kept");
+        let stood = store.superseded("kestrel").expect("the proved mark reads");
+        assert_eq!(stood, proved, "which leaves the proved ask as it stood");
+        let second = store.superseded_unproved("kestrel").expect("it reads");
+        assert!(second > first, "and is later than the first of its kind");
+    }
+
     /// Keeps four messages held back from kestrel, as of `now`: two sent
     /// within the week, one before it and one naming no time, and checks
     /// what `store` gives back.
