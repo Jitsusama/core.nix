@@ -39110,6 +39110,51 @@ exec sleep 30 >/dev/null 2>&1
         }
     }
 
+    // #1708's council and VTE40Q (8 December): a parked session whose
+    // own holder has ended still names the process of the pi that
+    // parked. Where another holder's program has that number since, the
+    // node said the session is held there and in that one's window, so
+    // the launcher would keep a stranger's window's place for it.
+    #[test]
+    fn a_park_whose_holder_has_gone_is_in_no_other_holders_window() {
+        let presence = store::Presence {
+            session: "01a1".to_owned(),
+            body: json!({
+                "session": "01a1",
+                "addresses": ["4UHC5Q"],
+                "at": "2026-11-11T02:00:00Z",
+                "state": "parked",
+                "owner": {"pid": P4242},
+                "wake": "/run/user/1000/mycelium/work.held/685a586d.wake",
+            })
+            .into(),
+            elsewhere: None,
+            lives: false,
+            unreachable_since: None,
+        };
+        let another = hold::Held {
+            id: "5b992038".to_owned(),
+            command: vec!["pi".to_owned()],
+            folder: "/home/jitsusama".into(),
+            holder: 1,
+            pid: P4242,
+            parked: false,
+            since: "2026-11-11T02:00:00Z".to_owned(),
+            windows: vec![record::Window {
+                terminal: "kitty".to_owned(),
+                id: "7".to_owned(),
+                within: None,
+                app_id: Some("pi-session.7".to_owned()),
+            }],
+        };
+        let session = session_held(&presence, "skiff", &[another]).expect("a session here");
+        assert_eq!(
+            (session.held, session.window),
+            (None, None),
+            "no holder here keeps it, whoever's program has the number it parked with"
+        );
+    }
+
     #[test]
     fn a_hosted_session_is_in_the_window_its_join_holds() {
         let presence = store::Presence {

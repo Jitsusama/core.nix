@@ -1645,11 +1645,14 @@ mod tests {
             Some("685a586d"),
             "parked, it is its wake file's holder's, though another's program has its number"
         );
+        // #1708's council and VTE40Q (8 December): its own holder ended,
+        // the presence left over, it was still his whose program has its
+        // number, so its session stood in a stranger's window.
         assert_eq!(
             held_by(&presence("parked"), &here[..1]).map(|one| one.id.as_str()),
-            Some("5b992038"),
-            "where its wake file's holder isn't held here, it is its process's, as one \
-             whose pi is yet to go is"
+            None,
+            "where its wake file's holder isn't held here it is nobody's, and never his \
+             whose program has its number"
         );
         assert_eq!(
             held_by(&presence("listening"), &here).map(|one| one.id.as_str()),
