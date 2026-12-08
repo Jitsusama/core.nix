@@ -1520,19 +1520,22 @@ fn parked_presence(session: &Session) -> bool {
 
 /// Why `session`, whose presence says it is parked in no host, isn't
 /// parked as the holders `held` here tell it, or none where its holder
-/// keeps it parked. Its holder is the one whose wake file its presence
-/// names (`wake`), and only where it names none the one the node saw
-/// hold it: its presence still names the process of the pi that
-/// parked, a number another holder's program may have been given since,
-/// so that says nothing of a park but that the pi is yet to go.
+/// keeps it parked. Its holder is the one the node saw hold it
+/// ([`mesh::held_by`]: for a park, the one whose wake file its presence
+/// names), which is the one a carry wakes and records, so the holder
+/// asked is never another. Its presence still names the process of the
+/// pi that parked, a number another holder's program may have been
+/// given since, so that says nothing of a park but that the pi is yet
+/// to go. One whose presence says it is hosted, yet names no host, is
+/// kept by none: no holder's word holds a hosted session, so what the
+/// node saw hold it is a join the session names of itself
+/// ([`mesh::joined_by`]), which says nothing of its park.
 fn unparked(session: &Session, held: &[hold::Held]) -> Option<&'static str> {
-    let named = session
+    let hosted = session
         .presence
-        .get("wake")
-        .and_then(serde_json::Value::as_str)
-        .and_then(|wake| Path::new(wake).file_stem())
-        .and_then(std::ffi::OsStr::to_str)
-        .or(session.held.as_deref());
+        .get("hosted")
+        .is_some_and(serde_json::Value::is_object);
+    let named = session.held.as_deref().filter(|_| !hosted);
     let Some(holder) = named.and_then(|id| held.iter().find(|one| one.id == id)) else {
         return Some("is parked where no holder or host would wake it");
     };
@@ -31113,6 +31116,27 @@ esac
         );
     }
 
+    // #1708's council (8 December): nothing failed with the host's half
+    // dropped from which parks the look asks the holders of. One parked
+    // in a host has no holder here, so asked of them it would read as
+    // kept by none and never be chosen.
+    #[tokio::test]
+    async fn a_look_chooses_a_session_parked_in_a_host_with_no_holder_asked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("hosted").join("work.sock");
+        let presence = json!({
+            "state": "parked",
+            "hosted": {"host": "work-background", "conversation": "c-harbour"},
+            "driven": false, "leases": {"background": true},
+        });
+        let shared = easing_skiff_with(&socket, &["remote"], &presence, &harbour_quests()).await;
+        let lines = looks_while_over(&shared, &socket).await;
+        assert!(
+            lines.iter().any(|line| line["choice"] == "carry"),
+            "its host wakes it, so it is chosen as one a holder keeps parked is: {lines:?}"
+        );
+    }
+
     // KP0L6A ruled on 8 December (f13db124): a machine holds the
     // person's own only where the node has grounds that a carry could go
     // there once it starts carried sessions. One that never said what it
@@ -39108,6 +39132,134 @@ exec sleep 30 >/dev/null 2>&1
             let stopped = node.await.expect("the node runs to its end");
             assert!(stopped.is_ok(), "the node stops cleanly: {stopped:?}");
         }
+    }
+
+    // #1708's council and VTE40Q (8 December): a parked session whose
+    // own holder has ended still names the process of the pi that
+    // parked. Where another holder's program has that number since, the
+    // node said the session is held there and in that one's window, so
+    // the launcher would keep a stranger's window's place for it.
+    #[test]
+    fn a_park_whose_holder_has_gone_is_in_no_other_holders_window() {
+        let presence = store::Presence {
+            session: "01a1".to_owned(),
+            body: json!({
+                "session": "01a1",
+                "addresses": ["4UHC5Q"],
+                "at": "2026-11-11T02:00:00Z",
+                "state": "parked",
+                "owner": {"pid": P4242},
+                "wake": "/run/user/1000/mycelium/work.held/685a586d.wake",
+            })
+            .into(),
+            elsewhere: None,
+            lives: false,
+            unreachable_since: None,
+        };
+        let another = hold::Held {
+            id: "5b992038".to_owned(),
+            command: vec!["pi".to_owned()],
+            folder: "/home/jitsusama".into(),
+            holder: 1,
+            pid: P4242,
+            parked: false,
+            since: "2026-11-11T02:00:00Z".to_owned(),
+            windows: vec![record::Window {
+                terminal: "kitty".to_owned(),
+                id: "7".to_owned(),
+                within: None,
+                app_id: Some("pi-session.7".to_owned()),
+            }],
+        };
+        let session = session_held(&presence, "skiff", &[another]).expect("a session here");
+        assert_eq!(
+            (session.held, session.window),
+            (None, None),
+            "no holder here keeps it, whoever's program has the number it parked with"
+        );
+    }
+
+    /// A presence that says parked and hosted and names no host, with
+    /// the wake file it names where it names one.
+    fn parked_saying_hosted(wake: Option<&str>) -> store::Presence {
+        let mut body = json!({
+            "session": "01a1",
+            "addresses": ["4UHC5Q"],
+            "at": "2026-11-11T02:00:00Z",
+            "state": "parked",
+            "owner": {"pid": P4242},
+            "hosted": {"conversation": "c7"},
+        });
+        if let Some(wake) = wake {
+            body["wake"] = json!(wake);
+        }
+        store::Presence {
+            session: "01a1".to_owned(),
+            body: body.into(),
+            elsewhere: None,
+            lives: false,
+            unreachable_since: None,
+        }
+    }
+
+    /// A holder here as `id`, whose program is `pid` and runs `command`.
+    fn holder_running(id: &str, pid: u32, command: &[&str], parked: bool) -> hold::Held {
+        hold::Held {
+            id: id.to_owned(),
+            command: command.iter().map(|&word| word.to_owned()).collect(),
+            folder: "/home/jitsusama".into(),
+            holder: 1,
+            pid,
+            parked,
+            since: "2026-11-11T02:00:00Z".to_owned(),
+            windows: Vec::new(),
+        }
+    }
+
+    // Our council on the change above (8 December): a presence that
+    // says it is hosted is held by no holder's word, so what the node
+    // saw hold it is a join the session names of itself. Asked of that
+    // one, a session read as kept parked wherever the joining holder
+    // had parked, and a carry would wake and record a stranger's
+    // holder.
+    #[test]
+    fn a_park_that_says_hosted_and_names_no_host_is_kept_by_no_join_it_names() {
+        let presence = parked_saying_hosted(None);
+        let held = [holder_running(
+            "5b992038",
+            7003,
+            &["pi", "--session", "c7"],
+            true,
+        )];
+        let session = session_held(&presence, "skiff", &held).expect("a session here");
+        assert_eq!(
+            (session.host.as_deref(), session.held.as_deref()),
+            (None, Some("5b992038")),
+            "it names no host, and the join it names is what the node saw hold it"
+        );
+        assert_eq!(
+            unparked(&session, &held),
+            Some("is parked where no holder or host would wake it"),
+            "a join the session names of itself says nothing of its park"
+        );
+    }
+
+    // Pinned with it: the same presence naming a wake file, as the
+    // node stamps one for a worker's lane, whose holder runs on. It
+    // isn't read as kept parked by the parked join it names.
+    #[test]
+    fn a_park_that_says_hosted_isnt_kept_parked_by_a_join_while_its_own_holder_runs() {
+        let presence =
+            parked_saying_hosted(Some("/run/user/1000/mycelium/work.held/685a586d.wake"));
+        let held = [
+            holder_running("685a586d", P4242, &["pi"], false),
+            holder_running("5b992038", 7003, &["pi", "--session", "c7"], true),
+        ];
+        let session = session_held(&presence, "skiff", &held).expect("a session here");
+        assert!(
+            unparked(&session, &held).is_some(),
+            "its own holder runs on, whatever the join it names has done"
+        );
     }
 
     #[test]
