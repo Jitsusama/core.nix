@@ -9,6 +9,9 @@
 //! folder on 23 Nov 2026. So a link, having written such a message, wakes each parked
 //! session it gives a turn to, as its sender would have.
 //!
+//! Long because its tests, half of it, each set out messages and the
+//! sessions parked to hear them, for every way a turn is given or kept.
+//!
 //! A turn is given, as the harness judges it without its classifier, by a
 //! pivot that reaches the session, a question or hold sent to its own
 //! address, a question to a named group it is in, or an answer to a
@@ -313,10 +316,10 @@ pub fn led_gives_turn(
     }
 }
 
-/// Wakes `parked` for the message `id`, writing its wake file whole as the
-/// harness does, `at` milliseconds since the epoch. Refused where the
-/// file's folder isn't this account's alone.
-pub fn wake(parked: &Parked, id: &str, at: i64) -> io::Result<()> {
+/// The folder `parked`'s wake file is written in, opened, and the
+/// file's name there. Refused where it names no folder, or one that
+/// isn't this account's alone.
+fn wakes_in(parked: &Parked) -> io::Result<(Folder, &str)> {
     let (Some(folder), Some(name)) = (
         parked.wake.parent(),
         parked.wake.file_name().and_then(|name| name.to_str()),
@@ -333,6 +336,22 @@ pub fn wake(parked: &Parked, id: &str, at: i64) -> io::Result<()> {
             "a wake file's folder another account may write",
         ));
     }
+    Ok((folder, name))
+}
+
+/// Whether [`wake`] would take `parked`'s wake file as one to write,
+/// as far as is known before it is tried: it names a folder that is
+/// this account's alone. The write itself may still fail.
+#[must_use]
+pub fn may_wake(parked: &Parked) -> bool {
+    wakes_in(parked).is_ok()
+}
+
+/// Wakes `parked` for the message `id`, writing its wake file whole as the
+/// harness does, `at` milliseconds since the epoch. Refused where the
+/// file's folder isn't this account's alone.
+pub fn wake(parked: &Parked, id: &str, at: i64) -> io::Result<()> {
+    let (folder, name) = wakes_in(parked)?;
     let at = jiff::Timestamp::from_millisecond(at).unwrap_or(jiff::Timestamp::UNIX_EPOCH);
     let said = json!({"session": parked.session, "messageId": id, "at": at.to_string()});
     folder.write_whole(name, format!("{said}\n").as_bytes())

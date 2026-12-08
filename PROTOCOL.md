@@ -17521,17 +17521,26 @@ Where none such runs, one cell parked on this machine stands in for
 the desk: a session that ended with its presence saying `parked`, on
 the desk's quest and listed by its README as a running one is, whose
 park marker, this account's and written since the machine started,
-names its session and answers to its address. Of a desk's several the
-one whose presence was written last is taken, then the least by its
-session's id, and no other is fed. It is fed as a running cell is, and
+names its session, answers to its address and names a wake file that
+starts it: a holder's, in a holders' folder beside the node's own,
+whose holder still runs, the folder this account's alone to write. A
+marker naming any other file, or one whose holder is gone, is none:
+its cell is passed over, nothing is said to it, and the desk's next
+stands in. Of a desk's several the one whose presence was written
+last is taken, then the least by its session's id, and no other is
+fed; of two sessions parked at one address, one the README doesn't
+list is never the one woken. It is fed as a running cell is, and
 the node wakes it for the question that starts its turn, writing
 `{"session", "messageId", "at"}` whole as the wake file its marker
 names, as a sender on its machine does, and saying `woke desk cell
-CELL, parked, for CHANGE` in its log. A wake file in a folder another
-account may write is never written, and one that can't be written
-leaves the question said and counted as fed, to be read at the cell's
-next start: the log says `desk cell CELL, parked, was fed CHANGE and
-couldn't be woken: WHY`. A desk with a cell running wakes none. A
+CELL, parked, for CHANGE` in its log. A wake file that can't be
+written all the same leaves the question said and counted as fed, to
+be read at the cell's next start: the log says `desk cell CELL,
+parked, was fed CHANGE and couldn't be woken: WHY`. A cell at
+another address that takes a desk's stand-in's place is new to the
+desk: it is fed all that stands, and started for it. A desk with a
+cell running on this machine wakes none; a cell of its quest running
+elsewhere is fed nothing and holds no parked cell here back. A
 parked cell on a quest no desk names is fed nothing, and so is every
 parked cell where the node's sessions run as an account of their own,
 whose markers aren't the node's to read. Nothing else is started or
@@ -17546,7 +17555,10 @@ The wait ends once the node has read for that quest, whatever it
 found: a quest with no README on this machine reads as one that
 claims nothing. A session ended or out of reach claims nothing, so
 its quest isn't read for it, and one saying what can name no quest's
-folder claims nothing; neither holds a desk back. Where the table
+folder claims nothing; neither holds a desk back. The one ended
+session whose quest is read is a cell parked here that the node can
+wake for a desk: its quest is read as a running session's is, and
+until it is no desk is fed. Where the table
 names no desk, no quest of a session elsewhere is read.
 
 Of one source's feedings to a desk's cell, a turn is started at most

@@ -10,9 +10,10 @@
 //! here, at most once in ten minutes, everything held for a cell said
 //! together: each but the last as an fyi from the receptor's cell, and
 //! the last as a question from the node itself, which starts the
-//! cell's turn. A desk's cell parked here, its process gone and its
-//! park marked since the machine started, is fed the same and then
-//! woken by that mark, as a sender here wakes a parked peer it
+//! cell's turn, each source keeping its own ten minutes. A desk's
+//! cell parked here, its park marked since the machine started with
+//! a wake file a holder that still runs reads, is fed the same and
+//! then woken by that mark, as a sender here wakes a parked peer it
 //! questions. Nothing else is started or woken for a desk, and while
 //! any running cell's quest is still unread no desk is fed, since what
 //! that quest claims isn't known; the wait ends once the quest was
@@ -132,9 +133,12 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// quest `table` names a desk for: only a desk's cell is fed while
     /// parked, so a table naming none, or a machine where no such
     /// session is parked, reads no marker, and a marker of any other
-    /// session is let go. The one whose presence was written last
-    /// leads, as the cell that worked its desk most lately, then by
-    /// its session's id: the first of a desk's is the one woken.
+    /// session is let go. So is one whose wake file starts nothing
+    /// ([`wakes_a_holder`]): its cell would be said a question no
+    /// turn starts for, in the place of one that can be woken. The
+    /// one whose presence was written last leads, as the cell that
+    /// worked its desk most lately, then by its session's id: the
+    /// first of a desk's is the one woken.
     async fn parks(&self, table: &Table) -> Vec<Parked> {
         let desks: BTreeSet<&str> = table.desks().iter().map(stimuli::Desk::quest).collect();
         let mut at_a_desk: Vec<(Timestamp, String)> = (self.lock().state.sessions().into_iter())
@@ -152,10 +156,15 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             return Vec::new();
         }
         at_a_desk.sort_by(|one, other| other.0.cmp(&one.0).then_with(|| one.1.cmp(&other.1)));
-        let (folder, booted) = (self.parked.clone(), self.boot.began);
-        let marked = tokio::task::spawn_blocking(move || crate::wake::parked(&folder, booted))
-            .await
-            .unwrap_or_default();
+        let (folder, booted, held) = (self.parked.clone(), self.boot.began, self.held.clone());
+        let sat: BTreeSet<String> = at_a_desk.iter().map(|(_, id)| id.clone()).collect();
+        let marked = tokio::task::spawn_blocking(move || {
+            let mut marked = crate::wake::parked(&folder, booted);
+            marked.retain(|park| sat.contains(&park.session) && wakes_a_holder(park, &held));
+            marked
+        })
+        .await
+        .unwrap_or_default();
         (at_a_desk.iter())
             .filter_map(|(_, session)| marked.iter().find(|park| park.session == *session))
             .cloned()
@@ -268,19 +277,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         // Only a desk is fed by what cells elsewhere claim, so a
         // table naming none has no quest of theirs read.
         let (claimants, whole) = self.claimants(!table.desks().is_empty(), parks);
-        // The mark each parked cell is woken by, with its address,
-        // in the marks' order: one that names the cell's session and
-        // answers to its address. A cell that runs is never woken,
-        // whatever a mark says.
-        let wakes: Vec<(&str, &Parked)> = (parks.iter())
-            .filter_map(|park| {
-                let cell = (claimants.iter())
-                    .find(|cell| !cell.live && cell.session == park.session)
-                    .map(|cell| cell.address.as_str())?;
-                let its = |own: &String| own.eq_ignore_ascii_case(cell);
-                park.addresses.iter().any(its).then_some((cell, park))
-            })
-            .collect();
+        let wakes = wakes(parks, &claimants, &self.realm);
         let woken: Vec<String> = wakes.iter().map(|(cell, _)| (*cell).to_owned()).collect();
         let wake = |cell: &str| {
             let found = wakes.iter().find(|(parked, _)| *parked == cell);
@@ -503,6 +500,44 @@ async fn read_items(
     .await
     // A read that panicked feeds nothing this pass.
     .unwrap_or_default()
+}
+
+/// Whether writing `park`'s wake file starts its session: a holder
+/// that still runs reads it, beside the node's own holders' folder
+/// `held` ([`crate::steer::its_holder`]), in a folder this account
+/// alone may write ([`crate::wake::may_wake`]). A mark that names any
+/// other file, or whose holder is gone, wakes nothing.
+fn wakes_a_holder(park: &Parked, held: &Path) -> bool {
+    crate::steer::its_holder(&park.wake, held).is_some() && crate::wake::may_wake(park)
+}
+
+/// The mark each parked cell among `claimants` is woken by, with its
+/// address, in the order of `parks`: one that names the session of a
+/// cell its quest's README lists in `realm`, as a desk's is, and
+/// answers to that cell's address. An address has one mark, its
+/// first, so of two sessions parked at one address a session the
+/// README doesn't list is never the one woken. A cell that runs is
+/// never woken, whatever a mark says.
+fn wakes<'a>(
+    parks: &'a [Parked],
+    claimants: &'a [Claimant],
+    realm: &str,
+) -> Vec<(&'a str, &'a Parked)> {
+    let mut wakes: Vec<(&str, &Parked)> = Vec::new();
+    for park in parks {
+        let sits =
+            |cell: &&Claimant| !cell.live && cell.session == park.session && cell.seated(realm);
+        let Some(cell) = claimants.iter().find(sits) else {
+            continue;
+        };
+        let cell = cell.address.as_str();
+        let its = |own: &String| own.eq_ignore_ascii_case(cell);
+        let taken = wakes.iter().any(|(marked, _)| *marked == cell);
+        if park.addresses.iter().any(its) && !taken {
+            wakes.push((cell, park));
+        }
+    }
+    wakes
 }
 
 /// Wakes the desk's cell `park` marks for the question `id`, which
