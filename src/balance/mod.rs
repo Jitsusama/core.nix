@@ -1852,6 +1852,36 @@ mod tests {
         );
     }
 
+    // Our council (8 December 2026): memory alone decided every case
+    // of "the lightest", so reading it for the load passed, and no two
+    // machines with room weighed the same, so the name that settles
+    // such a pair alike on every node went unread.
+    #[test]
+    fn the_lightest_with_room_is_told_by_its_whole_load_then_by_its_name() {
+        let to = |others: [Machine; 2]| {
+            let mut realm = vec![machine("osprey", 12, 48, 41, 86.0, 40)];
+            realm.extend(others);
+            let sessions = [waiting("C", "osprey", "22:50")];
+            would_move(&read(&realm, &sessions, now()), "osprey")
+        };
+        assert_eq!(
+            to([
+                machine("kestrel", 16, 64, 60, 20.0, 20),
+                machine("tern", 16, 64, 56, 4.6, 20),
+            ]),
+            json!({"session": "C", "to": "tern"}),
+            "kestrel has more memory free, and its processor is the busier"
+        );
+        assert_eq!(
+            to([
+                machine("tern", 16, 64, 40, 4.6, 20),
+                machine("kestrel", 16, 64, 40, 4.6, 20),
+            ]),
+            json!({"session": "C", "to": "kestrel"}),
+            "two that weigh the same go by name, whichever row stands first"
+        );
+    }
+
     /// A ready machine with room that new work is kept off while
     /// another fits as well, `free` GiB of its sixty-four available.
     fn kept_off(name: &str, free: u64) -> Machine {
