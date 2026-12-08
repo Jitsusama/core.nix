@@ -34,6 +34,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use super::super::{Shared, Vouched};
 use super::own;
 use crate::forage;
+use crate::hold::is_an_id;
 use crate::placement::{DeclaredFence, FenceFrom, Need, Work};
 use crate::record::{Session, State};
 use crate::store::Store;
@@ -233,12 +234,6 @@ fn folder_within(tree: &Path, asked: Option<&Path>) -> Result<PathBuf, String> {
 /// sprout is held, however many starts the book has let go of since.
 fn kept_by(journal: &Path) -> PathBuf {
     super::super::starts::beside(journal).with_extension("sprouted")
-}
-
-/// Whether `id` is one a holder could have: letters and digits alone, so
-/// it names nothing outside the held folder.
-fn is_an_id(id: &str) -> bool {
-    (1..=64).contains(&id.len()) && id.bytes().all(|byte| byte.is_ascii_alphanumeric())
 }
 
 /// Held by whichever of this node's threads reads or writes what is kept
