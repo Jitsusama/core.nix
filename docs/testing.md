@@ -353,8 +353,12 @@ the refusal stands as it was, with why said first. What `needs` then
 names still holds the merge until each has passed at the head. A step
 no pass is held against (a VM test sent through a changed nix-offload)
 is kept in the line with who asked, and `ready` refuses a line it asked
-for that names one, however often it is asked, until its writer runs
-`merge-net needs` there himself, which keeps that he read it. `ready`
+for that names one, however often it is asked, until `needs` is run
+there outside `ready`, by its writer or a script that reads its answer,
+with the merge-net the refusal names: that keeps a line saying the step
+was read, which a later ask by `ready` doesn't undo. A `needs` an older
+merge-net asks of main's as it hands `ready` on is told `ready` asks
+too. `ready`
 refuses before any of this, but
 for saying that main holds a head already, when
 the merge-net asked isn't the one main builds: the program knows each

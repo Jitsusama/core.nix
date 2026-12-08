@@ -28,13 +28,15 @@
 //! a merge asked through `ready` follows its yes at once. So where the
 //! line `ready`'s ask kept names a step no pass is held against (a VM
 //! test sent through a changed nix-offload), `ready` refuses, naming
-//! the step, until a `needs` its writer asks by hand keeps a newer
-//! line, as he had to before `ready` asked for him. Nothing is kept of
-//! the refusal itself, so asking `ready` again doesn't pass it.
+//! the step, until a `needs` its writer asks by hand, of the program
+//! the refusal names, keeps a line of his own, as he had to before
+//! `ready` asked for him. Nothing is kept of the refusal itself, so
+//! asking `ready` again doesn't pass it.
 
 use std::fs::{self, DirBuilder, File};
 use std::io;
 use std::os::unix::fs::DirBuilderExt as _;
+use std::os::unix::process::ExitStatusExt as _;
 use std::path::Path;
 use std::process::{Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -80,13 +82,17 @@ fn within(program: &Path, seconds: &str) -> Command {
 }
 
 /// What `program` said and noted, asked `needs`, and how it ended, by
-/// [`answered_in`] a folder named for this process and this ask.
+/// [`answered_in`] a folder named for this process, this ask and this
+/// instant: one a `ready` that ended mid-ask left behind is never the
+/// name of a later ask's, and nobody can make the name ahead of it.
 fn answered(program: Command) -> io::Result<(String, String, ExitStatus)> {
     static ASKS: AtomicUsize = AtomicUsize::new(0);
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
     let folder = std::env::temp_dir().join(format!(
-        "merge-net-needs-{}-{}",
+        "merge-net-needs-{}-{}-{}",
         std::process::id(),
-        ASKS.fetch_add(1, Ordering::Relaxed)
+        ASKS.fetch_add(1, Ordering::Relaxed),
+        now.map_or(0, |now| now.as_nanos())
     ));
     answered_in(&folder, program)
 }
@@ -104,6 +110,7 @@ fn answered_in(folder: &Path, mut program: Command) -> io::Result<(String, Strin
         .create(folder)
         .map_err(|error| io::Error::new(error.kind(), format!("{}: {error}", folder.display())))?;
     let (said, noted) = (folder.join("said"), folder.join("noted"));
+    let named = program.get_program().to_string_lossy().into_owned();
     let ended = File::create(&said).and_then(|out| {
         program
             .arg("needs")
@@ -112,6 +119,8 @@ fn answered_in(folder: &Path, mut program: Command) -> io::Result<(String, Strin
             .stdout(out)
             .stderr(File::create(&noted)?)
             .status()
+            // `timeout`, where it isn't on PATH, is named as what wasn't found.
+            .map_err(|error| io::Error::new(error.kind(), format!("{named}: {error}")))
     });
     let read = |file: &Path| fs::read(file).map(|text| String::from_utf8_lossy(&text).into_owned());
     let (said, noted) = (read(&said), read(&noted));
@@ -227,20 +236,26 @@ fn holds(heard: &Heard) -> bool {
 /// `heard`, where its line names no step its writer has yet to read,
 /// and otherwise the refusal that names the step. The line says it, not
 /// this ask, so the same is refused however often `ready` is asked,
-/// until a `needs` asked by hand keeps a newer line.
+/// until a `needs` asked by hand keeps a line of its own. The program
+/// to ask is named whole: where `ready` was handed to main's
+/// merge-net, the one first on PATH keeps a line this one doesn't read.
 fn read(ask: &Ask, heard: Heard) -> Result<Heard, String> {
     let there = (ask.unread)(&heard.head);
     if there.is_empty() {
         return Ok(heard);
     }
+    let this = std::env::current_exe().map_or_else(
+        |_| "merge-net".to_owned(),
+        |this| this.display().to_string(),
+    );
     Err(format!(
         "needs, asked of {} by ready itself, asks for a step no pass is kept of: send one VM \
          test through the changed {}, end to end (run one VM test's subtests with \
          run-subtests --there, with the change's own build of it first on PATH); do that, \
-         then run merge-net needs there yourself, which keeps that you read it, and ask \
-         ready again",
+         then run needs there yourself, as {this} needs (this merge-net, which the one on \
+         PATH may not be), which keeps that you read it, and ask ready again",
         short(&heard.head),
-        there.join(" and ")
+        crate::ready::plainly(&there.join(" and "))
     ))
 }
 
@@ -269,13 +284,14 @@ fn asked(ask: &Ask) -> Result<(), String> {
             (ask.say)(&format!("needs: {}", crate::ready::plainly(line)));
         }
     }
-    match ended.code() {
-        Some(0) => Ok(()),
+    match (ended.code(), ended.signal()) {
+        (Some(0), _) => Ok(()),
         // What `timeout` ends as where it stopped what it ran, and
-        // where it had to kill it ten seconds on.
-        Some(124 | 137) => Err(format!(
-            "needs, asked by ready itself, was stopped: it hadn't answered within {WITHIN} \
-             seconds, and ready speaks by what was heard before"
+        // where it had to kill it ten seconds on: by the kill itself,
+        // sent to its whole group, or as 137 where it outlived that.
+        (Some(124 | 137), _) | (_, Some(9)) => Err(format!(
+            "needs, asked by ready itself, was stopped or killed ({ended}): ready stops one \
+             that hasn't answered within {WITHIN} seconds, and speaks by what was heard before"
         )),
         _ => Err(format!(
             "needs, asked by ready itself, couldn't say what this head runs ({ended}), so \
@@ -504,7 +520,8 @@ mod tests {
             let why = heard.expect_err(when);
             assert!(
                 why.contains("send one VM test through the changed nix-offload")
-                    && why.contains("run merge-net needs there yourself")
+                    && why.contains("run needs there yourself, as /")
+                    && why.contains(" needs (this merge-net")
                     && why.contains("abc0123"),
                 "the refusal doesn't name the step, its commit, or what lifts it: {why}"
             );
@@ -618,8 +635,9 @@ mod tests {
     fn a_needs_that_runs_on_is_stopped_with_what_it_started() {
         let folder = stand_in("runs-on", "sleep 30 & echo $! > \"$0.started\"; wait");
         let began = Instant::now();
+        // Five seconds, in which sh has long written what it started.
         let (heard, said) = hears(vec![Ok(nameless())], None, &|| {
-            Ok(stopped_after(&folder, "1"))
+            Ok(stopped_after(&folder, "5"))
         });
         assert!(
             began.elapsed().as_secs() < 20,
@@ -655,6 +673,15 @@ mod tests {
         assert!(
             said.last().is_some_and(|why| why.contains("was stopped")),
             "a needs that had to be killed isn't said as stopped: {said:?}"
+        );
+        let _ = fs::remove_dir_all(&folder);
+        // And where the kill reached `timeout` too, as it does sent to
+        // the group: what ran ends by the signal, with no exit code.
+        let folder = stand_in("killed-whole", "kill -9 $$");
+        let (_, said) = hears(vec![unheard()], None, &|| Ok(held(&folder)));
+        assert!(
+            said.last().is_some_and(|why| why.contains("was stopped")),
+            "a needs ended by the kill itself isn't said as stopped: {said:?}"
         );
         let _ = fs::remove_dir_all(&folder);
     }

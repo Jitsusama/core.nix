@@ -532,13 +532,13 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
             // (`ready/overlap.rs`); else the head takes main in, as it
             // did, and is told why.
             let passes = [commit, checked.as_str()];
-            let heard = ready::own::heard_at(commit, main, &passes, &files);
+            let heard = || ready::own::heard_at(commit, main, &passes, &files);
             let here = ready::overlap::Here {
                 commit,
                 checked: &checked,
                 main,
                 shared: &shared,
-                heard: heard.as_ref(),
+                heard: &heard,
                 behind,
                 on_main,
             };

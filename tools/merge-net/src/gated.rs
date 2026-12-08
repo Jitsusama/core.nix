@@ -292,23 +292,36 @@ pub fn heard_at(
 /// `kept`, asked a VM test be sent through, where `ready` asked that
 /// `needs` itself and its answer still `speaks`: a step no pass is held
 /// against, which its writer has yet to read. A `needs` he asks by
-/// hand keeps a newer line, which says he read it.
+/// hand keeps a line of its own, which says he read the areas it
+/// names: those stay read where `ready` asks again after it, as it
+/// does of a line whose names are patterns, so the refusal can't come
+/// back each time he does what it tells him.
 pub fn unread_at(
     kept: &str,
     commits: &[&str],
     speaks: &dyn Fn(&str, Option<&str>) -> bool,
 ) -> Vec<String> {
-    kept.lines()
-        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
-        .filter(|line| {
+    let lines: Vec<serde_json::Value> = kept
+        .lines()
+        .filter_map(|line| serde_json::from_str(line).ok())
+        .filter(|line: &serde_json::Value| {
             line["head"]
                 .as_str()
                 .is_some_and(|head| commits.contains(&head) && speaks(head, line["list"].as_str()))
         })
-        .last()
-        .filter(|line| line["ready"] == true)
-        .and_then(|line| names(&line["there"]))
-        .unwrap_or_default()
+        .collect();
+    let Some(newest) = lines.last().filter(|line| line["ready"] == true) else {
+        return Vec::new();
+    };
+    let read: Vec<String> = lines
+        .iter()
+        .filter(|line| line["ready"] != true)
+        .filter_map(|line| names(&line["there"]))
+        .flatten()
+        .collect();
+    let mut there = names(&newest["there"]).unwrap_or_default();
+    there.retain(|area| !read.contains(area));
+    there
 }
 
 /// The steps of [`unread_at`], by what is kept on this machine.
@@ -484,6 +497,27 @@ mod tests {
         assert!(
             unread_at(&by_hand, &["h1"], &any).is_empty(),
             "a step stays unread once its writer asked needs by hand"
+        );
+        // Ready asks again after him, as it does of names that are
+        // patterns: what he read stays read, and only a step named
+        // since is his to read.
+        let again = [by_hand, line(30, "h1", 1, Asked::Gate, step(true))].concat();
+        assert!(
+            unread_at(&again, &["h1"], &any).is_empty(),
+            "a step its writer read by hand came back unread once ready asked again"
+        );
+        let more = ["nix-offload".to_owned(), "lenders".to_owned()];
+        let wider = Said {
+            list: Some("l"),
+            there: &more,
+            ready: true,
+            ..Said::default()
+        };
+        let wider = [again, line(40, "h1", 1, Asked::Gate, wider)].concat();
+        assert_eq!(
+            unread_at(&wider, &["h1"], &any),
+            ["lenders"],
+            "a step named since he read the first isn't the one left unread"
         );
         // A line ready asked that names no step, and one kept before
         // lines said either.
