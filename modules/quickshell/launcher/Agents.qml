@@ -305,9 +305,17 @@ Provider {
     // left null for an ask that isn't a carry, the act fell through to
     // ReadyRows' own row, whose Return asked the daemon it whole
     // (council-20261130T163541066-000002, F1).
+    // Carry Home inside an orchestration is served on an act's own row,
+    // whose key and name every such row shares, so its session's row is
+    // the one that reads as carrying and is named, as on its own step:
+    // the session at the address served beside the ask, where the shell
+    // holds one.
     function topCarryBack(key, one, row) {
         if (one.key !== "verb:carry:back" && one.key !== "verb:agent:carry")
             return null;
+        const session = one.key === "verb:agent:carry" ? sessionAt(one.ask?.address) : null;
+        const its = session ? { row: { name: session.title },
+            shown: `agent:${session.address}` } : { row };
         return thing({
             key: KeysServed.keyServed(one.key, top.servedBy),
             verb: Words.verb(one.key),
@@ -316,9 +324,9 @@ Provider {
             hue: "action",
             stays: true,
             note: CarryBack.sends(one.ask, Words.of(one.key).said ?? {}),
-            run: () => provider.carryBack(Object.assign({ row, key, ask: one.ask,
-                daemon: top.servedBy }, one.key === "verb:agent:carry" ? { home: homes() } : {}),
-                one.key)
+            run: () => provider.carryBack(Object.assign({ key, ask: one.ask,
+                daemon: top.servedBy }, its,
+                one.key === "verb:agent:carry" ? { home: homes() } : {}), one.key)
         });
     }
 
@@ -352,7 +360,7 @@ Provider {
             },
             becomes: (shown, side, name, doing, until) =>
                 provider.becomes(shown, side, name, doing, until),
-            refused: (shown, why) => provider.refused(shown, why),
+            refused: (shown, why, named) => provider.refused(shown, why, named),
             find: (asked, answered) => node.find(asked, answered),
             says: tells => provider.launcher?.tellOnOpen(tells)
         });

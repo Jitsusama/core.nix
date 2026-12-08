@@ -70,6 +70,10 @@ function placed(key, session) {
 // changed for one ended. A stopgap: Agents takes its rows ready from the
 // agents daemon, and the daemon's ready rows take over this sorting for
 // Now and the windows' readers too, with the session acts, Thu 12 Nov.
+function sorted(held) {
+    return resorted(held, Object.create(null), Object.keys(held));
+}
+
 // This machine as the node itself names it: the machine of a session, of
 // those it holds, `held`, that it says is here, or "" where it holds none
 // here. The kernel's hostname is another name, which a node told its own
@@ -83,10 +87,6 @@ function machineByNode(held) {
         }
     }
     return "";
-}
-
-function sorted(held) {
-    return resorted(held, Object.create(null), Object.keys(held));
 }
 
 // The node's records sorted again as `sorted` sorts them, placing anew

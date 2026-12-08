@@ -475,16 +475,19 @@ impl Row {
     /// ask is the node's, never this daemon's: the node carries a quest
     /// only for the person's own login and tells that by who asks, so the
     /// shell sends it the ask as served (carries.rs's `back`), and this
-    /// daemon, asked it, steers nothing (acts.rs's `steer_of`).
+    /// daemon, asked it, steers nothing (acts.rs's `steer_of`). Its
+    /// session's address rides beside the ask, which the shell never
+    /// sends: it names the row that reads as carrying, the session's own
+    /// wherever the act was pressed.
     pub fn act(&self, id: &str) -> Value {
         if let Some(open) = self.on_map.as_ref().filter(|_| id == "map") {
             return json!({"key": "verb:agent:map", "open": open});
         }
+        let address = self.key.trim_start_matches("agent:");
         if let Some((quest, home)) = self.carries_home.as_ref().filter(|_| id == "carry") {
             return json!({"key": "verb:agent:carry",
-                "ask": {"ask": "carry", "quest": quest, "to": home}});
+                "ask": {"ask": "carry", "quest": quest, "to": home, "address": address}});
         }
-        let address = self.key.trim_start_matches("agent:");
         let mut act = json!({"key": format!("verb:agent:{id}"),
             "ask": {"ask": id, "address": address}});
         if id == "close" && !self.leaves.is_empty() {
@@ -1171,8 +1174,10 @@ mod tests {
         assert_eq!(
             away.act("carry"),
             json!({"key": "verb:agent:carry",
-                "ask": {"ask": "carry", "quest": "QEST-20261115-HARBOR", "to": "skiff"}}),
-            "its ask is the node's own, the quest and this machine, for the shell to send"
+                "ask": {"ask": "carry", "quest": "QEST-20261115-HARBOR", "to": "skiff",
+                    "address": "P"}}),
+            "its ask is the node's own, the quest and this machine, for the shell to send, \
+             beside the session whose row it marks"
         );
         assert_eq!(
             acts(&record, &given()),

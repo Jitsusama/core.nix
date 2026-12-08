@@ -737,6 +737,7 @@
         "unanswered": "its machine didn't answer",
         "unread": "its refusal couldn't be read",
         "unasked": "its row named no carry to send",
+        "already": "its quest is already being carried home",
         "outside": "a quest is carried only from your own Return in the launcher"
       }
     },

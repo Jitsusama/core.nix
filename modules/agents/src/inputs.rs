@@ -1166,7 +1166,8 @@ mod tests {
         assert_eq!(
             carries("A"),
             [json!({"key": "verb:agent:carry",
-                "ask": {"ask": "carry", "quest": "QEST-20261115-HARBOR", "to": "skiff"}})],
+                "ask": {"ask": "carry", "quest": "QEST-20261115-HARBOR", "to": "skiff",
+                    "address": "A"}})],
             "the one elsewhere is served the carry of its quest to this machine"
         );
         assert_eq!(carries("N"), [] as [Value; 0], "and the one here none");

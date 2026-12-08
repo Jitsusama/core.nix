@@ -9,6 +9,7 @@
   shell made it with, tells the foot where it went once carried, as the node names the machine,
   and one served no carry asks the node nothing and says so on its row; only his own Return
   carries, a walk from outside sending nothing and told why; a Carry Home naming any machine but
-  this one is never sent; and a carry is asked once, its row given fifteen minutes to read as
-  carrying, after which one never answered can be asked again
+  this one is never sent, nor the session's address served beside it; and a carry is asked once,
+  another press told why, its row given fifteen minutes to read as carrying, after which one
+  never answered can be asked again, an answer come later letting go of no later ask
 ''

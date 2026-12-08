@@ -57,32 +57,40 @@ function carry(served, said, shell) {
     const once = ask === null ? "" : `${ask.quest} ${ask.to}`;
     // Asked once: a carry takes the node minutes, and a Return held down or pressed again
     // meanwhile would ask it the same carry again, so one still unanswered, kept in the
-    // caller's `asking`, is not asked twice.
+    // caller's `asking`, is not asked twice. Another row of its quest offers the same carry,
+    // and reads as it did, so the foot says why its Return did nothing.
     const now = shell.now ? shell.now() : Date.now();
     if (now - (served.asking?.[once] ?? -PATIENCE_MS) < PATIENCE_MS) {
+        if ((said.already ?? "") !== "") {
+            shell.says?.([[row.name ?? "", said.already]]);
+        }
         return;
     }
+    // A refusal is said by the row's name where its row is held no longer, as one answered
+    // after its minutes, rather than dropped (Provider.qml's refused).
+    const named = { name: row.name ?? "", act: "carry back" };
     let answered = false;
     shell.becomes(shown, {
         side: said.carrying ?? "",
         sideItems: [{ said: said.carrying ?? "", keep: 4 }]
     }, row.name ?? "", "carry back", { done: () => answered, within: PATIENCE_MS });
     if (ask === null) {
-        shell.refused(shown, said.unasked ?? "");
+        shell.refused(shown, said.unasked ?? "", named);
         return;
     }
     // Carry Home goes to this machine alone, as the node itself names it (`home`, the
     // machines of the sessions it says are here): a row naming any other sends nothing, so
     // no row, whatever another machine said to make it, carries a quest anywhere but home.
     if (Array.isArray(served.home) && !served.home.includes(ask.to)) {
-        shell.refused(shown, said.elsewhere ?? "");
+        shell.refused(shown, said.elsewhere ?? "", named);
         return;
     }
     if (served.asking) {
         served.asking[once] = now;
     }
     shell.find(ask, answer => {
-        if (served.asking) {
+        // Only its own record: one answered after its minutes leaves a later ask's standing.
+        if (served.asking?.[once] === now) {
             delete served.asking[once];
         }
         const end = ended(answer, said);
@@ -93,7 +101,7 @@ function carry(served, said, shell) {
                 shell.says?.([[row.name ?? "", where]]);
             }
         } else {
-            shell.refused(shown, end.why);
+            shell.refused(shown, end.why, named);
         }
     });
 }

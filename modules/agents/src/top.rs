@@ -836,7 +836,8 @@ mod tests {
         assert_eq!(
             carry["acts"],
             json!([{"key": "verb:agent:carry",
-                "ask": {"ask": "carry", "quest": "QEST-20261115-HARBOR", "to": "skiff"}}]),
+                "ask": {"ask": "carry", "quest": "QEST-20261115-HARBOR", "to": "skiff",
+                    "address": "HARBOR"}}]),
             "its one act is the node's ask, whole: {carry}"
         );
         let under = found(&rows, "row:agents-top:TIDES1");
@@ -849,7 +850,10 @@ mod tests {
             .collect();
         assert_eq!(
             asked,
-            [&json!({"ask": "carry", "quest": "QEST-20261115-TIDES1", "to": "skiff"})],
+            [
+                &json!({"ask": "carry", "quest": "QEST-20261115-TIDES1", "to": "skiff",
+                "address": "TIDES1"})
+            ],
             "one under it carries its own quest from its own row: {under}"
         );
     }
