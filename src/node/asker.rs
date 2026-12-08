@@ -7018,8 +7018,59 @@ mod tests {
             "#!/bin/sh\necho '   58     1 pi'\necho '   70    58 sh'\n",
         );
         assert!(
-            may_say(Some(70), &Processes::Listed(root.path().into()), &pause).is_err(),
+            may_say(Some(70), &Processes::Listed(root.path().into()), &pause)
+                .is_err_and(|why| why.contains("pi's process 58")),
             "where `ps` lists it below a pi it is an agent, which can't pause"
+        );
+    }
+
+    #[test]
+    fn an_asker_is_taken_at_its_word_while_a_macs_ps_goes_on_past_its_time() {
+        let root = tempfile::tempdir().expect("a root");
+        fs::create_dir_all(root.path().join("bin")).expect("its folder");
+        slow(
+            &root.path().join("bin/ps"),
+            "echo '   58     1 pi'\necho '   70    58 sh'\n",
+        );
+        assert_eq!(
+            may_say(
+                Some(70),
+                &Processes::Listed(root.path().into()),
+                &json!({"act": "pause"})
+            ),
+            Ok(false),
+            "a `ps` cut off at its time tells nothing, whatever it would have listed: \
+             heard, it lists this asker below a pi"
+        );
+    }
+
+    #[test]
+    fn an_asker_a_macs_ps_lists_too_far_below_its_pi_is_taken_at_its_word() {
+        use std::fmt::Write as _;
+        let pause = json!({"act": "pause"});
+        let root = tempfile::tempdir().expect("a root");
+        fs::create_dir_all(root.path().join("bin")).expect("its folder");
+        // A pi, 100, with seventy shells in a line below it, and one
+        // more, 70, whose parent isn't listed.
+        let mut lines = String::from("#!/bin/sh\necho '100 1 pi'\necho '70 58 sh'\n");
+        for pid in 101..=170 {
+            let _ = writeln!(lines, "echo '{pid} {} sh'", pid - 1);
+        }
+        crate::stand_in::program(&root.path().join("bin/ps"), &lines);
+        let listed = Processes::Listed(root.path().into());
+        assert!(
+            may_say(Some(163), &listed, &pause).is_err(),
+            "its pi is the last of the 64 looked at, so it is an agent"
+        );
+        assert_eq!(
+            may_say(Some(164), &listed, &pause),
+            Ok(false),
+            "one more below, its pi is past the 64: untold, with `ps` in good health"
+        );
+        assert_eq!(
+            may_say(Some(70), &listed, &pause),
+            Ok(false),
+            "and so is one listed with a forebear that isn't"
         );
     }
 
