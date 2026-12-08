@@ -239,3 +239,32 @@ fn a_file_with_no_copy_that_says_a_filed_lines_words_is_filed_once_and_filed_sti
         "they are kept as its copy, filed, and no second file is written"
     );
 }
+
+// Council 000137 (F5): the stores a link files into in its tests
+// keep a line as given, so nothing showed that the folders do. Pinned
+// as main does it, in a closed folder and in one of the account's
+// alone: a line filed anew reads back saying it was filed, by its
+// id and in its day's file, and is listed.
+#[test]
+fn a_line_filed_anew_reads_back_as_filed_and_is_listed() {
+    let (_dir, closed, messages, _own) = room();
+    let (_alone_dir, alone, alone_messages) = alone();
+    for (store, messages) in [(&closed, &messages), (&alone, &alone_messages)] {
+        let id = sent_by("OSPREY01", HOURS, "f5");
+        let mut filed = says(&id, "OSPREY01", "a line");
+        filed["filed"] = json!(true);
+        assert!(
+            store.file_message(&id, &filed).expect("asked"),
+            "a line filed anew is new"
+        );
+        assert_eq!(
+            (
+                store.message(&id),
+                lies_in(&day_folder(messages, &id), &id),
+                store.message_ids(0).contains(&id)
+            ),
+            (Some(filed.clone()), Some(filed), true),
+            "it reads as filed by its id and in its day's file, and is listed"
+        );
+    }
+}

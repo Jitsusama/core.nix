@@ -57250,6 +57250,56 @@ mod tests {
         );
     }
 
+    // Council 000136 (F3, F7, F8): two pins of what the round found
+    // unpinned. The ids tried were each stamped in fewer than
+    // thirteen digits, so reading any thirteen digits an id opens
+    // with as its time passed them: one that opens with milliseconds
+    // hours old and is of no whole shape says no time either, and is
+    // put. And the bound from a mark three hours back was held only
+    // between 76 and 264 minutes: it is four hours and twenty
+    // minutes, two minutes either side.
+    #[tokio::test(start_paused = true)]
+    async fn an_old_stamp_in_no_whole_id_says_no_time_and_the_bound_is_held_to_minutes() {
+        let said =
+            |id: &str| json!({"id": id, "from": "GULL02", "to": ["@HERN01"], "text": "a line"});
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_end, _lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        let hours_back = jiff::Timestamp::now().as_millisecond() - 3 * 60 * 60_000;
+        let short = format!("{hours_back}-GULL02");
+        let fresh = recent(0, "GULL02", 1);
+        for id in [&short, &fresh] {
+            says_pathed(&mut writing, id, json!({"body": said(id)})).await;
+        }
+        until(&skiff, |store| store.message(&fresh).is_some()).await;
+        assert_eq!(
+            (skiff.filed(), skiff.message(&short).is_some()),
+            (vec![], true),
+            "an id of no whole shape is put, however old the number it opens with"
+        );
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        skiff
+            .mark_linked("gull", hours_back)
+            .expect("a link marked");
+        let (_end, _lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        let lines = [
+            recent(262 * 60_000, "GULL02", 0),
+            recent(258 * 60_000, "GULL02", 1),
+            recent(0, "GULL02", 2),
+        ];
+        for id in &lines {
+            says_pathed(&mut writing, id, json!({"body": said(id)})).await;
+        }
+        until(&skiff, |store| store.message(&lines[2]).is_some()).await;
+        assert_eq!(
+            (skiff.filed(), skiff.message(&lines[1]).is_some()),
+            (vec![lines[0].clone()], true),
+            "the bound is 260 minutes back: ten before the mark, and seventy more"
+        );
+    }
+
     // Our round on this change (council 000043): what was taken on a
     // worker's word was said only at a keep, so a link that ended
     // within its minute, as one that flaps does, took the word and
