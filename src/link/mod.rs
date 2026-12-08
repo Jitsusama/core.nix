@@ -10549,7 +10549,9 @@ impl<S: Store> End<S> {
     /// it doesn't where the record names another ([`weighed`]), and
     /// the far end of a line this node dialled as one no key proved;
     /// any other machine a key proved carries as before, with no such
-    /// word, a sibling whose word stands among them. A record
+    /// word, a sibling whose word stands among them. A carry back to
+    /// the machine that made this one is refused before the node is
+    /// asked anything ([`Self::starts_nowhere_back`]). A record
     /// of the maker that can't be read, or that names none, vouches
     /// for none. Where none is kept as a link opens, the first end
     /// a key proved to say it made this machine is kept, a room
@@ -10569,6 +10571,8 @@ impl<S: Store> End<S> {
                  sessions for it",
                 self.other, self.here
             ))
+        } else if let Some(why) = self.starts_nowhere_back(&quest, &to) {
+            Err(why)
         } else {
             self.node
                 .clone()
@@ -10606,6 +10610,41 @@ impl<S: Store> End<S> {
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });
+    }
+
+    /// Why a carry of `quest`'s sessions to `to`, asked for the
+    /// person, is refused before this machine's node is asked
+    /// anything, if it is: this machine declares itself a worker, or
+    /// has yet to say what it declares, and `to` is the other end,
+    /// the machine kept as having made this one, which a key a hand
+    /// pinned proved ([`Self::vouches_for_its_maker`]). That machine
+    /// hears a room it made as a worker by its way in, and its end
+    /// starts nothing a worker asks but a gate
+    /// ([`Self::refused_of_worker`]): each session told to carry
+    /// would end here, its start there be refused, and it would run
+    /// nowhere, its files in the handover (KP0L6A's 517e9fc5, 8
+    /// December 2026). So none is told, and the refusal says each
+    /// runs on. The machine is named as this link holds it, never as
+    /// the ask says it.
+    ///
+    /// This end can't tell how the other reached it, so a machine
+    /// made for the person that declares itself a worker is refused
+    /// as a room is, though that machine's end would start its
+    /// sessions. One that declares itself no worker is refused
+    /// nothing here, and neither is a carry to any other machine, nor
+    /// one asked by an end this one doesn't vouch for: each is judged
+    /// as before.
+    fn starts_nowhere_back(&self, quest: &str, to: &str) -> Option<String> {
+        let (here, made) = (&self.here, &self.other);
+        let room = !matches!(self.homed.here, Here::Unjudged | Here::Lasting);
+        (room && to == made && self.vouches_for_its_maker()).then(|| {
+            format!(
+                "{here} carries none of {quest}'s sessions back to {made}, the machine that \
+                 made it: {made} starts nothing a worker asks but a gate, so where it hears \
+                 {here} as one each session would end on {here} and start nowhere. None was \
+                 told to carry, and each runs on where it is"
+            )
+        })
     }
 
     /// Ends the session held here as `held` for good, as the other end
@@ -27524,6 +27563,104 @@ mod tests {
         (why, marked)
     }
 
+    /// A node on `socket` that refuses each ask put to it, and says
+    /// each, so a carry that reaches it ends at its first.
+    fn refusing_node(socket: &std::path::Path) -> mpsc::UnboundedReceiver<String> {
+        let listener = tokio::net::UnixListener::bind(socket).expect("the node listens");
+        let (asked, heard) = mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            while let Ok((stream, _)) = listener.accept().await {
+                let (reading, mut writing) = stream.into_split();
+                let Ok(Some(line)) = BufReader::new(reading).lines().next_line().await else {
+                    continue;
+                };
+                let _ = asked.send(line);
+                let reply: Reply = Err("it answers none".to_owned());
+                let mut said = serde_json::to_vec(&reply).expect("a reply");
+                said.push(b'\n');
+                writing.write_all(&said).await.expect("the node answers");
+            }
+        });
+        heard
+    }
+
+    /// What skiff, a room kestrel made, answers `carrier`'s ask that
+    /// it carry a quest to `carrier`'s own machine, and each ask its
+    /// node was put from that ask on. The node refuses each
+    /// ([`refusing_node`]), so a carry that reaches it ends there.
+    async fn carry_back_asked_of_skiff(carrier: Carrier) -> (String, Vec<String>) {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("room");
+        std::fs::create_dir_all(&kept).expect("its folder");
+        let starting = steering(&kept);
+        let mut heard = refusing_node(&starting.node);
+        let (mut lines, mut far_writing) = skiff_opened_by(carrier, &kept, starting).await;
+        let to = match carrier {
+            Carrier::Sibling | Carrier::Claimant => "tern",
+            Carrier::Peer => "osprey",
+            _ => "kestrel",
+        };
+        let carry = Frame::Carry {
+            ask: 1,
+            quest: "QEST-20261115-HARBOR".to_owned(),
+            to: to.to_owned(),
+            checked: true,
+        };
+        says(&mut far_writing, &[carry]).await;
+        let reply = started_for(&mut lines, &[1]).await.remove(&1);
+        let why = reply
+            .expect("answered")
+            .expect_err("no carry here ends well");
+        (why, std::iter::from_fn(|| heard.try_recv().ok()).collect())
+    }
+
+    // A carry asked back to the asking machine reaches the room's
+    // node where that machine is one of the person's that made no
+    // room, and its end hears skiff as no worker by its way in.
+    #[tokio::test]
+    async fn a_carry_back_to_a_machine_that_made_no_room_reaches_the_rooms_node() {
+        let (why, asked) = carry_back_asked_of_skiff(Carrier::Peer).await;
+        assert_eq!(
+            why, "QEST-20261115-HARBOR wasn't carried to osprey: its find failed: it answers none",
+            "the carry ended where the node refused its first step"
+        );
+        assert_eq!(asked, ["\"Machines\""], "which its node was asked");
+    }
+
+    // KP0L6A's 517e9fc5 and 13501915, 8 December 2026: a room's
+    // end handed its node a carry back to the machine that made it,
+    // and a carry's steps tell each session to carry and end before
+    // any start is asked. That machine's end refuses such a start as
+    // a worker's
+    // (`a_carried_sessions_start_is_refused_a_worker_as_each_start_of_its_is`),
+    // so each would run nowhere. The room's end now refuses the
+    // carry before its node is asked anything, so no session is told.
+    #[tokio::test]
+    async fn a_room_carries_none_back_to_the_machine_that_made_it() {
+        let before = crate::lines::said().len();
+        let (why, asked) = carry_back_asked_of_skiff(Carrier::Maker).await;
+        let refused = "skiff carries none of QEST-20261115-HARBOR's sessions back to kestrel, \
+                       the machine that made it: kestrel starts nothing a worker asks but a \
+                       gate, so where it hears skiff as one each session would end on skiff \
+                       and start nowhere. None was told to carry, and each runs on where it is";
+        assert_eq!(
+            why, refused,
+            "the carry is refused, saying what it would cost"
+        );
+        assert_eq!(
+            asked,
+            Vec::<String>::new(),
+            "its node was asked nothing, so no session was told to carry or ended"
+        );
+        let said = format!(
+            "kestrel asked skiff to carry QEST-20261115-HARBOR to kestrel, refused: {refused}"
+        );
+        assert!(
+            carry_said("kestrel", before).contains(&said),
+            "and skiff's log says the carry it refused, and why"
+        );
+    }
+
     /// What a carry ends saying once skiff's node refused its takes,
     /// as the node in [`carry_asked_of_skiff`] refuses each.
     const UNTAKEN: &str = "can't start on wren now: it takes none now";
@@ -36891,6 +37028,42 @@ mod tests {
         assert!(
             answers.iter().all(Result::is_err),
             "anything but a gate, or a gate of a quest never given, is refused: {answers:?}"
+        );
+    }
+
+    // KP0L6A's 517e9fc5, 8 December 2026: a session a room carries
+    // back to the machine that made it arrives there as a start that
+    // room's end asks, and that machine hears the room as a worker by
+    // its way in. So the start is refused as each a worker asks is
+    // but a gate, whatever gates this machine answers, and its node
+    // is handed nothing: the session, ended on the room by then,
+    // starts nowhere. A room's end refuses to carry so for that
+    // (`a_room_carries_none_back_to_the_machine_that_made_it`).
+    #[tokio::test]
+    async fn a_carried_sessions_start_is_refused_a_worker_as_each_start_of_its_is() {
+        let home = || arrival("tern", "skiff", "01b2");
+        assert_eq!(
+            starts_of_tern(Some("tern\n"), vec![home()]).await,
+            vec![Err(
+                "skiff starts nothing for a worker but a gate or lend it answers: it may ask \
+                 only `nix-offload answer` or `nix-offload lend` (program)"
+                    .to_owned()
+            )],
+            "a worker whose gates skiff answers is refused it as no gate"
+        );
+        assert_eq!(
+            starts_of_tern(Some("wren\n"), vec![home()]).await,
+            vec![Err(
+                "skiff starts nothing for a worker but a gate or lend it answers: this machine \
+                 answers no such ask for it (unlisted)"
+                    .to_owned()
+            )],
+            "as is one the list doesn't name"
+        );
+        assert_eq!(
+            starts_of_tern(None, vec![home()]).await,
+            vec![Err("skiff starts nothing for a worker".to_owned())],
+            "and every worker where skiff answers none"
         );
     }
 
