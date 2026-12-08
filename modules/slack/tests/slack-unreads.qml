@@ -358,6 +358,42 @@ QtObject {
             [askedOf([twin, longRead, counted("n33", "[ada] in #deploys",
                 "Grace: the deploy is out, cc @joel", 1000400, { read: true })]), wordedIn],
             [[], { n30: [1, 4], n32: [5] }]);
+        const sayingNothing = [counted("n34", "[ada] in #deploys", "no sender named", 1000400)];
+        check("one that says no message as Slack does is worded once too",
+            [askedOf(sayingNothing), askedOf(sayingNothing.slice()), wordedIn.n34], [[], [], [8]]);
+        check("an unread notice that can't itself be read still claims the message it could be",
+            [ReadThere.readInSlack([raised("n35", "[ada] from Kai", "ok", 8000300),
+                raised("n36", "[ada] from Kai", "ok", 8030000)], seen),
+                ReadThere.readInSlack([raised("n37", "[ada] from Ada Lovelace", "ok", 4000300),
+                    raised("n38", "[ada] from Ada Lovelace", "ok then", 4000400)],
+                    [okOnce, Object.assign({}, okOnce, { text: "ok then" })])],
+            [[], []]);
+        check("what isn't a notice at all, among them, is passed over",
+            readIn([null, 7, "said", { id: "n39" }, raised("n40", "[ada] in #deploys",
+                "Grace: the deploy is out, cc @joel", 1000400)]), ["n40"]);
+        // A message is worded only for a notice that could be of it by its
+        // sender, time and place, and none is while none was read in
+        // Slack: each of these keeps whether its text was read.
+        const textsRead = [];
+        const texted = (name, one) => Object.defineProperty(Object.assign({}, one), "text", {
+            enumerable: true,
+            get: () => {
+                if (!textsRead.includes(name))
+                    textsRead.push(name);
+                return one.text;
+            }
+        });
+        const deployNotice = [raised("n41", "[ada] in #deploys",
+            "Grace: the deploy is out, cc @joel", 1000400)];
+        check("no message is worded while none held was read in Slack",
+            [ReadThere.readInSlack(deployNotice, [texted("unread", Object.assign({}, deploy,
+                { done: null }))]), textsRead], [[], []]);
+        check("nor one of another sender, another time or another place",
+            [ReadThere.readInSlack(deployNotice, [texted("its own", deploy),
+                texted("another's", Object.assign({}, deploy, { ts: "1.1", who: "Bo" })),
+                texted("long before", Object.assign({}, deploy, { ts: "1.2", at: 1 })),
+                texted("elsewhere", Object.assign({}, deploy, { ts: "1.3", place: "#builds" }))]),
+                textsRead], [["n41"], ["its own"]]);
 
         // And those whose conversation Joel read in Slack past them, by
         // Slack's read mark for it, though no message held stands for them.
