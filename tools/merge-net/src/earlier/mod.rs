@@ -15,7 +15,6 @@ pub use pins::caches_swept as pin_caches_swept;
 
 use std::cell::LazyCell;
 use std::path::Path;
-use std::process::Command;
 
 use crate_reach::Crates;
 
@@ -27,7 +26,7 @@ use crate::{candidates, git, gone, lines, patch_id, ready, stands, touched_in};
 /// rebased head reads what that run named rather than evaluating again.
 pub fn pass(commit: &str, main: &str) -> Option<String> {
     let on_main = |base: &str| {
-        Command::new("git")
+        crate::gits::git()
             .args(["merge-base", "--is-ancestor", base, main])
             .status()
             .is_ok_and(|status| status.success())
@@ -163,7 +162,7 @@ fn judged_too(mut shared: Vec<String>, change: &[String], since: &[String]) -> V
 /// The tree merging `commit` into `main` in the repository at `folder`
 /// makes, which a head behind main lands as; none where they conflict.
 pub(crate) fn merged_tree(folder: &Path, main: &str, commit: &str) -> Option<String> {
-    let merged = Command::new("git")
+    let merged = crate::gits::git()
         .arg("-C")
         .arg(folder)
         .args(["merge-tree", "--write-tree", main, commit])
