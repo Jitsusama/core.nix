@@ -1,6 +1,9 @@
 //! What of this machine's sessions a worker reads, so a worker's link
 //! sends only that.
 //!
+//! Long because its tests, over two fifths of it, each say a session's
+//! whole body and what a reading cuts of it.
+//!
 //! A node once sent every one of its sessions whole to each machine it
 //! made, as each changed: on 29 Nov 2026 a machine of 149 sessions did so
 //! to 36 workers over one home uplink, 5.2 Mbit/s of it. Two cuts make
