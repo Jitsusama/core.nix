@@ -298,12 +298,14 @@ fn offers(root: &Help, words: &[String]) -> Vec<Offer> {
     // `help` before the words asks about them, as the kit reads it, so
     // the words after it complete as they would without it. The kit
     // takes the shared flags out first, so a flag's value isn't a word.
+    // A command that holds none isn't walked, so `help` is a word of
+    // its own there, as it is for one with a subcommand of that name.
     let mut before = before.to_vec();
     let first = first_word(&before);
-    let helps = root.subs.iter().any(|sub| sub.name == "help");
+    let its_own = root.subs.is_empty() || root.subs.iter().any(|sub| sub.name == "help");
     if let Some(at) = first
         && before[at] == "help"
-        && !helps
+        && !its_own
     {
         before.remove(at);
     }
@@ -1260,6 +1262,8 @@ mod tests {
         assert_eq!(named(""), ["/[<name>...]/"]);
         assert_eq!(named("gate "), ["/[<name>...]/gate"]);
         assert_eq!(named("--hold --realm home gate "), ["/[<name>...]/gate"]);
+        // Its run reads `help` as a name, so Tab does.
+        assert_eq!(named("help "), ["/[<name>...]/help"]);
         assert_eq!(named("--realm "), [""; 0]);
         assert_eq!(named("-")[..2], ["--hold", "--realm"]);
         // The script's asking is answered by a run, which starts nothing.

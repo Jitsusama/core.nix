@@ -13,25 +13,52 @@ use serde_json::json;
 use support::{cell, start};
 use test_pace::Timed;
 
-/// How long an idle host may take to say the cells it was just told
-/// it holds, which the stand-in takes up on a thread of its own.
+/// How long an idle host may take to offer the cells its node holds:
+/// the kit waits a second for a command's names and offers none past
+/// it, which a loaded host can run out, so the portal is asked again.
 const PATIENCE: Duration = Duration::from_secs(20);
 
-/// What the portal answers asked about `words`, with nothing in its
-/// environment to name a node: each line a word, a tab and what it is.
-fn tabbed(words: &[&str]) -> String {
+/// What the portal answers asked about `words`, with only `named` in
+/// its environment: each line a word, a tab and what it is. Tab is
+/// pressed on a line half typed, so a word said anywhere else would be
+/// drawn across it.
+fn tabbed_in(named: &[(&str, &str)], words: &[&str]) -> String {
     let ran = Command::new(env!("CARGO_BIN_EXE_portal"))
         .args(["__complete", "--"])
         .args(words)
         .env_clear()
+        .envs(named.iter().copied())
         .output()
         .expect("the portal runs");
+    let said = String::from_utf8_lossy(&ran.stderr);
     assert!(
         ran.status.success(),
-        "the portal failed asked about {words:?}: {}",
-        String::from_utf8_lossy(&ran.stderr)
+        "the portal failed asked about {words:?}: {said}"
     );
+    assert_eq!(said, "", "asked about {words:?} it wrote past its answer");
     String::from_utf8(ran.stdout).expect("the portal writes UTF-8")
+}
+
+/// As `tabbed_in`, with nothing in its environment to name a node.
+fn tabbed(words: &[&str]) -> String {
+    tabbed_in(&[], words)
+}
+
+/// Holds the portal to offering `wanted` asked about `words`, by the
+/// time an idle host has.
+fn offers(named: &[(&str, &str)], words: &[&str], wanted: &str) {
+    let started = Timed::start();
+    loop {
+        let offered = tabbed_in(named, words);
+        if offered == wanted {
+            return;
+        }
+        assert!(
+            started.within(PATIENCE),
+            "asked about {words:?} Tab offered {offered:?} and not {wanted:?}: it {}",
+            started.said(PATIENCE)
+        );
+    }
 }
 
 #[test]
@@ -46,13 +73,12 @@ fn where_a_cell_is_named_tab_offers_each_cell_the_node_holds() {
     );
     let socket = stand_in.socket.to_str().expect("a path in words");
     let cells = "MIRROR\tThe Mirror Builds\nKEYS02\tKeys for Rooms\nGATE01\tGate on a Room\n";
-    assert_eq!(
-        tabbed(&["--socket", socket, ""]),
-        cells,
-        "by address, the one that needs him first"
-    );
+    // By address, the one that needs him first.
+    offers(&[], &["--socket", socket, ""], cells);
     // The word being typed is zsh's to match, so it narrows nothing.
-    assert_eq!(tabbed(&["--hold", "--socket", socket, "ga"]), cells);
+    offers(&[], &["--hold", "--socket", socket, "ga"], cells);
+    // A flag every command shares is no word of the line's.
+    offers(&[], &["-v", "--socket", socket, ""], cells);
     // A name is one address or words of Joel's own, so nothing follows
     // a word.
     assert_eq!(tabbed(&["--socket", socket, "gate", ""]), "");
@@ -68,14 +94,30 @@ fn where_a_cell_is_named_tab_offers_each_cell_the_node_holds() {
         .say
         .send(json!({"holds": [now]}))
         .expect("the stand-in hears");
-    let started = Timed::start();
-    while tabbed(&["--socket", socket, ""]) != "OLDONE\tAn Old Room\n" {
-        assert!(
-            started.within(PATIENCE),
-            "Tab went on offering the cells the node held before: it {}",
-            started.said(PATIENCE)
-        );
-    }
+    offers(&[], &["--socket", socket, ""], "OLDONE\tAn Old Room\n");
+}
+
+#[test]
+fn a_line_that_names_no_node_is_offered_the_cells_of_its_environment_s() {
+    let stand_in = start(
+        json!([cell(
+            "MIRROR",
+            "π - The Mirror Builds - core.nix",
+            "needs-you"
+        )]),
+        json!({}),
+    );
+    // A realm's socket is under the runtime folder, by the realm's name.
+    let runtime = stand_in.socket.parent().expect("the socket's folder");
+    let realms = runtime.join("mycelium");
+    std::fs::create_dir(&realms).expect("a folder for the realm's socket");
+    std::os::unix::fs::symlink(&stand_in.socket, realms.join("home.sock"))
+        .expect("a link to the stand-in");
+    let runtime = runtime.to_str().expect("a path in words");
+    let named = [("XDG_RUNTIME_DIR", runtime), ("MYCELIUM_REALM", "home")];
+    offers(&named, &[""], "MIRROR\tThe Mirror Builds\n");
+    // A realm the line names is the one meant, and no node is there.
+    assert_eq!(tabbed_in(&named, &["--realm", "work", ""]), "");
 }
 
 #[test]

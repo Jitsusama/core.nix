@@ -137,7 +137,10 @@ fn node_tabbed_at(line: &[String]) -> Option<Named> {
         _ => words,
     };
     let (_typed, before) = words.split_last()?;
-    asked(before).ok().map(|asked| asked.named)
+    // A line entered reaches the portal with the kit's shared flags
+    // taken out, so one before the name comes out here too.
+    let (_shared, before) = flags::take(before.to_vec(), &[]).ok()?;
+    asked(&before).ok().map(|asked| asked.named)
 }
 
 /// What the line asks for.
@@ -509,6 +512,12 @@ mod tests {
         // The word being typed names nothing, whatever it looks like.
         assert_eq!(
             named("__complete -- --socket /run/node.sock --re").map(|(socket, _)| socket),
+            Some(socket.clone())
+        );
+        // A flag every command shares is no word of the portal's.
+        assert_eq!(
+            named("__complete -- -v --color never --socket /run/node.sock ")
+                .map(|(socket, _)| socket),
             Some(socket)
         );
         // A line the portal would refuse names no node to ask.
