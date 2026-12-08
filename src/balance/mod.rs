@@ -337,10 +337,14 @@ pub struct Load {
 
 impl Load {
     /// Whether its facts are no further from now, either way, than
-    /// may be placed by ([`STALE_SECONDS`]), as packing reads them
-    /// and as placement hears a room: facts that say no time, or one
-    /// further ahead than that, are as old as any, since a machine
-    /// says its own time.
+    /// may be placed by ([`STALE_SECONDS`]), as packing reads them;
+    /// placement hears a room either way too, by its own three
+    /// minutes. Facts that say no time, or one further ahead than
+    /// that, are as old as any. The time is the machine's own word,
+    /// so this bounds how far from now it says they are and not how
+    /// long ago they were measured: facts dated ahead read fresh for
+    /// the five minutes around the time they say, whenever that
+    /// comes.
     fn fresh(&self) -> bool {
         self.age
             .is_some_and(|age| age.unsigned_abs() <= STALE_SECONDS.unsigned_abs())
