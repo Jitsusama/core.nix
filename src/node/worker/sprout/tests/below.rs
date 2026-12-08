@@ -110,6 +110,59 @@ async fn a_sprout_below_its_hold_begins_at_its_fence_level_where_strict_holds_no
     );
 }
 
+// Our council 000132, 8 December 2026: that a strict fence holds no
+// agent's session is any machine's to say whose strict sandbox is too
+// tight for one, a person's own among them, and as first written the
+// word alone told a room. On a machine declaring itself no worker a
+// lane below a fenced hold began in the agent fence, among that
+// person's things. It tells a room only beside a worker's
+// declaration: anywhere else the lane is refused in words, as it was.
+#[tokio::test]
+async fn a_sprout_below_its_hold_is_refused_where_no_worker_says_strict_holds_no_agent() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given) = skiff(dir.path());
+    declares(&room, |said| said.costs_money = false);
+    strict_holds_no_agent(&room);
+    let refused = sprouts_below(&room, &given)
+        .await
+        .expect_err("on a machine that declares itself no worker");
+    assert!(refused.contains(HOLDS_NONE), "{refused}");
+    assert!(!given.exists(), "and nothing began there");
+}
+
+// The same council: a lane held strict said nowhere which bar held
+// it, and where the strict fence holds none the refusal that follows
+// names that fence alone and sends its asker to another machine. So
+// a hold whose fence was never said, an agent fence that gained a
+// secret and a machine no word tells a room read alike to the seat
+// and to whoever read the room's log. The log says which.
+#[tokio::test]
+async fn the_log_says_which_bar_held_a_lane_below_its_hold_strict() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given) = skiff(dir.path());
+    strict_holds_no_agent(&room);
+    opens_a_secret(&room, true);
+    let _ = sprouts_below(&room, &given).await;
+    opens_a_secret(&room, false);
+    let said = room.held.join("5e551011.fenced");
+    fs::remove_file(&said).expect("its fence is said no more");
+    let _ = sprouts_below(&room, &given).await;
+    crate::hold::say_fenced(&room.held, "5e551011", Kind::Fence).expect("said fenced");
+    declares(&room, |said| said.costs_money = false);
+    let _ = sprouts_below(&room, &given).await;
+    let logged = crate::lines::said();
+    for why in [
+        "a lane sprouted below 5e551011 is declared strict: the agent fence skiff declares opens",
+        "a lane sprouted below 5e551011 is declared strict: this node said no fence it started",
+        "a lane sprouted below 5e551011 is declared strict: no word of skiff or its node tells",
+    ] {
+        assert!(
+            logged.iter().any(|line| line.contains(why)),
+            "the log says {why:?}: {logged:?}"
+        );
+    }
+}
+
 /// Has `room`'s agent fence open a secret of the person's, or none
 /// once more.
 fn opens_a_secret(room: &Shared<Memory>, opens: bool) {
