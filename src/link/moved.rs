@@ -582,6 +582,81 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn an_ask_its_link_has_yet_to_write_is_no_silence_of_the_far_machines() {
+        let link = minded(true);
+        let (mut asked, _reaching) = link.asks.reach("wren", there());
+        link.moves(Duration::from_secs(25)).await;
+        assert!(
+            !link.ended().await,
+            "the link's loop is at other work and wrote nothing, so wren was asked nothing yet"
+        );
+        assert!(
+            asked.try_recv().is_ok(),
+            "the ask waits for the link to take it"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_move_to_no_address_asks_no_link_for_a_word() {
+        let link = minded(true);
+        let (mut asked, _reaching) = link.asks.reach("wren", there());
+        *link.sends.lock().expect("what it sends from") = Sends::default();
+        tokio::time::sleep(Duration::from_secs(25)).await;
+        assert!(
+            asked.try_recv().is_err() && !link.ended().await,
+            "no path can answer while this machine has no address to send from"
+        );
+        *link.sends.lock().expect("what it sends from") = at([192, 0, 2, 9]);
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        assert!(
+            asked.try_recv().is_ok(),
+            "wren is asked once an address is back, the same or another"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_word_that_waits_unread_as_the_ten_seconds_end_keeps_its_link() {
+        let (mut link, mut reading) = linked(true);
+        let (mut asked, _reaching) = link.asks.reach("wren", there());
+        link.moves(Duration::from_secs(2)).await;
+        let _ask = link.frames(&mut asked).await;
+        tokio::time::sleep(Duration::from_secs(7)).await;
+        link.far
+            .write_all(b"a word\n")
+            .await
+            .expect("wren says one");
+        // Skiff's node stands a while, so nothing reads what came.
+        tokio::time::sleep(Duration::from_secs(20)).await;
+        let mut read = [0; 16];
+        let came = reading.read(&mut read).await;
+        assert_eq!(
+            came.ok(),
+            Some(7),
+            "what waited is read first, whatever the path was taken for meanwhile"
+        );
+        let next = tokio::time::timeout(Duration::from_secs(20), reading.read(&mut read)).await;
+        assert!(
+            next.is_err(),
+            "and the link stands, a word having come since the move: {next:?}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_link_held_in_a_write_fails_there_once_its_path_is_taken_as_gone() {
+        let mut link = minded(true);
+        let (mut asked, _reaching) = link.asks.reach("wren", there());
+        link.moves(Duration::from_secs(2)).await;
+        let _ask = link.frames(&mut asked).await;
+        // Wren takes nothing, so the pipe fills and the write waits.
+        let held = link.writing.write_all(&[0; 256]);
+        let wrote = tokio::time::timeout(Duration::from_secs(60), held).await;
+        let failed = wrote
+            .expect("the write ends within the minute")
+            .expect_err("and as a failure, wren having taken none of it");
+        assert_eq!(failed.kind(), io::ErrorKind::TimedOut);
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn a_link_is_minded_no_longer_than_its_minding_is_kept() {
         let mut link = minded(true);
         let (_asked, _reaching) = link.asks.reach("wren", there());
