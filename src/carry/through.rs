@@ -2649,6 +2649,57 @@ mod tests {
         );
     }
 
+    // A mark that can't be made: for a machine the record holds as
+    // a worker the carry is refused before anything is asked, and
+    // for any other it is only said.
+    #[test]
+    fn a_mark_that_cant_be_made_refuses_a_worker_and_is_only_said_of_another() {
+        use super::Places;
+        use crate::facts;
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let quest = "QEST-20261208-UNMARK";
+        // A file where the folder of such marks would be made.
+        fs::create_dir_all(&places.state).expect("its state");
+        fs::write(places.state.join("siblings"), "no folder").expect("a file");
+        let room = facts::Machine {
+            worker: true,
+            held_for: facts::HeldFor::Agents,
+            ..facts::measure("tern", &facts::Sources::nowhere())
+        };
+        let lasting = facts::measure("tern", &facts::Sources::nowhere());
+
+        let refused = super::takes_home(&places, (quest, "tern"), Some(&room))
+            .expect_err("a worker isn't asked where nothing is marked");
+        assert!(
+            refused.contains("isn't asked back from tern")
+                && refused.contains("None was told to carry"),
+            "the refusal says none was told: {refused}"
+        );
+        let before = crate::lines::said().len();
+        for there in [Some(&lasting), None] {
+            let asked = super::takes_home(&places, (quest, "tern"), there);
+            assert!(
+                asked.is_ok(),
+                "a machine the record holds as no worker, or not at all, is asked all \
+                 the same: {asked:?}"
+            );
+        }
+        let said = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains(quest) && line.contains("isn't marked as taken"))
+            .count();
+        assert_eq!(
+            said, 2,
+            "and the log says each time that nothing was marked"
+        );
+    }
+
     // Council 000069: refused as the handover was read, such a file
     // failed the carry's push after its sessions were told, so they
     // ended here and none started there. It is passed over instead,

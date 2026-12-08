@@ -36760,6 +36760,11 @@ mod tests {
             None,
             "and a file of that folder pushed unasked isn't taken"
         );
+        assert_eq!(
+            said(&mut near, &["scratch/handover/tern/s-early.done.json"]),
+            1,
+            "while one of that folder the room says it holds is asked of it"
+        );
 
         // A mark from longer ago than a carry runs: its ask never
         // took it away, as where the node stopped before the answer.
@@ -36775,6 +36780,12 @@ mod tests {
             0,
             "and a mark made longer ago than a carry runs opens nothing"
         );
+        asked_back(&skiff, "tern");
+        assert_eq!(
+            said(&mut near, &["scratch/handover/tern/s-late.done.json"]),
+            1,
+            "until a carry is asked back again, whose mark is as new as its ask"
+        );
 
         let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
         shared(&skiff, QUEST, "# Read\n");
@@ -36785,6 +36796,45 @@ mod tests {
             said(&mut near, &[DONE_BACK]),
             0,
             "nor is anything of a quest the room was only given to read"
+        );
+    }
+
+    // The deletion a room can reach: a file this end asked for, which
+    // the room then answers as gone.
+    #[test]
+    fn a_file_asked_of_a_room_and_answered_as_gone_takes_nothing_away_here() {
+        let (skiff, tern, mut near, mut far) = given_to_a_room(true);
+        handed_back(&tern, b"its talk\n");
+        asked_back(&skiff, "tern");
+        talk(&mut near, &mut far);
+        let files = BTreeMap::from([(DONE_BACK.to_owned(), holding(b"another\n"))]);
+        let wants = near
+            .hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files,
+            })
+            .expect("skiff hears what tern holds");
+        assert_eq!(
+            asked(&wants),
+            [(QUEST, DONE_BACK)],
+            "the done file the room says it holds anew is asked of it"
+        );
+        let gone = State {
+            hash: None,
+            version: Version::default(),
+        };
+        near.hear(Say::File {
+            quest: QUEST.to_owned(),
+            file: DONE_BACK.to_owned(),
+            state: gone,
+            body: None,
+            mode: None,
+        })
+        .expect("the room's answer is heard");
+        assert_eq!(
+            in_scratch(&skiff, QUEST, "handover/tern/s-harbour.done.json").as_deref(),
+            Some(&b"{}\n"[..]),
+            "answered as gone, the one here stands: a room hands over no deletion"
         );
     }
 
@@ -36838,6 +36888,46 @@ mod tests {
             staged,
             "one longer than a worker may write of a record is staged, and asked on: {next:?}"
         );
+    }
+
+    // The security register's door on a handover taken home: a
+    // session here could lay the handover, or the room's folder of
+    // it, as a link to a folder outside the quest.
+    #[test]
+    fn a_file_handed_back_is_never_written_through_a_link_laid_in_the_handover() {
+        for linked in ["handover/tern", "handover"] {
+            let (skiff, _tern, mut near, _far) = given_to_a_room(true);
+            asked_back(&skiff, "tern");
+            let outside = tempfile::tempdir().expect("a folder outside the quest");
+            let scratch = skiff.places.scratch.join(QUEST);
+            if linked == "handover" {
+                fs::rename(scratch.join(linked), scratch.join("handover-aside"))
+                    .expect("the handover moved aside");
+            }
+            std::os::unix::fs::symlink(outside.path(), scratch.join(linked))
+                .expect("a link laid in its place");
+            let files = BTreeMap::from([(DONE_BACK.to_owned(), holding(b"{}\n"))]);
+            near.hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files,
+            })
+            .expect("skiff hears what tern holds");
+            // Refused or not, what matters is where the bytes went.
+            let _ = near.hear(Say::File {
+                quest: QUEST.to_owned(),
+                file: DONE_BACK.to_owned(),
+                state: holding(b"{}\n"),
+                body: Some(STANDARD.encode("{}\n")),
+                mode: None,
+            });
+            let through = fs::read_dir(outside.path())
+                .expect("the folder outside listed")
+                .count();
+            assert_eq!(
+                through, 0,
+                "nothing is written through a link laid at {linked} of the quest's scratch"
+            );
+        }
     }
 
     // A handover is never swept, so what a room hands back is counted

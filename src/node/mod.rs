@@ -35252,6 +35252,25 @@ esac
         tern.stopped().await;
     }
 
+    // Only a carry to this machine brings a handover here, so only
+    // one marks a handover as taken.
+    #[tokio::test]
+    async fn a_carry_asked_to_another_machine_marks_no_handover_as_taken_here() {
+        const QUEST: &str = "QEST-20261115-HARBOR";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shares, store) = harbour_shared_with_a_room(dir.path(), "osprey");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let mut tern = PlayedTern::sharing(&store, &socket, Some(shares.clone())).await;
+        let ask = tern.asks_carry(2, "osprey").await;
+        assert!(
+            !marked_home(&shares, "tern", QUEST),
+            "a carry asked of tern to osprey marks nothing of tern's as taken here"
+        );
+        let failed = format!("{QUEST} wasn't carried to osprey: its find failed: tern said no");
+        let _ = tern.answers(ask, Err(failed)).await;
+        tern.stopped().await;
+    }
+
     // The row #1195 left: what the asks of a carry found is kept in
     // the node alone, so one stopped as it waited settled nothing,
     // and nothing on disk said the seat had an ask out.
