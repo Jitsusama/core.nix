@@ -52342,6 +52342,47 @@ mod tests {
         );
     }
 
+    // HBZALA's e5613e94, 8 December 2026: the arrival is let only of
+    // a worker whose name a make of this node's booked, which the
+    // ask holds for a worker by its way in. A machine heard as a
+    // worker by what both declare, which no make booked, is still
+    // asked the carry, as a room beside this one is: a carry kept of
+    // one no make booked lets nothing.
+    #[tokio::test]
+    async fn a_carry_kept_of_a_worker_no_make_booked_lets_no_arrival() {
+        let unbooked = Back {
+            heard: Heard::Declared,
+            booked: false,
+            ..Back::ASKED
+        };
+        let home = arrival("tern", "skiff", "01b2");
+        let (reply, handed) = start_asked_back(unbooked, home).await;
+        assert!(reply.is_err(), "refused: {reply:?}");
+        assert!(handed.is_empty(), "and skiff's node was handed none");
+    }
+
+    // The council on the landed change (000105): no test asked a
+    // worker no make booked a carry bound elsewhere, so the refusal
+    // could have dropped that the carry is bound for this machine.
+    #[tokio::test]
+    async fn a_maker_asks_a_worker_no_make_booked_a_carry_bound_elsewhere() {
+        let unbooked = Back {
+            booked: false,
+            carry: None,
+            ..Back::ASKED
+        };
+        let mut link = skiff_linked_back(unbooked).await;
+        let asks = link.asks.clone();
+        let _carrying =
+            tokio::spawn(async move { asks.carry("tern", CARRIED, "wren", true).await });
+        let a_carry = |frame: &Frame| matches!(frame, Frame::Carry { .. });
+        let heard = heard_until(&mut link.lines, a_carry).await;
+        assert!(
+            matches!(heard.last(), Some(Frame::Carry { to, .. }) if to == "wren"),
+            "tern is asked the carry to wren: {heard:?}"
+        );
+    }
+
     // The council on the landed change (000105): a start's name joins
     // it, at this machine's node, to a start asked before under that
     // name, and nothing held a room to names of its own. So a room,
