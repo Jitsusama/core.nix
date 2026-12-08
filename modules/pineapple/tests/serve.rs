@@ -6,15 +6,19 @@
 //! take it as soon as that's known; and a live stop's notice is closed
 //! once it's resumed, and one that couldn't be sent is sent again; and
 //! what a stop paused is tended at each look, a tend that fails whole
-//! journalled as it is rationed.
+//! journalled as it is rationed, and a stop on everything that stands
+//! held by the machine's own programs, at the time it is.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use daemon_client::{Daemon, until};
+use pineapple::pause;
 use serde_json::{Value, json};
 
+mod pause_plan;
 mod shell_written;
 
 fn state(case: &str) -> PathBuf {
@@ -415,5 +419,112 @@ fn a_tend_that_fails_at_each_look_is_journalled_once() {
         "the daemon journals what its tending says and keeps it from look to look, so a \
          tend that fails at each costs the journal one line: {told:?}"
     );
+    drop(daemon);
+}
+
+/// The time it is, in milliseconds, as the daemon reads it.
+fn now_ms() -> u64 {
+    let since = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("a clock past 1970");
+    u64::try_from(since.as_millis()).expect("a time that fits")
+}
+
+/// When the stop said at `at` last had agents' starts asked, by the
+/// record of it kept under `kept`.
+fn starts_asked(kept: &Path, at: u64) -> Option<u64> {
+    let record = kept.join(format!("paused/{}.json", pause::id(at)));
+    let paused: Value = serde_json::from_str(&fs::read_to_string(record).ok()?).ok()?;
+    paused["starts_asked"].as_u64()
+}
+
+// The daemon's own loop, and not a look a case drives: only this holds
+// that the loop hands its look the time it is, at each look, and
+// programs that are run on the machine and whose answers it reads.
+// That it looks at all and journals what a look says, the case above
+// holds too. How long the loop gives a program to answer isn't held,
+// past the stand-ins' own few milliseconds, and the time is held to
+// about a look: a loop handing each look the time it read a look
+// before can pass.
+#[test]
+fn a_stop_on_everything_that_stands_is_held_by_the_machines_programs_at_the_time_it_is() {
+    let dir = state("tend-holds");
+    let kept = dir.join("pineapple");
+    let written = pause_plan::written(&dir);
+    let plan = pause::Plan::from_json(&fs::read_to_string(&written).expect("a plan"))
+        .expect("a plan that reads");
+    // Said two minutes ago, so the daemon's next look asks mycelium to
+    // refuse agents' starts again, and notes when: a stop whose starts
+    // were asked under a minute ago waits, which leaves a minute to
+    // spare, so a clock stepped back by less during the case fails the
+    // times below and not the wait for them.
+    let stop = || {
+        let began = now_ms();
+        let at = began - 120_000;
+        let mut runs = pause::System {
+            limit: Duration::from_secs(6),
+        };
+        let took =
+            pause::stop(&plan, &kept, &pause::id(at), "here", at, &mut runs).expect("a stop");
+        assert!(
+            took.len() == 1 && took[0].failed.is_empty(),
+            "a stop on everything stands: {took:?}"
+        );
+        (began, at)
+    };
+    let asked = || fs::read_to_string(dir.join("asked")).unwrap_or_default();
+    let (began, at) = stop();
+    let before = asked().lines().count();
+    let socket = dir.join("pineapple.sock");
+    let mut command = serving(&dir, &socket, &written);
+    let daemon = Daemon::start(&mut command, socket, dir.clone());
+    let since = |words: &str| {
+        asked()
+            .lines()
+            .skip(before)
+            .any(|one| one.starts_with(words))
+    };
+    until(
+        "the daemon's look never asked the machine's systemd what runs",
+        || since("systemctl --user list-units "),
+    );
+    until(
+        "the daemon's look never asked mycelium how agents' starts stand",
+        || since("mycelium starts list"),
+    );
+    // The stand-in lists them open, and only a look that read that
+    // asks them refused.
+    until(
+        "the daemon's look never read mycelium's answer that agents' starts stand open",
+        || since("mycelium starts stop"),
+    );
+    // When a look noted that it asks of the starts of the stop said at
+    // `at`, which must lie from `low` to the time this reads it.
+    let within = |said: &str, low: u64, at: u64| {
+        let unnoted = format!(
+            "the daemon's look never noted when it asks of agents' starts again, for the \
+             stop said {said}"
+        );
+        until(&unnoted, || {
+            starts_asked(&kept, at).is_some_and(|noted| noted != at)
+        });
+        let (noted, ended) = (starts_asked(&kept, at), now_ms());
+        assert!(
+            noted.is_some_and(|noted| low <= noted && noted <= ended),
+            "for the stop said {said}, the look notes a time from {low} to {ended}, and \
+             not the stop's {at}: {noted:?}"
+        );
+        noted.unwrap_or_default()
+    };
+    let first = within("before the daemon began", began, at);
+    // A stop said once the daemon looks is noted at a look after the
+    // first, so at a time past the first's: a loop that read the time
+    // once, as it began, would note both at that time. The bound is
+    // the first look's time and not when this stop was said, as the
+    // loop reads the time before it takes the pause folder: a look
+    // held up between the two for as long as this stop takes to say
+    // would rightly note a time before it was said.
+    let (_, at) = stop();
+    within("while the daemon looked", first + 1, at);
     drop(daemon);
 }
