@@ -178,6 +178,7 @@ mod tests {
     use crate::link::starts::{Ask, Asks};
 
     mod asked;
+    mod kernel;
     mod unjudged;
 
     fn at(v4: [u8; 4]) -> Sends {
@@ -262,39 +263,6 @@ mod tests {
         assert_eq!((*moves.borrow(), said_moved().len()), (0, 0));
     }
 
-    #[test]
-    fn what_a_machine_sends_from_is_said_by_each_kind_it_has() {
-        let v6 = IpAddr::V6(Ipv6Addr::new(0x2001, 0xdb8, 0, 0, 0, 0, 0, 5));
-        let both = Sends {
-            v6: Some(v6),
-            ..at([192, 0, 2, 5])
-        };
-        let newer = Sends {
-            v4: None,
-            v6: Some(v6),
-        };
-        assert_eq!(
-            [both, at([192, 0, 2, 5]), newer, Sends::default()].map(|sends| sends.to_string()),
-            [
-                "192.0.2.5 and 2001:db8::5",
-                "192.0.2.5",
-                "2001:db8::5",
-                "no address"
-            ]
-        );
-    }
-
-    // The loopback is the one way every machine has, so it is the one
-    // the kernel can be shown answering by: nothing listens at the far
-    // port, and nothing is sent there.
-    #[test]
-    fn the_kernel_says_the_address_it_would_send_from_with_nothing_sent() {
-        let loopback = IpAddr::V4(Ipv4Addr::LOCALHOST);
-        assert_eq!(
-            sends_from(IpAddr::V4(Ipv4Addr::UNSPECIFIED), loopback),
-            Some(loopback)
-        );
-    }
     /// A link to wren over a pipe, minded as skiff's node minds one
     /// it keeps, whose way pins the name wren where `named`.
     struct Minded {
