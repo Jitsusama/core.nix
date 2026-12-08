@@ -7,6 +7,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::system::Runs;
+use super::words::says;
 use super::{Plan, Took, couldnt, file_of, one_line, quoted};
 
 /// A machine in a realm, as a stop asks it: `realm` none for mycelium's
@@ -122,8 +123,12 @@ pub(super) fn didnt_run(why: &str) -> bool {
 }
 
 /// `why` a run failed, without the script's word that it began, or any
-/// line that says nothing: Joel is told the first line, and a blank one
-/// before the cause left him none.
+/// line that says nothing, a blank one or one of sequences alone. What
+/// a machine couldn't be given is told each line in turn
+/// (src/pause/carry/look.rs), where such a line stood as what remains
+/// of its sequence, ahead of the cause where the runner set it there
+/// (src/pause/system.rs); what tells the first line alone passes such
+/// lines over itself (`couldnt`).
 pub(super) fn without_begun(why: &str) -> String {
     why.lines()
         .map(|line| {
@@ -131,7 +136,7 @@ pub(super) fn without_begun(why: &str) -> String {
                 .strip_prefix(BEGUN)
                 .map_or(line, str::trim_start)
         })
-        .filter(|line| !line.trim().is_empty())
+        .filter(|line| says(line))
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -652,6 +657,25 @@ mod tests {
             "mycelium: its node is gone (exit status: 3)",
             "a line of blanks before the cause is passed over, so the first line Joel \
              is told is the cause"
+        );
+        let drawn = failed(&format!(
+            "echo '{BEGUN}' >&2; printf 'mycelium: the node hung up\\n\\033[0m\\n\
+             \\033]0;a title\\007\\n' >&2; exit 255"
+        ));
+        assert_eq!(
+            (without_begun(&drawn).as_str(), didnt_run(&drawn)),
+            ("mycelium: the node hung up (exit status: 255)", false),
+            "a colour's end and a title after the cause, which the runner sets ahead \
+             of it, are passed over too, so the cause leads what Joel is told: {drawn:?}"
+        );
+        let between = failed(&format!(
+            "echo '{BEGUN}' >&2; printf 'first\\n\\033[0m\\nlast\\n' >&2; exit 3"
+        ));
+        assert_eq!(
+            without_begun(&between),
+            "first\nlast (exit status: 3)",
+            "one between two lines that say something, which the runner leaves where it \
+             is, is passed over as well, and each line kept stays a line: {between:?}"
         );
         let refused = failed("echo 'refused' >&2; exit 1");
         assert!(

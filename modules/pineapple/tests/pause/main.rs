@@ -149,8 +149,9 @@ impl Runs for Machine {
             return Err(NEVER_RAN.to_owned());
         }
         if self.dropped.is_some_and(|dropped| asked.contains(dropped)) {
-            // What the script says first, before mycelium's own word.
-            return Err(format!("pineapple: begun there\n{DROPPED}"));
+            // A colour's end, set ahead as the runner sets one that came
+            // last, then what the script says first and mycelium's word.
+            return Err(format!("\u{1b}[0m\npineapple: begun there\n{DROPPED}"));
         }
         let words: Vec<&str> = args.iter().map(String::as_str).collect();
         let answer = match words.as_slice() {

@@ -1,5 +1,7 @@
 ''
-  the launcher's Machines makes again only the row of the machine a node change names, keeping
-  the others, and none while the launcher doesn't want it, each row's drawer worked out
-  only as it's asked for and the same one given again, a step in reading its figures from it
+  the launcher's Machines makes a machine's row again only when a node's change moves what the
+  row says, keeping the others and letting a row stand through a measuring that moves nothing it
+  says, and none while the launcher doesn't want it, each row made with no drawer worked out,
+  its drawer worked out as it's asked for, of the machine as it's measured then, the same one
+  given again until that changes, and a step in reading its figures from it
 ''

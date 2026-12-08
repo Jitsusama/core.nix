@@ -387,7 +387,7 @@ fn may_merge_with(
         return ExitCode::FAILURE;
     }
     let yes = |marked| ready::stands::merges(commit, files, said, marked);
-    ready::stands::yes(&|| draft.then(&yes))
+    ready::stands::yes(&|| draft.then(&own, &yes))
 }
 
 /// Whether `needs` was asked of `commit`'s change, at it, at one of

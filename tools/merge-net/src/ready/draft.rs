@@ -7,30 +7,43 @@
 //! says its yes and no sooner: a head refused for anything else stays
 //! the draft it was, which GitHub still won't merge.
 //!
-//! A draft is left one, and its head refused, in four cases, each of
+//! A draft is left one, and its head refused, in five cases, each of
 //! which gives its owner something:
 //!
 //! - Its title or body says it isn't to merge (`NOT_TO_MERGE`), so a
 //!   change marked so isn't landed by an ask that didn't mean it. The
 //!   words are read whatever their case and whatever stands between
-//!   them but letters, so a mark wrapped over two lines or set in
-//!   emphasis reads as one written plainly. A description that only
-//!   quotes the words is held too, which is the safe way to be wrong,
-//!   and the refusal names the words to take out.
+//!   them but letters, so a mark wrapped over two lines, set in
+//!   emphasis or put in quotes reads as one written plainly. A
+//!   description that only quotes the words is held too, which is the
+//!   safe way to be wrong, and the refusal names the words to take
+//!   out.
+//! - Someone turned it back into a draft after it was ready for
+//!   review. That is how a person stops a change, and an ask to merge
+//!   doesn't undo it, whoever asks: a lock-follows installed before it
+//!   learned to say so (below) asks through main's merge-net with no
+//!   word of its own, and is stopped here.
 //! - GitHub shows another commit as its head than the one asked of, so
 //!   no pull request is marked ready for a commit it doesn't hold.
-//! - GitHub doesn't say what its description says, so none is marked
-//!   ready unread.
+//! - GitHub doesn't say what it is, so none is marked ready unread.
 //! - The asker set `MERGE_NET_LEAVES_DRAFTS`, as lock-follows does. It
 //!   asks on a timer, hours after it read its pull request as ready,
 //!   and is no writer saying a change is finished, so turning its pull
 //!   request to a draft still stops its merge.
+//!
+//! A draft is judged twice: where the head's own steps are read, so a
+//! held one is refused before anything builds, and again as the yes is
+//! said, since a weighing takes minutes and its owner may have pushed,
+//! written "do not merge" or turned it back meanwhile. GitHub's answer
+//! is one read, so its parts are of one moment.
 //!
 //! A fenced asker's `gh` may be refused the call that marks a draft
 //! ready. The yes is then withheld, with why and the step that marks
 //! it.
 
 use std::process::ExitCode;
+
+use serde_json::Value;
 
 use crate::pulls::{self, Asked, Pull};
 use crate::state::short;
@@ -52,23 +65,41 @@ pub enum Draft {
 
 /// The words that, in a draft's title or body, say it isn't to merge,
 /// as [`plain`] leaves them.
-const NOT_TO_MERGE: [&str; 5] = [
+const NOT_TO_MERGE: [&str; 10] = [
     "do not merge",
     "don't merge",
     "dont merge",
     "not to merge",
     "not to be merged",
+    "do not land",
+    "don't land",
+    "not to land",
+    "wip",
+    "work in progress",
 ];
 
 /// `described` in lower case, each run of anything but letters, digits
-/// and apostrophes one space: what a mark reads as however it is
-/// wrapped, set in emphasis or joined by dashes.
+/// and an apostrophe within a word one space: what a mark reads as
+/// however it is wrapped, set in emphasis, put in quotes or joined by
+/// dashes.
 fn plain(described: &str) -> String {
-    let lower = described.to_lowercase().replace('\u{2019}', "'");
-    let spaced: String = lower
+    let lower: Vec<char> = described
+        .to_lowercase()
+        .replace('\u{2019}', "'")
         .chars()
-        .map(|c| {
-            if c.is_alphanumeric() || c == '\'' {
+        .collect();
+    let within = |at: usize| {
+        let lettered = |at: Option<usize>| {
+            at.and_then(|at| lower.get(at))
+                .is_some_and(|c| c.is_alphanumeric())
+        };
+        lettered(at.checked_sub(1)) && lettered(at.checked_add(1))
+    };
+    let spaced: String = lower
+        .iter()
+        .enumerate()
+        .map(|(at, &c)| {
+            if c.is_alphanumeric() || (c == '\'' && within(at)) {
                 c
             } else {
                 ' '
@@ -87,17 +118,32 @@ fn held_by(described: &str) -> Option<&'static str> {
         .find(|words| described.contains(&format!(" {words} ")))
 }
 
+/// What GitHub says of a pull request as its draft is judged, from
+/// one answer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Seen {
+    /// Its title and body, as one text.
+    described: String,
+    /// Whether it is a draft still.
+    draft: bool,
+    /// The commit it heads.
+    head: String,
+    /// Who last turned it back into a draft and when, where anyone
+    /// did.
+    turned: Option<String>,
+}
+
 /// What an ask is made with: the commit asked of, whether the asker
-/// has drafts left as they are, and what GitHub says a pull request's
-/// title and body are.
+/// has drafts left as they are, and what GitHub says of a pull
+/// request.
 struct Asks<'a> {
     commit: &'a str,
     leaves: bool,
-    described: &'a dyn Fn(&Pull) -> Result<String, String>,
+    seen: &'a dyn Fn(&Pull) -> Result<Seen, String>,
 }
 
 /// What becomes of the draft `pull` at an ask to merge it: marked
-/// ready as the yes is said, unless one of the four cases this file
+/// ready as the yes is said, unless one of the five cases this file
 /// opens with leaves it a draft.
 fn of(pull: &Pull, asks: &Asks) -> Draft {
     let number = pull.number;
@@ -108,16 +154,19 @@ fn of(pull: &Pull, asks: &Asks) -> Draft {
              as {LEAVES} tells it to; mark it ready for review, then {again}"
         ));
     }
-    if pull.head != asks.commit {
-        let asked = short(asks.commit);
-        return Draft::Held(format!(
+    let asked = short(asks.commit);
+    let elsewhere = |head: &str| {
+        Draft::Held(format!(
             "#{number} is a draft whose head on GitHub is {}, not {asked}, the commit asked \
              of, so merge-net leaves it one; once GitHub shows {asked} as its head, {again}",
-            short(&pull.head)
-        ));
+            short(head)
+        ))
+    };
+    if pull.head != asks.commit {
+        return elsewhere(&pull.head);
     }
-    let described = match (asks.described)(pull) {
-        Ok(described) => described,
+    let seen = match (asks.seen)(pull) {
+        Ok(seen) => seen,
         Err(why) => {
             return Draft::Held(format!(
                 "#{number} is a draft, and GitHub couldn't be asked whether its description \
@@ -125,7 +174,20 @@ fn of(pull: &Pull, asks: &Asks) -> Draft {
             ));
         }
     };
-    match held_by(&described) {
+    if !seen.draft {
+        return Draft::No;
+    }
+    if seen.head != asks.commit {
+        return elsewhere(&seen.head);
+    }
+    if let Some(turned) = seen.turned {
+        return Draft::Held(format!(
+            "#{number} was turned back into a draft {turned}, which stops it until it is \
+             marked ready for review again, so merge-net leaves it one; once whoever turned \
+             it back marks it ready, {again}"
+        ));
+    }
+    match held_by(&seen.described) {
         Some(words) => Draft::Held(format!(
             "#{number} is a draft whose description says \"{words}\", so merge-net leaves it \
              one and doesn't say it may merge; take those words out once it may, then {again}"
@@ -144,21 +206,67 @@ fn unasked(commit: &str, why: &str) -> String {
     )
 }
 
-/// What `gh` is asked for the title and body of the pull request
-/// `number` of the repository `slug`, as one text.
-fn view<'a>(slug: &'a str, number: &'a str) -> [&'a str; 9] {
-    let said = ".title + \"\\n\" + .body";
-    [
-        "pr",
-        "view",
-        number,
-        "--repo",
-        slug,
-        "--json",
-        "title,body",
-        "--jq",
-        said,
-    ]
+/// What GitHub is asked of a pull request, in one query: its title,
+/// body, draft state and head, and the last time it was turned back
+/// into a draft.
+const SEEN: &str = "query($owner: String!, $name: String!, $number: Int!) { \
+    repository(owner: $owner, name: $name) { pullRequest(number: $number) { \
+    title body isDraft headRefOid \
+    timelineItems(itemTypes: [CONVERT_TO_DRAFT_EVENT], last: 1) { \
+    nodes { ... on ConvertToDraftEvent { createdAt actor { login } } } } } } }";
+
+/// What `gh` is asked to see the pull request `number` of the
+/// repository `slug` ([`SEEN`]).
+fn view(slug: &str, number: u64) -> Result<Vec<String>, String> {
+    let (owner, name) = slug
+        .split_once('/')
+        .ok_or_else(|| format!("origin names no repository of GitHub's: {slug}"))?;
+    Ok(vec![
+        "api".to_owned(),
+        "graphql".to_owned(),
+        "-f".to_owned(),
+        format!("query={SEEN}"),
+        "-f".to_owned(),
+        format!("owner={owner}"),
+        "-f".to_owned(),
+        format!("name={name}"),
+        "-F".to_owned(),
+        format!("number={number}"),
+    ])
+}
+
+/// What GitHub's `answer` to [`SEEN`] says of the pull request; `Err`
+/// where any part of it is missing, so nothing unread is taken as
+/// said.
+fn seen(answer: &str) -> Result<Seen, String> {
+    let answer: Value = serde_json::from_str(answer)
+        .map_err(|error| format!("GitHub's answer couldn't be read: {error}"))?;
+    let pull = &answer["data"]["repository"]["pullRequest"];
+    let (Some(title), Some(draft), Some(head), Some(turns)) = (
+        pull["title"].as_str(),
+        pull["isDraft"].as_bool(),
+        pull["headRefOid"].as_str(),
+        pull["timelineItems"]["nodes"].as_array(),
+    ) else {
+        return Err(
+            "GitHub's answer lacked the pull request's title, draft state, head or whether \
+             it was turned back into a draft"
+                .to_owned(),
+        );
+    };
+    let turned = turns.last().map(|turn| {
+        let who = turn["actor"]["login"].as_str().unwrap_or("someone");
+        let when = turn["createdAt"]
+            .as_str()
+            .unwrap_or("a time GitHub didn't give");
+        format!("by {who} at {when}")
+    });
+    Ok(Seen {
+        described: format!("{title}\n{}", pull["body"].as_str().unwrap_or_default()),
+        draft,
+        head: head.to_owned(),
+        turned,
+    })
 }
 
 /// What `gh` is asked to mark the pull request `number` of the
@@ -178,7 +286,11 @@ pub fn asked(branch: &str, commit: &str) -> Result<Draft, String> {
     let asks = Asks {
         commit,
         leaves: std::env::var_os(LEAVES).is_some(),
-        described: &|pull| pulls::gh(&view(&slug, &pull.number.to_string())),
+        seen: &|pull| {
+            let view = view(&slug, pull.number)?;
+            let view: Vec<&str> = view.iter().map(String::as_str).collect();
+            seen(&pulls::gh(&view)?)
+        },
     };
     as_draft(asked, &asks)
 }
@@ -228,10 +340,12 @@ fn lifted(number: u64, marked: Result<(), String>) -> Result<String, String> {
     }
 }
 
-/// That the head's pull request is no draft as its yes is said: none
-/// to begin with, or one this ask marked ready. Saying a yes takes
-/// one (`stands::merges`), and only [`Lift::then`] makes one, so no
-/// path to a yes leaves the draft a draft.
+/// That an ask went through the lift's step on its way to a yes: its
+/// pull request was no draft where GitHub said, or was one this ask
+/// marked ready. Where GitHub couldn't say whether it is a draft the
+/// ask goes on, told so (`own.rs`), and GitHub merges no draft all the
+/// same. Saying a yes takes one (`stands::merges`), and only
+/// [`Lift::then`] makes one, so no yes is said past the step.
 #[derive(Debug)]
 pub struct Marked(());
 
@@ -241,15 +355,19 @@ pub struct Marked(());
 pub struct Lift(pub Option<u64>);
 
 impl Lift {
-    /// What `say`, which says the yes, answers once the draft is marked
-    /// ready; a refusal, and no yes, where GitHub didn't mark it.
-    pub fn then(self, say: &dyn Fn(Marked) -> ExitCode) -> ExitCode {
-        self.then_with(&lift, &|said| eprintln!("merge-net: {said}"), say)
+    /// What `say`, which says the yes, answers once the draft, judged
+    /// again as `own` reads it, is marked ready; a refusal, and no
+    /// yes, where it is now left one or GitHub didn't mark it.
+    pub fn then(self, own: &dyn super::own::Own, say: &dyn Fn(Marked) -> ExitCode) -> ExitCode {
+        let tell = |said: &str| eprintln!("merge-net: {said}");
+        self.then_with(&|| own.drafted(), &lift, &tell, say)
     }
 
-    /// [`Lift::then`], marking with `lift` and telling with `tell`.
+    /// [`Lift::then`], judging `again`, marking with `lift` and
+    /// telling with `tell`.
     fn then_with(
         self,
+        again: &dyn Fn() -> Result<Draft, String>,
         lift: &dyn Fn(u64) -> Result<String, String>,
         tell: &dyn Fn(&str),
         say: &dyn Fn(Marked) -> ExitCode,
@@ -257,7 +375,21 @@ impl Lift {
         let Some(number) = self.0 else {
             return say(Marked(()));
         };
-        match lift(number) {
+        let still = match again() {
+            // Marked ready by another hand while this weighed.
+            Ok(Draft::No) => return say(Marked(())),
+            Ok(Draft::Lifts(now)) if now == number => Ok(()),
+            Ok(Draft::Lifts(now)) => Err(format!(
+                "the commit asked of was #{number}'s head and is now #{now}'s, so neither \
+                 is marked ready; ask merge-net ready again"
+            )),
+            Ok(Draft::Held(said)) => Err(said),
+            Err(why) => Err(format!(
+                "#{number} is a draft, and it couldn't be read again before it was marked \
+                 ready, so it is left one: {why}; ask merge-net ready again"
+            )),
+        };
+        match still.and_then(|()| lift(number)) {
             Ok(said) => {
                 tell(&said);
                 say(Marked(()))
@@ -271,232 +403,4 @@ impl Lift {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::cell::RefCell;
-
-    use super::*;
-
-    /// What `as_draft` makes of an ask about the commit `abc1234`
-    /// whose pull request, #7, has the draft state `draft` and the
-    /// head `head`, GitHub saying its title and body are `described`,
-    /// where the asker has drafts left or not; with how often GitHub
-    /// was asked what it says.
-    fn asked_of(
-        draft: Option<bool>,
-        head: &str,
-        leaves: bool,
-        described: Result<&str, &str>,
-    ) -> (Result<Draft, String>, usize) {
-        let pull = Pull {
-            number: 7,
-            head: head.to_owned(),
-            draft,
-        };
-        let count = RefCell::new(0);
-        let asks = Asks {
-            commit: "abc1234",
-            leaves,
-            described: &|_| {
-                *count.borrow_mut() += 1;
-                described.map(str::to_owned).map_err(str::to_owned)
-            },
-        };
-        let made = as_draft(Ok(Some(pull)), &asks);
-        (made, count.into_inner())
-    }
-
-    #[test]
-    fn a_draft_asked_to_merge_is_marked_ready_unless_its_description_says_not_to_merge() {
-        let unmarked = [
-            "A Title\nwhat it does",
-            "A Title\nwe do not merger these, and undo not merged ones",
-            "A Title\nnot to merges",
-        ];
-        let lifts: Vec<_> = unmarked
-            .iter()
-            .map(|described| asked_of(Some(true), "abc1234", false, Ok(described)))
-            .collect();
-        assert_eq!(
-            lifts,
-            vec![(Ok(Draft::Lifts(7)), 1); 3],
-            "a draft asked to merge isn't to be marked ready once its description was \
-             read, or words that only hold the mark's letters held it"
-        );
-        let marked = [
-            ("DO NOT MERGE: a spike\n", "do not merge"),
-            ("A Title\nPlease don't merge until Friday.", "don't merge"),
-            ("A Title\nDon\u{2019}t Merge", "don't merge"),
-            ("A Title\ndont merge", "dont merge"),
-            ("A Title\nnot to merge yet", "not to merge"),
-            ("A Title\nIt is not to be merged.", "not to be merged"),
-            ("A Title\nthis is **do not**\nmerge", "do not merge"),
-            ("do-not-merge: a spike", "do not merge"),
-            ("A Title\nDo\tnot  merge", "do not merge"),
-            ("A Title\nends: do not merge", "do not merge"),
-        ];
-        for (described, words) in marked {
-            let held = asked_of(Some(true), "abc1234", false, Ok(described));
-            assert_eq!(
-                held,
-                (
-                    Ok(Draft::Held(format!(
-                        "#7 is a draft whose description says \"{words}\", so merge-net \
-                         leaves it one and doesn't say it may merge; take those words out \
-                         once it may, then ask merge-net ready again"
-                    ))),
-                    1
-                ),
-                "a draft whose description says it isn't to merge, wrapped, in emphasis \
-                 or joined by dashes, is to be marked ready, or is held without the words"
-            );
-        }
-    }
-
-    #[test]
-    fn a_draft_is_left_one_where_github_shows_another_head_gives_no_description_or_none_is_to_go() {
-        let came = [
-            asked_of(Some(true), "abc1234", false, Err("gh pr: HTTP 502")),
-            asked_of(Some(true), "def5678", false, Ok("A Title\n")),
-            asked_of(Some(true), "abc1234", true, Ok("A Title\n")),
-        ];
-        let held = |said: &str, asked| (Ok(Draft::Held(said.to_owned())), asked);
-        assert_eq!(
-            came,
-            [
-                held(
-                    "#7 is a draft, and GitHub couldn't be asked whether its description \
-                     says it isn't to merge, so it is left one: gh pr: HTTP 502; ask \
-                     merge-net ready again",
-                    1
-                ),
-                held(
-                    "#7 is a draft whose head on GitHub is def5678, not abc1234, the commit \
-                     asked of, so merge-net leaves it one; once GitHub shows abc1234 as its \
-                     head, ask merge-net ready again",
-                    0
-                ),
-                held(
-                    "#7 is a draft, which GitHub won't merge, and this ask leaves a draft \
-                     one, as MERGE_NET_LEAVES_DRAFTS tells it to; mark it ready for review, \
-                     then ask merge-net ready again",
-                    0
-                ),
-            ],
-            "a draft GitHub didn't describe, one whose head there is another commit, or \
-             one asked of by an asker that leaves drafts is to be marked ready, is held \
-             without why, or had its description asked for nothing"
-        );
-    }
-
-    #[test]
-    fn a_pull_request_that_is_no_draft_is_asked_nothing_more_and_a_failure_is_kept_with_why() {
-        let asks = Asks {
-            commit: "0123456789abcdef",
-            leaves: false,
-            described: &|_| Ok("A Title\n".to_owned()),
-        };
-        assert_eq!(
-            (
-                asked_of(Some(false), "abc1234", true, Ok("do not merge")),
-                as_draft(Ok(None), &asks),
-            ),
-            ((Ok(Draft::No), 0), Ok(Draft::No)),
-            "a pull request ready for review, or none, was taken for a draft or asked of"
-        );
-        let (unread, count) = asked_of(None, "abc1234", false, Ok("A Title\n"));
-        assert!(
-            count == 0
-                && unread.as_ref().is_err_and(|said| {
-                    said.contains(
-                        "GitHub couldn't be asked whether abc1234's pull request is a draft",
-                    ) && said.ends_with("GitHub's answer gave #7 no draft state that reads")
-                }),
-            "a draft state that doesn't read passed as no draft, is to be marked ready, \
-             or isn't said: {unread:?}"
-        );
-        let unasked = as_draft(Err("gh api: HTTP 502".to_owned()), &asks)
-            .expect_err("GitHub failing to answer read as an answer");
-        assert!(
-            unasked.contains("couldn't be asked whether 0123456789ab's pull request is a draft")
-                && unasked.ends_with(": gh api: HTTP 502"),
-            "a failure to ask doesn't name the commit, or drops why: {unasked}"
-        );
-    }
-
-    /// What `then_with` answers for the draft `lift`, GitHub marking
-    /// it as `marked` says, with each thing done in turn.
-    fn then(lift: Lift, marked: Result<(), &str>) -> (ExitCode, Vec<String>) {
-        let did = RefCell::new(Vec::new());
-        let answer = lift.then_with(
-            &|number| {
-                did.borrow_mut().push(format!("mark #{number}"));
-                lifted(number, marked.map_err(str::to_owned))
-            },
-            &|said| did.borrow_mut().push(format!("tell: {said}")),
-            &|_| {
-                did.borrow_mut().push("yes".to_owned());
-                ExitCode::SUCCESS
-            },
-        );
-        (answer, did.into_inner())
-    }
-
-    #[test]
-    fn a_draft_is_marked_ready_as_the_yes_is_said_and_no_yes_is_said_where_it_isnt() {
-        let came = [
-            then(Lift(None), Ok(())),
-            then(Lift(Some(7)), Ok(())),
-            then(Lift(Some(7)), Err("gh pr: HTTP 403")),
-        ];
-        let did = |things: &[&str]| things.iter().map(|&thing| thing.to_owned()).collect();
-        assert_eq!(
-            came,
-            [
-                (ExitCode::SUCCESS, did(&["yes"])),
-                (
-                    ExitCode::SUCCESS,
-                    did(&[
-                        "mark #7",
-                        "tell: #7 was a draft, and merge-net marked it ready for review: an \
-                         ask to merge it is its writer's word that it is finished",
-                        "yes"
-                    ])
-                ),
-                (
-                    ExitCode::FAILURE,
-                    did(&[
-                        "mark #7",
-                        "tell: #7 is a draft, which GitHub won't merge, and it couldn't be \
-                         marked ready for review: gh pr: HTTP 403; mark it ready, as \
-                         review_offer ready does, then ask merge-net ready again"
-                    ])
-                ),
-            ],
-            "a head with no draft wasn't told yes alone, a draft wasn't marked ready and \
-             said so before its yes, or one GitHub didn't mark was told yes"
-        );
-    }
-
-    #[test]
-    fn gh_is_asked_for_the_title_and_body_of_the_pull_request_and_to_mark_that_one_ready() {
-        assert_eq!(
-            (view("o/r", "7").to_vec(), mark("o/r", "7").to_vec()),
-            (
-                vec![
-                    "pr",
-                    "view",
-                    "7",
-                    "--repo",
-                    "o/r",
-                    "--json",
-                    "title,body",
-                    "--jq",
-                    ".title + \"\\n\" + .body"
-                ],
-                vec!["pr", "ready", "7", "--repo", "o/r"]
-            ),
-            "gh isn't asked for the title and body of the numbered pull request of the \
-             repository, or to mark that one ready"
-        );
-    }
-}
+mod tests;

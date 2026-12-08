@@ -201,36 +201,60 @@ fn only_the_timers_still_left_to_start_keep_a_resume_unfinished() {
 }
 
 #[test]
-fn a_refusal_of_several_lines_is_told_by_its_first_with_what_is_said_beside_it() {
+fn a_refusal_is_told_by_its_first_line_cut_on_its_own_with_what_is_said_beside_it() {
     // As systemctl says more than a line: nothing drawn, why, and more.
     const LINES: &str = "\u{200b}\nrefused first\nlater";
-    // Each: what is refused, a timer systemd hasn't loaded, and why
-    // Joel is told the three are left.
+    // As it says one line in colour, longer than is told of a cause,
+    // with how it ended set after the colour's end as a run sets it;
+    // leaked, as what the machine refuses with is held for the run.
+    let said = "x".repeat(350);
+    let ended = format!("{said} (exit status: 1)");
+    let long: &'static str = format!("\u{1b}[0;1;31m{said}\u{1b}[0m (exit status: 1)").leak();
+    let cut = |kept| format!("{} ... {}", &ended[..kept], &ended[ended.len() - 100..]);
+    // Each: what is refused and what it says, a timer systemd hasn't
+    // loaded, and why Joel is told the three are left.
     let rows = [
         (
             "start-lines-unloaded",
-            "--user start",
+            ("--user start", LINES),
             Some(("cadence-day.timer", "bad-setting")),
-            "refused first, and cadence-day.timer is bad-setting",
+            "refused first, and cadence-day.timer is bad-setting".to_owned(),
         ),
         (
             "start-lines-unshown",
-            "--user s",
+            ("--user s", LINES),
             None,
-            "refused first, and systemd wouldn't show which are left: refused first",
+            "refused first, and systemd wouldn't show which are left: refused first".to_owned(),
+        ),
+        (
+            "start-long-unloaded",
+            ("--user start", long),
+            Some(("cadence-day.timer", "bad-setting")),
+            format!("{}, and cadence-day.timer is bad-setting", cut(257)),
+        ),
+        (
+            "start-long-unshown",
+            ("--user s", long),
+            None,
+            format!(
+                "{0}, and systemd wouldn't show which are left: {0}",
+                cut(73)
+            ),
         ),
     ];
-    for (name, refusing, unloaded, why) in rows {
+    for (name, (refusing, refusal), unloaded, why) in rows {
         let (state, mut here) = stopped(name);
         here.refusing = Some(refusing);
-        here.refusal = Some(LINES);
+        here.refusal = Some(refusal);
         here.unloaded.extend(unloaded);
         assert_eq!(
             undone(&state, &mut here).0,
-            couldnt_start(THREE, why),
+            couldnt_start(THREE, &why),
             "{name}: of a refusal's lines the first that says something is why, so what \
              an unloaded timer's unit is, or that systemd wouldn't show the timers, is \
-             still told beside it and not lost behind the lines after"
+             still told beside it and not lost behind the lines after; a long one is \
+             cut on its own, without its colours and to what the other leaves, so \
+             what is said beside it stays"
         );
         let _ = fs::remove_dir_all(&state);
     }

@@ -21,7 +21,8 @@ pragma ComponentBehavior: Bound
 // open in another place is made ahead, after a frame, and drawn as it is
 // now on the step back, which makes no row, though none is made ahead as
 // an opening fills in at home, holds another place's step or wakes its
-// sources, under a viewer's command line, or shut with a step held; rows
+// sources, or under a viewer's command line; shut, the rows owed are made
+// after a while, a turn's worth at a time, and none once it's open; rows
 // owed past a turn's worth are made a turn's worth a frame, felt as the
 // place's ahead, one that throws let go for its step back and the rest
 // made still, and none as a close runs a batch waiting on its frame,
@@ -172,11 +173,14 @@ ShellRoot {
     property int changes: 0
     property int changesBefore: 0
     property int linesBefore: 0
+    // What the last telling said moved, and whether it was out of sight.
+    property var lastChange: null
     Connections {
         target: theQuests
 
         function onChanged() {
             root.changes += 1;
+            root.lastChange = [theQuests.changedWhy, theQuests.changedUnseen];
         }
     }
 
@@ -374,6 +378,9 @@ ShellRoot {
         if (root.waiting !== "the first reading")
             return;
         root.waiting = "the first cases";
+        // The rows owed are made shut only once a case says, each case
+        // before it counting on none being.
+        theQuests.served.aheadShutAfter = 3600000;
         try {
             const open = theQuests.everything();
             expect("the open quests, driving first",
@@ -601,9 +608,10 @@ ShellRoot {
                 JSON.stringify(Niri.acted));
             expect("its step says so", held.verbs()[0].name === "Go To Its Session" && held.verbs()[0].verb === "go to",
                 held.verbs()[0].name);
-            // What a row is isn't kept with its line: its session in
+            // What a row is is read at each telling: its session in
             // another window, slept and woken with no row told, the launcher
-            // is told its rows changed, and no line is worked out again.
+            // is told its rows changed, and that row's line alone is worked
+            // out again.
             const toldBy = root.changes;
             const linesBy = theQuests.saidKept.worked;
             Sessions.running = [Object.assign({}, Sessions.running[0], { window: { id: 8 } })];
@@ -880,8 +888,8 @@ ShellRoot {
     // turn, which makes none, though the rows' drawn hasn't followed the
     // close yet, as the order Qt tells the two in leaves open, so the row
     // stays owed; a row made, told while shut with that place's step still
-    // held, as a kept place leaves it, is owed, not made, until the
-    // launcher opens there again.
+    // held, as a kept place leaves it, is owed, not made, until its while
+    // shut is up.
     function batchWaiting() {
         const prompt = "row:quests:QEST-20261003-PROMPT";
         try {
@@ -940,6 +948,58 @@ ShellRoot {
             theLauncher.opening = false;
             expect("the stand-in's opening holds what waits on a frame, run once it ends unopened",
                 heldBack && ran, JSON.stringify([heldBack, ran]));
+            // Open, the rows owed wait no while and a turn of the rows
+            // made shut makes none; shut again, they wait theirs, and a
+            // turn makes a turn's worth, one here, the rest still owed.
+            served.aheadEachTurn = 1;
+            theLauncher.opening = true;
+            theLauncher.open = true;
+            const waitsOpen = served.aheadShutWaiting;
+            served.makeShut();
+            const whileOpen = theQuests.tally.rows - root.counted;
+            theLauncher.open = false;
+            theLauncher.opening = false;
+            const waitsShut = served.aheadShutWaiting;
+            served.makeShut();
+            expect("the rows owed wait their while only shut, where a turn makes a turn's worth",
+                whileOpen === 0 && !waitsOpen && waitsShut
+                && theQuests.tally.rows - root.counted === 1
+                && Object.keys(served.owedAhead).length === 1,
+                `${whileOpen} open, ${theQuests.tally.rows - root.counted} shut, `
+                + `${Object.keys(served.owedAhead).join(", ")} owed, `
+                + `waiting ${waitsOpen} open and ${waitsShut} shut`);
+            // The rest goes by itself a turn on, not their while again.
+            served.aheadShutTurn = 1;
+            root.settleThen(root.madeShut);
+        } catch (error) {
+            fail(error.message);
+        }
+    }
+
+    // Shut, the rows owed are made once their while is up, so opening
+    // there again makes none.
+    function madeShut() {
+        try {
+            const served = theQuests.served;
+            expect("the rows owed at the close and told shut made shut, once their while is up",
+                theQuests.tally.rows - root.counted === 2
+                && "row:quests:QEST-20261003-PROMPT" in served.made
+                && "row:quests:QEST-20261001-LAPTOP" in served.made
+                && Object.keys(served.owedAhead).length === 0,
+                `${theQuests.tally.rows - root.counted} made, `
+                + `${Object.keys(served.owedAhead).join(", ")} owed`);
+            // None owed, none waits; the first row owed shut starts its
+            // while, and its turn finds that one made already.
+            const idle = served.aheadShutWaiting;
+            served.owe("row:quests:QEST-20261001-LAPTOP");
+            const owing = served.aheadShutWaiting;
+            served.makeShut();
+            expect("a row owed while shut starts its while, none waiting before",
+                !idle && owing && Object.keys(served.owedAhead).length === 0
+                && theQuests.tally.rows - root.counted === 2,
+                JSON.stringify([idle, owing, Object.keys(served.owedAhead)]));
+            served.aheadEachTurn = 8;
+            root.counted = theQuests.tally.rows;
             theLauncher.open = true;
             root.settleThen(root.reopenedElsewhere);
         } catch (error) {
@@ -951,10 +1011,8 @@ ShellRoot {
         try {
             const before = theQuests.tally.rows;
             const served = theQuests.served;
-            expect("the rows owed at the close and told shut made ahead once open there again",
-                before - root.counted === 2 && "row:quests:QEST-20261003-PROMPT" in served.made
-                && "row:quests:QEST-20261001-LAPTOP" in served.made
-                && Object.keys(served.owedAhead).length === 0,
+            expect("open there again, the rows made shut stand and none is made",
+                before - root.counted === 0 && Object.keys(served.owedAhead).length === 0,
                 `${before - root.counted} made, ${Object.keys(served.owedAhead).join(", ")} owed`);
             theLauncher.held = [];
             theLauncher.wanting = true;
@@ -993,6 +1051,53 @@ ShellRoot {
                     after]) === JSON.stringify([[rested[0], rested[1], true],
                     [rested[0], rested[1], true], every, every]),
                 JSON.stringify([rested, stepped, letGo, toldAgain, after]));
+            // A step let go again, the rows said whole, then a session in
+            // another window: the first telling after has nothing kept to
+            // tell by, and tells the launcher all the same.
+            const moving = theQuests.all.find(row => row.is === "window:7");
+            theLauncher.held = [{ row: { from: theQuests } },
+                { row: { key: steady.key }, rows: steady.verbs() }];
+            wake();
+            theLauncher.held = [];
+            wake();
+            const movedBy = root.changes;
+            Sessions.running = [Object.assign({}, Sessions.running[0], { window: { id: 9 } })];
+            wake();
+            expect("a row that moved is told at the first telling after a step is let go",
+                root.changes === movedBy + 1 && moving?.is === "window:9",
+                JSON.stringify([root.changes - movedBy, moving?.is]));
+            // Asleep, another quest is told; the step below the row that
+            // moved waits on that telling.
+            theLauncher.wanting = false;
+            root.told = [];
+            root.toldFor = "row:quests:QEST-20261004-STICK";
+            root.toldWaits = () => root.steppedAsAnotherMoved(moving);
+            tell("quest", { changed: [{ key: "quest:QEST-20261004-STICK",
+                title: "Wait on the stick a while" }] });
+        } catch (error) {
+            fail(error.message);
+        }
+    }
+
+    // Stepped below a row as another's moved: the launcher is told its own
+    // rows changed as it stepped, out of sight, since the held row's own
+    // line is what was told last, its session's new window in it. Compared
+    // with what was said whole before that telling, the change would read
+    // as the key's act on screen.
+    function steppedAsAnotherMoved(moving) {
+        try {
+            const toldBy = root.changes;
+            theLauncher.held = [{ row: { from: theQuests } },
+                { row: { key: moving.key }, rows: moving.verbs() }];
+            theLauncher.wanting = true;
+            expect("a step below a row told since, as another's moved, is told out of sight",
+                root.changes === toldBy + 1 && JSON.stringify(root.lastChange)
+                === JSON.stringify(["its own rows as it stepped", true]),
+                JSON.stringify([root.changes - toldBy, root.lastChange]));
+            theLauncher.held = [];
+            Sessions.running = [Object.assign({}, Sessions.running[0], { window: { id: 7 } })];
+            theLauncher.wanting = false;
+            theLauncher.wanting = true;
             heardShutNext();
         } catch (error) {
             fail(error.message);

@@ -201,17 +201,18 @@ fn a_machine_in_two_realms_says_which_its_stop_never_reached() {
 fn what_a_far_machine_says_or_calls_itself_reaches_joels_line_plain() {
     let (_, _, stopping, resuming) = stopped_and_resumed("forged", |mac| {
         mac.refusing = Some("machine=mac");
-        mac.refusal = Some("refused\r\u{1b}[2K\u{202e}\n<3>forged");
+        mac.refusal = Some("refused\r\u{1b}[2K\u{202e}there\n<3>forged");
     });
     assert_eq!(
         (stopping.as_str(), resuming.as_str()),
         (
-            "stopping 2 sessions on here; mac couldn't stop there: refused [2K, so its \
+            "stopping 2 sessions on here; mac couldn't stop there: refused there, so its \
              agents may run on",
-            "resuming every session on here; mac couldn't resume there: refused [2K, \
+            "resuming every session on here; mac couldn't resume there: refused there, \
              tried again each minute"
         ),
-        "why a machine refused is one plain line, and nothing after its first"
+        "why a machine refused is one plain line, without the sequence that would wipe \
+         it from a terminal, and nothing after its first"
     );
 
     let took = [
