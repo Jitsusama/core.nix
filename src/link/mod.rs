@@ -53275,10 +53275,21 @@ mod tests {
     // room's does, and a Have said again each drew the next two
     // hundred at once, so the burst could come back under the load
     // the pace was for; and the bound above could not fail for a
-    // day of 450 (F3, F10). Here the watch overflows twice before
-    // any keep, and a line said after is waited on, which the link
-    // takes up behind both: one slice has gone and no more. The log
-    // says the reading as it begins (F6, F14).
+    // day of 450 (F3, F10). Here the watch overflows and a Have is
+    // said again, each a catch-up of its own, ahead of any keep and
+    // again behind a keep's own slice: none sends a line of the day.
+    // A catch-up sends what is within reach ahead of the day, and
+    // changes told together are one, so each is waited out by two
+    // lines said one behind the other: the second is taken up only
+    // once the catch-up before it is written whole (council 000112,
+    // F1, F6, F7 and F15, and a hand mutant that lived there, the
+    // flag lowered behind a keep's catch-up). The log says the
+    // reading as it begins (council 000110, F6 and F14). Each keep
+    // here is one move of the clock, read to its slice's last line:
+    // a keep read to the machine it says ends on a machine no keep
+    // said, the one a link opens with, and the round after moves
+    // the clock again, so two slices are heard where one was asked
+    // (council 000115, F2, F9 and F21).
     #[tokio::test(start_paused = true)]
     async fn a_slice_of_a_days_reading_goes_at_a_keep_and_at_no_catch_up_between() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -53287,13 +53298,32 @@ mod tests {
         let skiff = skiff_among_rooms();
         let own = own_said_since(&skiff, 3 * HOUR, 450);
         let before = crate::lines::said().len();
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
 
-        skiff.overflow();
-        skiff.overflow();
-        let after = own_said_ago(&skiff, 0, 9_000);
-        let heard = heard_until(&mut lines, |frame| message_of(frame, &after)).await;
+        // What skiff says through a catch-up `started` begins, to
+        // the second of two lines said behind it.
+        let mut said = 9_000;
+        let mut through = async |lines: &mut FarLines, started: Option<Frame>| {
+            let mut heard = Vec::new();
+            match started {
+                Some(have) => says(&mut writing, &[have]).await,
+                None => skiff.overflow(),
+            }
+            for _ in 0..2 {
+                said += 1;
+                let after = own_said_ago(&skiff, 0, said);
+                heard.extend(heard_until(lines, |frame| message_of(frame, &after)).await);
+            }
+            heard
+        };
+        let again = || Frame::Have {
+            messages: Vec::new(),
+            living: Some(Vec::new()),
+        };
 
+        let mut heard = through(&mut lines, None).await;
+        heard.extend(through(&mut lines, Some(again())).await);
+        heard.extend(through(&mut lines, None).await);
         assert_eq!(
             own_among(&heard, &own),
             (0..200).collect::<Vec<_>>(),
@@ -53310,13 +53340,32 @@ mod tests {
             "the log says a reading of more than a slice as it begins"
         );
 
-        // A machine said ahead of a keep may still wait to be read,
-        // so the keeps are read until one sends any of the day.
-        let heard = keeps_until(&mut lines, |heard| !own_among(heard, &own).is_empty()).await;
+        // One keep, by one move of the clock, read to the last
+        // line of its slice and no further.
+        let keep_to = async |lines: &mut FarLines, last: &str| {
+            tokio::time::advance(KEEP_EVERY).await;
+            heard_until(lines, |frame| message_of(frame, last)).await
+        };
+        let heard = keep_to(&mut lines, &own[399]).await;
         assert_eq!(
             own_among(&heard, &own),
             (200..400).collect::<Vec<_>>(),
             "the keep after sent other than the next slice"
+        );
+
+        // And behind a keep's own slice as behind the first.
+        let mut heard = through(&mut lines, Some(again())).await;
+        heard.extend(through(&mut lines, None).await);
+        assert_eq!(
+            own_among(&heard, &own),
+            Vec::<usize>::new(),
+            "a catch-up behind a keep's slice sent more of its day"
+        );
+        let heard = keep_to(&mut lines, &own[449]).await;
+        assert_eq!(
+            own_among(&heard, &own),
+            (400..450).collect::<Vec<_>>(),
+            "the keep after that sent other than the last of its day"
         );
     }
 
@@ -53324,43 +53373,54 @@ mod tests {
     // what its home wasn't heard past: each slice is marked as sent
     // once the link stood two keeps past it, at the keep after with
     // its home heard since the one before, and the next link reads
-    // on from there.
+    // on from there. Each keep here is one move of the clock, read
+    // to its slice's last line, as above. A keep lays its mark
+    // ahead of its slice, so a slice read to its end has its keep's
+    // mark behind it: one that sent its slice first would count
+    // itself past it and mark it a keep early, and with it the
+    // slice before (council 000120, F26 and F33).
     #[tokio::test(start_paused = true)]
     async fn a_reading_cut_short_is_read_on_from_the_last_slice_its_home_was_heard_past() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let room = dir.path().join("room");
         made_by_tern(&room);
         let skiff = skiff_among_rooms();
-        let own = own_said_since(&skiff, 3 * HOUR, 450);
+        let own = own_said_since(&skiff, 3 * HOUR, 850);
         let (end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
-        for keep in 0..2 {
-            heard_saying(&skiff, &mut writing, &format!("heard-{keep}")).await;
-            through_keeps(&mut lines, 1).await;
-        }
-        assert_eq!(
-            skiff.told_whole_until("tern"),
-            None,
-            "a slice was marked as sent before the link stood two keeps past it"
-        );
-        for keep in 2..60 {
-            if skiff.told_whole_until("tern").is_some() {
-                break;
-            }
-            heard_saying(&skiff, &mut writing, &format!("heard-{keep}")).await;
-            through_keeps(&mut lines, 1).await;
-        }
-        assert_eq!(
-            skiff.told_whole_until("tern"),
-            store::folders::sent_at(&own[199]),
-            "the first mark is of the first slice, where its last line was sent"
-        );
+        heard_until(&mut lines, |frame| message_of(frame, &own[199])).await;
 
+        // A word of its home's, taken, and then one keep, read to
+        // `last`; what is marked as sent by then.
+        let mut keeps = 0;
+        let mut keep_to = async |lines: &mut FarLines, last: &str| {
+            keeps += 1;
+            heard_saying(&skiff, &mut writing, &format!("heard-{keeps}")).await;
+            tokio::time::advance(KEEP_EVERY).await;
+            heard_until(lines, |frame| message_of(frame, last)).await;
+            skiff.told_whole_until("tern")
+        };
+        assert_eq!(
+            keep_to(&mut lines, &own[399]).await,
+            None,
+            "the first keep past a slice marked it"
+        );
+        assert_eq!(
+            keep_to(&mut lines, &own[599]).await,
+            None,
+            "the second keep past a slice marked it"
+        );
+        assert_eq!(
+            keep_to(&mut lines, &own[799]).await,
+            store::folders::sent_at(&own[199]),
+            "the keep after marked other than the one slice two keeps had passed"
+        );
         end.abort();
         let _ = end.await;
+
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
         let mut went = Vec::new();
         for _ in 0..60 {
-            if went.len() > 250 {
+            if went.len() >= own.len() - 199 {
                 break;
             }
             went.extend(own_among(&through_keeps(&mut lines, 1).await, &own));
