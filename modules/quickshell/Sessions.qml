@@ -666,6 +666,8 @@ Singleton {
         kind: ["reopen", "restoring", "to-reopen", "arrangement", "kept-places", "want"]
         watching: ({ place: "agents" })
         answersWhole: true
+        // Answering again, it hears the asks it wasn't there for.
+        onTold: root.wantsHeardAgain()
     }
     readonly property var offered: {
         void reopenKind.revision;
@@ -914,12 +916,13 @@ Singleton {
     // only where the ask he names is the one standing, so one named
     // otherwise is held to that name alone.
     function putOffWant(address, known) {
-        reopenKind.ask({ ask: "not-now", address: String(address), known: String(known ?? "") });
         // Asked just now, so not again until the daemon has said it's put
-        // off: held before the ask is kept, which looks for what to ask.
+        // off: held before the ask is kept, which looks for what to ask,
+        // and before it's asked, which says at once where nothing heard.
         if (String(known ?? "") !== "")
             wantsAgain = Object.assign({}, wantsAgain,
                 { [String(address).toUpperCase()]: String(known) });
+        wantsAsk(String(address), String(known ?? ""));
         const stands = wantRecords[String(address).toUpperCase()];
         wantsLeave(WantsLeft.left(wantsLeft, address, { known: known,
             wants: String(stands?.known ?? "") === String(known ?? "") ? stands?.wants : "" },
@@ -929,13 +932,38 @@ Singleton {
     // yet said are, a name by address: once its hour for one is over it
     // says so, and is asked again, so Agents' own row for that ask stays
     // as quiet as For You is (WantsLeft.js's again says why). Looked for
-    // as the daemon's records move and as the asks put off do.
+    // as the daemon's records move and as the asks put off do, though
+    // not while it's away with one unheard, which its next words ask.
     property var wantsAgain: ({})
     function wantsRenew() {
+        if (wantsUnheard)
+            return;
         const due = WantsLeft.again(wantsLeft, wantRecords, wantsAgain);
         wantsAgain = due.asked;
-        for (const one of due.ask)
-            reopenKind.ask({ ask: "not-now", address: one.address, known: one.known });
+        for (const one of due.ask) {
+            console.info(`sessions: ${one.address}'s ask, put off, is put off again in Agents`);
+            wantsAsk(one.address, one.known);
+        }
+    }
+    // Asks the daemon to put an ask off. One it wasn't there to hear is
+    // held as asked no longer, and asked again as it next says anything
+    // (WantsLeft.js's unheard says why).
+    property bool wantsUnheard: false
+    function wantsAsk(address, known) {
+        reopenKind.ask({ ask: "not-now", address: address, known: known },
+            answer => root.wantsHeard(address, known, answer));
+    }
+    function wantsHeard(address, known, answer) {
+        if (answer !== null)
+            return;
+        wantsAgain = WantsLeft.unheard(wantsAgain, address, known);
+        wantsUnheard = true;
+    }
+    function wantsHeardAgain() {
+        if (!wantsUnheard)
+            return;
+        wantsUnheard = false;
+        wantsRenew();
     }
     // The time an ask is put off at: now, but for a case that says its own.
     property var wantsClock: () => Date.now()
