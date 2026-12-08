@@ -1,0 +1,147 @@
+//! The quests the node's cells work on, as the finder lists them: a
+//! quest is a row where a cell says it works on it. Each is read from
+//! the `quest` a session's cell says, so the portal asks the node for
+//! nothing more than the cells it already watches.
+
+use std::collections::HashMap;
+
+use crate::cells::{Cell, Standing};
+
+/// A quest a cell works on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Quest {
+    /// Its id, as its cells' sessions say it.
+    pub id: String,
+    /// What it's called: the name most of its cells go by, and of
+    /// names as many go by, the one its worst cell does.
+    pub name: String,
+    /// Its cells, in the order the finder lists cells in, so the first
+    /// is the one that stands worst.
+    pub cells: Vec<Cell>,
+}
+
+impl Quest {
+    /// How it stands: as the worst of its cells does.
+    pub fn worst(&self) -> Standing {
+        let first = self.cells.first();
+        first.map_or(Standing::Unsaid, |cell| cell.standing)
+    }
+}
+
+/// The name most of `cells` go by, and of names as many go by, the
+/// one the first of them does. The cells come worst first, so a quest
+/// whose cells each have a name of their own is called what the cell
+/// its mark stands for is, and typing what that row says finds it.
+fn called(cells: &[Cell]) -> String {
+    let mut times: HashMap<&str, usize> = HashMap::new();
+    for cell in cells {
+        *times.entry(&cell.name).or_default() += 1;
+    }
+    let most = times.values().copied().max();
+    let goes_by = |cell: &&Cell| times.get(cell.name.as_str()).copied() == most;
+    let first = cells.iter().find(goes_by);
+    first.map(|cell| cell.name.clone()).unwrap_or_default()
+}
+
+/// The quests `cells` work on. The cells come in the order the finder
+/// lists them, and each quest stands where the first of its cells
+/// does, so the quests are in the order of their worst cells. A cell
+/// that says no quest is in none.
+pub fn among(cells: &[Cell]) -> Vec<Quest> {
+    let mut quests: Vec<Quest> = Vec::new();
+    for cell in cells.iter().filter(|cell| !cell.quest.is_empty()) {
+        if let Some(quest) = quests.iter_mut().find(|quest| quest.id == cell.quest) {
+            quest.cells.push(cell.clone());
+        } else {
+            quests.push(Quest {
+                id: cell.quest.clone(),
+                name: String::new(),
+                cells: vec![cell.clone()],
+            });
+        }
+    }
+    for quest in &mut quests {
+        quest.name = called(&quest.cells);
+    }
+    quests
+}
+
+/// Whether a quest answers what's typed: every word of it is held by
+/// its name, its id, or the name or address of a cell of its,
+/// whatever the case, so a cell he knows finds the quest it works on.
+pub fn answers(quest: &Quest, typed: &str) -> bool {
+    let cells = quest.cells.iter();
+    let cells = cells.flat_map(|cell| [cell.name.as_str(), cell.address.as_str()]);
+    let said: Vec<&str> = [quest.name.as_str(), quest.id.as_str()]
+        .into_iter()
+        .chain(cells)
+        .collect();
+    let said = said.join(" ").to_lowercase();
+    let mut words = typed.split_whitespace();
+    words.all(|word| said.contains(&word.to_lowercase()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn working(address: &str, name: &str, standing: Standing, quest: &str) -> Cell {
+        Cell {
+            address: address.to_owned(),
+            name: name.to_owned(),
+            session: format!("id-{address}"),
+            standing,
+            quest: quest.to_owned(),
+        }
+    }
+
+    #[test]
+    fn a_quest_is_a_row_where_a_cell_works_on_it_in_the_order_of_its_worst_cell() {
+        let cells = [
+            working("MIRROR", "The Mirror Builds", Standing::NeedsYou, "QEST-B"),
+            working("GATE01", "Gate on a Room", Standing::Stuck, "QEST-A"),
+            working("LONE01", "A Cell of No Quest", Standing::Stuck, ""),
+            working("GATE02", "Gate on a Room", Standing::Moving, "QEST-A"),
+            working("MIRR02", "The Mirror Builds", Standing::Quiet, "QEST-B"),
+        ];
+        let quests = among(&cells);
+        let said = |quest: &Quest| {
+            let cells: Vec<&str> = quest.cells.iter().map(|cell| &*cell.address).collect();
+            format!(
+                "{} {} {:?} {}",
+                quest.id,
+                quest.name,
+                quest.worst(),
+                cells.join(",")
+            )
+        };
+        assert_eq!(
+            quests.iter().map(said).collect::<Vec<_>>(),
+            [
+                "QEST-B The Mirror Builds NeedsYou MIRROR,MIRR02",
+                "QEST-A Gate on a Room Stuck GATE01,GATE02",
+            ]
+        );
+        assert_eq!(among(&cells[2..3]), [], "a cell of no quest made one");
+    }
+
+    #[test]
+    fn a_quest_is_called_what_most_of_its_cells_are_and_answers_by_name_or_id() {
+        let cells = [
+            working("STEW01", "Steward", Standing::Moving, "QEST-C"),
+            working("WORK01", "Harbour Opens", Standing::Quiet, "QEST-C"),
+            working("WORK02", "Harbour Opens", Standing::Quiet, "QEST-C"),
+        ];
+        let quests = among(&cells);
+        assert_eq!(quests[0].name, "Harbour Opens");
+        // Of names as many go by, the one its first cell does, which
+        // is the one its mark stands for.
+        assert_eq!(among(&cells[..2])[0].name, "Steward");
+        let quest = &quests[0];
+        assert!(answers(quest, "  "), "nothing typed is answered by all");
+        assert!(answers(quest, "OPENS harb"), "words of its name, any case");
+        assert!(answers(quest, "qest-c"), "its id");
+        assert!(answers(quest, "steward work02"), "a cell's name or address");
+        assert!(!answers(quest, "harbour mirror"), "a word it doesn't hold");
+    }
+}

@@ -812,9 +812,8 @@ without a rebuild:
   reads the same string; what matches the bytes as text looks for the
   escape. JSON's own escapes stop at U+001F and would leave C1 controls,
   DEL and direction marks as written. A command that writes JSON by
-  another road than `answer` and `line` writes it through the same;
-  `launcher` still asks the kit of each character by itself, so it
-  writes a real flag's tags as escapes too.
+  another road than `answer` and `line` writes it through the same, as
+  `launcher` does.
 
 ## How It Reads
 
