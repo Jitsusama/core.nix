@@ -430,10 +430,20 @@ fn now_ms() -> u64 {
     u64::try_from(since.as_millis()).expect("a time that fits")
 }
 
+/// When the stop said at `at` last had agents' starts asked, by the
+/// record of it kept under `kept`.
+fn starts_asked(kept: &Path, at: u64) -> Option<u64> {
+    let record = kept.join(format!("paused/{}.json", pause::id(at)));
+    let paused: Value = serde_json::from_str(&fs::read_to_string(record).ok()?).ok()?;
+    paused["starts_asked"].as_u64()
+}
+
 // The daemon's own loop, and not a look a case drives: only this holds
-// that the loop hands its look the time it is and programs that are
-// run on the machine, given the time to answer. That it looks at all
-// and journals what a look says, the case above holds too.
+// that the loop hands its look the time it is, at each look, and
+// programs that are run on the machine and whose answers it reads.
+// That it looks at all and journals what a look says, the case above
+// holds too. How long the loop gives a program to answer isn't held,
+// past the stand-ins' own few milliseconds.
 #[test]
 fn a_stop_on_everything_that_stands_is_held_by_the_machines_programs_at_the_time_it_is() {
     let dir = state("tend-holds");
@@ -441,19 +451,26 @@ fn a_stop_on_everything_that_stands_is_held_by_the_machines_programs_at_the_time
     let written = pause_plan::written(&dir);
     let plan = pause::Plan::from_json(&fs::read_to_string(&written).expect("a plan"))
         .expect("a plan that reads");
-    // Said over a minute ago, so the daemon's first look asks mycelium
-    // to refuse agents' starts again, and notes when it asked.
-    let began = now_ms();
-    let at = began - 61_000;
-    let mut runs = pause::System {
-        limit: Duration::from_secs(6),
+    // Said two minutes ago, so the daemon's next look asks mycelium to
+    // refuse agents' starts again, and notes when it asked: a minute
+    // more than that waits, so a clock stepped back by less during the
+    // case fails the times below and not the wait for them.
+    let stop = || {
+        let began = now_ms();
+        let at = began - 120_000;
+        let mut runs = pause::System {
+            limit: Duration::from_secs(6),
+        };
+        let took =
+            pause::stop(&plan, &kept, &pause::id(at), "here", at, &mut runs).expect("a stop");
+        assert!(
+            took.len() == 1 && took[0].failed.is_empty(),
+            "a stop on everything stands: {took:?}"
+        );
+        (began, at)
     };
-    let took = pause::stop(&plan, &kept, &pause::id(at), "here", at, &mut runs).expect("a stop");
-    assert!(
-        took.len() == 1 && took[0].failed.is_empty(),
-        "a stop on everything stands before the daemon starts: {took:?}"
-    );
     let asked = || fs::read_to_string(dir.join("asked")).unwrap_or_default();
+    let (began, at) = stop();
     let before = asked().lines().count();
     let socket = dir.join("pineapple.sock");
     let mut command = serving(&dir, &socket, &written);
@@ -472,17 +489,29 @@ fn a_stop_on_everything_that_stands_is_held_by_the_machines_programs_at_the_time
         "the daemon's look never asked mycelium how agents' starts stand",
         || since("mycelium starts list"),
     );
-    let noted = fs::read_dir(kept.join("paused"))
-        .expect("what the stop paused")
-        .flatten()
-        .filter(|entry| entry.path().extension().is_some_and(|kind| kind == "json"))
-        .filter_map(|entry| fs::read_to_string(entry.path()).ok())
-        .filter_map(|text| serde_json::from_str::<Value>(&text).ok())
-        .find_map(|paused| paused["starts_asked"].as_u64());
-    assert!(
-        noted.is_some_and(|noted| began <= noted && noted <= now_ms()),
-        "the look notes it asked at the time it is, between {began} and now, and not at \
-         the stop's {at} or a time of its own: {noted:?}"
+    // The stand-in lists them open, and only a look that read that
+    // asks them refused.
+    until(
+        "the daemon's look never read mycelium's answer that agents' starts stand open",
+        || since("mycelium starts stop"),
     );
+    let within = |began: u64, at: u64| {
+        until(
+            "the daemon's look never noted that it asked agents' starts refused again",
+            || starts_asked(&kept, at).is_some_and(|noted| noted != at),
+        );
+        let (noted, ended) = (starts_asked(&kept, at), now_ms());
+        assert!(
+            noted.is_some_and(|noted| began <= noted && noted <= ended),
+            "the look notes it asked at the time it is, between {began} and {ended}, and \
+             not at the stop's {at} or a time of its own: {noted:?}"
+        );
+    };
+    within(began, at);
+    // A stop said once the daemon looks is asked at a look after the
+    // first, which a loop that read the time once, as it began, would
+    // note at that time.
+    let (later, at) = stop();
+    within(later, at);
     drop(daemon);
 }
