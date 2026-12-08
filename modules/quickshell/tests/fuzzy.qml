@@ -287,9 +287,10 @@ QtObject {
         for (const [query, text] of unseen)
             if (Fuzzy.match(Fuzzy.prepare(text), Fuzzy.words(query), true).score >= 0)
                 failures.push(`"${query}" started a word after an unseen character in "${text}"`);
-        // A hyphen or an apostrophe past ASCII is typed as a keyboard's,
-        // so a row's name written with one is closed up among its keywords
-        // as one written in ASCII is (Provider.qml's thing).
+        // A hyphen or an apostrophe past ASCII is typed as a keyboard's:
+        // these are the words Provider.qml's thing closes up among a
+        // row's keywords, so a name written with one gains what one
+        // written in ASCII does.
         const alike = Fuzzy.words("Join a Wi\u2011Fi e\u2010mail What\u2019s").join(" ");
         if (alike !== "join a wi-fi e-mail what's")
             failures.push(`a hyphen and an apostrophe past ASCII were typed as "${alike}"`);
@@ -383,8 +384,14 @@ QtObject {
             // long dash is the name's, as its plural is.
             ["reviews", curled, ""], ["reviews ch", curled, "changes"],
             ["drafts", dashed, ""], ["draft la", dashed, "later"],
-            // A hyphen past ASCII closes up as ASCII's does.
-            ["wifi", unbroken, ""], ["wire", unbroken, "wireless"],
+            // A hyphen past ASCII closes up as ASCII's does, and a word
+            // of the row's own is said as the row writes it, its hyphen
+            // or apostrophe past ASCII kept, also where a letter's lower
+            // case is two and the text is made from its codes.
+            ["wifi", unbroken, ""],
+            ["mail", ["Thunderbird", "thunderbird e\u2010mail"], "e\u2010mail"],
+            ["what's", ["News", "news what\u2019s new"], "what\u2019s"],
+            ["what", ["Writer", "\u0130stanbul writer what\u2019s"], "what\u2019s"],
             // A name another program wrote is read no further than a row
             // draws it, however long its run of marks, and its other
             // words no further than a bounded run: a word past either is
