@@ -4771,7 +4771,33 @@ Three seams shape a link:
   own store holds, so only sessions of this realm cross, and no flow
   between realms widens. A link's far end that is a worker telling of
   a session as `relayedFrom` anywhere is a word it can't say, dropped,
-  and no node tells a stub again, so a stub is one hop. Where a
+  and no node tells a stub again, so a stub is one hop. A node that
+  tells stubs keeps one kind of that word, for its list alone: a
+  worker's, of a session on a machine the worker said it links
+  itself (`links`), which is neither end of the link, which the node
+  made or let in, and which no link of the node's own reaches
+  now. The word may say the session's id, the
+  addresses it goes by, eight at most, no groups, `relayedFrom`, a
+  state and a title, an id or an address 128 bytes at most, and
+  nothing beside. One that says a fence, a lease, a holder, a
+  starter or any field else is dropped whole, and so is one of a
+  session the node holds a presence of, by its id or by an address
+  it says, or holds as gone. What is kept is those fields built
+  again, with `toldBy` naming the worker and `at` the time the node
+  heard it, in the node's memory and
+  in no store, so nothing that judges a session reads it: no carry
+  is judged arrived or never left by it, no hold, start, wake, count
+  or purge sees it, no end is noted as it goes and none is taken
+  back as it comes, and no link is told it. Only the reply to
+  `"Shown"` holds it, a request of its own, since a carry, a count
+  and a balance read the reply to `"Sessions"`; one is left out
+  there whose id or address a session held goes by, or whose
+  machine the node has come to link itself. It goes as the
+  worker says the session ended, says `links` without its machine,
+  or ends its link. One worker is kept 64 of one machine and 1,024
+  in all, and every worker 4,096, counted apart from the presences
+  and stubs held, so none takes a place of theirs; one dropped is
+  said in the log with why. Where a
   machine is told a stub of a session and links that session's own
   machine too, that machine's own word is the one kept, whichever
   came first. It takes the place of a stub that names it, and the
@@ -8897,6 +8923,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | Request | Reply |
 | --- | --- |
 | `"Sessions"` | `{"Sessions": [session]}`, this machine's and others' |
+| `"Shown"` | `{"Shown": [session]}`, those workers tell of rooms they link |
 | `"Machine"` | `{"Machine": machine}`, this machine as measured now |
 | `"Machines"` | `{"Machines": [machine]}`, this machine first, then each other |
 | `"Builders"` | `{"Builders": [builder]}`, the builders it sends Nix builds to |

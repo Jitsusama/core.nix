@@ -1271,7 +1271,7 @@ fn stub_of(presence: &Presence, machine: &str, own: &[String]) -> Value {
 
 /// `text` as a log line shows it, its controls escaped, cut to
 /// [`TITLE_MOST`] characters.
-fn shown(text: &str) -> String {
+pub(super) fn shown(text: &str) -> String {
     let cut: String = text.chars().take(TITLE_MOST).collect();
     crate::declared::controls_escaped(&cut)
 }

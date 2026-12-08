@@ -104,6 +104,12 @@ impl std::fmt::Display for Stands {
 pub enum Request {
     /// Every session the node knows of, on this machine and others.
     Sessions,
+    /// Each session a worker of the node tells it of, living on a
+    /// machine that worker links itself and the node doesn't: rows for
+    /// a list a person reads beside the node's sessions, which it
+    /// holds none of them as, so no ask that judges a session reads
+    /// them.
+    Shown,
     /// What this machine is, as its node measures it now.
     Machine,
     /// What every machine of the realm is: this one measured now, then
@@ -1678,6 +1684,8 @@ impl From<Refusal> for Answer {
 pub enum Response {
     /// The sessions asked for.
     Sessions(Vec<Session>),
+    /// The sessions shown beside those the node holds.
+    Shown(Vec<Session>),
     /// This machine, boxed since it is far larger than any other answer.
     Machine(Box<Machine>),
     /// Every machine, this one first.

@@ -116,6 +116,7 @@ fn linked(skiff: (&Memory, &Path, &Path), tern: &Path, shares: Places) {
         lender: None,
         gates: None,
         relays: false,
+        shown: None,
     };
     let member = |machine: &str| Realm {
         name: "work".to_owned(),

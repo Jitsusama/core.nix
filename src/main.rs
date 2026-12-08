@@ -5245,6 +5245,7 @@ fn run_link(
         // Nor tells of other machines' sessions, which only the node's
         // own links know whether to.
         relays: false,
+        shown: None,
     };
     let proven = |far: &String| Proven {
         by: membership.clone(),

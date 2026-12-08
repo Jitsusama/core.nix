@@ -143,6 +143,10 @@ pub struct Starting {
     /// of who it is: only a node's own links do, never one another machine
     /// dialled.
     pub relays: bool,
+    /// Where such a node keeps what a worker tells it of the sessions
+    /// living on a machine that worker links itself, for its list alone
+    /// ([`super::shown`]); none for any other, which takes no such word.
+    pub shown: Option<super::shown::Shown>,
 }
 
 /// How a link carries what this machine's node asks of the other machine.

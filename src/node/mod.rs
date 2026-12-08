@@ -5551,6 +5551,10 @@ struct Shared<S> {
     /// so its links tell each other's machines of their sessions
     /// ([`Starting::relays`]).
     relays: Relays,
+    /// What its workers tell it of the sessions living on machines
+    /// they link themselves, which its list alone reads
+    /// ([`link::shown`]).
+    shown: link::shown::Shown,
     /// The gates this machine answers its workers, if it answers any.
     gates: Option<Arc<crate::gate::Gates>>,
     /// What it takes a signed build with when asked.
@@ -8330,6 +8334,7 @@ impl<S: Store> Shared<S> {
             lender,
             handed: Arc::new(crate::lend::lender::Lender::handed(unattended, apart)),
             relays,
+            shown: link::shown::Shown::default(),
             gates,
             revision: crate::take::revision_run_by(&builds),
             builds,
@@ -12224,11 +12229,22 @@ impl<S: Store> Shared<S> {
         as_line(&answer)
     }
 
+    /// Each session to list beside those this node holds: one a
+    /// worker tells it of that lives on a machine the worker links
+    /// itself and this node doesn't ([`link::shown`]). Only a client
+    /// asking for these reads them: the sessions the node answers
+    /// any other ask by hold none, so nothing that judges one does.
+    fn shown_beside(&self) -> Vec<Session> {
+        let held = self.lock().state.sessions();
+        (self.shown).beside(&held, &self.machine, || self.store.claimed_here())
+    }
+
     fn answer(&self, request: Request) -> Reply {
         #[cfg(test)]
         ANSWERED_HERE.set(ANSWERED_HERE.get() + 1);
         match request {
             Request::Sessions => Ok(Response::Sessions(self.lock().state.sessions())),
+            Request::Shown => Ok(Response::Shown(self.shown_beside())),
             Request::Machine => Ok(Response::Machine(Box::new(self.measure()))),
             // A carry's hands read the realm through this, so it answers
             // each machine as a carry reads it.
@@ -12478,6 +12494,7 @@ impl<S: Store> Shared<S> {
             lender: (self.lender.clone()).or_else(|| Some(Arc::clone(&self.handed))),
             gates: self.gates.clone(),
             relays: self.relays == Relays::Stubs,
+            shown: (self.relays == Relays::Stubs).then(|| self.shown.clone()),
         }
     }
 
@@ -25423,6 +25440,7 @@ mod tests {
                     lender: None,
                     gates: None,
                     relays: false,
+                    shown: None,
                 };
                 // The test judges the link by what crosses it.
                 let _ = if proven {
@@ -25795,6 +25813,7 @@ mod tests {
             lender: None,
             gates: None,
             relays: false,
+            shown: None,
         }
     }
 
@@ -27797,6 +27816,7 @@ mod tests {
             lender: None,
             gates: None,
             relays: false,
+            shown: None,
         };
         let membership = Realm {
             name: "work".to_owned(),
@@ -59782,6 +59802,7 @@ exec sleep 30 >/dev/null 2>&1
             lender: None,
             gates: None,
             relays: false,
+            shown: None,
         };
         let there: link::starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
         let near_end = starting(

@@ -79,6 +79,7 @@ mod runs;
 mod said_again;
 mod set_aside;
 pub mod share_pace;
+pub mod shown;
 #[cfg(test)]
 mod stand_in;
 mod started;
@@ -1759,6 +1760,12 @@ async fn run_paced(
             .as_ref()
             .is_some_and(|starting| starting.relays)
             .then(HashSet::new),
+        tells_shown: starting
+            .as_ref()
+            .and_then(|starting| starting.shown.as_ref())
+            .filter(|_| worker)
+            .map(|shown| shown.teller(&other.machine)),
+        shown_gone: shown::Gone::default(),
         left_out: left_out::Gathered::default(),
         linked: stubs::Linked::default(),
         stubs_lapse: None,
@@ -4825,6 +4832,13 @@ struct End<S: Store> {
     /// none where this end's node is another's worker, so tells no link
     /// of the sessions living through its others ([`stubs`]).
     unstubbed: Option<HashSet<String>>,
+    /// What the other end, a worker, tells of the sessions living on
+    /// machines it links itself, kept for the node's list alone
+    /// ([`shown`]); none where this end's node keeps no such word, or
+    /// the link isn't one to a worker.
+    tells_shown: Option<shown::Teller>,
+    /// The sessions held as gone, as last read to weigh such a word.
+    shown_gone: shown::Gone,
     /// How many of those the log has yet to say, and why each was
     /// left out ([`left_out`]).
     left_out: left_out::Gathered,
@@ -6666,6 +6680,73 @@ impl<S: Store> End<S> {
         })))
     }
 
+    /// What becomes of `body`, a worker's word of `session` as living
+    /// on another machine, `bare` where its frame held nothing beside
+    /// it: kept for the node's list alone ([`shown`]) where this end's
+    /// node keeps such words and it is one, and let go, said here,
+    /// where not. Kept in no store, so it is judged by nothing, and no
+    /// word of it is passed on.
+    async fn shown_or_dropped(&mut self, session: &str, body: &Value, bare: bool) -> Refused {
+        let other = self.other.clone();
+        let dropped = |why: &str| Refused::Dropped(format!("{other} told of {session} {why}"));
+        if self.tells_shown.is_none() {
+            return dropped("as relayed from another machine, which a worker can't");
+        }
+        let (reading, gone) = match self.held_and_gone().await {
+            Ok(held) => held,
+            Err(error) => {
+                let why = format!(
+                    "as living on another machine, which can't be weighed while the \
+                     sessions held here go unread: {error}"
+                );
+                return dropped(&why);
+            }
+        };
+        let door = shown::Door {
+            here: &self.here,
+            teller: &other,
+            links: &self.linked.there,
+        };
+        let (store, lost) = (&self.store, stubs::out_of_reach(&reading.presences));
+        let told = shown::told(
+            (session, body, bare),
+            door,
+            |machine| store.is_worker(machine) || store.admitted_at(machine).is_some(),
+            |machine| {
+                store.claimed_here().contains(machine)
+                    || (!lost.contains(machine) && link_stands(store, machine))
+            },
+        );
+        let kept = told.and_then(|told| match told.held_as(&reading.presences, &gone) {
+            Some(why) => Err(why),
+            None => (self.tells_shown.as_ref()).map_or(Ok(()), |teller| teller.keep(told)),
+        });
+        match kept {
+            Ok(()) => Refused::Unsaid,
+            Err(why) => dropped(&why),
+        }
+    }
+
+    /// The presences held here and the ids of the sessions held as
+    /// gone, each read away from this end's thread, the second only
+    /// once presence moved since it was last read.
+    async fn held_and_gone(&mut self) -> io::Result<(Arc<Reading>, Arc<HashSet<String>>)> {
+        let moved = self.store.presence_moved();
+        let read = self.shown_gone.read_at(moved);
+        let (store, unread) = (self.store.clone(), read.is_none());
+        let (reading, gone) = tokio::task::spawn_blocking(move || {
+            let gone = unread.then(|| shown::Gone::read(&store));
+            (store.reading_away(), gone)
+        })
+        .await
+        .map_err(io::Error::other)?;
+        let gone = match (read, gone) {
+            (Some(read), _) => read,
+            (None, gone) => self.shown_gone.keep(moved, gone.unwrap_or_default()),
+        };
+        Ok((reading, gone))
+    }
+
     /// The refusal of a run numbered `ask`, which a run's asker reads
     /// as how its run ended.
     fn run_refused(&self, ask: u64) -> Refused {
@@ -6753,12 +6834,19 @@ impl<S: Store> End<S> {
                 "{other}, a worker, asked to follow talks here"
             ))),
             // Only a home node tells of another machine's session, so a
-            // worker's presence marked as one is a word it can't say.
-            Frame::Presence { session, body, .. } if body.get(stubs::RELAYED_FROM).is_some() => {
-                Some(Refused::Dropped(format!(
-                    "{other} told of {session} as relayed from another machine, which a worker \
-                     can't"
-                )))
+            // worker's presence marked as one is a word it can't say:
+            // one a home node hears is kept for its list alone where
+            // it says who lives on a room the worker links itself
+            // ([`Self::shown_or_dropped`]).
+            Frame::Presence {
+                session,
+                body,
+                leases,
+                held,
+                started_by,
+            } if body.get(stubs::RELAYED_FROM).is_some() => {
+                let bare = leases.is_none() && held.is_none() && started_by.is_none();
+                Some(self.shown_or_dropped(session, body, bare).await)
             }
             Frame::Presence { session, body, .. } if !speaks_for(body, other) => {
                 Some(Refused::Dropped(format!(
@@ -8545,6 +8633,10 @@ impl<S: Store> End<S> {
     /// would have the record read for every one (council 000151,
     /// F24, F25).
     fn hear_ended(&mut self, session: &str) -> io::Result<()> {
+        // One it told for the list alone leaves it, no end noted.
+        if let Some(teller) = &self.tells_shown {
+            teller.forget(session);
+        }
         let moved = self.store.presence_moved();
         let removed = self.store.remove_presence(session, &self.other);
         if self.store.presence_moved() != moved {
@@ -11480,6 +11572,10 @@ impl<S: Store> End<S> {
         let links: BTreeSet<String> = said.links.iter().cloned().collect();
         let relinked = links != self.linked.there;
         self.linked.there = links;
+        // What it told of a machine it links no longer leaves the list.
+        if let Some(teller) = &self.tells_shown {
+            teller.keep_only(&self.linked.there);
+        }
         said.state = Readiness::Ready;
         // Stopped is said by this node's way in to it, never by the
         // machine, and a link up says it isn't.
@@ -21872,6 +21968,7 @@ mod tests {
             lender: None,
             gates: None,
             relays: true,
+            shown: None,
         }
     }
 
@@ -26570,6 +26667,7 @@ mod tests {
             lender: None,
             gates: None,
             relays: false,
+            shown: None,
         };
         let (reading, writing) = tokio::io::split(far);
         let kestrel_end = kestrel.clone();
@@ -26989,6 +27087,7 @@ mod tests {
             lender: None,
             gates: None,
             relays: false,
+            shown: None,
         }
     }
 
@@ -27469,6 +27568,7 @@ mod tests {
             lender: None,
             gates: None,
             relays: false,
+            shown: None,
         };
         let (reading, writing) = tokio::io::split(far);
         let far = tokio::spawn(async move {
@@ -29065,6 +29165,7 @@ mod tests {
             lender: None,
             gates: None,
             relays: false,
+            shown: None,
         };
         let skiff_end = tokio::spawn(async move {
             run(
@@ -29166,6 +29267,7 @@ mod tests {
             lender: None,
             gates: None,
             relays: false,
+            shown: None,
         };
         let skiff_end = tokio::spawn(async move {
             run(
@@ -29357,6 +29459,7 @@ mod tests {
             lender: None,
             gates: None,
             relays: false,
+            shown: None,
         };
         let kestrel_end = tokio::spawn(async move {
             run(
@@ -30284,6 +30387,7 @@ mod tests {
             lender: None,
             gates: None,
             relays: false,
+            shown: None,
         };
         let (near, far) = tokio::io::duplex(1 << 16);
         let (reading, writing) = tokio::io::split(near);
@@ -37732,6 +37836,7 @@ mod tests {
             lender: None,
             gates: None,
             relays: false,
+            shown: None,
         }
     }
 
@@ -39739,6 +39844,7 @@ mod tests {
         // which names none.
         let starting = Starting {
             relays: true,
+            shown: None,
             ..steering(dir.path())
         };
         let (far_reading, mut far_writing) = a_worker_steered_by(&skiff, starting);
@@ -39994,6 +40100,7 @@ mod tests {
         skiff.refuse_presences(&["ospr01"]);
         let starting = Starting {
             relays: true,
+            shown: None,
             ..steering(dir.path())
         };
         let (far_reading, mut far_writing) = a_worker_steered_by(&skiff, starting);
@@ -42309,6 +42416,7 @@ mod tests {
             lender: None,
             gates: None,
             relays: false,
+            shown: None,
         }
     }
 
