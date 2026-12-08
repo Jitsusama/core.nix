@@ -2,9 +2,10 @@
 
 A necromass is what a cell leaves when it ends, one JSON line a program can read: which cell it
 was, its hypha, when it was born and ended, how it ended, its turns, what it ate beside what its
-part was expected to eat, what it landed, where its tip was, what it learnt and left undone in
-its own words, and where its log lies. The humus is the folder of all of them, a file a day for
-each machine, `<humus>/<machine>/<day>.jsonl`, by the day the cell ended.
+part was expected to eat, what it landed, where its tip was, every tree it worked in or held,
+what it learnt and left undone in its own words, and where its log lies. The humus is the
+folder of all of them, a file a day for each machine, `<humus>/<machine>/<day>.jsonl`, by the
+day the cell ended.
 
 A sweep reads the session logs and writes a line for each session that has ended and has none
 yet. A session has ended when its log hasn't been written for a while, it isn't parked, no pi
@@ -320,11 +321,20 @@ class Tip:
     tree: str | None = None
     branch: str | None = None
     commit: str | None = None
+    # Every tree it worked in, in the order it first did, each with the branch and the
+    # commit it last named there.
+    worked: dict[str, tuple[str | None, str | None]] = field(default_factory=dict)
 
     def _at(self, tree: str | None) -> None:
         """Move to a tree, leaving behind the branch and commit of the one before."""
         if tree and tree != self.tree:
             self.tree, self.branch, self.commit = tree, None, None
+
+    def _keep(self) -> None:
+        """Hold what is known of the tree it is in, beside what an earlier stay there said."""
+        if self.tree:
+            branch, commit = self.worked.get(self.tree, (None, None))
+            self.worked[self.tree] = (self.branch or branch, self.commit or commit)
 
     def asked(self, arguments: object) -> None:
         """Take the tree and branch a call of the work tool names."""
@@ -333,10 +343,15 @@ class Tip:
         self.branch = branch or self.branch
 
     def answered(self, text: str, details: object) -> None:
-        """Take what the work tool answered: the tree it acted on, and a commit it made."""
+        """Take what the work tool answered: the tree it acted on, and a commit it made.
+
+        The tree is held as worked in only here, by the name the answer gives it, so one
+        asked for by its path and answered by its key is one tree.
+        """
         if tree := TREE_SAID.search(text):
             self._at(tree[1] or tree[2])
         self.commit = words(within(details, "commit")) or self.commit
+        self._keep()
 
 
 @dataclass
@@ -833,6 +848,32 @@ def derived(hypha: str | None, session: str) -> str:
     return hypha.rsplit("-", 1)[-1] if hypha else session[-8:].upper()
 
 
+def trees(
+    reading: Reading, presence: object, before: object, machine: str
+) -> list[dict[str, str | None]]:
+    """Every tree a cell worked in or held, each with its branch, its commit and its machine.
+
+    The log names a tree at each call of the work tool that went through, in the order the
+    cell first worked there; its presence names those it held; and a line `before` this one,
+    of the same end, those the presence has since let go. Of one tree the log's word outranks
+    the presence's, and the presence's the older line's. A tree is on the machine its line is
+    of unless whoever named it says another, so a room's trees aren't looked for at home.
+    """
+    logged = [
+        {"tree": tree, "branch": branch, "commit": commit}
+        for tree, (branch, commit) in reading.tip.worked.items()
+    ]
+    found: dict[str, dict[str, str | None]] = {}
+    for named in (*logged, *each(within(presence, "trees")), *each(within(before, "trees"))):
+        tree = words(within(named, "tree")) or words(within(named, "key"))
+        if tree is None:
+            continue
+        known = found.setdefault(tree, {"tree": tree})
+        for name in ("branch", "commit", "machine"):
+            known[name] = known.get(name) or words(within(named, name))
+    return [known | {"machine": known["machine"] or machine} for known in found.values()]
+
+
 def own_lines(own: object, named: str, at_most: int) -> list[str]:
     """Take a cell's own lines under a name, as many and as long as a necromass keeps."""
     lines = [line for line in each(within(own, named)) if isinstance(line, str)]
@@ -908,6 +949,8 @@ def necromass(
         "landings": reading.landings,
         "ticked": ticked,
         "tip": tip(reading, presence, before),
+        # What a claim on a tree goes by is the session beside these, and each tree's key.
+        "trees": trees(reading, presence, before, places.machine),
         "learnt": learnt,
         "undone": undone,
         "title": reading.title
@@ -923,7 +966,7 @@ def necromass(
 # What is held of each line the humus has: what a count and a later line ask of it.
 KEPT_OF_A_LINE = frozenset(
     {"v", "ended", "how", "ended_by", "learnt", "undone", "cell", "hypha", "landings"}
-    | {"ticked", "tip", "title"}
+    | {"ticked", "tip", "title", "trees"}
 )
 
 
