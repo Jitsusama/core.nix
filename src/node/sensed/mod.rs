@@ -739,8 +739,8 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             Arc::clone(&self.spawners),
         );
         let proved = tokio::task::spawn_blocking(move || {
-            let above = asker::claimed_above(client.0, &processes, &claims);
-            if asker::judge(client.0, &processes, &vec![None; above.len()]) == By::Person {
+            let (above, _) = asker::unread_above(client.0, &processes, &claims);
+            if asker::judge(client.0, &processes, &above) == By::Person {
                 return Ok(None);
             }
             let owners = asker::proved(&claims, &processes, &hosts, &logs)?;
