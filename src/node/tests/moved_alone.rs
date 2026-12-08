@@ -223,3 +223,122 @@ async fn a_judgement_after_the_sessions_were_set_by_another_hand_sets_them_all()
     assert_eq!(skiff.lock().state.sessions().len(), 3, "and each is held");
     assert_eq!(judged_again(&skiff), (0, 0), "and then they stand");
 }
+
+/// Has the hold `id` in `dir`'s held folder joined by `windows`, the
+/// rest of its record as it was.
+fn joined_by(dir: &Path, id: &str, windows: &Value) {
+    let path = dir.join("held").join(format!("{id}.json"));
+    let said = fs::read(&path).expect("its record");
+    let mut record: Value = serde_json::from_slice(&said).expect("a record");
+    record["windows"] = windows.clone();
+    let record = serde_json::to_vec(&record).expect("a record");
+    fs::write(path, record).expect("its record written");
+}
+
+// The window that last joined its hold: one joins it and then leaves,
+// its presence and its hold's id as they were.
+#[tokio::test]
+async fn a_session_whose_hold_a_window_joins_or_leaves_is_made_again_and_no_other() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    three(&store);
+    holds(dir.path(), "w2", 7002, &["pi"]);
+    let skiff = judged(dir.path(), &store);
+    assert_eq!(held_as(&skiff, "s-2").window, None, "no window joined it");
+
+    joined_by(dir.path(), "w2", &json!([{"terminal": "kitty", "id": "7"}]));
+    assert_eq!(judged_again(&skiff), (1, 1), "a window joined its hold");
+    let window = held_as(&skiff, "s-2").window.map(|window| window.id);
+    assert_eq!(window.as_deref(), Some("7"), "so it is held in that");
+
+    joined_by(dir.path(), "w2", &json!([]));
+    assert_eq!(judged_again(&skiff), (1, 1), "and then left it");
+    assert_eq!(held_as(&skiff, "s-2").window, None, "so it is in none");
+}
+
+// A session elsewhere stands with the link that reaches it: the words
+// that join it are asked of the links at each judgement and are the
+// ones it was made with, so it is neither made nor compared again.
+#[tokio::test]
+async fn a_session_elsewhere_whose_link_stands_is_neither_made_nor_compared() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let far = json!({"session": "0e51", "addresses": ["LANE01"], "groups": [],
+                     "state": "idle", "at": AT, "heldAs": "5e55aa01"});
+    store.start_elsewhere("0e51", "heron", far);
+    let skiff = judged(dir.path(), &store);
+    let _link = skiff.asks.taking_a_run("heron");
+    assert_eq!(judged_again(&skiff), (1, 1), "its link came");
+    let joined = held_as(&skiff, "0e51").attach;
+    assert!(joined.is_some(), "so words join it");
+
+    assert_eq!(judged_again(&skiff), (0, 0), "and it stands with its link");
+    assert_eq!(held_as(&skiff, "0e51").attach, joined, "joined as it was");
+}
+
+/// What the presence of skiff's ninth session says, titled `title`.
+fn ninth(title: &str) -> Value {
+    says("s-9", "OAR009", title, 7009)
+}
+
+/// The title `skiff` holds its ninth session by.
+fn ninth_title(skiff: &Shared<Memory>) -> Option<String> {
+    held_as(skiff, "s-9").title
+}
+
+// Where two presences say one session the state is given every one,
+// so the later is the one held: what stands of each is kept all the
+// same, and only the one that moved is made again.
+#[tokio::test]
+async fn of_two_presences_of_one_session_only_the_one_that_moved_is_made_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    store.start_here("k-1", ninth("Rowing"), true);
+    store.start_here("k-2", ninth("Bailing"), true);
+    let skiff = judged(dir.path(), &store);
+
+    store.start_here("k-2", ninth("Sculling"), true);
+    assert_eq!(judged_again(&skiff).0, 1, "the later alone moved");
+    let title = ninth_title(&skiff);
+    assert_eq!(title.as_deref(), Some("Sculling"), "and is held");
+
+    store.start_here("k-1", ninth("Poling"), true);
+    assert_eq!(judged_again(&skiff).0, 1, "the earlier alone moved");
+    let title = ninth_title(&skiff);
+    assert_eq!(title.as_deref(), Some("Sculling"), "the later still held");
+}
+
+// A presence that comes to say a session another says is such a
+// second: the state is given both, though the one that stood was not
+// made again, so the later stays the one held.
+#[tokio::test]
+async fn a_presence_that_comes_to_say_a_session_held_leaves_the_later_held() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    store.start_here("k-2", ninth("Bailing"), true);
+    let skiff = judged(dir.path(), &store);
+
+    store.start_here("k-1", ninth("Rowing"), true);
+    assert_eq!(judged_again(&skiff).0, 1, "the one that came is made");
+    let title = ninth_title(&skiff);
+    assert_eq!(title.as_deref(), Some("Bailing"), "the later is held");
+}
+
+// And once two presences no longer say one session, the judgement
+// after gives the state every one too: the session the later of them
+// was held as is now the earlier's, whose presence never moved.
+#[tokio::test]
+async fn once_two_presences_stop_saying_one_session_the_one_left_is_held() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    store.start_here("k-1", ninth("Rowing"), true);
+    store.start_here("k-2", ninth("Bailing"), true);
+    let skiff = judged(dir.path(), &store);
+    let title = ninth_title(&skiff);
+    assert_eq!(title.as_deref(), Some("Bailing"), "the later is held");
+
+    store.start_here("k-2", says("s-8", "OAR008", "Bailing", 7008), true);
+    assert_eq!(judged_again(&skiff).0, 1, "the one that moved is made");
+    let title = ninth_title(&skiff);
+    assert_eq!(title.as_deref(), Some("Rowing"), "the one left is held");
+}
