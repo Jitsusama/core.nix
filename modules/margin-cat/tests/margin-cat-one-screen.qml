@@ -556,7 +556,9 @@ QtObject {
             ["carried there and on its seat already, it stays", seat, given({ carried: true }),
                 "stays"],
             ["carried there, its column grown across since, it walks", { x: 900, y: 7 },
-                given({ carried: true, reshaped: true }), "walks"]
+                given({ carried: true, reshaped: true }), "walks"],
+            ["carried there held short of its seat, it walks on to it", { x: 900, y: 7 },
+                given({ carried: true, held: true }), "walks"]
         ];
         for (const [name, place, told, want] of cases)
             expect(`back on its column, ${name}`, Carried.backOn(place, seat, told), want);
@@ -568,26 +570,40 @@ QtObject {
     function carriedHereIt(expect) {
         const tile = { id: 3, left: 644, top: 12, width: 1002 };
         const place = { x: 1141, y: 3 };
-        const to = Carried.carriedTo(3, tile, place);
+        const to = Carried.carriedTo(3, tile, place, 1);
         const moved = more => Object.assign({}, tile, more);
         const cases = [
-            ["its window and it where the carry left them", [to, 3, tile, place], true],
-            ["both within half a pixel of there", [to, 3, moved({ left: 644.4 }),
-                { x: 1141.4, y: 3 }], true],
+            ["its window, cut by the right edge, and it where the carry left them",
+                [to, 3, tile, place], true],
+            ["both within half a pixel of there", [to, 3, moved({ left: 644.4, top: 12.4 }),
+                { x: 1141.4, y: 3.4 }], true],
             ["never carried", [null, 3, tile, place], false],
             ["the keys on another window", [to, 1, tile, place], false],
             ["its window scrolled back since", [to, 3, moved({ left: 266 }), place], false],
-            ["its window moved down since", [to, 3, moved({ top: 40 }), place], false],
-            ["walked along its window since", [to, 3, tile, { x: 956, y: 3 }], false],
-            ["dropped below it since", [to, 3, tile, { x: 1141, y: 90 }], false],
+            ["its window over half a pixel along since", [to, 3, moved({ left: 644.6 }), place],
+                false],
+            ["its window over half a pixel down since", [to, 3, moved({ top: 12.6 }), place],
+                false],
+            ["over half a pixel along its window since", [to, 3, tile, { x: 1141.6, y: 3 }],
+                false],
+            ["over half a pixel below there since", [to, 3, tile, { x: 1141, y: 3.6 }], false],
             ["its window gone", [to, 3, null, place], false],
             ["nowhere itself", [to, 3, tile, null], false]
         ];
+        const here = (carry, id, tiled, placed) => Carried.carriedHere(carry, id,
+            { tile: tiled, place: placed, across: 1280 });
         for (const [name, given, want] of cases)
-            expect(`carried here, ${name}`, Carried.carriedHere(...given), want);
-        expect("a carry with no tile or no place is none",
-            [Carried.carriedTo(3, undefined, place), Carried.carriedTo(3, tile, null)],
-            [null, null]);
+            expect(`carried here, ${name}`, here(...given), want);
+        // niri scrolls the keys' column back only where an edge cuts it.
+        const inView = moved({ left: 200 });
+        const offLeft = moved({ left: -300 });
+        expect("carried here, only with its window cut by an edge of the screen",
+            [inView, offLeft].map(at => here(Carried.carriedTo(3, at, place, 1), 3, at, place)),
+            [false, true]);
+        expect("a carry with the keys on its window, no tile or no place is none",
+            [Carried.carriedTo(3, tile, place, 3), Carried.carriedTo(3, undefined, place, 1),
+                Carried.carriedTo(3, tile, null, 1)],
+            [null, null, null]);
     }
 
     // The puppy's visit ended as niri carries the cat's window away

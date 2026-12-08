@@ -116,15 +116,16 @@ function visitCut(home, place, by, at) {
 // (`at.held`), never put there at once; "stays" where it's there already,
 // a ride under way running on as its window's spring does, never set off
 // again from a lag gone by, as the keys come back to a column still in
-// view; "waits" where niri's scroll carried it with this window, the
-// window not moved since (`at.carried`, carriedHere): niri says the keys
-// back on a column and the scroll that brings it back in two words, and
-// the first alone leaves its window where the scroll away put it, whose
-// seat is over what's seen of it, not where the cat rode, so put there at
-// once it jumped along its window and rode back from there as the second
-// word came (the net, 2026-12-07, its seat at once at 956, neither where
-// it was held nor its seat); "rides" with its window from where it's drawn
-// while niri's spring
+// view; "waits" where niri's scroll carried it with this window while the
+// keys were elsewhere, the window cut by the screen's edge and not moved
+// since (`at.carried`, carriedHere): niri says the keys back on a column
+// and the scroll that brings it back in two words, and the first alone
+// leaves its window where the scroll away put it, whose seat is over
+// what's seen of it, not where the cat rode, so put there at once it
+// jumped along its window and rode back from there as the second word
+// came (the net, 2026-12-07, its seat at once at 956, neither where it was
+// held nor its seat); "rides" with its window from where it's drawn while
+// niri's spring
 // slides its window, a ride under way (`at.riding`) or a scroll or its
 // column moved beside another, either told of by niri within its spring
 // (`at.scrolling`), or from wholly off the screen,
@@ -148,23 +149,31 @@ function backOn(place, there, at) {
     return at.riding || at.scrolling || off ? "rides" : "sits";
 }
 
-// Where niri's move last carried the cat: the window it was `on`, that
-// window's tile as the move left it (`tile`, MarginCatTiles.js's of) and
-// the cat's `place` once carried, for carriedHere to know it by.
-function carriedTo(on, tile, place) {
-    return tile && place ? { on, left: tile.left, top: tile.top, x: place.x, y: place.y } : null;
+// Where niri's move last carried the cat while the keys were elsewhere:
+// the window it was `on`, that window's tile as the move left it (`tile`,
+// MarginCatTiles.js's of) and the cat's `place` once carried, for
+// carriedHere to know it by. None where the `keys` were on that window as
+// it moved, since they can't come back to it, nor with no tile or place.
+function carriedTo(on, tile, place, keys) {
+    return tile && place && keys !== on
+        ? { on, left: tile.left, top: tile.top, x: place.x, y: place.y } : null;
 }
 
 // Whether the cat still stands where niri last carried it (`to`,
-// carriedTo, null for never) with the window `id`: that window's `tile`
-// is where the carry left it and the cat's `place` is where it left the
-// cat, each within half a pixel. Anything that moved either since, a
-// walk, a drop, a layout, answers false, so nothing need forget a carry.
-function carriedHere(to, id, tile, place) {
+// carriedTo, null for none) with the window `id`, and niri has a scroll
+// back to say, as `at` has them now: that window's `tile` is where the
+// carry left it and the cat's `place` where it left the cat, each within
+// half a pixel, and the tile reaches past an edge of a screen `across`
+// wide, since niri scrolls the keys' column back only where it isn't all
+// in view. Anything that moved either since, a walk, a drop, a layout,
+// answers false.
+function carriedHere(to, id, at) {
+    const { tile, place, across } = at;
     const near = (a, b) => Math.abs(a - b) < 0.5;
     return !!to && !!tile && !!place && to.on === id
         && near(tile.left, to.left) && near(tile.top, to.top)
-        && near(place.x, to.x) && near(place.y, to.y);
+        && near(place.x, to.x) && near(place.y, to.y)
+        && (tile.left < 0 || tile.left + tile.width > across);
 }
 
 // Whether a cat drawn at `at`, `size` {wide, tall, air}, stands on the top
