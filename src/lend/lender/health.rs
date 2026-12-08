@@ -109,7 +109,7 @@ mod tests {
 
     use serde_json::json;
 
-    use super::super::{Cut, Lender, cut};
+    use super::super::{Cut, Lender, Unhanded, cut};
 
     /// Longer than reading a lend should take, so a test fails rather
     /// than hangs.
@@ -598,7 +598,9 @@ mod tests {
     // only, and takes any fault of that reading for a key said twice:
     // so that reading must take whatever JSON a lend may hold, and the
     // lends written here held strings, whole numbers, lists and
-    // objects alone.
+    // objects alone. A price is a fraction, which a whole number
+    // below nought is read as too: so one is written, though no lend
+    // means it.
     #[test]
     fn a_lend_of_every_kind_of_json_it_may_hold_reads_answering() {
         let folder = tempfile::tempdir().expect("a folder");
@@ -613,7 +615,7 @@ mod tests {
     "paths": ["/v1/messages"], "auth_header": "authorization",
     "key": ["/bin/sh", "-c", "printf 'Bearer lent-key\\n'"],
     "prices": {"a-model": {"input": 3e0, "output": 1.5E+1, "cache_write": null,
-                           "cache_read": -0, "most_output": 1000}},
+                           "cache_read": -1, "most_output": 1000}},
     "spend_watch": "proxy"
   }}
 }"#,
@@ -621,6 +623,32 @@ mod tests {
         .expect("the lend is written");
         let health = lender.health();
         assert_eq!(health["state"], "answering", "{health}");
+    }
+
+    // The read the node makes as it starts is what puts a lend not
+    // taken in the log before any machine asks of it: that it does
+    // had no test.
+    #[test]
+    fn a_lend_not_taken_is_in_the_log_as_the_node_starts() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("lend.json");
+        fs::write(&file, "{\"vms\": 3}").expect("the lend is written");
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o644))
+            .expect("the lend is its owner's to write, whatever the umask");
+        let _ = Lender::from_file(
+            file.clone(),
+            vec![0, 65534, rustix::process::getuid().as_raw()],
+        );
+        let opens = format!(
+            "mycelium: this machine's lend, {}, isn't taken: it isn't a lend at line 1, column ",
+            file.display()
+        );
+        let said = crate::lines::said();
+        assert_eq!(
+            said.iter().filter(|line| line.starts_with(&opens)).count(),
+            1,
+            "said once, as the node starts: {said:?}"
+        );
     }
 
     // Health reads the file's text itself, where it went by the read
@@ -631,6 +659,8 @@ mod tests {
         let folder = tempfile::tempdir().expect("a folder");
         let (file, _, lender) = lender_in(folder.path());
         fs::write(&file, taken().to_string()).expect("the lend is written");
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o644))
+            .expect("the lend is its owner's to write, whatever the umask");
         assert_eq!(state(&lender), "answering", "sealed, it is taken");
         fs::set_permissions(&file, fs::Permissions::from_mode(0o666))
             .expect("the lend is opened to others");
@@ -641,6 +671,14 @@ mod tests {
                 && why.starts_with("its file isn't taken: ")
                 && why.ends_with("may be written by others than its owner"),
             "a file others may write is not read: {health}"
+        );
+        assert!(
+            matches!(
+                lender.looks_at("agents-1").hand(),
+                Err(Unhanded::Unread(why))
+                    if why.ends_with("may be written by others than its owner")
+            ),
+            "nor is it at a look, which reads it as an ask does"
         );
     }
 }

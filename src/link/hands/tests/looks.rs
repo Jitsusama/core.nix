@@ -632,8 +632,11 @@ async fn a_link_whose_hand_a_cut_took_back_says_a_key_not_had_again_once_the_cut
 // ended waits for the cut's line, and nothing showed where that line
 // doesn't come: a cut that a link since gone said, lifted and laid
 // again with no look between, is what the lender last said of the
-// machine, so a fresh link's look takes it as its find unsaid. The
-// cut lifted, its next look says what it finds all the same.
+// machine, so a look at it is unsaid. The link here is the one the
+// cure is for: still up, its own last find the key not had. Its look
+// takes the cut as its find all the same, or the key not had it
+// finds once the cut is lifted would be its last find still, and
+// unsaid too.
 #[tokio::test]
 async fn a_cut_the_lender_last_said_is_found_unsaid_and_its_lifting_is_said() {
     use crate::lend::lender::{Cut, cut, uncut};
@@ -643,36 +646,37 @@ async fn a_cut_the_lender_last_said_is_found_unsaid_and_its_lifting_is_said() {
     let lender = Arc::new(handing_tern(dir.path()));
     let (cuts, tern) = (dir.path().join("lend"), Cut::Machine("tern".to_owned()));
     let no_lend = || said_starting("mycelium: tern is handed no lend:");
+    rewritten(&dir.path().join("key.sh"), "exit 1\n");
+    let mut up: Link = (Noted::of(lender.clone(), "tern"), None);
+    assert!(looks(&lender, &mut up, WITHIN).await.is_none());
+    assert_eq!(
+        (no_lend(), said_of_tern()),
+        (0, 1),
+        "the link that stays up says the key not had"
+    );
     cut(&cuts, &tern).expect("cut");
     let mut gone: Link = (Noted::of(lender.clone(), "tern"), None);
     assert!(
         looks(&lender, &mut gone, WITHIN)
             .await
             .is_some_and(|hands| hands.is_taken_back()),
-        "cut off, a link's first look takes back"
+        "cut off, another link's first look takes back"
     );
     assert_eq!(no_lend(), 1, "and says why");
     drop(gone);
     uncut(&cuts, &tern).expect("the cut lifted");
     cut(&cuts, &tern).expect("cut again, with no look between");
-    let mut fresh: Link = (Noted::of(lender.clone(), "tern"), None);
-    assert!(
-        looks(&lender, &mut fresh, WITHIN)
-            .await
-            .is_some_and(|hands| hands.is_taken_back()),
-        "a fresh link's look at the cut takes back all the same"
-    );
-    assert_eq!(
-        no_lend(),
-        1,
-        "and says nothing anew, the cut being what the lender last said of the machine"
-    );
-    rewritten(&dir.path().join("key.sh"), "exit 1\n");
-    uncut(&cuts, &tern).expect("the cut lifted");
-    assert!(looks(&lender, &mut fresh, WITHIN).await.is_none());
+    looks(&lender, &mut up, WITHIN).await;
     assert_eq!(
         (no_lend(), said_of_tern()),
         (1, 1),
-        "the cut lifted, its next look says what it finds anew"
+        "the link still up says nothing anew, the cut being what the lender last said"
+    );
+    uncut(&cuts, &tern).expect("the cut lifted");
+    assert!(looks(&lender, &mut up, WITHIN).await.is_none());
+    assert_eq!(
+        (no_lend(), said_of_tern()),
+        (1, 2),
+        "the cut lifted, its next look says the key not had anew: the cut was its find"
     );
 }
