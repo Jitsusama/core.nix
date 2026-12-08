@@ -640,7 +640,7 @@ fn of_two_questions_at_one_read_only_the_one_unsent_is_asked_again() {
     let mut last_unsent = to_keep(before.clone(), moved.clone(), 2, unsent, NOW);
     assert_eq!(
         asks(&mut last_unsent),
-        [last.clone()],
+        std::slice::from_ref(last),
         "the question of a record unread that went was asked again for the copy's going \
          unsent, or the copy's wasn't asked again"
     );
