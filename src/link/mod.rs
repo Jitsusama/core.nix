@@ -4343,8 +4343,10 @@ struct End<S: Store> {
     /// The machine the other end last said made it
     /// ([`Machine::made_by`]), as its node reads that for itself: none
     /// until it says its machine over this link, and none again once
-    /// it says none. Its own word, held only against the maker this
-    /// machine keeps ([`Self::made_alike`]).
+    /// its node says none, in a frame that node answered and not one
+    /// its end measured for a node too slow to. Its own word, held
+    /// only against the maker this machine keeps
+    /// ([`Self::made_alike`]).
     said_maker: Option<String>,
     /// Whether the other end is a worker, which asks nothing of this
     /// machine and speaks only for its own sessions ([`Connection::worker`]).
@@ -10726,7 +10728,13 @@ impl<S: Store> End<S> {
             );
             return false;
         }
-        self.said_maker.clone_from(&said.made_by);
+        // A node too slow to answer its end has it say its machine as
+        // the end measures it, which reads no maker: only a frame the
+        // node answered, one that declares or says it declares
+        // nothing, takes back a maker said before.
+        if said.made_by.is_some() || said.declares_nothing || said.declared.is_some() {
+            self.said_maker.clone_from(&said.made_by);
+        }
         match said.attended {
             facts::Attended::ByAPerson => self.whole.attended = true,
             facts::Attended::ByNone => self.whole.attended = false,
