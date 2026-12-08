@@ -34164,6 +34164,80 @@ mod tests {
         .await;
     }
 
+    // K205V7's finding of 8 December 2026: twenty lines of sessions
+    // since gone from their rooms waited two minutes at the owner's
+    // desk for a presence that could come no more, and were let go,
+    // kept nowhere. A seat's last words reach this machine after its
+    // end is carried out wherever its room was stopped or its link
+    // held them back. This machine keeps each session a worker ran
+    // for a week after it let its presence go, as the worker last
+    // said it, so a line signed by a name such a session answered to
+    // is that worker's to say, and is taken.
+    #[tokio::test(start_paused = true)]
+    async fn a_line_of_a_workers_session_gone_from_it_is_taken_as_that_sessions() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_tern_end, _tern_reading, mut tern_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        says(&mut tern_writing, &[lane()]).await;
+        until(&skiff, |store| standing(store, "lane01")).await;
+        says(&mut tern_writing, &[ends("lane01"), present("another")]).await;
+        until(&skiff, |store| !standing(store, "lane01")).await;
+
+        // By its address, and by its id. The link takes a frame at a
+        // time, so once it has kept one more of a session that
+        // stands, each before it is judged.
+        let (last, by_id) = (recent(0, "SAK9FZ", 1), recent(0, "lane01", 2));
+        let after = recent(0, "another", 3);
+        let lines = [
+            signed(&last, "SAK9FZ"),
+            signed(&by_id, "LANE01"),
+            signed(&after, "another"),
+        ];
+        says(&mut tern_writing, &lines).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        assert!(
+            skiff.message(&last).is_some(),
+            "the last words of a session gone from its worker wait for a presence"
+        );
+        assert!(
+            skiff.message(&by_id).is_some(),
+            "one signed by the id of a session gone from its worker waits"
+        );
+    }
+
+    // What is read of the sessions gone is read anew once presence
+    // has moved: a session that ends after another's last words were
+    // taken has its own taken too.
+    #[tokio::test(start_paused = true)]
+    async fn a_line_of_a_session_gone_since_anothers_was_taken_is_taken_too() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_tern_end, _tern_reading, mut tern_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        let both = [lane(), lane_of("lane02", &["SAK9G2"])];
+        says(&mut tern_writing, &both).await;
+        until(&skiff, |store| standing(store, "lane02")).await;
+        says(&mut tern_writing, &[ends("lane01"), present("another")]).await;
+        until(&skiff, |store| !standing(store, "lane01")).await;
+        let first = recent(0, "SAK9FZ", 1);
+        says(&mut tern_writing, &[signed(&first, "SAK9FZ")]).await;
+        until(&skiff, |store| store.message(&first).is_some()).await;
+
+        says(&mut tern_writing, &[ends("lane02"), present("third")]).await;
+        until(&skiff, |store| !standing(store, "lane02")).await;
+        let (second, after) = (recent(0, "SAK9G2", 2), recent(0, "another", 3));
+        let lines = [signed(&second, "SAK9G2"), signed(&after, "another")];
+        says(&mut tern_writing, &lines).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        assert!(
+            skiff.message(&second).is_some(),
+            "a session gone since another's last words were taken has its own wait"
+        );
+    }
+
     // The owner's finding of 4 December 2026: a worker's node replaced
     // as it runs says its sessions ended, drops its link, and opens
     // the next naming none, its sessions saying their presence again
