@@ -443,9 +443,12 @@ fn dialled_at(way: &mut Undialled, since: tokio::time::Instant) -> Vec<u64> {
 
 /// Moves skiff's addresses once `millis` have passed since `since`.
 /// Each test moves them half a second past a whole one, to be
-/// counted at the look half a second on: three seconds into a wait
-/// of sixteen or more, clear of the wait's start, of the two
-/// seconds no hurry cuts into, and of its end.
+/// counted at the look half a second on. All but two have that
+/// three seconds into a wait of sixteen or more, clear of the
+/// wait's start, of the two seconds no hurry cuts into, and of its
+/// end: the flap each three seconds, which counts dials and holds
+/// no times, and the ten in ten minutes, whose moves are counted a
+/// second after a dial on purpose.
 async fn moves_at(way: &Undialled, since: tokio::time::Instant, millis: u64) {
     tokio::time::sleep_until(since + Duration::from_millis(millis)).await;
     let mut sends = way.sends.lock().expect("what it sends from");
@@ -555,7 +558,31 @@ async fn an_address_that_flaps_on_has_a_way_dialled_little_more_than_its_waits_l
         way.dialled(),
         18,
         "a move each three seconds for ten minutes hurries the way three times, so it is \
-         dialled eighteen times where its waits alone dial it ten"
+         dialled eighteen times where its waits alone dial it ten: a count and no list, \
+         since the move counted at seven seconds meets the end of a wait, and either \
+         order of the two gives eighteen at other times"
+    );
+}
+
+// The twenty-two the protocol gives for moves seventeen seconds
+// apart was counted by no test of a flap that goes on: the one
+// test at that pace makes four moves and stops.
+#[tokio::test(start_paused = true)]
+async fn an_address_that_flaps_each_seventeen_seconds_has_a_way_dialled_twenty_two_times() {
+    let began = tokio::time::Instant::now();
+    let mut way = undialled().await;
+    for flap in 0..36 {
+        moves_at(&way, began, 250_500 + flap * 17_000).await;
+    }
+    tokio::time::sleep_until(began + Duration::from_millis(850_500)).await;
+    assert_eq!(
+        dialled_at(&mut way, began),
+        [
+            251, 253, 257, 265, 268, 270, 274, 282, 285, 287, 291, 299, 315, 347, 407, 467, 527,
+            587, 647, 707, 767, 827
+        ],
+        "twenty-two in the ten minutes from its first hurry: the thirty-three moves \
+         after the third change no wait"
     );
 }
 
@@ -715,10 +742,10 @@ async fn a_node_says_what_its_machine_sends_from_as_it_starts() {
 }
 
 // Pins of what stands. The twenty-four dials in ten minutes of a
-// way that came up before, its moves some three minutes apart, were
-// true by arithmetic and held by no test; and the nine of a way
-// never reached were taken for the most, where moves unevenly
-// apart reach ten.
+// way that came up before, its moves some two hundred seconds
+// apart, were true by arithmetic and held by no test; and the nine
+// of a way never reached were taken for the most, where ten
+// minutes that open on a dial just before the first hurry hold ten.
 #[tokio::test(start_paused = true)]
 async fn a_way_that_fails_is_dialled_twenty_four_times_in_ten_minutes_by_moves_minutes_apart() {
     let began = tokio::time::Instant::now();
@@ -739,7 +766,7 @@ async fn a_way_that_fails_is_dialled_twenty_four_times_in_ten_minutes_by_moves_m
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_way_never_reached_is_dialled_ten_times_in_ten_minutes_by_moves_unevenly_apart() {
+async fn a_way_never_reached_is_dialled_ten_times_in_ten_minutes_that_open_on_a_dial_before() {
     let began = tokio::time::Instant::now();
     let mut way = kept(Fails::Unheard);
     for millis in [1_100_500, 1_521_500, 1_703_500, 1_885_500] {
@@ -748,11 +775,23 @@ async fn a_way_never_reached_is_dialled_ten_times_in_ten_minutes_by_moves_uneven
     tokio::time::sleep_until(began + Duration::from_secs(2120)).await;
     let dialled = dialled_at(&mut way, began);
     assert_eq!(
-        dialled[10..],
-        [
-            1101, 1161, 1281, 1521, 1523, 1583, 1703, 1705, 1765, 1885, 1887, 1947, 2067
-        ],
-        "a move seen just after the dial seven minutes on from a hurry has it dialled \
-         two seconds after, so the ten from 1521 on fall within ten minutes"
+        dialled.get(10..),
+        Some(
+            &[
+                1101, 1161, 1281, 1521, 1523, 1583, 1703, 1705, 1765, 1885, 1887, 1947, 2067
+            ][..]
+        ),
+        "each of the last three moves is counted a second after a dial of its waits, and \
+         has it dialled a second on"
+    );
+    let within = |from: u64| {
+        let dials = dialled.iter();
+        dials.filter(|at| (from..from + 600).contains(*at)).count()
+    };
+    assert_eq!(
+        (within(1521), within(1523)),
+        (10, 9),
+        "nine in the ten minutes from the first of three hurries, and ten in those \
+         that open on the dial two seconds before it"
     );
 }
