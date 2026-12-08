@@ -3177,6 +3177,7 @@ async fn linking(
     let words = dial.there(&[]);
     turned_away_before(&*dial, &refusals, &words).await;
     let (mut wait, mut ever_up, mut carrying) = (REDIAL_FIRST, false, None);
+    let mut hurried = Hurried::by(&refusals.moved);
     let here = membership.hello().machine;
     loop {
         // Held from before the dial, so no other way of this node's to
@@ -3287,23 +3288,64 @@ async fn linking(
             ),
         }
         let (now, next) = redial_waits(wait, started.elapsed(), up, ever_up);
-        wait = redial_waited(&refusals.moved, now, next).await;
+        wait = hurried.waited(now, next).await;
     }
 }
 
-/// Waits `now` before a link dials again, or until this machine's
-/// addresses move to where it has one to send from, and answers the
-/// wait after that one: `next`, or after a move the first again. A
-/// dial that failed over the network this machine was on says nothing
-/// of the one it is on now, so it is tried the moment there is one,
-/// and its waits start over. A way whose dial starts a provider's
-/// program still takes its turn ([`taking_a_turn`]), so a move
-/// starts no more of those at once than that lets.
-async fn redial_waited(moved: &link::moved::Moved, now: Duration, next: Duration) -> Duration {
-    let mut counted = moved.moves();
-    tokio::select! {
-        () = tokio::time::sleep(now) => next,
-        _ = counted.changed() => REDIAL_FIRST,
+/// What hurries one way's waits before it dials again: the moves of
+/// this machine's addresses to where it has one to send from, as the
+/// way last saw them counted, and when a move last hurried it.
+struct Hurried {
+    counted: watch::Receiver<u64>,
+    last: Option<tokio::time::Instant>,
+}
+
+impl Hurried {
+    /// What hurries a way that has seen every move `moved` counted
+    /// until now.
+    fn by(moved: &link::moved::Moved) -> Self {
+        Self {
+            counted: moved.moves(),
+            last: None,
+        }
+    }
+
+    /// Waits `now` before a link dials again, or less where this
+    /// machine's addresses moved to where it has one to send from
+    /// since the way last waited, and answers the wait after that
+    /// one: `next`, or after a move the first again. A dial that
+    /// failed over the network this machine was on says nothing of
+    /// the one it is on now, so it is tried again [`REDIAL_FIRST`]
+    /// after it failed, or the moment the move is counted where that
+    /// is later, and its waits start over. A move counted while the
+    /// dial still hung is one, since that dial began on the network
+    /// the machine has left; so is one counted while a link stood,
+    /// though the wait after a link that stood is the first anyway.
+    ///
+    /// A move hurries a way once in [`REDIAL_MOST`] and no more: an
+    /// address that flaps, or that a neighbour on the network
+    /// steers, would else have every failed way dialled at each
+    /// look for as long as it went on. The moves counted meanwhile
+    /// hurry nothing, then or after. A way whose dial starts a
+    /// provider's program still takes its turn ([`taking_a_turn`]),
+    /// so a move starts no more of those at once than that lets.
+    async fn waited(&mut self, now: Duration, next: Duration) -> Duration {
+        let soonest = tokio::time::Instant::now() + now.min(REDIAL_FIRST);
+        let waited = tokio::time::sleep(now);
+        tokio::pin!(waited);
+        loop {
+            tokio::select! {
+                () = &mut waited => return next,
+                Ok(()) = self.counted.changed() => {
+                    if self.last.is_some_and(|last| last.elapsed() < REDIAL_MOST) {
+                        continue;
+                    }
+                    tokio::time::sleep_until(soonest).await;
+                    self.last = Some(tokio::time::Instant::now());
+                    return REDIAL_FIRST;
+                }
+            }
+        }
     }
 }
 
@@ -3434,7 +3476,7 @@ fn beside(
 }
 
 /// How long a link waits before it dials again where this machine's
-/// addresses stand ([`redial_waited`]), and the wait after that,
+/// addresses stand ([`Hurried::waited`]), and the wait after that,
 /// from `wait`, this one's, whether the last link came `up`, having
 /// `stood` this long, and whether any link to the machine came up
 /// `ever` since this node started. A link that stood a while starts the
