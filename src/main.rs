@@ -3828,7 +3828,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             output,
             names,
         } => in_swarm(&socket, &realm, &words, output.json(), names),
-        Action::Networks(asked) => networks(&socket, &realm, &asked),
+        Action::Networks(asked) => networks(&socket, worker.as_deref(), &realm, &asked),
         Action::Cells(asked) => cells(&socket, worker.as_deref(), &realm, &asked),
         Action::Forage(asked) => forage(&socket, &asked),
         Action::Hyphae(HyphaeAsked { act }) => hyphae(&socket, roomed, act),
@@ -6418,14 +6418,21 @@ fn not_found(why: String) -> io::Error {
 
 /// Draws every network, or the one `asked` names, as
 /// [`mycelium::networks`] draws them, or prints each as a JSON line, the
-/// cells after them.
-fn networks(socket: &Path, realm: &str, asked: &NetworksAsked) -> io::Result<()> {
+/// cells after them. Where no node's socket stands and none is named,
+/// they are read through the `worker` socket as the cells are
+/// ([`cells_read`]), since they are drawn of the cells and nothing more.
+fn networks(
+    socket: &Path,
+    worker: Option<&Path>,
+    realm: &str,
+    asked: &NetworksAsked,
+) -> io::Result<()> {
     use mycelium::networks;
     if asked.watching.watch {
-        return watched(|| drawn_networks(socket, realm, asked));
+        return watched(|| drawn_networks(socket, worker, realm, asked));
     }
     if asked.output.json() {
-        let mycelium = networks::read(socket, realm, SWARM_WITHIN)?;
+        let (mycelium, _) = cells_read(socket, worker, realm)?;
         let name = asked.words.join(" ");
         if asked.counts {
             let counted = |network: &networks::Network| {
@@ -6453,15 +6460,20 @@ fn networks(socket: &Path, realm: &str, asked: &NetworksAsked) -> io::Result<()>
         let cells = network.cells.iter().filter_map(|cell| mycelium.cell(cell));
         return cells.into_iter().try_for_each(print_line);
     }
-    let shown = drawn_networks(socket, realm, asked)?;
+    let shown = drawn_networks(socket, worker, realm, asked)?;
     writeln!(io::stdout().lock(), "{shown}")
 }
 
 /// Every network, or the one `asked` names, as [`mycelium::networks`]
 /// draws them to this terminal now.
-fn drawn_networks(socket: &Path, realm: &str, asked: &NetworksAsked) -> io::Result<String> {
+fn drawn_networks(
+    socket: &Path,
+    worker: Option<&Path>,
+    realm: &str,
+    asked: &NetworksAsked,
+) -> io::Result<String> {
     use mycelium::networks;
-    let mycelium = networks::read(socket, realm, SWARM_WITHIN)?;
+    let (mycelium, _) = cells_read(socket, worker, realm)?;
     let name = asked.words.join(" ");
     let look = look();
     if name.is_empty() {
@@ -6497,8 +6509,9 @@ fn worker_socket_past_own(node: &Path, worker: Option<std::ffi::OsString>) -> Op
 
 /// Whether `action` is one that asks the worker socket this process
 /// was told, where it asks one: a read of the realm or of what cells
-/// sense, a machine's cells, a sprout below its own hold, a run on a
-/// room beside its own, or a session's carry of itself.
+/// sense, a machine's cells or the networks drawn of them, a sprout
+/// below its own hold, a run on a room beside its own, or a session's
+/// carry of itself.
 fn asks_worker(action: &Action) -> bool {
     let begins = match action {
         Action::Sprout(_)
@@ -6510,7 +6523,7 @@ fn asks_worker(action: &Action) -> bool {
         Action::Run(asked) => seats_room(asked).is_some(),
         _ => false,
     };
-    read_roomed(action) || begins || matches!(action, Action::Cells(_))
+    read_roomed(action) || begins || matches!(action, Action::Cells(_) | Action::Networks(_))
 }
 
 /// Whether `action` is one asked of a worker socket where the process
