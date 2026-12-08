@@ -217,6 +217,34 @@ impl Through {
     }
 }
 
+/// Whether `here`, this machine, and `far` are two workers beside
+/// each other: each declares itself a worker, and neither says the
+/// other made it, as two rooms of one maker are. The link between
+/// such two says of a quest only its handover, and only of one
+/// given ([`crate::share::exchange`]), whichever way that link was
+/// made: a room reaches the room beside it by a key's link and no
+/// provider's, so it isn't marked a worker here, and one paid for
+/// that names no day it leaves reads as one of the person's own in
+/// the cloud. A machine and the one that made it link as a maker
+/// and its room do, whatever both declare, and share as they did.
+/// Which machine made one is that machine's own word
+/// ([`crate::facts::Machine::made_by`]): one that says untruly that
+/// this machine made it is no worker beside it by this.
+fn workers_beside(
+    here: Option<&crate::facts::Machine>,
+    far: Option<&crate::facts::Machine>,
+) -> bool {
+    type Machine = crate::facts::Machine;
+    let works = |one: &Machine| {
+        let declared = one.declared.as_ref();
+        declared.is_some_and(crate::declared::Declared::is_worker)
+    };
+    let made = |one: &Machine, by: &Machine| one.made_by.as_deref() == Some(by.name.as_str());
+    here.zip(far).is_some_and(|(here, far)| {
+        works(here) && works(far) && !made(here, far) && !made(far, here)
+    })
+}
+
 /// Whether `linked`, as [`Through::linked`] gives it, is out of reach with
 /// no link having spoken of it since its node began, so what it is can't
 /// be told; one whose link dropped after it spoke this run is known as it
@@ -807,36 +835,25 @@ impl Hands for Through {
                  back, or carry to another machine"
             ));
         }
-        // Whether this machine and `to` each declare themselves a
-        // worker, as two rooms do. Neither having made the other, the
-        // link between them says of a quest only its handover, and
-        // only of one given ([`crate::share::exchange`]), whichever
-        // way that link was made: a room reaches the room beside it
-        // by a key's link and no provider's, so it isn't marked a
-        // worker here, and one paid for that names no day it leaves
-        // reads as one of the person's own in the cloud.
-        let works = |one: &crate::facts::Machine| {
-            let declared = one.declared.as_ref();
-            declared.is_some_and(crate::declared::Declared::is_worker)
-        };
-        let beside = here.as_ref().is_some_and(works) && linked.as_ref().is_some_and(works);
+        let beside = workers_beside(here.as_ref(), linked.as_ref());
+        let by_way = linked.as_ref().is_some_and(|one| one.worker);
         let shared = match linked.as_ref().map_or(Lent::Not, Lent::of) {
             // A room is one of the person's own to a carry, but its link is
             // a worker's, which serves only what it was given. A worker
             // beside this one is given it likewise: on 8 December 2026 a
             // carry between two rooms only offered its quest, and its
             // handover never crossed.
-            Lent::Not if !beside && !linked.as_ref().is_some_and(|one| one.worker) => {
-                self.shares.offer(quest, &scratch)
-            }
+            Lent::Not if !beside && !by_way => self.shares.offer(quest, &scratch),
             Lent::TakesNone => return Err(ground::takes_none(to)),
             lent @ (Lent::Not | Lent::TakesCarries) => {
-                let what = if beside {
-                    "a worker as this machine is"
-                } else if lent == Lent::Not {
+                // Named as it was before a room beside was given a
+                // quest, where it was given one then.
+                let what = if lent == Lent::TakesCarries {
+                    "a worker"
+                } else if by_way {
                     "a room lent for agents"
                 } else {
-                    "a worker"
+                    "a worker as this machine is"
                 };
                 // The whole handover, every machine's, since a worker's
                 // link serves all of it. Found only once the sessions have
