@@ -143,14 +143,17 @@ function startNote(placed, record, place) {
 // The machines in the order they're listed: this one first, then those
 // reached, then those out of reach, each by name, as Order.js orders live
 // states. A machine two realms both list is one machine, kept once with
-// the realm that said it last.
+// the realm that said it last, the very record given unless it's this
+// machine by another realm's word alone, so what's kept by a record
+// stands while the record does.
 function ordered(records) {
     const latest = {};
     for (const record of records) {
         const kept = latest[record.name];
         if (!kept || Date.parse(record.measured_at) > Date.parse(kept.measured_at)) {
-            latest[record.name] = Object.assign({}, record, { here: record.here === true
-                || kept?.here === true });
+            const here = record.here === true || kept?.here === true;
+            latest[record.name] = (record.here === true) === here ? record
+                : Object.assign({}, record, { here });
         }
     }
     const rank = record => {
