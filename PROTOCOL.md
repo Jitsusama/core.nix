@@ -7976,10 +7976,13 @@ it put none to sleep; while none has room it
 carries nothing. Nor does it carry to a machine a provider's link
 lent, a room included, whose `declared` doesn't say `starts_carried`,
 since a carry there is refused as it is asked (Carrying a Quest);
-while one such has room it carries to none of the person's own
-machines either, easing being there to move load into the cloud, and
-says so once, after each session's own reason, in words that name and
-count none. Sessions that wait anew meanwhile sleep too without
+while the node keeps any such machine that would take one from
+it, a room or a worker it names so, whatever that machine's room,
+its reach or the age of its facts, it carries to none of the
+person's own machines either, easing being there to move load into
+the cloud, and says so after each session's own reason, naming the
+first such machine by name and counting the rest. Sessions that wait
+anew meanwhile sleep too without
 putting the carry off, and once the five minutes are past they sleep
 only where nothing is carried; while it is short of memory, one that
 has never slept is never carried. It carries the smallest log first,
