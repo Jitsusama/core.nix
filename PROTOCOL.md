@@ -7518,7 +7518,8 @@ session says of itself:
   the C locale, lists `owner.pid` as started in the second
   `owner.startedAt` says, in milliseconds since 1970, and named `pi`
   whole; where no other such session claims that process; and where
-  `lsof`, run from `/usr/sbin`, names the session's log among the
+  `lsof`, run from `/usr/sbin` and asked for no host's or port's name
+  and no warning (`-n -P -w`), names the session's log among the
   files it holds open. Each tool is waited on five seconds at most: a
   `ps` that can't be run, ends badly or goes on past that refuses the
   ask, and an `lsof` that does backs no claim. An `owner` that names a

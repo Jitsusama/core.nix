@@ -1841,12 +1841,15 @@ fn second_of(month: &str, day: &str, time: &str, year: &str) -> Option<i64> {
 }
 
 /// Whether process `pid` holds open the log pi keeps of `session` in
-/// `logs`, as `lsof -p PID -Fn` under `root` names each file it holds
-/// open, on a line that begins `n`, and ends well in its time
-/// ([`holds_log`], [`ran`]).
+/// `logs`, as `lsof -n -P -w -p PID -Fn` under `root` names each file
+/// it holds open, on a line that begins `n`, and ends well in its
+/// time ([`holds_log`], [`ran`]). It is asked for no host's name
+/// (`-n`), no port's (`-P`) and no warning (`-w`): a file's line is
+/// the same without them, and a lookup for each socket the process
+/// holds is time a slow resolver could stretch past what is waited.
 fn lists_log(root: &Path, pid: i32, logs: &Path, session: &str) -> bool {
     let Some(held) = tool(root, LSOF).and_then(|mut lsof| {
-        lsof.args(["-p", &pid.to_string(), "-Fn"]);
+        lsof.args(["-n", "-P", "-w", "-p", &pid.to_string(), "-Fn"]);
         ran(lsof)
     }) else {
         return false;
@@ -4486,14 +4489,14 @@ mod tests {
             ),
         );
         let files: Vec<String> = (held.iter())
-            .map(|(pid, log)| format!("[ \"$2\" = {pid} ] && echo 'n{}'\n", log.display()))
+            .map(|(pid, log)| format!("[ \"$5\" = {pid} ] && echo 'n{}'\n", log.display()))
             .collect();
         let files = files.concat();
         crate::stand_in::program(
             &root.path().join("usr/sbin/lsof"),
             &format!(
-                "#!/bin/sh\n[ \"$1\" = -p ] && [ \"$3\" = -Fn ] || exit 64\n\
-                 echo \"p$2\"\n{files}exit {ended}\n"
+                "#!/bin/sh\n[ \"$1 $2 $3 $4\" = '-n -P -w -p' ] && [ \"$6\" = -Fn ] || exit 64\n\
+                 echo \"p$5\"\n{files}exit {ended}\n"
             ),
         );
         root
