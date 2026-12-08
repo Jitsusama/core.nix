@@ -260,6 +260,8 @@ struct Held {
     stood_said: watch::Left,
     presented_said: watch::Left,
     refused_said: watch::Left,
+    /// When a finding was last told of each hold ([`unsaid`]).
+    told: unsaid::Paces,
 }
 
 /// A connection holding a presence, from the process the kernel names.
@@ -289,12 +291,8 @@ impl Holdings {
         let mut held = self.lock();
         let id = held.next;
         held.next += 1;
-        let connection = Connection {
-            pid,
-            started,
-            ..Default::default()
-        };
-        held.connections.insert(id, connection);
+        let connection = held.connections.entry(id).or_default();
+        (connection.pid, connection.started) = (pid, started);
         id
     }
 

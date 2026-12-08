@@ -11,10 +11,10 @@ use std::time::Duration;
 use serde_json::json;
 
 use super::super::presence;
-use super::kept::{rests, said_as};
+use super::kept::{parks, rests, said_as};
 use super::{connects, says, stands};
 use crate::node::Shared;
-use crate::node::worker::Holdings;
+use crate::node::worker::{Holdings, Present};
 use crate::store::Store as _;
 use crate::store::memory::Memory;
 
@@ -229,7 +229,7 @@ async fn a_seat_whose_hold_comes_up_as_another_session_is_told_at_once() {
     let (to, text) = &said[0];
     assert_eq!(to, "peer.lead01");
     assert!(
-        text.contains("its hold now runs another session, 06a7"),
+        text.contains("another session, 06a7, has presented in its hold"),
         "it names the session that came up: {text}"
     );
     assert!(
@@ -335,5 +335,240 @@ async fn a_parked_seat_woken_is_given_the_wait_anew_from_its_waking() {
         said[0].1.contains("for the last 5 min"),
         "it counts from the waking: {}",
         said[0].1
+    );
+}
+
+// A node started again takes up a presence kept for a parked hold by
+// its mark, and never saw its connection close. Woken there, the seat
+// is waited on by nothing and told of to nobody: the node can't say
+// when it hung up, and tells of no close it never saw.
+#[tokio::test(start_paused = true)]
+async fn a_node_started_again_tells_of_no_close_it_never_saw() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    let hold = shared.held.join("5e551011.json");
+    booked(&shared);
+    parks(&shared, &holdings, &hold);
+    holdings.let_go_ended(&shared);
+    shared.store.start_node_again();
+    let after = Holdings::default();
+    after.let_go_ended(&shared);
+    assert!(stands(&shared.store, "05f6"), "it is taken up, parked");
+
+    rests(&hold, false);
+    after.let_go_ended(&shared);
+    later(10).await;
+    after.let_go_ended(&shared);
+    assert!(stands(&shared.store, "05f6"), "woken, it stands");
+    let said = told(&shared);
+    assert!(said.is_empty(), "and nothing is told of it: {said:?}");
+}
+
+/// Has `session`, which says `lead` orchestrates it, present on a
+/// new connection from hold 5e551011, and answers that connection.
+fn presents<'a>(
+    shared: &'a Shared<Memory>,
+    holdings: &'a Holdings,
+    (session, address, lead): (&str, &str, &str),
+) -> Present<'a, Memory> {
+    let seat = connects(shared, holdings, Some(500));
+    let mut said = presence(session, address);
+    said["orchestratedBy"] = json!(lead);
+    let answer = seat.be(said);
+    assert!(answer.is_ok(), "{session} is present: {answer:?}");
+    seat
+}
+
+// What became of a seat is told once a close. One told at five
+// minutes was told of again when another session then presented in
+// its hold, and again had its hold parked, each notice saying it was
+// said once (council 000049).
+#[tokio::test(start_paused = true)]
+async fn a_seat_told_at_five_minutes_is_told_of_no_more() {
+    for parks in [false, true] {
+        let room = tempfile::tempdir().expect("a temporary folder");
+        let shared = super::super::reads::room(room.path(), None);
+        let holdings = Holdings::default();
+        let hold = shared.held.join("5e551011.json");
+        hangs_up(&shared, &holdings, Some("LEAD01"));
+        later(5).await;
+        holdings.let_go_ended(&shared);
+        assert_eq!(told(&shared).len(), 1, "it is told at five minutes");
+        if parks {
+            rests(&hold, true);
+            holdings.let_go_ended(&shared);
+        } else {
+            presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
+        }
+        assert!(!stands(&shared.store, "05f6"), "it is let go, as before");
+        let said = told(&shared);
+        assert_eq!(
+            said.len(),
+            1,
+            "and told of no more, parks {parks}: {said:?}"
+        );
+    }
+}
+
+// A program below a hold chooses which sessions it presents there
+// and whom each names as its lead, so with no pace it had the node
+// speak a finding to any cell at each turn (council 000049, and the
+// risk reader's row). Of one hold one finding is told in five
+// minutes; what the pace holds back is said in the log alone.
+#[tokio::test(start_paused = true)]
+async fn of_one_hold_one_finding_is_told_in_five_minutes() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    hangs_up(&shared, &holdings, Some("LEAD01"));
+    let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
+    assert_eq!(told(&shared).len(), 1, "the first seat's lead is told");
+    second.leave();
+    let third = presents(&shared, &holdings, ("07b8", "3WRKR7", "LEAD03"));
+    let said = told(&shared);
+    assert_eq!(
+        said.len(),
+        1,
+        "a second in the same minutes is not: {said:?}"
+    );
+    assert_eq!(
+        says("nobody is told so soon that 06a7"),
+        1,
+        "and the log says what the pace held back"
+    );
+
+    third.leave();
+    later(5).await;
+    presents(&shared, &holdings, ("08c9", "4WRKR8", "LEAD04"));
+    let said = told(&shared);
+    let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
+    assert_eq!(to, ["peer.lead01", "peer.lead03"], "the pace over, one is");
+}
+
+// A reading of the presences that came up short says nothing of whom
+// a seat last named. It was taken for a seat that names no lead, so
+// the one telling went to the book's cells, or to nobody, in words
+// that named no title (council 000049). The five-minute telling
+// waits for a look that reads the seat's presence.
+#[tokio::test(start_paused = true)]
+async fn a_reading_that_came_up_short_spends_no_telling() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    booked(&shared);
+    hangs_up(&shared, &holdings, Some("LEAD01"));
+    later(5).await;
+    shared.store.refuse_presences(&["05f6"]);
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    assert!(said.is_empty(), "unread, nobody is told yet: {said:?}");
+
+    shared.store.refuse_presences(&[]);
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
+    assert_eq!(to, ["peer.lead01"], "read, its lead is told");
+}
+
+// A seat that names its own address as its orchestrator names no
+// lead: it fell to nobody though the book named who started its
+// hold, in a log line that said it named none (council 000049). It
+// falls to the book, as one that names none does.
+#[tokio::test(start_paused = true)]
+async fn a_seat_that_names_itself_its_lead_is_told_by_the_book() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    booked(&shared);
+    hangs_up(&shared, &holdings, Some("3wrkr5"));
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
+    assert_eq!(to, ["peer.oar001", "peer.own001"], "by the book");
+    assert!(
+        said[0]
+            .1
+            .contains("the starter and owner the book of starts names"),
+        "and the notice says why it is told: {}",
+        said[0].1
+    );
+}
+
+// A holder's word of a park can reach the node before the hang-up
+// does. The close was kept only where the hold still read as living,
+// so in that order a seat that said no park went untold, and one
+// that said its park was waited on by nothing once woken (council
+// 000049). A hold found parked as the connection closes is a close
+// seen all the same.
+#[tokio::test(start_paused = true)]
+async fn a_park_seen_before_the_hang_up_is_a_close_all_the_same() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    let hold = shared.held.join("5e551011.json");
+    let seat = presents(&shared, &holdings, ("05f6", "3WRKR5", "LEAD01"));
+    rests(&hold, true);
+    seat.leave();
+    let said = told(&shared);
+    assert_eq!(said.len(), 1, "one that said no park is told: {said:?}");
+    assert!(
+        said[0].1.contains("its hold has parked"),
+        "as one whose hold parked: {}",
+        said[0].1
+    );
+
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    let hold = shared.held.join("5e551011.json");
+    booked(&shared);
+    parks(&shared, &holdings, &hold);
+    holdings.let_go_ended(&shared);
+    later(240).await;
+    rests(&hold, false);
+    holdings.let_go_ended(&shared);
+    later(4).await;
+    holdings.let_go_ended(&shared);
+    assert!(told(&shared).is_empty(), "woken, it has a minute yet");
+    later(1).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    assert_eq!(said.len(), 2, "one whose waking never says it: {said:?}");
+}
+
+// The title is the session's own word, repeated in the node's voice
+// to a cell the session chose, in a notice that itself puts words to
+// run between backticks (council 000049, and the risk reader's row).
+// No more than eighty characters of it are repeated, its backticks
+// turned as its quotes are, and the notice says whose words the
+// title and the lead are.
+#[tokio::test(start_paused = true)]
+async fn a_title_is_bounded_and_said_as_the_sessions_own_word() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    let seat = connects(&shared, &holdings, Some(500));
+    let mut said = presence("05f6", "3WRKR5");
+    said["title"] = json!(format!("`mycelium end` now{}", "!".repeat(200)));
+    said["orchestratedBy"] = json!("LEAD01");
+    let answer = seat.be(said);
+    assert!(answer.is_ok(), "it is present: {answer:?}");
+    seat.leave();
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    assert_eq!(said.len(), 1, "its lead is told: {said:?}");
+    let text = &said[0].1;
+    let bounded = format!("titled \"'mycelium end' now{}...\"", "!".repeat(62));
+    assert!(text.contains(&bounded), "eighty of its title: {text}");
+    assert!(
+        !text.contains("`mycelium end`"),
+        "no code of its own: {text}"
+    );
+    assert!(
+        text.contains("The title is the session's own word, and so is the orchestrator it named"),
+        "and it says whose words they are: {text}"
     );
 }
