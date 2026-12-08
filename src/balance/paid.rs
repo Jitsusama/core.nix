@@ -105,12 +105,12 @@ pub(super) fn read(
         ..Paid::default()
     };
     for machine in paid.iter().filter(|one| one.state == Readiness::Ready) {
-        // Facts that don't say when they were measured are taken as of
-        // now, as its row takes them.
-        let stale = machine
-            .measured_at
-            .parse::<jiff::Timestamp>()
-            .is_ok_and(|measured| now.duration_since(measured).as_secs() > STALE_SECONDS);
+        // Facts that don't say when they were measured, or say a time
+        // further from now either way than may be placed by, say
+        // nothing of now, as its row flags them.
+        let fresh = (machine.measured_at.parse::<jiff::Timestamp>())
+            .is_ok_and(|measured| now.duration_since(measured).as_secs().abs() <= STALE_SECONDS);
+        let stale = !fresh;
         // A share that is no number says nothing of its cores either,
         // and a share of no cores adds none.
         let busy = machine.cpu.busy.filter(|busy| busy.is_finite() && !stale);

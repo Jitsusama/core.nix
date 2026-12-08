@@ -335,6 +335,18 @@ pub struct Load {
     pub would_move: Option<WouldMove>,
 }
 
+impl Load {
+    /// Whether its facts are no further from now, either way, than
+    /// may be placed by ([`STALE_SECONDS`]), as packing reads them
+    /// and as placement hears a room: facts that say no time, or one
+    /// further ahead than that, are as old as any, since a machine
+    /// says its own time.
+    fn fresh(&self) -> bool {
+        self.age
+            .is_some_and(|age| age.unsigned_abs() <= STALE_SECONDS.unsigned_abs())
+    }
+}
+
 /// Something wrong with how work is placed.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "flag")]
@@ -353,7 +365,8 @@ pub enum Flag {
         /// The resource spent: `processor` or `memory`.
         spent: String,
     },
-    /// `machine`'s facts are too old to place by.
+    /// `machine`'s facts are too old to place by, or say no time
+    /// they were measured at or one too far ahead.
     Stale {
         /// The machine.
         machine: String,
@@ -392,7 +405,7 @@ pub fn read(machines: &[Machine], sessions: &[Session], now: jiff::Timestamp) ->
                 spent: spent.to_owned(),
             });
         }
-        if one.age.is_some_and(|age| age > STALE_SECONDS) {
+        if !one.fresh() {
             flags.push(Flag::Stale {
                 machine: one.machine.clone(),
             });

@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{Load, STALE_SECONDS};
+use super::Load;
 use crate::record::{Session, State};
 
 /// The session a machine that is over would give up, and where to, as
@@ -26,7 +26,8 @@ pub struct WouldMove {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session: Option<String>,
     /// A machine that takes work and has room, refuses none by a
-    /// taint, and whose facts aren't too old to place by: the next
+    /// taint, and whose facts aren't too old to place by, which facts
+    /// that say no time or one too far ahead are: the next
     /// of them in turn, the lightest first, so machines over
     /// together name different ones while they last. The turns go
     /// by the names of the machines over that name a session, so
@@ -71,8 +72,7 @@ pub(super) fn say(loads: &mut [Load], sessions: &[Session]) {
 fn roomy(loads: &[Load]) -> Vec<String> {
     let mut roomy: Vec<&Load> = loads
         .iter()
-        .filter(|one| one.ready && one.room && one.refuses.is_none())
-        .filter(|one| one.age.is_none_or(|age| age <= STALE_SECONDS))
+        .filter(|one| one.ready && one.room && one.refuses.is_none() && one.fresh())
         .collect();
     roomy.sort_by(|one, other| {
         (one.cordoned.is_some().cmp(&other.cordoned.is_some()))
