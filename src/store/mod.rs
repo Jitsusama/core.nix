@@ -596,6 +596,15 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// A count that moves with each change to presence this store made,
     /// saw or was told of, so what judges a reading made away from the
     /// node's thread can tell whether presence moved while it was made.
+    /// A call that finds no presence to let go leaves it where it
+    /// was, as [`Self::remove_presence`] of a session `machine`
+    /// doesn't carry does, and one that lets a presence go has moved
+    /// it by the time it returns, also where it then answers an
+    /// error. One that tried and failed may move it though nothing
+    /// went, as the folders do for a file they can't remove, and so
+    /// may another hand meanwhile. So what reads it on either side of
+    /// such a call learns that nothing went where it stayed, and no
+    /// more than that something may have where it moved.
     fn presence_moved(&self) -> u64;
 
     /// Every presence held, this machine's and others', copied from a
