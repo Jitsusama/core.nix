@@ -310,6 +310,10 @@ pub struct Asks(Arc<Mutex<Links>>);
 #[derive(Default)]
 struct Links {
     next: u64,
+    /// The realm of the node these are the asks of, where it said one
+    /// ([`Asks::in_realm`]): the realm the words that join what another
+    /// machine starts for it are built in ([`Asks::joined_from_here`]).
+    realm: Option<String>,
     by_machine: HashMap<String, Reaches>,
     /// How many links the node keeps in its own process to each
     /// machine now ([`Asks::keep`]), whoever carries its asks of it:
@@ -402,6 +406,41 @@ async fn waited(
 }
 
 impl Asks {
+    /// The asks of a node in `realm`, which builds the words that join
+    /// what another machine starts for it in that realm
+    /// ([`Self::joined_from_here`]).
+    #[must_use]
+    pub fn in_realm(realm: &str) -> Self {
+        let asks = Self::default();
+        asks.lock().realm = Some(realm.to_owned());
+        asks
+    }
+
+    /// The words that join, from a terminal here, what `machine`
+    /// answered as `started`: built here, as a hold on this machine is
+    /// joined in this node's realm by its id
+    /// ([`crate::hold::start::attach_here`]), and wrapped as `there`
+    /// runs words on `machine`. None of the words `machine` says join
+    /// it is among them, since whoever joins the start runs them on
+    /// this machine, so a machine this one dials would choose a command
+    /// run here. Only whether it said any is read: a start it says
+    /// nothing joins, as a gate's has no hold, is joined by nothing.
+    /// None either where the hold is no id a holder gives, letters and
+    /// digits alone, which could name words of its own in the command,
+    /// or where no realm was said, as by a test's asks.
+    fn joined_from_here(&self, there: &There, machine: &str, started: &Started) -> Vec<String> {
+        let held = started.held.as_str();
+        let an_id =
+            (1..=64).contains(&held.len()) && held.bytes().all(|byte| byte.is_ascii_alphanumeric());
+        let realm = self.lock().realm.clone();
+        match realm {
+            Some(realm) if an_id && !started.attach.is_empty() => {
+                there(machine, &crate::hold::start::attach_here(&realm, held))
+            }
+            _ => Vec::new(),
+        }
+    }
+
     /// Asks `machine` to start `start`, through the link reaching it,
     /// answering as its node does, with words that join it from here, or
     /// why no answer came. It goes without the tools it would rather have
@@ -486,7 +525,7 @@ impl Asks {
                     started.machine
                 )),
                 Ok(Response::Started(started)) => Ok(Response::Started(Started {
-                    attach: there(machine, &started.attach),
+                    attach: self.joined_from_here(&there, machine, &started),
                     ..started
                 })),
                 other => other,
@@ -1549,6 +1588,67 @@ mod tests {
             "a start relayed to kestrel is kestrel's or none, so no other machine's \
              session is booked on its word"
         );
+    }
+
+    // HBZALA's row, raised by VTE40Q's council (8 December): the words
+    // a far end answered a start with were wrapped and run here, its
+    // own words first, by whoever joined the start, and printed as how
+    // to join it. So a far end chose a command run on this machine.
+    // Nothing a far end says of how its start is joined reaches the
+    // words answered here, whether it leads them or follows `attach`.
+    #[tokio::test]
+    async fn nothing_a_far_end_says_joins_its_start_reaches_the_words_that_join_it_here() {
+        let start = Start {
+            title: None,
+            owner: None,
+            work: wanting_gcloud(),
+            folder: None,
+            strict: false,
+            command: vec!["true".to_owned()],
+            may_cost: false,
+            carries: false,
+            once: None,
+            zone: None,
+            made_by: None,
+        };
+        let leading = ["sh", "-c", "touch led", "attach", "5e55"];
+        let following = ["mycelium", "attach", "5e55", "--", "sh", "-c", "touch led"];
+        let as_the_far_end_would: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        for said in [leading.as_slice(), following.as_slice()] {
+            for over_ssh in [true, false] {
+                let asks = Asks::default();
+                let there = if over_ssh {
+                    asks.way("kestrel")
+                } else {
+                    as_the_far_end_would.clone()
+                };
+                let (mut asked, _reaching) = asks.reach("kestrel", there);
+                let (reply, ()) = tokio::join!(asks.ask("kestrel", start.clone()), async {
+                    let Ask { answer, .. } = asked.recv().await.expect("kestrel is asked");
+                    let _ = answer.send(Ok(Response::Started(Started {
+                        machine: "kestrel".to_owned(),
+                        held: "5e55".to_owned(),
+                        folder: PathBuf::new(),
+                        attach: said.iter().copied().map(str::to_owned).collect(),
+                    })));
+                });
+                let Ok(Ok(Response::Started(started))) = reply else {
+                    panic!("kestrel's start is answered: {reply:?}");
+                };
+                assert_eq!(
+                    started.held, "5e55",
+                    "the start is still answered as kestrel's"
+                );
+                assert!(
+                    !started
+                        .attach
+                        .iter()
+                        .any(|word| word.contains("touch") || word == "sh"),
+                    "a far end's words head or ride a command here: {:?}",
+                    started.attach
+                );
+            }
+        }
     }
 
     #[tokio::test(start_paused = true)]
