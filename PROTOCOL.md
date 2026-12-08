@@ -9079,7 +9079,10 @@ an agent's held start in a fence that runs the realm's agent program, or
 `QUEST_WORKFLOW_FIRST_TEXT` (any text but one starting with `!` or
 `/`, which pi would take for a command). It runs either directly, with
 only `-c`, `--continue`, `--session` and a plain id and a prompt last
-starting with none of `-`, `@`, `!` or `/`, or through `sh -c` and a
+starting with none of `-`, `@`, `!` or `/`, and last of all, after a
+prompt or an id, at most `--model` and a model's name as a sprout
+names one (letters, digits, `-`, `_`, `.`, `/` and `:`, never a flag
+or a path), or through `sh -c` and a
 script that is the program alone or the program, `--session` and a
 plain id, word for word. That start, or a carried session's arrival
 word for word, starts with

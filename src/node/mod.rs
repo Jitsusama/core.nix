@@ -6959,9 +6959,14 @@ fn plain(word: &str) -> bool {
 /// with only arguments that resume or continue a session (`-c`,
 /// `--continue`, `--session` and a plain id) and a prompt last that reads
 /// as one ([`prompts`]), or that fork a copy the node made, as
-/// [`forks_pi`] says. An extension (`-e`), approving its own asks
-/// (`-a`) or a flag this doesn't know goes through the launcher, since
-/// each loads code or loosens pi before its fence holds.
+/// [`forks_pi`] says; and, last of all after a prompt or a session's
+/// id, the model a sprout names ([`sprout::less_its_model`]), which
+/// chooses nothing pi loads, reads or opens: until 8 December 2026 a
+/// lane below a worker's hold that named one left this road for the
+/// strict launcher, or was refused where none is declared. An extension
+/// (`-e`), approving its own asks (`-a`) or a flag this doesn't know
+/// goes through the launcher, since each loads code or loosens pi
+/// before its fence holds.
 fn runs_pi(words: &[String], agent: &str) -> bool {
     let Some((program, arguments)) = words.split_first() else {
         return false;
@@ -6972,6 +6977,10 @@ fn runs_pi(words: &[String], agent: &str) -> bool {
     if let Some(forks) = forks_pi(arguments, &place::logs()) {
         return forks;
     }
+    let arguments = match sprout::less_its_model(arguments) {
+        Some(rest) if rest.last().is_some_and(|said| prompts(said)) => rest,
+        _ => arguments,
+    };
     let mut arguments = arguments.iter().peekable();
     while let Some(argument) = arguments.next() {
         let last = arguments.peek().is_none();
@@ -52818,6 +52827,45 @@ exec sleep 30 >/dev/null 2>&1
             assert!(
                 !fences(&spawned(&[quest], script)),
                 "a script past the program, resumed by a plain id, goes through it: {script:?}"
+            );
+        }
+    }
+
+    // Our council 000136, 8 December 2026: a sprout below a worker's
+    // hold names its model as the last two words of pi's command, a
+    // flag this let through nowhere. So where pi fences itself a lane
+    // naming a model left that road for the strict launcher, which
+    // begins nothing at home, or was refused where none is declared,
+    // though the same lane naming no model began.
+    #[test]
+    fn pi_fences_itself_told_last_the_model_a_sprout_names() {
+        use crate::declared::Kind;
+        let launch = |kind: Kind| Ok(vec!["fence".to_owned(), format!("{kind}"), "--".to_owned()]);
+        let words = |said: &[&str]| said.iter().map(|&word| word.to_owned()).collect::<Vec<_>>();
+        let model = "anthropic/claude-fable-5-2";
+        let fencing = words(&["pi", "mend the harbour", "--model", model]);
+        assert_eq!(
+            held_within(false, Some(Kind::Strict), (&fencing, "pi"), launch),
+            Ok(words(&["/usr/bin/env", "PI_SANDBOX=strict"])),
+            "its first words, then the model it names: {fencing:?}"
+        );
+        for other in [
+            words(&["pi", "--model", model]),
+            words(&["pi", "mend", "--model"]),
+            words(&["pi", "mend", "--model", "-e"]),
+            words(&["pi", "mend", "--model", "/tmp/x.ts"]),
+            words(&["pi", "mend", "--model", "../x"]),
+            words(&["pi", "--model", model, "mend"]),
+            words(&["pi", "-e", "--model", model]),
+            words(&["pi", "mend", "--model", model, "--model", model]),
+            words(&["pi", "mend", "--model", model, "-e", "x.ts"]),
+            words(&["pi", "mend", "--provider", model]),
+        ] {
+            assert_eq!(
+                held_within(false, Some(Kind::Strict), (&other, "pi"), launch),
+                Ok(words(&["fence", "strictly fenced", "--"])),
+                "a model named anywhere else, or what is no model, goes through its launcher: \
+                 {other:?}"
             );
         }
     }

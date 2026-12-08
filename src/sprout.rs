@@ -772,6 +772,17 @@ pub fn runs_on(command: &mut Vec<String>, model: &Model) {
     command.extend([MODEL_FLAG.to_owned(), model.as_str().to_owned()]);
 }
 
+/// `words` less the model they end with, where they end with one as
+/// [`runs_on`] has a sprout's command name it: the flag, then what
+/// names a model ([`Model`]). None where they end otherwise.
+#[must_use]
+pub fn less_its_model(words: &[String]) -> Option<&[String]> {
+    match words {
+        [rest @ .., flag, model] if flag == MODEL_FLAG && Model::names(model) => Some(rest),
+        _ => None,
+    }
+}
+
 /// Whether `asked` is a sprout's own command, as [`command`] makes it,
 /// word for word: the guard, then pi told first words that read as a
 /// prompt, and its seed where there is one; and after pi, at most the
@@ -779,10 +790,7 @@ pub fn runs_on(command: &mut Vec<String>, model: &Model) {
 /// reads or opens.
 #[must_use]
 pub fn is_a_sprouts(asked: &[String]) -> bool {
-    let asked = match asked {
-        [rest @ .., flag, model] if flag == MODEL_FLAG && Model::names(model) => rest,
-        _ => asked,
-    };
+    let asked = less_its_model(asked).unwrap_or(asked);
     let (first, seed) = match asked {
         [.., first, last] if last == "pi" && !first.starts_with(SEED_VARIABLE) => (first, None),
         [.., first, seed, last] if last == "pi" => (first, Some(seed)),
