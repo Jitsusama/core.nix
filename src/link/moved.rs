@@ -365,8 +365,8 @@ mod tests {
                 .write_all(b"an ask\n")
                 .await
                 .expect("the ask is written");
-            if let Some(taken) = ask.taken.take() {
-                let _ = taken.send(());
+            if let Some(written) = ask.written.take() {
+                let _ = written.send(());
             }
             ask
         }

@@ -2110,17 +2110,21 @@ The lines are:
    The ten seconds run from that frame, since the ask waits in the
    link's queue while its loop is held behind other work, and until
    it is written the far machine is asked nothing. An ask the link
-   lets go unwritten or unanswered is put once more. A link that
-   never says its ask was written is judged by none of this, and
-   ends as above: one held in a write as the move comes, one whose
-   ask waits behind an ask said before it, and one that runs in a
-   process of its own. A far node held more than ten seconds behind
+   lets go unwritten or unanswered is put once more and no third
+   time; one its end refuses, or keeps behind an ask said before
+   it, is put no second time. A link whose ask is never said to be
+   written is judged by none of this, and ends as above: one held
+   in a write as the move comes, and one whose ask waits behind an
+   ask said before it. A far node held more than ten seconds behind
    its own work answers too late, and its living link is ended and
-   dialled again. The ask goes by
-   whichever link reaches that machine, and an answer over any is
-   one. A link it may not ask so, or whose end knows no `Stood`, or
+   dialled again. The ask goes over the link the node keeps to that
+   machine itself, the last to reach it where it keeps two, though
+   a link that machine dialled carries the node's other asks of it.
+   A link it may not ask so, or whose end knows no `Stood`, or
    that is not yet up, stands as it did, as does one the other
-   machine dialled.
+   machine dialled; one asked and not judged says so in its node's
+   log, as `the link to M is not judged at this move of this
+   machine's own addresses, and ends only as any link does: WHY`.
 8. `{"Start": {"ask", "start"}}`: start a session held on the other
    end's machine, as a `"Start"` request says it. The other end hands it
    to its own node's socket as `{"Relayed": {"from", "start",

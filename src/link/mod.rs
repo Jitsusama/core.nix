@@ -7379,7 +7379,7 @@ impl<S: Store> End<S> {
             Asked::Run(..) => unreachable!("a run is sent above"),
             Asked::Lend(..) => unreachable!("a lend is sent above"),
         };
-        self.say_told(frame, ask.taken, writing).await
+        self.say_told(frame, ask.written, writing).await
     }
 
     /// Says `frame` in its turn: at once, or, where a file said before it
@@ -7400,30 +7400,30 @@ impl<S: Store> End<S> {
         frame: Frame,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
+        self.say_told(frame, None, writing).await
+    }
+
+    /// Says `frame` as [`Self::say`] has it, and tells `written`,
+    /// where its asker waits to know ([`starts::Asks::word`]), once
+    /// the frame is written: only then is the other machine asked.
+    /// One the outbox keeps tells nobody and lets `written` go,
+    /// since it may wait there a long while, and its asker then
+    /// counts nothing from it: the one look at the outbox decides
+    /// both.
+    async fn say_told(
+        &mut self,
+        frame: Frame,
+        written: Option<oneshot::Sender<()>>,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
         if self.outbox.keeps(&frame) {
             self.outbox.keep(frame);
             return Ok(());
         }
-        send(writing, &frame).await
-    }
-
-    /// Says the ask `frame` as [`Self::say`] does, and tells `taken`,
-    /// where its asker waits to know ([`starts::Asks::word`]), once
-    /// the frame is written: only then is the other machine asked.
-    /// One the outbox keeps behind an ask said before it tells
-    /// nobody, since it may wait there a long while, and its asker
-    /// then counts nothing from it.
-    async fn say_told(
-        &mut self,
-        frame: Frame,
-        taken: Option<oneshot::Sender<()>>,
-        writing: &mut Counted<impl AsyncWrite + Unpin>,
-    ) -> io::Result<()> {
-        let kept = self.outbox.keeps(&frame);
-        self.say(frame, writing).await?;
-        if let Some(taken) = taken.filter(|_| !kept) {
+        send(writing, &frame).await?;
+        if let Some(written) = written {
             // Its asker may have gone; then nobody hears it.
-            let _ = taken.send(());
+            let _ = written.send(());
         }
         Ok(())
     }
