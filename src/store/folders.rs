@@ -5307,6 +5307,65 @@ mod tests {
         assert!(one_reading(&first, &third), "and the reading it was still");
     }
 
+    // A presence laid again with one byte another is read anew, its
+    // body and what it says of its session both: only one that stood
+    // as it was is the reading it was.
+    #[test]
+    fn a_presence_laid_again_one_byte_other_is_read_anew() {
+        let (dir, folders) = store();
+        let presence = dir.path().join("mesh/presence");
+        let body = json!({"session": "s-one", "title": "one"});
+        laid_whole(&presence, "s-one.json", &body);
+        let first = folders.presence_records();
+        let parsed = folders.facts_parsed();
+        let other = json!({"session": "s-one", "title": "onf"});
+        laid_whole(&presence, "s-one.json", &other);
+        let again = folders.presence_records();
+        assert!(
+            !one_reading(&first, &again),
+            "another, it is read as it was"
+        );
+        assert!(
+            !Arc::ptr_eq(&first.read[0].0, &again.read[0].0),
+            "its body is another"
+        );
+        assert_eq!(again.read[0].0["title"], json!("onf"), "the one laid");
+        assert_eq!(
+            folders.facts_parsed(),
+            parsed + 1,
+            "and what it says of its session is read from it"
+        );
+    }
+
+    // Nothing is kept of a presence whose file is gone: laid again as
+    // it stood, it is read from its file as one never seen is.
+    #[test]
+    fn nothing_is_kept_of_a_presence_whose_file_is_gone() {
+        let (dir, folders) = store();
+        let presence = dir.path().join("mesh/presence");
+        let body = json!({"session": "s-one", "title": "one"});
+        laid_whole(&presence, "s-one.json", &body);
+        let first = folders.presence_records();
+        let was = Arc::downgrade(&first.read[0].0);
+        drop(first);
+        assert!(was.upgrade().is_some(), "kept while its file stands");
+        fs::remove_file(presence.join("s-one.json")).expect("taken away");
+        assert!(
+            folders.presence_records().read.is_empty(),
+            "gone, none is read"
+        );
+        assert!(was.upgrade().is_none(), "gone, yet its reading is kept");
+        let parsed = folders.facts_parsed();
+        laid_whole(&presence, "s-one.json", &body);
+        let again = folders.presence_records();
+        assert_eq!(
+            again.read[0].0["title"],
+            json!("one"),
+            "laid again, it is read"
+        );
+        assert_eq!(folders.facts_parsed(), parsed + 1, "from its file");
+    }
+
     /// The presence files a watch that hears opens heard opened, up to the
     /// making of `mark`, which is made once what is asked of has run, so
     /// everything it could have said has been said before the mark.
