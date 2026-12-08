@@ -2779,7 +2779,7 @@ pub(super) mod tests {
 
     /// A room its node names for agents, where a carried session
     /// starts, with the given processor pressure.
-    fn a_room(name: &str, cpu: f64) -> Machine {
+    pub(in crate::carry) fn a_room(name: &str, cpu: f64) -> Machine {
         let mut room = machine(name, cpu);
         room.worker = true;
         room.held_for = facts::HeldFor::Agents;

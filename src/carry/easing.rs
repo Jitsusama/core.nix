@@ -1055,7 +1055,7 @@ mod tests {
     use crate::balance;
     use crate::balance::Flag;
     use crate::carry::chain;
-    use crate::carry::ease::tests::{NOW, ago, cell, declaring, now, realm, short_realm};
+    use crate::carry::ease::tests::{NOW, a_room, ago, cell, declaring, now, realm, short_realm};
     use crate::placement::Loads;
     use crate::room::{Limit, Pressure, Takes};
 
@@ -2027,6 +2027,82 @@ mod tests {
             "a session in a window of its own parks only out of the person's sight, so \
              one parked before its harness said anything of its screen is off it; one \
              still running that says nothing can't be told"
+        );
+    }
+
+    /// A session of skiff's parked in no host, in a quest of its own,
+    /// that every stop a look makes lets through, saying `more` in its
+    /// presence beside.
+    fn carriable(id: &str, more: &Value) -> Session {
+        let mut presence = json!({
+            "session": id, "state": "parked", "driven": false,
+            "leases": {"background": true},
+        });
+        if let (Value::Object(presence), Value::Object(more)) = (&mut presence, more) {
+            presence.extend(more.clone());
+        }
+        session(
+            id,
+            "skiff",
+            &json!({"state": "ended", "quest": format!("q-{id}"), "presence": presence}),
+        )
+    }
+
+    /// Each line skiff's node keeps of its looks at `sessions`, each
+    /// fenced, with skiff past its memory limit and a room, tern, with
+    /// room where a carried session starts, carrying at most `daily` a
+    /// day.
+    fn looks_at(sessions: &[Session], daily: usize) -> Vec<Value> {
+        let fences = sessions
+            .iter()
+            .map(|session| (id(session).to_owned(), Kind::Fence))
+            .collect();
+        let looked = Looked {
+            sessions,
+            fences: &fences,
+            holdings: &[],
+            queued: &BTreeSet::new(),
+            sizes: &BTreeMap::new(),
+            orchestrators: Some(&BTreeSet::new()),
+            boot: None,
+            began: None,
+            now: now(),
+        };
+        let mut machines = short_realm();
+        machines[1] = a_room("tern", 4.6);
+        let mut easing = Easing::after(&[], Vec::new(), daily);
+        looks_in(&machines, &mut easing, &cells("skiff", &looked), &Ok(0))
+    }
+
+    /// The sessions `lines` carry and where, in order.
+    fn carried_to(lines: &[Value]) -> Vec<(&str, &str)> {
+        lines
+            .iter()
+            .filter(|line| line["choice"] == "carry")
+            .map(|line| {
+                (
+                    line["session"].as_str().expect("a session"),
+                    line["to"].as_str().expect("a machine"),
+                )
+            })
+            .collect()
+    }
+
+    // #1663's council (8 December): no test took a session parked in no
+    // host past what its cell says and on through the chooser.
+    #[test]
+    fn a_session_parked_in_no_host_that_no_stop_keeps_is_carried_to_a_room() {
+        let lines = looks_at(&[carriable("s1", &json!({}))], ease::DAILY);
+        assert_eq!(carried_to(&lines), [("s1", "tern")], "{lines:?}");
+        let written_in = carriable("s1", &json!({"driven": true}));
+        let lines = looks_at(&[written_in], ease::DAILY);
+        assert!(
+            carried_to(&lines).is_empty(),
+            "one the person wrote in stays"
+        );
+        assert_eq!(
+            lines.last().expect("a line")["why"],
+            json!("S1 is the person's, who has written in it")
         );
     }
 
