@@ -39705,10 +39705,64 @@ exec sleep 30 >/dev/null 2>&1
             holder_running("5b992038", 7003, &["pi", "--session", "c7"], true),
         ];
         let session = session_held(&presence, "skiff", &held).expect("a session here");
-        assert!(
-            unparked(&session, &held).is_some(),
-            "its own holder runs on, whatever the join it names has done"
+        assert_eq!(
+            unparked(&session, &held),
+            Some("is parked where no holder or host would wake it"),
+            "no holder is asked of one that says hosted: not its wake file's, running on, \
+             nor the join it names"
         );
+    }
+
+    // Our council on that change (8 December): the one arrangement it
+    // moved had no test. The same presence whose wake file's holder is
+    // here and parked read as kept parked before, and was carried. It
+    // says it is hosted, so no holder's word holds it, its wake
+    // file's neither, and it names no host whose inbox a carry could
+    // be told into. No pi host writes such a park: each names its host
+    // beside its conversation. So the choice is on record here: it
+    // stays, and is said to.
+    #[test]
+    fn a_park_that_says_hosted_and_names_no_host_is_kept_by_no_wake_file_it_names() {
+        let presence =
+            parked_saying_hosted(Some("/run/user/1000/mycelium/work.held/685a586d.wake"));
+        let held = [holder_running("685a586d", 0, &["pi"], true)];
+        let session = session_held(&presence, "skiff", &held).expect("a session here");
+        assert_eq!(
+            (session.host.as_deref(), session.held.as_deref()),
+            (None, None),
+            "it names no host, and no holder here holds or joins it"
+        );
+        assert_eq!(
+            unparked(&session, &held),
+            Some("is parked where no holder or host would wake it"),
+            "its wake file's holder, parked or not, says nothing of a park in a host"
+        );
+    }
+
+    // And only a `hosted` that is an object says hosted, as
+    // [`mesh::held_by`] reads it: with any other the session is its
+    // wake file's holder's, and is asked of that one.
+    #[test]
+    fn a_park_whose_hosted_word_is_no_object_is_asked_of_its_wake_files_holder() {
+        for hosted in [json!(true), json!("c7"), Value::Null] {
+            let mut presence =
+                parked_saying_hosted(Some("/run/user/1000/mycelium/work.held/685a586d.wake"));
+            let mut body = (*presence.body).clone();
+            body["hosted"] = hosted.clone();
+            presence.body = body.into();
+            let held = [holder_running("685a586d", 0, &["pi"], true)];
+            let session = session_held(&presence, "skiff", &held).expect("a session here");
+            assert_eq!(
+                session.held.as_deref(),
+                Some("685a586d"),
+                "a `hosted` of {hosted} names no host, so its wake file's holder holds it"
+            );
+            assert_eq!(
+                unparked(&session, &held),
+                None,
+                "and that holder keeps it parked, with a `hosted` of {hosted}"
+            );
+        }
     }
 
     // Our council on #1764 (8 December): nothing tested what a carry
