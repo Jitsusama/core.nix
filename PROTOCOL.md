@@ -11561,16 +11561,24 @@ seen as one, and a lane that ends where it landed so is told as
 lost where it left; and a word from before the going, under a clock
 that runs ahead by more than the time since, reads as written
 after it. A node sets such a word aside where its own looks say
-better. Of each machine's latest going of a session it keeps, for
-its own life, the `at` that going said and the look at which it
-first knew it. Its looks are counted, never timed by its own
-clock, which may be set back; a going is known anew only where
-its machine says another `at`, and is kept for eight days though
-a look's list lacks it, since a list that read short lacks what
-still went; and a look that tells nothing, the carries unread,
-takes the goings in all the same. A presence of the id under another machine whose
-`at` is no later than a going from that machine the node knew at
-an earlier look than it knew the lane's own going is from before
+better. Of each machine's latest going of a session it keeps the
+`at` that going said and the look at which it first knew it. Its
+looks are counted, never timed by its own clock, which may be set
+anywhere; a going is known anew only where its machine says
+another `at`, and is kept though a look's list lacks it, since a
+list that read short lacks what still went, until 11,520 looks
+have lacked it, eight days of them at a look a minute; and a look
+that tells nothing, the carries unread, takes the goings in all
+the same. When it first knew a session gone, by which a loss is
+settled and told within the day, is kept and forgotten the same
+way and known anew the same way, so a list that read short has no
+loss told again, and a lane back and lost again between two looks
+is told of both; from 8 December 2026 until this was so, it was
+made anew from each look's list, and a going was forgotten eight
+days on by the node's own clock. A presence of the id under
+another machine whose `at` is no later than a going from that
+machine the node knew at an earlier look than it knew the lane's
+own going is from before
 that going, whatever its `at` reads: it is no move on and no later
 going. A store keeps one presence of a session, so the going of
 the machine a lane was carried from is known before the lane

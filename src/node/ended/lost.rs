@@ -262,7 +262,7 @@ impl Telling {
         here: &str,
         now: jiff::Timestamp,
     ) -> Vec<(Session, jiff::Timestamp)> {
-        let goings = self.goings_at(&gone, now);
+        let goings = self.goings_at(&gone);
         for one in &gone {
             let went_on =
                 |other: &Session| went_on_to(one, other, here) && !goings.before(one, other);
@@ -292,16 +292,16 @@ impl Telling {
 
     /// The goings it knows, `gone` taken in as one more look
     /// ([`Goings::take`]).
-    fn goings_at(&self, gone: &[Session], now: jiff::Timestamp) -> MutexGuard<'_, Goings> {
+    fn goings_at(&self, gone: &[Session]) -> MutexGuard<'_, Goings> {
         let mut goings = self.goings.lock().unwrap_or_else(PoisonError::into_inner);
-        goings.take(gone, now);
+        goings.take(gone);
         goings
     }
 
     /// Takes `gone` in at a look that tells nothing, so the order
     /// the goings are known in is kept through it.
-    pub fn known_gone(&self, gone: &[Session], now: jiff::Timestamp) {
-        drop(self.goings_at(gone, now));
+    pub fn known_gone(&self, gone: &[Session]) {
+        drop(self.goings_at(gone));
     }
 
     /// Whether `other`, a word of the session `gone` under another

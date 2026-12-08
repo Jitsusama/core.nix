@@ -8610,7 +8610,7 @@ impl<S: Store> Shared<S> {
             .filter_map(|one| mesh::session(one, &self.machine))
             .collect();
         let Ok(away) = self.carried_away() else {
-            self.lost.known_gone(&gone, now);
+            self.lost.known_gone(&gone);
             return;
         };
         let coming_back = {
