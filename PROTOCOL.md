@@ -7558,7 +7558,7 @@ session says of itself:
   `lsof`, run from `/usr/sbin` and asked to look up no network name
   and no port's, and to warn of nothing (`-n -P -w`), names the
   session's log among the files it holds open. Each tool is given
-  five seconds and then killed: a
+  five seconds, and one still running then is killed: a
   `ps` that can't be run, ends badly or goes on past that refuses the
   ask, and an `lsof` that does backs no claim. The wait for a killed
   tool to end has no bound of its own, so one the kernel can't end,
@@ -12126,11 +12126,14 @@ told and is the person's, the node says so to a link carrying the steer
 to another machine; where it can't be read, the steer goes here but
 crosses no link, since the far end refuses what claims the person
 without that word, so it refuses all such steers from a node too old to
-say it. On a Mac that is so of every asker while `ps` is missing,
-ends badly or runs past the five seconds it is waited on, which a
-loaded machine can bring on and a process of the account can at will,
-so there an agent's steer marked as the person's can reach a session
-of that machine. It is kept as a habit there and not refused: a
+say it. On a Mac no asker can be read while `ps` is missing, ends
+badly or runs past the five seconds it is given, which a loaded
+machine can bring on and a process of the account can at will. Nor
+can one `ps` lists with a forebear it doesn't, or one whose first 64
+forebears, itself counted, hold no pi and don't reach the first
+process, which an agent can make of itself while `ps` is in good
+health. So there an agent's steer marked as the person's can reach a
+session of that machine. It is kept as a habit there and not refused: a
 refusal would cost the person their own words while `ps` is slow and
 stop no agent, since a process an agent leaves behind already reads
 as the person's on a Mac. A steer from anyone else, such as the node's
