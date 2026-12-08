@@ -334,7 +334,8 @@ named built again at the merge, by `ready` itself; where that can't be
 done it takes main in, and on the head that makes `ready` starts the run
 again itself. `ready` makes that merge too, in a tree at the head asked
 of, on a branch of its own, asked from its top, with nothing uncommitted
-or half merged and no run speaking for that head, and says the head it
+or half merged and no run speaking for that head, where git merges main
+with no clash and over no file that isn't committed, and says the head it
 made and the push left to its writer; any other tree is left as it is
 and its writer told to take main in, and so is lock-follows' clone. Until
 2026-12-07 such a change boarded a merge train, which merged every

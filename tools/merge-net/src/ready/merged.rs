@@ -377,6 +377,16 @@ const CONFLICTING: usize = 3;
 /// are the head's own, and the refusal is the one line a caller keeps.
 const NAME_AT_MOST: usize = 100;
 
+/// A file's name as a refusal says it: plainly, and cut where it runs
+/// long.
+pub(in crate::ready) fn named(path: &str) -> String {
+    let plain = super::plainly(path);
+    match plain.char_indices().nth(NAME_AT_MOST) {
+        Some((cut, _)) => format!("{}...", &plain[..cut]),
+        None => plain,
+    }
+}
+
 /// The files a merge conflicts in, as its refusal names them, by what
 /// `git merge-tree --name-only -z` `said` of it: after the tree's name
 /// each path as it is, ended by a NUL, up to an empty one. The first
@@ -387,18 +397,12 @@ const NAME_AT_MOST: usize = 100;
 /// The paths are git's: for a rename or a file one side deleted it is
 /// the path the conflict is left at in the merge, which is where its
 /// writer finds it once main is taken in.
-fn conflicting(said: &str) -> String {
+pub(in crate::ready) fn conflicting(said: &str) -> String {
     let files: Vec<String> = said
         .split('\0')
         .skip(1)
         .take_while(|path| !path.is_empty())
-        .map(|path| {
-            let plain = super::plainly(path);
-            match plain.char_indices().nth(NAME_AT_MOST) {
-                Some((cut, _)) => format!("{}...", &plain[..cut]),
-                None => plain,
-            }
-        })
+        .map(named)
         .collect();
     if files.is_empty() {
         return String::new();

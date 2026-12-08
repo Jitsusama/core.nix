@@ -26,6 +26,36 @@ fn tree(name: &str, ours: &str, theirs: &str) -> (PathBuf, String, String) {
     (repo, head, main)
 }
 
+/// Main's commit once it has, in `repo`, lost each of `removes` and
+/// gained each of `writes`, a file and its words, with the head's
+/// branch checked out again.
+fn main_gains(repo: &Path, removes: &[&str], writes: &[(&str, &str)]) -> String {
+    git_in(repo, &["checkout", "-q", "main"]);
+    for file in removes {
+        git_in(repo, &["rm", "-q", "-r", file]);
+    }
+    for (file, words) in writes {
+        write(repo, file, words);
+        git_in(repo, &["add", file]);
+    }
+    git_in(repo, &["commit", "-qm", "main moves"]);
+    let main = git_in(repo, &["rev-parse", "HEAD"]);
+    git_in(repo, &["checkout", "-q", "head"]);
+    main
+}
+
+/// Writes `words` as `file` in `repo`, under folders made for it.
+fn write(repo: &Path, file: &str, words: &str) {
+    let at = repo.join(file);
+    fs::create_dir_all(at.parent().unwrap()).unwrap();
+    fs::write(at, words).unwrap();
+}
+
+/// Has git ignore each of `files` in `repo`, by no file it tracks.
+fn ignore(repo: &Path, files: &str) {
+    write(repo, ".git/info/exclude", files);
+}
+
 /// What `bring` did in `repo` for `commit` behind `main`, where a
 /// run is `going` or not and the asker `leaves` its tree or not,
 /// with each head it started a run at.
@@ -158,9 +188,8 @@ fn the_head_a_merge_left_is_given_only_where_it_is_that_merge() {
             &|arguments| {
                 assert_eq!(
                     arguments,
-                    ["rev-parse", "HEAD", "HEAD^1", "HEAD^2"],
-                    "the head a merge left was asked of something a config can add \
-                     words to"
+                    ["rev-list", "--parents", "--max-count=1", "HEAD"],
+                    "the head a merge left wasn't asked with each of its parents"
                 );
                 said.clone()
             },
@@ -168,17 +197,74 @@ fn the_head_a_merge_left_is_given_only_where_it_is_that_merge() {
             &main,
         )
     };
+    let another = Err(
+        "this tree's head isn't the merge of aaaaaaaaaaaa and bbbbbbbbbbbb \
+                       that makes"
+            .to_owned(),
+    );
     assert_eq!(
         [
-            read(Ok(format!("{new}\n{commit}\n{main}"))),
-            read(Ok(format!("{new}\n{main}\n{commit}"))),
-            read(Ok(format!("{new}\n{commit}\n{new}"))),
-            read(Ok(format!("{new}\n{commit}\n{main}\n{new}"))),
-            read(Err("HEAD^2 names nothing".to_owned())),
+            read(Ok(format!("{new} {commit} {main}"))),
+            read(Ok(format!("{new} {main} {commit}"))),
+            read(Ok(format!("{new} {commit}"))),
+            read(Ok(format!("{new} {commit} {main} {new}"))),
+            read(Ok(String::new())),
+            read(Err("HEAD names\nnothing".to_owned())),
         ],
-        [Some(new.clone()), None, None, None, None],
+        [
+            Ok(new.clone()),
+            another.clone(),
+            another.clone(),
+            another.clone(),
+            another,
+            Err("this tree's head couldn't be read after it (HEAD names nothing)".to_owned()),
+        ],
         "a head that is the merge of the commit asked of and main wasn't given, or \
-         one with other parents, or none, was"
+         one with other parents, a third or none was, or a head git couldn't read \
+         was said as another"
+    );
+}
+
+#[test]
+fn a_head_that_isnt_the_merge_starts_no_run_and_is_all_that_is_said() {
+    let (commit, main) = ("a".repeat(40), "b".repeat(40));
+    let asked = Asked {
+        folder: Path::new("/nowhere"),
+        commit: &commit,
+        main: &main,
+        going: false,
+        leaves: false,
+    };
+    let ran = RefCell::new(0);
+    let came = [Ok(format!("{main} {commit}")), Err("no head".to_owned())].map(|said| {
+        moved(&|_| said.clone(), &asked, "head", &|| Ok(()), &|_| {
+            *ran.borrow_mut() += 1;
+            (true, None)
+        })
+    });
+    let stuck = |amiss: &str| {
+        Brought::Stuck(format!(
+            "merge-net merged origin's main in here, and {amiss}, so it starts no run: \
+             read git log here before anything else is done in this tree"
+        ))
+    };
+    assert_eq!(
+        came,
+        [
+            stuck(
+                "this tree's head isn't the merge of aaaaaaaaaaaa and bbbbbbbbbbbb that \
+                 makes"
+            ),
+            stuck("this tree's head couldn't be read after it (no head)"),
+        ],
+        "a tree whose head after the merge isn't that merge, or can't be read, wasn't \
+         said so as the last thing said"
+    );
+    assert_eq!(
+        ran.into_inner(),
+        0,
+        "a run was started at a head that isn't the merge of the commit asked of and \
+         main"
     );
 }
 
@@ -303,7 +389,7 @@ fn a_tree_that_isnt_readys_to_move_is_left_as_it_is_and_no_run_started() {
             )),
             left("this tree holds changes not committed"),
             left("the ask was made below this tree's top"),
-            left("a merge is under way in this tree"),
+            left("a merge is under way in this tree, which is its writer's to finish or end"),
             (Brought::Left(None), Vec::new()),
             left("this tree is on main, which no change merges from"),
             left("this tree is on no branch"),
@@ -325,39 +411,98 @@ fn a_tree_that_isnt_readys_to_move_is_left_as_it_is_and_no_run_started() {
     );
 }
 
+/// What `bring` did in `repo` for `head` behind `main`, with the
+/// tree's head after, whether a merge was left under way, and what
+/// `file` then held.
+fn tried(repo: &Path, head: &str, main: &str, file: &str) -> (Brought, [String; 3]) {
+    let (did, ran) = brought(repo, head, main, [false, false]);
+    assert_eq!(
+        ran,
+        Vec::<String>::new(),
+        "a run was started where main wasn't taken in"
+    );
+    let after = [
+        git_in(repo, &["rev-parse", "HEAD"]),
+        repo.join(".git/MERGE_HEAD").exists().to_string(),
+        fs::read_to_string(repo.join(file)).unwrap_or_default(),
+    ];
+    let _ = fs::remove_dir_all(repo);
+    (did, after)
+}
+
 #[test]
-fn a_merge_git_cant_make_is_taken_back_and_the_tree_left_as_it_was() {
+fn a_merge_that_clashes_is_made_by_no_one_and_the_tree_never_touched() {
     // Both sides add the same file, which git can't merge.
     let (clash, clashed, onto) = tree("brought-clash", "w", "w");
-    let (did, ran) = brought(&clash, &clashed, &onto, [false, false]);
-    let after = [
-        git_in(&clash, &["rev-parse", "HEAD"]),
-        git_in(&clash, &["status", "--porcelain"]),
-    ];
-    let half = clash.join(".git/MERGE_HEAD").exists();
-    let _ = fs::remove_dir_all(&clash);
+    let (did, after) = tried(&clash, &clashed, &onto, "w");
+    assert_eq!(
+        did,
+        Brought::Left(Some(
+            "merge-net takes origin's main in itself only where git merges it with no \
+             clash, and merging it here clashes in w"
+                .to_owned()
+        )),
+        "a merge that clashes wasn't left to its writer, with the file it clashes in"
+    );
     assert_eq!(
         after,
-        [clashed, String::new()],
-        "a tree git couldn't merge main into wasn't left at its head with nothing \
-         changed"
+        [clashed, "false".to_owned(), "ours\n".to_owned()],
+        "a tree whose merge with main clashes was moved off its head, left half \
+         merged, or had its file written with the clash's marks"
     );
-    assert!(!half, "a merge git couldn't make was left half made");
+}
+
+#[test]
+fn a_merge_git_cant_finish_is_taken_back_and_the_tree_left_as_it_was() {
+    // A signer that fails, as one with no terminal to ask at does,
+    // whatever kind of key the asker's own config signs with.
+    let (repo, head, main) = tree("brought-signer", "ours", "theirs");
+    for [key, value] in [
+        ["commit.gpgsign", "true"],
+        ["gpg.format", "openpgp"],
+        ["gpg.program", "false"],
+    ] {
+        git_in(&repo, &["config", key, value]);
+    }
+    let status = |repo: &Path| git_in(repo, &["status", "--porcelain"]);
+    let before = status(&repo);
+    let (did, ran) = brought(&repo, &head, &main, [false, false]);
+    let after = [
+        git_in(&repo, &["rev-parse", "HEAD"]),
+        repo.join(".git/MERGE_HEAD").exists().to_string(),
+        status(&repo),
+    ];
+    let _ = fs::remove_dir_all(&repo);
+    assert_eq!(
+        after,
+        [head, "false".to_owned(), before],
+        "a tree git couldn't finish the merge in wasn't left at its head, with no \
+         merge under way and nothing changed"
+    );
     let Brought::Left(Some(said)) = did else {
-        panic!("a merge git couldn't make wasn't said as the tree left: {did:?}");
+        panic!("a merge git couldn't finish wasn't said as the tree left: {did:?}");
     };
     let begins = "merge-net couldn't take origin's main in here itself, and left this \
                   tree as it was: git merge of ";
     assert!(
-        said.starts_with(begins) && said.contains("CONFLICT"),
-        "a merge git couldn't make wasn't said as taken back, with git's own words of \
-         the clash: {said}"
+        said.starts_with(begins),
+        "a merge git couldn't finish wasn't said as taken back, with git's words: {said}"
     );
     assert_eq!(
         ran,
         Vec::<String>::new(),
         "a run was started where main wasn't taken in"
     );
+}
+
+/// What a writer is told where the merge would write over `file`.
+fn in_the_way(file: &str) -> Brought {
+    Brought::Left(Some(format!(
+        "merge-net takes origin's main in itself only where the merge writes over no \
+         file that isn't committed, and it would over {file} in this tree: move it away \
+         or commit it before main is taken in, since git writes over a file it ignores \
+         without a word"
+    )))
 }
 
 #[test]
@@ -367,47 +512,183 @@ fn a_file_not_committed_where_main_adds_one_keeps_the_tree_from_being_moved() {
     // write over without a word.
     let (way, stood, main) = tree("brought-way", "ours", "theirs");
     let (ignored, kept, onto) = tree("brought-ignored", "ours", "theirs");
-    fs::write(way.join("theirs"), "nobody's\n").unwrap();
-    fs::write(ignored.join("theirs"), "nobody's\n").unwrap();
-    fs::create_dir_all(ignored.join(".git/info")).unwrap();
-    fs::write(ignored.join(".git/info/exclude"), "theirs\n").unwrap();
+    write(&way, "theirs", "nobody's\n");
+    write(&ignored, "theirs", "nobody's\n");
+    ignore(&ignored, "theirs\n");
     let came = [
-        brought(&way, &stood, &main, [false, false]),
-        brought(&ignored, &kept, &onto, [false, false]),
+        tried(&way, &stood, &main, "theirs"),
+        tried(&ignored, &kept, &onto, "theirs"),
     ];
-    let after = [
-        git_in(&way, &["rev-parse", "HEAD"]),
-        fs::read_to_string(way.join("theirs")).unwrap_or_default(),
-        git_in(&ignored, &["rev-parse", "HEAD"]),
-        fs::read_to_string(ignored.join("theirs")).unwrap_or_default(),
-        git_in(&ignored, &["status", "--porcelain"]),
+    let left = |head: String| {
+        (
+            in_the_way("theirs"),
+            [head, "false".to_owned(), "nobody's\n".to_owned()],
+        )
+    };
+    assert_eq!(
+        came,
+        [left(stood), left(kept)],
+        "a tree holding a file that isn't committed where main adds one, ignored or \
+         not, had main taken in, or the file written over, or its writer wasn't told \
+         the file"
+    );
+}
+
+#[test]
+fn a_file_not_committed_where_the_merge_makes_a_folder_keeps_the_tree_from_being_moved() {
+    // Main adds a file under a folder, where the tree holds an
+    // ignored file of that folder's name, which git would remove.
+    let (leading, led, _) = tree("brought-leading", "ours", "theirs");
+    let adds = main_gains(&leading, &[], &[("out/x", "x\n")]);
+    write(&leading, "out", "nobody's\n");
+    ignore(&leading, "out\n");
+    // Main makes a file of a folder the head holds, where the tree
+    // keeps an ignored file in that folder.
+    let (folder, _, _) = tree("brought-folder", "ours", "theirs");
+    let held = main_gains(&folder, &[], &[("d/a", "a\n")]);
+    git_in(&folder, &["merge", "-q", "--no-edit", &held]);
+    let within = git_in(&folder, &["rev-parse", "HEAD"]);
+    let files = main_gains(&folder, &["d"], &[("d", "a file now\n")]);
+    write(&folder, "d/b", "nobody's\n");
+    ignore(&folder, "d/b\n");
+    let came = [
+        tried(&leading, &led, &adds, "out"),
+        tried(&folder, &within, &files, "d/b"),
     ];
-    let _ = fs::remove_dir_all(&way);
-    let _ = fs::remove_dir_all(&ignored);
-    let left = (
-        Brought::Left(Some(
-            "merge-net takes origin's main in itself only where no file that isn't \
-             committed stands where main adds one, and theirs does in this tree"
-                .to_owned(),
+    let left = |file: &str, head: String| {
+        (
+            in_the_way(file),
+            [head, "false".to_owned(), "nobody's\n".to_owned()],
+        )
+    };
+    assert_eq!(
+        came,
+        [left("out", led), left("d/b", within)],
+        "a tree holding an ignored file where the merge makes a folder, or in a \
+         folder the merge makes a file, had main taken in, or the file removed, or its \
+         writer wasn't told the file"
+    );
+}
+
+#[test]
+fn a_file_the_head_stopped_tracking_that_main_moved_keeps_the_tree_from_being_moved() {
+    // The head keeps its own copy of a file it no longer commits,
+    // and main has since changed the file: the merge clashes, and
+    // git leaves main's file in the tree, over the copy.
+    let (repo, _, _) = tree("brought-dropped", "ours", "theirs");
+    let main = main_gains(&repo, &[], &[("first", "main's\n")]);
+    git_in(&repo, &["rm", "-q", "--cached", "first"]);
+    git_in(&repo, &["commit", "-qm", "first is kept and not committed"]);
+    let head = git_in(&repo, &["rev-parse", "HEAD"]);
+    write(&repo, "first", "nobody's\n");
+    ignore(&repo, "first\n");
+    assert_eq!(
+        tried(&repo, &head, &main, "first"),
+        (
+            in_the_way("first"),
+            [head, "false".to_owned(), "nobody's\n".to_owned()],
+        ),
+        "a tree holding its own copy of a file the head stopped committing and main \
+         has changed had the copy written over, or its writer wasn't told the file \
+         before the clash"
+    );
+}
+
+#[test]
+fn files_not_committed_out_of_the_merges_way_keep_no_tree_from_being_moved() {
+    // Main makes a folder of a file the head commits, and adds a
+    // file in a folder the tree holds uncommitted files in, beside
+    // them; an ignored file stands elsewhere.
+    let (repo, head, _) = tree("brought-through", "ours", "theirs");
+    let main = main_gains(
+        &repo,
+        &["first"],
+        &[("first/x", "x\n"), ("notes/theirs", "theirs\n")],
+    );
+    write(&repo, "notes/mine", "nobody's\n");
+    write(&repo, "elsewhere", "nobody's\n");
+    ignore(&repo, "elsewhere\n");
+    let (did, ran) = brought(&repo, &head, &main, [false, false]);
+    let read = |file: &str| fs::read_to_string(repo.join(file)).unwrap_or_default();
+    let holds = [
+        git_in(&repo, &["log", "-1", "--format=%P"]),
+        read("first/x"),
+        read("notes/theirs"),
+        read("notes/mine"),
+        read("elsewhere"),
+    ];
+    let new = git_in(&repo, &["rev-parse", "HEAD"]);
+    let _ = fs::remove_dir_all(&repo);
+    assert!(
+        matches!(did, Brought::Taken { .. }),
+        "a tree whose uncommitted files stand out of the merge's way was left: {did:?}"
+    );
+    assert_eq!(
+        holds,
+        [
+            format!("{head} {main}"),
+            "x\n".to_owned(),
+            "theirs\n".to_owned(),
+            "nobody's\n".to_owned(),
+            "nobody's\n".to_owned(),
+        ],
+        "main wasn't taken in where a file the head commits stands where main makes a \
+         folder and uncommitted files stand beside what main adds, or one of those \
+         files was lost"
+    );
+    assert_eq!(
+        ran,
+        [new],
+        "the run wasn't started at the head that took main in"
+    );
+}
+
+#[test]
+fn a_tree_git_cant_say_what_stands_in_is_left() {
+    let folder = std::env::temp_dir().join(format!("merge-net-clear-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&folder);
+    write(&folder, "out/x", "");
+    let asks = RefCell::new(Vec::new());
+    let silent = |arguments: &[&str]| {
+        asks.borrow_mut().push(arguments.join(" "));
+        Err("git is\ngone".to_owned())
+    };
+    let came = [
+        clear(
+            &silent,
+            &folder,
+            &["absent/z".to_owned(), "out/y".to_owned()],
+        ),
+        clear(&silent, &folder, &["out/x".to_owned()]),
+    ];
+    // A name too long for the filesystem to look up, which isn't
+    // the same as nothing standing there.
+    let unread = clear(&silent, &folder, &["x".repeat(4000)]);
+    let _ = fs::remove_dir_all(&folder);
+    assert!(
+        unread.as_ref().is_err_and(|said| said.starts_with(
+            "merge-net couldn't read what stands where the merge of origin's main \
+             writes, so it takes main in for no one here: xxxx"
         )),
-        Vec::new(),
+        "a place the filesystem couldn't look up was taken as holding nothing: {unread:?}"
     );
     assert_eq!(
         came,
-        [left.clone(), left],
-        "a tree holding a file that isn't committed where main adds one, ignored or \
-         not, had main taken in or a run started, or its writer wasn't told the file"
+        [
+            Ok(()),
+            Err(
+                "merge-net couldn't read what stands where the merge of origin's main \
+                 writes, so it takes main in for no one here: git is gone"
+                    .to_owned()
+            ),
+        ],
+        "a tree with nothing where the merge writes wasn't clear, or one git couldn't \
+         say what stands in was"
     );
     assert_eq!(
-        after,
-        [
-            stood,
-            "nobody's\n".to_owned(),
-            kept,
-            "nobody's\n".to_owned(),
-            String::new(),
-        ],
-        "a tree left for a file in main's way was moved off its head, or the file \
-         was written over"
+        asks.into_inner(),
+        ["--literal-pathspecs ls-files -z --others -- out/x"],
+        "git wasn't asked only of what stands where the merge writes, for every file \
+         there it doesn't track, ignored or not"
     );
 }
