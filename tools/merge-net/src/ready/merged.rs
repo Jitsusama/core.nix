@@ -368,6 +368,33 @@ fn way_out(ended: Ended, unknown: Option<&str>, mend: &str, main: &str) -> Strin
     }
 }
 
+/// How many of the files a merge conflicts in its refusal names.
+const CONFLICTING: usize = 3;
+
+/// The files a merge conflicts in, as its refusal names them, by what
+/// `git merge-tree --name-only` `said` of it: each on a line of its own
+/// after the tree's, up to a blank one. The first few are named and the
+/// rest counted, or nothing is said where git named none. Until 8
+/// December the refusal named none, and its writer took main in to
+/// learn which they were.
+fn conflicting(said: &str) -> String {
+    let files: Vec<String> = said
+        .lines()
+        .skip(1)
+        .take_while(|line| !line.is_empty())
+        .map(super::plainly)
+        .collect();
+    if files.is_empty() {
+        return String::new();
+    }
+    let more = match files.len().saturating_sub(CONFLICTING) {
+        0 => String::new(),
+        more => format!(" and {more} more"),
+    };
+    let named: Vec<&str> = files.iter().take(CONFLICTING).map(String::as_str).collect();
+    format!(" in {}{more}", named.join(", "))
+}
+
 /// The commit `commit` lands on `main` as in the repository at `repo`:
 /// itself where it holds main, else the commit merging it into main
 /// makes, which is written and named by no ref.
@@ -392,6 +419,7 @@ pub(super) fn lands_as(repo: &Path, main: &str, commit: &str) -> Result<String, 
     let merged = ran(crate::gits::git().arg("-C").arg(repo).args([
         "merge-tree",
         "--write-tree",
+        "--name-only",
         &main,
         &commit,
     ]))?;
@@ -403,8 +431,9 @@ pub(super) fn lands_as(repo: &Path, main: &str, commit: &str) -> Result<String, 
         // A conflict exits 1 and writes a tree with its markers in.
         Some(1) => {
             return Err(format!(
-                "merging {between}, conflicts, so it can't merge as it stands: take \
-                 origin/main in"
+                "merging {between}, conflicts{}, so it can't merge as it stands: take \
+                 origin/main in",
+                conflicting(&said)
             ));
         }
         _ => {

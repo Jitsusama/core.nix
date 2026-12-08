@@ -165,10 +165,51 @@ fn a_head_that_conflicts_with_main_is_refused_and_nothing_is_built() {
     );
     let said = weighed.expect_err("a head that conflicts with main passed");
     assert!(
-        said.contains("conflicts, so it can't merge as it stands: take origin/main in"),
-        "the refusal doesn't say the two conflict: {said}"
+        said.contains("conflicts in first, so it can't merge as it stands: take origin/main in"),
+        "the refusal doesn't say the two conflict, or in which file: {said}"
     );
     fs::remove_dir_all(&repo).unwrap();
+}
+
+#[test]
+fn a_conflict_in_many_files_names_the_first_few_and_counts_the_rest() {
+    // The refusal is one line, which five paths would bury.
+    let (repo, _) = repo("conflicts-many");
+    let files = ["a", "b", "c", "d", "e"];
+    let mut main = String::new();
+    for file in files {
+        main = add(&repo, file, "main's\n");
+    }
+    git_in(&repo, &["checkout", "-q", "head"]);
+    let mut head = String::new();
+    for file in files {
+        head = add(&repo, file, "its\n");
+    }
+    let said = lands_as(&repo, &main, &head).expect_err("a merge that conflicts was written");
+    assert!(
+        said.contains("conflicts in a, b, c and 2 more, so it can't merge as it stands"),
+        "a conflict in five files doesn't name three and count two: {said}"
+    );
+    assert_eq!(
+        said.lines().count(),
+        1,
+        "a conflict's refusal runs past one line: {said}"
+    );
+    fs::remove_dir_all(&repo).unwrap();
+}
+
+#[test]
+fn a_conflict_git_names_no_file_of_is_said_as_it_was() {
+    assert_eq!(
+        conflicting("0123abcd\n\nCONFLICT (content): Merge conflict in first\n"),
+        "",
+        "words git says after the blank line were read as conflicting files"
+    );
+    assert_eq!(
+        conflicting("0123abcd\na\x1b[2Jb\n\nAuto-merging a\n"),
+        " in a [2Jb",
+        "a file's name reached the refusal with its escape, or wasn't named"
+    );
 }
 
 #[test]
