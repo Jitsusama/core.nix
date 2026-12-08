@@ -668,3 +668,51 @@ fn a_look_that_starts_a_count_again_says_so_in_the_log() {
     let lines = [line("30m 0s after"), line("before"), line("2m 30s after")];
     assert_eq!(said, lines, "once each, and none for a count of nothing");
 }
+
+/// The hold [`looked_nine_times`] notes an end of, as a look lets it
+/// go.
+fn let_go() -> Vec<(String, String)> {
+    vec![("tern".to_owned(), "t1".to_owned())]
+}
+
+// The same council: three things of the gap no case held. A clock
+// stepped back puts a look before the last, which is a gap as a
+// sleep is: with that half taken away the tenth look here let the
+// note go.
+#[test]
+fn a_look_before_the_last_by_the_clock_is_the_first_of_a_new_ten() {
+    let from = jiff::Timestamp::now();
+    let kept = looked_nine_times(from);
+    let back = from + jiff::SignedDuration::from_mins(7);
+    assert!(look(&kept, back).is_empty(), "a clock set back a minute");
+}
+
+// Where two minutes ends: a look two minutes after the last counts
+// on, and one a second later is the first of a new ten.
+#[test]
+fn a_look_two_minutes_after_the_last_counts_on_and_one_a_second_later_starts_again() {
+    let from = jiff::Timestamp::now();
+    let last = from + jiff::SignedDuration::from_mins(8);
+    let kept = looked_nine_times(from);
+    let on = last + jiff::SignedDuration::from_secs(120);
+    assert_eq!(look(&kept, on), let_go(), "two minutes is no gap");
+    let kept = looked_nine_times(from);
+    let past = last + jiff::SignedDuration::from_secs(121);
+    assert!(look(&kept, past).is_empty(), "a second more is one");
+}
+
+// And a gap only starts the count again: the look after it is the
+// first of ten, so nine more that see the hold stand let its note
+// go, and eight do not.
+#[test]
+fn a_count_started_again_by_a_gap_reaches_ten_at_nine_looks_more() {
+    let from = jiff::Timestamp::now();
+    let kept = looked_nine_times(from);
+    let gap = from + jiff::SignedDuration::from_mins(38);
+    for minutes in 0..9 {
+        let at = gap + jiff::SignedDuration::from_mins(minutes);
+        assert!(look(&kept, at).is_empty(), "look {minutes} after the gap");
+    }
+    let tenth = gap + jiff::SignedDuration::from_mins(9);
+    assert_eq!(look(&kept, tenth), let_go(), "the tenth of the new run");
+}
