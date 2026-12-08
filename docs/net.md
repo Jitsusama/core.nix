@@ -431,6 +431,14 @@ change aboard on one run of the merged tree; it was a queue, and two
 changes that break each other on main are now mended by whoever landed
 second.
 
+Two trees are told more than that. Where a file that isn't committed
+stands where the merge writes, or git refuses the move, the writer is
+told to move or commit what is named and ask again, and nothing of
+taking main in by hand, which loses such a file. A tree set to verify
+what it merges, or whose branch sets merge options that ask for another
+merge than the plain one, is left to its writer, who is told which
+setting it was: the merge `ready` makes heeds neither.
+
 Each pass `ready` reads there costs a diff of what main moved since its
 base, so it reads at most two of a change's passes that share files with
 main's moves; a clean pass past those goes unread, which costs a run at
