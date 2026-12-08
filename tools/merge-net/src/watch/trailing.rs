@@ -134,21 +134,24 @@ pub fn said(head: &str, behind: &[String]) -> String {
     )
 }
 
-/// What is said where `test` passed at `head` behind its round. A
-/// test is handed as its round begins, so it may pass while that
-/// round goes on, and the line then names a head no round has passed
-/// at: on 8 December four such lines at 75866ffc, thirteen minutes
-/// before its round passed, were read as the round being past it.
-/// So the line says where the round goes on still, with the newest
-/// head a round has passed at.
-fn passed(state: &State, test: &str, head: &str) -> String {
+/// What is said where `test` passed at `head` behind its round, which
+/// compared `head` with `base`. A test is handed as its round begins,
+/// so it may pass while that round goes on, and the line then names a
+/// head no round has ended at: on 8 December four such lines at
+/// 75866ffc, thirteen minutes before its round passed, were read as
+/// the round being past it. So the line says where the round goes on
+/// still, with what it compares, as the round's own first line does.
+/// It names no head as passed: the state keeps only the head the next
+/// round compares with, which a round that failed sets too.
+fn passed(state: &State, test: &str, (base, head): (&str, &str)) -> String {
     let said = format!("{test} passed at {}, behind its round", short(head));
     if state.under_way().as_deref() != Some(head) {
         return said;
     }
-    let green = state.heads().0;
-    let green = green.as_deref().map_or("none yet", short);
-    format!("{said}, which goes on still: the newest head a round has passed at is {green}")
+    format!(
+        "{said}, which goes on still, comparing {} with it",
+        short(base)
+    )
 }
 
 /// Run `test` at `head` behind its round, which compared `head` with
@@ -176,7 +179,7 @@ pub fn run(
     let owner = || owner_of(world, base, head, test, beside);
     match outcome {
         Outcome::Passed => {
-            state.say(&passed(state, test, head));
+            state.say(&passed(state, test, (base, head)));
             // A hold made since the test was handed is cleared as a
             // round's own pass clears one.
             if state.hold_of(test).is_some() {

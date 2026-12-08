@@ -6013,7 +6013,7 @@ mod tests {
     }
 
     #[test]
-    fn a_pass_behind_a_round_that_goes_on_says_so_with_the_newest_green() {
+    fn a_pass_behind_a_round_that_goes_on_says_so_and_what_it_compares() {
         // 8 December: four lines "… passed at 75866ffc, behind its
         // round" came thirteen minutes before that round passed, and
         // were read as the round being past it.
@@ -6024,34 +6024,29 @@ mod tests {
         let passes = |base: &str, head: &str| {
             trailing::run(&settler, (&world, &state), (base, head), "vm-long", &beside).unwrap();
             let log = said(&state);
-            log.lines().last().unwrap_or_default().to_owned()
+            let line = log.lines().last().unwrap_or_default();
+            line[line.find("vm-long passed").unwrap_or(0)..].to_owned()
         };
-        // No round has passed yet, and the round at h goes on.
+        // The round at h, begun from s, goes on.
+        state.set_heads("s", "s").unwrap();
         state.begin("h").unwrap();
-        let first = passes("s", "h");
-        // A round passed at g, one failed at f since, and the one at i
-        // goes on.
-        state.set_heads("g", "f").unwrap();
+        let on = passes("s", "h");
+        // It is over, as at most passes: no round is under way.
+        state.set_heads("h", "h").unwrap();
+        let over = passes("s", "h");
+        // And the next round, at i, goes on, which isn't the test's.
         state.begin("i").unwrap();
-        let on = passes("g", "i");
-        // The round at i is over; and a run at a head no round is at.
-        state.set_heads("i", "i").unwrap();
-        state.begin("k").unwrap();
-        let over = passes("i", "j");
+        let next = passes("s", "h");
         assert_eq!(
-            [first, on, over].map(|line| {
-                let from = line.find("vm-long passed").unwrap_or(0);
-                line[from..].to_owned()
-            }),
+            [on, over, next],
             [
-                "vm-long passed at h, behind its round, which goes on still: the newest \
-                 head a round has passed at is none yet",
-                "vm-long passed at i, behind its round, which goes on still: the newest \
-                 head a round has passed at is g",
-                "vm-long passed at j, behind its round",
+                "vm-long passed at h, behind its round, which goes on still, comparing s \
+                 with it",
+                "vm-long passed at h, behind its round",
+                "vm-long passed at h, behind its round",
             ],
-            "a pass behind a round that goes on didn't say so with the newest head a \
-             round has passed at, or one behind a round that is over said it goes on"
+            "a pass behind a round that goes on didn't say so with what the round \
+             compares, or one behind a round that is over said it goes on"
         );
     }
 
