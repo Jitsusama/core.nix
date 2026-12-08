@@ -1721,6 +1721,10 @@ async fn run_paced(
         let here = membership.hello().machine;
         said!("{}", stood::pinned_from_a_way(&here, &other.machine));
     }
+    if membership.keeps_copies() {
+        let here = membership.hello().machine;
+        said!("{}", membership::said_to_keep_copies(&here, &other.machine));
+    }
     let mut end = End {
         store,
         here: membership.hello().machine,
