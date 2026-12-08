@@ -1,7 +1,7 @@
-"""Name who dirtied the pages the drive later writes, by cgroup and command name.
+"""Name who dirtied the pages the disk later writes, by cgroup and command name.
 
 The block layer charges a write to whoever submits it, and a filesystem that compresses or
-checksums submits from its own workers, so most of a drive's writes can be charged to no
+checksums submits from its own workers, so most of a disk's writes can be charged to no
 slice. A page is dirtied by the task that wrote to it, though, and the kernel says each as
 it happens: dirtied.bt counts those by the task's cgroup id and its command's name, for a
 few minutes, as root. This turns its counts into the one file an account reads: pages by

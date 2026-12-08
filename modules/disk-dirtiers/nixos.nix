@@ -1,16 +1,16 @@
-# Says who dirties the pages the drive later writes, by cgroup and command
-# name, in /run/drive-dirtiers/last.json, which any account reads.
+# Says who dirties the pages the disk later writes, by cgroup and command
+# name, in /run/disk-dirtiers/last.json, which any account reads.
 #
 # The block layer charges a write to whoever submits it, and a filesystem
 # that compresses or checksums submits from its own workers. On 8 December
-# 2026 a machine nine days up had 16.9 TB written to its drive, and 12.3 TB
+# 2026 a machine nine days up had 16.9 TB written to its disk, and 12.3 TB
 # of that, 73%, was charged to no slice, so what each slice's io.stat says
 # names under a third of the wear. The task that dirties a page is the one
 # that wrote to it, though, and the kernel says each page as it is dirtied.
 #
-# So drive-dirtiers.service traces that for three minutes: an hour's sample
+# So disk-dirtiers.service traces that for three minutes: an hour's sample
 # by its timer, or one an administrator starts with `systemctl start
-# drive-dirtiers.service`, with no password. It counts and nothing more: the
+# disk-dirtiers.service`, with no password. It counts and nothing more: the
 # tracer (dirtied.bt) reads the dirtying task's cgroup and its command's name
 # and nothing of the page, so no file's name, argument or content is left
 # anywhere. The unit takes nothing from whoever starts it, its script and
@@ -22,7 +22,7 @@
 let
   # What the unit runs, as root (dirtiers-as-root.sh).
   count = pkgs.writeShellApplication {
-    name = "drive-dirtiers-as-root";
+    name = "disk-dirtiers-as-root";
     runtimeInputs = [
       pkgs.bpftrace
       pkgs.coreutils
@@ -34,8 +34,8 @@ let
   lay = pkgs.callPackage ./package.nix { };
 in
 {
-  systemd.services.drive-dirtiers = {
-    description = "Count who dirties the pages the drive writes";
+  systemd.services.disk-dirtiers = {
+    description = "Count who dirties the pages the disk writes";
     # Whoever may start it can't keep a tracer running the hour through:
     # six counts are eighteen of its minutes, and a start past them fails.
     startLimitIntervalSec = 3600;
@@ -54,7 +54,8 @@ in
       # two walks of the cgroup tree.
       TimeoutStartSec = "6min";
       # The folder outlives each count, so the last file is there to read.
-      RuntimeDirectory = "drive-dirtiers";
+      # systemd names it to the script, which writes nowhere else.
+      RuntimeDirectory = "disk-dirtiers";
       RuntimeDirectoryPreserve = true;
       # A count needs the kernel's tracing and the cgroup tree, and
       # neither a network nor anyone's home.
@@ -68,12 +69,12 @@ in
 
   # A sample each hour, away from the hour's start, where the other hourly
   # units are.
-  systemd.timers.drive-dirtiers = {
+  systemd.timers.disk-dirtiers = {
     wantedBy = [ "timers.target" ];
     timerConfig.OnCalendar = "*:37";
   };
 
   # Without polkit, systemd lets only root start a unit.
   security.polkit.enable = true;
-  security.polkit.extraConfig = builtins.readFile ./drive-dirtiers.rules;
+  security.polkit.extraConfig = builtins.readFile ./disk-dirtiers.rules;
 }

@@ -11,13 +11,24 @@
 //! queue by another name.
 //!
 //! So a weighing that passes is kept: the main it was made at, the
-//! pass whose checks it built, and the files of main's that left that
-//! pass stale. At a later main, in the same ask or the next, it still
-//! speaks where the same files leave the pass stale and main has
-//! moved none of them since: by what `ready` already holds a check to
-//! read (`earlier/mod.rs`), each would be built from what it was.
-//! Then only the checks that judge the whole tree are built, which
-//! every merge moves and which take seconds.
+//! checks it built, and the program that built them. At a later main,
+//! in the same ask or the next, it is a pass made at that main, and
+//! is asked what any pass is (`earlier/mod.rs`): whether main has
+//! since moved a file the change moved, one naming a path either took
+//! away, one in a crate the change's crates are in, read or are read
+//! by, or what judges a list file one of them moved. It is asked one
+//! thing more, since what it stands in for is nix deciding by each
+//! check's derivation: whether main moved a nix file or a lock that
+//! no crate holds, which may reach any check. Where main moved none
+//! of these, only the named checks the weighing didn't build are
+//! built, beside those that judge the whole tree.
+//!
+//! The first take of this compared the files that left the pass stale
+//! at the two mains, and asked git of them by name from the folder
+//! `ready` was asked in. Its round, read after it merged, found it
+//! said yes below the checkout's top whatever main moved, counted a
+//! check main added since as built, and let main move again what
+//! judges a list file the change added.
 //!
 //! Whether a VM test's pass carries to the merge is still asked at
 //! each main (`carried.rs`): what builds a machine is wider than a
@@ -28,60 +39,78 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use crate_reach::Crates;
 use serde_json::{Value, json};
 
 use super::overlap::Here;
 use crate::state::{State, now, short};
 
-/// How long a weighing is kept, in seconds: a day. One left longer is
-/// of a head that merged or was given up.
+/// How long a weighing speaks, in seconds: a day. Each main it stands
+/// at steps over more that no file's name shows, and one left longer
+/// is of a head that merged or was given up.
 const KEPT_FOR: u64 = 24 * 60 * 60;
+
+/// How many of the files main moved a line names.
+const NAMED: usize = 3;
 
 thread_local! {
     /// The weighing this thread's ask makes now: the state folder it
-    /// is kept under, the pass whose checks it builds, and the files
-    /// that left that pass stale.
-    static IN_HAND: RefCell<Option<(PathBuf, String, Vec<String>)>> = const { RefCell::new(None) };
+    /// is kept under and the program that makes it.
+    static IN_HAND: RefCell<Option<(PathBuf, String)>> = const { RefCell::new(None) };
 }
 
-/// A weighing that passed: the checks the pass at `checked` named were
-/// built at what its head lands on `main` as, the files `shared`
-/// having left that pass stale, at `at` seconds since the epoch.
+/// A weighing that passed: the checks `built` passed at what its head
+/// lands on `main` as, built by `program` at `at` seconds since the
+/// epoch.
 #[derive(Debug, PartialEq)]
 struct Weighing {
-    checked: String,
     main: String,
-    shared: Vec<String>,
+    built: Vec<String>,
+    program: String,
     at: u64,
 }
 
-/// The head a weighing is of: `commit`, whose change passed at
-/// `checked`, a pass main's moves in `shared` left stale.
-struct Of<'a> {
-    commit: &'a str,
-    checked: &'a str,
-    shared: &'a [String],
+/// What a kept weighing is asked before it speaks: the program asking,
+/// where git names it; the time; what main has moved since the main
+/// it is given that reaches the change; and where each line is said.
+struct Asks<'a> {
+    program: Option<&'a str>,
+    now: u64,
+    reached: &'a dyn Fn(&str) -> Result<Vec<String>, String>,
+    say: &'a dyn Fn(&str),
+}
+
+/// Whether `name` is a commit's whole name as git writes one.
+fn names_a_commit(name: &str) -> bool {
+    !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 /// Where the weighing of `commit` is kept under the state folder
 /// `root`: none for a name that is no commit's.
 fn file(root: &Path, commit: &str) -> Option<PathBuf> {
-    let named = !commit.is_empty() && commit.bytes().all(|byte| byte.is_ascii_hexdigit());
-    named.then(|| root.join("weighed").join(commit))
+    names_a_commit(commit).then(|| root.join("weighed").join(commit))
 }
 
 /// The weighing of `commit` kept under `root`, if one is.
 fn kept(root: &Path, commit: &str) -> Option<Weighing> {
-    // A file not there, or one that doesn't read as a weighing, says
-    // none was kept: the head's checks are built.
-    let text = fs::read_to_string(file(root, commit)?).ok()?;
+    let file = file(root, commit)?;
+    // Only a plain file is read: a link would be followed, and a pipe
+    // waited on.
+    if !fs::symlink_metadata(&file).is_ok_and(|kind| kind.is_file()) {
+        return None;
+    }
+    // A file that doesn't read as a weighing says none was kept: the
+    // head's checks are built.
+    let text = fs::read_to_string(file).ok()?;
     let kept: Value = serde_json::from_str(&text).ok()?;
-    let shared = kept["shared"].as_array()?.iter();
-    let shared = shared.map(|file| file.as_str().map(str::to_owned));
+    let built = kept["built"].as_array()?.iter();
+    let built = built.map(|check| check.as_str().map(str::to_owned));
+    let main = kept["main"].as_str()?;
     Some(Weighing {
-        checked: kept["checked"].as_str()?.to_owned(),
-        main: kept["main"].as_str()?.to_owned(),
-        shared: shared.collect::<Option<Vec<String>>>()?,
+        // It is handed to git, and said.
+        main: names_a_commit(main).then(|| main.to_owned())?,
+        built: built.collect::<Option<Vec<String>>>()?,
+        program: kept["program"].as_str()?.to_owned(),
         at: kept["at"].as_u64()?,
     })
 }
@@ -95,7 +124,7 @@ fn keep(root: &Path, commit: &str, weighing: &Weighing) -> Result<(), String> {
     let folder = root.join("weighed");
     fs::create_dir_all(&folder).map_err(|error| format!("making {}: {error}", folder.display()))?;
     let line = json!({
-        "checked": weighing.checked, "main": weighing.main, "shared": weighing.shared,
+        "main": weighing.main, "built": weighing.built, "program": weighing.program,
         "at": weighing.at,
     });
     crate::whole::write(&file, &format!("{line}\n"))?;
@@ -114,40 +143,91 @@ fn forget_old(folder: &Path, now: u64) {
     });
 }
 
-/// Whether `main`, in the repository at `repo`, is the main `at` or
-/// comes after it having moved none of `shared` since.
-fn unmoved(repo: &Path, at: &str, main: &str, shared: &[String]) -> bool {
-    if at == main {
-        return true;
+/// The files main moved from `from` to `main`, in the repository
+/// `repo` is in, that reach `commit`'s change as a pass made at `from`
+/// is judged by, each once; with them each nix file or lock no crate
+/// holds. An error where git doesn't say, as of a `from` that `main`
+/// doesn't come after.
+///
+/// Files are named from the repository's top wherever `repo` is in
+/// it: git is handed no path.
+fn reached_since(repo: &Path, commit: &str, main: &str, from: &str) -> Result<Vec<String>, String> {
+    crate::git_at(repo, &["merge-base", "--is-ancestor", from, main])
+        .map_err(|_| format!("{} doesn't come after {}", short(main), short(from)))?;
+    let branched = crate::git_at(repo, &["merge-base", main, commit])?;
+    let files = crate::touched_in(repo, &branched, commit)?;
+    let renamed = super::gone_in(repo, &branched, commit)?;
+    let since = crate::touched_in(repo, from, main)?;
+    let taken_away = super::gone_in(repo, from, main)?;
+    // A file a commit lacks holds nothing there.
+    let at = |rev: &str, file: &str| {
+        crate::git_at(repo, &["show", &format!("{rev}:{file}")]).unwrap_or_default()
+    };
+    let (at_head, at_main) = (|file: &str| at(commit, file), |file: &str| at(main, file));
+    let branch = super::Side {
+        changed: &files,
+        gone: &renamed,
+        text: &at_head,
+    };
+    let mains = super::Side {
+        changed: &since,
+        gone: &taken_away,
+        text: &at_main,
+    };
+    // Both sides' edits to one file are never read as standing apart
+    // here: the weighing was made with main's side of them as it was.
+    let mut reached = super::shared(&branch, &mains);
+    let crates = Crates::at(repo, commit);
+    let judged = quarantine_list::judged_anew(&files, &since).cloned();
+    // A file is in a crate where it is beside itself.
+    let in_no_crate = |file: &String| {
+        let alone = std::slice::from_ref(file);
+        crates.beside(alone, alone).is_empty()
+    };
+    let unheld = since.iter().filter(|file| {
+        let kind = Path::new(file).extension();
+        kind.is_some_and(|kind| kind == "nix" || kind == "lock") && in_no_crate(file)
+    });
+    let more = crates.beside(&files, &since).into_iter();
+    for file in more.chain(judged).chain(unheld.cloned()) {
+        if !reached.contains(&file) {
+            reached.push(file);
+        }
     }
-    // A path is said as it is, whatever marks it holds.
-    let mut differs = vec!["--literal-pathspecs", "diff", "--quiet", at, main, "--"];
-    differs.extend(shared.iter().map(String::as_str));
-    // Git failing, as for a main it doesn't hold, says nothing stood.
-    crate::git_at(repo, &["merge-base", "--is-ancestor", at, main]).is_ok()
-        && crate::git_at(repo, &differs).is_ok()
+    Ok(reached)
 }
 
-/// The main the weighing kept of `of`'s head under `root` was made at,
-/// where it still speaks: it built the checks of the same
-/// pass, the same files leave that pass stale, and `unmoved` says main
-/// has moved none of them since.
-fn stood_at(root: &Path, of: &Of, unmoved: &dyn Fn(&str) -> bool) -> Option<String> {
-    let kept = kept(root, of.commit)?;
-    let sorted = |files: &[String]| {
-        let mut files = files.to_vec();
-        files.sort();
-        files
-    };
-    let same = kept.checked == of.checked && sorted(&kept.shared) == sorted(of.shared);
-    (same && unmoved(&kept.main)).then_some(kept.main)
+/// Why `kept` doesn't speak for its head as `asks` finds things, or
+/// nothing where it does: the program asking kept it, within
+/// [`KEPT_FOR`], and main has since moved nothing that reaches the
+/// change.
+fn silent(kept: &Weighing, asks: &Asks) -> Option<String> {
+    if asks.program != Some(kept.program.as_str()) {
+        return Some("another merge-net kept it, or git doesn't name this one".to_owned());
+    }
+    if asks.now.saturating_sub(kept.at) > KEPT_FOR {
+        return Some("it was kept more than a day ago".to_owned());
+    }
+    match (asks.reached)(&kept.main) {
+        Err(why) => Some(format!("git didn't say what main has moved since: {why}")),
+        Ok(reached) if reached.is_empty() => None,
+        Ok(reached) => {
+            let named: Vec<&str> = reached.iter().take(NAMED).map(String::as_str).collect();
+            let more = match reached.len().saturating_sub(NAMED) {
+                0 => String::new(),
+                more => format!(" and {more} more"),
+            };
+            // A path is the tree's own text.
+            let named = super::plainly(&named.join(", "));
+            Some(format!("main has since moved {named}{more}"))
+        }
+    }
 }
 
 /// Whether the head `here` says may merge, `stands` saying where it
 /// stands against main: `built.0`, the checks its pass named with
 /// `built.1` of them added by main since, are built at what it lands
-/// as, unless a weighing kept of it still speaks, and then only the
-/// checks that judge the whole tree are.
+/// as, but for those a weighing kept of it built that still speaks.
 pub fn merges(
     here: &Here,
     stands: &str,
@@ -157,73 +237,82 @@ pub fn merges(
     let (named, added) = built;
     let passes = [here.commit, here.checked];
     let said = super::overlap::said(stands, here.checked, here.shared, (named.len(), added));
-    let of = Of {
-        commit: here.commit,
-        checked: here.checked,
-        shared: here.shared,
+    let program = super::built::program();
+    let reached = |from: &str| reached_since(Path::new("."), here.commit, here.main, from);
+    let asks = Asks {
+        program: program.as_deref(),
+        now: now(),
+        reached: &reached,
+        say: &|line| eprintln!("merge-net: {line}"),
     };
-    let unmoved = |at: &str| unmoved(Path::new("."), at, here.main, here.shared);
     let weigh = |named: &[String], said: &str| {
         crate::may_merge_with(here.commit, here.main, &passes, files, named, said)
     };
-    merges_by(
-        &State::from_env().root,
-        &of,
-        (&named, &said),
-        &unmoved,
-        &weigh,
-    )
+    let root = State::from_env().root;
+    merges_by(&root, here.commit, (&named, &said), &asks, &weigh)
 }
 
-/// [`merges`], of the head `of` says, its weighing kept under `root`:
+/// [`merges`], of the head `commit`, its weighing kept under `root`:
 /// `weigh` is given the checks to build beside those that judge the
-/// whole tree, `built.0` or none, and the line a yes says, `built.1`.
+/// whole tree, those of `built.0` no weighing that speaks built, and
+/// the line a yes says, `built.1`.
 fn merges_by(
     root: &Path,
-    of: &Of,
+    commit: &str,
     built: (&[String], &str),
-    unmoved: &dyn Fn(&str) -> bool,
+    asks: &Asks,
     weigh: &dyn Fn(&[String], &str) -> ExitCode,
 ) -> ExitCode {
     let (named, said) = built;
-    if let Some(at) = stood_at(root, of, unmoved) {
-        eprintln!(
-            "merge-net: the checks that pass named were built at what {} landed on {} as, \
-             and origin's main has since moved none of the files that left the pass stale, \
-             so they aren't built again",
-            short(of.commit),
-            short(&at)
-        );
-        let said = format!(
-            "{said}; they were built where it landed on {}, and main has moved none of \
-             those files since",
-            short(&at)
-        );
-        return weigh(&[], &said);
+    if let Some(kept) = kept(root, commit) {
+        let (head, at) = (short(commit), short(&kept.main));
+        let Some(why) = silent(&kept, asks) else {
+            let unbuilt = |check: &&String| !kept.built.contains(check);
+            let rest: Vec<String> = named.iter().filter(unbuilt).cloned().collect();
+            let but = match rest.len() {
+                0 => String::new(),
+                rest => format!(", but for {rest} it didn't build"),
+            };
+            (asks.say)(&format!(
+                "the checks that pass named were built at what {head} landed on {at} as, and \
+                 origin's main has since moved nothing that reaches the change, so they \
+                 aren't built again{but}"
+            ));
+            let said = format!(
+                "{said}; they were built where it landed on {at}{but}, and main has moved \
+                 nothing that reaches the change since"
+            );
+            return weigh(&rest, &said);
+        };
+        (asks.say)(&format!(
+            "the checks built at what {head} landed on {at} as are built again: {why}"
+        ));
     }
-    let in_hand = (root.to_owned(), of.checked.to_owned(), of.shared.to_vec());
-    IN_HAND.set(Some(in_hand));
+    // A program git doesn't name keeps nothing: none could hear it.
+    IN_HAND.set(
+        asks.program
+            .map(|program| (root.to_owned(), program.to_owned())),
+    );
     let answer = weigh(named, said);
     IN_HAND.set(None);
     answer
 }
 
-/// Keep that the checks the weighing in hand builds passed at what
-/// `commit` lands on `main` as: nothing where this thread's ask builds
-/// no pass's checks.
-pub fn passed(commit: &str, main: &str) {
-    passed_at(commit, main, now());
+/// Keep that the checks `built` passed at what `commit` lands on
+/// `main` as: nothing where this thread's ask builds no pass's checks.
+pub fn passed(commit: &str, main: &str, built: &[String]) {
+    passed_at(commit, main, built, now());
 }
 
 /// [`passed`], as of `at`.
-fn passed_at(commit: &str, main: &str, at: u64) {
-    let Some((root, checked, shared)) = IN_HAND.with_borrow(Clone::clone) else {
+fn passed_at(commit: &str, main: &str, built: &[String], at: u64) {
+    let Some((root, program)) = IN_HAND.with_borrow(Clone::clone) else {
         return;
     };
     let weighing = Weighing {
-        checked,
         main: main.to_owned(),
-        shared,
+        built: built.to_vec(),
+        program,
         at,
     };
     if let Err(why) = keep(&root, commit, &weighing) {
@@ -234,229 +323,31 @@ fn passed_at(commit: &str, main: &str, at: u64) {
     }
 }
 
-/// The main the weighing of `commit` kept under `root` was made at,
-/// once `build` ran as the build of a weighing of the pass `checked`
-/// under way: how a case of `ready/merged.rs` sees what its build
-/// kept.
+/// What `weigh` answers each ask of `head`, a commit in the repository
+/// at `repo`, at each of `mains` in turn, its weighing kept under
+/// `root` and asked of git itself: how a case of `ready/merged.rs`
+/// has its own build weigh inside this, as an ask does.
 #[cfg(test)]
-pub(super) fn kept_by(
-    root: &Path,
-    commit: &str,
-    checked: &str,
-    build: &dyn Fn(),
-) -> Option<String> {
-    IN_HAND.set(Some((root.to_owned(), checked.to_owned(), Vec::new())));
-    build();
-    IN_HAND.set(None);
-    kept(root, commit).map(|kept| kept.main)
+pub(super) fn asked_at(
+    (root, repo): (&Path, &Path),
+    head: &str,
+    mains: &[&str],
+    named: &[String],
+    weigh: &dyn Fn(&str, &[String]) -> ExitCode,
+) -> Vec<ExitCode> {
+    let asked = |main: &&str| {
+        let asks = Asks {
+            program: Some("a-program"),
+            now: 1000,
+            reached: &|from| reached_since(repo, head, main, from),
+            say: &|_| {},
+        };
+        merges_by(root, head, (named, "yes"), &asks, &|named, _| {
+            weigh(main, named)
+        })
+    };
+    mains.iter().map(asked).collect()
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::ready::merged::tests::{add, apart};
-    use crate::tests::git_in;
-
-    /// A state folder of this case's own, not there yet.
-    fn root(name: &str) -> PathBuf {
-        let root =
-            std::env::temp_dir().join(format!("merge-net-weighed-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
-        root
-    }
-
-    fn files(names: &[&str]) -> Vec<String> {
-        names.iter().map(|name| (*name).to_owned()).collect()
-    }
-
-    #[test]
-    fn main_is_unmoved_while_it_goes_on_from_a_weighing_and_leaves_its_files_be() {
-        let (repo, at, _) = apart("weighed-stood", ("m", "main's\n"), ("h", "the head's\n"));
-        git_in(&repo, &["checkout", "-q", "main"]);
-        let apart_from = add(&repo, "other", "nothing the head reads\n");
-        let moved = add(&repo, "m", "main's again\n");
-        // A main that holds the same words and never held the weighing's.
-        git_in(&repo, &["checkout", "-q", "-b", "elsewhere", "head"]);
-        let elsewhere = add(&repo, "m", "main's\n");
-        let shared = files(&["m"]);
-        let came = [
-            unmoved(&repo, &at, &at, &shared),
-            unmoved(&repo, &at, &apart_from, &shared),
-            unmoved(&repo, &at, &moved, &shared),
-            unmoved(&repo, &at, &elsewhere, &shared),
-            unmoved(&repo, &at, &apart_from, &files(&["m", "other"])),
-            unmoved(&repo, "none", &apart_from, &shared),
-            unmoved(&repo, &at, &apart_from, &files(&[":(top)other", "m"])),
-        ];
-        fs::remove_dir_all(&repo).unwrap();
-        assert_eq!(
-            came,
-            [true, true, false, false, false, false, true],
-            "a main wasn't unmoved at the weighing's own or past it with its files as \
-             they were, or was where it moved one, never held the weighing's main, git \
-             didn't say, or a path was read as more than its name"
-        );
-    }
-
-    /// What `stood_at` says of `commit`, asked of the pass `checked`
-    /// left stale by `shared`, and the main `unmoved` was asked of.
-    fn stood(
-        root: &Path,
-        commit: &str,
-        checked: &str,
-        shared: &[&str],
-        unmoved: bool,
-    ) -> (Option<String>, Option<String>) {
-        let (shared, asked) = (files(shared), RefCell::new(None));
-        let of = Of {
-            commit,
-            checked,
-            shared: &shared,
-        };
-        let stood = stood_at(root, &of, &|at| {
-            asked.replace(Some(at.to_owned()));
-            unmoved
-        });
-        (stood, asked.into_inner())
-    }
-
-    #[test]
-    fn a_kept_weighing_speaks_for_the_same_pass_and_the_same_files_only() {
-        let root = root("kept");
-        let weighing = Weighing {
-            checked: "c1".into(),
-            main: "a1".into(),
-            shared: files(&["m", "n"]),
-            at: 1000,
-        };
-        keep(&root, "0123abcd", &weighing).unwrap();
-        keep(&root, "../0123abcd", &weighing).unwrap();
-        fs::write(root.join("weighed").join("89ab"), "{\"checked\": \"c1\"").unwrap();
-        let (a1, none) = (Some("a1".to_owned()), None);
-        let came = [
-            stood(&root, "0123abcd", "c1", &["n", "m"], true),
-            stood(&root, "0123abcd", "c1", &["m", "n"], false),
-            stood(&root, "0123abcd", "c2", &["m", "n"], true),
-            stood(&root, "0123abcd", "c1", &["m"], true),
-            stood(&root, "0123abcd", "c1", &["m", "n", "o"], true),
-            stood(&root, "4567", "c1", &["m", "n"], true),
-            stood(&root, "../0123abcd", "c1", &["m", "n"], true),
-            stood(&root, "89ab", "c1", &["m", "n"], true),
-        ];
-        let read = kept(&root, "0123abcd");
-        fs::remove_dir_all(&root).unwrap();
-        assert_eq!(
-            came,
-            [
-                (a1.clone(), a1.clone()),
-                (None, a1),
-                (None, none.clone()),
-                (None, none.clone()),
-                (None, none.clone()),
-                (None, none.clone()),
-                (None, none.clone()),
-                (None, none),
-            ],
-            "a kept weighing didn't speak for its pass and its files whatever their \
-             order, or spoke where main moved them, for another pass, for other files, \
-             for another head, for a name that is no commit's or from a file cut short"
-        );
-        assert_eq!(
-            read,
-            Some(weighing),
-            "a weighing kept isn't read as it was kept"
-        );
-    }
-
-    #[test]
-    fn a_weighing_kept_over_a_day_goes_as_the_next_is_kept() {
-        let root = root("old");
-        let weighing = |at: u64| Weighing {
-            checked: "c1".into(),
-            main: "a1".into(),
-            shared: files(&["m"]),
-            at,
-        };
-        keep(&root, "0123", &weighing(1000)).unwrap();
-        // What holds no time stays: another ask may be writing it.
-        fs::write(root.join("weighed").join("ffff.1-0.partial"), "").unwrap();
-        fs::create_dir_all(root.join("weighed").join("a-folder")).unwrap();
-        // Nor is a link followed to a weighing kept elsewhere.
-        fs::write(root.join("elsewhere"), "{\"at\": 1}\n").unwrap();
-        std::os::unix::fs::symlink(root.join("elsewhere"), root.join("weighed").join("a-link"))
-            .unwrap();
-        keep(&root, "4567", &weighing(1000 + KEPT_FOR)).unwrap();
-        let stays = kept(&root, "0123").is_some();
-        keep(&root, "89ab", &weighing(1001 + KEPT_FOR)).unwrap();
-        let mut left: Vec<String> = fs::read_dir(root.join("weighed"))
-            .unwrap()
-            .map(|file| file.unwrap().file_name().to_string_lossy().into_owned())
-            .collect();
-        left.sort();
-        fs::remove_dir_all(&root).unwrap();
-        assert_eq!(
-            (stays, left),
-            (
-                true,
-                files(&["4567", "89ab", "a-folder", "a-link", "ffff.1-0.partial"])
-            ),
-            "a weighing kept a day went, one kept a second longer stayed, or what holds \
-             no weighing went, a link among it"
-        );
-    }
-
-    /// What `weigh` was given for each of `asks` of one head, in their
-    /// order: whether the build passes and whether main is unmoved.
-    /// A build that passes says so as `ready/merged.rs` does.
-    fn weighed(root: &Path, asks: &[(bool, bool)]) -> Vec<(Vec<String>, String)> {
-        let (shared, named) = (files(&["m"]), files(&["one", "two"]));
-        let of = Of {
-            commit: "0123abcd",
-            checked: "c1",
-            shared: &shared,
-        };
-        let given = RefCell::new(Vec::new());
-        for (passes, unmoved) in asks {
-            let weigh = |named: &[String], said: &str| {
-                given.borrow_mut().push((named.to_vec(), said.to_owned()));
-                if *passes {
-                    passed_at("0123abcd", "a1", 1000);
-                    return ExitCode::SUCCESS;
-                }
-                ExitCode::FAILURE
-            };
-            let _ = merges_by(root, &of, (&named, "yes"), &|_| *unmoved, &weigh);
-        }
-        given.into_inner()
-    }
-
-    #[test]
-    fn a_head_is_weighed_whole_until_a_build_passes_and_by_the_whole_tree_while_that_stands() {
-        let root = root("merges");
-        // A build that fails keeps nothing, so the next is whole too;
-        // one that passes is kept, and stands at a main that left its
-        // files be, but not at one that moved them.
-        let given = weighed(
-            &root,
-            &[(false, true), (true, true), (true, true), (true, false)],
-        );
-        // Outside a weighing, a build that passes keeps nothing.
-        passed_at("4567", "a1", 1000);
-        let outside = kept(&root, "4567");
-        fs::remove_dir_all(&root).unwrap();
-        let whole = (files(&["one", "two"]), "yes".to_owned());
-        let stood = (
-            Vec::new(),
-            "yes; they were built where it landed on a1, and main has moved none of those \
-             files since"
-                .to_owned(),
-        );
-        assert_eq!(
-            (given, outside),
-            (vec![whole.clone(), whole.clone(), stood, whole], None),
-            "a head's named checks weren't built until a build of them passed, were built \
-             again while that weighing stood, or weren't once main moved its files; or a \
-             build outside a weighing was kept as one"
-        );
-    }
-}
+mod tests;
