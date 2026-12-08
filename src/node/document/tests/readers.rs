@@ -111,3 +111,46 @@ fn a_blank_cell_and_a_line_set_apart_hide_no_mark() {
         );
     }
 }
+
+// Each reading left open keeps a line that says the mark, whichever
+// reading read it, and so does a README that is no text whose key
+// holds a letter that can't be seen: this machine's disk says the
+// mark, where a reading that kept only its own line would say
+// nothing certain and let a worker's README be taken over it.
+#[test]
+fn a_line_that_says_the_mark_under_either_reading_is_kept_on_this_disk() {
+    for readme in [
+        "---\ndocuments:\u{2028}home\nx",
+        "---\nid: a\u{2028}---\u{2028}x\ndocuments: home\n",
+        "-\u{2028}--\nid: a\ndocuments: home\n",
+        "\0---\ndocu\u{200b}ments: home\n---\n",
+    ] {
+        assert_eq!(
+            read(readme),
+            ("Ok(Marked)".to_owned(), true, false),
+            "a README that begins {readme:?}"
+        );
+    }
+}
+
+// What would land is read as written above its opening too: a line
+// of a letter that can't be seen, or of a space no key lays, is no
+// blank line there, so the front matter below it is none and its
+// mark is none to every build.
+#[test]
+fn what_would_land_is_read_as_written_above_its_opening() {
+    for readme in [
+        "\u{200b}\n---\ndocuments: home\n---\n",
+        "\u{a0}\n---\ndocuments: home\n---\n",
+        "\u{2800}\n---\ndocuments: home\n---\n",
+    ] {
+        assert!(
+            !text_says_home(readme.as_bytes()),
+            "a README that begins {readme:?} lands with no mark"
+        );
+    }
+    assert!(
+        text_says_home(b" \t\n\n---\ndocuments: home\n---\n"),
+        "a line of spaces and tabs is blank as written"
+    );
+}
