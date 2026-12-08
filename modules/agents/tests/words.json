@@ -505,6 +505,26 @@
       "glyph": "web"
     },
     {
+      "id": "verb:agent:carry",
+      "command": "move",
+      "argument": "home",
+      "in": "agents",
+      "name": "Carry Home",
+      "verb": "carry",
+      "glyph": "resume",
+      "said": {
+        "carrying": "carrying home",
+        "carried": "carried home to {machine}",
+        "sends": "{quest} to {machine}",
+        "elsewhere": "its row named another machine than this one",
+        "unanswered": "its machine didn't answer",
+        "unread": "its refusal couldn't be read",
+        "unasked": "its row named no carry to send",
+        "already": "its quest is already being carried home",
+        "outside": "a quest is carried only from your own Return in the launcher"
+      }
+    },
+    {
       "id": "verb:agent:pause",
       "command": "pause",
       "in": "agents",
