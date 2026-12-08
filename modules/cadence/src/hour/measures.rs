@@ -414,8 +414,6 @@ pub fn landed(log: &str, now: i64) -> usize {
 /// dropped (see `owing`'s `left_by_its_source`).
 #[must_use]
 pub fn clean(text: &str) -> Vec<Measure> {
-    // Code-health's owner since Y9XISP ended, as the machine's routes say.
-    const HEALTH: &str = "CGFUHT";
     let read: Value = serde_json::from_str(text).unwrap_or_default();
     read["measures"]
         .as_array()
@@ -466,6 +464,40 @@ pub fn clean(text: &str) -> Vec<Measure> {
 /// Said after a code-health measure it couldn't read this hour, before
 /// why: it judges nothing, and its ask stays open.
 pub const CLEAN_UNREAD: &str = ", unread this hour: ";
+
+/// Code-health's owner since Y9XISP ended, as the machine's routes say.
+const HEALTH: &str = "CGFUHT";
+
+/// The key of the line saying code-health's figures are old.
+pub const CLEAN_OLD: &str = "clean-zones-old";
+
+/// How many days old code-health's figures may be: it reads once a day,
+/// at the first of the day's starts clear of a call, so two days with no
+/// read is a read that stopped.
+pub const CLEAN_OLD_DAYS: f64 = 2.0;
+
+/// How old code-health's figures are at `now`, in days to a tenth, once
+/// its hour in `text` is more than a day old. Its read is started three
+/// times a day and a start a call stops ends unfailed
+/// (modules/code-health), so a day of calls, or its timer stopped by
+/// hand, leaves no unit failed and the card saying an old read's figures
+/// as this hour's. There's no line while the last read is within a day,
+/// nor where the hour can't be read or doesn't say when it was, as on a
+/// machine with no code-health.
+#[must_use]
+pub fn clean_age(text: &str, now: i64) -> Option<Measure> {
+    let read: Value = serde_json::from_str(text).ok()?;
+    let old = now - seconds(&read["at"])?;
+    (old > DAY).then(|| Measure {
+        key: CLEAN_OLD.to_owned(),
+        class: Class::Clean,
+        says: "days since code-health last read the repositories".to_owned(),
+        now: (hours_of(old) / 2.4).round() / 10.0,
+        target: Some(CLEAN_OLD_DAYS),
+        owner: HEALTH.to_owned(),
+        behind: Vec::new(),
+    })
+}
 
 /// The most of a note told, in characters, so one long note can't grow
 /// every card it's told on.
@@ -1221,6 +1253,46 @@ mod tests {
             ("Y9XISP", "CGFUHT"),
             "a measure's own owner wasn't kept, or one naming none didn't fall to code-health's"
         );
+    }
+
+    /// An hour code-health wrote `old` seconds before `NOW`.
+    fn read_ago(old: i64) -> String {
+        let at = Timestamp::from_second(NOW - old).expect("a time in range");
+        serde_json::json!({"at": at.to_string(), "measures": []}).to_string()
+    }
+
+    #[test]
+    fn code_healths_figures_say_their_age_once_a_day_old() {
+        let old = clean_age(&read_ago(DAY + DAY / 2), NOW).expect("a line for an old read");
+        assert_eq!(
+            (old.key.as_str(), old.owner.as_str(), old.now, old.target),
+            (CLEAN_OLD, "CGFUHT", 1.5, Some(CLEAN_OLD_DAYS)),
+            "a read a day and a half old wasn't said so, in its target, to its keeper"
+        );
+        assert_eq!(old.past(), None, "a day and a half was past two days");
+        let stopped = clean_age(&read_ago(3 * DAY), NOW).expect("a line for a stopped read");
+        assert!(
+            stopped.past().is_some(),
+            "three days with no read wasn't past its target"
+        );
+    }
+
+    #[test]
+    fn code_healths_figures_within_a_day_or_undated_have_no_age_line() {
+        for fresh in [0, 3600, DAY] {
+            assert_eq!(
+                clean_age(&read_ago(fresh), NOW).map(|m| m.now),
+                None,
+                "a read {fresh} s old was said old"
+            );
+        }
+        for undated in ["", "{", r#"{"measures":[]}"#, r#"{"at":"soon"}"#] {
+            assert_eq!(
+                clean_age(undated, NOW).map(|m| m.now),
+                None,
+                "an hour that says no time was given an age: {undated}"
+            );
+        }
     }
 
     /// What holds an ask through an hour code-health couldn't look: the
