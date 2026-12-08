@@ -40,8 +40,11 @@ KEPT_LAID = "4 lines of the last record kept laid as a page\n"
 KEPT_STANDS = "the page stands: 4 lines of the last record kept\n"
 KEPT_UNREAD = "the last one kept can't be read"
 A_LINK = "it is a link, and a record is read through none"
+NO_PLAIN_FILE = "it is no plain file"
 AHEAD_OF_CLOCK = "it is dated ahead of this machine's clock"
-ENDS_UNREAD = "the next whole record takes its place, and with none to come removing it ends this"
+ENDS_UNREAD = "said until a whole record is kept in its place or it is removed"
+ENDS_NO_FILE = "said until it is removed"
+ENDS_AHEAD = "said until the clock passes its date or a whole record is kept in its place"
 NO_RECORD_LAID = "a page that shows no record is laid\n"
 SINCE = " No whole record has come since, so what it says may no longer be so."
 NONE_CAME = "<body>\n<p>No record of open work has come to this machine.</p>\n</body>\n"
@@ -256,19 +259,56 @@ def a_kept_record_that_cant_be_read_is_said_beside_the_records_own_fault(sent: S
     assert gone.stderr == f"open-work-page: {sent.record} can't be read: {unread}\n{where}"
     shown = html.escape(f"The record of open work sent to this machine can't be shown: {unread}.")
     assert f"<body>\n<p>{shown}</p>\n</body>\n" in sent.page.read_text()
-    # The next whole record is shown and kept, and the fault is over.
+    # Removing what is kept ends it: the pass says none has come, as one that never came.
+    sent.kept.unlink()
+    none = sent.run()
+    assert (none.returncode, none.stderr) == (0, "")
+    assert NONE_CAME in sent.page.read_text()
+    # A whole record kept in its place ends it too: it is shown, and the fault is over.
+    sent.kept.write_text(RECORD[:60])
     sent.came(RECORD)
     assert (sent.run().returncode, sent.kept.read_text()) == (0, RECORD)
     assert f"{said(CAME)}.</p>\n<pre>\n{RECORD}</pre>" in sent.page.read_text()
+
+
+def what_ends_a_kept_records_fault_is_said_by_what_is_kept(sent: Sent) -> None:
+    # A folder where the record is kept gives way to no record, so its removal alone is
+    # named: a whole record is laid and fails to be kept, and the folder stands.
+    sent.came(RECORD[:60])
+    sent.kept.mkdir()
+    where = f"open-work-page: the last one kept is {sent.kept}: "
+    unread = f"{NOT_WHOLE}, and {KEPT_UNREAD}: {NO_PLAIN_FILE}"
+    folder = sent.run()
+    told = f"open-work-page: {sent.record} can't be read: {unread}\n{where}{ENDS_NO_FILE}\n"
+    assert (folder.returncode, folder.stderr) == (1, told)
+    sent.came(RECORD)
+    assert (sent.run().returncode, sent.kept.is_dir()) == (1, True)
+    # Removed under a record that is turned away, it leaves the record's own fault alone.
+    sent.came(RECORD[:60])
+    sent.kept.rmdir()
+    alone = sent.run()
+    told = f"open-work-page: {sent.record} can't be read: {NOT_WHOLE}\n"
+    assert (alone.returncode, alone.stderr) == (1, told)
     # A clock set back leaves a whole record kept that is dated ahead of it, which no hand
-    # made: it is said the same way, and the next whole record ends it too.
+    # made. Removing it would lose the last record, so the clock is named and removal is
+    # not: once the clock is at its date the kept record is read and laid again.
+    sent.came(RECORD)
+    assert sent.run().returncode == 0
+    sent.record.unlink()
     ahead = int(time.time()) + AHEAD + 60
     os.utime(sent.kept, (ahead, ahead))
-    sent.came(RECORD[:60])
     back = sent.run()
-    unread = f"{NOT_WHOLE}, and {KEPT_UNREAD}: {AHEAD_OF_CLOCK}"
-    assert (back.returncode, back.stdout) == (1, NO_RECORD_LAID)
-    assert back.stderr == f"open-work-page: {sent.record} can't be read: {unread}\n{where}"
+    unread = f"it is not there, and {KEPT_UNREAD}: {AHEAD_OF_CLOCK}"
+    told = f"open-work-page: {sent.record} can't be read: {unread}\n{where}{ENDS_AHEAD}\n"
+    assert (back.returncode, back.stdout, back.stderr) == (1, NO_RECORD_LAID, told)
+    reached = int(time.time())
+    os.utime(sent.kept, (reached, reached))
+    right = sent.run()
+    assert (right.returncode, right.stderr) == (0, "")
+    assert right.stdout == f"{KEPT_LAID}no record is at {sent.record}\n"
+    assert f"<pre>\n{RECORD}</pre>" in sent.page.read_text()
+    # A whole record kept in its place ends it too, with the time it came.
+    os.utime(sent.kept, (ahead, ahead))
     sent.came(RECORD)
     assert (sent.run().returncode, sent.kept.stat().st_mtime) == (0, CAME)
 
@@ -319,10 +359,10 @@ def a_record_that_is_no_plain_file_is_not_waited_on(sent: Sent) -> None:
     assert sent.run().returncode == 0
     sent.record.unlink()
     os.mkfifo(sent.record)
-    sent.turned_away("it is no plain file")
+    sent.turned_away(NO_PLAIN_FILE)
     sent.record.unlink()
     sent.record.mkdir()
-    sent.turned_away("it is no plain file")
+    sent.turned_away(NO_PLAIN_FILE)
     # What can't be opened at all is turned away in the kernel's words for it.
     sent.record.rmdir()
     with socket.socket(socket.AF_UNIX) as held:
@@ -414,6 +454,7 @@ def main() -> None:
         a_record_turned_away_shows_the_last_whole_one_and_how_old_it_is,
         a_record_turned_away_with_none_kept_lays_a_page_that_says_why,
         a_kept_record_that_cant_be_read_is_said_beside_the_records_own_fault,
+        what_ends_a_kept_records_fault_is_said_by_what_is_kept,
         a_record_that_is_gone_has_stopped_coming,
         a_record_that_cant_be_kept_is_laid_and_fails_the_pass,
         a_record_that_is_a_link_is_not_followed,

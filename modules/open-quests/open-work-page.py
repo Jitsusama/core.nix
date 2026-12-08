@@ -90,6 +90,11 @@ class GoneError(UnlaidError):
 class KeptUnreadError(UnlaidError):
     """The record can't be shown, and neither can the last one kept, which is there."""
 
+    def __init__(self, why: UnlaidError, unkept: UnlaidError) -> None:
+        """Say both faults in one, and keep what ends the kept one's by what it is."""
+        super().__init__(f"{why}, and {KEPT_UNREAD}: {unkept}")
+        self.ends = ENDED_BY.get(str(unkept), ENDS_UNREAD)
+
 
 class UnkeptError(Exception):
     """The page is laid and the record it shows could not be kept for a later pass."""
@@ -101,7 +106,13 @@ TOO_LARGE = "it is larger than a record of open work is"
 NOT_WHOLE = "it does not end as a whole record does"
 TOO_EARLY = "it is dated before any record came"
 AHEAD_OF_CLOCK = "it is dated ahead of this machine's clock"
-ENDS_UNREAD = "the next whole record takes its place, and with none to come removing it ends this"
+# What ends the fault of a kept record that can't be read, by what is there. A whole record
+# takes the place of a file or a link and of no folder. One dated ahead of the clock is whole,
+# so removing it would lose the last record, and is not named for it.
+ENDS_UNREAD = "said until a whole record is kept in its place or it is removed"
+ENDS_NO_FILE = "said until it is removed"
+ENDS_AHEAD = "said until the clock passes its date or a whole record is kept in its place"
+ENDED_BY = {NO_PLAIN_FILE: ENDS_NO_FILE, AHEAD_OF_CLOCK: ENDS_AHEAD}
 GONE = "it is not there"
 SINCE = " No whole record has come since, so what it says may no longer be so."
 UNSHOWN = "One sent since can't be shown"
@@ -232,8 +243,7 @@ def laid(told: argparse.Namespace, now: float) -> UnlaidError | None:
         except UnlaidError as unkept:
             # None kept is no fault. One kept that can't be read is, and is said beside the
             # record's own, so a record that is gone doesn't pass as one that never came.
-            both = f"{why}, and {KEPT_UNREAD}: {unkept}"
-            none = why if isinstance(unkept, GoneError) else KeptUnreadError(both)
+            none = why if isinstance(unkept, GoneError) else KeptUnreadError(why, unkept)
             changed = lay(told.into / PAGE, no_record(none))
             print(
                 "a page that shows no record is laid" if changed else "the page stands: no record"
@@ -291,7 +301,7 @@ def main() -> int:
         return 0
     print(f"open-work-page: {told.record} can't be read: {why}", file=sys.stderr)
     if isinstance(why, KeptUnreadError):
-        print(f"open-work-page: the last one kept is {told.kept}: {ENDS_UNREAD}", file=sys.stderr)
+        print(f"open-work-page: the last one kept is {told.kept}: {why.ends}", file=sys.stderr)
     return 1
 
 
