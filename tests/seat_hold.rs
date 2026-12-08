@@ -2,9 +2,12 @@
 //! with no node's socket to open and a folder of holds it may not
 //! read: `mycelium holds` and `holds ID` ask the worker socket its node
 //! named to it for the record of the hold it runs in, and list after
-//! it what the session's own account holds.
+//! it what the session's own account holds. A hold of that account's
+//! that has ended still says how it ended.
 
+use std::fs;
 use std::io::{BufRead as _, BufReader, Write as _};
+use std::os::unix::fs::DirBuilderExt as _;
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -105,4 +108,55 @@ fn a_rooms_seat_whose_node_answers_no_record_is_told_so_and_lists_as_before() {
     let why = said(&one.stderr);
     assert!(!one.status.success(), "its id finds nothing: {why}");
     assert!(why.contains("nothing is held as 5e551011"), "{why}");
+}
+
+// KP0L6A 4b25c200, 8 December 2026, found by EBA482F1 on a room whose
+// node answered the ask: `holds ID` of a hold the seat's own account
+// held that had ended said "isn't read from here" and no longer how it
+// ended or its last words, so a lane that died as it started said
+// nothing. Only an id of which nothing is kept is one it can't read.
+#[test]
+fn a_rooms_seat_asked_of_its_own_hold_that_ended_is_told_how_it_ended() {
+    let home = tempfile::tempdir().expect("a home");
+    let (worker, _) = worker(home.path(), format!(r#"{{"Ok":{{"HeldOwn":{OWN}}}}}"#));
+    let held = home.path().join("mycelium").join("work.held");
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&held)
+        .expect("the held folder");
+    let outcome = serde_json::json!({
+        "id": "gone1",
+        "command": ["pi"],
+        "since": "2026-12-01T19:00:00Z",
+        "at": "2026-12-01T19:00:01Z",
+        "code": 127,
+        "tail": ["starting", "sh: pi: command not found"],
+    });
+    fs::write(held.join("gone1.ended"), outcome.to_string()).expect("its outcome");
+    fs::write(held.join("torn1.ended"), b"{\"id\": \"to").expect("a torn one");
+
+    let ended = roomed(home.path(), &worker, "work", &["holds", "gone1"], "");
+    let why = said(&ended.stderr);
+    assert_eq!(ended.status.code(), Some(1), "it fails: {why}");
+    assert!(
+        why.contains("nothing is held as gone1: it exited 127 at 2026-12-01T19:00:01Z")
+            && why.contains(r#"its last words: "starting", "sh: pi: command not found""#),
+        "it says how it ended and its last words: {why}"
+    );
+
+    let torn = roomed(home.path(), &worker, "work", &["holds", "torn1"], "");
+    let why = said(&torn.stderr);
+    assert!(
+        why.contains("nothing is held as torn1: it ended, but how can't be read"),
+        "rather than as one it can't read from here: {why}"
+    );
+
+    // One of which nothing is kept is another's, or never was.
+    let never = roomed(home.path(), &worker, "work", &["holds", "never1"], "");
+    let why = said(&never.stderr);
+    assert!(
+        why.contains("never1 isn't read from here: this runs in 5e551011"),
+        "as before: {why}"
+    );
 }

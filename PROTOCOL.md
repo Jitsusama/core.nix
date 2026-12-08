@@ -15010,7 +15010,10 @@ says nothing of it. `mycelium holds` asked of a worker socket asks
 it and prints that record, then each hold the session's own account
 holds, and `mycelium holds <id>` prints the one of them held as
 `<id>`; a node that answers no record, as one from before the ask,
-is said on standard error and the rest is listed as before.
+is said on standard error and the rest is listed as before. An
+`<id>` that account held which has ended is answered how it ended
+and its last words, as anywhere (A Held Session); only one of which
+nothing is kept there is said to be another's to read.
 `{"Cells": {}}`, a connection's first and only ask, reads this
 machine's cells for a process the kernel shows below a hold here,
 as `mycelium cells` reads them where the session has no node socket:
