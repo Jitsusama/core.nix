@@ -12822,9 +12822,9 @@ impl<S: Store> Shared<S> {
     /// fence at least, and the machine asked weighs one ahead only as
     /// the arrival declares it, so one this machine could never start
     /// so is found here, before any session is told. Weighed as a
-    /// relayed start is placed ([`Self::here`]), counting nothing; a
-    /// machine only too full now is no refusal by this, as it may
-    /// have room by the time one arrives.
+    /// relayed start is placed ([`Self::here`]), as a look ahead
+    /// ([`Self::would_place`]): nothing is counted and nothing kept
+    /// in the placements' log.
     async fn homing(&self, sessions: &[Session], quest: &str, from: &str) -> link::starts::Homing {
         use crate::placement::{DeclaredFence, FenceFrom, FenceKind};
         let mut listed: std::collections::BTreeSet<String> = sessions
@@ -12845,7 +12845,7 @@ impl<S: Store> Shared<S> {
         let fence = Self::persons_relay_fence(&arriving);
         let admits = self.admits().await;
         let screen = held_screen(fence);
-        let placed = self.place(&arriving.work, Counts::Never, fence, screen, &admits);
+        let placed = self.would_place(&arriving.work, fence, screen, &admits);
         let unfenced = if let Placement::Refused { misses } = placed {
             Some(placement::said(&misses))
         } else {
@@ -18169,6 +18169,41 @@ impl<S: Store> Shared<S> {
         Some((session, carried))
     }
 
+    /// The carry to note of `asked`, which `from` relayed and this
+    /// machine takes as the person's, once its start began: one it
+    /// marked the person's carry, of a session from there
+    /// ([`carry_noted`]). Over a link no key proved, as a carry asked
+    /// back of a room comes, none is noted of a session that runs
+    /// here as the start is asked, and the log says so: the cell it
+    /// would be read as is written in the handover by the sessions of
+    /// `from`, and one whose arrival has yet to begin doesn't run
+    /// here. One parked here is noted still, since this can't tell a park left
+    /// from an earlier stay from one that stands; a room beside's
+    /// word is held to both ([`Self::stands_as_its_cell`]).
+    fn persons_carry_noted(
+        &self,
+        (from, proven): (&str, bool),
+        asked: &Start,
+    ) -> Option<(String, arrival::Carried)> {
+        let (session, carried) = carry_noted(from, &asked.command).filter(|_| asked.carries)?;
+        let runs_here = !proven && {
+            let inner = self.lock();
+            inner.state.each_session().any(|one| {
+                one.id == session
+                    && one.machine == self.machine
+                    && matches!(one.state, SessionState::Busy | SessionState::Idle)
+            })
+        };
+        if runs_here {
+            said!(
+                "{session:?} carried from {from:?} wouldn't be noted: it runs here already \
+                 as its start is asked, so it keeps what it stands as"
+            );
+            return None;
+        }
+        Some((session, carried))
+    }
+
     /// Notes the arrival of `session`, which [`Self::stands_as_its_cell`]
     /// said may stand as the cell it left `from` as, now that its start
     /// began, and says so in the log with how its asker was `judged`.
@@ -18892,7 +18927,7 @@ impl<S: Store> Shared<S> {
             ),
             Taken::ThePersons => {}
         }
-        let carried = carry_noted(from, &asked.command).filter(|_| asked.carries);
+        let carried = self.persons_carry_noted((from, proven), &asked);
         let now = jiff::Timestamp::now().as_millisecond();
         let lead = match asked.once.as_deref() {
             Some(said) => match self
@@ -64807,10 +64842,25 @@ esac
             .await
             .expect("a start its node didn't mark starts");
         assert_eq!(stands(&shared), "STAND1", "but never as the person's carry");
+        // One that runs here as its carry is asked keeps what it
+        // stands as over this link, which no key proved; so it has
+        // ended here, as one carried away has, and the carry brings
+        // it back.
+        let present = |state: &str, lives: bool| {
+            let body = json!({"session": "s-harbour", "addresses": ["STAND1"], "groups": [],
+                              "busy": lives, "state": state, "quest": quest,
+                              "subjects": ["mycelium:hubs"],
+                              "at": jiff::Timestamp::now().to_string()});
+            store.start_here("s-harbour", body, lives);
+        };
+        present("ended", false);
+        shared.read_sessions();
         asker
             .relayed("tern", carrying)
             .await
             .expect("the person's carry starts");
+        present("working", true);
+        shared.read_sessions();
         assert_eq!(stands(&shared), "HARBOR", "as the cell it left");
         let brought = strength_now(&shared.tie_records()["tie:HARBOR~KELP01"]);
         assert!(
