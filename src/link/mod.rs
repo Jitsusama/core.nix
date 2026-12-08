@@ -207,8 +207,9 @@ const HELD_FOR: Duration = Duration::from_secs(60 * 60);
 /// lines is a burst at the one node every room's link ends at.
 const READ_BACK: Duration = Duration::from_secs(24 * 60 * 60);
 
-/// How many of those lines a reading sends at a catch-up, the oldest
-/// first ([`End::read_on`]): a busy room's own sessions said twelve
+/// How many of those lines a reading sends at once, the oldest
+/// first, as it begins and then a keep ([`End::read_on`]): a busy
+/// room's own sessions said twelve
 /// thousand lines in a day, counted on one on 7 December 2026, and
 /// a day sent as one burst by each room as it took a build was half
 /// a million frames in a minute at the one node every room's link
@@ -2683,7 +2684,10 @@ impl Drop for Reader {
 /// and how many frames have: the other end is heard as its words arrive,
 /// not only once the link's own work reaches them, which may be held
 /// minutes behind a quest it shares. Only a frame read whole is counted,
-/// never a read that failed, which is no word of the other end's. A
+/// never a read that failed, which is no word of the other end's, nor
+/// a line of a kind this end doesn't know, which is skipped: an end
+/// that says only such lines is heard, and has taken nothing this end
+/// could tell it took. A
 /// frame after the hello of a kind this end doesn't know is
 /// skipped ([`unread`]), said once a link for each of the first
 /// [`SKIPS_SAID`] kinds, and a skipped share is kept in `skipped_shares`,
@@ -4756,7 +4760,7 @@ enum ReadBack {
     /// None is read on this link: the other end isn't read as the
     /// machine that made this one.
     Never,
-    /// Being read, a slice a catch-up, or read whole and not yet
+    /// Being read, a slice a keep, or read whole and not yet
     /// marked so ([`DayRead`]).
     Reading,
     /// Read whole and marked since, at each keep, and whether the
@@ -11562,9 +11566,10 @@ impl<S: Store> End<S> {
     /// said before this link's reach, [`READ_BACK`] at most and no
     /// further than a link last marked the other end as sent each
     /// ([`Self::mark_told_whole`]), and sends those it isn't known to
-    /// hold, [`READ_BACK_A_KEEP`] at each catch-up from the first
-    /// after this end comes to tell the machine that made it each
-    /// line, behind what that catch-up sends. An earlier link that held such a line back kept it for
+    /// hold, [`READ_BACK_A_KEEP`] behind the first catch-up after
+    /// this end comes to tell the machine that made it each line,
+    /// and as many behind each keep's catch-up after
+    /// ([`Self::read_on`]). An earlier link that held such a line back kept it for
     /// the next an hour from its sending ([`HELD_FOR`]), and a link
     /// reaches back ten minutes before the last word the last one
     /// heard: on 7 December 2026 rooms held their own lines back
