@@ -262,3 +262,13 @@ what became of it, how long ago and the cell it went to, and the
 chosen one's words whole beside the list. From the kept check as it
 stands at that commit, run once; nothing was changed by hand. Its own
 README has the table and the keys.
+
+## outline-1
+
+Core's branch `jitsusama/outline` at 80560dbf6712 (pull request
+8854): the portal in the account's kitty on niri, where `g O` lists
+the parts of the shown cell's screen with its boxes folded into one
+row, a word typed finds the one part that holds it, and Return goes
+to the line that does. From the kept check as it stands at that
+commit, run once; nothing was changed by hand. Its own README has the
+table and the keys.
