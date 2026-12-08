@@ -17002,10 +17002,18 @@ is still there to wake it only that machine says, as a wake is asked
 of it, and one whose machine has gone out of reach is `parked` by the
 last it said; `closed` here,
 ended this boot unparked; and no `standing` for one passed over.
-Its `told` is a digest of the record without what only an open launcher
-shows (its step, usage and times), so a
-change whose records carry no new `told` tells a shut one nothing it
-reads. The `machine` kind holds every machine of the
+Its `told` is a digest of what a shut launcher reads of the record, so
+a change whose records carry no new `told` tells a shut one nothing it
+reads. Of its `presence` the digest holds these fields and no other:
+`addresses`, `busy`, `cwd`, `fence`, `groups`, `hosted`,
+`orchestratedBy`, `orchestrates`, `owner`, `owns`, `parked`, `quest`,
+`questInfo`, `repo`, `session`, `standsAtTop`, `terminal`, `title`,
+`wants` and `worksOn`, and `state` where it says `parked`; so a field
+a harness comes to say in its presence moves no `told` until it is
+named here, and a reader that comes to act on one shut asks for it to
+be. Of the record's own fields it holds all but `at`, `step`, `since`,
+`events`, `doing` and `landings`, with a `state` of `busy` or `idle`
+read as one. The `machine` kind holds every machine of the
 realm, this one as its last minute's measure found it, each saying
 whether it is `here`. The `message` kind holds each group's latest 100
 messages, so a quiet group's last words stay beside a busy one's, and a
