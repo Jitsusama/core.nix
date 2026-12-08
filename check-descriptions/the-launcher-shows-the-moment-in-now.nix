@@ -52,7 +52,9 @@
   an ask raised after they left, or after a Go To from here, Agents' own d that cleared
   only another session leaving the stay counted too, an ask back after its twelve hours
   and cleared from its own window out as it asks again, one back so left in as he's at
-  its session, a look taken out back when pointed at again once it stood unlisted half a
+  its session, a session whose ask he put off told he was there as the keys leave its own
+  window having stayed and not from a stay begun again as he put it off there,
+  a look taken out back when pointed at again once it stood unlisted half a
   minute of whole reads, each back once a whole read lists none, and none back for a
   daemon that hasn't read its looks or has gone, one only to read or answered and
   waiting in its file listed still, one ended with a row of Lately's out too, the

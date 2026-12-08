@@ -3087,6 +3087,7 @@ ShellRoot {
         everyAskHasAWayOut(forYou, toDo);
         rowsHoldingRowsGoOut(forYou, toDo, lookAt);
         clearedSessionStaysOut(forYou, lookAt);
+        putOffSessionIsSeen();
         latelyRowGoesOut(toDo);
         reopenRowGoesOut(toDo);
         doneKept(toDo);
@@ -4155,6 +4156,58 @@ ShellRoot {
     // window two sessions share say nothing; an ask raised after the keys
     // left its window is none he saw. The counts say the same with For
     // You's rows unasked. The keys are followed by the case's own clock.
+    // A session whose ask he put off is told he was there as the keys
+    // leave its own window having stayed, with until when, as one he
+    // cleared from Agents is; and putting it off from that window begins
+    // the stay again, so the window he put it off from counts only if he
+    // stays on after.
+    function putOffSessionIsSeen() {
+        const clockWas = now.keysClock;
+        let clock = Date.parse("2026-12-07T15:00:00Z");
+        now.keysClock = () => clock;
+        const keys = (window, seconds) => {
+            Niri.focused = window;
+            clock += seconds * 1000;
+        };
+        Sessions.running = [{ address: "SEENA", window: { id: 17 } },
+            { address: "SEENB", window: { id: 18 } }];
+        Sessions.wantsUnvisited = ["SEENA"];
+        Sessions.seen = [];
+        keys(17, 60);
+        const leftAt = clock;
+        keys(15, 1);
+        const stayed = Sessions.seen;
+        // A crossing, a window of a session with none put off, and none
+        // put off at all tell nothing.
+        keys(17, 1);
+        keys(18, 60);
+        keys(15, 1);
+        Sessions.wantsUnvisited = [];
+        keys(17, 60);
+        keys(15, 1);
+        const others = Sessions.seen.length;
+        // Put off from its own window, the stay begins again.
+        Sessions.wantsUnvisited = ["SEENA"];
+        keys(17, 60);
+        now.wantPutOff("seena", "SEENA question@1");
+        keys(15, 1);
+        const putOffThere = Sessions.seen.length;
+        keys(17, 60);
+        now.wantPutOff("seenb", "SEENB question@1");
+        keys(15, 1);
+        expect("a session whose ask he put off is told he was there as the keys leave its "
+            + "window having stayed, and not from a stay begun again as he put it off there",
+            JSON.stringify([stayed, others, putOffThere, Sessions.seen.length])
+                === JSON.stringify([[["SEENA", leftAt]], 1, 1, 2]),
+            JSON.stringify([stayed, leftAt, others, putOffThere, Sessions.seen]));
+        now.keysClock = clockWas;
+        Sessions.running = [];
+        Sessions.wantsUnvisited = [];
+        Sessions.seen = [];
+        Sessions.putOffAsked = [];
+        Niri.focused = null;
+    }
+
     function clearedSessionStaysOut(forYou, lookAt) {
         const asks = (address, since) => ({ address: address, title: `Session ${address}`,
             presence: { session: `s-${address}`, addresses: [], wants: { kind: "question",

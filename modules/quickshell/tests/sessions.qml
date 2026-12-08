@@ -251,6 +251,28 @@ ShellRoot {
             JSON.stringify([leftOff, otherAsk]) === "[[true,false],[false,true]]"
                 && Sessions.ringing === live,
             JSON.stringify([leftOff, otherAsk, Sessions.ringing?.address ?? null]));
+        // One of its kind that its session raised anew since, so named
+        // otherwise, is the ask he put off until he has been to the
+        // session: by a going there the one standing becomes the one put
+        // off, staying out, and what it raises after needs him.
+        const earlier = been => ({ LIVE01: { known: "LIVE01 question-0", kind: "question",
+            visited: been } });
+        Sessions.wantsLeave(earlier(false));
+        const raisedAnew = [Sessions.putOff.LIVE01 === true, Sessions.rang(live) === null,
+            Sessions.wantsUnvisited];
+        Sessions.visit("live01");
+        const beenTo = [Sessions.putOff.LIVE01 === true, Sessions.wantsLeft.LIVE01,
+            Sessions.wantsUnvisited];
+        Sessions.wantsLeave(earlier(true));
+        const raisedAfter = [Sessions.putOff.LIVE01 === true, Sessions.rang(live) === null];
+        Sessions.wantsLeave({});
+        expect("an ask put off stays out as its session raises it anew, and through his going "
+            + "there, and the next it raises after that needs him",
+            JSON.stringify([raisedAnew, beenTo, raisedAfter]) === JSON.stringify([
+                [true, true, ["LIVE01"]],
+                [true, { known: "LIVE01 question-1", kind: "question", visited: true }, []],
+                [false, false]]),
+            JSON.stringify([raisedAnew, beenTo, raisedAfter]));
         expect("its label shown, cut at its folder",
             live.title === "Live One" && live.folder === "core.nix", `${live.title} ${live.folder}`);
         expect("its quest's title and its folder as its record says them, not its label",
@@ -3605,7 +3627,8 @@ ShellRoot {
             // one stopped on his keys since now, which rings, and one whose
             // run is stuck, which For You lists but never rings for.
             { key: "want:agents:LIVE01", kind: "want", address: "LIVE01",
-                since: new Date().toISOString(), rings: true, known: "LIVE01 question-1" },
+                since: new Date().toISOString(), rings: true, known: "LIVE01 question-1",
+                wants: "question" },
             { key: "want:agents:OTHER2", kind: "want", address: "OTHER2",
                 since: new Date().toISOString(), rings: false, known: "OTHER2 blocked",
                 answers: { offers: [{ label: "Try Again" }] } },
