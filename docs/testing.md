@@ -518,9 +518,10 @@ service's environment to another count, from 3 to 24. The count is a
 round's. The quick look beside it runs as many again. Each search for what
 broke a test tries up to the count of merges a step, two runs to a merge,
 and searches that start one after another each keep what they took. A few
-runs more settle beside them. So a machine sizing against a limit allows
-the most the net may run at once, which is 20 at three, 40 at six and 88
-at twelve. The net reads the count as it starts and says it, with that
+runs more settle beside them, and up to four tests that run long go on
+behind their rounds. So a machine sizing against a limit allows the most
+the net may run at once, which is 24 at three, 44 at six and 92 at
+twelve. The net reads the count as it starts and says it, with that
 most, in its log, and `merge-net status` says the count after. A count the
 net can't keep doesn't stop it: one under 3 runs three, which is more than
 was said, since a count never means none (the `pause` file below stops a

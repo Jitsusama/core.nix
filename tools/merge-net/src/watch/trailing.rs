@@ -55,8 +55,9 @@ pub const FROM: u64 = 15 * 60;
 /// How many tests run behind their rounds at once, over the count a
 /// round runs at, beside a round of more tests than that count from
 /// its start. On 8 December four tests' newest passes took fifteen
-/// minutes or more (1960, 1450, 1095 and 920 s) and no round had moved
-/// all four; another, given no place, would begin as the first of them
+/// minutes or more (1960, 1450, 920 s, and 1095 s for vm-desktop-looks
+/// in the round after the one above) and no round had moved all four;
+/// another, given no place, would begin as the first of them
 /// ended, and end later than its round would have. It was three while
 /// two tests ran past twenty minutes.
 pub const AT_ONCE: usize = 4;
