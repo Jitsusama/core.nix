@@ -52930,6 +52930,43 @@ exec sleep 30 >/dev/null 2>&1
         }
     }
 
+    // The reviewer of risk, 8 December 2026: a dash is a plain letter,
+    // so a flag after `--session` passed for the id to resume, and the
+    // word after it for a prompt. Pi's own parser takes the word after
+    // `--session` whole, which alone kept each from loading code or
+    // approving its own asks before pi's fence held. Our council
+    // 000139 found the same door let a model be named twice, and let
+    // by a word ending `.jsonl`, which pi reads as the path of a log
+    // in its folder: a file an agent chose.
+    #[test]
+    fn pi_fences_itself_resumed_by_no_id_that_opens_with_a_dash() {
+        use crate::declared::Kind;
+        let launch = |kind: Kind| Ok(vec!["fence".to_owned(), format!("{kind}"), "--".to_owned()]);
+        let words = |said: &[&str]| said.iter().map(|&word| word.to_owned()).collect::<Vec<_>>();
+        let spawned = |script: &str| words(&["env", "PI_SANDBOX=strict", "sh", "-c", script]);
+        let model = "anthropic/claude-fable-5-2";
+        for other in [
+            words(&["pi", "--session", "-e", "x.ts"]),
+            words(&["pi", "--session", "--extension", "x.ts"]),
+            words(&["pi", "--session", "-a"]),
+            words(&["pi", "--session", "--model", model]),
+            words(&["pi", "-c", "--session", "-e", "mend", "--model", model]),
+            words(&["pi", "--session", "--model", model, "--model", model]),
+            words(&["pi", "--session", "x.jsonl"]),
+            words(&["pi", "--session", "x.jsonl", "go on", "--model", model]),
+            spawned("pi --session -e"),
+            spawned("pi-claude --session --approve"),
+            spawned("pi --session x.jsonl"),
+        ] {
+            assert_eq!(
+                held_within(false, Some(Kind::Strict), (&other, "pi-claude"), launch),
+                Ok(words(&["fence", "strictly fenced", "--"])),
+                "a flag or a log's path where a session's id belongs goes through its \
+                 launcher: {other:?}"
+            );
+        }
+    }
+
     #[test]
     fn a_held_spawns_first_text_is_never_read_by_a_shell() {
         // The start as the node runs it, through the script its login
