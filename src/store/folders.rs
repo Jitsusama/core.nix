@@ -2205,7 +2205,11 @@ impl Store for Folders {
         let removed = presence.remove(&file);
         self.wrote(&file);
         removed?;
-        self.put_leases(session, machine, &[])
+        // Leases another machine told of the session were never this
+        // one's to let go, and a holding of this machine's own no
+        // longer is once the presence is gone: neither is a fault of
+        // the session's end.
+        self.forget_leases(session, machine)
     }
 
     fn put_own_presence(&self, session: &str, body: &Value) -> io::Result<()> {
@@ -7411,6 +7415,35 @@ mod tests {
             store.holdings(),
             vec![own],
             "its leases go with it, and this machine's stay"
+        );
+    }
+
+    // At a room's take on 8 December 2026 home's links to up to three
+    // other rooms ended, seven takes of seven, on the far end's word
+    // `"SESSION" holds leases of TAKER's, not HOME's`, and came back
+    // five seconds on to judge again what they had held back: the end
+    // of a session let its presence go and then refused, for leases
+    // another machine told of it, which were never its to let go.
+    #[test]
+    fn a_sessions_end_leaves_the_leases_another_machine_told_of_it() {
+        let (_dir, store) = store();
+        let change = json!({"kind": "change", "subject": "core.nix:flake.nix",
+                            "since": "s", "until": "u"});
+        store
+            .put_presence("there", "kestrel", &json!({"session": "there"}))
+            .expect("the Mac's session is kept");
+        store
+            .put_leases("there", "tern", std::slice::from_ref(&change))
+            .expect("no holding stood, so tern's word of its leases is kept");
+        let ended = store.remove_presence("there", "kestrel");
+        assert!(
+            ended.is_ok(),
+            "the end of a session whose leases another machine told is refused: {ended:?}"
+        );
+        assert!(held_of(&store, "there").is_none(), "its presence is let go");
+        assert!(
+            leases_of(&store, "there", "tern"),
+            "and the leases tern told stand, as they were never the Mac's"
         );
     }
 
