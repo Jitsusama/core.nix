@@ -387,9 +387,9 @@ likes and a round from one of them, and from the wrong one a pin the head
 kept over main's shows as no change at all. Where what it lands pins
 outside code, or changes a file that judges this, it is told to take main
 in, whether or not a round read it: a merge of main leaves it meeting main
-at that commit alone. One that lands nothing of the kind goes on as any
-head, though its change read from one of them holds a pin main already
-has.
+at that commit alone, where it waits for a round as any head that pins.
+One that lands nothing of the kind goes on as any head, though its change
+read from one of them holds a pin main already has.
 
 It passes, too, when the head
 is a clean rebase of a commit one read, by the same patch id taken with

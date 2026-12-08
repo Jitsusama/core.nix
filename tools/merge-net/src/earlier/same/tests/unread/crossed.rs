@@ -23,7 +23,8 @@ fn sent_to_take_main_in(taken: &Taken, why: &str) -> bool {
             && said.contains(why)
             && said.ends_with(
                 "take origin's main in by a merge, which leaves it meeting main at one \
-                 commit, push, and ask merge-net ready of that head",
+                 commit, push, and ask merge-net ready of that head, which then waits for \
+                 a round where it pins, as any head does",
             )
     })
 }
@@ -96,9 +97,12 @@ fn a_head_that_meets_main_at_two_commits_and_lands_no_pin_goes_on() {
          or at two, landing no pin, after"
     );
     assert!(
-        goes.as_ref().is_ok_and(Option::is_some),
+        matches!(&goes, Ok(Some(said)) if said.contains(
+            "meets main at more than one commit and lands nothing that pins or judges; it \
+             merges on its green gate all the same"
+        )),
         "a head of ours that meets main at two commits and lands no pin didn't merge on \
-         its gate with its round beside it: {goes:?}"
+         its gate with its round beside it, told why: {goes:?}"
     );
     assert_eq!(read, Ok(None), "a round that read such a head didn't count");
     assert!(
@@ -133,7 +137,7 @@ fn a_head_that_meets_main_at_two_commits_and_lands_a_pin_takes_main_in() {
     );
     for (taken, how) in [(unread, "no round read it"), (read, "a round read it")] {
         assert!(
-            sent_to_take_main_in(&taken, "what it lands pins or judges by pin.nix"),
+            sent_to_take_main_in(&taken, "what it lands pins or judges by \"pin.nix\", "),
             "a head that meets main at two commits and puts back a pin main moved \
              wasn't sent to take main in where {how}: {taken:?}"
         );
@@ -144,6 +148,49 @@ fn a_head_that_meets_main_at_two_commits_and_lands_a_pin_takes_main_in() {
             .as_ref()
             .is_err_and(|why| why.contains("ask ready again")),
         "a head that pins went on once it took main in: {waits:?}"
+    );
+}
+
+// A file that pins or judges by its name alone, whatever lines it
+// holds, is found in what a clean merge lands as an added line is.
+#[test]
+fn a_head_that_meets_main_at_two_commits_and_lands_a_lock_or_a_judge_takes_main_in() {
+    let (repo, lower) = stacked("crossed-named");
+    fs::create_dir_all(repo.join("deep")).unwrap();
+    fs::write(repo.join("deep").join(pins::LOCK), "{}\n").unwrap();
+    let locks = committed(&repo, "a lock");
+    lands(&repo, &lower);
+    let lock = taken(&repo, (&locks, "main", &["notes.txt"]), &unmerged());
+    git_in(&repo, &["rm", "-q", "-r", "deep"]);
+    let judge = repo.join(THE_GATE[5]);
+    fs::create_dir_all(judge.parent().unwrap()).unwrap();
+    fs::write(&judge, "// ours\n").unwrap();
+    let judges = committed(&repo, "a judge");
+    let gated = taken_past(&repo, &judges, &[round(&judges, None)], &[], false);
+    // Git that can't say where the two meet is why not.
+    let unmet = under::crossed(&repo, "main", "0000000000000000000000000000000000000000");
+    fs::remove_dir_all(&repo).unwrap();
+    assert!(
+        sent_to_take_main_in(
+            &lock,
+            "what it lands pins or judges by \"deep/flake.lock\", "
+        ),
+        "a head that meets main at two commits and lands a lock went on: {lock:?}"
+    );
+    assert!(
+        sent_to_take_main_in(
+            &gated,
+            &format!("what it lands pins or judges by {:?}, ", THE_GATE[5])
+        ),
+        "a head that meets main at two commits and lands a file that judges this went \
+         on, a round having read it: {gated:?}"
+    );
+    assert!(
+        unmet.as_ref().is_err_and(|why| {
+            why.starts_with("where 000000000000 meets main couldn't be read (")
+                && why.ends_with("ask ready again")
+        }),
+        "a head git can't say meets main was taken as one that meets it once: {unmet:?}"
     );
 }
 
@@ -204,7 +251,10 @@ fn a_head_that_meets_main_at_two_commits_and_clashes_takes_main_in() {
         "a round of a commit that meets main at two commits stood in: {unsure:?}"
     );
     assert!(
-        sent_to_take_main_in(&under, "what it lands"),
+        sent_to_take_main_in(
+            &under,
+            "what it lands can't be read (it merges into main with a clash), "
+        ),
         "a head that meets main at two commits, its lock kept over main's, wasn't sent \
          to take main in: {under:?}"
     );

@@ -27,9 +27,9 @@ fn taken(
     ))
 }
 
-// A lock-only pin declined, a pin beside another file, and a lock whose
-// change git can't read each bring in what no session of ours wrote, so
-// each waits for a round.
+// A lock-only pin declined, a pin beside another file, and a head git
+// can't say meets main each bring in what no session of ours wrote, or
+// may, so each waits for a round or is asked again.
 #[test]
 fn an_unread_head_moving_pins_not_ours_waits() {
     let lock = pins::LOCK;

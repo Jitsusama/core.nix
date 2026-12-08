@@ -127,34 +127,57 @@ pub(super) fn base(repo: &Path, main: &str, at: &str) -> Result<String, String> 
 /// lands, main against the merge, which is plain from any of them;
 /// and one that lands a pin takes main in, which leaves it meeting
 /// main at that commit alone, where a round reads what git does. A
-/// git that can't say where they meet says nothing here, and the head
-/// is read as before.
+/// git that can't say where they meet is why not, and is asked again:
+/// taken as a head that meets main once, one a round read would pass
+/// with its pin.
 pub(super) fn crossed(repo: &Path, main: &str, commit: &str) -> Result<bool, String> {
-    let Ok(met) = git_at(repo, &["merge-base", "--all", main, commit]) else {
-        return Ok(false);
-    };
+    let at = short(commit);
+    let met = git_at(repo, &["merge-base", "--all", main, commit]).map_err(|why| {
+        format!(
+            "where {at} meets main couldn't be read ({why}), so whether a round read what \
+             it lands can't be told: ask ready again"
+        )
+    })?;
     let met = met.lines().count();
     if met < 2 {
         return Ok(false);
     }
-    let lands = match super::merged_tree(repo, main, commit) {
-        Some(lands) => match pinning(repo, main, &lands) {
-            Ok(pins) => match pins.first() {
-                Some(pin) => format!("what it lands pins or judges by {pin}"),
-                None => return Ok(true),
-            },
-            Err(why) => format!("what it lands can't be read ({why})"),
+    let lands = match lands(repo, main, commit).and_then(|tree| pinning(repo, main, &tree)) {
+        Ok(pins) => match pins.first() {
+            Some(pin) => format!("what it lands pins or judges by {pin:?}"),
+            None => return Ok(true),
         },
-        None => "it merges into main with a clash, or not at all, so what it lands can't \
-                 be read"
-            .to_owned(),
+        Err(why) => format!("what it lands can't be read ({why})"),
     };
     Err(format!(
-        "{} meets main at {met} commits, and {lands}, which a round reads from one of them \
+        "{at} meets main at {met} commits, and {lands}, which a round reads from one of them \
          and git from whichever it likes: take origin's main in by a merge, which leaves \
-         it meeting main at one commit, push, and ask merge-net ready of that head",
-        short(commit)
+         it meeting main at one commit, push, and ask merge-net ready of that head, which \
+         then waits for a round where it pins, as any head does"
     ))
+}
+
+/// The tree merging `commit` into `main` makes, in the repo at `repo`,
+/// or why there is none: a clash, which writes a tree with its marks
+/// in that no file would land as, or a git that failed. Asked here
+/// and not of the merge the rest of `ready` weighs by, so what judges
+/// a pin stays in the files a head can't change unread.
+fn lands(repo: &Path, main: &str, commit: &str) -> Result<String, String> {
+    let merged = crate::gits::git()
+        .arg("-C")
+        .arg(repo)
+        .args(["merge-tree", "--write-tree", main, commit])
+        .output()
+        .map_err(|error| format!("git didn't run: {error}"))?;
+    let said = String::from_utf8_lossy(&merged.stdout);
+    match (merged.status.code(), said.lines().next()) {
+        (Some(0), Some(tree)) if !tree.is_empty() => Ok(tree.to_owned()),
+        (Some(1), _) => Err("it merges into main with a clash".to_owned()),
+        _ => Err(format!(
+            "git couldn't merge it into main: {}",
+            String::from_utf8_lossy(&merged.stderr).trim()
+        )),
+    }
 }
 
 /// Whether every file `head`'s change pins or judges by, `pins`, as
