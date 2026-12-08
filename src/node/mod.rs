@@ -2493,14 +2493,27 @@ const STARTED_AGAIN: Awaited = Awaited {
 type StartedAgain = watch::Receiver<Option<(Result<(), String>, tokio::time::Instant)>>;
 
 /// The asking to start `machine` again that stands among `asked`: one
-/// not yet answered, or one that ended well within [`LINKED_WITHIN`].
-fn standing(asked: &HashMap<String, StartedAgain>, machine: &str) -> Option<StartedAgain> {
+/// not yet answered, or one that ended well within [`LINKED_WITHIN`],
+/// with how long ago it did. Its answer is read once, so what is said
+/// of its end is what made it stand: read again, an asking refused
+/// since would be said to have ended well.
+fn standing(
+    asked: &HashMap<String, StartedAgain>,
+    machine: &str,
+) -> Option<(StartedAgain, Option<Duration>)> {
     let going = asked.get(machine)?;
-    let stands = match &*going.borrow() {
-        None => true,
-        Some((answer, at)) => answer.is_ok() && at.elapsed() < LINKED_WITHIN,
+    let ended = match &*going.borrow() {
+        None => None,
+        Some((Ok(()), at)) => {
+            let ago = at.elapsed();
+            if ago >= LINKED_WITHIN {
+                return None;
+            }
+            Some(ago)
+        }
+        Some((Err(_), _)) => return None,
     };
-    stands.then(|| going.clone())
+    Some((going.clone(), ended))
 }
 
 /// How long a start on a machine just made is given to answer: the first
@@ -17307,40 +17320,50 @@ impl<S: Store> Shared<S> {
     /// on to a make. It runs apart from the start that began it, so an
     /// asker that gives up neither ends the program as it starts the
     /// machine nor leaves one started undialled: once it ends well the
-    /// node's loop is told to dial `made`, once. An asking stands until
-    /// a start that rode it sees the machine link ([`Self::spent`]): one
-    /// stopped after that is asked for anew, however lately. One nobody
-    /// waited on, each asker having given up, stands its
-    /// [`LINKED_WITHIN`]. A machine that reads up by now, started for
-    /// another start since this one was judged, is asked for by none.
-    /// Its start rides the asking that ended well, where one stands,
-    /// so it lets go of that asking at the link as any that rode it
-    /// does. Where none does, or one stands not yet answered, which is
-    /// another start's of a machine up already that its provider
-    /// refuses, what it is answered at once is that the machine was
-    /// started, and it goes on to its link. The log is told which, and
-    /// told too of a stopped machine's start that rides an asking
-    /// ended already, which waits for a link its provider isn't asked
-    /// for anew. The read and the lock that begins an asking are
+    /// node's loop is told to dial `made`, once. An asking that ended
+    /// well stands until its machine links, whoever waited on it and
+    /// though none did ([`Self::let_go_once_linked`]): one stopped
+    /// after that is asked for anew, however lately. A machine that
+    /// reads up by now, started for another start since this one was
+    /// judged, is asked for by none. Its start rides the asking that
+    /// ended well, where one stands still, so it lets go of that
+    /// asking at the link as any that rode it does. Where none does,
+    /// or one stands not yet answered, which is another start's of a
+    /// machine up already that its provider refuses or that is let go
+    /// as it ends well, what it is answered at once is that the
+    /// machine was started, and it goes on to its link. The log is
+    /// told which of the three, and told too of a stopped machine's
+    /// start that rides an asking ended already, which waits for a
+    /// link its provider isn't asked for anew. The asking's task
+    /// holds the node until its machine links, [`LINKED_WITHIN`] at
+    /// the most, or its first turn once the node stopped. The read
+    /// and the lock that begins an asking are
     /// two steps, and the read is of the store, which the lock is
     /// never held across: a machine that comes up between them is
     /// asked for once more, which its provider refuses, and that start
     /// goes on to a make.
     fn started_again(&self, made: &Made, provider: String, asker: String) -> StartedAgain {
         let machine = &made.machine;
-        // How long ago an asking ended, where it has.
-        let ended = |going: &StartedAgain| going.borrow().as_ref().map(|(_, at)| at.elapsed());
         let up = |one: &facts::Machine| one.name == *machine && one.state == Readiness::Ready;
         if self.others().iter().any(up) {
             let stood = standing(&self.lock().starting_again, machine);
-            let rode = stood.and_then(|going| ended(&going).map(|ago| (going, ago)));
-            let Some((going, ago)) = rode else {
-                said!(
-                    "{machine} was judged stopped for a start asked now and reads up since, \
-                     so {provider} isn't asked to start it again for {asker}"
-                );
-                let now = tokio::time::Instant::now();
-                return watch::channel(Some((Ok(()), now))).1;
+            let (going, ago) = match stood {
+                Some((going, Some(ago))) => (going, ago),
+                other => {
+                    let left = match other {
+                        Some(_) => {
+                            ", and the asking to start it again not yet answered is left to \
+                             stand"
+                        }
+                        None => "",
+                    };
+                    said!(
+                        "{machine} was judged stopped for a start asked now and reads up \
+                         since, so {provider} isn't asked to start it again for {asker}{left}"
+                    );
+                    let now = tokio::time::Instant::now();
+                    return watch::channel(Some((Ok(()), now))).1;
+                }
             };
             said!(
                 "{machine} was judged stopped for a start asked now and reads up since, so \
@@ -17351,9 +17374,9 @@ impl<S: Store> Shared<S> {
             return going;
         }
         let mut inner = self.lock();
-        if let Some(going) = standing(&inner.starting_again, machine) {
+        if let Some((going, ended)) = standing(&inner.starting_again, machine) {
             drop(inner);
-            if let Some(ago) = ended(&going) {
+            if let Some(ago) = ended {
                 said!(
                     "{machine} is stopped and would take a start asked now, which rides for \
                      {asker} the asking to start it again that ended well {}s ago, so \
@@ -17368,6 +17391,7 @@ impl<S: Store> Shared<S> {
             .starting_again
             .insert(made.machine.clone(), going.clone());
         let (to_dial, mut made) = (self.to_dial.clone(), made.clone());
+        let (node, asked) = (self.clone(), going.clone());
         tokio::spawn(async move {
             let machine = made.machine.clone();
             said!(
@@ -17388,9 +17412,39 @@ impl<S: Store> Shared<S> {
                     said!("{machine} wasn't started again: {}", refused.escape_debug());
                 }
             }
+            let started = answer.is_ok();
             answered.send_replace(Some((answer, tokio::time::Instant::now())));
+            if started {
+                node.let_go_once_linked(&machine, &asked).await;
+            }
         });
         going
+    }
+
+    /// Lets go of `asked`, the asking that started `machine` again and
+    /// ended well, as the machine reads up ([`Self::spent`]), whoever
+    /// waited on it: each asker may have given up, and a start that
+    /// finds the machine up beside an asking not yet answered rides
+    /// none, so left to a start that rode it the asking stood its
+    /// [`LINKED_WITHIN`] past the link, and a machine stopped again
+    /// within that was asked for by none. It waits that long at the
+    /// most, past which the asking stands for no start, and ends on
+    /// its first turn once the node stopped.
+    async fn let_go_once_linked(&self, machine: &str, asked: &StartedAgain) {
+        let mut changed = self.said.machines.subscribe();
+        let linked = async {
+            loop {
+                let up = (self.others().iter())
+                    .any(|one| one.name == machine && one.state == Readiness::Ready);
+                if up || self.stopped.load(std::sync::atomic::Ordering::Relaxed) {
+                    return;
+                }
+                // The node holds the sender for as long as this runs.
+                let _ = changed.changed().await;
+            }
+        };
+        let _ = tokio::time::timeout(LINKED_WITHIN, linked).await;
+        self.spent(machine, asked);
     }
 
     /// Starts `asked`, asked at `at`, on `machine`, where placement chose
@@ -17966,7 +18020,8 @@ impl<S: Store> Shared<S> {
     }
 
     /// Lets go of `rode`, the asking that started `machine` again, now
-    /// that a start waiting on it saw the machine link: what it
+    /// that the machine linked, as the asking's own task saw or a
+    /// start waiting on it did, whichever is first: what it
     /// answered is spent, so where the machine is stopped after this
     /// the next start it would take asks its provider anew, and none
     /// shares an answer whose link came and went, to wait five minutes
