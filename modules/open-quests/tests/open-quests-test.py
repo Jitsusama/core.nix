@@ -292,6 +292,10 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         "rotate the API key: " + "9f8e7d6c" * 3,
         "the **Secret Key:** " + "9f8e7d6d" * 3,
         "passphrase: " + "correct-horse-battery",
+        # A key named by the word joined to it, as a file of settings names one.
+        "export PRIVATE_" + "KEY=" + "9f8e7d6e" * 3,
+        "rotate signing-" + "key: " + "9f8e7d6f" * 3,
+        '"private' + 'Key": "' + "9f8e7d70" * 3 + '"',
         # Split by a mark that shows as nothing, which goes out joined.
         "set pass" + "\u200b" + "word: " + "hunter8h" * 2,
         "push with gh" + "\u200d" + "p_" + "A1b2C3d4" * 3,
@@ -384,6 +388,8 @@ def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
     # document of more of them than a person writes is turned away.
     falling = ["~" * length + "x" for length in range(1500, 2, -1)] + [""] * 300_000
     few = ["~" * length + "x" for length in range(18, 2, -1)]
+    # One fence about a long run of lines, which is marked a line a byte and not a line a number.
+    long_fence = [""] * 300_000
     kept.quest(
         OPEN,
         readme(OPEN, "Pasted Into", run, "- [ ] 2. After it"),
@@ -392,12 +398,14 @@ def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
         plans__PLAN_3=plan("build", *["- [ ] x"] * MOST_BOXES),
         plans__PLAN_4=plan("build", *falling, "- [ ] 1. Under too many"),
         plans__PLAN_5=plan("build", *few, "- [ ] 1. Under a few"),
+        plans__PLAN_6=plan("build", "~~~", *long_fence, "- [ ] in it", "~~~", "- [ ] 1. After it"),
     )
     ran = kept.run()
     assert ran.returncode == 0
     quest = kept.listed()[OPEN]
-    said, strays, most, some = quest["documents"]
+    said, strays, most, some, fence = quest["documents"]
     assert [item["text"] for item in some["items"]] == ["1. Under a few"]
+    assert [item["text"] for item in fence["items"]] == ["1. After it"]
     assert (
         "PLAN_4.md is not counted: it holds more than 16 fences that nothing closes" in ran.stderr
     )

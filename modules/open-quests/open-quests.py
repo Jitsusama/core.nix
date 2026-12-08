@@ -123,16 +123,19 @@ SECRET = re.compile(
 # The name is weighed apart from the search so a long run of marks costs no more than its length.
 # Markdown's marks for bold and code may sit about the name and before the value, and the
 # value is any eight characters with no space among them: a password may hold a mark itself.
+# A value of several short words is not told from a sentence, and is not weighed.
 ASSIGNED = re.compile(
     r"([A-Za-z0-9_-]{1,64})[\"'`*]{0,4}\s*[:=](?=[\"'`*]{0,4}\s*[\"'`*]{0,4}\S{8,})"
 )
+# The words that make a key a secret's, joined to it in a name (PRIVATE_KEY, signingKey) or,
+# as prose spaces a name (the API key: ...), standing before a bare `key`.
+OF_KEYS = "api|access|secret|private|auth|signing"
 NAMES = re.compile(
-    r"(?i)passw(?:or)?d|pass[_-]?phrase|secret|token|api[_-]?key|access[_-]?key"
+    rf"(?i)passw(?:or)?d|pass[_-]?phrase|secret|token|(?:{OF_KEYS})[_-]?key"
     r"|(?<![a-z0-9])pass(?![a-z0-9])"
 )
-# Prose spaces a key's name (the API key: ...), so a bare `key` is weighed with the word before.
 KEY = re.compile(r"(?i)key")
-KEYS = re.compile(r"(?i)(?:api|access|secret|private|auth|signing)[\s\"'`*_-]{1,4}$")
+KEYS = re.compile(rf"(?i)(?:{OF_KEYS})[\s\"'`*]{{1,4}}$")
 WITHHELD = "it holds something shaped like a secret"
 NO_PLAIN_FILE = "it is no plain file"
 NO_QUESTS = "it holds no quest now, and a list of none would take the place of the last"
@@ -356,8 +359,8 @@ def closes(line: str, mark: str, length: int) -> bool:
     )
 
 
-def fenced(lines: list[str], body: int) -> set[int]:
-    """Give the lines of a document that sit in a fenced block, its fences among them.
+def fenced(lines: list[str], body: int) -> bytearray:
+    """Mark the lines of a document that sit in a fenced block, its fences among them.
 
     A fence closes only at its own mark, as long at least, with no word after it, so a stray
     mark of another kind above a block pairs with nothing. A fence nothing closes fences
@@ -365,25 +368,30 @@ def fenced(lines: list[str], body: int) -> set[int]:
     where listing an example costs a line. A document of more such fences than a person
     writes is turned away, and said.
     """
-    inside: set[int] = set()
+    inside = bytearray(len(lines))
+    # The lines that hold a fence's mark at all: a search for a close walks these alone, and
+    # not every line of a long document.
+    marked = [at for at in range(body, len(lines)) if FENCE.match(lines[at])]
     # The shortest fence of each mark that nothing closes from here on: one as long or longer
     # is closed by nothing either, so a plan of stray marks is read once and not once a mark.
     unclosed: dict[str, int] = {}
     stray = 0
-    at = body
-    while at < len(lines):
+    nth = 0
+    while nth < len(marked):
+        at = marked[nth]
         opened = opens(lines[at])
         if opened and opened[1] < unclosed.get(opened[0], sys.maxsize):
-            end = next((to for to in range(at + 1, len(lines)) if closes(lines[to], *opened)), None)
+            later = range(nth + 1, len(marked))
+            end = next((to for to in later if closes(lines[marked[to]], *opened)), None)
             if end is None:
                 if stray == MOST_STRAY:
                     raise UnreadError(TOO_STRAY)
                 stray += 1
                 unclosed[opened[0]] = opened[1]
             else:
-                inside.update(range(at, end + 1))
-                at = end
-        at += 1
+                inside[at : marked[end] + 1] = b"\x01" * (marked[end] + 1 - at)
+                nth = end
+        nth += 1
     return inside
 
 
@@ -397,7 +405,7 @@ def open_lines(lines: list[str], body: int) -> list[Json]:
     inside = fenced(lines, body)
     for at in range(body, len(lines)):
         line = lines[at]
-        if at in inside:
+        if inside[at]:
             continue
         if line.startswith("## "):
             heading, _ = shown(line[3:], MOST)
