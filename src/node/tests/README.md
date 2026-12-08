@@ -194,6 +194,15 @@ areas sharing one would hide one from a reader:
   quest's open view asked on the node's own socket names who works
   on the quest, and how a machine's cells stand is said there beside
   no record, the log naming the view and never of what.
+- `carry_failed.rs`: what a node does of a carry it carried on that
+  failed. It keeps the failure beside the carry's line. At its push
+  or share it leaves the word in the handover for every done file the
+  carry pushed, before any start; a session that runs here again by
+  then is started by nobody; one no hold names is started by pi's
+  bare resume, as who asked its carry and in no looser a fence than
+  the carry was told in; one a hold still names is left, its orderer
+  told which hold; each back here is asked once to go on. At its
+  start it starts nothing and says so.
 - `told_ordered.rs`: whom a node tells how a carry it carried on
   ended. The address its orchestration was claimed by, once; the one
   its orderer goes by as the carry ends, where no other session goes

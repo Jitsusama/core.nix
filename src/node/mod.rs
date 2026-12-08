@@ -23773,6 +23773,8 @@ mod tests {
     pub(in crate::node) mod carried;
     // And a carry a room's seat asks of itself.
     mod carries_itself;
+    // And what a node does of a carry it carried on that failed.
+    mod carry_failed;
     // And the build a node says it runs.
     mod built;
     // Kept apart for the same reason: a node given a cordon file.
