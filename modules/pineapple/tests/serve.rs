@@ -443,7 +443,9 @@ fn starts_asked(kept: &Path, at: u64) -> Option<u64> {
 // programs that are run on the machine and whose answers it reads.
 // That it looks at all and journals what a look says, the case above
 // holds too. How long the loop gives a program to answer isn't held,
-// past the stand-ins' own few milliseconds.
+// past the stand-ins' own few milliseconds, and the time is held to
+// about a look: a loop handing each look the time it read a look
+// before passes.
 #[test]
 fn a_stop_on_everything_that_stands_is_held_by_the_machines_programs_at_the_time_it_is() {
     let dir = state("tend-holds");
@@ -452,9 +454,10 @@ fn a_stop_on_everything_that_stands_is_held_by_the_machines_programs_at_the_time
     let plan = pause::Plan::from_json(&fs::read_to_string(&written).expect("a plan"))
         .expect("a plan that reads");
     // Said two minutes ago, so the daemon's next look asks mycelium to
-    // refuse agents' starts again, and notes when it asked: a minute
-    // more than that waits, so a clock stepped back by less during the
-    // case fails the times below and not the wait for them.
+    // refuse agents' starts again, and notes when: a stop whose starts
+    // were asked under a minute ago waits, which leaves a minute to
+    // spare, so a clock stepped back by less during the case fails the
+    // times below and not the wait for them.
     let stop = || {
         let began = now_ms();
         let at = began - 120_000;
@@ -495,23 +498,33 @@ fn a_stop_on_everything_that_stands_is_held_by_the_machines_programs_at_the_time
         "the daemon's look never read mycelium's answer that agents' starts stand open",
         || since("mycelium starts stop"),
     );
-    let within = |began: u64, at: u64| {
-        until(
-            "the daemon's look never noted that it asked agents' starts refused again",
-            || starts_asked(&kept, at).is_some_and(|noted| noted != at),
+    // When a look noted that it asks of the starts of the stop said at
+    // `at`, which must lie from `low` to the time this reads it.
+    let within = |said: &str, low: u64, at: u64| {
+        let unnoted = format!(
+            "the daemon's look never noted when it asks of agents' starts again, for the \
+             stop said {said}"
         );
+        until(&unnoted, || {
+            starts_asked(&kept, at).is_some_and(|noted| noted != at)
+        });
         let (noted, ended) = (starts_asked(&kept, at), now_ms());
         assert!(
-            noted.is_some_and(|noted| began <= noted && noted <= ended),
-            "the look notes it asked at the time it is, between {began} and {ended}, and \
-             not at the stop's {at} or a time of its own: {noted:?}"
+            noted.is_some_and(|noted| low <= noted && noted <= ended),
+            "the look notes the time it is, between {low} and {ended}, for the stop said \
+             {said}, and not the stop's {at} or a time of its own: {noted:?}"
         );
+        noted.unwrap_or_default()
     };
-    within(began, at);
-    // A stop said once the daemon looks is asked at a look after the
-    // first, which a loop that read the time once, as it began, would
-    // note at that time.
-    let (later, at) = stop();
-    within(later, at);
+    let first = within("before the daemon began", began, at);
+    // A stop said once the daemon looks is noted at a look after the
+    // first, so at a time past the first's: a loop that read the time
+    // once, as it began, would note both at that time. The bound is
+    // the first look's time and not when this stop was said, as the
+    // loop reads the time before it takes the pause folder: a look
+    // held up between the two for as long as this stop takes to say
+    // would rightly note a time before it was said.
+    let (_, at) = stop();
+    within("while the daemon looked", first + 1, at);
     drop(daemon);
 }
