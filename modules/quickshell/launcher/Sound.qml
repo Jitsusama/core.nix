@@ -1118,11 +1118,13 @@ Provider {
     // thing to try and no to-do: it's offered once, nothing waits on it and
     // nothing breaks untaken, where as a to-do it stood among what needs
     // him now until he answered it (2026-12-08). So a day after the offer
-    // was made it goes to History as not tried, as each thing to try does
-    // (ForYou.js's given), which tells the daemon nothing: no decline he
-    // never made is sent, and Choose by Ear stays under the microphone in
-    // Sound. Made again only as the offer or the inputs change, never with
-    // a trial's steps, which change the record many times a second.
+    // was first made it goes to History as not tried, as each thing to try
+    // does (ForYou.js's given), which tells the daemon nothing: no decline
+    // he never made is sent, and Choose by Ear stays under the microphone
+    // in Sound. Its row there is the offer still, so Return takes it and d
+    // declines it, while the daemon offers it. Made again only as the offer
+    // or the inputs change, never with a trial's steps, which change the
+    // record many times a second.
     readonly property string offerSaid: {
         const offered = ByEar.offer(NoiseCancelling.record);
         const here = offered !== null && inputs.some(node => node.name === offered.node);
@@ -1132,8 +1134,15 @@ Provider {
         const offered = JSON.parse(offerSaid);
         return offered === null ? [] : [{
             row: provider.offerRow(offered),
-            thing: { kind: "try", ready: true, since: offered.since ?? null }
+            thing: provider.offerThing(offered)
         }];
+    }
+
+    // The offer as For You weighs it and lets it go: a thing to try, ready,
+    // since the daemon first made it (`since`, noise-cancelled's offer.rs),
+    // not since its file was last written, which every recording renews.
+    function offerThing(offered) {
+        return { kind: "try", ready: true, since: offered.since ?? null };
     }
 
     // The offer's row: the microphone it's for, where at its side, Return
@@ -1194,7 +1203,7 @@ Provider {
             clock: at => provider.clocked(at),
             ago: at => Ago.ago(at, now)
         });
-        const weighed = { kind: "try", ready: true, since: offered.since ?? null };
+        const weighed = provider.offerThing(offered);
         const fact = (id, value) => ({ label: Words.name(id), value: String(value) });
         const offerWords = Words.of("sound:offer");
         const tells = offerWords.tells ?? {};

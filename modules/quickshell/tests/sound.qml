@@ -18,6 +18,7 @@ import QtQuick
 import "launcher" as Launcher
 import "launcher/Becoming.js" as Becoming
 import "launcher/Catalogue.js" as Catalogue
+import "launcher/ForYou.js" as ForYou
 import "launcher/Targets.js" as Targets
 
 ShellRoot {
@@ -221,11 +222,26 @@ ShellRoot {
         // nothing waits on it, so it doesn't stand among what needs him now.
         const plate = offer.drawer();
         const labels = plate.facts.map(fact => fact.label);
+        const trying = (Words.of("on:waiting").said ?? {}).try;
         expect("the offer is Sound's thing to try, and its drawer says so",
             JSON.stringify(offer.forYou) === JSON.stringify({ kind: "try", source: "sound" })
-            && plate.eyebrow.endsWith("to try")
+            && trying !== undefined && plate.eyebrow.endsWith(trying)
             && !labels.includes(Words.name("on:waiting:takes")),
             JSON.stringify([offer.forYou, plate.eyebrow, labels]));
+        // What For You weighs is a thing to try since the offer was made, so
+        // it waits a day from then and is done as not tried after, where a
+        // to-do, or a thing with no time, would wait for good.
+        const made = Date.UTC(2026, 11, 8, 12);
+        const day = 24 * 60 * 60 * 1000;
+        const thing = shutSound.offerThing({ since: made });
+        const given = at => ForYou.given([{ forYou: [{ row: offer, thing: thing }] }],
+            at, "not tried");
+        const stood = at => [given(at).waiting.length, given(at).done.map(one => one.done)];
+        expect("the offer waits a day from its making, then is done as not tried",
+            JSON.stringify([thing, stood(made + day - 1), stood(made + day)])
+            === JSON.stringify([{ kind: "try", ready: true, since: made },
+                [1, []], [0, [{ how: "not tried", at: made + day }]]]),
+            JSON.stringify([thing, stood(made + day - 1), stood(made + day)]));
     }
 
     // With noise-cancelled not answering, Return on a row that offers to

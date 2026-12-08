@@ -19,14 +19,18 @@
 //! `offer` is one JSON object: the microphone's name and node, the spot's
 //! name and key, and what's new: the microphone, the spot, or the noise,
 //! with `by`, how many dB louder the room was, quieter under nought, and
-//! `from`, its pick's floor.
+//! `from`, its pick's floor; and `made`, when it was first made, in
+//! milliseconds since the epoch. Withdrawn while something records and
+//! stood again after, or made again by the next call there, it's the same
+//! offer and as old: its file is written again after every recording, so
+//! the file's own time never said how long the offer had waited.
 //! The trial tells it to the launcher as it comes and goes, with when it
-//! was made, and For You shows it as a thing to try.
+//! was made, and For You shows it as a thing to try for a day from then.
 
 use std::fmt::Write as _;
 use std::path::Path;
 use std::sync::{Arc, mpsc};
-use std::time::{Duration, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use dictation::daemon::Shared;
 use dictation::watch::{self, Change};
@@ -50,6 +54,9 @@ pub struct Offer {
     pub microphone: String,
     pub spot: Spot,
     pub why: Why,
+    /// When it was first made, in milliseconds since the epoch; none in
+    /// one read from a file kept before its making was.
+    pub made: Option<u64>,
 }
 
 /// Why Choose by Ear is offered.
@@ -64,6 +71,18 @@ pub enum Why {
     Noise { by: i32, from: i32 },
 }
 
+impl Why {
+    /// Whether `other` is this reason again: a nudge from the same pick's
+    /// room, or a microphone never picked for there, new or only its spot.
+    fn same_as(self, other: Self) -> bool {
+        match (self, other) {
+            (Self::Noise { from, .. }, Self::Noise { from: again, .. }) => from == again,
+            (Self::Noise { .. }, _) | (_, Self::Noise { .. }) => false,
+            _ => true,
+        }
+    }
+}
+
 /// The offer waiting to stand, and what keeps it from standing.
 pub struct Offers {
     refusals: Vec<Refusal>,
@@ -75,10 +94,16 @@ impl Offers {
     /// Offers kept beside `chosen`'s picks, kept from standing while any
     /// of `refusals` holds; one standing as the service starts stays.
     pub fn new(chosen: &Chosen, refusals: Vec<Refusal>) -> Self {
-        let waiting = chosen
-            .beside("offer")
+        let file = chosen.beside("offer");
+        let waiting = file
+            .as_ref()
             .and_then(|file| std::fs::read_to_string(file).ok())
-            .and_then(|said| read(&said));
+            .and_then(|said| read(&said))
+            .map(|offer| Offer {
+                // One kept before its making was is as old as its file.
+                made: offer.made.or_else(|| file.as_deref().and_then(written_at)),
+                ..offer
+            });
         Self {
             refusals,
             standing: waiting.is_some(),
@@ -108,29 +133,43 @@ impl Offers {
             && let Some((from, false)) = room::picked_in(chosen, node, &spot.key)
             && (floor - from).abs() >= FAR
         {
-            self.waiting = Some(Offer {
-                node: node.to_owned(),
-                microphone: microphone.to_owned(),
-                spot: spot.clone(),
-                why: Why::Noise {
-                    by: floor - from,
-                    from,
-                },
-            });
+            let why = Why::Noise {
+                by: floor - from,
+                from,
+            };
+            self.wait(node, microphone, spot, why);
             return;
         }
         if chosen.picked(node, Some(&spot.key)) || offered(chosen, node, &spot.key) {
             return;
         }
+        let why = if chosen.picked(node, None) {
+            Why::Spot
+        } else {
+            Why::Microphone
+        };
+        self.wait(node, microphone, spot, why);
+    }
+
+    /// Waits to offer Choose by Ear for `microphone`, by its `node`, at
+    /// `spot`, for `why`. Where one already waits for it there and for
+    /// that, this is the same offer, as old as it was: each call there
+    /// makes it again, and For You counts its day from the first.
+    fn wait(&mut self, node: &str, microphone: &str, spot: &Spot, why: Why) {
+        let made = self
+            .waiting
+            .as_ref()
+            .filter(|offer| {
+                offer.node == node && offer.spot.key == spot.key && offer.why.same_as(why)
+            })
+            .and_then(|offer| offer.made)
+            .or_else(now);
         self.waiting = Some(Offer {
             node: node.to_owned(),
             microphone: microphone.to_owned(),
             spot: spot.clone(),
-            why: if chosen.picked(node, None) {
-                Why::Spot
-            } else {
-                Why::Microphone
-            },
+            why,
+            made,
         });
     }
 
@@ -234,8 +273,9 @@ fn offered(chosen: &Chosen, node: &str, key: &str) -> bool {
 }
 
 /// The offer standing beside `chosen`'s picks, as the trial tells it,
-/// with `since`, when it was made, in milliseconds since the epoch; null
-/// while none stands.
+/// with `since`, when it was first made, in milliseconds since the epoch,
+/// or when its file was written where it doesn't say; null while none
+/// stands.
 pub fn standing(chosen: &Chosen) -> Value {
     let Some(file) = chosen.beside("offer") else {
         return Value::Null;
@@ -246,14 +286,30 @@ pub fn standing(chosen: &Chosen) -> Value {
     else {
         return Value::Null;
     };
-    let since = std::fs::metadata(&file)
-        .and_then(|about| about.modified())
-        .ok()
-        .and_then(|at| at.duration_since(UNIX_EPOCH).ok())
-        .map(|at| u64::try_from(at.as_millis()).unwrap_or(u64::MAX));
     let mut told = told(&offer);
-    told["since"] = json!(since);
+    told["since"] = json!(offer.made.or_else(|| written_at(&file)));
     told
+}
+
+/// When `file` was last written, in milliseconds since the epoch.
+fn written_at(file: &Path) -> Option<u64> {
+    let at = std::fs::metadata(file)
+        .and_then(|about| about.modified())
+        .ok()?;
+    at.duration_since(UNIX_EPOCH).ok().map(millis)
+}
+
+/// Now, in milliseconds since the epoch.
+fn now() -> Option<u64> {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .ok()
+        .map(millis)
+}
+
+/// `since` the epoch, in milliseconds.
+fn millis(since: Duration) -> u64 {
+    u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
 }
 
 /// Hears `file` come and go, from the kernel's inotify on its folder, so
@@ -291,9 +347,13 @@ pub fn told_to(trial: &Arc<Shared<Trial>>, offer: Option<&Path>) {
     }
 }
 
-/// The offer as `offer` holds it, one line.
+/// The offer as `offer` holds it, one line, with when it was made.
 fn said(offer: &Offer) -> String {
-    let mut said = told(offer).to_string();
+    let mut kept = told(offer);
+    if let Some(made) = offer.made {
+        kept["made"] = json!(made);
+    }
+    let mut said = kept.to_string();
     said.push('\n');
     said
 }
@@ -340,6 +400,7 @@ fn read(said: &str) -> Option<Offer> {
             }
             _ => Why::Spot,
         },
+        made: said["made"].as_u64(),
     })
 }
 

@@ -1084,7 +1084,7 @@
       "verb": "choose",
       "glyph": "dictating",
       "said": {
-        "clears": "you choose by ear, or say no thanks"
+        "clears": "you choose by ear or say no thanks, or a day passes untried"
       },
       "tells": {
         "why-microphone": "Your last call used {microphone}, which you haven't chosen noise cancelling for yet, so it used the one you pick most.",
