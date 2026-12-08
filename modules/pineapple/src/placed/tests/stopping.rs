@@ -377,12 +377,14 @@ fn a_stop_on_everything_that_cant_write_what_it_pauses_syncs_what_it_did_place()
             .is_err_and(|why| why.contains("no look freezes agents' work"))
             && stop.synced == said(&state)
             && stop.asked.is_empty()
-            && stop.told.is_none(),
+            && stop.told.is_none()
+            && stop.warned.is_empty(),
         "a stop that can't write down what it pauses fails with nothing asked or \
-         told, and its own record, which stands, is synced before it says so: \
-         {:?} {:?}",
+         told, and its own record, which stands, is synced before it says so, \
+         with no warning where each sync was made: {:?} {:?} {:?}",
         stop.ended,
-        stop.synced
+        stop.synced,
+        stop.warned
     );
     let _ = fs::remove_dir_all(&state);
     fs::create_dir_all(in_the_way(&state)).expect("a folder in the record's way");
@@ -422,13 +424,16 @@ fn a_stop_on_everything_that_cant_write_what_it_pauses_syncs_what_it_did_place()
                 .asked
                 .iter()
                 .all(|(what, synced)| *what != "work frozen" && *synced == 0)
-            && stop.told.is_none(),
+            && stop.told.is_none()
+            && stop.warned.is_empty(),
         "and one that can't write down what it listed fails with nothing frozen or \
          told, its own record synced and what it first wrote of its pause, which a \
-         look goes by, before it says so: {:?} {:?} {:?}",
+         look goes by, before it says so, with no warning where each sync was \
+         made: {:?} {:?} {:?} {:?}",
         stop.ended,
         stop.synced,
-        stop.asked
+        stop.asked,
+        stop.warned
     );
     let _ = fs::remove_dir_all(&state);
 }

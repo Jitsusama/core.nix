@@ -519,12 +519,12 @@ fn a_note_never_taken_costs_a_stop_a_second_and_neither_its_asks_nor_its_end() {
          note, or its stand-ins couldn't read when they ran: {at:?}"
     );
     // Beside its second, between the two asks the stop sees one program
-    // end, syncs what it pauses and that file's folder, starts the
-    // note's thread and starts another program. Those are given a
-    // second more where the machine is idle, so that a wait of two
-    // seconds fails there, and three and a quarter more at its busiest:
-    // four and a quarter in all, short of the six one ask of mycelium
-    // is given.
+    // end, starts the note's thread, syncs its own record and what it
+    // pauses, each with its folder, and starts another program. Those
+    // are given a second more where the machine is idle, so that a wait
+    // of two seconds fails there, and three and a quarter more at its
+    // busiest: four and a quarter in all, short of the six one ask of
+    // mycelium is given.
     let allowed = Duration::from_secs(1) + pace.allowed(Duration::from_millis(750));
     assert!(
         waited.is_some_and(|waited| waited < allowed),
