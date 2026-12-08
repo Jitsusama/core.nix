@@ -132,6 +132,68 @@ fn an_end_said_with_no_rules_reads_as_one_judged_by_none() {
     assert_eq!(serde_json::to_value(read).expect("it writes"), said);
 }
 
+// Our round on those rules (000021 F2, F5, F10, F14): they are the
+// noting's, never the keeper's. An end a node older than any rule
+// noted is kept with none for as long as this node sees its session
+// gone as it was, look after look, and is answered so.
+#[tokio::test]
+async fn an_end_noted_with_no_rules_keeps_none_while_its_session_is_seen_gone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ago = |hours: i64| {
+        let at = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(hours);
+        at.to_string()
+    };
+    let hour = ago(1);
+    let noted = json!({"session": "0e58", "since": hour, "at": hour, "why": "ended"});
+    let said = format!("{}\n{noted}\n", json!({"began": ago(48)}));
+    let file = dir.path().join("ends-work.jsonl");
+    fs::write(&file, said).expect("the file");
+    let store = Memory::default();
+    session(&store, "0e58", false, 0, &json!({"at": hour}));
+    let skiff = started(dir.path(), &store);
+    for look in 1..=2 {
+        looks(&skiff);
+        let kept = fs::read_to_string(&file).expect("the file");
+        let kept: Vec<Value> = (kept.lines())
+            .filter_map(|line| serde_json::from_str(line).ok())
+            .filter(|line: &Value| line["session"] == "0e58")
+            .collect();
+        let noted = std::slice::from_ref(&noted);
+        assert_eq!(kept.as_slice(), noted, "look {look}: kept as it was noted");
+        let stands = stands(&skiff, &["0e58"]);
+        assert_eq!(
+            stands["0e58"],
+            json!({"is": "ended", "since": hour}),
+            "look {look}: and answered with no rules: {stands}"
+        );
+    }
+}
+
+// The line a person reads of an end says the rules it was judged by,
+// whatever a rule holds said as text, or that its node said none.
+#[test]
+fn the_line_of_an_end_says_its_rules_or_that_none_were_said() {
+    let line = |by: &[&str]| {
+        let by = by.iter().map(|rule| (*rule).to_owned()).collect();
+        let since = "2026-12-08T12:00:00Z".to_owned();
+        crate::wire::Stands::Ended { since, by }.to_string()
+    };
+    let ended = "ended here for good, as this node has seen since 2026-12-08T12:00:00Z";
+    assert_eq!(
+        line(&["seat", "spoke"]),
+        format!("{ended}, judged by seat, spoke")
+    );
+    assert_eq!(
+        line(&["se\nat"]),
+        format!("{ended}, judged by se\\nat"),
+        "a rule is said as text"
+    );
+    assert_eq!(
+        line(&[]),
+        format!("{ended}, noted by a node that says no rule it judged by")
+    );
+}
+
 // One coming back through a turn is being woken: its holder waits,
 // or its pi has started and is yet to say it runs.
 #[tokio::test]

@@ -11,6 +11,7 @@
 
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
 
 use serde_json::{Value, json};
 
@@ -18,6 +19,7 @@ use super::kept::rests;
 use super::seated::{line_of, looks, minted, room_keeping};
 use super::{connects, records, runs_below, stands};
 use crate::node::Shared;
+use crate::node::ended::every;
 use crate::node::tests::{P4242, P4343};
 use crate::node::worker::Holdings;
 use crate::store::Store as _;
@@ -360,4 +362,38 @@ async fn a_claimed_seat_with_an_ended_presence_in_its_seat_stands_by_one_reading
     room.store.start_here(&seat, (*body.body).clone(), false);
     looks(&room);
     assert_eq!(line_of(&file, &seat), None, "it stands, claimed");
+}
+
+// Our round on the rules an end is judged by (000021 F2, F5, F10,
+// F14): they are the noting's, never the keeper's. An end a node
+// before this one noted of a seat, with no rules or with others
+// than this node's, is kept as it was noted for as long as its
+// hold's end is what says it, look after look.
+#[tokio::test]
+async fn an_end_a_node_before_noted_keeps_the_rules_it_was_noted_by() {
+    for (case, by) in [("none", json!(null)), ("others", json!(["own"]))] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let seat = minted(mins(400), 31);
+        let taken = back(mins(390)).to_string();
+        let laid = json!({"session": seat, "hold": HOLD, "since": taken, "seen": taken,
+                          "spoke": back(mins(180)).to_string()});
+        fs::write(dir.path().join("seats-work.jsonl"), format!("{laid}\n")).expect("laid");
+        let (mut room, file) = room_keeping(dir.path(), Some(P4242), &[]);
+        over(&room, &Holdings::default(), HOLD, mins(10));
+        let ended = fs::read(room.held.join(format!("{HOLD}.ended"))).expect("how it ended");
+        let ended: Value = serde_json::from_slice(&ended).expect("an outcome");
+        let mut noted = json!({"session": seat, "since": back(mins(5)).to_string(),
+                               "at": ended["at"], "why": "ended"});
+        if !by.is_null() {
+            noted["by"] = by.clone();
+        }
+        let began = json!({"began": back(mins(9 * 24 * 60)).to_string()});
+        fs::write(&file, format!("{began}\n{noted}\n")).expect("the ends are laid");
+        room.ends = Arc::new(every::kept_in(&file));
+        for look in 1..=2 {
+            looks(&room);
+            let kept = line_of(&file, &seat);
+            assert_eq!(kept.as_ref(), Some(&noted), "{case}, look {look}");
+        }
+    }
 }
