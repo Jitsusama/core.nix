@@ -62661,6 +62661,96 @@ esac
         );
     }
 
+    // Our council on the wait beside as it landed (2026-12-08): the
+    // look that ended a wait counted nothing, so one free place
+    // elsewhere ended the wait of every start beside, and those the
+    // counted weighing then turned away went on to a make with the
+    // room's time still running. The place is counted as the wait
+    // ends: heron, holding one session, takes one of two starts
+    // beside, and the other waits on until osprey's room is fed.
+    #[tokio::test]
+    async fn one_place_elsewhere_takes_one_of_two_starts_beside_a_room() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut first =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut first, &mut dials).await;
+        osprey_links_lacking(&skiff, &["delta"]);
+        assert!(
+            turn(&mut first).await.is_none(),
+            "the start osprey linked for waits for its room to be fed"
+        );
+        let anywhere_else = || Start {
+            work: work(vec![Need::Other("skiff".to_owned())]),
+            may_cost: true,
+            ..start_of_skiff()
+        };
+        let told_times = |words: &str| {
+            let said = crate::lines::said();
+            said.iter().filter(|line| line.contains(words)).count()
+        };
+        let mut second =
+            std::pin::pin!(skiff.placed((anywhere_else(), at), None, Screen::Ground, false));
+        until_beside(&mut second).await;
+        let mut third =
+            std::pin::pin!(skiff.placed((anywhere_else(), at), None, Screen::Ground, false));
+        let both = async {
+            while told_times(WAITS_BESIDE) < 2 {
+                let answered = turn(&mut third).await;
+                assert!(
+                    answered.is_none(),
+                    "the third waits beside too: {answered:?}"
+                );
+                tokio::task::yield_now().await;
+            }
+        };
+        tokio::time::timeout(PATIENCE, both)
+            .await
+            .expect("the log is told both wait beside the start osprey linked for");
+        skiff.lock().promised.insert("heron".to_owned(), 1);
+        // A machine is booked, so who asks is read between a wait's end
+        // and the start's own weighing, as it is on a realm that lends.
+        skiff.book_for(&made_by("/usr/bin/lend", "wren", a_day_out()));
+        heron_links(&skiff);
+        // Turn about, so each has seen heron before either is asked there.
+        let taken = async {
+            loop {
+                if let Some(answered) = turn(&mut second).await {
+                    break answered;
+                }
+                let waits = turn(&mut third).await;
+                assert!(
+                    waits.is_none(),
+                    "the start heron has no room for waits on beside: {waits:?}"
+                );
+                tokio::task::yield_now().await;
+            }
+        };
+        let asked = tokio::time::timeout(PATIENCE, taken)
+            .await
+            .expect("heron takes one of the two")
+            .expect_err("no link reaches heron in this test");
+        assert!(
+            asked.contains("no link reaches heron now"),
+            "one was asked of heron: {asked}"
+        );
+        assert_eq!(
+            told_times("heron would take the start"),
+            1,
+            "the log is told heron takes one start, not both"
+        );
+        osprey_links_lacking(&skiff, &[]);
+        let fed = tokio::time::timeout(PATIENCE, &mut third)
+            .await
+            .expect("its room fed, the other waits no longer")
+            .expect_err("no link reaches a machine in this test");
+        assert!(
+            told("room no longer says a session there would lack delta"),
+            "the other waited until osprey's room was fed: {fed}"
+        );
+    }
+
     // Our council on the wait beside (2026-12-08): nothing held when a
     // room's time is said no longer, nor that a reopening waits beside
     // nothing. A start asked once the start the room linked for was
