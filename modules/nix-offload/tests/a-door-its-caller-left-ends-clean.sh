@@ -46,7 +46,8 @@ left=$(ended "$@")
 [[ ${left} == 0 ]] || fail "a caller gone before a word ended the door with ${left}, saying:"
 grep -q 'unexpected end-of-file' "${here}/said" ||
   fail "the door ended clean and passed on none of what its daemon said of its caller:"
-grep -q "^nix-offload: this door's daemon ended 1 with its caller gone, a clean end" "${here}/said" ||
+grep -q "^nix-offload: this door's daemon ended 1 with its caller gone, a clean end" \
+  "${here}/said" ||
   fail "the door ended clean and didn't say, on a line of its own, that it judged a leaving:"
 
 alone=$(ended "${@:4}")

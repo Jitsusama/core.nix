@@ -40,8 +40,7 @@
 
 use std::fs::File;
 use std::io::{self, Read, Write};
-use std::os::fd::{AsFd, OwnedFd};
-use std::os::unix::net::UnixStream;
+use std::os::fd::{AsFd, AsRawFd, OwnedFd};
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex, mpsc};
@@ -98,9 +97,10 @@ fn faults(line: &str) -> bool {
 }
 
 /// What the daemon's words came to, once it had ended.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Said {
     /// No error but a caller's leaving, heard to the end.
+    #[default]
     NoFault,
     /// An error other than a caller's leaving.
     Fault,
@@ -116,8 +116,8 @@ enum Said {
 struct Heard {
     line: Vec<u8>,
     cut: bool,
-    long: bool,
-    faulted: bool,
+    /// What the lines so far came to: a line too long over a fault.
+    said: Said,
     /// Whether a line so far was a caller's leaving.
     left: bool,
     /// Whether the last it said, passed on as it came, ended no line
@@ -145,34 +145,29 @@ impl Heard {
     }
 
     /// Weighs the line so far, and begins the next. A leaving is the last
-    /// the daemon says, so words past one, but another leaving, are a
-    /// fault: an error quoting a name with a line's end in it would
-    /// else end in a leaving's words there, its rest read as no error.
+    /// the daemon says, so words past one, a status among them, but
+    /// another leaving, are a fault: an error quoting a name with a line's
+    /// end in it would else end in a leaving's words there, its rest read
+    /// as no error.
     fn weighs(&mut self) {
         let line = String::from_utf8_lossy(&self.line);
         let leaves = leaves(&line);
         let past = self.left && !leaves && !line.trim().is_empty();
-        self.long |= self.cut;
-        self.faulted |= self.cut || past || faults(&line);
+        if self.cut {
+            self.said = Said::Long;
+        } else if self.said == Said::NoFault && (past || faults(&line)) {
+            self.said = Said::Fault;
+        }
         self.left |= leaves;
         self.cut = false;
         self.line.clear();
     }
 
-    /// Whether the daemon, now ended, said an error other than a caller's
-    /// leaving; its last line may have had no end.
-    fn faulted(&mut self) -> bool {
-        self.weighs();
-        self.faulted
-    }
-
-    /// What the daemon, now ended, said, heard to its end.
+    /// What the daemon, now ended, said, heard to its end; its last line
+    /// may have had no end.
     fn said(&mut self) -> Said {
-        match (self.faulted(), self.long) {
-            (_, true) => Said::Long,
-            (true, false) => Said::Fault,
-            (false, false) => Said::NoFault,
-        }
+        self.weighs();
+        self.said
     }
 }
 
@@ -195,13 +190,35 @@ fn gone(mut caller: impl Read) -> bool {
     false
 }
 
+/// A door's connection, read without waiting: a read that would wait is
+/// an error instead. It is asked each time whether it has anything to
+/// read, rather than set to read without waiting, since that setting is
+/// the connection's and not this hold's, and whatever else holds it, a
+/// shell a door was typed at among them, reads it after the door.
+struct Unwaited(File);
+
+impl Read for Unwaited {
+    fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
+        let mut asked = libc::pollfd {
+            fd: self.0.as_raw_fd(),
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        // SAFETY: poll is given the one pollfd above, which names a
+        // descriptor this holds open, and is told there is one.
+        match unsafe { libc::poll(&raw mut asked, 1, 0) } {
+            0 => Err(io::ErrorKind::WouldBlock.into()),
+            ready if ready < 0 => Err(io::Error::last_os_error()),
+            _ => self.0.read(into),
+        }
+    }
+}
+
 /// Whether the other end of `caller`, a door's connection, has left it.
 fn has_left(caller: OwnedFd) -> bool {
-    // As a socket only to be read without waiting, then as a file, which
-    // reads whatever a door was started on: its unit's socket, or a
-    // check's pipe or nothing at all.
-    let caller = UnixStream::from(caller);
-    caller.set_nonblocking(true).is_ok() && gone(File::from(OwnedFd::from(caller)))
+    // As a file, which reads whatever a door was started on: its unit's
+    // socket, or a check's pipe or nothing at all.
+    gone(Unwaited(File::from(caller)))
 }
 
 /// Whether the caller on this door's connection, its standard input, has
@@ -363,6 +380,8 @@ fn ran(
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::net::UnixStream;
+
     use super::*;
 
     fn heard(parts: &[&str]) -> bool {
@@ -370,7 +389,7 @@ mod tests {
         for part in parts {
             heard.hears(part.as_bytes());
         }
-        heard.faulted()
+        heard.said() != Said::NoFault
     }
 
     /// A journal kept to be read: what a door's daemon said and what the
@@ -519,6 +538,13 @@ mod tests {
             ]),
             "a second leaving, or an empty line, past a leaving read as a fault"
         );
+        assert!(
+            heard(&[
+                "error: write of 8 bytes: Broken pipe\n",
+                "\rshutting down\u{1b}[K"
+            ]),
+            "a status written past a leaving read as no fault"
+        );
     }
 
     #[test]
@@ -624,6 +650,20 @@ mod tests {
         assert!(!left(&ours), "a silent caller still there read as gone");
         theirs.write_all(b"asking").expect("a write");
         assert!(!left(&ours), "a caller that spoke and stayed read as gone");
+    }
+
+    #[test]
+    fn asking_whether_a_caller_left_leaves_its_connection_waiting() {
+        let (ours, _theirs) = connection();
+        assert!(!left(&ours), "a silent caller still there read as gone");
+        // SAFETY: fcntl only reads the flags of a descriptor held open here.
+        let flags = unsafe { libc::fcntl(ours.as_raw_fd(), libc::F_GETFL) };
+        assert!(flags >= 0, "the connection's flags weren't read");
+        assert_eq!(
+            flags & libc::O_NONBLOCK,
+            0,
+            "the asking left the connection, shared with all who hold it, read without waiting"
+        );
     }
 
     #[test]
