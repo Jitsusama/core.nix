@@ -1,6 +1,7 @@
 //! Follows whether a call is on on another of the person's machines, such
 //! as a laptop at the same desk, so a call there brakes builds and jobs
-//! here as a call here does (`brake_for_calls` in src/main.rs).
+//! here as a call here does, though not the agents a call here brakes
+//! too (`brake_for_calls` in src/main.rs).
 //!
 //! A meeting begun on one machine is often carried on on another, and its
 //! person is the same: the machine left beside it went on loading their
