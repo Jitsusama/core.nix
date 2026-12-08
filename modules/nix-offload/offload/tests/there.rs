@@ -5049,8 +5049,8 @@ fn a_gate_waiting_behind_gives_up_once_the_program_that_started_it_has_ended() {
     let said = changed.folder.path().join("orphan-said");
     let settings = [WAITS_BEHIND, ("NIX_OFFLOAD_WAITS_HERE_LONGEST", "60")];
     let run = changed.to_run(&[], &GATE_KEPT, Path::new(NO_SECOND), &settings);
-    let mut asker = Command::new("/bin/sh");
-    asker
+    let mut shell = Command::new("/bin/sh");
+    shell
         .args(["-c", ASKS_AND_ENDS, "sh"])
         .arg(run.get_program())
         .args(run.get_args())
@@ -5059,14 +5059,14 @@ fn a_gate_waiting_behind_gives_up_once_the_program_that_started_it_has_ended() {
         .env("MARK", mark_behind(&changed));
     for (name, value) in run.get_envs() {
         match value {
-            Some(value) => asker.env(name, value),
-            None => asker.env_remove(name),
+            Some(value) => shell.env(name, value),
+            None => shell.env_remove(name),
         };
     }
-    let asked = asker.status().unwrap();
+    let finished = shell.status().unwrap();
     assert!(
-        asked.success(),
-        "the program that asks didn't run: {asked:?}"
+        finished.success(),
+        "the program that asks didn't run: {finished:?}"
     );
     let ended = "the program that asked for this run ended while it waited its turn here";
     let gave_up = || fs::read_to_string(&said).is_ok_and(|said| said.contains(ended));
