@@ -19,10 +19,10 @@ impl Lender {
     /// drops what the first said and refuses nobody by itself. It may
     /// be why a budget isn't kept or a lend is said twice, though, the
     /// last saying being all those are judged by: so its place is said
-    /// beside either. Read afresh at each ask and said nowhere else,
-    /// since health is asked often and the log already has each
-    /// lend's why; a key said twice in a file that reads is in no log,
-    /// and is said here alone. So `refused` doesn't say nothing is
+    /// beside either. Read afresh at each ask and put in no log by
+    /// it, since health is asked often and the log already has each
+    /// lend's why, and a key said twice in a file that reads once, as
+    /// the node starts. So `refused` doesn't say nothing is
     /// lent: a file whose only fault is a key said twice lends what
     /// its last sayings hold, and whoever acts on `refused` reads why.
     #[must_use]
@@ -60,12 +60,37 @@ impl Lender {
         }
     }
 
+    /// Says in the log how the lend stands as the node starts, read
+    /// once for it: why it isn't taken, before any machine asks of it,
+    /// or where its file says a key twice though it is taken. No ask
+    /// says the last: the machines the first saying lent to are only
+    /// refused as lent nothing. Health says both afresh.
+    pub(super) fn says_how_it_starts(&self) {
+        match self.read_placed() {
+            Ok((_, Some((line, column)))) => {
+                if let Source::File(file, _) = &self.source {
+                    said!(
+                        "mycelium: this machine's lend, {}, says a key a second time at line \
+                         {line}, column {column}, and is read with only the last saying of it",
+                        file.display()
+                    );
+                }
+            }
+            Ok((_, None)) => {}
+            // Said as an ask says it, by the read an ask makes.
+            Err(_) => {
+                let _ = self.written();
+            }
+        }
+    }
+
     /// What may be lent as [`Self::read`] says it, beside where the
     /// file's text first says a key twice in one object, for whoever
     /// mends it. One read, held to the file's seal, serves both, so
     /// the place is of the text the lend was read from. Of a lend that
-    /// reads it is looked for here alone: an ask or a look seeks it
-    /// only in a file that is no lend, to place the fault.
+    /// reads it is looked for by health and as the node starts alone:
+    /// an ask or a look seeks it only in a file that is no lend, to
+    /// place the fault.
     fn read_placed(&self) -> Result<(Written, Option<(usize, usize)>), String> {
         let Source::File(file, declarers) = &self.source else {
             return self.read().map(|written| (written, None));
@@ -109,7 +134,7 @@ mod tests {
 
     use serde_json::json;
 
-    use super::super::{Cut, Lender, cut};
+    use super::super::{Cut, Lender, Unhanded, cut};
 
     /// Longer than reading a lend should take, so a test fails rather
     /// than hangs.
@@ -598,7 +623,9 @@ mod tests {
     // only, and takes any fault of that reading for a key said twice:
     // so that reading must take whatever JSON a lend may hold, and the
     // lends written here held strings, whole numbers, lists and
-    // objects alone.
+    // objects alone. A price is a fraction, which a whole number
+    // below nought is read as too: so one is written, though no lend
+    // means it.
     #[test]
     fn a_lend_of_every_kind_of_json_it_may_hold_reads_answering() {
         let folder = tempfile::tempdir().expect("a folder");
@@ -613,7 +640,7 @@ mod tests {
     "paths": ["/v1/messages"], "auth_header": "authorization",
     "key": ["/bin/sh", "-c", "printf 'Bearer lent-key\\n'"],
     "prices": {"a-model": {"input": 3e0, "output": 1.5E+1, "cache_write": null,
-                           "cache_read": -0, "most_output": 1000}},
+                           "cache_read": -1, "most_output": 1000}},
     "spend_watch": "proxy"
   }}
 }"#,
@@ -621,6 +648,32 @@ mod tests {
         .expect("the lend is written");
         let health = lender.health();
         assert_eq!(health["state"], "answering", "{health}");
+    }
+
+    // The read the node makes as it starts is what puts a lend not
+    // taken in the log before any machine asks of it: that it does
+    // had no test.
+    #[test]
+    fn a_lend_not_taken_is_in_the_log_as_the_node_starts() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("lend.json");
+        fs::write(&file, "{\"vms\": 3}").expect("the lend is written");
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o644))
+            .expect("the lend is its owner's to write, whatever the umask");
+        let _ = Lender::from_file(
+            file.clone(),
+            vec![0, 65534, rustix::process::getuid().as_raw()],
+        );
+        let opens = format!(
+            "mycelium: this machine's lend, {}, isn't taken: it isn't a lend at line 1, column ",
+            file.display()
+        );
+        let said = crate::lines::said();
+        assert_eq!(
+            said.iter().filter(|line| line.starts_with(&opens)).count(),
+            1,
+            "said once, as the node starts: {said:?}"
+        );
     }
 
     // Health reads the file's text itself, where it went by the read
@@ -631,6 +684,8 @@ mod tests {
         let folder = tempfile::tempdir().expect("a folder");
         let (file, _, lender) = lender_in(folder.path());
         fs::write(&file, taken().to_string()).expect("the lend is written");
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o644))
+            .expect("the lend is its owner's to write, whatever the umask");
         assert_eq!(state(&lender), "answering", "sealed, it is taken");
         fs::set_permissions(&file, fs::Permissions::from_mode(0o666))
             .expect("the lend is opened to others");
@@ -642,5 +697,48 @@ mod tests {
                 && why.ends_with("may be written by others than its owner"),
             "a file others may write is not read: {health}"
         );
+        assert!(
+            matches!(
+                lender.looks_at("agents-1").hand(),
+                Err(Unhanded::Unread(why))
+                    if why.ends_with("may be written by others than its owner")
+            ),
+            "nor is it at a look, which reads it as an ask does"
+        );
+    }
+
+    // A second `vms` pasted under the first drops the first's machines,
+    // each refused after as lent nothing, and health alone said where:
+    // a node nobody asks health of had it in no log.
+    #[test]
+    fn a_lend_that_reads_with_a_key_said_twice_is_in_the_log_as_the_node_starts() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("lend.json");
+        let lend = taken();
+        fs::write(
+            &file,
+            format!(
+                "{{\n  \"vms\": [],\n  \"vms\": {},\n  \"budgets\": {}\n}}",
+                lend["vms"], lend["budgets"]
+            ),
+        )
+        .expect("the lend is written");
+        let says = format!(
+            "mycelium: this machine's lend, {}, says a key a second time at line 3, column 7, \
+             and is read with only the last saying of it",
+            file.display()
+        );
+        let said = || {
+            crate::lines::said()
+                .iter()
+                .filter(|line| **line == says)
+                .count()
+        };
+        let declarers = || vec![0, 65534, rustix::process::getuid().as_raw()];
+        let _ = Lender::from_file(file.clone(), declarers());
+        assert_eq!(said(), 1, "said once, as the node starts");
+        fs::write(&file, lend.to_string()).expect("the lend is written");
+        let _ = Lender::from_file(file, declarers());
+        assert_eq!(said(), 1, "and not of a lend that says each key once");
     }
 }

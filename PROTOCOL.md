@@ -13111,7 +13111,8 @@ looks, so where none such reaches the machine the line never comes.
 Nor does it come where the cut is already the reason the lender
 last said of the machine, as where a cut was said, lifted and laid
 again with no look between: the look takes the cut as its find
-unsaid, so the cut may be lifted a minute on all the same.
+unsaid, so the cut may be lifted all the same, a minute on or once
+a hand then being made is done.
 A `mycelium-lend:` line that refuses the machine a lend as cut off
 can come sooner and shows no look: where the cut is lifted before
 the look, nothing is said anew. The cut refuses the machine's lends
@@ -13481,7 +13482,10 @@ the fault's own once the key is said once; a file that can't be
 opened says no place), or an
 upstream not answering is 503. The node reads the file once as it
 starts too, so a lend not taken is in the log before any lend is
-asked, and its `health` names a source `lend`, read afresh at each
+asked, as is where one that is taken says a key twice in one object
+(`this machine's lend, FILE, says a key a second time at line L,
+column C, and is read with only the last saying of it`), which no ask says;
+and its `health` names a source `lend`, read afresh at each
 ask: `refused` with that why while the file isn't taken or isn't a
 plain file, its cuts can't be read, every machine is cut off, a
 machine it lends to names a budget it doesn't keep, more than
