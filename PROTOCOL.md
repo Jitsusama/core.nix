@@ -3675,9 +3675,12 @@ Three seams shape a link:
   and is released, asked again up to three times if that fails, all
   within nine minutes, then booked as let go, released or not, so
   what a release that failed left is its provider's to clear, rather
-  than being dialled until its time; one it was
-  given is dialled again as any link that dropped, since the node
-  can't let it go. Once a link came up, the line may be the far
+  than being dialled until its time; one a `--vias-file` line names
+  isn't dialled again until it is named afresh, as a stopped one
+  isn't (below), since it was dialled every ten minutes for as long
+  as the file named it; and one given by `--via` is dialled again
+  as any link that dropped, since the node can't let it go and
+  nothing names it afresh. Once a link came up, the line may be the far
   machine's own, so it counts for nothing. A provider writes it only
   when it knows, never for a machine merely out of reach. A refusal
   said too is taken over it. A line starting `mycelium-stopped:`,
@@ -3696,8 +3699,22 @@ Three seams shape a link:
   Until then it too reads stopped, the sessions it carried let go, so a
   machine stopped on purpose that declared what it is never reads as
   one out of reach. A node reads a machine stopped, in health, the
-  machines and placement alike, only on what its own way in said since
-  it began; a stop from before reads out of reach. Anything else its
+  machines and placement alike, only on what its own way in said: since
+  it began, or before, where the node keeps that word. It keeps, beside
+  the refusals it remembers, what a given machine's way in last said
+  that keeps it undialled, stopped or gone, until that way next says
+  otherwise. A node that starts again and finds one kept doesn't dial
+  that way as it starts: on 8 December 2026 one dialled 29 stopped and
+  7 gone rooms so, four programs at a time, ahead of rooms that were
+  up. Its log says `WAY said before this node started that its machine
+  is stopped (WORDS), so it isn't dialled until the text of the file
+  that names it changes or N seconds on, whichever is first`, `gone`
+  for one gone; one said stopped reads stopped from then on the words
+  kept. It is dialled once it is named afresh, or N seconds on, 300 to
+  600 by its way so that such ways are dialled one after another:
+  it may have been started again by a hand that left what names it
+  as it was, and until that dial such a machine reads stopped though
+  it runs. A stop nothing kept reads out of reach. Anything else its
   way in says of it, a dial turned away or a hello refused, ends the
   stop, so its refusal is said. One that declared nothing has no time of leaving
   to say it by, so it reads out of reach, its sessions let go; one
