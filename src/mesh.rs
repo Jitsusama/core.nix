@@ -1661,6 +1661,34 @@ mod tests {
         );
     }
 
+    // A presence that says parked and names no wake file, as one whose
+    // pi is yet to go may, has only its process to be known by.
+    #[test]
+    fn a_parked_session_naming_no_wake_file_is_its_processs_holders() {
+        let presence = Presence {
+            session: "01a1".to_owned(),
+            body: json!({"session": "01a1", "state": "parked", "owner": {"pid": 4242}}).into(),
+            elsewhere: None,
+            lives: true,
+            unreachable_since: None,
+        };
+        let here = [Held {
+            id: "5b992038".to_owned(),
+            command: vec!["pi".to_owned()],
+            folder: "/home/jitsusama".into(),
+            holder: 1,
+            pid: 4242,
+            parked: false,
+            since: "2026-10-28T23:00:00Z".to_owned(),
+            windows: Vec::new(),
+        }];
+        assert_eq!(
+            held_by(&presence, &here).map(|one| one.id.as_str()),
+            Some("5b992038"),
+            "it is the holder's whose program its process is"
+        );
+    }
+
     #[test]
     fn a_hosted_session_is_in_the_window_whose_holder_joins_it() {
         let hosted = |elsewhere: Option<&str>| Presence {

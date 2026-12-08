@@ -31109,6 +31109,27 @@ esac
         );
     }
 
+    // #1708's council (8 December): nothing failed with the host's half
+    // dropped from which parks the look asks the holders of. One parked
+    // in a host has no holder here, so asked of them it would read as
+    // kept by none and never be chosen.
+    #[tokio::test]
+    async fn a_look_chooses_a_session_parked_in_a_host_with_no_holder_asked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("hosted").join("work.sock");
+        let presence = json!({
+            "state": "parked",
+            "hosted": {"host": "work-background", "conversation": "c-harbour"},
+            "driven": false, "leases": {"background": true},
+        });
+        let shared = easing_skiff_with(&socket, &["remote"], &presence, &harbour_quests()).await;
+        let lines = looks_while_over(&shared, &socket).await;
+        assert!(
+            lines.iter().any(|line| line["choice"] == "carry"),
+            "its host wakes it, so it is chosen as one a holder keeps parked is: {lines:?}"
+        );
+    }
+
     // KP0L6A ruled on 8 December (f13db124): a machine holds the
     // person's own only where the node has grounds that a carry could go
     // there once it starts carried sessions. One that never said what it
