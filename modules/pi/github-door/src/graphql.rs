@@ -592,14 +592,22 @@ mod tests {
     }
 
     #[test]
-    fn a_draft_may_be_marked_ready_and_nothing_beside_it_rides_along() {
+    fn a_draft_may_be_marked_ready_while_turning_one_back_and_merging_stay_refused() {
         // merge-net ready marks a draft ready as its writer asks to merge
         // it, so the list lets that one name; what merges a pull request
-        // or turns one back into a draft stays refused.
+        // or turns one back into a draft stays refused. Each is sent as
+        // gh sends a mutation: its input in the body's variables.
         let listed: Vec<&str> = allowed().iter().map(|entry| entry.name.as_str()).collect();
         let asked = |field: &str| {
-            let mutation = format!("mutation {{ {field}(input: {{}}) {{ clientMutationId }} }}");
-            judge(&body(&mutation), Carried::Body, &listed)
+            let sent = serde_json::json!({
+                "query": format!(
+                    "mutation Asked($input: Input!) {{ {field}(input: $input) \
+                     {{ pullRequest {{ id }} }} }}"
+                ),
+                "variables": { "input": { "pullRequestId": "PR_x" } },
+            });
+            let sent = serde_json::to_vec(&sent).expect("a body");
+            judge(&sent, Carried::Body, &listed)
         };
         assert_eq!(
             asked("markPullRequestReadyForReview"),
