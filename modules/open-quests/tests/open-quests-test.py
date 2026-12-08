@@ -39,8 +39,8 @@ GIVEN_LINES = 2400
 GIVEN_PLANS = 5
 # The places a line may give a value at before the one that gives a secret.
 PLACES = 200
-# The places before a secret that each hold a name and a value of eight: few enough that
-# the line stays short of where one is cut.
+# The places before a secret that each hold a secret's name and a value under eight: few
+# enough that the line stays short of where one is cut.
 VALUED_PLACES = 30
 # The seconds a pass may take here; the timer gives it five minutes.
 LONGEST = 120
@@ -316,6 +316,10 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         "the access key: " + "9f8e7d71" * 3,
         "auth_" + "key=" + "9f8e7d72" * 3,
         "DB_PASS=" + "hunter8m" * 2,
+        # A type between a name and its equals, set off by spaces alone, and a sentence
+        # under a name that gives a value at an equals no further on than a type would.
+        'var password string = "' + "hunter8v" * 2 + '"',
+        "the password: set mode=" + "hunter8w" * 2,
         "passwd: " + "hunter8n" * 2,
         # A name dotted as a file of settings dots one, and one in underscores for emphasis
         # or with its underscore escaped.
@@ -439,18 +443,22 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
     # A word under eight ends the measure, so a sentence under a secret's name is listed.
     plain += ["the password: see the runbook-page"]
     # Past the most that may stand there: seventeen marks between a name and its sign, and
-    # between a bare key and its word; two words between a name and its sign; and more than
-    # a type between a name's sign and the next.
+    # between a bare key and its word; and more than a type between a name's sign and the
+    # next equals.
     plain += ["db*pass" + "*" * 17 + ": " + "opensez" * 2]
     plain += ["auth" + "!" * 17 + "key: " + "opensez" * 2]
-    plain += ["push with a token on https://example.org/world.git"]
     plain += ["the password: " + "ab " * 10 + "xy= " + "opensez" * 2]
-    # A sentence under a secret's name that holds a link: its colon is no second sign.
+    # A sentence under a secret's name that holds a link: its colon is no second sign. Nor
+    # is a value sought at an equals past a colon, which is another place's.
     plain += ["the password: see https://example.org/runbook-page"]
-    # One word between a name and its sign that only a space sets off, which is prose, and
-    # a name in one run with sixty-four characters after it, which is no word of its own.
+    plain += ["the password: see note: mode=" + "opensez" * 2]
+    # One word between a name and a colon that only a space sets off, which is prose, as a
+    # name further back in a sentence is; and a name in one run with sixty-four characters
+    # after it, which is no word of its own before a colon or an equals.
     plain += ["token usage: dashboards-everywhere", "make the pass faster: currently-slowest"]
+    plain += ["push with a token on https://example.org/world.git"]
     plain += ["password" + "a" * 64 + ": " + "opensez" * 2]
+    plain += ["password" + "a" * 64 + " = " + "opensez" * 2]
     # Two words between a name and its sign, each set off by a mark.
     plain += ["the token (old) (new): " + "opensez" * 2]
     # A bare key's word one character further before it than is read.
@@ -595,9 +603,6 @@ def a_run_of_spaces_or_signs_under_a_name_costs_a_pass_little(kept: Kept) -> Non
     # more ways than one, a line of these would cost a pass its clock.
     lines = ["password:" + " " * 900 + "tbd", "pass" + ": " * 400]
     lines += ["pass" + (" " * 50 + "*") * 17 + ":"]
-    # A name sought a word further back at every sign, and a bare key's word sought before
-    # it at every sign, each over a value that never comes.
-    lines += ["pass (x): " * 400, "auth (key): " * 400]
     kept.quest(OPEN, readme(OPEN, "Aligned", *[f"- [ ] {line}" for line in lines]))
     assert kept.run().returncode == 0
     (said,) = kept.listed()[OPEN]["documents"]

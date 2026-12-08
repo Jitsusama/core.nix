@@ -147,9 +147,10 @@ APART = 16
 KEYS = re.compile(rf"(?i)(?:{OF_KEYS})(?:\s*[^A-Za-z0-9\s]){{0,{APART}}}\s*$")
 # How many words back from that place a name is sought: the nearest, and the one before it
 # where a mark sets the two apart, since one word may stand between a name and its sign
-# (password (prod): ..., secrets["db"] = ..., password: str = ...). A word that only spaces
-# set off from the one before is prose more often than a name (token usage: ...), as two
-# words between are (a token on https://...), and both go out.
+# (password (prod): ..., secrets["db"] = ..., password: str = ...), or where spaces do
+# before an equals, as a type after a name does (var password string = ...). A word that
+# only spaces set off before a colon is prose more often than a name (token usage: ...),
+# as two words between are (a token on https://...), and both go out.
 WORDS_BACK = 2
 # The name before such a place, read backward from it, in each reading of a line alike. Spaces
 # may fall anywhere among what stands between, and each run is its own, so a long line of
@@ -199,9 +200,12 @@ def assigned(reading: str, words: str) -> bool:
         at = size - given.start()
         for back in range(WORDS_BACK):
             name = NAME_BACKWARD.match(backward, at)
-            # A word further back counts only past a mark: one that spaces alone set off,
-            # or that is the rest of a longer run, is none.
-            if not name or (back and not backward[at : name.start(1)].strip()):
+            if not name:
+                break
+            # A word further back counts past a mark, or past spaces before an equals: the
+            # rest of a longer run is none, nor is one that spaces set off before a colon.
+            apart = backward[at : name.start(1)]
+            if back and not apart.strip() and (not apart or words[written.start()] != "="):
                 break
             start, end, at = size - name.end(1), size - name.start(1), name.end(1)
             before = reading[max(0, start - BEFORE) : start]
