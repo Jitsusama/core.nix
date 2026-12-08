@@ -10730,10 +10730,13 @@ runs them on this machine. Only whether it said any is read: a start
 it says nothing joins comes back with none, and so does one whose
 `held` is no id, 1 to 64 ASCII letters and digits alone and never
 `self`, the rule the node that counts the start refuses such a one
-by (The Worker Socket): here it is still answered as started. It
+by (The Worker Socket): here it is still answered as started. A
+lend a session asks through its worker socket is counted by no node,
+so its `held` goes back as its lender said it, judged here alone and
+only for the words that join it. It
 fails with a reason when no link
 reaches the machine, its
-mycelium is too old to start sessions, or it doesn't answer within 30
+mycelium is too old to start sessions, or it doesn't answer within 90
 seconds.
 
 A start that no machine of the realm takes first has a machine the

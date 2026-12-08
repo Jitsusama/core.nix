@@ -426,11 +426,15 @@ impl Asks {
     /// run here. Only whether it said any is read: a start it says
     /// nothing joins, as a gate's has no hold, is joined by nothing.
     /// None either where the hold is no id a holder could have
-    /// ([`crate::hold::is_an_id`]), the one rule the tree judges an id
-    /// by, since such a hold could name words of its own in the
-    /// command; the node that counts the start refuses it and says so
-    /// on its log. And none where no realm was said, as by a test's
-    /// asks.
+    /// ([`crate::hold::is_an_id`]), the rule a node judges a far hold
+    /// by where it counts the start, since such a hold could name
+    /// words of its own in the command. A node that counts the start
+    /// refuses it and says so on its log. A lend a session asks
+    /// through its worker socket is counted by no node and answered
+    /// as its lender said, so there this is the one judging, of the
+    /// join words alone: the hold goes back as it was said and no line
+    /// says its words were withheld. And none where no realm was
+    /// said, as by a test's asks.
     fn joined_from_here(&self, there: &There, machine: &str, started: &Started) -> Vec<String> {
         let held = started.held.as_str();
         let an_id = crate::hold::is_an_id(held);
