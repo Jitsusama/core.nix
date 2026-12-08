@@ -359,7 +359,7 @@ def to_rows_of_the_view(desk: Desk, pictures: Path) -> None:
     press("[[")
     held(lambda: rows()[:1] == [OLDEST], "[ twice hadn't brought the view to the oldest line")
     press("99j")
-    held(lambda: at(-1 - MARGIN), "99 and j hadn't left his margin under the cursor's line")
+    held(lambda: at(len(rows()) // 2), "99 and j hadn't brought a line far under the view midway")
     shot(pictures, "19-brackets-back-99-j")
     press("zt")
     held(lambda: at(MARGIN), "z and t hadn't put the cursor's line first but for his margin")
@@ -368,11 +368,13 @@ def to_rows_of_the_view(desk: Desk, pictures: Path) -> None:
     held(lambda: at((len(rows()) - 1) // 2), "z twice hadn't put the cursor's line in the middle")
     press("zb")
     held(lambda: at(-1 - MARGIN), "z and b hadn't put the cursor's line last but for his margin")
-    shot(pictures, "21-z-z-z-b")
+    press("j")
+    held(lambda: at(-2 - MARGIN), "j hadn't taken the view a line on to keep his margin under it")
+    shot(pictures, "21-z-z-z-b-j")
     # A page on is two rows short of the view, the cursor his margin under
-    # its first row: the hundredth line is that margin over the last row,
-    # so the page begins a row short of the margin under it.
-    paged = 100 + MARGIN - 1
+    # its first row: the hundredth line is a row more than that margin over
+    # the last row, so the page begins the margin under it.
+    paged = 100 + MARGIN
     press(*CTRL_F)
     held(lambda: rows()[0].startswith(f"{paged}  "), "Ctrl+F hadn't turned a page, two rows short")
     press("V")
