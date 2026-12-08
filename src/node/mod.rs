@@ -1543,8 +1543,10 @@ impl Forking {
 
 /// What an orchestrator is to be proved of to end a hold more than
 /// one session of this machine is found in, as a refusal says it.
-const HELD_PROOF: &str = "an end takes proof of each session found in the hold, but one this \
-                          node tells as ended where the hold's program runs as another of them";
+const HELD_PROOF: &str = "an end takes proof of each session found in the hold; one is left out \
+                          only where it doesn't say parked, this node tells it as ended, the \
+                          process it names runs no more, and the hold's program runs as another \
+                          of them";
 
 /// Whether `session`'s presence names `program`, a hold's running
 /// program, as its own process; a hold whose program is parked names
@@ -1553,6 +1555,13 @@ fn runs_as(session: &Session, program: u32) -> bool {
     let owner = session.presence.get("owner");
     let pid = owner.and_then(|owner| owner.get("pid"));
     program != 0 && pid.and_then(serde_json::Value::as_u64) == Some(u64::from(program))
+}
+
+/// The process `session`'s presence names as its own, where it names
+/// one a session could run as.
+fn own_process(session: &Session) -> Option<i32> {
+    let pid = session.presence.get("owner")?.get("pid")?.as_u64()?;
+    i32::try_from(pid).ok().filter(|pid| *pid > 1)
 }
 
 /// Whether `session` has ended parked, which reads its inbox as it wakes.
@@ -13949,9 +13958,13 @@ impl<S: Store> Shared<S> {
     /// what finds them, as on a room, each is in it, and elsewhere
     /// nothing says which the hold's program is. One this node tells
     /// as ended for good is left out where the hold's program runs
-    /// as another found there ([`Self::told_ended`]), since a
+    /// as another found there and the kernel says its own process
+    /// runs no more ([`Self::told_ended`]), since a
     /// presence only still kept beside a lane that runs barred an
-    /// orchestrator from ending that lane and protected nobody.
+    /// orchestrator from ending that lane and protected nobody. The
+    /// log names each left out as the asker is proved of the rest.
+    /// On a room none is: a seat's presence names the node's own
+    /// process, which is no hold's program.
     /// Until 8 December 2026 the first the node listed was judged,
     /// so an orchestrator of a session that named a hold's wake file
     /// ended that hold, whose program was another's, where that
@@ -13978,7 +13991,7 @@ impl<S: Store> Shared<S> {
             ));
         }
         let over = self.told_ended(&own, record.pid);
-        let stand = (own.iter()).filter(|one| !over.contains(&one.id));
+        let stand = (own.iter()).filter(|one| !over.contains_key(&one.id));
         let mut open = self.records_of("quest");
         open.retain(ordered::open);
         for target in stand {
@@ -14002,39 +14015,72 @@ impl<S: Store> Shared<S> {
                 }
             })?;
         }
+        for one in &own {
+            if let Some((stands, process)) = over.get(&one.id) {
+                said!(
+                    "{address} asked to end {held:?} with {:?} of {:?} left out of its proof: \
+                     it {stands}, and its process {process} runs no more",
+                    one.id,
+                    one.address
+                );
+            }
+        }
         Ok(())
     }
 
     /// Those of `found`, the sessions of this machine found in a hold
     /// whose record names `program` as its running program, that an
-    /// end of it leaves out of who its asker is to be proved of:
-    /// each this node tells as ended for good, where the program is
-    /// another found there's own process by that one's presence.
-    /// Told as ended is what this node answers whoever asks how a
-    /// session stands ([`ended::asked`]): its record of every end
-    /// has seen it ended for ten minutes at looks that read every
-    /// presence, and no turn holds it. That answer alone would leave
-    /// out one whose pi hung up from this node and runs on, and one
-    /// its holder parked without its presence saying so, which a key
-    /// still wakes: so none is left out of a hold that names no
-    /// running program, as a parked one names none, nor of one whose
-    /// program is no found session's, and the one the program runs
-    /// as never is. Nor is one whose presence says parked, whatever
-    /// the node would answer of it, nor any where more are found
-    /// than how they stand is answered of at once.
-    fn told_ended(&self, found: &[&Session], program: u32) -> HashSet<String> {
+    /// end of it leaves out of who its asker is to be proved of,
+    /// each with how this node tells it stands and the process its
+    /// presence names: each this node tells as ended for good whose
+    /// own process the kernel says no process is any more
+    /// ([`Processes::gone`]), where the program is another found
+    /// there's own process by that one's presence. Told as ended is
+    /// what this node answers whoever asks how a session stands
+    /// ([`ended::asked`]): its record of every end has seen it ended
+    /// for ten minutes at looks that read every presence, and no
+    /// turn holds it. That answer alone would leave out one whose pi
+    /// hung up from this node and runs on, and one its holder parked
+    /// without its presence saying so, which a key still wakes: so
+    /// none is left out of a hold that names no running program, as
+    /// a parked one names none, nor of one whose program is no found
+    /// session's, and the one the program runs as never is; nor is
+    /// one whose process runs, wherever it does, as a second pi
+    /// started below a lane's pi runs in the hold though its starter
+    /// has ended, nor one that names no process, nor any where the
+    /// kernel's word can't be had. Nor is one whose presence says
+    /// parked, whatever the node would answer of it, nor any where
+    /// more name a process than how they stand is answered of at
+    /// once, which is judged before the kernel is asked.
+    fn told_ended(
+        &self,
+        found: &[&Session],
+        program: u32,
+    ) -> HashMap<String, (crate::wire::Stands, i32)> {
         if !found.iter().any(|one| runs_as(one, program)) {
-            return HashSet::new();
+            return HashMap::new();
         }
-        let ended: Vec<String> = (found.iter())
+        let named: Vec<(&str, i32)> = (found.iter())
             .filter(|one| one.state == SessionState::Ended && !parked_presence(one))
             .filter(|one| !runs_as(one, program))
-            .map(|one| one.id.clone())
+            .filter_map(|one| Some((one.id.as_str(), own_process(one)?)))
             .collect();
+        if named.len() > crate::wire::Stands::MOST {
+            return HashMap::new();
+        }
+        let processes: Vec<i32> = named.iter().map(|(_, process)| *process).collect();
+        let gone = self.processes.gone(&processes);
+        let gone: HashMap<&str, i32> = (named.into_iter())
+            .filter(|(_, process)| gone.contains(process))
+            .collect();
+        let ended: Vec<String> = gone.keys().map(|id| (*id).to_owned()).collect();
         let stands = self.stands(&ended).unwrap_or_default();
         (stands.into_iter())
             .filter(|(_, stands)| matches!(stands, crate::wire::Stands::Ended { .. }))
-            .map(|(session, _)| session)
+            .filter_map(|(session, stands)| {
+                let process = *gone.get(session.as_str())?;
+                Some((session, (stands, process)))
+            })
             .collect()
     }
 

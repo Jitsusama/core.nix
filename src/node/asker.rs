@@ -384,6 +384,38 @@ impl Processes {
         self.lineage(pid).contains(&forebear)
     }
 
+    /// Those of `pids` that no process has, by the kernel's word: an
+    /// id it keeps no folder for where it tells of each process in
+    /// one, or one its `ps`, asked once for them all, lists others
+    /// and not it. None where that folder is none, or the `ps` told
+    /// of no process or wasn't asked, which says nothing of any; and
+    /// one that runs with no forebear left is no less a process.
+    #[must_use]
+    pub fn gone(&self, pids: &[i32]) -> Vec<i32> {
+        let unheld = |held: &dyn Fn(i32) -> bool| -> Vec<i32> {
+            (pids.iter().copied()).filter(|pid| !held(*pid)).collect()
+        };
+        match self.kernel() {
+            Self::Folder(procs) if procs.is_dir() => unheld(&|pid| {
+                let none = fs::symlink_metadata(procs.join(pid.to_string()))
+                    .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound);
+                !none
+            }),
+            Self::Listed(root) => {
+                let Some(mut ps) = tool(root, PS) else {
+                    return Vec::new();
+                };
+                ps.args(["-axo", "pid=,ppid=,comm="]);
+                let listed = wrote(ps).map(|wrote| listing(&String::from_utf8_lossy(&wrote)));
+                match listed {
+                    Ok(listed) if !listed.is_empty() => unheld(&|pid| listed.contains_key(&pid)),
+                    _ => Vec::new(),
+                }
+            }
+            Self::Folder(_) | Self::Unattended(_) => Vec::new(),
+        }
+    }
+
     /// Process `pid` and each of its forebears in turn, as far as can be
     /// read, nearest first: `pid` alone where its line wasn't
     /// listed ([`Self::line_asked`]).

@@ -5,7 +5,8 @@
 //! joined. And where two sessions are each found in a hold as its
 //! own, an orchestrator ends it only if proved of both; one the
 //! node tells as ended for good bars no end where the hold's
-//! program runs as another found there.
+//! program runs as another found there and the kernel says its own
+//! process runs no more, and the log names it.
 
 use super::told_lost::{booked, ended_here, runs_here, started, told_lost};
 use super::*;
@@ -272,18 +273,77 @@ async fn stands(socket: &Path, session: &str) -> Value {
     asked.await.expect("the client asks")
 }
 
+/// What the presence of a session found in the hold names as its
+/// own process, where that is no pi of its own that runs no more.
+#[derive(Clone, Copy)]
+enum Names {
+    /// The hold's running program.
+    Program,
+    /// Process 0, as a parked hold's record names its program.
+    Zero,
+    /// A pi of its own that runs below the hold's running program.
+    Below,
+    /// A pi of its own that runs with no forebear left but the first
+    /// process, as one whose starter has ended.
+    Orphaned,
+    /// None: its presence names no owner.
+    Nothing,
+}
+
+/// As [`found_with`], where the hold's running program is the own
+/// process of the one `program_of` names, HARBOR or STRNGR, by what
+/// its presence says, and of neither where it names neither.
+async fn found_in_e0d4(beside: &[&str], program_of: &str, told: (&str, bool)) -> Stood {
+    found_with(beside, &[(program_of, Names::Program)], told).await
+}
+
+/// The record of `stood`'s hold says its holder parked it, as one
+/// that quit unasked too often is parked: it names no running
+/// program.
+fn parked_by_its_holder(stood: &Stood) {
+    let kept = stood.held.join("e0d4.json");
+    let mut record: Value =
+        serde_json::from_slice(&fs::read(&kept).expect("the record")).expect("a record");
+    record["pid"] = json!(0);
+    record["parked"] = json!(true);
+    fs::write(&kept, record.to_string()).expect("the record says parked");
+}
+
+/// Waits until the node at `socket` tells each of `sessions` as
+/// ended, asked from a thread that waits on it.
+async fn told_as_ended(socket: &Path, sessions: Vec<&'static str>) {
+    let asking = socket.to_path_buf();
+    let settled = tokio::task::spawn_blocking(move || {
+        // Nothing tells a client when the node has looked, so it asks
+        // again every few milliseconds until it has, and no longer
+        // than a test waits.
+        let ended = |session: &str| stands_as(&asking, session) == "ended";
+        let since = std::time::Instant::now();
+        while !sessions.iter().all(|session| ended(session)) {
+            assert!(
+                since.elapsed() < PATIENCE,
+                "the node tells them as ended in time"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    });
+    settled.await.expect("the client asks");
+}
+
 /// A node whose record says WCJQSG orchestrates HARBOR's quest and
 /// not STRNGR, and a real hold `e0d4` each session here is found in
-/// as its own, by the wake file its presence names or, for the one
-/// `program_of` names, HARBOR or STRNGR, by the hold's running
-/// program being its own process. STRNGR ended there an hour ago,
+/// as its own, by the wake file its presence names or, for one
+/// `owns` gives [`Names::Program`], by the hold's running program
+/// being its own process. Each that ended there names a pi of its
+/// own that runs no more, and HARBOR its own that runs, but where
+/// `owns` says what it names. STRNGR ended there an hour ago,
 /// before the node started, saying `says`. Where `told`, the node's
 /// record of every end began before that, so the node tells it as
 /// ended, and this answers once it does; where not, it began as the
 /// node started, so nothing is known of STRNGR. Of `beside`, HARBOR
 /// is found there living, and DINGHY, another session of HARBOR's
 /// quest, ended there as STRNGR did.
-async fn found_in_e0d4(beside: &[&str], program_of: &str, (says, told): (&str, bool)) -> Stood {
+async fn found_with(beside: &[&str], owns: &[(&str, Names)], (says, told): (&str, bool)) -> Stood {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("skiff").join("work.sock");
     {
@@ -307,12 +367,26 @@ async fn found_in_e0d4(beside: &[&str], program_of: &str, (says, told): (&str, b
     let held = held_of(&socket);
     let (holder, program) = holds_for_real(&held, "e0d4");
     let let_go = LetGo(vec![holder, program]);
-    // Whose process the hold's program is, by what its presence says.
+    // What each one's presence says its own process is.
     let owned = |address: &str, other: i32| {
-        if program_of == address {
-            json!({"pid": program})
-        } else {
-            json!({"pid": other, "startTicks": started_at(other)})
+        let names = owns.iter().find(|(one, _)| *one == address);
+        match names.map(|(_, names)| *names) {
+            Some(Names::Program) => json!({"pid": program}),
+            Some(Names::Zero) => json!({"pid": 0}),
+            Some(shape @ (Names::Below | Names::Orphaned)) => {
+                let parent = if matches!(shape, Names::Below) {
+                    program
+                } else {
+                    1
+                };
+                let pi = procs_of(&socket).join(other.to_string());
+                fs::create_dir_all(&pi).expect("its folder is made");
+                fs::write(pi.join("status"), format!("Name:\tpi\nPPid:\t{parent}\n"))
+                    .expect("its status is written");
+                json!({"pid": other, "startTicks": started_at(other)})
+            }
+            Some(Names::Nothing) => Value::Null,
+            None => json!({"pid": other, "startTicks": started_at(other)}),
         }
     };
     let ended = (now - jiff::SignedDuration::from_hours(1)).to_string();
@@ -321,16 +395,17 @@ async fn found_in_e0d4(beside: &[&str], program_of: &str, (says, told): (&str, b
         gone.push(("s-dinghy", "DINGHY"));
     }
     for (session, address) in &gone {
-        store.start_here(
-            session,
-            json!({
-                "session": session, "addresses": [address],
-                "groups": ["#repo/mycelium"], "busy": false, "state": says,
-                "at": ended, "fence": "strict", "wake": held.join("e0d4.wake"),
-                "owner": owned(address, P7004),
-            }),
-            false,
-        );
+        let mut presence = json!({
+            "session": session, "addresses": [address],
+            "groups": ["#repo/mycelium"], "busy": false, "state": says,
+            "at": ended, "fence": "strict", "wake": held.join("e0d4.wake"),
+            "owner": owned(address, P7004),
+        });
+        if presence["owner"].is_null() {
+            let said = presence.as_object_mut().expect("a presence");
+            said.remove("owner");
+        }
+        store.start_here(session, presence, false);
     }
     let mut quests = orchestrations();
     quests["quests"][2]["sessions"] = json!(["s-harbour", "s-dinghy"]);
@@ -355,22 +430,9 @@ async fn found_in_e0d4(beside: &[&str], program_of: &str, (says, told): (&str, b
         gone.len() + usize::from(beside.contains(&"HARBOR")),
     )
     .await;
-    let asking = socket.clone();
-    let settled = tokio::task::spawn_blocking(move || {
-        // Nothing tells a client when the node has looked, so it asks
-        // again every few milliseconds until it has, and no longer
-        // than a test waits.
-        let ended = |session: &str| stands_as(&asking, session) == "ended";
-        let since = std::time::Instant::now();
-        while told && !gone.iter().all(|(session, _)| ended(session)) {
-            assert!(
-                since.elapsed() < PATIENCE,
-                "the node tells them as ended in time"
-            );
-            std::thread::sleep(Duration::from_millis(10));
-        }
-    });
-    settled.await.expect("the client asks");
+    if told {
+        told_as_ended(&socket, gone.iter().map(|(session, _)| *session).collect()).await;
+    }
     Stood {
         _node: node,
         _let_go: let_go,
@@ -444,16 +506,28 @@ async fn one_told_as_ended_that_the_hold_runs_as_bars_an_orchestrator_not_proved
 #[tokio::test]
 async fn one_told_as_ended_in_a_hold_its_holder_parked_bars_an_orchestrator_not_proved_of_it() {
     let stood = found_in_e0d4(&["HARBOR"], "HARBOR", ("listening", true)).await;
-    let kept = stood.held.join("e0d4.json");
-    let mut record: Value =
-        serde_json::from_slice(&fs::read(&kept).expect("the record")).expect("a record");
-    record["pid"] = json!(0);
-    record["parked"] = json!(true);
-    fs::write(&kept, record.to_string()).expect("the record says parked");
+    parked_by_its_holder(&stood);
     let refused = ends_e0d4(&stood.socket, P7001).await;
     assert!(
         refused_for_strngr(&refused),
         "the hold is parked, and WCJQSG doesn't orchestrate STRNGR: {refused:?}"
+    );
+    assert!(stood.stands(), "the hold stands");
+}
+
+// Nor does a parked hold open to one found there whose presence
+// names process 0, as the record of a parked hold names its
+// program: that is no process, and no session's own. HARBOR says
+// so here, and STRNGR, told as ended, still bars.
+#[tokio::test]
+async fn one_that_names_process_0_in_a_hold_its_holder_parked_opens_it_to_nobody() {
+    let harbour_names_0 = [("HARBOR", Names::Zero)];
+    let stood = found_with(&["HARBOR"], &harbour_names_0, ("listening", true)).await;
+    parked_by_its_holder(&stood);
+    let refused = ends_e0d4(&stood.socket, P7001).await;
+    assert!(
+        refused_for_strngr(&refused),
+        "the hold runs no program, so as nobody: {refused:?}"
     );
     assert!(stood.stands(), "the hold stands");
 }
@@ -509,17 +583,101 @@ async fn one_told_as_ended_bars_no_orchestrator_of_the_one_its_hold_runs_as() {
     );
 }
 
+// The session the hold's program runs as stays to be proved once
+// another is left out: OSPHT4, which WCJQSG orchestrates beside
+// HARBOR and which orchestrates nobody, ends no hold of HARBOR's
+// for DINGHY and STRNGR being told as ended there. DINGHY is listed
+// before HARBOR, so a refusal that names HARBOR shows DINGHY was
+// left out, and that HARBOR was not.
+#[tokio::test]
+async fn the_one_a_hold_runs_as_is_still_to_be_proved_once_another_is_left_out() {
+    let stood = found_in_e0d4(&["HARBOR", "DINGHY"], "HARBOR", ("listening", true)).await;
+    let refused = ends_e0d4(&stood.socket, P7002).await;
+    let for_harbour = "OSPHT4 isn't proved to orchestrate HARBOR of the 3 sessions found in e0d4";
+    assert!(
+        refused
+            .as_ref()
+            .is_err_and(|why| why.starts_with(for_harbour)),
+        "the hold's program is HARBOR's, which OSPHT4 doesn't orchestrate: {refused:?}"
+    );
+    assert!(stood.stands(), "the hold stands");
+}
+
 // And a refusal for one of several found in a hold says what an end
 // takes, so its asker can tell which of them it is to be proved of.
 #[tokio::test]
 async fn a_refusal_for_one_of_several_found_in_a_hold_says_what_an_end_takes() {
     let stood = found_in_e0d4(&["HARBOR"], "HARBOR", ("listening", false)).await;
     let refused = ends_e0d4(&stood.socket, P7001).await;
-    let takes = "; an end takes proof of each session found in the hold, but one this node \
-                 tells as ended where the hold's program runs as another of them";
+    let takes = "; an end takes proof of each session found in the hold; one is left out only \
+                 where it doesn't say parked, this node tells it as ended, the process it \
+                 names runs no more, and the hold's program runs as another of them";
     assert!(
         refused_for_strngr(&refused) && refused.as_ref().is_err_and(|why| why.ends_with(takes)),
         "the refusal ends in the rule: {refused:?}"
     );
     assert!(stood.stands(), "the hold stands");
+}
+
+// KP0L6A (6c4376b8, 8 December 2026): one the node tells as ended
+// is left out only where the kernel says its own process runs no
+// more. A second pi below the lane's pi, hung up from the node, is
+// told as ended ten minutes on while it runs there, and an end of
+// the hold ends it. STRNGR's pi runs here, below the hold's
+// program, which is HARBOR's, and then with no forebear left, as
+// one whose starter ended (VTE40Q, c72c02da).
+#[tokio::test]
+async fn one_told_as_ended_whose_process_still_runs_bars_an_orchestrator_not_proved_of_it() {
+    for runs_as in [Names::Below, Names::Orphaned] {
+        let owns = [("HARBOR", Names::Program), ("STRNGR", runs_as)];
+        let stood = found_with(&["HARBOR"], &owns, ("listening", true)).await;
+        let refused = ends_e0d4(&stood.socket, P7001).await;
+        assert!(
+            refused_for_strngr(&refused),
+            "STRNGR's pi runs: {refused:?}"
+        );
+        assert!(stood.stands(), "the hold stands");
+    }
+}
+
+// Nor is one left out whose presence names no process of its own,
+// either no owner at all or process 0, which is none: nothing then
+// says whether it runs.
+#[tokio::test]
+async fn one_told_as_ended_that_names_no_process_bars_an_orchestrator_not_proved_of_it() {
+    for names in [Names::Nothing, Names::Zero] {
+        let owns = [("HARBOR", Names::Program), ("STRNGR", names)];
+        let stood = found_with(&["HARBOR"], &owns, ("listening", true)).await;
+        let refused = ends_e0d4(&stood.socket, P7001).await;
+        assert!(
+            refused_for_strngr(&refused),
+            "STRNGR names no process the kernel could say runs no more: {refused:?}"
+        );
+        assert!(stood.stands(), "the hold stands");
+    }
+}
+
+// HBZALA (9fc0d14a, 8 December 2026): the node's log names each
+// session an end left out, and by which answer, so a wrong end can
+// be traced to what the node knew.
+#[tokio::test]
+async fn an_end_says_in_the_log_each_session_it_left_out_and_by_which_answer() {
+    let stood = found_in_e0d4(&["HARBOR", "DINGHY"], "HARBOR", ("listening", true)).await;
+    let answered = ends_e0d4(&stood.socket, P7001).await;
+    assert!(
+        matches!(answered, Ok(Response::Ended { .. })),
+        "WCJQSG orchestrates HARBOR, which runs there: {answered:?}"
+    );
+    let closes = format!(", and its process {P7004} runs no more");
+    let said = crate::lines::said();
+    for left in ["\"s-dinghy\" of \"DINGHY\"", "\"t-stranger\" of \"STRNGR\""] {
+        let opens = format!(
+            "WCJQSG asked to end \"e0d4\" with {left} left out of its proof: it ended here for \
+             good, as this node has seen since "
+        );
+        assert!(
+            (said.iter()).any(|line| line.starts_with(&opens) && line.ends_with(&closes)),
+            "the log names {left} as left out, and how the node told it: {said:?}"
+        );
+    }
 }
