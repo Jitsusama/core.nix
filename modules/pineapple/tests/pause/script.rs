@@ -17,6 +17,7 @@ use super::shell::{
 use super::{FORKS, json, scratch};
 
 mod heard;
+mod kept;
 
 /// Names each other shell the script's cases are to pass under, as a
 /// path is written. The package names dash and busybox's sh, which read
