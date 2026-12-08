@@ -6898,9 +6898,14 @@ fn plain(word: &str) -> bool {
 /// with only arguments that resume or continue a session (`-c`,
 /// `--continue`, `--session` and a plain id) and a prompt last that reads
 /// as one ([`prompts`]), or that fork a copy the node made, as
-/// [`forks_pi`] says. An extension (`-e`), approving its own asks
-/// (`-a`) or a flag this doesn't know goes through the launcher, since
-/// each loads code or loosens pi before its fence holds.
+/// [`forks_pi`] says; and, last of all after a prompt or a session's
+/// id, the model a sprout names ([`sprout::less_its_model`]), which
+/// chooses nothing pi loads, reads or opens: until 8 December 2026 a
+/// lane below a worker's hold that named one left this road for the
+/// strict launcher, or was refused where none is declared. An extension
+/// (`-e`), approving its own asks (`-a`) or a flag this doesn't know
+/// goes through the launcher, since each loads code or loosens pi
+/// before its fence holds.
 fn runs_pi(words: &[String], agent: &str) -> bool {
     let Some((program, arguments)) = words.split_first() else {
         return false;
@@ -6911,6 +6916,10 @@ fn runs_pi(words: &[String], agent: &str) -> bool {
     if let Some(forks) = forks_pi(arguments, &place::logs()) {
         return forks;
     }
+    let arguments = match sprout::less_its_model(arguments) {
+        Some(rest) if rest.last().is_some_and(|said| prompts(said)) => rest,
+        _ => arguments,
+    };
     let mut arguments = arguments.iter().peekable();
     while let Some(argument) = arguments.next() {
         let last = arguments.peek().is_none();
