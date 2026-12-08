@@ -185,6 +185,18 @@ pub fn starts_carried(machine: &Machine) -> bool {
     (machine.declared.as_ref()).is_some_and(|said| !said.starts_carried.is_none())
 }
 
+/// Whether nothing is carried to `machine`: one a provider's link lent,
+/// a room included, that doesn't say a carried session starts there
+/// ([`starts_carried`]). A session carried to one ended where it ran
+/// and started nowhere (4 December): its start there ended at once,
+/// since no launcher made its arrival a session. So it is refused
+/// before any session is told to carry, for as long as the machine says
+/// nothing of starting one.
+#[must_use]
+pub fn starts_no_carried(machine: &Machine) -> bool {
+    kept_as_lent(machine) && !starts_carried(machine)
+}
+
 /// Why nothing is carried to `to`, a worker that takes no carries, with
 /// what makes a machine one, so a machine of the person's own refused as
 /// one is told what to change rather than only to declare it takes

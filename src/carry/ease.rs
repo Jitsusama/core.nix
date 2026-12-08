@@ -628,15 +628,37 @@ fn carry(
         Ok(_) => {}
         Err(why) => return nothing(why),
     }
-    let peers = peers(here, reading, history, now);
+    // A carry to one where no carried session starts is refused as it
+    // is asked, so none is chosen for it.
+    let (silent, peers): (Vec<Machine>, Vec<Machine>) = peers(here, reading, history, now)
+        .into_iter()
+        .partition(ground::starts_no_carried);
     if peers.is_empty() {
-        return nothing(
+        return nothing(starts_nowhere(&silent).unwrap_or_else(|| {
             "no machine with room is a peer or a worker named here taking carries it may carry \
              to, with facts fresh enough to place by, that no session came from within the hour"
-                .to_owned(),
-        );
+                .to_owned()
+        }));
     }
     carried(here, cells, reading, history, &peers, now)
+}
+
+/// Why nothing is carried to `silent`, machines with room that a carry
+/// is refused at since no carried session starts there
+/// ([`ground::starts_no_carried`]), the first by name and how many
+/// more; none where there are none.
+fn starts_nowhere(silent: &[Machine]) -> Option<String> {
+    let first = silent.iter().map(|machine| machine.name.as_str()).min()?;
+    Some(match silent.len() - 1 {
+        0 => format!(
+            "{first} has room, but it is a room or a worker where a carried session doesn't \
+             start yet, so nothing is carried there"
+        ),
+        more => format!(
+            "{first} and {more} more have room, but they are rooms or workers where a carried \
+             session doesn't start yet, so nothing is carried there"
+        ),
+    })
 }
 
 /// Whether `reading` says `here` is over by its own pressure, whether or
@@ -715,7 +737,8 @@ fn over(
 /// as the watch holds it and in `reading` itself, peers or workers that
 /// declare they take carries and that `here` names, whose facts in
 /// `reading` aren't too old to place by, and none a session came from
-/// within the hour. A worker is where the person's load goes off their
+/// within the hour; [`carry`] then leaves out those where no carried
+/// session starts. A worker is where the person's load goes off their
 /// machines, so one named that says it takes carries is as good a place
 /// as a peer; [`ground::firm`] still keeps a strict session off it. A
 /// machine last heard minutes ago may have filled up since, or its link
@@ -1302,7 +1325,7 @@ pub(super) mod tests {
     use super::*;
     use crate::balance;
     use crate::carry::refusal::MOST_OF_A_REFUSAL;
-    use crate::declared::{Doors, Lively};
+    use crate::declared::{Doors, Lively, StartsCarried};
     use crate::facts::{self, Readiness, Sources};
     use crate::room::{Limit, Pressure, Room, Takes};
 
@@ -2654,6 +2677,7 @@ pub(super) mod tests {
              unsaid"
         );
         paid[1].declared.as_mut().expect("declared").takes_carries = true;
+        paid[1].declared.as_mut().expect("declared").starts_carried = StartsCarried::Yes;
         assert_eq!(
             carries(&chose(&paid, &[cell("s1")], &history)),
             Some(("s1", "tern")),
@@ -2678,6 +2702,7 @@ pub(super) mod tests {
         let leaving = lent[1].declared.as_mut().expect("declared");
         leaving.leaves_at = Some(now() + PIN);
         leaving.takes_carries = true;
+        leaving.starts_carried = StartsCarried::Yes;
         assert!(
             why_not(&chose(&lent, &[cell("s1")], &history)).contains("tern leaves at"),
             "a worker that leaves takes none, since a carried session lasts"
@@ -2730,7 +2755,11 @@ pub(super) mod tests {
         let history = hot_for(&realm(), 11);
         let mut rooms = realm();
         rooms[1].worker = true;
-        rooms[1].declared.as_mut().expect("declared").costs_money = true;
+        let said = rooms[1].declared.as_mut().expect("declared");
+        said.costs_money = true;
+        // What its launcher does with an arrival, not a word that it
+        // takes one.
+        said.starts_carried = StartsCarried::Yes;
         assert!(
             why_not(&chose(&rooms, &[cell("s1")], &history))
                 .starts_with("no machine with room is a peer"),
@@ -2744,14 +2773,90 @@ pub(super) mod tests {
         );
     }
 
-    /// A room its node names for agents, with the given processor
-    /// pressure.
+    /// A room its node names for agents, where a carried session
+    /// starts, with the given processor pressure.
     fn a_room(name: &str, cpu: f64) -> Machine {
         let mut room = machine(name, cpu);
         room.worker = true;
         room.held_for = facts::HeldFor::Agents;
-        room.declared.as_mut().expect("declared").costs_money = true;
+        let said = room.declared.as_mut().expect("declared");
+        said.costs_money = true;
+        said.starts_carried = StartsCarried::Yes;
         room
+    }
+
+    /// `machine` saying nothing of a carried session starting there, as
+    /// one of a build before the word.
+    fn wordless(mut machine: Machine) -> Machine {
+        machine.declared.as_mut().expect("declared").starts_carried = StartsCarried::No;
+        machine
+    }
+
+    #[test]
+    fn it_carries_to_no_room_or_worker_where_a_carried_session_starts_nowhere() {
+        let silent = vec![machine("skiff", 86.0), wordless(a_room("tern", 4.6))];
+        assert_eq!(
+            why_not(&chose(&silent, &[cell("s1")], &hot_for(&silent, 11))),
+            "tern has room, but it is a room or a worker where a carried session doesn't \
+             start yet, so nothing is carried there",
+            "a carry to a room that says nothing of starting one is refused as it is \
+             asked, so none is chosen for it"
+        );
+        let mut worker = machine("wren", 4.6);
+        worker.worker = true;
+        worker.declared.as_mut().expect("declared").takes_carries = true;
+        let several = vec![
+            machine("skiff", 86.0),
+            wordless(a_room("tern", 4.6)),
+            worker.clone(),
+            wordless(a_room("osprey", 4.6)),
+        ];
+        let declared = declaring(&[Kind::None, Kind::Fence]);
+        let here = Here {
+            name: "skiff",
+            declared: Some(&declared),
+            machines: &several,
+            loads: &Loads::new(),
+            workers: &["wren".to_owned()].into(),
+        };
+        let chosen = choose(
+            &here,
+            &[cell("s1")],
+            &reading(&several, now()),
+            &hot_for(&several, 11),
+            now(),
+        );
+        assert_eq!(
+            why_not(&chosen),
+            "osprey and 2 more have room, but they are rooms or workers where a carried \
+             session doesn't start yet, so nothing is carried there",
+            "a worker named here that takes carries starts none unsaid either"
+        );
+        let one_starts = vec![
+            machine("skiff", 86.0),
+            wordless(a_room("tern", 1.0)),
+            a_room("osprey", 4.6),
+        ];
+        assert_eq!(
+            carries(&chose(
+                &one_starts,
+                &[cell("s1")],
+                &hot_for(&one_starts, 11)
+            )),
+            Some(("s1", "osprey")),
+            "the room that says a carried session starts there takes it, though the \
+             other is lighter"
+        );
+        let own = vec![
+            machine("skiff", 86.0),
+            wordless(a_room("tern", 1.0)),
+            machine("wren", 20.0),
+        ];
+        assert_eq!(
+            carries(&chose(&own, &[cell("s1")], &hot_for(&own, 11))),
+            Some(("s1", "wren")),
+            "one of the person's own starts a carried session with no word of it"
+        );
     }
 
     // Easing moves load into the cloud to keep the person's own machines
@@ -2832,6 +2937,7 @@ pub(super) mod tests {
         let mut worker = machine("osprey", 20.0);
         worker.worker = true;
         worker.declared.as_mut().expect("declared").takes_carries = true;
+        worker.declared.as_mut().expect("declared").starts_carried = StartsCarried::Yes;
         let realm = vec![
             machine("skiff", 86.0),
             serviced(machine("wren", 4.6)),
@@ -2870,6 +2976,7 @@ pub(super) mod tests {
         let mut worker = machine("osprey", 20.0);
         worker.worker = true;
         worker.declared.as_mut().expect("declared").takes_carries = true;
+        worker.declared.as_mut().expect("declared").starts_carried = StartsCarried::Yes;
         let realm = vec![
             machine("skiff", 86.0),
             serviced(machine("kestrel", 4.6)),
@@ -3315,6 +3422,7 @@ pub(super) mod tests {
             let mut worker = machine(name, cpu);
             worker.worker = true;
             worker.declared.as_mut().expect("declared").takes_carries = true;
+            worker.declared.as_mut().expect("declared").starts_carried = StartsCarried::Yes;
             worker
         };
         let realm = vec![
@@ -4182,6 +4290,7 @@ pub(super) mod tests {
         let mut worker = machine("osprey", 4.6);
         worker.worker = true;
         worker.declared.as_mut().expect("declared").takes_carries = true;
+        worker.declared.as_mut().expect("declared").starts_carried = StartsCarried::Yes;
         for (room, _) in tainted_rooms() {
             let realm = vec![
                 machine("skiff", 86.0),
@@ -4203,6 +4312,7 @@ pub(super) mod tests {
         let taking = |mut machine: Machine| {
             machine.worker = true;
             machine.declared.as_mut().expect("declared").takes_carries = true;
+            machine.declared.as_mut().expect("declared").starts_carried = StartsCarried::Yes;
             machine
         };
         let mut serviced = machine("wren", 20.0);
@@ -4269,6 +4379,7 @@ pub(super) mod tests {
         }
         realm[1].worker = true;
         realm[1].declared.as_mut().expect("declared").takes_carries = true;
+        realm[1].declared.as_mut().expect("declared").starts_carried = StartsCarried::Yes;
         let mut strict = cell("s1");
         strict.fence = Some(Kind::Strict);
         let declared = declaring(&kinds);

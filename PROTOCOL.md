@@ -7915,7 +7915,11 @@ and that the node names with `--eases-onto MACHINE`, once for each
 (a worker's word is only its own, so one unnamed takes none),
 with room in the watch and in the latest reading, straight away where
 it put none to sleep; while none has room it
-carries nothing. Sessions that wait anew meanwhile sleep too without
+carries nothing. Nor does it carry to a machine a provider's link
+lent, a room included, whose `declared` doesn't say `starts_carried`,
+since a carry there is refused as it is asked (Carrying a Quest);
+where only such machines have room, it says so of the first by name
+and how many more. Sessions that wait anew meanwhile sleep too without
 putting the carry off, and once the five minutes are past they sleep
 only where nothing is carried; while it is short of memory, one that
 has never slept is never carried. It carries the smallest log first,
