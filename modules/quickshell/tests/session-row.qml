@@ -226,6 +226,20 @@ QtObject {
             .filter(said => !view.includes(said)).join(" | ");
         if (wired !== "")
             failures.push(`the view makes its served rows of what the shell can say: ${wired}`);
+        // Carry Home's own wiring is the view's alone to hold, as no check
+        // lays a session on a second machine: it takes the act where the
+        // daemon serves it on a row of its own too, sends it only to this
+        // machine as the node names it on the sessions here, and asks a
+        // carry once, as its source says each.
+        const carried = ["one.key !== \"verb:carry:back\" && one.key !== \"verb:agent:carry\"",
+            "one.key === \"verb:agent:carry\" ? { home: homes() } : {}",
+            "home: homes()\n        }, \"verb:agent:carry\");",
+            "Object.assign({ asking: carriesAsked }, served)",
+            "Sessions.running.filter(one => one.here).map(one => String(one.machine))",
+            "note: CarryBack.sends(provider.carryServed(session),"]
+            .filter(said => !view.includes(said)).join(" | ");
+        if (carried !== "")
+            failures.push(`the view sends a carry home only home, once, saying it: ${carried}`);
         // An act a newer daemon serves that this shell makes nothing of
         // leaves the others whole and in their order, and is told of once
         // however often the step in is made (Y2YBTS, 2026-12-05).
