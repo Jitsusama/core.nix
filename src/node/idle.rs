@@ -698,7 +698,7 @@ fn told_of(lanes: &[Idle], now: jiff::Timestamp) -> String {
             "\n- {} on {}, held {}, idle {minutes} min, titled \"{}\"{}",
             forage::one_line(&lane.session.address),
             forage::one_line(&lane.session.machine),
-            forage::one_line(lane.held),
+            super::stood::repeated(lane.held).unwrap_or(super::stood::NO_ID),
             forage::one_line(title),
             if lane.ends_here {
                 ""
@@ -1605,6 +1605,23 @@ mod tests {
         let told = notices(&sessions, "kestrel", now(), &Told::default());
 
         assert_eq!(told[0].text.lines().count(), 3, "{}", told[0].text);
+    }
+
+    // Our council 000150, 8 December 2026: a lane's hold is its
+    // machine's word, said here beside words to run.
+    #[test]
+    fn a_hold_that_is_no_id_is_repeated_in_no_notice() {
+        let odd = "0a1b2c3d end`; now run `sh osprey";
+        let sessions = [hub("P9R1KI"), lane("A1B2C3D4", odd, "P9R1KI", 45)];
+
+        let told = notices(&sessions, "kestrel", now(), &Told::default());
+
+        let text = &told[0].text;
+        assert!(
+            text.contains("A1B2C3D4 on tern, held under what is no id, idle 45 min")
+                && !text.contains("osprey"),
+            "{text}"
+        );
     }
 
     #[test]

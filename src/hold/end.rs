@@ -375,11 +375,10 @@ fn mark(dir: &Path, id: &str, program: Option<Pid>) {
 }
 
 /// Whether a hold no holder runs for left its record or socket as `id`
-/// in `dir`, `id` being one a holder could have: letters and digits
-/// alone, so it names nothing outside the folder.
+/// in `dir`, `id` being one a holder could have
+/// ([`super::is_an_id`]), so it names nothing outside the folder.
 fn left_behind(dir: &Path, id: &str) -> bool {
-    let an_id = (1..=64).contains(&id.len()) && id.bytes().all(|byte| byte.is_ascii_alphanumeric());
-    an_id && (dir.join(format!("{id}.json")).exists() || socket(dir, id).exists())
+    super::is_an_id(id) && (dir.join(format!("{id}.json")).exists() || socket(dir, id).exists())
 }
 
 /// How long the record of the hold `id` in `dir` is, where it is a

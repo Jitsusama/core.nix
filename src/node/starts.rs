@@ -582,6 +582,14 @@ pub struct Admitted {
     asked: Kept,
 }
 
+impl Admitted {
+    /// The cell whose start this is, as its line will name it.
+    #[must_use]
+    pub fn starter(&self) -> Option<&str> {
+        self.asked.started_by.as_deref()
+    }
+}
+
 /// Who started each session a node's book of starts names, as
 /// [`Starts::starters`] read it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

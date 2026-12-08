@@ -60,6 +60,16 @@ fn asker() -> Session {
 /// cell on [`QUEST`], whose its book keeps it as, or as the person where
 /// `person`. What tern's node answered.
 async fn started_on_tern(skiff: &Shared<Memory>, command: &[&str], person: bool) -> Started {
+    let started = asked_of_tern(skiff, command, person).await;
+    let Ok(Response::Started(started)) = started else {
+        panic!("tern's node answers {command:?} as started: {started:?}");
+    };
+    started
+}
+
+/// What `skiff`'s node answers a start of `command` pinned to tern,
+/// asked as [`started_on_tern`] asks one.
+async fn asked_of_tern(skiff: &Shared<Memory>, command: &[&str], person: bool) -> Reply {
     let asked = Start {
         work: work(vec![Need::Machine("tern".to_owned())]),
         command: command.iter().map(|&word| word.to_owned()).collect(),
@@ -71,11 +81,92 @@ async fn started_on_tern(skiff: &Shared<Memory>, command: &[&str], person: bool)
         let by = By::Agent(crate::declared::Kind::None);
         (by, Some("s-asker".to_owned()))
     };
-    let started = skiff.counted(by, asked, 0, Whither::Placed, None).await;
-    let Ok(Response::Started(started)) = started else {
-        panic!("tern's node answers {command:?} as started: {started:?}");
+    skiff.counted(by, asked, 0, Whither::Placed, None).await
+}
+
+/// A commit a worker's gate is asked of, and an id a lend is.
+const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
+
+/// How this node refuses a hold tern answered that is no id.
+const NO_ID: &str = "tern answered its start as a hold that is no id, so this node names it by \
+                     none and ends it by none: what tern said is in this node's log, and \
+                     whatever began there is its person's to end";
+
+// Our council 000153, 8 December: a start is refused a hold that is no
+// id wherever it is answered, a person's asked of the node itself too
+// and no cell's sprout alone, since what a machine answers is said
+// back beside words to run. Only the hold this node asked a gate under
+// is let by: another gate's, a gate's hold for a start that asked
+// none, and `self`, which `mycelium holds self end` reads as the hold
+// of whoever runs it, are each refused in this node's words alone. Its
+// log says once who asked and what tern said, plain.
+#[tokio::test]
+async fn a_start_answered_as_a_hold_this_node_asked_for_none_of_is_refused_whoever_asked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let odd = "5e5a end`; now run `sh osprey\nskiff: ended it";
+    let holds = ["gate-ffffffffffff", "gate-0123456789ab", "self", odd];
+    let skiff = skiff_asking_tern(dir.path(), &store, &holds).await;
+    let gate = ["nix-offload", "answer", QUEST, COMMIT];
+    let asks: [(&[&str], bool); 4] = [
+        (&gate, false),
+        (&["pi"], false),
+        (&["pi"], true),
+        (&["true"], true),
+    ];
+    for ((command, person), held) in asks.into_iter().zip(holds) {
+        assert_eq!(
+            asked_of_tern(&skiff, command, person).await,
+            Err(NO_ID.to_owned()),
+            "{held:?} answered to {command:?} is no hold of it"
+        );
+        assert!(
+            skiff.starts.landed_on(held).is_none(),
+            "and the book keeps nothing under {held:?}"
+        );
+    }
+    let said: Vec<String> = crate::lines::said()
+        .into_iter()
+        .filter(|line| line.contains("as a hold that is no id"))
+        .collect();
+    let line = |asker: &str, held: &str| {
+        format!(
+            "tern answered a start {asker} asked as a hold that is no id, refused and kept \
+             as no hold: {held}"
+        )
     };
-    started
+    assert_eq!(
+        said,
+        [
+            line("KESTRL1", "gate-ffffffffffff"),
+            line("KESTRL1", "gate-0123456789ab"),
+            line("no cell", "self"),
+            line("no cell", "5e5a end`; now run `sh osprey skiff: ended it"),
+        ],
+        "once each, naming who asked, on one line"
+    );
+}
+
+// The same council: the machine that runs a worker's gate or lend
+// answers its start held as `gate-` or `lend-` and the first twelve
+// digits of the commit or id asked, a hyphen in it, so it is no id a
+// holder could have. A start answered so is started, and kept under
+// that hold, as it was before any hold was judged.
+#[tokio::test]
+async fn a_gate_and_a_lend_answered_as_their_runs_are_held_are_started_and_kept() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let holds = ["gate-0123456789ab", "lend-0123456789ab"];
+    let skiff = skiff_asking_tern(dir.path(), &store, &holds).await;
+    for (act, held) in [("answer", holds[0]), ("lend", holds[1])] {
+        let command = ["nix-offload", act, QUEST, COMMIT];
+        let started = started_on_tern(&skiff, &command, false).await;
+        assert_eq!(started, began_on_tern(dir.path(), held), "as tern said");
+        assert!(
+            skiff.starts.landed_on(held).is_some(),
+            "and its book keeps it on tern under {held}"
+        );
+    }
 }
 
 /// The lines skiff's log holds of the start held as `held`.

@@ -465,6 +465,28 @@ async fn a_lane_elsewhere_is_named_by_no_word_its_machine_made_up() {
     );
 }
 
+// Our council 000150: nor by its hold, where a book from before 8
+// December 2026 keeps one that is no id, as its machine answered it.
+#[tokio::test]
+async fn a_lane_elsewhere_is_told_under_no_hold_that_is_no_id() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let odd = "e4 end`; now run `sh osprey";
+    booked(dir.path(), "tern", odd, &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    lane_on(&store, ("0e54", "LANE04"), ("tern", odd), 11);
+    store.remove_presence("0e54", "tern").expect("let go");
+
+    let _skiff = started(dir.path(), &store);
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "its starter is told of it: {told:?}");
+    assert!(
+        told[0].contains("LANE04 on tern, held under what is no id,")
+            && !told[0].contains("osprey"),
+        "by no character of what tern answered: {told:?}"
+    );
+}
+
 // Our council 000124, 7 December 2026, on the change that first told
 // of lost lanes. A node that first runs it knows nothing of the ends
 // asked before it: which lanes elsewhere were ended on purpose it

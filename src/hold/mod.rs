@@ -198,6 +198,19 @@ pub fn new_id() -> String {
     blake3::hash(seed.as_bytes()).to_hex()[..8].to_owned()
 }
 
+/// What `mycelium holds` reads in an id's place as the asker's own
+/// hold, so no holder has it as its id.
+const OWN: &str = "self";
+
+/// Whether `id` is one a holder could have: 1 to 64 letters and
+/// digits alone, so it names nothing outside the held folder and
+/// reads as one word wherever it is said; and never [`OWN`], which
+/// said beside `holds ID end` ends the hold of whoever runs it.
+#[must_use]
+pub fn is_an_id(id: &str) -> bool {
+    (1..=64).contains(&id.len()) && id.bytes().all(|byte| byte.is_ascii_alphanumeric()) && id != OWN
+}
+
 /// The socket of the session held as `id` in `dir`.
 #[must_use]
 pub fn socket(dir: &Path, id: &str) -> PathBuf {

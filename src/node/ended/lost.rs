@@ -672,7 +672,7 @@ fn told_of(lanes: &[&Lost]) -> String {
             text,
             "\n- {named} on {}, held {}, titled \"{}\": it {how}",
             forage::one_line(&lane.machine),
-            forage::one_line(&lane.held),
+            crate::node::stood::repeated(&lane.held).unwrap_or(crate::node::stood::NO_ID),
             forage::one_line(title).replace('"', "'"),
         );
         match &lane.session {

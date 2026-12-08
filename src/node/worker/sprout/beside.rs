@@ -682,27 +682,15 @@ const PRESENT_WITHIN: Duration = Duration::from_secs(300);
 ///
 /// What a room answers as its hold is that room's word, and that
 /// refusal says it twice, once in a command it tells the cell to
-/// run. So one that is no id is refused at once, named to its cell by
-/// no character of it, where until 8 December 2026 it was waited on
-/// and then said whole: no session is ever read as held so, and no
-/// end here names it ([`end_started`]).
+/// run. So the hold is an id a holder could have: one that is none
+/// never comes here, its start refused where it was answered
+/// ([`crate::node::held_by_an_id`]), and no end here names such a
+/// one ([`end_started`]).
 pub(super) async fn present<S: Store>(
     shared: &Shared<S>,
     address: &str,
     started: Started,
 ) -> Result<Started, String> {
-    if !super::is_an_id(&started.held) {
-        let room = &started.machine;
-        said!(
-            "{address} sprouted on {room} what it holds as no id, refused: {}",
-            crate::node::stood::plain(&started.held)
-        );
-        return Err(format!(
-            "{room} answered its start as a hold that is no id, so this node names it \
-             by none and ends it by none: what {room} said is in this node's log, and \
-             whatever began there is its person's to end"
-        ));
-    }
     let of_it = |one: &Session| {
         matches!(one.state, State::Busy | State::Idle)
             && one.machine == started.machine

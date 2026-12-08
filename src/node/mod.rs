@@ -6800,6 +6800,59 @@ fn reopening(by: By, asked: &Start) -> Option<(String, String)> {
 /// How an agent's start held to its own ground is refused, after who asks.
 const LOOSER_REFUSED: &str = "so it starts nothing on looser ground";
 
+/// What the machine that runs a worker's gate or lend answers a
+/// start of `command` as, where it asks one ([`crate::gate::asked`]):
+/// `gate-` or `lend-` and the first twelve digits of the commit or
+/// id asked, which is no id a holder could have. This node knows
+/// each character of it before it asks.
+fn run_held_as(command: &[String]) -> Option<String> {
+    let (act, _, id) = crate::gate::asked(command).ok()?;
+    Some(format!("{}-{}", act.noun(), id.get(..12)?))
+}
+
+/// The session `answered`, what the start `admitted` was answered,
+/// names, where it names one and the hold it names is an id a
+/// holder could have ([`hold::is_an_id`])
+/// or exactly `run`, what a gate or a lend this node asked is held
+/// as ([`run_held_as`]); else this node's refusal of it, which
+/// names it by no character. What a machine
+/// answers as its hold is that machine's word, and a hold is said
+/// back to cells beside words to run, so one that is no id is held
+/// to no name, kept in the book of starts as no hold and waited for
+/// nowhere: its start is kept as one that failed, which counts
+/// toward its asker's hour, and what that machine said goes to this
+/// node's log once, plain and cut ([`stood::plain`]). From 8
+/// December 2026 until this, a cell's sprout alone was refused it,
+/// and only after the ask's name was held to it and the book kept
+/// it: a node started again answered an ask under that name with
+/// it, and a notice of that lane lost or idle repeated it.
+fn held_by_an_id(
+    answered: Reply,
+    run: Option<&str>,
+    admitted: &starts::Admitted,
+) -> Result<Started, String> {
+    let Response::Started(started) = answered? else {
+        return Err("it answered with no session".to_owned());
+    };
+    if hold::is_an_id(&started.held) || run == Some(started.held.as_str()) {
+        return Ok(started);
+    }
+    let room = &started.machine;
+    // Who asked is this node's own reading, held to an address's shape.
+    let asker = (admitted.starter()).filter(|one| forage::is_address(one));
+    said!(
+        "{room} answered a start {} asked as a hold that is no id, refused and kept as no \
+         hold: {}",
+        asker.unwrap_or("no cell"),
+        stood::plain(&started.held)
+    );
+    Err(format!(
+        "{room} answered its start as a hold that is no id, so this node names it by none \
+         and ends it by none: what {room} said is in this node's log, and whatever began \
+         there is its person's to end"
+    ))
+}
+
 /// `answered`, where a reopening held to its asker's ground for being
 /// another's, as `within` says, says who may reopen it rather than only
 /// that the ground is looser.
@@ -16109,9 +16162,15 @@ impl<S: Store> Shared<S> {
             once::Joined::Leads(lead) => {
                 if let Some((machine, held)) = self.starts.landed(by, started_by, said, at) {
                     drop(lead);
+                    // The book may be from before no hold that is no
+                    // id was kept in it ([`held_by_an_id`]).
+                    let held = match stood::repeated(&held) {
+                        Some(held) => format!("as {held}"),
+                        None => stood::NO_ID.to_owned(),
+                    };
                     return ControlFlow::Break(Err(format!(
                         "it started already under that name, before this node last started: \
-                         {machine} holds it as {held}"
+                         {machine} holds it {held}"
                     )));
                 }
                 ControlFlow::Continue((Some(lead), None))
@@ -16366,6 +16425,7 @@ impl<S: Store> Shared<S> {
             None => (None, None),
         };
         let dropped = self.drops_fence(by, reopening.as_ref(), within.as_ref(), whither);
+        let run = run_held_as(&asked.command);
         asked.may_cost &= !dropped;
         let fence = if dropped { None } else { fence_of(by) };
         let resumes = Self::brought_there(reopened, on, &mut asked, whither);
@@ -16428,11 +16488,7 @@ impl<S: Store> Shared<S> {
             }
             (Whither::Here, _) => self.here(asked, fence, by != By::Person).await,
         };
-        let started = match says_who(answered, within) {
-            Ok(Response::Started(started)) => Ok(started),
-            Ok(_) => Err("it answered with no session".to_owned()),
-            Err(why) => Err(why),
-        };
+        let started = held_by_an_id(says_who(answered, within), run.as_deref(), &admitted);
         // Its lead ends first, so the joins counted till then are kept
         // on its line, those asked before it was admitted among them.
         let joined = lead.map_or(0, |lead| {
