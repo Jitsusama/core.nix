@@ -131,8 +131,8 @@ filled them was runs that told nobody anything new.
   (`--name-only`, as `merge-net needs` and the net's comparison ask)
   isn't run and doesn't wait: it ends 75 at once, saying where to take
   it, which is the first line of the machine's file where it has one.
-  One run with `NIX_OFFLOAD_WAITS_HERE=1` waits its turn instead, as
-  the merge train's candidate, `merge-net ready`'s run again and
+  A run that builds, with `NIX_OFFLOAD_WAITS_HERE=1`, waits its turn
+  instead, as the merge train's candidate, `merge-net ready`'s run again and
   main's keeper are: no session reads their words to take them
   elsewhere. While it waits a run that doesn't wait is turned away
   though a turn is free, so the next turn let go is the waiting run's.
@@ -163,7 +163,8 @@ filled them was runs that told nobody anything new.
   passes what its asker set on only to a run that builds: one that
   builds nothing waits for nothing, so it carries none of it, and a
   session that set `0` still has `merge-net needs` answered from a
-  free turn. A base kept ahead is sent `1` whatever was set. The
+  free turn. Where the word dropped was `1` it says so, and a run that
+  builds with `1` is told it waits. A base kept ahead is sent `1` whatever was set. The
   variable set to no word asks nothing and is handed to no run, and
   a gate so started waits behind as one that set none does. A
   waiting gate ends

@@ -391,11 +391,16 @@ fn a_word_about_waiting_reaches_only_a_run_it_can_mean_something_to() {
     fs::write(stand_in.path("clean"), "").expect("written");
     fs::write(stand_in.path("takes-builds-itself"), "").expect("written");
     fs::write(stand_in.path("takes-never-ask"), "").expect("written");
+    let dropped = std::cell::Cell::new(false);
     let told = |more: &[&str], value: &str| {
         let words = [&["--system", "x86_64-linux"], more].concat();
+        // Council 000059, F5: what an earlier run was sent is taken away,
+        // so a run that was never sent can't pass on that one's word.
+        fs::write(stand_in.path("changed-waits"), "not sent\n").expect("written");
         let ran = stand_in.run_told(&words, &[("NIX_OFFLOAD_WAITS_HERE", value)]);
         let said = text(&ran.stderr);
         assert!(ran.status.success(), "{value:?} {more:?}: {said}");
+        dropped.set(said.contains("isn't passed on"));
         let sent = fs::read_to_string(stand_in.path("changed-waits")).expect("it was sent");
         (sent, said.contains("which it waits for"))
     };
@@ -411,19 +416,21 @@ fn a_word_about_waiting_reaches_only_a_run_it_can_mean_something_to() {
         ("0", ("0\n", false)),
         ("", ("after\n", true)),
         ("no", ("no\n", false)),
-        ("1", ("1\n", false)),
+        ("1", ("1\n", true)),
     ] {
         assert_eq!(
-            told(&[], value),
-            (built.0.to_owned(), built.1),
+            (told(&[], value), dropped.get()),
+            ((built.0.to_owned(), built.1), false),
             "{value:?}: a run that builds was sent another word than its asker's, where \
-             the asker set one, or was told wrongly whether it waits"
+             the asker set one, was told wrongly whether it waits for a turn, or was told \
+             its word isn't passed on"
         );
         assert_eq!(
-            told(&["--name-only"], value),
-            ("unset\n".to_owned(), false),
+            (told(&["--name-only"], value), dropped.get()),
+            (("unset\n".to_owned(), false), value == "1"),
             "{value:?}: a run that builds nothing was sent the variable, for a wait it \
-             never makes, or was told it waits behind"
+             never makes, was told it waits, or wasn't told alone where its asker's \
+             word to wait was dropped"
         );
         assert_eq!(
             told(&["--keep-base"], value),
