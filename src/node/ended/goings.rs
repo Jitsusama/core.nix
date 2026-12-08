@@ -1,0 +1,173 @@
+//! What a node knows of the goings elsewhere, for telling of lost
+//! lanes ([`super::lost`]): the order it knew them in, and when it
+//! first knew each session gone.
+
+use std::collections::HashMap;
+
+use crate::node::ended::lost::stub;
+use crate::record::Session;
+
+/// The goings elsewhere this node knows, each until [`UNLISTED_FOR`]
+/// looks have lacked it: of each machine's latest going of a
+/// session, the time its last word said and the look at which this
+/// node first knew it gone.
+///
+/// It is what tells a word from before a going from one after it
+/// where two machines' clocks differ. A store keeps one word of a
+/// session, so a lane's word on the machine it was carried to stands
+/// here only once the word of the machine it left was let go, and
+/// this node knows that earlier going at an earlier look. Until 8
+/// December 2026 the two words' own times were all that was read, so
+/// a lane carried from a machine whose clock ran ahead and lost
+/// where it landed read as carried on from there, or as moved on
+/// where the older word stood again, and its starter was never told.
+/// A node that first knows both goings at one look, as one just
+/// started does, still has the two times alone.
+///
+/// The looks are counted, never timed, and a going is kept though a
+/// look's list lacks it: as it landed on 8 December the order was
+/// this machine's clock at each look and a going missing from one
+/// look was known anew at the next, so a clock set back here, or one
+/// machine's goings unread for a look, read a true carry on as from
+/// before, and its starter was told of a loss where it left. Until
+/// the mend after that one a going was still forgotten by this
+/// machine's clock, eight days from when it was first known and
+/// listed or not, so one look under a clock days ahead forgot the
+/// order of them all.
+#[derive(Debug, Default)]
+pub(super) struct Goings {
+    /// How many looks have taken goings in.
+    looks: u64,
+    /// By the going's machine and session: what its last word said
+    /// of when, the look this node first knew it at, and the last
+    /// look whose list held it, by which it is forgotten.
+    known: HashMap<(String, String), (jiff::Timestamp, u64, u64)>,
+}
+
+/// How many looks may lack a going, or when a session was first
+/// known gone, before it is forgotten: eight days of them at a look
+/// a minute, past the week a store keeps what a session last said as
+/// it went. Looks are counted, since this machine's clock may be set
+/// anywhere, and none counts against what a list still holds.
+const UNLISTED_FOR: u64 = 11_520;
+
+impl Goings {
+    /// Takes in `gone` as one more look: a going new to this node,
+    /// or one whose machine now says another time than it did, is
+    /// known from this look. One the list lacks is kept, since a
+    /// list that read short lacks what still went, until
+    /// [`UNLISTED_FOR`] looks have lacked it; one whose time reads as
+    /// none is forgotten. A stub that went says nothing of where its
+    /// session did.
+    pub(super) fn take(&mut self, gone: &[Session]) {
+        self.looks += 1;
+        let looks = self.looks;
+        for one in gone.iter().filter(|one| !stub(one)) {
+            let key = (one.machine.clone(), one.id.clone());
+            let Ok(said) = one.at.parse::<jiff::Timestamp>() else {
+                self.known.remove(&key);
+                continue;
+            };
+            match self.known.get_mut(&key) {
+                Some((was, _, listed)) if *was == said => *listed = looks,
+                _ => {
+                    self.known.insert(key, (said, looks, looks));
+                }
+            }
+        }
+        self.known
+            .retain(|_, (_, _, listed)| looks - *listed < UNLISTED_FOR);
+    }
+
+    /// Whether `other`, a word of the session `gone` under another
+    /// machine, is from before `gone` went: no later, by its own
+    /// machine's clock, than a going from that machine this node
+    /// knew at an earlier look than it knew `gone`. Such a word was
+    /// written before the lane stood where it went from, so it shows
+    /// where the lane was, never where it went. A look's list holds
+    /// one going of a machine and session, the latest, so the going
+    /// known for `other`'s machine is the one `other` is a word of or
+    /// a later one, and a word no later than it is no later than
+    /// either.
+    pub(super) fn before(&self, gone: &Session, other: &Session) -> bool {
+        let known = |one: &Session| {
+            let key = (one.machine.clone(), one.id.clone());
+            self.known.get(&key).map(|(said, first, _)| (*said, *first))
+        };
+        let (Some((_, since)), Some((last, earlier))) = (known(gone), known(other)) else {
+            return false;
+        };
+        let written = other.at.parse::<jiff::Timestamp>();
+        written.is_ok_and(|written| written <= last) && earlier < since
+    }
+}
+
+/// When this node first knew each session elsewhere gone, each kept
+/// until [`UNLISTED_FOR`] looks have lacked it: a link says a session
+/// ended and keeps what it last said, never when it took it away.
+///
+/// Until the mend after 8 December 2026's it was made anew from each
+/// look's list. A list may read short, and a store that can't list
+/// what went answers an empty one, so after one such look every
+/// going of the week was first known gone at the next: settled ten
+/// minutes on and within the day again, and a loss told days before
+/// was told again. And a lane lost, brought back and lost again
+/// between two looks kept when it first went, past the day a loss is
+/// told within, so its second loss was told to nobody.
+#[derive(Debug, Default)]
+pub(super) struct Noticed {
+    /// How many looks there have been.
+    looks: u64,
+    /// By the session's machine and id: when this node first knew it
+    /// gone, the time its machine then said of it, as it was written,
+    /// and the last look whose list held it.
+    since: HashMap<(String, String), (jiff::Timestamp, String, u64)>,
+}
+
+impl Noticed {
+    /// Each of `gone` with when this node first knew it gone: `now`
+    /// for one new to it, or one whose machine says another time of
+    /// it than it did, which is another going; and for one gone
+    /// before its first look, when its presence was last written,
+    /// else `now`. One a look's list lacks is kept, since a list that
+    /// read short lacks what still went, until [`UNLISTED_FOR`] looks
+    /// have lacked it. One whose session `stands` again, by its id,
+    /// is forgotten and left out: a store keeps what a session last
+    /// said as it went for a week, though it came back, so one that
+    /// came back and went again under the same time would else be
+    /// judged by when it first went.
+    pub(super) fn since(
+        &mut self,
+        gone: Vec<Session>,
+        stands: &dyn Fn(&str) -> bool,
+        now: jiff::Timestamp,
+    ) -> Vec<(Session, jiff::Timestamp)> {
+        let first = self.looks == 0;
+        self.looks += 1;
+        let looks = self.looks;
+        self.since.retain(|(_, id), _| !stands(id));
+        let mut known = Vec::new();
+        for one in gone {
+            if stands(&one.id) {
+                continue;
+            }
+            let key = (one.machine.clone(), one.id.clone());
+            let since = match self.since.get_mut(&key) {
+                Some((since, said, listed)) if *said == one.at => {
+                    *listed = looks;
+                    *since
+                }
+                _ => {
+                    let written = one.at.parse::<jiff::Timestamp>().ok();
+                    let since = written.filter(|_| first).unwrap_or(now);
+                    self.since.insert(key, (since, one.at.clone(), looks));
+                    since
+                }
+            };
+            known.push((one, since));
+        }
+        self.since
+            .retain(|_, (_, _, listed)| looks - *listed < UNLISTED_FOR);
+        known
+    }
+}

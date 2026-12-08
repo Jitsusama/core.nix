@@ -47,6 +47,7 @@ use crate::record::{Session, State};
 
 pub mod asked;
 pub mod every;
+mod goings;
 pub mod lost;
 pub mod relayed;
 pub mod seats;
