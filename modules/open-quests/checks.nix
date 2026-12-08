@@ -86,13 +86,19 @@ onLinux {
 
   # A record lays as a page that shows its words as text, each character
   # escaped, loading and running nothing, without control and format
-  # characters, and says when the record came and, once that is two
-  # hours past, that none has come since; a page nobody changed isn't
-  # written again; a record caught half-written or empty, one that is a
-  # link, no plain file or too large, and one whose time no clock tells
-  # each leave the last page standing; a link laid where the page goes,
-  # or left by a pass that was stopped, is replaced and never written
-  # through; and no record or no folder fails saying why
+  # characters, and says when the record came and, from a minute past
+  # two hours on, that none has come since; a page nobody changed isn't
+  # written again; the last whole record is kept as it came; a record
+  # caught half-written or empty, one whose last line ends a longer one,
+  # one that is a link, no plain file or too large, and one dated before
+  # any came or over ten minutes ahead of the clock each fail the pass
+  # and lay the last whole record with why the one sent since can't be
+  # shown and how old it is, or with none kept a page that says why; a
+  # record that is gone lays the kept one, or a page that says none has
+  # come, and passes; a record that can't be kept is laid and fails the
+  # pass; a link laid where the page goes, or left by a pass that was
+  # stopped, is replaced and never written through; and no folder for
+  # the page fails saying what makes one
   # (tests/open-work-page-test.py), as the command itself, built.
   open-work-page-shows-the-record-as-text =
     pkgs.runCommandLocal "open-work-page-shows-the-record-as-text"
@@ -135,22 +141,26 @@ onLinux {
       program = "${pkgs.callPackage ./page.nix { }}/bin/open-work-page";
     in
     holds "open-work-is-laid-as-a-page-as-it-comes"
-      "An account that names a folder for the list of open quests and serves local sites doesn't lay the record that comes back into it as their open-work page every quarter of an hour, fails before a record has come, lays it by another program, outside background.slice or with no bound on its memory or its time, sees more of the account's than the record's folder to read and the page's to write, reaches a network, misses a quarter slept through, has a timer nothing starts or a folder nothing makes, or an account that serves no sites or names no folder lays the unit or its timer."
+      "An account that names a folder for the list of open quests and serves local sites doesn't lay the record that comes back into it as their open-work page every quarter of an hour, runs no pass while no record is there, lays it by another program, outside background.slice or with no bound on its memory or its time, keeps the last whole record where another account reads it, is given more of the account's home than the record's folder to read and the page's and its own state's to write, fails to start where the record's folder is not there, reaches a network, misses a quarter slept through, has a timer nothing starts or a folder nothing makes, or an account that serves no sites or names no folder lays the unit or its timer."
       (
         served.jitsusama.local-sites.documents == "${served.xdg.dataHome}/jitsusama/sites"
         && services.open-work-page.Service.Slice == "background.slice"
         && services.open-work-page.Service.MemoryHigh == "64M"
         && services.open-work-page.Service.RuntimeMaxSec == "1min"
-        && services.open-work-page.Unit.ConditionPathExists == "/kept/ledger/open-work.txt"
+        && !(services.open-work-page.Unit ? ConditionPathExists)
+        && services.open-work-page.Service.StateDirectory == "open-work-page"
+        && services.open-work-page.Service.StateDirectoryMode == "0700"
         && services.open-work-page.Service.ProtectSystem == "strict"
         && services.open-work-page.Service.ProtectHome == "tmpfs"
         && services.open-work-page.Service.PrivateTmp
-        && services.open-work-page.Service.BindReadOnlyPaths == [ "/kept/ledger" ]
+        && services.open-work-page.Service.BindReadOnlyPaths == [ "-/kept/ledger" ]
         && services.open-work-page.Service.BindPaths == [ "-${page}" ]
         && !(services.open-work-page.Service ? ReadWritePaths)
         && services.open-work-page.Service.PrivateNetwork
         && services.open-work-page.Service.PrivateUsers
-        && line == "${program} lay --from /kept/ledger/open-work.txt --into ${page}"
+        &&
+          line
+          == "${program} lay --from /kept/ledger/open-work.txt --into ${page} --kept %S/open-work-page/open-work.txt"
         && timers.open-work-page.Timer.OnCalendar == "*:07/15"
         && timers.open-work-page.Timer.Persistent
         && timers.open-work-page.Install.WantedBy == [ "timers.target" ]

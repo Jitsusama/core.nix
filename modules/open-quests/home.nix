@@ -24,10 +24,13 @@
 # lays it as their open-work page (open-work-page.py says how), so the
 # page follows the record with no hand. The text is another machine's, so
 # the page is made here from it, every character escaped, and the unit
-# that makes it sees the record's folder and the page's and nothing else
-# of the account's. The page is this unit's alone to write: a row for it
-# among the sites' must ask for no strip, which the home would write into
-# it and the next pass take out again.
+# that makes it is given the record's folder, the page's and its own
+# state's and nothing else of the account's home. It keeps the last whole
+# record there, so a record that can't be shown, or is gone, leaves a
+# page that shows the last one and says how old it is. The page is this
+# unit's alone to write: a row for it among the sites' must ask for no
+# strip, which the home would write into it and the next pass take out
+# again.
 {
   config,
   lib,
@@ -110,33 +113,40 @@ let
   };
   paging = {
     services.open-work-page = {
-      Unit = {
-        Description = "Lays the record of open work as a page";
-        # No record has come yet on an account the other machine hasn't
-        # written to, which is no failure.
-        ConditionPathExists = "${into}/open-work.txt";
-      };
+      # It runs with no record there too: one that never came, or came and
+      # is gone, has stopped coming, and only a pass can make the page say
+      # so.
+      Unit.Description = "Lays the record of open work as a page";
       Service = {
         Type = "exec";
-        ExecStart = lib.escapeShellArgs [
-          (lib.getExe (pkgs.callPackage ./page.nix { }))
-          "lay"
-          "--from"
-          "${into}/open-work.txt"
-          "--into"
-          page
-        ];
+        ExecStart = "${
+          lib.escapeShellArgs [
+            (lib.getExe (pkgs.callPackage ./page.nix { }))
+            "lay"
+            "--from"
+            "${into}/open-work.txt"
+            "--into"
+            page
+          ]
+        } --kept %S/open-work-page/open-work.txt";
         Slice = "background.slice";
+        # The last whole record, which the page is laid from when the one
+        # sent since can't be shown. It holds what the page shows.
+        StateDirectory = "open-work-page";
+        StateDirectoryMode = "0700";
         # The record is another machine's words, so what reads it is held
-        # to the two folders it is for. The whole tree is read-only to it
-        # and its temporary folder is its own; the home and the account's
-        # runtime folder, its sockets with it, are empty to it but for
-        # the record's folder, which it reads, and the page's, which it
-        # writes.
+        # to the folders it is for. The whole tree is read-only to it and
+        # its temporary folder is its own; a home under /home and the
+        # account's runtime folder, its sockets with it, are empty to it
+        # but for the record's folder, which it reads, and the page's and
+        # its own state's, which it writes. It still sees the machine's
+        # processes and shared memory, as any unit of the account does.
         ProtectSystem = "strict";
         ProtectHome = "tmpfs";
         PrivateTmp = true;
-        BindReadOnlyPaths = [ into ];
+        # A folder that isn't there is left out, and the page says no
+        # record has come.
+        BindReadOnlyPaths = [ "-${into}" ];
         # A folder that isn't there is left out, and the pass fails saying
         # the page can't be written.
         BindPaths = [ "-${page}" ];
