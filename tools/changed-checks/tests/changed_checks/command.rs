@@ -322,6 +322,22 @@ fn a_run_that_builds_where_the_machine_builds_for_itself_waits_behind_the_kept()
     fs::write(stand_in.path("clean"), "").expect("written");
     fs::write(stand_in.path("takes-builds-itself"), "").expect("written");
     let waits = || fs::read_to_string(stand_in.path("changed-waits")).expect("it was sent");
+    // Council 000046, F5: an older nix-offload reads the value as not
+    // waiting, so beside one the run was told it waits and was turned
+    // away. It is asked only of one that says it takes it.
+    let ran = stand_in.run(&["--system", "x86_64-linux"]);
+    let said = text(&ran.stderr);
+    assert!(ran.status.success(), "{said}");
+    assert_eq!(
+        waits(),
+        "\n",
+        "a run asked to wait behind of a nix-offload that doesn't say it takes that"
+    );
+    assert!(
+        !said.contains("which it waits for"),
+        "a run an older nix-offload turns away was told it waits: {said}"
+    );
+    fs::write(stand_in.path("takes-waits-behind"), "").expect("written");
     let ran = stand_in.run(&["--system", "x86_64-linux"]);
     let said = text(&ran.stderr);
     assert!(ran.status.success(), "{said}");
@@ -338,6 +354,23 @@ fn a_run_that_builds_where_the_machine_builds_for_itself_waits_behind_the_kept()
     assert!(
         !said.contains("which it waits for"),
         "a run that builds nothing was told it waits: {said}"
+    );
+    // F20: a gate's own value reaches what the gate starts; a run among
+    // those that builds nothing doesn't wait an hour behind for it.
+    let inherited = [("NIX_OFFLOAD_WAITS_HERE", "after")];
+    let ran = stand_in.run_told(&["--system", "x86_64-linux", "--name-only"], &inherited);
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    assert_eq!(
+        waits(),
+        "\n",
+        "a run that builds nothing kept the wait behind of the gate that started it"
+    );
+    let ran = stand_in.run_told(&["--system", "x86_64-linux"], &inherited);
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    assert_eq!(
+        waits(),
+        "after\n",
+        "a run that builds lost the wait it was given"
     );
     let declined = [("NIX_OFFLOAD_WAITS_HERE", "0")];
     let ran = stand_in.run_told(&["--system", "x86_64-linux"], &declined);

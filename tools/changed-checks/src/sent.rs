@@ -41,9 +41,15 @@ const BUILDS_ITSELF: &str = "builds-itself";
 const WAITS_HERE: (&str, &str) = ("NIX_OFFLOAD_WAITS_HERE", "1");
 
 /// The same variable's value for a run that builds: it waits its turn
-/// behind any run a turn is kept for, rather than being turned away. An
-/// older nix-offload reads the value as not waiting, as before.
+/// behind any run a turn is kept for, rather than being turned away. It
+/// is set only where nix-offload says it takes it ([`TAKES_BEHIND`]):
+/// an older one reads the value as not waiting, and the run would be
+/// told here that it waits while it was turned away.
 const WAITS_BEHIND: (&str, &str) = (WAITS_HERE.0, "after");
+
+/// The word `nix-offload there --takes` says where it has a run told
+/// [`WAITS_BEHIND`] wait.
+const TAKES_BEHIND: &str = "waits-behind";
 
 /// Where a run offered to another machine went.
 pub enum Went {
@@ -102,7 +108,14 @@ pub fn elsewhere(options: &Options, root: &str, base: &str, system: &str) -> Res
         }
     };
     let itself = said_builds_itself(&takes);
-    let waits = waits(options, itself, first, env::var_os(WAITS_HERE.0).is_some());
+    let asked = env::var_os(WAITS_HERE.0);
+    let behind = itself && takes.lines().any(|line| line == TAKES_BEHIND);
+    let waits = waits(options, behind, first, asked.is_some());
+    // Council 000046, F20: a gate's own value reaches whatever the gate
+    // starts, and a run among those that builds nothing would wait up to
+    // an hour behind, where its asker reads its answer within a minute.
+    let unasked =
+        !options.build && !options.keep_base && asked.is_some_and(|value| value == WAITS_BEHIND.1);
     if itself && waits == Some(WAITS_BEHIND) {
         eprintln!(
             "changed-checks: this machine builds for itself, so nix-offload runs it here in \
@@ -118,14 +131,19 @@ pub fn elsewhere(options: &Options, root: &str, base: &str, system: &str) -> Res
     } else {
         eprintln!("changed-checks: sending the run elsewhere; --here runs it on this machine");
     }
-    let status = Command::new("nix-offload")
+    let mut offload = Command::new("nix-offload");
+    offload
         .arg("there")
         .args(options.keep_base.then_some("--never-ask"))
         .args(first.then_some("--first"))
         .arg("--changed")
         .args(given(options, base, system))
         .envs(waits)
-        .current_dir(root)
+        .current_dir(root);
+    if unasked {
+        offload.env_remove(WAITS_HERE.0);
+    }
+    let status = offload
         .status()
         .map_err(|error| format!("running nix-offload: {error}"))?;
     Ok(match status.code() {
@@ -142,17 +160,20 @@ pub fn elsewhere(options: &Options, root: &str, base: &str, system: &str) -> Res
 /// How the run is told to wait for a turn where it runs, or none where
 /// it is left as its asker set it (`asked`) or is turned away at once: a
 /// base kept ahead waits with the runs a turn is kept for; a run that
-/// builds on a machine that builds for itself (`itself`) waits behind
-/// them, unless it goes first, which takes its turn from the others.
+/// builds, on a machine that builds for itself and has such a run wait
+/// (`behind`), waits behind them. One sent `first` is left as it was
+/// before 8 December, turned away with every turn held: nix-offload
+/// gives it no place ahead among the turns here, and the net, which
+/// alone may ask for it, says a run turned away as one of its own.
 fn waits(
     options: &Options,
-    itself: bool,
+    behind: bool,
     first: bool,
     asked: bool,
 ) -> Option<(&'static str, &'static str)> {
     if options.keep_base {
         Some(WAITS_HERE)
-    } else if itself && options.build && !first && !asked {
+    } else if behind && options.build && !first && !asked {
         Some(WAITS_BEHIND)
     } else {
         None

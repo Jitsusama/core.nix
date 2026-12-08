@@ -340,7 +340,10 @@ fn there_command(bin: &Path, offload: &Path, state: &Path) -> Command {
         .env_remove("NIX_OFFLOAD_MAC_GRANT")
         // Nor does the folder a run on a machine that builds for itself
         // was handed, where every test's run would keep its files.
-        .env_remove("NIX_OFFLOAD_CHECKOUTS");
+        .env_remove("NIX_OFFLOAD_CHECKOUTS")
+        // Nor whether the run of the tests was itself told to wait its
+        // turn, as one inside a gate is: a test that waits says so.
+        .env_remove("NIX_OFFLOAD_WAITS_HERE");
     command
 }
 
@@ -4143,7 +4146,7 @@ fn it_says_what_it_takes_a_word_a_line() {
     let every = concat!(
         "tree\napply\nout\nwants\nfolder\nchanged\nhere\n",
         "here-when-idle\nprint\nderivation\noutlive\nbulk\nnever-ask\nfirst\nrun\n",
-        "lent-only\n"
+        "lent-only\nwaits-behind\n"
     );
     assert_eq!(takes(), every);
     // #8091's second round, F42 and F63: changed-checks told a run this
@@ -4393,8 +4396,26 @@ impl Changed {
     ) -> (Output, Option<String>) {
         let given = self.bin.join("ssh-was-given");
         let _ = fs::remove_file(&given);
-        let ran = there_command(&self.bin, &self.offload, self.folder.path())
-            .args(before)
+        let ran = self
+            .to_run(before, arguments, more, settings)
+            .output()
+            .unwrap();
+        let sent = fs::read_to_string(&given)
+            .ok()
+            .map(|given| given.lines().nth(1).unwrap().to_owned());
+        (ran, sent)
+    }
+
+    /// The run `ran` starts, yet to start.
+    fn to_run(
+        &self,
+        before: &[&str],
+        arguments: &[&str],
+        more: &Path,
+        settings: &[(&str, &str)],
+    ) -> Command {
+        let mut run = there_command(&self.bin, &self.offload, self.folder.path());
+        run.args(before)
             .arg("--changed")
             .args(arguments)
             .env("NIX_OFFLOAD_EVALUATING_LONGEST", "5")
@@ -4402,13 +4423,8 @@ impl Changed {
             .env("NIX_OFFLOAD_MORE_DIR", more)
             .env("GIT_CONFIG_GLOBAL", &self.config)
             .env("GIT_CONFIG_NOSYSTEM", "1")
-            .envs(settings.iter().copied())
-            .output()
-            .unwrap();
-        let sent = fs::read_to_string(&given)
-            .ok()
-            .map(|given| given.lines().nth(1).unwrap().to_owned());
-        (ran, sent)
+            .envs(settings.iter().copied());
+        run
     }
 
     /// Commits `path` past main, as a change touching it, and says the
@@ -4996,6 +5012,76 @@ fn a_changed_run_that_waited_its_longest_here_is_sent_elsewhere_naming_who_held_
 /// to this machine, as changed-checks sets it.
 const WAITS_BEHIND: (&str, &str) = ("NIX_OFFLOAD_WAITS_HERE", "after");
 
+/// The first mark of a run waiting behind on `changed`'s machine.
+fn mark_behind(changed: &Changed) -> PathBuf {
+    changed
+        .folder
+        .path()
+        .join("nix-offload-there/changed_here-waits-behind-1")
+}
+
+/// Whether a run waits behind on `changed`'s machine: its mark says
+/// when it began to.
+fn waits_behind(changed: &Changed) -> bool {
+    fs::read_to_string(mark_behind(changed)).is_ok_and(|began| !began.trim().is_empty())
+}
+
+/// sh as the program that asks for a run and ends before it: it starts
+/// the command it is given, its words kept in `$SAID`, and ends once
+/// `$MARK` says the run waits, or ten seconds on.
+const ASKS_AND_ENDS: &str = r#""$@" 2> "$SAID" &
+looks=0
+while [ ! -s "$MARK" ] && [ "$looks" -lt 100 ]; do
+  sleep 0.1
+  looks=$((looks + 1))
+done
+"#;
+
+#[test]
+fn a_gate_waiting_behind_gives_up_once_the_program_that_started_it_has_ended() {
+    // Council 000046, F4 and F10: the case in `changed/turns` hands the
+    // wait a closure that says its asker ended; nothing started a run
+    // from a program that then ends. This does, as a deadline that ends
+    // changed-checks leaves its nix-offload: the run stops waiting,
+    // rather than take a turn an hour on for nobody.
+    let changed = Changed::new();
+    let (held, _) = four_held_here(&changed);
+    let said = changed.folder.path().join("orphan-said");
+    let settings = [WAITS_BEHIND, ("NIX_OFFLOAD_WAITS_HERE_LONGEST", "60")];
+    let run = changed.to_run(&[], &GATE_KEPT, Path::new(NO_SECOND), &settings);
+    let mut asker = Command::new("/bin/sh");
+    asker
+        .args(["-c", ASKS_AND_ENDS, "sh"])
+        .arg(run.get_program())
+        .args(run.get_args())
+        .current_dir(run.get_current_dir().unwrap())
+        .env("SAID", &said)
+        .env("MARK", mark_behind(&changed));
+    for (name, value) in run.get_envs() {
+        match value {
+            Some(value) => asker.env(name, value),
+            None => asker.env_remove(name),
+        };
+    }
+    let asked = asker.status().unwrap();
+    assert!(
+        asked.success(),
+        "the program that asks didn't run: {asked:?}"
+    );
+    let ended = "the program that asked for this run ended while it waited its turn here";
+    let gave_up = || fs::read_to_string(&said).is_ok_and(|said| said.contains(ended));
+    assert!(
+        within(30, gave_up),
+        "a gate whose asker ended waited on: {:?}",
+        fs::read_to_string(&said)
+    );
+    assert!(
+        !changed.bin.join("here-was-given").exists(),
+        "a gate whose asker ended ran all the same"
+    );
+    drop(held);
+}
+
 #[test]
 fn a_gate_that_waits_behind_the_kept_takes_the_turn_let_go_and_says_where_else_it_could_go() {
     // 8 December: a gate that met four held turns ended 75, and the
@@ -5010,9 +5096,12 @@ fn a_gate_that_waits_behind_the_kept_takes_the_turn_let_go_and_says_where_else_i
     std::thread::scope(|scope| {
         let gate =
             scope.spawn(|| changed.ran(&[], &GATE_KEPT, Path::new(NO_SECOND), &[WAITS_BEHIND]));
-        // Three seconds in which the run, turned away, would have ended:
-        // no event says a run still waits, only that none came.
-        std::thread::sleep(Duration::from_secs(3));
+        // Its mark says it waits, with when it began: under load three
+        // seconds could pass before the run had looked at all.
+        assert!(
+            within(30, || waits_behind(&changed)),
+            "a gate told to wait behind the kept made no mark that says when it came"
+        );
         assert!(
             !gate.is_finished() && !given.exists(),
             "a gate told to wait behind the kept didn't wait for a turn here"
@@ -5068,7 +5157,12 @@ fn a_gate_told_not_to_wait_is_turned_away_at_once_as_before() {
     let changed = Changed::new();
     let (held, _) = four_held_here(&changed);
     let began = test_pace::Timed::start();
-    let settings = [("NIX_OFFLOAD_WAITS_HERE", "0")];
+    // A longest wait of a second, so one that waited all the same ends
+    // here, saying so, rather than an hour on.
+    let settings = [
+        ("NIX_OFFLOAD_WAITS_HERE", "0"),
+        ("NIX_OFFLOAD_WAITS_HERE_LONGEST", "1"),
+    ];
     let (ran, _) = changed.ran(&[], &GATE_KEPT, Path::new(NO_SECOND), &settings);
     assert_eq!(ran.status.code(), Some(75), "{ran:?}");
     assert!(
@@ -5078,8 +5172,8 @@ fn a_gate_told_not_to_wait_is_turned_away_at_once_as_before() {
     );
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(
-        !said.contains("waits its turn"),
-        "a run told not to wait said it waits: {ran:?}"
+        !said.contains("waits its turn") && !said.contains("this run waited"),
+        "a run told not to wait said it waits, or waited: {ran:?}"
     );
     drop(held);
 }

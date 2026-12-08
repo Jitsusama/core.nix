@@ -310,14 +310,17 @@ fn a_run_waiting_behind_takes_no_turn_while_one_kept_to_the_machine_waits() {
 }
 
 #[test]
-fn a_run_that_doesnt_wait_is_turned_away_while_one_waits_behind() {
+fn a_run_that_doesnt_wait_takes_a_free_turn_though_one_waits_behind() {
     let turns = tempfile::tempdir().unwrap();
     // As above, for a run behind: its mark with every turn free.
-    let waiting = mark(turns.path(), BEHIND).expect("a mark behind couldn't be made");
-    let turned = here(turns.path(), None);
+    // Council 000046, F3: turned away for this mark, `merge-net needs`
+    // and the net's comparison had no answer while any gate queued.
+    let waiting = marked_behind(turns.path(), 1).expect("a mark behind couldn't be made");
+    let asked = here(turns.path(), None);
     assert!(
-        matches!(&turned, Here::Away(why) if why.contains("came before this one waits")),
-        "a run that doesn't wait took the turn one waiting behind was in line for: {turned:?}"
+        held_one(&asked),
+        "a run that doesn't wait was turned away from a free turn for a gate queued behind: \
+         {asked:?}"
     );
     let kept = here(turns.path(), Some(LONG));
     assert!(
@@ -325,6 +328,96 @@ fn a_run_that_doesnt_wait_is_turned_away_while_one_waits_behind() {
         "a run kept to the machine was held back by one waiting behind it: {kept:?}"
     );
     drop(waiting);
+}
+
+/// How many marks behind are held, their files under `turns`.
+fn marks_behind(turns: &Path) -> usize {
+    (1..=EACH)
+        .filter(|mark| {
+            let at = turns.join(format!("{BEHIND}-{mark}"));
+            crate::there::open_turn(&at, false)
+                .is_ok_and(|file| crate::there::taken_elsewhere(&file))
+        })
+        .count()
+}
+
+/// A time no run here began to wait before: a mark holding it came
+/// after every run a test starts.
+const LATER: u128 = u128::MAX - 1;
+
+#[test]
+fn a_run_behind_takes_no_turn_while_one_that_came_before_it_waits() {
+    let turns = tempfile::tempdir().unwrap();
+    // An earlier run's mark with every turn free: what a later one finds
+    // between a turn let go and the earlier run's next look.
+    let earlier = marked_behind(turns.path(), 1).expect("a mark behind couldn't be made");
+    let passed = here_saying(
+        turns.path(),
+        Some(behind(Duration::from_millis(1200))),
+        &mut |_| {},
+        &|| false,
+    );
+    assert!(
+        matches!(&passed, Here::Away(why) if why.contains("none came to it")),
+        "a run behind took the turn one that came before it was in line for: {passed:?}"
+    );
+    drop(earlier);
+    // A mark that says no time passes nobody: its run loses its place
+    // rather than the line its turn. In a folder of its own, since a
+    // mark let go keeps the time its last holder wrote.
+    let turns = tempfile::tempdir().unwrap();
+    let _unsaid = mark(turns.path(), BEHIND).expect("a mark behind couldn't be made");
+    let after = here(turns.path(), Some(behind(LONG.longest)));
+    assert!(
+        held_one(&after),
+        "a run behind was held back by a mark that says no time: {after:?}"
+    );
+}
+
+#[test]
+fn a_run_behind_is_not_passed_by_one_that_came_after_it() {
+    let turns = tempfile::tempdir().unwrap();
+    let mut held = four_here(turns.path());
+    thread::scope(|scope| {
+        let first = scope.spawn(|| here(turns.path(), Some(behind(LONG.longest))));
+        assert!(
+            given_back(|| marks_behind(turns.path()) == 1),
+            "a run waiting behind held no mark"
+        );
+        let _later = marked_behind(turns.path(), LATER).expect("a second mark couldn't be made");
+        held.pop();
+        let first = first.join().unwrap();
+        assert!(
+            held_one(&first),
+            "the run that came first had no turn, one let go and only a later run's mark \
+             beside its own: {first:?}"
+        );
+    });
+}
+
+#[test]
+fn a_fifth_run_behind_takes_the_mark_let_go_with_the_time_it_came() {
+    let turns = tempfile::tempdir().unwrap();
+    let mut held = four_here(turns.path());
+    let mut marks: Vec<_> = (0..EACH)
+        .map(|_| marked_behind(turns.path(), LATER).expect("a mark behind couldn't be made"))
+        .collect();
+    thread::scope(|scope| {
+        let fifth = scope.spawn(|| here(turns.path(), Some(behind(LONG.longest))));
+        // Two looks of its, unmarked, before a mark is let go.
+        thread::sleep(Duration::from_millis(1000));
+        marks.pop();
+        assert!(
+            given_back(|| marks_behind(turns.path()) == EACH as usize),
+            "a fifth run behind left the mark let go untaken"
+        );
+        held.pop();
+        let fifth = fifth.join().unwrap();
+        assert!(
+            held_one(&fifth),
+            "the fifth, which came before every time the marks say, had no turn: {fifth:?}"
+        );
+    });
 }
 
 #[test]

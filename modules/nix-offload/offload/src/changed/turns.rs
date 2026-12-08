@@ -18,6 +18,7 @@
 use std::fs;
 use std::io;
 use std::path::Path;
+use std::sync::OnceLock;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -63,6 +64,17 @@ const WAITING: &str = "changed_here-waits";
 
 /// What the marks of runs waiting behind those are named by.
 const BEHIND: &str = "changed_here-waits-behind";
+
+/// The program that started this one, as [`note_asker`] first read it.
+static ASKER: OnceLock<u32> = OnceLock::new();
+
+/// Keeps which program started this one, for a run that waits behind
+/// to tell when it has ended. `main` asks this first: read only as the
+/// wait begins, a parent that ended while the run was made ready reads
+/// as whatever took this process in, which never changes after.
+pub fn note_asker() {
+    ASKER.get_or_init(std::os::unix::process::parent_id);
+}
 
 /// What a run here is given: its turn, held while its files are, none of
 /// them where it couldn't be had and the run goes on without; or why it
@@ -113,16 +125,16 @@ impl Waits {
 /// its files under `turns`: one of [`EACH`], as a lent builder takes of
 /// one machine's. Until 4 December it took none, so as many evaluated
 /// at once as were asked: a gate that took nine minutes alone took 14
-/// to 33 beside three more. A session's isn't waited for: with all held
-/// it's [`Here::Away`] at once, for its asker to take the run to a
-/// machine with room, since a gate queued behind four is a queue, and
-/// the load is to be spread. One that `waits` does, as merge-net's
-/// train, its run again and main's keeper ask: no session reads their
-/// words to take the run elsewhere, so turned away, a candidate fell
-/// after half an hour and a run again was written down as a gate that
-/// failed. While it waits it holds a mark, and a session's run that
-/// finds one is turned away though a turn is free, so the turn let go
-/// is the waiting run's and not whichever looked first; it says who
+/// to 33 beside three more. A run that doesn't ask to wait isn't waited
+/// for: with all held it's [`Here::Away`] at once, for its asker to
+/// take the run to a machine with room. One that `waits` does, as
+/// merge-net's train, its run again and main's keeper ask: no session
+/// reads their words to take the run elsewhere, so turned away, a
+/// candidate fell after half an hour and a run again was written down
+/// as a gate that failed. While it waits it holds a mark, and a run
+/// that doesn't wait and finds one is turned away though a turn is
+/// free, so the turn let go is the waiting run's and not whichever
+/// looked first; it says who
 /// holds the turns as it starts to wait and every [`Waits::says`]
 /// after, and past [`Waits::longest`] it's turned away too, saying who
 /// held them, so four runs that hang don't stall the train unheard. A
@@ -133,15 +145,25 @@ impl Waits {
 /// that builds, which changed-checks asks for by itself: until 8
 /// December a fifth gate ended at once and its writer asked again, by
 /// hand, until a turn was free. It takes no turn while a run kept to
-/// this machine waits, so the train's place is as it was; it holds a
-/// mark of its own, so a run that doesn't wait is turned away while it
-/// does; it says where else it could go and how to be turned away
-/// instead; and it gives up once the program that asked for it has
-/// ended, since a gate nobody waits for would hold a turn for nobody.
-/// Among runs waiting behind there is no order: whichever looks first
-/// after a turn is let go has it.
+/// this machine waits, so the train's place is as it was. Its mark
+/// holds when it began to wait, and it takes no turn while a mark
+/// holds an earlier time, so runs behind go in the order they came. A
+/// fifth at once has no mark until one is let go: until then it passes
+/// none that came before it, and one that came after may pass it. A
+/// run that doesn't wait is not turned away for that mark:
+/// one that only names what it would build takes a turn that is free
+/// as it looks, ahead of the runs behind, since `merge-net needs` and
+/// the net's comparison read its answer within a minute, and turned
+/// away while any gate queued they would have none. It says where else
+/// it could go and how to be turned away instead. And it gives up once
+/// the program that started this one has ended, since a gate nobody
+/// waits for would hold a turn for nobody: that is changed-checks,
+/// which ends with the group a deadline or a stop ends. A script ended
+/// alone, its changed-checks left running, is not seen, and its gate
+/// waits and builds; no reading of the programs above it tells that
+/// from a gate started to outlive its shell.
 pub fn here(turns: &Path, waits: Option<Waits>) -> Here {
-    let asker = std::os::unix::process::parent_id();
+    let asker = *ASKER.get_or_init(std::os::unix::process::parent_id);
     here_saying(
         turns,
         waits,
@@ -187,13 +209,6 @@ fn moved(turns: &Path) -> io::Result<Result<fs::File, String>> {
                 .to_owned(),
         ));
     }
-    if someone_waits(turns, BEHIND) {
-        return Ok(Err(
-            "a run that came before this one waits for the next changed-checks turn here, so \
-             this one isn't run here and doesn't wait"
-                .to_owned(),
-        ));
-    }
     Ok(free(turns, HERE, EACH)?.0.ok_or_else(|| {
         format!(
             "this machine already runs {EACH} changed-checks runs of its own, so this one \
@@ -203,20 +218,57 @@ fn moved(turns: &Path) -> io::Result<Result<fs::File, String>> {
 }
 
 /// A turn here for a run that waits, if one is free: any, for a run
-/// kept to this machine; for one `behind` those, none while one of
-/// those waits, asked again with the turn in hand, since a kept run
-/// that began to wait between the asking and the taking would
-/// otherwise find its turn gone to a run behind it. A kept run that
-/// looked and has yet to make its mark is still passed in that instant.
-fn free_waiting(turns: &Path, behind: bool) -> io::Result<(Option<fs::File>, Vec<String>)> {
-    if behind && someone_waits(turns, WAITING) {
+/// kept to this machine; for one behind those, which began to wait at
+/// `behind`, none while one of those waits or a run behind that came
+/// before it does. Whether a kept run waits is asked again with the
+/// turn in hand, since one that began to wait between the asking and
+/// the taking would otherwise find its turn gone to a run behind it.
+fn free_waiting(turns: &Path, behind: Option<u128>) -> io::Result<(Option<fs::File>, Vec<String>)> {
+    let passed = |since: u128| someone_waits(turns, WAITING) || came_before(turns, since);
+    if behind.is_some_and(passed) {
         return Ok((None, Vec::new()));
     }
     let (turn, unusable) = free(turns, HERE, EACH)?;
-    if behind && turn.is_some() && someone_waits(turns, WAITING) {
+    if behind.is_some() && turn.is_some() && someone_waits(turns, WAITING) {
         return Ok((None, unusable));
     }
     Ok((turn, unusable))
+}
+
+/// The instant a run that has only now come is taken to wait from:
+/// after every mark's, so it passes no run whose mark is held as it
+/// looks.
+const JUST_CAME: u128 = u128::MAX;
+
+/// Whether a run waiting behind holds a mark that says it began to wait
+/// before `since`, in nanoseconds of the clock. A mark whose words
+/// can't be read as a time passes nobody, which costs its run only its
+/// place.
+fn came_before(turns: &Path, since: u128) -> bool {
+    use std::io::Read;
+    (1..=EACH).any(|mark| {
+        let at = turns.join(format!("{BEHIND}-{mark}"));
+        let Ok(mut file) = crate::there::open_turn(&at, false) else {
+            return false;
+        };
+        let mut began = String::new();
+        crate::there::taken_elsewhere(&file)
+            && file.read_to_string(&mut began).is_ok()
+            && began.trim().parse().is_ok_and(|began: u128| began < since)
+    })
+}
+
+/// A mark behind, held, with when its run began to wait written into
+/// it for [`came_before`] to read: none where four are held or it can't
+/// be made. Where the time can't be written the mark is held all the
+/// same and passes nobody.
+fn marked_behind(turns: &Path, since: u128) -> Option<fs::File> {
+    use std::os::unix::fs::FileExt;
+    let mark = mark(turns, BEHIND)?;
+    let _ = mark
+        .set_len(0)
+        .and_then(|()| mark.write_all_at(format!("{since}\n").as_bytes(), 0));
+    Some(mark)
 }
 
 /// A waiting run's turn here, or why it gave up: none was let go within
@@ -228,7 +280,7 @@ fn kept(
     left: &dyn Fn() -> bool,
 ) -> io::Result<Result<fs::File, String>> {
     let behind = waits.behind.is_some();
-    let (turn, unusable) = free_waiting(turns, behind)?;
+    let (turn, unusable) = free_waiting(turns, behind.then_some(JUST_CAME))?;
     if let Some(turn) = turn {
         return Ok(Ok(turn));
     }
@@ -238,6 +290,21 @@ fn kept(
             unusable.join("; ")
         ));
     }
+    // Held until the turn is, so no run that doesn't wait takes the one
+    // let go between two looks of this one's; from before a word is said,
+    // so a run behind never passes a kept run that is still saying its
+    // lines; and from before the holders are looked for, since that look
+    // holds each turn's file for an instant, which a run that doesn't
+    // wait would otherwise take for a turn held.
+    let since = behind.then(|| {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |since| since.as_nanos())
+    });
+    let mut held = match since {
+        Some(since) => marked_behind(turns, since),
+        None => mark(turns, WAITING),
+    };
     match &waits.behind {
         None => say(&format!(
             "this machine already runs {EACH} changed-checks runs of its own, and this one is \
@@ -251,16 +318,16 @@ fn kept(
             crate::there::WAITS_HERE.0
         )),
     }
-    // Held until the turn is, so no session's run takes the one let go
-    // between two looks of this one's; and from before the holders are
-    // looked for, since that look holds each turn's file for an instant,
-    // which a session's run would otherwise take for a turn held.
-    let _mark = mark(turns, if behind { BEHIND } else { WAITING });
     say(&format!("the turns are held by {}", holders(turns)));
     let (began, mut said) = (Instant::now(), Instant::now());
     loop {
-        if let (Some(turn), _) = free_waiting(turns, behind)? {
+        if let (Some(turn), _) = free_waiting(turns, since)? {
             return Ok(Ok(turn));
+        }
+        // A fifth behind takes the mark the first to go let go, with the
+        // time it came, so none that comes after it passes it for good.
+        if let (None, Some(since)) = (&held, since) {
+            held = marked_behind(turns, since);
         }
         if behind && left() {
             return Ok(Err(

@@ -473,6 +473,9 @@ fn main() -> ExitCode {
     // SAFETY: nothing has started a thread yet, and no dependency starts
     // one before `main`.
     unsafe { asking::never_ask() };
+    // Before anything that takes time, so a run that waits its turn
+    // behind can tell when the program that started it has ended.
+    changed::turns::note_asker();
     // Read lossily only to see whether help is asked: a word that isn't
     // text reaches the kit whole, which refuses it as asked wrongly (64)
     // where `env::args` would panic.

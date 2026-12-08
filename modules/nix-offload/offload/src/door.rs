@@ -455,17 +455,26 @@ mod tests {
     }
 
     /// Whether the other end of `ours`, closed a moment ago, is read
-    /// as having left within two seconds. A case beside this one that
-    /// starts a program holds every descriptor of this process from
-    /// its fork to its exec, the end just closed among them, so for
-    /// that moment the connection is still held: on 8 December these
-    /// cases failed 1, 3, 1 and 2 at a time in four whole runs on a
-    /// busy machine, and passed run alone. A door has no such sibling.
+    /// as having left, asked once, after up to two seconds for every
+    /// hold of that end to be gone. A case beside this one that starts
+    /// a program holds every descriptor of this process from its fork
+    /// to its exec, the end just closed among them, so for that moment
+    /// the connection is still held: on 8 December these cases failed
+    /// 1, 3, 1 and 2 at a time in four whole runs on a busy machine,
+    /// and passed run alone. A door has no such sibling. The wait reads
+    /// nothing, since `left` reads the connection to its end and a
+    /// second ask would find only that end, whatever the first found.
     fn left_soon(ours: &UnixStream) -> bool {
-        let until = std::time::Instant::now() + std::time::Duration::from_secs(2);
-        while !left(ours) && std::time::Instant::now() < until {
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
+        let mut asked = libc::pollfd {
+            fd: ours.as_raw_fd(),
+            events: 0,
+            revents: 0,
+        };
+        // SAFETY: poll is given the one pollfd above, which names a
+        // descriptor `ours` holds open, and is told there is one. Asked
+        // for no event, it comes back only for a hang-up or an error,
+        // or when its two seconds end; `left` then says which it was.
+        unsafe { libc::poll(&raw mut asked, 1, 2000) };
         left(ours)
     }
 
