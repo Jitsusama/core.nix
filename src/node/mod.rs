@@ -27863,13 +27863,13 @@ esac
             }),
             true,
         );
-        listed_in_e0d4(socket).await;
+        listed_in_e0d4(socket, 1).await;
         (held, holder, program)
     }
 
-    /// Answers once the node at `socket` lists a session as held in
-    /// `e0d4`.
-    async fn listed_in_e0d4(socket: &Path) {
+    /// Answers once the node at `socket` lists `sessions` of them as
+    /// held in `e0d4`.
+    async fn listed_in_e0d4(socket: &Path, sessions: usize) {
         let listing = socket.to_path_buf();
         let listed = tokio::task::spawn_blocking(move || {
             let mut client = Client::connect(&listing).expect("the client connects");
@@ -27879,7 +27879,8 @@ esac
                 let Ok(Ok(Response::Sessions(all))) = client.ask(&Request::Sessions) else {
                     panic!("the node lists its sessions");
                 };
-                if all.iter().any(|one| one.held.as_deref() == Some("e0d4")) {
+                let held = all.iter().filter(|one| one.held.as_deref() == Some("e0d4"));
+                if held.count() >= sessions {
                     return;
                 }
                 std::thread::sleep(Duration::from_millis(10));
@@ -27966,7 +27967,7 @@ esac
             }),
             true,
         );
-        listed_in_e0d4(&socket).await;
+        listed_in_e0d4(&socket, 1).await;
 
         let refused = ends_e0d4(&socket, P7001).await;
         assert!(
@@ -27978,6 +27979,60 @@ esac
         assert!(
             runs(holder) && runs(program) && held.join("e0d4.json").exists(),
             "the window's hold stands"
+        );
+    }
+
+    // Our council on that close (8 December): the hold above held no
+    // session of its own, so taking a join wherever one is listed
+    // first, beside the hold's own session, passed. The hold's own
+    // session is the one judged, here one WCJQSG doesn't orchestrate
+    // and which the node lists after HARBOR.
+    #[tokio::test]
+    async fn a_hold_is_judged_by_its_own_session_beside_one_that_says_it_joins_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let (_stop, _node, _client) =
+            orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
+        steward_claims(&socket).await;
+        let held = held_of(&socket);
+        let (holder, program) = joins_for_real(&held, "e0d4", "c7");
+        let _let_go = LetGo(vec![holder, program]);
+        let at = jiff::Timestamp::now().to_string();
+        store.start_here(
+            "t-stranger",
+            json!({
+                "session": "t-stranger", "addresses": ["STRNGR"],
+                "groups": ["#repo/mycelium"], "busy": false, "state": "listening",
+                "at": at, "fence": "strict", "wake": held.join("e0d4.wake"),
+            }),
+            true,
+        );
+        store.start_here(
+            "s-harbour",
+            json!({
+                "session": "s-harbour", "addresses": ["HARBOR"],
+                "groups": ["#orchestration/wcjqsg", "#repo/mycelium"],
+                "busy": false, "state": "listening", "at": at,
+                "quest": "QEST-20261115-HARBOR", "orchestratedBy": "WCJQSG",
+                "fence": "strict", "hosted": {"conversation": "c7"},
+                "owner": {"pid": P7003, "startTicks": started_at(P7003)},
+            }),
+            true,
+        );
+        listed_in_e0d4(&socket, 2).await;
+
+        let refused = ends_e0d4(&socket, P7001).await;
+        assert!(
+            refused
+                .as_ref()
+                .is_err_and(|why| why
+                    .contains("WCJQSG isn't proved to orchestrate the session held as e0d4")),
+            "the hold's own session is STRNGR's, which WCJQSG doesn't orchestrate: {refused:?}"
+        );
+        assert!(
+            runs(holder) && runs(program) && held.join("e0d4.json").exists(),
+            "the hold stands"
         );
     }
 
