@@ -459,7 +459,19 @@ fn speaks_with(
     }
     // One that goes at another commit says nothing of the run at this.
     // A log that isn't there is of no run started here, so none speaks.
-    std::fs::read_to_string(log(root, commit)).is_ok_and(|words| !passed(&words))
+    words(root, commit).is_some_and(|words| !passed(&words))
+}
+
+/// The words of the run started at `commit`, or none where none was
+/// started from here. They are read by the byte, since what a check
+/// says goes into them: read as text, one byte of it that is no UTF-8
+/// made the log read as no run, which neither spoke for the head nor
+/// was waited for while it went (council 000060, F26).
+fn words(root: &Path, commit: &str) -> Option<String> {
+    // A log that isn't there, or can't be read, is of a commit no run
+    // was started at from here.
+    let bytes = std::fs::read(log(root, commit)).ok()?;
+    Some(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 /// Whether one of the `gates` goes in the tree at `folder`.
@@ -475,9 +487,14 @@ fn gated(folder: &Path, gates: &[crate::going::Gate]) -> bool {
 pub enum Seen {
     /// It goes there.
     Going,
-    /// None goes there, or none that `ready` can see the end of.
-    Not,
-    /// The manager that would say gave no answer.
+    /// None was started from here, or the one that was has ended and
+    /// its log says how.
+    Over,
+    /// One was started and its log has no ending, yet none is seen
+    /// going there: it was stopped, or goes from another tree.
+    Gone,
+    /// The manager that would say gave no answer, or no door to it
+    /// took the ask: nothing is known of the run.
     Unasked,
 }
 
@@ -497,7 +514,7 @@ pub enum Seen {
 #[must_use]
 pub fn goes(commit: &str) -> Seen {
     let root = crate::state::State::from_env().root;
-    std::env::current_dir().map_or(Seen::Not, |here| {
+    std::env::current_dir().map_or(Seen::Gone, |here| {
         goes_with(&root, &here, commit, &Manager::of_the_user())
     })
 }
@@ -506,20 +523,20 @@ pub fn goes(commit: &str) -> Seen {
 /// reaches, for an asker whose state folder is `root`.
 fn goes_with(root: &Path, folder: &Path, commit: &str, manager: &Manager) -> Seen {
     if folder.file_name().is_none() {
-        return Seen::Not;
+        return Seen::Gone;
     }
-    let unended = |words: &String| !passed(words) && !failed(words);
-    // A log that isn't there, or can't be read, is of a commit no run
-    // was started at from here, which holds none to wait for.
-    let logged = std::fs::read_to_string(log(root, commit)).is_ok_and(|words| unended(&words));
-    if !logged {
-        return Seen::Not;
+    let unended = || words(root, commit).is_some_and(|words| !passed(&words) && !failed(&words));
+    if !unended() {
+        return Seen::Over;
     }
     match manager.reached(&["show", &unit(folder), SHOWN]) {
         Ok((_, shown)) if going_at(&shown) == Some(commit) => Seen::Going,
-        // No door reached a manager, so none holds a run here.
-        Ok(_) | Err(Failed::Refused(_)) => Seen::Not,
-        Err(Failed::Silent(_)) => Seen::Unasked,
+        // A run that ended between the two reads has said how by now.
+        Ok(_) if unended() => Seen::Gone,
+        Ok(_) => Seen::Over,
+        // Council 000060, F27: a door that refuses one look says no
+        // more of the run's end than a manager that gives no answer.
+        Err(Failed::Silent(_) | Failed::Refused(_)) => Seen::Unasked,
     }
 }
 
@@ -1306,9 +1323,10 @@ mod tests {
     fn a_run_started_promises_nothing_of_what_else_stands_before_the_merge() {
         for done in [Rerun::Start, Rerun::Restart] {
             let said = said(&done, "c1", Path::new("/logs/c1.log"), "stop it").unwrap_or_default();
-            let waits = "merge again from this tree, where the ask waits for the run to end";
+            let waits = "merge again from this tree, where the ask waits for the run to end, \
+                         or from any once it has passed";
             assert!(
-                said.contains(waits) && !said.contains("nothing more"),
+                said.ends_with(waits) && !said.contains("nothing more"),
                 "a run started was said to be all that stands before the merge, or its \
                  writer wasn't told that asking again from the tree waits for it: {said}"
             );
@@ -1523,7 +1541,7 @@ mod tests {
     fn seen_going(
         name: &str,
         at: &Path,
-        words: Option<&str>,
+        words: Option<&[u8]>,
         shown: Option<&str>,
     ) -> (Seen, Vec<String>) {
         let root = state(name);
@@ -1545,32 +1563,36 @@ mod tests {
     // for a head without being seen going would be waited for in
     // vain: a unit at another commit or one that ended, and a log
     // that says how its run ended, which the manager isn't asked of.
+    // Council 000060, F26: a check's output that is no UTF-8 made the
+    // log read as no run, though its run went.
     #[test]
     fn only_its_own_run_seen_going_at_the_head_is_one_to_wait_for() {
         let folder = Path::new("/trees/a-tree");
         let shown_at = |at: &str, state: &str| {
             format!("Description={AT}{at}\nActiveState={state}\nMainPID=7\n")
         };
-        let (going, failed) = ("along the way\n", ending("c1", Some(1)));
-        let passed = ending("c1", Some(0));
+        let (going, failed) = ("along the way\n".as_bytes(), ending("c1", Some(1)));
+        let (passed, torn) = (ending("c1", Some(0)), b"along \xff the way\n".as_slice());
         let (here, soon) = (shown_at("c1", "active"), shown_at("c1", "activating"));
         let (elsewhere, over) = (shown_at("c0", "active"), shown_at("c1", "inactive"));
         let ask = format!("show {} {SHOWN}", unit(folder));
         for (name, words, shown, goes) in [
-            ("goes-none", going, None, Seen::Not),
+            ("goes-none", going, None, Seen::Gone),
             ("goes-here", going, Some(&here), Seen::Going),
+            ("goes-torn", torn, Some(&here), Seen::Going),
             ("goes-soon", going, Some(&soon), Seen::Going),
-            ("goes-another", going, Some(&elsewhere), Seen::Not),
-            ("goes-over", going, Some(&over), Seen::Not),
-            ("goes-failed", failed.as_str(), Some(&here), Seen::Not),
-            ("goes-passed", passed.as_str(), Some(&here), Seen::Not),
+            ("goes-another", going, Some(&elsewhere), Seen::Gone),
+            ("goes-over", going, Some(&over), Seen::Gone),
+            ("goes-failed", failed.as_bytes(), Some(&here), Seen::Over),
+            ("goes-passed", passed.as_bytes(), Some(&here), Seen::Over),
         ] {
             let shown = shown.map(String::as_str);
             let (seen, asked) = seen_going(name, folder, Some(words), shown);
             let after = asked.iter().any(|asked| asked.ends_with(&ask));
+            let ended = goes == Seen::Over;
             assert_eq!(
                 (seen, after, asked.is_empty()),
-                (goes, words == going, words != going),
+                (goes, !ended, ended),
                 "{name}: whether a run is seen going, for ready to wait for, was misread, \
                  or the manager wasn't asked after the tree's unit where the log has no \
                  ending, and nothing where it has one: {asked:?}"
@@ -1582,22 +1604,37 @@ mod tests {
     // started at, or made from a folder that names no tree, asks the
     // manager nothing. And a manager that gives no answer is told
     // apart from one that shows no run: a wait under way goes on
-    // through one ask unanswered (council 000057, F1).
+    // through one ask unanswered (council 000057, F1), and through one
+    // every door refused (000060, F27).
     #[test]
     fn a_run_is_asked_after_only_where_one_was_started_and_silence_is_told_apart() {
         let folder = Path::new("/trees/a-tree");
         let here = format!("Description={AT}c1\nActiveState=active\nMainPID=7\n");
-        for (name, at, words) in [
-            ("goes-unlogged", folder, None),
-            ("goes-nameless", Path::new("."), Some("along the way\n")),
+        let going = b"along the way\n".as_slice();
+        for (name, at, words, none) in [
+            ("goes-unlogged", folder, None, Seen::Over),
+            ("goes-nameless", Path::new("."), Some(going), Seen::Gone),
         ] {
             let (seen, asked) = seen_going(name, at, words, Some(&here));
             assert!(
-                seen == Seen::Not && asked.is_empty(),
+                seen == none && asked.is_empty(),
                 "{name}: a run was seen going, or the manager asked, of a commit with \
                  no log of a run or from a folder that names no tree: {seen:?} {asked:?}"
             );
         }
+        let refused = state("goes-refused");
+        std::fs::create_dir_all(refused.join("reruns")).unwrap();
+        std::fs::write(log(&refused, "c1"), going).unwrap();
+        let doors = StandIns::new("rerun-goes-refused", "neither");
+        let unasked = doors.with(nothing, |manager| {
+            goes_with(&refused, folder, "c1", manager)
+        });
+        let _ = std::fs::remove_dir_all(&refused);
+        assert_eq!(
+            unasked,
+            Seen::Unasked,
+            "a manager every door refused the ask of was read as showing a run, or none"
+        );
         let root = state("goes-silent");
         std::fs::create_dir_all(root.join("reruns")).unwrap();
         std::fs::write(log(&root, "c1"), "along the way\n").unwrap();

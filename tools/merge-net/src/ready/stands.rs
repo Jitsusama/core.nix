@@ -50,29 +50,41 @@ fn mains_head() -> Result<String, String> {
 /// through [`yes`], so only where main still stood. The commit is named
 /// once: `HEAD`, asked of a tree that commits meanwhile, would have a
 /// later round weigh another head. The run `ready` started at it,
-/// where it goes, is waited for first (`turn.rs`), before main is
-/// read, so the head is weighed against the main that is once that
-/// run has ended.
+/// where it goes, is waited for first (`turn.rs`), before the head is
+/// weighed, so it is weighed against the main that is once that run
+/// has ended.
 pub fn asked(
     commit: &str,
     weigh: &dyn Fn(&str, &str) -> Result<ExitCode, String>,
 ) -> Result<ExitCode, String> {
     let commit = git(&["rev-parse", "--verify", &format!("{commit}^{{commit}}")])?;
-    after(super::turn::here(&commit), &|| {
+    after(super::turn::here(&commit, &|| held(&commit)), &|| {
         asked_with(&|main| weigh(&commit, main), &mains_head, &|line| {
             eprintln!("merge-net: {line}");
         })
     })
 }
 
+/// Whether origin's main, read now, already holds the head at `commit`:
+/// such a head is told nothing of it is left to merge, whatever run
+/// goes at it.
+fn held(commit: &str) -> bool {
+    // A main that can't be read holds nothing this can tell of: the
+    // head's run is waited for, and the weighing after it says why
+    // main can't be read.
+    mains_head().is_ok_and(|main| git(&["merge-base", "--is-ancestor", commit, &main]).is_ok())
+}
+
 /// What `weigh` answers once the head's own run was `waited` for, or
-/// no yes, unweighed, where that run still goes: the wait said so.
+/// no yes, unweighed, where that run wasn't seen to end or was stopped:
+/// the wait said which. A stopped run is weighed by no ask that waited
+/// for it, since weighing starts the run again (council 000060, F42).
 fn after(
     waited: super::turn::Waited,
     weigh: &dyn Fn() -> Result<ExitCode, String>,
 ) -> Result<ExitCode, String> {
     match waited {
-        super::turn::Waited::Still => Ok(ExitCode::FAILURE),
+        super::turn::Waited::Still | super::turn::Waited::Stopped => Ok(ExitCode::FAILURE),
         super::turn::Waited::Nothing | super::turn::Waited::Ended => weigh(),
     }
 }
@@ -188,6 +200,7 @@ mod tests {
             (Waited::Nothing, true),
             (Waited::Ended, true),
             (Waited::Still, false),
+            (Waited::Stopped, false),
         ] {
             let weighed = std::cell::Cell::new(false);
             let answer = after(waited, &|| {
