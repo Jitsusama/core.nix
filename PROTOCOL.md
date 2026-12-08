@@ -11680,10 +11680,14 @@ says both, so either is told if it ends with no end asked. An end
 that went to the link and was answered by nothing is noted as one
 answered is, since it may still end the hold there. A note holds
 for two days from when it was made, by this machine's clock as a
-going is judged, and is let go sooner where a look sees a session
-running in its hold ten minutes or more after it: an end takes a
-hold within seconds, so that one took nothing, which the log says,
-and the hold's loss after is told as any is.
+going is judged, and is let go sooner where ten looks of this node
+running, a minute apart, each see a session running in its hold,
+ten minutes or more after it: an end takes a hold within seconds,
+so that one took nothing, which the log says, and the hold's loss
+after is told as any is. The looks are counted, never timed, so one
+look at a presence not yet taken away, by a node that slept or
+whose clock was stepped through those minutes, lets none go; a node
+started again counts from none.
 A going seen to be a move on is kept there too, for eight days, a
 line of `machine`, `session`, `said` (the `at` of the presence that
 went) and `at`, so a later going from that machine is judged afresh;
