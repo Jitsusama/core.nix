@@ -1332,6 +1332,15 @@ add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
 expect 0 main folder-note "0 red first, 1 pin that passed before." \
   "as does a folder's README under src"
+# Only a note of that one name: another file under `src` that is
+# no Rust sets every pin aside, as a build may read it.
+git checkout -q -b folder-notes main
+echo 'words' > src/link/NOTES.md
+commit 'test(link): note what was found in the folder'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main folder-notes "touches src/link/NOTES.md, which isn't a test's alone" \
+  "a note of another name under src sets every pin aside"
 # One Rust names from the crate's folder stands, and so does one
 # named only in code a commit reverted here took away:
 git checkout -q -b named-from-top main
@@ -3415,6 +3424,19 @@ commit 'fix(src): make it hold'
 kept_run "${work}/tree" note-unread-base note-unread-edited
 kept 0 "red: holds" built-for "every target" \
   "a README.md is passed by only where every file Rust names could be read"
+# Only a note of that one name is passed by: another such file under
+# `src` or `tests`, which a test may take in whole in a way this
+# doesn't read, has every target built.
+git checkout -q -b notes-edited older
+add_test holds '#[test]'
+mkdir -p src/deep
+echo 'What was found here.' > src/deep/NOTES.md
+commit 'test(src): hold it, and note what was found'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+kept_run "${work}/tree" older notes-edited
+kept 0 "red: holds" built-for "every target" \
+  "a note of another name under src, edited by a test commit, has every target built"
 
 # A build folder named from a folder under the top is the one cargo
 # itself would read those words as, asked there.

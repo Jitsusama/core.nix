@@ -204,8 +204,16 @@ Programs run beside the repository rather than built into the command:
   HEAD builds every target. Main's code is so judged by a
   compiler run as no shipped build is, on threads; what lands is
   built by the suite at HEAD, with the compiler as it comes. A kept
-  place holds several gigabytes: empty one, leaving its `lock`, as
-  `flock -n red-first-kept/1/lock rm -rf red-first-kept/1/built`
+  place holds several gigabytes. A run takes the lowest place no
+  other holds, so a seat that runs one gate at a time under one
+  build folder fills place 1: keep that one. Place 2 and those
+  after it fill only where a run began under that folder while
+  another, or a program it left running, still held a lower place;
+  once those have ended they are spent. So is every place under a
+  build folder no gate of yours builds in any more, as the one a
+  clone had to itself once its head has landed. Empty a spent
+  place, leaving its `lock`, as
+  `flock -n red-first-kept/2/lock rm -rf red-first-kept/2/built`
   under the build folder, which fails while a run holds it. A
   `red-first-SUM` folder there is the build of a run that found no
   place to hold; remove it when no run of that tree is going. A test
