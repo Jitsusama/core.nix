@@ -447,6 +447,40 @@ QtObject {
             + "at a reading that holds far fewer",
             [keptOf[0][0] >= 100, keptOf[0][1] >= 100, keptOf[1], keptOf[2]],
             [true, true, [30, 20], [30, 20]]);
+        // A reading lets go by itself, and one with nothing of Slack's
+        // unread does too: what was kept stood until the next unread
+        // notice came, each holding its record.
+        ReadThere.readInSlack(manyIds, builds);
+        const filled = ReadThere.kept();
+        ReadThere.readInSlack(manyIds.slice(0, 20), builds.slice(0, 20));
+        const fewer = ReadThere.kept();
+        ReadThere.readInSlack(manyIds, builds);
+        ReadThere.readInSlack(manyIds.slice(0, 10).map(
+            notice => Object.assign({}, notice, { read: true })), builds.slice(0, 10));
+        check("a reading lets go of what is kept of the notices and messages no longer "
+            + "held, and one with nothing of Slack's unread does too",
+            [filled[0] >= 100, filled[1] >= 100, fewer, ReadThere.kept()],
+            [true, true, [20, 20], [0, 10]]);
+        // A message is worded once a record: its text is read at the first
+        // reading that comes to it, not again while its record is held,
+        // and anew once the daemon says it anew.
+        let textReads = 0;
+        const counting = () => Object.defineProperty(Object.assign({}, deploy), "text", {
+            enumerable: true,
+            get: () => {
+                textReads += 1;
+                return deploy.text;
+            }
+        });
+        const [sameOne, another] = [counting(), counting()];
+        ReadThere.readInSlack(deployNotice, [sameOne]);
+        const wordedOnce = textReads;
+        ReadThere.readInSlack(deployNotice, [sameOne]);
+        const wordedStill = textReads;
+        ReadThere.readInSlack(deployNotice, [another]);
+        check("a message's text is read once a record, and anew for a record said anew",
+            [wordedOnce > 0, wordedStill === wordedOnce, textReads === wordedOnce * 2],
+            [true, true, true]);
 
         // And those whose conversation Joel read in Slack past them, by
         // Slack's read mark for it, though no message held stands for them.
