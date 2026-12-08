@@ -91,21 +91,7 @@ in
       };
     in
     pkgs.runCommandLocal "every-connection-to-a-node-says-who-reads-it" { } ''
-      cd ${shell}
-      find . -name '*.qml' | sort | xargs awk '
-        FNR == 1 { inside = 0 }
-        /Daemon \{[ \t]*$/ { inside = 1; node = 0; named = 0; at = FILENAME ":" FNR; next }
-        inside && /nodePath|\/mycelium\// { node = 1 }
-        inside && /readBy: "[^"]|place: / { named = 1 }
-        inside && /^[ \t]*\}[ \t]*$/ {
-          inside = 0
-          if (node) count++
-          if (node && !named) { print at ": a connection to a node names no reader"; unnamed++ }
-        }
-        END {
-          print count + 0 " connections to a node, " unnamed + 0 " naming no reader"
-          exit unnamed > 0 || count == 0
-        }'
+      ${lib.getExe pkgs.bash} ${../tests/node-readers.sh} ${shell}
       touch $out
     '';
 
