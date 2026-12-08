@@ -157,6 +157,7 @@ Provider {
         socket: Quickshell.env("XDG_RUNTIME_DIR") && Sessions.realm !== ""
             ? `${Quickshell.env("XDG_RUNTIME_DIR")}/mycelium/${Sessions.realm}.sock` : ""
         kind: "carry"
+        readBy: "carries"
         live: false
         connects: socket !== ""
     }
