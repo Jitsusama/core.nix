@@ -11,28 +11,30 @@
 use super::*;
 
 /// Whether each of one look's asks, a machine and a quest, reaches,
-/// asked as the share asks them of the link.
+/// asked as the share asks them of the link for a look that judges
+/// afresh: by nothing a judging before it read.
 fn look(places: &Places, asked: &[(&str, &str)]) -> Vec<bool> {
     let pair = |(machine, quest): &(&str, &str)| ((*machine).to_owned(), (*quest).to_owned());
     let asked: Vec<(String, String)> = asked.iter().map(pair).collect();
-    reaches_by_marks(places, &asked.iter().collect::<Vec<_>>())
+    reaches_by_marks(places, &asked.iter().collect::<Vec<_>>(), "kestrel", true)
 }
 
 /// As [`look`], by the link with the machine `by`, which judges in
 /// the round its node's links share.
 fn round_look(places: &Places, by: &str, asked: &[(&str, &str)]) -> Vec<bool> {
-    let _ = by;
-    look(places, asked)
+    let pair = |(machine, quest): &(&str, &str)| ((*machine).to_owned(), (*quest).to_owned());
+    let asked: Vec<(String, String)> = asked.iter().map(pair).collect();
+    reaches_by_marks(places, &asked.iter().collect::<Vec<_>>(), by, false)
 }
 
 /// Has the round the links of `places`' node share be past its end.
 fn round_spent(places: &Places) {
-    let _ = places;
+    spend_round(places);
 }
 
 /// How long a round lasts at the most.
 fn round_lasts() -> Duration {
-    Duration::from_secs(2)
+    judged::ROUND
 }
 
 /// As [`look`], by the link with the machine `by`, for a judging
@@ -43,8 +45,9 @@ fn waited_look(
     wanted: std::time::Instant,
     asked: &[(&str, &str)],
 ) -> Vec<bool> {
-    let _ = (by, wanted);
-    look(places, asked)
+    let pair = |(machine, quest): &(&str, &str)| ((*machine).to_owned(), (*quest).to_owned());
+    let asked: Vec<(String, String)> = asked.iter().map(pair).collect();
+    judged::judged_since(places, &asked.iter().collect::<Vec<_>>(), by, true, wanted)
 }
 
 // KP0L6A eb2e9250, 8 December 2026: a node with 73 links judged for

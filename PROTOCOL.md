@@ -5940,7 +5940,18 @@ looks apart. One that waits reads as it was last judged, and as
 reaching nothing where it never was, and the log says once a link how
 many wait. A look that judged 4,096 took about a third of a second
 where it was measured, on an unoptimised build over a few hundred
-quests three deep, and the looks between judge none. An end holds at
+quests three deep, and the looks between judge none. What one
+judging reads of this machine's quests and marks, every other link
+of its node whose judging begins within two seconds after judges
+by too, and so does one that was waiting its turn since before
+that judging began; so a node with many links reads each about
+once in two seconds, and again as a look first says a quest, and
+not once a link. What a worker is told can so rest on a mark read
+up to two seconds before its own judging began: at its oldest it
+is two seconds older than it was, twelve seconds and that
+judging's length where it was ten and that. A look that first
+says a quest judges by nothing read before it was asked. The
+links of one node judge one at a time. An end holds at
 most 16,384 to judge for a link, four such looks' worth: the worker's
 own first, then each machine's in the order of their names. One past
 that is never judged and reads as reaching nothing, and the log says

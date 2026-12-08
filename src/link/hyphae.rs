@@ -71,6 +71,8 @@ use crate::share::ledger::{Ledgers, is_quest};
 use crate::wire::{AskedBy, Reply, Request, Response, View};
 use crosses::crossing;
 pub(super) use judged::reaches_by_marks;
+#[cfg(test)]
+pub(super) use judged::spend_round;
 use marks::{Live, Marks};
 use reads::{Reads, Stood};
 

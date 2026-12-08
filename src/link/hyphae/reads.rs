@@ -24,13 +24,20 @@ pub(super) struct Stood {
 /// no copy of itself.
 type Named = Result<Option<String>, (io::ErrorKind, String)>;
 
+/// The quests above one, nearest first, and, where the walk up
+/// ended at a README that couldn't be read, which and why.
+type Walked = (Vec<String>, Option<String>);
+
 /// What the walk reads of this machine's quests to judge by, each
 /// the same whichever machine is asked of: a quest's ledger, the
 /// quests its README and those above it name, and whether it keeps
 /// its documents home. Each is read once and kept for as long as
-/// this is: one look's judging, which asks of every machine this one
-/// made for every quest and read each README and ledger over for
-/// each. Whether a machine was given a quest, a quest was begun by a
+/// this is: one ask's answer, or one round's judging
+/// ([`super::judged`]), which asks of every machine this one made
+/// for every quest and read each README and ledger over for each.
+/// The walk up from a quest is kept whole too, so the next machine
+/// asked of walks none of it again. Whether a machine was given a
+/// quest, a quest was begun by a
 /// worker or its share was stopped is never read through here: each
 /// is asked through the walk's marks ([`super::marks::Marks`]), which
 /// an end's own ask reads as it weighs each, so no answer to an ask
@@ -44,6 +51,8 @@ pub(super) struct Reads {
     named: RefCell<HashMap<String, Named>>,
     /// Whether each keeps its documents home.
     kept_home: RefCell<HashMap<String, bool>>,
+    /// The walk up from each quest asked of.
+    above: RefCell<HashMap<String, Walked>>,
 }
 
 impl Reads {
@@ -71,10 +80,17 @@ impl Reads {
     /// The quests above `id` ([`Places::above_read`]), and, where the
     /// walk ended at a README that couldn't be read, which and why,
     /// as the log says it.
-    pub(super) fn above(&self, places: &Places, id: &str) -> (Vec<String>, Option<String>) {
+    pub(super) fn above(&self, places: &Places, id: &str) -> Walked {
+        if let Some(walked) = self.above.borrow().get(id) {
+            return walked.clone();
+        }
         let (above, ended) = places.above_named(id, |at| self.named_above(places, at));
         let ended = ended.map(|(top, error)| format!("{top}'s README can't be read: {error}"));
-        (above, ended)
+        let walked = (above, ended);
+        self.above
+            .borrow_mut()
+            .insert(id.to_owned(), walked.clone());
+        walked
     }
 
     /// The quest the README of the quest `id` names above it

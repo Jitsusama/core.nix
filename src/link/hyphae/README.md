@@ -22,11 +22,15 @@ as it weighs it.
 `judged.rs` holds one look's judging of which machines reach which
 quests, for the share to say to the machines this one made, and the
 reader it asks the marks through: each asked of the disk once for
-all the look judges, and kept no longer than that.
+all the links of the node that judge in one round, and kept no
+longer than that: two looks, but for a judging that waited its
+turn since before the round began, and over sooner as a link that
+judged in it judges again. A look that first says a quest judges
+by nothing read before it was asked.
 
 `reads.rs` holds what that walk reads of this machine's quests, a
 quest's ledger, the quests named above it and whether it keeps its
 documents home: the same whichever machine is asked of, so one look
 reads each once for every machine it judges, and keeps none of it
-past the look. What differs by machine, and each judgement, is asked
-every time.
+past the round its node's links judge in. What differs by machine,
+and each judgement, is asked every time.
