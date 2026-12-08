@@ -591,6 +591,58 @@ async fn only_a_sealed_table_naming_a_desk_has_one_fed() {
     );
 }
 
+// Under a runtime only since a node's standing up starts its
+// receptors' keeping; nothing here waits.
+#[tokio::test]
+async fn a_node_says_as_it_starts_whether_its_tables_desks_can_be_fed() {
+    let stood = desk_alone();
+    let given = Some(stood.receptors.clone());
+    let fed = "fed from what this node's receptors say";
+    let unfed = "and none is fed, since the table says no source a desk is fed from";
+    let bare = "and none is fed, since this node has no receptors' folder";
+    // What the table says, whether the node has a folder, what is
+    // said of its desk, and whether any cell is fed at all.
+    let cases = [
+        (r#"["github"]"#, true, fed, true),
+        (r#"["reviews"]"#, true, fed, true),
+        (r#"["slack"]"#, true, unfed, true),
+        (r#"["calls"]"#, true, unfed, true),
+        (r#"["slack", "calls"]"#, true, unfed, true),
+        ("[]", true, unfed, false),
+        (r#"["github"]"#, false, bare, false),
+        ("[]", false, bare, false),
+    ];
+    for (say, folder, said, feeds) in cases {
+        let table = stood.table(&desk_for("osprey-dev").replace(r#"["github"]"#, say));
+        let before = crate::lines::said().len();
+        let from = feeding::fed_from(&table, given.clone().filter(|_| folder));
+        assert_eq!(
+            crate::lines::said()[before..],
+            [format!(
+                "mycelium: desks the person's table names: 1, {said}"
+            )],
+            "a table saying {say} names a desk, with a folder: {folder}"
+        );
+        assert_eq!(
+            from,
+            given.clone().filter(|_| feeds),
+            "a table saying {say} feeds from the folder, where given: {folder}"
+        );
+    }
+    let none = stood.table(r#"{"say": ["github"]}"#);
+    let before = crate::lines::said().len();
+    assert_eq!(
+        feeding::fed_from(&none, given.clone()),
+        given,
+        "a table naming no desk feeds its cells all the same"
+    );
+    assert_eq!(
+        crate::lines::said()[before..],
+        [String::new(); 0],
+        "a table naming no desk had a line said of its desks"
+    );
+}
+
 /// What the desk's one cell was said so far: how many fyis, each
 /// from the receptor's cell, how many questions, each from the node
 /// itself, and the words of them all.

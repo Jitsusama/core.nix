@@ -100,6 +100,18 @@ fn desks_said(desks: usize, folder: bool, feeds: bool) -> Option<String> {
     Some(format!("desks the person's table names: {desks}, {fed}"))
 }
 
+/// Where a node is fed from as it starts, by the person's `table` and
+/// the receptors' `folder` it was given: said of its desks first, in
+/// the log, then the folder where the table says a source that feeds.
+#[allow(
+    clippy::missing_const_for_fn,
+    clippy::needless_pass_by_value,
+    dead_code
+)]
+pub(super) fn fed_from(_table: &Table, _folder: Option<PathBuf>) -> Option<PathBuf> {
+    None
+}
+
 impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// Feeds each item of a receptor the person's table names to the
     /// live cells whose quests claim it, as the receptors or the quests
@@ -761,7 +773,7 @@ mod tests {
             desks_said(2, true, false).as_deref(),
             Some(
                 "desks the person's table names: 2, and none is fed, since the table says no \
-                 source that feeds"
+                 source a desk is fed from"
             ),
             "desks a table can't feed aren't said unfed, with why"
         );
