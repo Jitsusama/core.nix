@@ -405,3 +405,58 @@ fn a_record_of_neither_shape_is_said_by_what_is_wrong_with_it() {
         "each is said by what is wrong with it: {said:?}"
     );
 }
+
+// Council 000135: a node taken back to a build from before the
+// hour's record and forward again holds a list of ids with a file
+// of what is older left beside it from before. Pinned as main
+// reads it: the list is the whole of the record, the file beside
+// it read by none, and the next keep writes that file over.
+#[test]
+fn a_file_of_what_is_older_left_beside_an_older_builds_list_is_read_by_none() {
+    let (_dir, store, claims, _messages) = kept();
+    let lately = sent_at(now() - 30 * MINUTE, 0);
+    let hours_ago = sent_at(now() - 180 * MINUTE, 1);
+    let left = sent_at(now() - 300 * MINUTE, 2);
+    let list = BTreeSet::from([lately, hours_ago.clone()]);
+    fs::write(claims.join("kestrel.held"), json!(list).to_string()).expect("a list");
+    let older = claims.join("kestrel.heldlong");
+    fs::write(&older, json!([left]).to_string()).expect("what was left beside it");
+    assert_eq!(
+        store.held_back("kestrel", 0),
+        list,
+        "the list is answered, and nothing of the file beside it"
+    );
+    store
+        .keep_held_back("kestrel", &list, 0)
+        .expect("what was held back is kept");
+    let written = fs::read_to_string(&older).expect("what is older reads");
+    assert_eq!(
+        (written, store.held_back("kestrel", 0)),
+        (json!([hours_ago]).to_string(), list),
+        "the keep writes what is older over what was left, and the record reads the same"
+    );
+}
+
+// The same council: a record that names none as not held holds
+// all the store holds of its hour, and one with no such list
+// holds only what it names. Pinned as main reads the two, with
+// nothing said of either.
+#[test]
+fn a_record_naming_none_unheld_holds_its_hour_and_one_with_no_such_list_none_of_it() {
+    let (_dir, store, claims, _messages) = kept();
+    let sent: BTreeSet<String> = (0..3)
+        .map(|nth| kept_sent(&store, 5 * MINUTE, nth))
+        .collect();
+    let all = json!({"at": now(), "but": [], "and": []}).to_string();
+    fs::write(claims.join("kestrel.held"), all).expect("one naming none unheld");
+    let none = json!({"at": now(), "and": []}).to_string();
+    fs::write(claims.join("tern.held"), none).expect("one with no such list");
+    let before = crate::lines::said().len();
+    assert_eq!(
+        (store.held_back("kestrel", 0), store.held_back("tern", 0)),
+        (sent, BTreeSet::new()),
+        "the first holds each of its hour, the second none"
+    );
+    let said = said_since(before);
+    assert!(said.is_empty(), "and nothing is said of either: {said:?}");
+}
