@@ -8606,6 +8606,7 @@ impl<S: Store> Shared<S> {
             kept_since: self.lost.kept_since(),
             coming_back: &|session| coming_back.contains(session),
             end_relayed: &|machine, held| self.lost.end_relayed(machine, held),
+            before: &|gone, other| self.lost.before(gone, other),
         };
         let gone = self.store.gone();
         let gone = gone

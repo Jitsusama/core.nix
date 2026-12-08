@@ -499,8 +499,11 @@ async fn a_landing_word_no_later_than_the_going_is_no_move_on() {
 // the lane from before it went, on a machine whose clock runs ahead,
 // reads later than the going. So it reads as a move on, and the
 // lane's loss where it went from is never told to its starter. Said
-// here so the cost is seen, and a mend of it fails this case and
-// says so. Our council 000141: by the file's line alone. That
+// here so the cost is seen. The mend of that day (the two cases at
+// this file's foot) sets such a word aside where this node knew it
+// gone before it knew the lane gone. Here it first hears the word
+// after the going, so it has the two times alone, and this case
+// holds what is left. Our council 000141: by the file's line alone. That
 // nobody is told at the end holds with no move on kept too, since
 // heron's word, once it goes, is a later going of the id from
 // another machine, and the lane reads as carried on; the case below
@@ -538,10 +541,11 @@ async fn an_older_word_under_a_clock_ahead_reads_as_a_move_on() {
 // the same silence with no look made while the older word stood, so
 // with no move on kept. A word of the lane that went from another
 // machine under a later time reads as the lane carried on, and its
-// going from tern is told to nobody, for the week that later going
-// is kept, which outlasts tern's own. Under a time before the going
-// the same word keeps nothing back. A mend of the move on alone
-// leaves the first turn as it is.
+// going from tern is told to nobody while that later going is kept.
+// Under a time before the going the same word keeps nothing back.
+// The mend of that day leaves the first turn as it is too: this
+// node first knows both goings at one look, so it can't say which
+// came first and has the two times alone.
 #[tokio::test]
 async fn an_older_word_gone_under_a_clock_ahead_reads_as_carried_on() {
     let went = jiff::Timestamp::now();
