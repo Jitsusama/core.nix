@@ -770,7 +770,7 @@ fn failed(ran: &Output, said: &str, seconds: u64) -> Unbuilt {
 mod again;
 #[cfg(test)]
 mod kept;
-mod parts;
+pub(super) mod parts;
 mod red;
 #[cfg(test)]
 pub(super) mod tests;
