@@ -5,11 +5,11 @@ stand-in host's unit in agents.slice starts a command that spins, and that comma
 in a session of its own, as Nix starts ssh to a builder. The sorter moves the command whole to
 jobs, where the kernel ends it first when memory runs out, while the host stays in its unit and a
 stand-in session beside it, in agents.slice, keeps waking on time. Through a call, which the sorter
-hears in the account's PipeWire, builds and jobs are held to a quarter of the processors, held
-again when something clears that mid-call, and let go once it ends. On a second machine, whose
-second core is named its efficient one, agents' work and builds run on that core alone, while
-Joel's own terminal work runs on either. The programs the units run are hosts.nix's, given as
-the `values` fixture.
+hears in the account's PipeWire, builds, jobs and agents are each held to a quarter of the
+processors, held again when something clears that mid-call, and let go once it ends. On a second
+machine, whose second core is named its efficient one, agents' work and builds run on that core
+alone, while Joel's own terminal work runs on either. The programs the units run are hosts.nix's,
+given as the `values` fixture.
 """
 
 from __future__ import annotations
@@ -38,9 +38,10 @@ LATEST_WAKE = 100_000
 CHILD = 1041
 # Where the stand-in session writes how late it woke, in alice's own home.
 LATE = "/home/alice/session-late"
-# The slices a call brakes: jobs in alice's account, builds in the system's.
+# The slices a call brakes: jobs and agents in alice's account, builds in the system's.
 JOBS = "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/jobs.slice"
 BUILDS = "/sys/fs/cgroup/build.slice"
+AGENTS = "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/agents.slice"
 # The period systemd writes in cpu.max beside a quota, or beside none, in microseconds.
 PERIOD = 100_000
 # How long the call program's stream may take to start running, as calls-vm-test.py gives it.
@@ -59,11 +60,11 @@ RECORDING = (
     '.[] | select(.info.props["application.process.binary"] == "zoom" and .info.state == "running")'
 )
 # The slices' names, as the sorter says them.
-BRAKED = ("jobs.slice", "build.slice")
+BRAKED = ("jobs.slice", "build.slice", "agents.slice")
 # What the sorter says once it finds a slice it braked let go mid-call and brakes it again.
 BRAKED_AGAIN = "Found {} let go mid-call, and braked it again."
-# What the sorter says once a call has ended and it has let go of both slices.
-LET_GO = "Let go of builds and jobs, no call on."
+# What the sorter says once a call has ended and it has let go of each slice.
+LET_GO = "Let go of builds, jobs and agents, no call on."
 # The sorter's journal, read as root.
 SORTER = "journalctl -b _SYSTEMD_USER_UNIT=jobs-sorter.service -o cat --no-pager"
 
@@ -135,7 +136,7 @@ def said(machine: BaseMachine) -> str:
     return "\n".join(
         machine.execute(command)[1]
         for command in (
-            f"head {JOBS}/cpu.max {BUILDS}/cpu.max",
+            f"head {JOBS}/cpu.max {BUILDS}/cpu.max {AGENTS}/cpu.max",
             SORTER,
             "journalctl -b _SYSTEMD_USER_UNIT=call.service -o cat --no-pager",
         )
@@ -143,9 +144,9 @@ def said(machine: BaseMachine) -> str:
 
 
 def held_to(machine: BaseMachine, cpu_max: str) -> None:
-    """Wait until both slices' cpu.max read cpu_max, saying what the sorter heard if they don't."""
+    """Wait until each slice's cpu.max reads cpu_max, saying what the sorter heard if it doesn't."""
     try:
-        for folder in (JOBS, BUILDS):
+        for folder in (JOBS, BUILDS, AGENTS):
             machine.wait_until_succeeds(f"grep -qx '{cpu_max}' {folder}/cpu.max", timeout=BRAKING)
     except Exception:
         print(said(machine))
@@ -168,16 +169,17 @@ def says_again(machine: BaseMachine, line: str, before: int) -> None:
         raise
 
 
-def test_a_call_keeps_builds_and_jobs_braked_till_it_ends(
+def test_a_call_keeps_builds_jobs_and_agents_braked_till_it_ends(
     up: BaseMachine, values: dict[str, Any]
 ) -> None:
-    """Through a call builds and jobs hold a quarter of the processors, held again if cleared."""
+    """Through a call builds, jobs and agents each hold a quarter of the processors, held again."""
     sleep = values["sleep"]
     sorter = up.succeed(user("show -P InvocationID jobs-sorter.service")).strip()
     try:
         # Work in each slice, so each is there to read, as builds' is while a build runs.
         up.succeed(f"systemd-run --slice=build.slice --unit=a-build {sleep} 1042")
         up.succeed(f"systemd-run -M alice@ --user --slice=jobs.slice --unit=a-job {sleep} 1043")
+        up.succeed(f"systemd-run -M alice@ --user --slice=agents.slice --unit=agent {sleep} 1046")
         processors = int(up.succeed("nproc"))
         quota = math.ceil(processors / 4) * PERIOD
         assert quota < processors * PERIOD, f"a quarter of {processors} processors is all of them"
@@ -210,10 +212,11 @@ def test_a_call_keeps_builds_and_jobs_braked_till_it_ends(
             print(up.execute(f"su - alice -c '{dump}'")[1])
             raise
         held_to(up, braked)
-        # Something clears both brakes mid-call, as a set-property naming no quota does.
+        # Something clears each brake mid-call, as a set-property naming no quota does.
         before = {name: times_said(up, BRAKED_AGAIN.format(name)) for name in BRAKED}
         up.succeed(user("set-property --runtime jobs.slice CPUQuota="))
         up.succeed("systemctl set-property --runtime build.slice CPUQuota=")
+        up.succeed(user("set-property --runtime agents.slice CPUQuota="))
         for name, times in before.items():
             says_again(up, BRAKED_AGAIN.format(name), times)
         held_to(up, braked)
@@ -222,13 +225,14 @@ def test_a_call_keeps_builds_and_jobs_braked_till_it_ends(
         says_again(up, LET_GO, let_go)
         held_to(up, free)
         # The sorter let go itself, the one that braked, not by ending and having its stop clear
-        # both, nor a restarted one finding no call.
+        # each, nor a restarted one finding no call.
         still = up.succeed(user("show -P InvocationID jobs-sorter.service")).strip()
         assert still == sorter, f"the sorter was started again mid-test: {sorter} then {still}"
     finally:
         up.execute(user("stop call.service"))
         up.execute("systemctl stop a-build.service")
         up.execute(user("stop a-job.service"))
+        up.execute(user("stop agent.service"))
 
 
 # The cores the pinned machine names as its efficient ones, as hosts.nix gives them, and all of

@@ -509,6 +509,24 @@ in
     );
   };
 
+  options.jitsusama.slices.callBrake = lib.mkOption {
+    description = ''
+      The share of the processors a call holds a slice to, as a whole
+      percentage, for each slice named: jobs.slice, build.slice or
+      agents.slice, the three jobs-sorter brakes through a call
+      (jobs-sorter/src/brake.rs). One not named is held to a quarter, so
+      the three leave a quarter of the processors to the call and what
+      Joel uses beside it. The share is rounded up to whole processors,
+      and a slice is never held under one. Any other name is refused by
+      the sorter as it starts.
+    '';
+    default = { };
+    example = {
+      "agents.slice" = 12;
+    };
+    type = lib.types.attrsOf (lib.types.ints.between 1 100);
+  };
+
   options.jitsusama.slices.writebackThrottle = lib.mkOption {
     description = ''
       The kernel's writeback throttle's latency goal on each disk named, by
@@ -1191,8 +1209,9 @@ in
             # that too does it wait, frozen as it starts, five minutes at
             # most. Through a call, which pw-dump hears as a program
             # recording a microphone, three eighths stay, and nothing held
-            # or ranked comes into the call; build.slice and jobs.slice
-            # are held to a quarter of the processors till it ends. For ten
+            # or ranked comes into the call; build.slice, jobs.slice and
+            # agents.slice are each held to a quarter of the processors,
+            # or the share callBrake gives one, till it ends. For ten
             # minutes after a call or ten quiet minutes, starts come in two
             # a minute, and none while memory stalls past 5%, so what a hold
             # kept back doesn't start together; while memory has room, none
@@ -1221,8 +1240,9 @@ in
             "agents.slice"
             "--calls"
             (lib.getExe' pkgs.pipewire "pw-dump")
-            # The hourly test call (modules/call-under-load) brakes build.slice
-            # and jobs.slice as a call does while its media flows, though its
+            # The hourly test call (modules/call-under-load) brakes build.slice,
+            # jobs.slice and agents.slice as a call does while its media
+            # flows, though its
             # fake microphone is none pw-dump hears: unbraked, it measured
             # builds and jobs at every processor, which none of Joel's calls
             # sees. The door neither holds starts through it nor paces them
@@ -1231,7 +1251,8 @@ in
             "--test-call"
             "%t/test-call"
             # A call on another of Joel's machines, a meeting carried over
-            # to the laptop beside this one, brakes them too: each node
+            # to the laptop beside this one, brakes builds and jobs too,
+            # and leaves the agents, whose microphone it isn't: each node
             # says whether a call is on there (modules/mycelium), and the
             # sorter asks its own node, realm by realm, for what its peers
             # said. One that can't be asked, or says nothing lately, is no
@@ -1244,6 +1265,19 @@ in
             "--orchestrators"
             "%h/.local/state/pi/agentic-harness.pi/mesh-workflow/presence"
           ]
+          # The share of the processors a call holds a slice to, where the
+          # machine gives one other than the sorter's quarter.
+          + lib.optionalString (config.jitsusama.slices.callBrake != { }) (
+            " "
+            + lib.escapeShellArgs (
+              lib.concatLists (
+                lib.mapAttrsToList (slice: share: [
+                  "--brake"
+                  "${slice}=${toString share}"
+                ]) config.jitsusama.slices.callBrake
+              )
+            )
+          )
           # Each quest's slice inside its tier's, and its work and its pi
           # ended in the tiers' order, as tiers.nix says.
           + lib.optionalString (config.jitsusama.slices.tiers != [ ]) (
@@ -1311,6 +1345,7 @@ in
           [
             "-${letGo "--user" "jobs.slice" "CPUQuota="}"
             "-${letGo "--system" "build.slice" "CPUQuota="}"
+            "-${letGo "--user" "agents.slice" "CPUQuota="}"
           ]
           ++ map fallTo falls
           ++ [ "-${letGo "--user" "jobs.slice" "MemoryHigh=${unitPercent jobsHigh}"}" ];

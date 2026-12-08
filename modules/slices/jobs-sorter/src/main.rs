@@ -60,10 +60,11 @@
 //! memory is short, and through a call `--calls`' pw-dump hears, as
 //! `src/door.rs` and `src/calls.rs` say why and how. Through such a call,
 //! or the hourly test call `--test-call` names,
-//! build.slice and jobs.slice are held to a quarter of the processors, as
-//! `src/brake.rs` says why and how, and through a call on another of the
-//! person's machines too, which `--calls-elsewhere`' mycelium hears, as
-//! `src/elsewhere.rs` says.
+//! build.slice, jobs.slice and agents.slice are each held to a quarter of
+//! the processors, or the share `--brake` gives one, as `src/brake.rs`
+//! says why and how; through a call on another of the person's machines,
+//! which `--calls-elsewhere`' mycelium hears, build.slice and jobs.slice
+//! are, as `src/elsewhere.rs` says.
 //!
 //! With `--ceiling` and `--spare`, a slice's memory ceiling rises from the
 //! share it declares while the spared slices don't wait on memory, and comes
@@ -186,6 +187,9 @@ struct Settings {
     test_call: Option<PathBuf>,
     /// The folder of mycelium nodes' sockets, and the mycelium to ask them.
     calls_elsewhere: Option<(PathBuf, PathBuf)>,
+    /// The share of the processors a call holds each slice of brake.rs's
+    /// `BRAKED` to, by its place there, as a percentage.
+    brake: [u64; brake::BRAKED.len()],
     niri: Option<PathBuf>,
     hosts: Option<String>,
     /// The prefix of the units a host runs each conversation in, and the
@@ -3067,6 +3071,10 @@ fn settings(mut args: impl Iterator<Item = String>) -> Result<Settings, Failure>
             "--calls" => settings.calls = Some(PathBuf::from(value()?)),
             "--test-call" => settings.test_call = Some(PathBuf::from(value()?)),
             "--calls-elsewhere" => settings.calls_elsewhere = Some(elsewhere_from(&value()?)?),
+            "--brake" => {
+                let (place, share) = brake_from(&value()?)?;
+                settings.brake[place] = share;
+            }
             "--niri" => settings.niri = Some(PathBuf::from(value()?)),
             "--hosts" => settings.hosts = Some(value()?),
             "--conversations" => settings.conversations = Some(value()?),
@@ -3126,6 +3134,7 @@ fn unset() -> Settings {
         calls: None,
         test_call: None,
         calls_elsewhere: None,
+        brake: brake::SHARES,
         niri: None,
         hosts: None,
         conversations: None,
@@ -3197,6 +3206,33 @@ fn ceiling_from(given: &str) -> Result<(String, u64), Failure> {
     let percent = percent.strip_suffix('%').unwrap_or(percent);
     match percent.parse::<u64>() {
         Ok(percent) if (1..ceiling::TOP).contains(&percent) => Ok((slice, percent)),
+        _ => Err(refused()),
+    }
+}
+
+/// The place in brake.rs's `BRAKED` of the slice `--brake` names, and the
+/// share of the processors a call holds it to: a whole percentage from 1
+/// to 100, of a slice a call brakes and no other.
+fn brake_from(given: &str) -> Result<(usize, u64), Failure> {
+    let refused = || {
+        let braked: Vec<&str> = brake::BRAKED.iter().map(|(_, slice)| *slice).collect();
+        cli::wrongly(
+            "jobs-sorter",
+            format!(
+                "--brake is a slice a call brakes ({}), =, then the share of the processors \
+                 it's held to as a percentage from 1 to 100, not {given}",
+                braked.join(", ")
+            ),
+        )
+    };
+    let (slice, percent) = given.split_once('=').ok_or_else(refused)?;
+    let place = brake::BRAKED
+        .iter()
+        .position(|(_, braked)| *braked == slice)
+        .ok_or_else(refused)?;
+    let percent = percent.strip_suffix('%').unwrap_or(percent);
+    match percent.parse::<u64>() {
+        Ok(percent) if (1..=100).contains(&percent) => Ok((place, percent)),
         _ => Err(refused()),
     }
 }
@@ -3289,19 +3325,62 @@ mod settings_tests {
     }
 
     #[test]
+    fn a_brakes_share_is_taken_for_a_slice_a_call_brakes_alone() {
+        let parsed = |words: &str| settings(words.split_whitespace().map(str::to_owned));
+        assert_eq!(
+            parsed("").map(|got| got.brake).ok(),
+            Some([25, 25, 25]),
+            "with no --brake each slice isn't held to a quarter"
+        );
+        assert_eq!(
+            parsed("--brake agents.slice=12% --brake jobs.slice=100")
+                .map(|got| got.brake)
+                .ok(),
+            Some([100, 25, 12]),
+            "a share given a slice wasn't that slice's alone"
+        );
+        for wrong in [
+            "--brake agents.slice",
+            "--brake agents.slice=0",
+            "--brake agents.slice=101",
+            "--brake agents.slice=a quarter",
+            "--brake app.slice=25",
+            "--brake =25",
+        ] {
+            let refused = parsed(wrong);
+            assert!(
+                refused
+                    .as_ref()
+                    .is_err_and(|refused| refused.what.contains("agents.slice")),
+                "{wrong} was taken, or refused without naming the slices a call brakes"
+            );
+        }
+    }
+
+    #[test]
     fn the_test_calls_brake_is_said_as_its_own() {
         assert_eq!(
             braked_for(false, true, false),
-            "Braked builds and jobs, the hourly test call on"
+            "Braked builds, jobs and agents, the hourly test call on"
         );
         assert_eq!(
             braked_for(true, true, false),
-            "Braked builds and jobs, a call on",
+            "Braked builds, jobs and agents, a call on",
             "a call of Joel's beside the test call was said as the test call"
         );
         assert_eq!(
+            braked_for(false, false, true),
+            "Braked builds and jobs, a call on another machine",
+            "a call on another machine was said to brake the agents, which it doesn't"
+        );
+        assert_eq!(
+            braked_for(false, true, true),
+            "Braked builds, jobs and agents, a call on another machine",
+            "the agents the test call brakes beside a call elsewhere went unsaid"
+        );
+        assert_eq!(
             braked_for(false, false, false),
-            "Let go of builds and jobs, no call on"
+            "Let go of builds, jobs and agents, no call on"
         );
     }
 
@@ -3809,9 +3888,10 @@ fn doorway_from(settings: &Settings, root: &Path) -> Doorway {
         .as_ref()
         .map(|(sockets, mycelium)| elsewhere::Elsewhere::follow(sockets, mycelium));
     let processors = thread::available_parallelism().map_or(1, usize::from);
+    doorway.shares = settings.brake;
     doorway.brake = brake::Brake::found(
         |place| braked_cpu_max(place, root),
-        brake::quota(processors),
+        brake::quotas(processors, settings.brake),
     );
     doorway
 }
@@ -3823,8 +3903,12 @@ struct Doorway {
     /// The calls on the person's other machines, which brake builds and
     /// jobs here too, though the door keeps no room for them.
     elsewhere: Option<elsewhere::Elsewhere>,
-    /// Where builds and jobs stand braked for a call (src/brake.rs).
+    /// Where builds, jobs and agents stand braked for a call
+    /// (src/brake.rs).
     brake: brake::Brake,
+    /// The share of the processors a call holds each of them to, as a
+    /// percentage.
+    shares: [u64; brake::BRAKED.len()],
     /// Where jobs' memory ceiling stands (src/ceiling.rs).
     ceiling: ceiling::Ceiling,
     /// Whether memory's pressure couldn't be read when last looked at, so
@@ -3861,6 +3945,7 @@ impl Doorway {
             calls: pw_dump.map(|pw_dump| calls::Calls::follow(pw_dump, test_call)),
             elsewhere: None,
             brake: brake::Brake::default(),
+            shares: brake::SHARES,
             ceiling: ceiling::Ceiling::default(),
             unstalled: false,
             unspared: false,
@@ -3870,25 +3955,27 @@ impl Doorway {
     }
 }
 
-/// Holds builds and jobs to a quarter of the processors while a call is
-/// on, here or on another of the person's machines (src/elsewhere.rs), or
-/// the hourly test call is (src/calls.rs), and lets them go once it ends,
-/// as src/brake.rs says. A slice that
+/// Holds builds, jobs and agents each to its share of the processors
+/// while a call is on here or the hourly test call is (src/calls.rs),
+/// builds and jobs alone while one is on another of the person's machines
+/// (src/elsewhere.rs), and lets them go once it ends, as src/brake.rs
+/// says. A slice that
 /// couldn't be set is tried again once it has waited, and one found let go
 /// mid-call is set again; `account` is the account's manager's cgroup.
 fn brake_for_calls(doorway: &mut Doorway, account: &Path) {
     let now = std::time::Instant::now();
     let (here, there) = calling(doorway, now);
     let testing = doorway.calls.as_ref().is_some_and(calls::Calls::testing);
-    let calling = here || testing || there;
+    let wanted = brake::wanted(here || testing, there);
     let processors = std::thread::available_parallelism().map_or(1, usize::from);
-    let lost = if calling {
+    let quotas = brake::quotas(processors, doorway.shares);
+    let lost = if wanted.contains(&true) {
         let read = |place| braked_cpu_max(place, account);
-        doorway.brake.check(read, brake::quota(processors), now)
+        doorway.brake.check(read, quotas, now)
     } else {
         Vec::new()
     };
-    let due = doorway.brake.due(calling, now);
+    let due = doorway.brake.due(wanted, now);
     for place in lost.iter().filter(|place| !due.contains(place)) {
         eprintln!(
             "Found {} let go again mid-call, so it's braked again once {} s have passed.",
@@ -3899,9 +3986,10 @@ fn brake_for_calls(doorway: &mut Doorway, account: &Path) {
     if due.is_empty() {
         return;
     }
-    let quota = brake::quota_for(calling, processors);
     for place in due {
         let (manager, slice) = brake::BRAKED[place];
+        let calling = wanted[place];
+        let quota = brake::quota_for(calling, quotas[place]);
         let set = Command::new("busctl")
             .args(brake::quota_call(manager, slice, quota))
             .stdout(Stdio::null())
@@ -3932,24 +4020,31 @@ fn brake_for_calls(doorway: &mut Doorway, account: &Path) {
             }
         }
     }
-    if doorway.brake.stands(calling) {
+    if doorway.brake.stands(wanted) {
         eprintln!("{}.", braked_for(here, testing, there));
     }
 }
 
 /// What the journal says of the brake as it comes to stand, a call `here`,
 /// the hourly test call `testing` or a call `there` on, so a test call's
-/// brake is never read as one of Joel's calls.
-fn braked_for(here: bool, testing: bool, there: bool) -> &'static str {
-    if here {
-        "Braked builds and jobs, a call on"
+/// brake is never read as one of Joel's calls: what it holds, the agents
+/// only with a call or the test call here, and why.
+fn braked_for(here: bool, testing: bool, there: bool) -> String {
+    let why = if here {
+        "a call on"
     } else if there {
-        "Braked builds and jobs, a call on another machine"
+        "a call on another machine"
     } else if testing {
-        "Braked builds and jobs, the hourly test call on"
+        "the hourly test call on"
     } else {
-        "Let go of builds and jobs, no call on"
-    }
+        return "Let go of builds, jobs and agents, no call on".to_owned();
+    };
+    let held = if here || testing {
+        "builds, jobs and agents"
+    } else {
+        "builds and jobs"
+    };
+    format!("Braked {held}, {why}")
 }
 
 /// Whether a call is on `now`, here and on another of the person's
@@ -5043,6 +5138,7 @@ mod tests {
             calls: None,
             test_call: None,
             calls_elsewhere: None,
+            brake: brake::SHARES,
             niri: None,
             hosts: None,
             conversations: None,
