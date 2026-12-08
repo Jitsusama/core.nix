@@ -260,21 +260,18 @@ pub fn text_at(repo: &Path, rev: &str, file: &str) -> Result<String, String> {
     if shown.is_ok() {
         return shown;
     }
-    // The path is asked after by its name, which reads no file: where
-    // git knows the commit's tree, and ends with 1 and no word for the
-    // path, the commit has none such.
-    let asked = |name: &str| {
-        let quietly = ["rev-parse", "--verify", "--quiet", "--end-of-options"];
-        let git = crate::gits::git()
-            .arg("-C")
-            .arg(repo)
-            .args(quietly)
-            .arg(name)
-            .output();
-        git.map_err(|error| format!("running git: {error}"))
-    };
-    let (tree, path) = (asked(&format!("{rev}^{{tree}}"))?, asked(&named)?);
-    if tree.status.success() && path.status.code() == Some(1) && path.stderr.is_empty() {
+    // The commit's folders are asked for the path by its very name,
+    // which reads no file: where git lists them and names none such,
+    // the commit has none. A folder git can't read on the way is no
+    // path the commit lacks, and nor is a commit git doesn't know.
+    let listed = crate::gits::git()
+        .arg("-C")
+        .arg(repo)
+        .args(["--literal-pathspecs", "ls-tree", "--full-tree", "-z"])
+        .args(["--end-of-options", rev, "--", file])
+        .output()
+        .map_err(|error| format!("running git: {error}"))?;
+    if listed.status.success() && listed.stdout.is_empty() {
         return Ok(String::new());
     }
     shown
