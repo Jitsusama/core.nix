@@ -30477,6 +30477,28 @@ esac
         );
     }
 
+    // #1689's hand mutants (8 December): nothing failed with the host's
+    // half dropped from what the act asks of a park. One parked in a
+    // host is its host's to wake, so no holder is asked of it.
+    #[tokio::test]
+    async fn a_session_parked_in_a_host_is_carried_with_no_holder_asked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("hosted").join("work.sock");
+        let presence = json!({
+            "state": "parked",
+            "hosted": {"host": "work-background", "conversation": "c-harbour"},
+        });
+        let shared = easing_skiff_with(&socket, &["remote"], &presence, &harbour_quests()).await;
+        let done = shared
+            .carry_to_ease(&chose("s-harbour", "tern"), None)
+            .await;
+        assert_eq!(
+            done,
+            Ok(()),
+            "no holder here keeps it, and it is told to go as its host wakes it"
+        );
+    }
+
     /// Keeps beside `socket` a later carry of `session`'s, naming the
     /// hold the one carry kept there names: what the file held before.
     fn carried_later(socket: &Path, session: &str) -> String {
@@ -30856,6 +30878,92 @@ esac
             "one whose holder runs a program, started again or not yet gone, is kept, \
              and no carry is spent"
         );
+    }
+
+    // KP0L6A ruled on 8 December (f13db124): a machine holds the
+    // person's own only where the node has grounds that a carry could go
+    // there once it starts carried sessions. One that never said what it
+    // is, a worker the node isn't told to ease onto, one the file a node
+    // is held to doesn't name, and a paid one whose make the book may
+    // have lost give none, so each holds nothing. The look reads the
+    // machines a carry reads, so each is pinned through the node.
+    #[tokio::test]
+    async fn a_machine_no_carry_could_go_to_holds_nothing_of_the_persons_own() {
+        use std::collections::BTreeSet;
+        use std::io::Write as _;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let named: BTreeSet<String> = ["wren".to_owned()].into();
+        let file: BTreeSet<String> = ["tern".to_owned()].into();
+        let left = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(30);
+        let idle = json!({
+            "screen": {"focused": false, "since": left.to_string()},
+            "driven": false, "leases": {"background": true},
+        });
+        let mut looked = Vec::new();
+        for case in ["named", "unnamed", "undeclared", "unlisted", "doubted"] {
+            let socket = dir.path().join(case).join("work.sock");
+            let shared = easing_skiff_with(&socket, &["remote"], &idle, &harbour_quests()).await;
+            // A worker with room that takes carries and says nothing of
+            // starting one.
+            let mut wren = tern_with_room(jiff::Timestamp::now());
+            wren.name = "wren".to_owned();
+            wren.worker = true;
+            let said = wren.declared.as_mut().expect("declared");
+            said.takes_carries = true;
+            said.costs_money = case == "doubted";
+            if case == "undeclared" {
+                wren.declared = None;
+            }
+            shared
+                .store
+                .put_machine(&wren)
+                .expect("what it said is kept");
+            if case == "doubted" {
+                // A make cut short by a crash, which may have been wren's.
+                fs::OpenOptions::new()
+                    .append(true)
+                    .create(true)
+                    .open(socket.with_file_name("made.jsonl"))
+                    .expect("the book opens")
+                    .write_all(b"{\"at\": \"cut sh\n")
+                    .expect("a line cut short is written");
+            }
+            let onto = if case == "unnamed" {
+                BTreeSet::new()
+            } else {
+                named.clone()
+            };
+            let only = (case == "unlisted").then_some(&file);
+            let lines = looks_over_onto(&shared, &socket, (&onto, only)).await;
+            let to = lines
+                .iter()
+                .find(|line| line["choice"] == "carry")
+                .and_then(|line| line["to"].as_str())
+                .map(str::to_owned);
+            let why = lines.last().and_then(|line| line["why"].as_str());
+            looked.push((case, to, why.map(str::to_owned)));
+        }
+        assert_eq!(
+            looked[0],
+            (
+                "named",
+                None,
+                Some(
+                    "wren is a room or a worker that doesn't start a carried session yet, so \
+                     nothing is carried there, nor to the person's own machines while that \
+                     is so"
+                        .to_owned()
+                )
+            ),
+            "a worker this node eases onto that says no start holds them"
+        );
+        for (case, to, why) in &looked[1..] {
+            assert_eq!(
+                to.as_deref(),
+                Some("tern"),
+                "{case}: no carry could go to wren, so it holds nothing: {why:?}"
+            );
+        }
     }
 
     // PR 567's review, F1: where the carries kept here can't be read, the

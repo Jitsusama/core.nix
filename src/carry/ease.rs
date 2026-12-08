@@ -3136,6 +3136,31 @@ pub(super) mod tests {
         );
     }
 
+    // KP0L6A ruled on 8 December (f13db124): a lent machine that has
+    // never said what it is gives the node no grounds that a carry could
+    // go there, so it holds nothing; it holds from the first word it
+    // says of itself, if that says no start.
+    #[test]
+    fn a_lent_machine_that_never_said_what_it_is_holds_nothing() {
+        let mut realm = vec![
+            machine("skiff", 86.0),
+            machine("wren", 20.0),
+            wordless(a_room("tern", 4.6)),
+        ];
+        realm[2].declared = None;
+        assert_eq!(
+            carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+            Some(("s1", "wren")),
+            "one that says nothing at all holds nothing"
+        );
+        realm[2] = wordless(a_room("tern", 4.6));
+        assert_eq!(
+            why_not(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+            nowhere("tern", 0),
+            "one that says what it is, and no start, holds them"
+        );
+    }
+
     // A room easing itself is no machine it would carry to, so what it
     // says of starting a carried session holds nothing of its own look.
     #[test]
