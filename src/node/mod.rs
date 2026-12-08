@@ -4474,6 +4474,7 @@ fn forget_kept(store: &impl Store, made: &Made) {
 
 /// Who a provider is told asks for a machine ([`made::ASKER`]), and why
 /// it is told [`made::UNKNOWN`] where it is.
+#[derive(Clone)]
 struct Asker {
     told: String,
     unknown_because: Option<String>,
@@ -17977,8 +17978,8 @@ impl<S: Store> Shared<S> {
         reopens: bool,
     ) -> Reply {
         self.awaits_redial((&asked, at), fence, screen).await;
-        let beside = if reopens {
-            WaitedBeside::AsItStands
+        let (beside, who) = if reopens {
+            (WaitedBeside::AsItStands, None)
         } else {
             self.waits_beside(&asked, fence, screen).await
         };
@@ -17988,7 +17989,7 @@ impl<S: Store> Shared<S> {
             WaitedBeside::RanOut(waited) => (None, Some(waited)),
         };
         let answered = self
-            .placed_as_it_stands((asked, at), fence, screen, (reopens, taken))
+            .placed_as_it_stands((asked, at), fence, screen, (reopens, taken), who.as_ref())
             .await;
         match waited {
             Some(waited) => answered.map_err(|why| format!("{why}{waited}")),
@@ -18000,15 +18001,25 @@ impl<S: Store> Shared<S> {
     /// started where placement chooses as the realm stands now, or on
     /// a machine started again or made for it. Where its wait beside
     /// ended on a place another machine gave it, `taken` is that
-    /// placement, counted already, and it is weighed no more.
+    /// placement, counted already, and it is weighed no more. Where
+    /// who asks was read before a wait beside, `who` is that reading,
+    /// and the start is placed, started again for and made for as
+    /// that asker's, since its asker has most often ended by the time
+    /// such a wait is over: read again then, the person's own start
+    /// was told as one nobody known asks and refused the room it had
+    /// waited for.
     async fn placed_as_it_stands(
         &self,
         (asked, at): (Start, i64),
         fence: Option<crate::declared::Kind>,
         screen: Screen,
         (reopens, taken): (bool, Option<(placement::Decision, jiff::Timestamp)>),
+        who: Option<&Asker>,
     ) -> Reply {
-        let admits = self.admits().await;
+        let admits = match who {
+            Some(who) => self.admits_as(who),
+            None => self.admits().await,
+        };
         let within = relayed_within(at, jiff::Timestamp::now().as_millisecond());
         let (decision, weighed) = match taken {
             Some(taken) => taken,
@@ -18052,14 +18063,14 @@ impl<S: Store> Shared<S> {
             return Err(nowhere);
         }
         // A machine kept stopped is started again before another is made.
-        let stopped = match self.start_on_stopped(&asked, &misses, fence).await {
+        let stopped = match self.start_on_stopped(&asked, &misses, fence, who).await {
             Ok(answered) => return answered,
             Err(stopped) => stopped,
         };
         let made = if asked.may_cost {
-            self.start_on_made(asked, &misses, fence).await
+            self.start_on_made(asked, &misses, fence, who).await
         } else {
-            self.start_on_free(asked, nowhere, fence).await
+            self.start_on_free(asked, nowhere, fence, who).await
         };
         match stopped {
             Some(stopped) => made.map_err(|why| format!("{why}; and {stopped}")),
@@ -18115,12 +18126,13 @@ impl<S: Store> Shared<S> {
         asked: &Start,
         misses: &[Miss],
         fence: Option<crate::declared::Kind>,
+        who: Option<&Asker>,
     ) -> Result<Reply, Option<String>> {
         let stopped = self.stopped_that_would_take(misses);
         if stopped.is_empty() {
             return Err(None);
         }
-        let who = self.asker_of_a_make().await;
+        let who = self.asker_held_or_read(who).await;
         let admits = if who.granted.is_some() {
             Admits::Granted
         } else {
@@ -18465,11 +18477,12 @@ impl<S: Store> Shared<S> {
         asked: Start,
         misses: &[Miss],
         fence: Option<crate::declared::Kind>,
+        who: Option<&Asker>,
     ) -> Reply {
         if let Some(why) = self.demand.makes_nothing() {
             return Err(format!("nowhere: {}, and {why}", placement::said(misses)));
         }
-        let who = self.asker_of_a_make().await;
+        let who = self.asker_held_or_read(who).await;
         let offer = self
             .offer_to_make(&asked.work, rather_a_cutter(&asked), misses, fence)
             .await?;
@@ -18659,11 +18672,12 @@ impl<S: Store> Shared<S> {
         asked: Start,
         nowhere: String,
         fence: Option<crate::declared::Kind>,
+        who: Option<&Asker>,
     ) -> Reply {
         if let Some(why) = self.demand.makes_nothing() {
             return Err(format!("{nowhere}, and {why}"));
         }
-        let who = self.asker_of_a_make().await;
+        let who = self.asker_held_or_read(who).await;
         let offers = self
             .offered_on_ground(self.offers().await.offers, fence)
             .map_err(|why| format!("{nowhere}, and {why}"))?;
@@ -19101,34 +19115,34 @@ impl<S: Store> Shared<S> {
     /// move, for a start that waits beside the one a room linked for
     /// ([`Self::waits_beside`]); it ends on nothing else. A look that
     /// counts nothing finds the place, so a wait is written to no log
-    /// as the realm moves; who asks is then read anew, as the start's
-    /// own weighing reads it, and the place is counted in the turn
-    /// that weighs it, so one place takes one of the starts beside
-    /// and the rest wait on. Counted only once the wait was over,
-    /// every start beside left for the one place, and all but one
-    /// went on to a make with the room's time still running. That
-    /// weighing is kept in the placements' log only where it places:
-    /// one that ends no wait is no start refused, since the start
-    /// waits on. And who asks is kept as last read for the next
-    /// look, so a place its asker may not have is found once, not as
-    /// each move comes.
+    /// as the realm moves, and the place is counted in the turn that
+    /// finds it, so one place takes one of the starts beside and the
+    /// rest wait on. Counted only once the wait was over, every
+    /// start beside left for the one place, and all but one went on
+    /// to a make with the room's time still running. That weighing
+    /// is kept in the placements' log only where it places: one that
+    /// ends no wait is no start refused, since the start waits on.
+    /// Both looks hold the start to the machines booked for `who`,
+    /// its asker as read before the wait and as the start's own
+    /// weighing after holds it, among those booked as each look is
+    /// made: read anew, an asker that had ended was nobody known, and
+    /// a place the start's asker may have ended no wait.
     async fn taken_elsewhere(
         &self,
         work: &Work,
-        (fence, screen, admits): (Option<crate::declared::Kind>, Screen, &Admits),
+        (fence, screen, who): (Option<crate::declared::Kind>, Screen, &Asker),
         mut moved: watch::Receiver<u64>,
     ) -> (String, (placement::Decision, jiff::Timestamp)) {
-        let mut admits = admits.clone();
         loop {
             if moved.changed().await.is_err() {
                 // The node answers no longer: nothing moves.
                 return std::future::pending().await;
             }
+            let admits = self.admits_as(who);
             let (record, _) = self.weigh(work, Counts::Never, (fence, screen, &admits), &[]);
             if !matches!(record.decision.placement, Placement::Placed { .. }) {
                 continue;
             }
-            admits = self.admits().await;
             let (record, weighed) = self.weigh(work, Counts::Always, (fence, screen, &admits), &[]);
             if let Placement::Placed { machine, .. } = &record.decision.placement {
                 let on = machine.clone();
@@ -19155,18 +19169,24 @@ impl<S: Store> Shared<S> {
     /// is the one place it has. Answers what the start goes on with:
     /// the place another machine gave it, counted as the wait ended;
     /// what a refusal after says of a wait that ran out; else
-    /// nothing. The log is told as the wait begins and ends.
+    /// nothing. With it, who asks, where that was read: before any
+    /// wait, and held for all the start does after it
+    /// ([`Self::placed_as_it_stands`]), as a make's asker is told as
+    /// it was though it ends meanwhile. A grant read then holds the
+    /// same, for a wait as for a make begun under it. The log is
+    /// told as the wait begins and ends.
     async fn waits_beside(
         &self,
         asked: &Start,
         fence: Option<crate::declared::Kind>,
         screen: Screen,
-    ) -> WaitedBeside {
+    ) -> (WaitedBeside, Option<Asker>) {
         let now = tokio::time::Instant::now();
         if !(self.lock().feeding.values()).any(|one| one.until > now) {
-            return WaitedBeside::AsItStands;
+            return (WaitedBeside::AsItStands, None);
         }
-        let admits = self.admits().await;
+        let whoever = self.asker_of_a_make().await;
+        let admits = self.admits_as(&whoever);
         let work = placed_as(asked);
         // Heard from before the room is judged, so no move is missed.
         let mut changed = self.said.machines.subscribe();
@@ -19175,7 +19195,7 @@ impl<S: Store> Shared<S> {
         let (Placement::Pending { misses } | Placement::Refused { misses }) =
             &record.decision.placement
         else {
-            return WaitedBeside::AsItStands;
+            return (WaitedBeside::AsItStands, Some(whoever));
         };
         let now = tokio::time::Instant::now();
         let room = {
@@ -19191,7 +19211,7 @@ impl<S: Store> Shared<S> {
             })
         };
         let Some((machine, lacked, given, left)) = room else {
-            return WaitedBeside::AsItStands;
+            return (WaitedBeside::AsItStands, Some(whoever));
         };
         let program = (asked.command.first())
             .map_or("", String::as_str)
@@ -19208,7 +19228,7 @@ impl<S: Store> Shared<S> {
         // Weighed again as the realm's machines move, so a machine
         // that comes to take the start ends the wait: the room it
         // waits on is one place among those it may go.
-        let elsewhere = self.taken_elsewhere(&work, (fence, screen, &admits), moved);
+        let elsewhere = self.taken_elsewhere(&work, (fence, screen, &whoever), moved);
         // The room first: fed, the start is placed there by the same
         // move that would say so of the weighing.
         let waited = tokio::select! {
@@ -19219,7 +19239,7 @@ impl<S: Store> Shared<S> {
             taken = elsewhere => Err(taken),
         };
         let after = began.elapsed().as_secs_f64();
-        match waited {
+        let ended = match waited {
             Ok(Some(Waited::Fed)) => {
                 said!(
                     "{machine}'s room no longer says a session there would lack \
@@ -19256,7 +19276,8 @@ impl<S: Store> Shared<S> {
                      to be handed {lacked}{UNFED_BESIDE}"
                 ))
             }
-        }
+        };
+        (ended, Some(whoever))
     }
 
     /// Whether `machine`'s own record says it left the realm, which
@@ -20571,11 +20592,29 @@ impl<S: Store> Shared<S> {
         if self.lock().booked.is_empty() {
             return Admits::All;
         }
-        let asker = self.asker_of_a_make().await;
-        if asker.granted.is_some() {
+        self.admits_as(&self.asker_of_a_make().await)
+    }
+
+    /// [`Self::admits`] for `asker`, read already, as the machines
+    /// booked stand now.
+    fn admits_as(&self, asker: &Asker) -> Admits {
+        if self.lock().booked.is_empty() {
+            Admits::All
+        } else if asker.granted.is_some() {
             Admits::Granted
         } else {
-            Admits::Asker(asker.told)
+            Admits::Asker(asker.told.clone())
+        }
+    }
+
+    /// Who asks a make: `held` where it was read as the start was
+    /// asked and held through its wait beside another
+    /// ([`Self::waits_beside`]), else as read now
+    /// ([`Self::asker_of_a_make`]).
+    async fn asker_held_or_read(&self, held: Option<&Asker>) -> Asker {
+        match held {
+            Some(held) => held.clone(),
+            None => self.asker_of_a_make().await,
         }
     }
 
@@ -20591,8 +20630,9 @@ impl<S: Store> Shared<S> {
     /// another. A Mac proves no session, so every agent's make there is
     /// `unknown`. A start relayed by another machine's node never makes
     /// one, since the link pins it to this machine by name, which no offer
-    /// meets. It is read before any provider is asked what it offers, so
-    /// an asker that ends meanwhile is still told as it was. A session the
+    /// meets. It is read before any provider is asked what it offers,
+    /// and before a start waits beside another ([`Self::waits_beside`]),
+    /// so an asker that ends meanwhile is still told as it was. A session the
     /// person granted ([`made::Grant`]) is told as the person.
     async fn asker_of_a_make(&self) -> Asker {
         let unknown = |why: String| Asker {
@@ -63958,6 +63998,68 @@ esac
         assert!(
             refused.contains("would lack delta") && !told(WAITS_BESIDE),
             "it is refused as the room stands, with no wait: {refused}"
+        );
+    }
+
+    // Our council on the wait beside (2026-12-08): who asks was read
+    // again once the wait was over, up to a quarter of an hour after
+    // the ask, by when the asker's process has most often ended. Read
+    // then, the person's own start was told as one nobody known asks,
+    // and refused the person's room it had waited for. Who asks is
+    // read as the start is asked and held through its wait. Osprey
+    // here is the person's own, no room for agents to share, and the
+    // person asks, as the stand-in for /proc says until it is gone.
+    #[tokio::test]
+    async fn a_start_that_waited_beside_is_placed_as_whoever_asked_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let own = dir.path().join("own");
+        fs::create_dir(&own).expect("a folder with no rooms named");
+        let book = Book::at(own.join("made.jsonl")).of_realm("work");
+        let later = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+        let made = Made {
+            asker: Some(made::PERSON.to_owned()),
+            ..made_by(&skiff.providers[0], "osprey", later)
+        };
+        book.made(&made).expect("the make is booked");
+        skiff.book = book;
+        let socket = dir.path().join("node.sock");
+        asks_as_person(&socket);
+        skiff.processes = Arc::new(Processes::Folder(procs_of(&socket)));
+        skiff.client = Some(i32::try_from(std::process::id()).expect("a process id"));
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut first =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut first, &mut dials).await;
+        // Booked for the person as the node's loop books a machine it
+        // is told to dial, which nothing here stands in for.
+        let _dial = skiff.book_for(&made);
+        osprey_links_lacking(&skiff, &["delta"]);
+        let fed = async {
+            while !told("so the start it linked for waits 900s at most") {
+                let answered = turn(&mut first).await;
+                assert!(
+                    answered.is_none(),
+                    "the start osprey linked for waits for its room to be fed: {answered:?}"
+                );
+                tokio::task::yield_now().await;
+            }
+        };
+        tokio::time::timeout(PATIENCE, fed)
+            .await
+            .expect("the log is told the start osprey linked for waits to be fed");
+        let mut second =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_beside(&mut second).await;
+        fs::remove_dir_all(procs_of(&socket)).expect("the asker's process ends");
+        osprey_links_lacking(&skiff, &[]);
+        let asked = tokio::time::timeout(PATIENCE, &mut second)
+            .await
+            .expect("its room fed, it waits no longer")
+            .expect_err("no link reaches osprey in this test");
+        assert!(
+            asked.contains(ASKED_OF_OSPREY),
+            "fed, it is placed on the person's room as the person's, who asked it: {asked}"
         );
     }
 

@@ -974,9 +974,9 @@ async fn no_machine_is_made_while_the_taints_file_was_never_read() {
     };
     for refused in [
         shared
-            .start_on_free(start(), "nowhere".to_owned(), None)
+            .start_on_free(start(), "nowhere".to_owned(), None, None)
             .await,
-        shared.start_on_made(start(), &[], None).await,
+        shared.start_on_made(start(), &[], None, None).await,
     ] {
         let why = refused.expect_err("no machine is made");
         assert!(
@@ -986,7 +986,7 @@ async fn no_machine_is_made_while_the_taints_file_was_never_read() {
     }
     fs::set_permissions(&taints, fs::Permissions::from_mode(0o644)).expect("set");
     let why = shared
-        .start_on_free(start(), "nowhere".to_owned(), None)
+        .start_on_free(start(), "nowhere".to_owned(), None, None)
         .await
         .expect_err("nothing offers a machine to make");
     assert!(

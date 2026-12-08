@@ -10641,7 +10641,12 @@ place takes one such start, or the room's time is out, and a
 refusal after a wait that ran out says so, `it waited beside the
 start MACHINE linked for, whose room was given 900s to be handed
 delta and wasn't seen to be`. A start that may not cost waits the
-same, the room being the one place it has. The room's time is said
+same, the room being the one place it has. Who asks such a start is
+read once, before it waits, and held for all it does after, as a
+make's asker is told as it was though it ends meanwhile: its asker
+has most often ended by the time the wait is over, and read again
+then the person's own start was told as `unknown`'s, refused the
+room it had waited for and sent on to a make. The room's time is said
 only while a start it linked for waits, answered or not, so a start
 asked after that waits beside none. Any other start asked after the
 room linked is judged on the
