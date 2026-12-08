@@ -120,7 +120,10 @@ reading the tree's text or no more of the flake than its checks' names,
 in seconds where the store holds code-health and minutes where it
 doesn't. Each run of that build is stopped at fifteen minutes, or at nine seconds
 for each check it builds where that is longer, up to an hour, and a head whose
-checks fail has main built the same way. On a Mac it builds none of them, says so,
+checks fail has main built the same way. Where a builder fails at main too, each
+check is built alone there, fifteen minutes at most over all of them, and a head
+that fails only what main fails, and the same way, merges with main's red named:
+main's own red holds no head. On a Mac it builds none of them, says so,
 and the head passes unweighed. On any machine, a `merge-net` older than the one
 origin's main builds, asked of a head main doesn't hold yet, first builds main's and hands
 it the ask

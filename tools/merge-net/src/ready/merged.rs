@@ -26,8 +26,9 @@
 //! head, and the refusal's last line says what to do on its own, since
 //! lock-follows keeps only that line. Where the build ended by itself
 //! main is then built too: a check that fails there as well is main's
-//! own red, which holds no head (`merged/red.rs`), and a head that
-//! fails nothing main passes merges, with main's red named. A build
+//! own red, which holds no head (`ready/merged/red.rs`), and a head
+//! that fails nothing else, and that the same way, merges, with main's
+//! red named. A build
 //! stopped at its limit, ended by a signal or never begun says nothing
 //! of the checks: it isn't followed by one at main, which would end
 //! the same way, and a main whose own build ends so is said as unknown,
@@ -154,12 +155,19 @@ pub fn weighed(commit: &str, main: &str, also: &[String]) -> Result<(), String> 
     }
     let top = git(&["rev-parse", "--show-toplevel"])?;
     weighed_by(Path::new("."), commit, main, also, &|lands, checks| {
-        eprintln!(
-            "merge-net: building {}, {} in all, at {}, here",
-            which(also).trim_end_matches(','),
-            checks.len(),
-            short(lands)
-        );
+        match checks {
+            [alone] => eprintln!(
+                "merge-net: building {} alone at {}, here",
+                super::plainly(alone),
+                short(lands)
+            ),
+            _ => eprintln!(
+                "merge-net: building {}, {} in all, at {}, here",
+                which(also).trim_end_matches(','),
+                checks.len(),
+                short(lands)
+            ),
+        }
         built(&bounded, &top, lands, checks)
     })
     .map(|red| {
@@ -208,8 +216,14 @@ struct Unbuilt {
 /// anything of the checks, and only after one is main worth building.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Ended {
-    /// By itself: a check failed, or nix did.
+    /// By itself, naming no builder that failed: nix failed for a
+    /// reason of its own, or said a failure in words `red.rs` doesn't
+    /// know.
     Itself,
+    /// By itself, nix saying a builder failed with a code of its own:
+    /// a check, or what one is built from, with a mark of what the
+    /// builder said last (`red::builder`).
+    Builder(u64),
     /// Stopped at its limit.
     Stopped,
     /// Ended by a signal, as a kill of ready's own group ends it.
@@ -246,29 +260,25 @@ fn weighed_by(
     // again or fail to begin as well, and then say main fails for
     // what was the machine's fault.
     let mut mains = match unbuilt.ended {
-        Ended::Itself => build(main, &checks).err(),
+        Ended::Itself | Ended::Builder(_) => build(main, &checks).err(),
         Ended::Stopped | Ended::Killed | Ended::Unrun => None,
     };
-    // A main that fails them too is asked which it fails alone:
-    // its own red holds no head.
-    let mut unknown = mains
-        .as_ref()
-        .map(|_| "its build there didn't end by itself");
+    // A main where a builder fails too is asked which checks it
+    // fails alone: its own red holds no head.
+    let mut unknown = mains.as_ref().map(|mains| match mains.ended {
+        Ended::Itself | Ended::Builder(_) => red::NIXS_OWN.to_owned(),
+        Ended::Stopped | Ended::Killed | Ended::Unrun => {
+            "its build there didn't end by itself".to_owned()
+        }
+    });
     let mut beside = String::new();
-    if mains
-        .as_ref()
-        .is_some_and(|mains| mains.ended == Ended::Itself)
-    {
+    if let Some(Ended::Builder(_)) = mains.as_ref().map(|mains| mains.ended) {
         match red::mains_own(main, &lands, &checks, build) {
             red::Found::MainsAlone(red) => return Ok(Some(red::said(&red, commit, main))),
-            red::Found::HeadsToo(red, rest) => {
-                beside = format!(
-                    "; main's own red, {}, isn't what holds it",
-                    red::named(&red)
-                );
-                (unbuilt, mains, unknown) = (rest, None, None);
+            red::Found::Heads(held, by) => {
+                (beside, unbuilt, mains, unknown) = (held, by, None, None);
             }
-            red::Found::Unknown => unknown = Some(red::UNFOUND),
+            red::Found::Unknown(why) => unknown = Some(why),
         }
     }
     let (what, mend) = if lands == commit {
@@ -312,7 +322,7 @@ fn weighed_by(
         which(also),
         unbuilt.said,
         short(commit),
-        way_out(unbuilt.ended, unknown, mend, short(main))
+        way_out(unbuilt.ended, unknown.as_deref(), mend, short(main))
     ))
 }
 
@@ -339,10 +349,11 @@ fn way_out(ended: Ended, unknown: Option<&str>, mend: &str, main: &str) -> Strin
         (Ended::Unrun, _) => ": nix didn't run here, so nothing is known of the checks; ask \
                               again once it does"
             .to_owned(),
-        (Ended::Itself, None) => own,
+        (Ended::Itself | Ended::Builder(_), None) => own,
         // A main stopped or never begun says nothing of its checks,
-        // nor one that fails them together and none alone.
-        (Ended::Itself, Some(unknown)) => {
+        // nor one nix fails at, or that fails them together and none
+        // alone.
+        (Ended::Itself | Ended::Builder(_), Some(unknown)) => {
             format!("{own}. Whether origin's main, {main}, builds them isn't known: {unknown}")
         }
     }
@@ -506,7 +517,10 @@ fn failed(ran: &Output, said: &str, seconds: u64) -> Unbuilt {
             format!("stopped, not done within {seconds} seconds"),
         ),
         Some(code) if UNRUN.contains(&code) => (Ended::Unrun, ran.status.to_string()),
-        Some(_) => (Ended::Itself, ran.status.to_string()),
+        Some(_) => (
+            red::builder(said).map_or(Ended::Itself, Ended::Builder),
+            ran.status.to_string(),
+        ),
         None => (Ended::Killed, ran.status.to_string()),
     };
     Unbuilt {
