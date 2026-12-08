@@ -60,6 +60,7 @@ impl StandIns {
              [ ! -e '{at}/stops-slowly' ] || sleep 4\n\
              exit 0 ;;\n\
              esac\n\
+             [ ! -e '{at}/ends' ] || cat '{at}/ending' >> \"$(cat '{at}/ends')\"\n\
              if [ -e '{at}/tried' ] && [ -e '{at}/shown-once-tried' ]; then\n\
              cat '{at}/shown-once-tried'\n\
              else\n\
@@ -169,6 +170,14 @@ impl StandIns {
     /// signal to stop that it can ignore.
     pub fn answers_deaf(&self) {
         fs::write(self.folder.join("deaf"), "").unwrap();
+    }
+
+    /// Have the file at `log` gain `ending` as the manager is asked
+    /// what it shows, before it answers: a run that ends between an
+    /// asker's read of its log and the manager's word of it.
+    pub fn ends_as_asked(&self, log: &std::path::Path, ending: &str) {
+        fs::write(self.folder.join("ending"), format!("{ending}\n")).unwrap();
+        fs::write(self.folder.join("ends"), log.display().to_string()).unwrap();
     }
 
     /// Have the manager take four seconds over each stop.
