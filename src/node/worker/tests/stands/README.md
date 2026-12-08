@@ -12,6 +12,9 @@ helpers:
   parked, by what the node kept, whatever its account marked.
 - `filed.rs`: a line the store holds as filed, found by a read of
   the store whole, wakes no seat and is held by the node.
+- `held_back.rs`: what a hold's pace held back of a seat nothing
+  said again, told as the pace ends, the last of a hold and the
+  older first.
 - `kept.rs`: a session kept while the hold it ran in is parked.
   Where its last word was that it parked, its presence stands and
   its leases go, until the program its hold wakes takes it over or
@@ -56,6 +59,10 @@ helpers:
   living hold's command names; a seat that refused its carry and runs
   here again is forgotten; and the first look of all seats none kept
   as having left.
+- `unsaid.rs`: a seat whose program hung up and that nothing in
+  its hold said again, told once a close to whoever leads it: at
+  five minutes in a hold that lives, and at once where another
+  session presents there or the hold parks with no word of a park.
 - `stopped.rs`: what that node keeps across a stop longer than the
   hour a floor is held back by, how the floor of its first minutes
   stands and moves on, and the minute's count of wakes outlasting
