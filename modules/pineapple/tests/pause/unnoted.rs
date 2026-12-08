@@ -344,6 +344,35 @@ fn a_stop_whose_note_takes_leaves_the_minute_of_one_beside_it_that_cant_be_writt
     let _ = fs::remove_dir_all(&state);
 }
 
+#[test]
+fn a_resume_straight_after_an_unnoted_ask_leaves_no_hold_behind() {
+    let state = scratch("unnoted-resumed");
+    let mut here = machine();
+    let realms = joining(&each_realm());
+    pause::stop(&realms, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    // The other realm's node refused the stop's hold, so the record
+    // names the one, and takes a hold from here on.
+    here.late_takes = true;
+    let way = state.join("paused/stop-all-1.new");
+    fs::create_dir_all(&way).expect("a folder in the way");
+    let mut tending = Tending::default();
+    looked(&mut tending, &realms, &state, 60_001, &["work"], &mut here);
+    fs::remove_dir(&way).expect("the way cleared");
+    resumed(&state, 61_000);
+    here.asked.clear();
+    pause::settle(&realms, &state, "here", 61_000, &mut here).expect("settles");
+    assert!(
+        asked_with(&here, "mycelium starts resume") == ["mycelium starts resume --realm work"]
+            && here.held.is_empty(),
+        "the resume lets go the one realm the record names, and the unnoted ask held no \
+         other, though one stood open whose node would take a hold: one held there \
+         would be left held, no record naming it: {:?} {:?}",
+        here.asked,
+        here.held
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
 const STOP_WORK: &str = "mycelium starts stop --realm work";
 const STOP_LATE: &str = "mycelium starts stop --realm late";
 
