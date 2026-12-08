@@ -16,8 +16,11 @@
 //! A day's writes say who made them as well: each reading keeps the
 //! kernel's count of the bytes each slice wrote, as `slices` reads it,
 //! and the day's lines name the share charged to no slice and the slices
-//! that wrote most.
+//! that wrote most. Before those, a day judged names who dirtied most of
+//! the pages written, from the count a workstation leaves each hour, as
+//! `dirtiers` reads it, since the kernel charges most bytes to no slice.
 
+mod dirtiers;
 mod slices;
 
 use crate::whole::write_whole;
@@ -103,10 +106,13 @@ pub struct Drive {
 
 /// The hour's two measures, keeping this hour's reading beside the last
 /// day's in `folder` when `keeps`, as only the hour that files does: a
-/// look by hand keeps nothing.
+/// look by hand keeps nothing. A day judged says who dirtied its pages,
+/// from the count this machine last left.
 #[must_use]
 pub fn hour(folder: &Path, now: i64, keeps: bool) -> [Measure; 2] {
-    hour_of(folder, now, keeps, read)
+    let mut measures = hour_of(folder, now, keeps, read);
+    dirtiers::say(&mut measures[1], Path::new(dirtiers::LEFT), now);
+    measures
 }
 
 /// `hour`, with the drives as `drives` reads them.
