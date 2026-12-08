@@ -662,13 +662,17 @@ again. A test that runs fifteen minutes or more runs behind its round the
 same way: the round ends on its other tests and says which go on behind it,
 and what such a test comes to is settled as the round's own are, a failure by
 a search and a flake by a list handed on in its place.
-How long a test runs is the middle of its newest five passes, the longer middle
-where they are four or two, leaving out each pass whose run built nothing: one
-of a test that passed at its commit already, or whose build a store held,
-which takes seconds and is kept as held. Nix says in a run's log what it
-builds, and a pass of five minutes or more is counted whatever its log says.
-The middle forgets a pass or two slowed by busy builders. A round begins its
-tests longest first by the same figure.
+How long a test runs is the middle of its newest five passes whose runs built
+something, the longer middle where they are four. A run of a test that passed
+at its commit already, or whose build a store held, builds nothing and takes
+seconds: nix says in a run's log what it builds, so such a pass is kept as one
+that built nothing, is said in the net's log, and is left out; a pass of
+fifteen minutes or more is counted whatever its log says. The middle forgets a
+pass or two slowed by busy builders. Until a test has three passes known to
+have built, it is read as every test was before 8 December: by its passes not
+known to have built nothing, leaving out any that took under a third of the
+longest of its newest fifty. A round begins its tests longest first by the same
+figure.
 Up to four such tests run at once, over the count a round runs at, and a round
 leaves no more than have a place there, the longest first of those new to it.
 A test with a run already behind a round keeps its place, and a further long

@@ -37,7 +37,7 @@ use crate::running;
 use crate::state::{Ran, State, now, short};
 use crate::subtests;
 
-mod held;
+mod built;
 mod settling;
 mod trailing;
 mod unwatched;
@@ -537,7 +537,7 @@ fn run_once(
     let mut sends = 0;
     let (code, took, wrote_from) = loop {
         let began = std::time::Instant::now();
-        let wrote_from = held::length(&log);
+        let wrote_from = built::length(&log);
         let code = world.build(commit, check, &log);
         // A run stopped because nothing needs it now is no outcome, and no
         // stall: the test ran fine as far as it went.
@@ -569,9 +569,14 @@ fn run_once(
         None => Ran::Stalled,
     };
     // A pass that built nothing says nothing of how long its check
-    // runs (`held.rs`).
-    let kept = if code == Some(0) && held::built_nothing(&log, wrote_from, took) {
-        state.record_held(commit, check, &log, took)
+    // runs (`built.rs`), and is said, so that words nix changes show
+    // in the net's log the day they do.
+    let kept = if code == Some(0) && built::nothing(&log, wrote_from, took) {
+        state.say(&format!(
+            "{check} passed at {} having built nothing, so it says nothing of how long it runs",
+            short(commit)
+        ));
+        state.record_unbuilt(commit, check, &log, took)
     } else {
         state.record(commit, check, ran, code, &log, took)
     };
@@ -6021,7 +6026,7 @@ mod tests {
         lasting(&state, "vm-long", 1165);
         let log = state.log("s", "vm-long", 1);
         for _ in 0..crate::state::NEWEST {
-            state.record_held("s", "vm-long", &log, 5).unwrap();
+            state.record_unbuilt("s", "vm-long", &log, 5).unwrap();
         }
         lasting(&state, "vm-a", 795);
         let world = long_at("h");
@@ -6374,10 +6379,11 @@ mod tests {
         );
     }
 
-    /// How long vm-a is said to run after a round ran it once, where
-    /// that run wrote `said` to its log after what an earlier run that
-    /// built it left there, and what the round came to.
-    fn lasted_after_a_run_that_says(name: &str, said: &'static str) -> (Option<u64>, Round) {
+    /// Whether vm-a is said to run any while after a round ran it
+    /// once, where that run wrote `said` to its log after what an
+    /// earlier run that built it left there, what the round came to,
+    /// and what the net's log says.
+    fn lasted_after_a_run_that_says(name: &str, said: &'static str) -> (bool, Round, String) {
         use std::io::Write;
         let state = state(name);
         let log = state.log("h", "vm-a", 1);
@@ -6395,7 +6401,8 @@ mod tests {
         };
         let settler = Settler::new(&world, &state);
         let round = round_beside(&world, &state, "s", &settler).unwrap();
-        (state.lasted().get("vm-a").copied(), round)
+        let lasted = state.lasted().contains_key("vm-a");
+        (lasted, round, self::said(&state))
     }
 
     #[test]
@@ -6404,16 +6411,24 @@ mod tests {
             "lasted-built",
             "building '/nix/store/abc-vm-test-run-a.drv'...\n",
         );
-        let held = lasted_after_a_run_that_says(
+        let unbuilt = lasted_after_a_run_that_says(
             "lasted-unbuilt",
             "nix-offload: checks.x86_64-linux.vm-a passed at h already, so it isn't built again\n",
         );
         let passed = || Round::Passed("h".into());
+        let line = "vm-a passed at h having built nothing, so it says nothing of how long it runs";
         assert_eq!(
-            (built, held),
-            ((Some(0), passed()), (None, passed())),
-            "a run that built its test wasn't counted in how long it runs, one that built \
-             nothing was, or either wasn't a pass"
+            (built.0, built.1, built.2.contains(line)),
+            (true, passed(), false),
+            "a run that built its test wasn't counted in how long it runs, wasn't a pass, \
+             or was said to have built nothing"
+        );
+        assert_eq!(
+            (unbuilt.0, unbuilt.1, unbuilt.2.contains(line)),
+            (false, passed(), true),
+            "a run that built nothing was counted in how long its test runs, wasn't a \
+             pass, or wasn't said in the net's log: {}",
+            unbuilt.2
         );
     }
 
