@@ -399,8 +399,9 @@ impl Processes {
     /// Where a machine that tells of its processes by its tools
     /// listed none of them: its `ps` was never asked
     /// ([`Lack::Unasked`]), the node's own lack, or it has none, or
-    /// the one asked told nothing ([`Lack::Untold`]). Neither is a
-    /// word that `pid` has no forebear.
+    /// the one asked told nothing, or listed others and left `pid`
+    /// itself out ([`Lack::Untold`]). None of them is a word that
+    /// `pid` has no forebear.
     fn line_asked(&self, pid: i32) -> Result<Vec<i32>, Lack> {
         let walk = |process: &dyn Fn(i32) -> Option<i32>| {
             let mut lineage = vec![pid];
@@ -426,6 +427,11 @@ impl Processes {
                 let mut ps = tool(root, PS).ok_or(Lack::Untold)?;
                 ps.args(["-axo", "pid=,ppid=,comm="]);
                 let listed = listing(&String::from_utf8_lossy(&wrote(ps)?));
+                // A true listing holds the asker while its
+                // connection lives.
+                if !listed.contains_key(&pid) {
+                    return Err(Lack::Untold);
+                }
                 walk(&|process| listed.get(&process).map(|(_, parent)| *parent))
             }
             Self::Unattended(_) => vec![pid],
@@ -957,12 +963,14 @@ pub fn held_fence(
 /// later process's, so the asker is under no fence there, the
 /// strictest: never looser than it is judged with no hold at all. A
 /// hold started in no fence makes no agent of such an asker, and neither
-/// does a doubt of the machine's, which is left to what [`judge`]
-/// reads of the asker itself. A line the node couldn't ask its own
-/// tool of ([`Asked::Unasked`]) is no such doubt: it is no fence
-/// there too, the strictest, since a process of the account can
-/// fill the node's count of tools for one listing and not the next,
-/// and would otherwise shed a hold's fence by it. An asker the
+/// does a line that moved between two listings that each told one,
+/// which is left to what [`judge`] reads of the asker itself. A
+/// listing that isn't there is no such doubt, whether the node
+/// couldn't ask its own tool ([`Asked::Unasked`]) or the machine's
+/// `ps` told nothing: it is no fence there too, the strictest, since
+/// a process of the account can fill the node's count of `ps`, or
+/// starve the machine's, for one listing and not the next, and would
+/// otherwise shed a hold's fence by it. An asker the
 /// kernel doesn't name is left as `said` leaves it. Where no hold is
 /// remembered nothing is listed at all.
 ///
@@ -993,7 +1001,7 @@ pub fn above_held(
 fn with_held(mut said: Vec<Option<Kind>>, held: Option<Result<Held, Doubt>>) -> Vec<Option<Kind>> {
     if said.is_empty() {
         match held {
-            Some(Err(doubt)) if doubt.unasked => said.push(None),
+            Some(Err(doubt)) if doubt.lack.is_some() => said.push(None),
             Some(Ok(held)) if held.by_id.is_some() => said.push(None),
             Some(Ok(held)) if held.fence > Some(Kind::None) => said.push(held.fence),
             _ => {}
@@ -1043,6 +1051,17 @@ pub enum Unlisted {
 }
 
 impl Unlisted {
+    /// `why`, what refuses an asker judged an agent's, with what
+    /// `unlisted` says beside it where a listing that failed made
+    /// it one: so the refusal says that asking again mends it.
+    #[must_use]
+    pub fn beside(why: String, unlisted: Option<&Self>) -> String {
+        match unlisted {
+            Some(unlisted) => format!("{why}; {unlisted}"),
+            None => why,
+        }
+    }
+
     /// Why a line that isn't there for `lack` is read as it is.
     const fn of(lack: Lack) -> Self {
         match lack {
@@ -1056,7 +1075,7 @@ impl Unlisted {
     /// [`with_held`] reads it, arm for arm.
     fn under(held: &Result<Held, Doubt>, holds: &[HoldStarted]) -> Option<Self> {
         match held {
-            Err(doubt) => doubt.unasked.then_some(Self::Unasked),
+            Err(doubt) => doubt.lack.map(Self::of),
             Ok(held) => {
                 let holder = held.by_id?;
                 let by_id = |hold: &&HoldStarted| hold.holder == holder && hold.started.is_none();
@@ -1080,9 +1099,9 @@ impl std::fmt::Display for Unlisted {
             ),
             Self::Untold => f.write_str(
                 "this machine's `ps` listed nothing of the processes above it just now, as \
-                 one that couldn't be started, ended badly or ran past its time does, so \
-                 whether a session claims it couldn't be read: asking again judges it as \
-                 it is once `ps` lists them",
+                 one that couldn't be started, ended badly, ran past its time or left \
+                 the asker itself out does, so whether a session claims it couldn't be \
+                 read: asking again judges it as it is once `ps` lists them",
             ),
             // Quoted, since its starter named the hold.
             Self::HeldById { hold, holder } => write!(
@@ -1112,9 +1131,11 @@ enum Lack {
 struct Doubt {
     /// The words for it.
     why: String,
-    /// Whether it is the node's own lack ([`Lack::Unasked`]) and no
-    /// word of the machine's.
-    unasked: bool,
+    /// Which lack of a listing it is, the node's own
+    /// ([`Lack::Unasked`]) or the machine's ([`Lack::Untold`]):
+    /// none where each listing told a line and the line moved
+    /// between them.
+    lack: Option<Lack>,
 }
 
 impl Doubt {
@@ -1122,18 +1143,15 @@ impl Doubt {
     fn of(lack: Lack, why: &str) -> Self {
         Self {
             why: why.to_owned(),
-            unasked: lack == Lack::Unasked,
+            lack: Some(lack),
         }
     }
 }
 
 impl From<String> for Doubt {
-    /// A doubt of the machine's, said as `why`.
+    /// A doubt of a line that listings told, said as `why`.
     fn from(why: String) -> Self {
-        Self {
-            why,
-            unasked: false,
-        }
+        Self { why, lack: None }
     }
 }
 
@@ -2439,14 +2457,12 @@ fn tool(root: &Path, name: &str) -> Option<Command> {
 ///
 /// A `ps` that tells nothing tells nothing of any process. Of what
 /// reads that, [`may_say`] takes one cut off as leave and one never
-/// asked as a refusal, which see; [`above_held`] leaves one cut off
-/// above an asker no session claims to [`judge`] and reads one never
-/// asked as the strictest fence; and two that prove nothing read an
-/// asker with no forebear seen as one with none: [`charged`], so a
-/// start asked below a pi then counts toward no cell's limit, and
-/// [`claimed_above`], which then names no claim above the asker.
-/// That gives no leave: [`judge`], which reads it, makes the
-/// strictest fence of an asker nothing claims and nothing tells of.
+/// asked as a refusal, which see; [`above_held`] and
+/// [`judged_claimed`] read either as the strictest fence above the
+/// asker, as [`unread_above`] does; [`charged`] reads an asker with
+/// no forebear seen as one with none, so a start asked below a pi
+/// then counts toward no cell's limit; and [`claimed_above`] then
+/// names no claim above the asker, which is leave for nothing.
 /// The rest that read a listing refuse, in words that name no `ps`:
 /// "this asks from no session this node knows", or that the asker
 /// doesn't run in a hold.
@@ -3629,10 +3645,33 @@ fn claims_as_its_own(claim: &Claim, process: i32) -> bool {
 /// forebears, nearest first, this node's own process apart
 /// ([`claims_as_its_own`]). Nothing is proved: a claim here can only
 /// limit what the asker may do, so one forged or stale costs the asker,
-/// not the machine.
+/// not the machine. None are told where the asker's line wasn't
+/// listed, as a machine that tells of its processes by its tools may
+/// leave it: so this is for a reader that takes no claim for leave
+/// only, as [`shows_unfenced`] does, and one that judges by the
+/// claims reads [`unread_above`] or [`judged_claimed`].
 #[must_use]
 pub fn claimed_above(asker: Option<i32>, processes: &Processes, claims: &[Claim]) -> Vec<String> {
     claims_above(asker, processes, claims).unwrap_or_default()
+}
+
+/// The fences [`judge`] is told stand above process `asker` by a
+/// reader that reads no session's word of its fence: one unread, the
+/// strictest, for each session claiming it ([`claimed_above`]), and
+/// one where its line wasn't listed, its `ps` never asked or telling
+/// nothing, with why ([`Unlisted`]). So an asker whose listing
+/// failed is never judged the person there, whatever [`judge`] reads
+/// of the asker itself after.
+#[must_use]
+pub fn unread_above(
+    asker: Option<i32>,
+    processes: &Processes,
+    claims: &[Claim],
+) -> (Vec<Option<Kind>>, Option<Unlisted>) {
+    match claims_above(asker, processes, claims) {
+        Ok(above) => (vec![None; above.len()], None),
+        Err(lack) => (vec![None], Some(Unlisted::of(lack))),
+    }
 }
 
 /// The sessions [`claimed_above`] tells.
@@ -6094,7 +6133,7 @@ mod tests {
     #[test]
     fn a_full_count_of_ps_judges_strict_by_the_line_and_by_the_lineage() {
         let logs = tempfile::tempdir().expect("pi's logs");
-        let root = tools_telling_lines(logs.path(), &LINE_OF_58, &LINE_OF_58);
+        let root = tools_naming_lines(logs.path());
         let processes = Processes::Listed(root.path().into());
         let holds = Ok(vec![hold_started(41, Kind::Fence)]);
         let claims = [macs_claim("s-own", 58, STARTED_58)];
@@ -6147,13 +6186,17 @@ mod tests {
         assert_eq!(lacking(Asked::Nothing), Err(Lack::Untold));
         let unasked =
             held_as_listed(|| Err(Lack::Unasked), starts, 58, &holds).expect_err("no line is told");
-        assert!(unasked.unasked, "the node's own lack: {unasked:?}");
+        assert_eq!(unasked.lack, Some(Lack::Unasked), "the node's own lack");
         let unstarted =
             held_as_listed(line, || Err(Lack::Unasked), 58, &holds).expect_err("no start is told");
-        assert!(unstarted.unasked, "the node's own lack: {unstarted:?}");
+        assert_eq!(unstarted.lack, Some(Lack::Unasked), "the node's own lack");
         let untold =
             held_as_listed(|| Err(Lack::Untold), starts, 58, &holds).expect_err("no line is told");
-        assert!(!untold.unasked, "a `ps` cut off is the machine's doubt");
+        assert_eq!(
+            untold.lack,
+            Some(Lack::Untold),
+            "a `ps` cut off is the machine's"
+        );
         assert_eq!(
             with_held(Vec::new(), Some(Err(unasked))),
             vec![None],
@@ -6161,8 +6204,14 @@ mod tests {
         );
         assert_eq!(
             with_held(Vec::new(), Some(Err(untold))),
+            vec![None],
+            "a `ps` that told nothing sheds no hold's fence either"
+        );
+        let moved = Doubt::from("two listings tell two lines".to_owned());
+        assert_eq!(
+            with_held(Vec::new(), Some(Err(moved))),
             Vec::new(),
-            "the machine's doubt is left to what is read of the asker"
+            "a line that moved is left to what is read of the asker"
         );
         assert_eq!(
             with_held(Vec::new(), Some(Ok(fenced))),
@@ -6884,7 +6933,7 @@ mod tests {
     #[test]
     fn an_asker_no_session_claims_is_judged_strict_under_a_hold_told_by_its_id_alone() {
         let logs = tempfile::tempdir().expect("pi's logs");
-        let root = tools_telling_lines(logs.path(), &LINE_OF_58, &LINE_OF_58);
+        let root = tools_naming_lines(logs.path());
         let processes = Processes::Listed(root.path().into());
         let judged = |claims: &[Claim], holds: Vec<HoldStarted>| {
             judged_claimed(
@@ -6933,7 +6982,9 @@ mod tests {
     /// A stand-in for a Mac's tools as [`tools_telling_lines`] makes
     /// one of [`LINE_OF_58`], whose `ps`, asked for each process's
     /// id, parent and name, lists that line too, each process named
-    /// `sh`, and ends badly while a file `ps.fails` stands beside it.
+    /// `sh`, and ends badly while a file `ps.fails` stands beside it;
+    /// asked for ids and parents alone, it ends badly while a file
+    /// `ps.unparented` does.
     fn tools_naming_lines(logs: &Path) -> tempfile::TempDir {
         let root = tools_telling_lines(logs, &LINE_OF_58, &LINE_OF_58);
         let ps = root.path().join("bin/ps");
@@ -6943,7 +6994,8 @@ mod tests {
             .collect();
         let script = format!(
             "#!/bin/sh\nif [ \"$*\" = '-axo pid=,ppid=,comm=' ]; then\n\
-             [ -e \"$0.fails\" ] && exit 1\n{}exit 0\nfi\n",
+             [ -e \"$0.fails\" ] && exit 1\n{}exit 0\nfi\n\
+             [ \"$*\" = '-axo pid=,ppid=' ] && [ -e \"$0.unparented\" ] && exit 1\n",
             named.concat()
         );
         fs::remove_file(&ps).expect("the listing that names no process goes");
@@ -6985,12 +7037,137 @@ mod tests {
         assert_eq!(judged(), listed, "asked again, it is judged as it is");
     }
 
+    // HBZALA 481014a4: a listing that ends well and leaves the asker
+    // itself out, an empty one among them, told nothing of it.
+    #[test]
+    fn a_listing_that_leaves_its_asker_out_is_judged_strict_as_one_that_failed() {
+        let logs = tempfile::tempdir().expect("pi's logs");
+        let root = tools_naming_lines(logs.path());
+        let processes = Processes::Listed(root.path().into());
+        let claims = [macs_claim("s-own", 41, STARTED_58)];
+        let loose = |_: &str| Some(Kind::None);
+        assert_eq!(
+            claims_above(Some(77), &processes, &claims),
+            Err(Lack::Untold),
+            "a listing without the asker is no word that none claims it"
+        );
+        assert_eq!(
+            judged_claimed(Some(77), &processes, &claims, loose, &Ok(Vec::new())),
+            (By::Agent(Kind::Strict), Vec::new(), Some(Unlisted::Untold)),
+            "so it is judged under no fence, and why is said"
+        );
+        assert_eq!(processes.lineage(77), vec![77], "its line reads as it did");
+        let elsewhere = tempfile::tempdir().expect("pi's logs");
+        let empty = tools_telling_lines(elsewhere.path(), &LINE_OF_58, &LINE_OF_58);
+        assert_eq!(
+            claims_above(Some(58), &Processes::Listed(empty.path().into()), &claims),
+            Err(Lack::Untold),
+            "nor is a listing that ends well and lists nothing"
+        );
+        let said = Unlisted::Untold.to_string();
+        assert!(
+            said.contains("left the asker itself out") && said.contains("asking again"),
+            "what refuses it says so and what mends it: {said}"
+        );
+    }
+
+    // HBZALA 481014a4: a `ps` that tells nothing at the holds' own
+    // listings sheds no hold's fence above an asker no session claims.
+    #[test]
+    fn a_ps_that_tells_nothing_of_a_holds_line_judges_an_unclaimed_asker_strict() {
+        let held = [hold_started(40, Kind::Fence)];
+        let line = || Ok(HashMap::from([(58, 40), (40, 1)]));
+        let starts = || Ok(HashMap::from([(40, HELD_AT.to_owned())]));
+        let no_line = held_as_listed(|| Err(Lack::Untold), starts, 58, &held);
+        let no_start = held_as_listed(line, || Err(Lack::Untold), 58, &held);
+        for untold in [no_line, no_start] {
+            assert_eq!(
+                Unlisted::under(&untold, &held),
+                Some(Unlisted::Untold),
+                "why is said: {untold:?}"
+            );
+            assert_eq!(
+                with_held(Vec::new(), Some(untold)),
+                vec![None],
+                "no fence, which is judged as the strictest"
+            );
+        }
+        let moved = held_as_listed(line, starts, 77, &held);
+        assert_eq!(Unlisted::under(&moved, &held), None);
+        assert_eq!(
+            with_held(Vec::new(), Some(moved)),
+            Vec::new(),
+            "a line the listings told otherwise is left to what is read of the asker"
+        );
+        let logs = tempfile::tempdir().expect("pi's logs");
+        let root = tools_naming_lines(logs.path());
+        let processes = Processes::Listed(root.path().into());
+        let holds = Ok(vec![hold_started(41, Kind::Fence)]);
+        let loose = |_: &str| Some(Kind::None);
+        let judged = || judged_claimed(Some(58), &processes, &[], loose, &holds);
+        assert_eq!(
+            judged(),
+            (By::Agent(Kind::Fence), Vec::new(), None),
+            "listed, it is judged by its hold's fence"
+        );
+        fs::write(root.path().join("bin/ps.unparented"), "").expect("that listing ends badly");
+        assert_eq!(
+            judged(),
+            (By::Agent(Kind::Strict), Vec::new(), Some(Unlisted::Untold)),
+            "starved of the hold's listing alone, it is no person and no looser"
+        );
+    }
+
+    // Council 000047 (F3; HBZALA c4e4f676): the tray's reader takes
+    // no listing that failed as a word that no session claims its
+    // asker.
+    #[test]
+    fn an_asker_whose_line_was_not_listed_is_no_person_to_a_reader_of_unread_fences() {
+        let logs = tempfile::tempdir().expect("pi's logs");
+        let root = tools_naming_lines(logs.path());
+        let processes = Processes::Listed(root.path().into());
+        let claims = [macs_claim("s-own", 58, STARTED_58)];
+        assert_eq!(
+            unread_above(Some(58), &processes, &claims),
+            (vec![None], None),
+            "listed, one unread fence for its one claim"
+        );
+        assert_eq!(
+            unread_above(Some(58), &processes, &[]),
+            (Vec::new(), None),
+            "and none where no session claims it"
+        );
+        let fails = root.path().join("bin/ps.fails");
+        fs::write(&fails, "").expect("its `ps` ends badly from here");
+        for claims in [&claims[..], &[]] {
+            let (above, why) = unread_above(Some(58), &processes, claims);
+            assert_eq!(
+                (above.as_slice(), why),
+                (&[None][..], Some(Unlisted::Untold)),
+                "a line `ps` told nothing of is one unread fence, and why"
+            );
+            assert_eq!(
+                judge(Some(58), &processes, &above),
+                By::Agent(Kind::Strict),
+                "so its asker is never the person"
+            );
+        }
+        fs::remove_file(&fails).expect("its `ps` lists again");
+        let full = every_place(&Tools::of_ps());
+        assert_eq!(
+            unread_above(Some(58), &processes, &[]),
+            (vec![None], Some(Unlisted::Unasked)),
+            "nor is one the node never asked `ps` of"
+        );
+        drop(full);
+    }
+
     // HBZALA b4291945 (council 000045, F25): which hold made an asker
     // strict is said, with what clears it.
     #[test]
     fn a_hold_told_by_its_id_alone_is_named_where_it_makes_an_asker_strict() {
         let logs = tempfile::tempdir().expect("pi's logs");
-        let root = tools_telling_lines(logs.path(), &LINE_OF_58, &LINE_OF_58);
+        let root = tools_naming_lines(logs.path());
         let processes = Processes::Listed(root.path().into());
         let judged = |claims: &[Claim], holds: Vec<HoldStarted>| {
             let loose = |_: &str| Some(Kind::None);
@@ -7045,7 +7222,7 @@ mod tests {
     #[test]
     fn a_full_count_of_ps_is_said_where_it_makes_an_asker_strict_and_leaves_lsof_asked() {
         let logs = tempfile::tempdir().expect("pi's logs");
-        let root = tools_telling_lines(logs.path(), &LINE_OF_58, &LINE_OF_58);
+        let root = tools_naming_lines(logs.path());
         let processes = Processes::Listed(root.path().into());
         let judged = || judged_claimed(Some(58), &processes, &[], |_| None, &Ok(Vec::new()));
         assert_eq!(

@@ -59293,6 +59293,21 @@ exec sleep 30 >/dev/null 2>&1
         );
     }
 
+    // Council 000047 (F3; HBZALA c4e4f676): a tray's reader whose
+    // listing failed is refused in words that say so and what mends it.
+    #[tokio::test]
+    async fn a_macs_tray_says_its_listing_failed_to_an_asker_it_could_not_place() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut link, _) = a_room_opening_nothing(dir.path());
+        link.processes = Arc::new(Processes::Listed(dir.path().join("no-tools")));
+        link.client = Some(58);
+        let told = format!("{:?}", link.sensed("cell-a".to_owned(), 0).await);
+        assert!(
+            told.contains("`ps` listed nothing") && told.contains("asking again"),
+            "it is told the listing failed and that asking again mends it: {told}"
+        );
+    }
+
     // HBZALA b4291945: a start so judged that nothing refuses is
     // started strictly fenced, so the log says why.
     #[tokio::test]
