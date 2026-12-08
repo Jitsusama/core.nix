@@ -3,7 +3,7 @@
 //! is tried again each minute, and so is the writing.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use pineapple::pause::{self, Tending};
 
@@ -42,6 +42,22 @@ fn minded(
         here.asked.len(),
     ];
     (lines, asks)
+}
+
+/// A stop on everything, resumed, and undone at a look that couldn't
+/// mark it, its folder open to write again since: where it is kept,
+/// the machine, what the daemon minds of it and what that look asked.
+/// None where the folder couldn't be shut, as for root.
+fn unmarked(name: &str) -> Option<(PathBuf, Machine, Tending, [usize; 3])> {
+    let state = scratch(name);
+    let mut here = machine();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    resumed(&state, 5);
+    let shut = Shut::at(&state)?;
+    let mut tending = Tending::default();
+    let (_, first) = minded(&mut tending, &state, 6, &mut here);
+    drop(shut);
+    Some((state, here, tending, first))
 }
 
 #[test]
@@ -219,16 +235,9 @@ fn a_clock_stepped_back_still_waits_for_the_retry_a_record_names() {
 
 #[test]
 fn a_record_written_since_an_undo_went_unmarked_is_taken_as_it_stands() {
-    let state = scratch("locked-read-only-since");
-    let mut here = machine();
-    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
-    resumed(&state, 5);
-    let Some(shut) = Shut::at(&state) else {
+    let Some((state, mut here, mut tending, first)) = unmarked("locked-read-only-since") else {
         return;
     };
-    let mut tending = Tending::default();
-    let (_, first) = minded(&mut tending, &state, 6, &mut here);
-    drop(shut);
     // A resume typed undoes it again from the record, which it can
     // write now, and the timers, stopped since, won't start.
     here.timers.clear();
@@ -282,16 +291,10 @@ fn what_is_minded_of_a_stop_is_forgotten_once_a_look_finds_it_standing() {
 
 #[test]
 fn a_stop_found_standing_forgets_only_what_was_minded_of_itself() {
-    let state = scratch("locked-read-only-stood-beside");
-    let mut here = machine();
-    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
-    resumed(&state, 5);
-    let Some(shut) = Shut::at(&state) else {
+    let Some((state, mut here, mut tending, first)) = unmarked("locked-read-only-stood-beside")
+    else {
         return;
     };
-    let mut tending = Tending::default();
-    let (_, first) = minded(&mut tending, &state, 6, &mut here);
-    drop(shut);
     pause::stop(&plan(), &state, "stop-all-2", "here", 7, &mut here).expect("stops again");
     let Some(shut) = Shut::at(&state) else {
         return;
