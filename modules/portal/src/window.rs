@@ -51,6 +51,7 @@ use crate::finder;
 use crate::frame::{Caret, Frame, Shape};
 use crate::handed::Handed;
 use crate::keys;
+use crate::last::Last;
 use crate::line::{self, Says};
 use crate::modes::{Does, Mode, Modes, Step};
 use crate::node::Heard;
@@ -127,6 +128,9 @@ pub struct Opens {
     /// cell a bare portal opens on; none where it's yet to be read,
     /// which the window then asks as it opens.
     pub waits: Option<Waits>,
+    /// Where the cell he was in last is kept, for the next bare
+    /// portal to open on.
+    pub last: Last,
 }
 
 /// How a window came by the cell it opens on.
@@ -137,7 +141,13 @@ pub enum Came {
     /// He named none, and this one needs him: the keys are the cell's
     /// once he could have read it.
     Needing,
-    /// He named none and none needs him: it's the first listed, and the
+    /// He named none and none needs him: it's the cell he was in last,
+    /// with no finder over it, since he left from it. He didn't name
+    /// it this time, so the keys are its own once he could have read
+    /// it, as they are a cell's that needs him.
+    Back,
+    /// He named none, none needs him and the cell he was in last is
+    /// gone or was never kept: it's the first listed, and the
     /// finder floats over it from the start, since nothing says it's
     /// the cell he came for.
     Listed,
@@ -227,17 +237,21 @@ pub struct Window<Out: Write> {
     /// asked for, each until it opens: the line names the key to the
     /// next only while a cell needs him that isn't one of them.
     shut: Vec<String>,
-    /// Whether the cell this window opened on, which needs Joel and
-    /// which he didn't name, has yet to draw anything while the keys
-    /// are its own. A cell on another machine draws when its dial is
-    /// answered, however long after the window opened, and a key
-    /// pressed at a screen still empty was meant for nothing on it.
+    /// Whether the cell this window opened on with its keys its own,
+    /// which he didn't name, the one that needs Joel or the one he was
+    /// in last, has yet to draw anything while they are. A cell on
+    /// another machine draws when its dial is answered, however long
+    /// after the window opened, and a key pressed at a screen still
+    /// empty was meant for nothing on it.
     /// What a join writes that leaves the screen empty, a mode set or
     /// a question put to the terminal, draws nothing; the line says
     /// the wait and the key that ends it.
     unread: bool,
     /// The chord the line names for taking the keys from the cell.
     leaves: Option<String>,
+    /// Where the cell he was in last is kept: each cell this window
+    /// gives the keys to, as it's given them.
+    where_he_was: Last,
 }
 
 /// What asked for a cell to be opened.
@@ -328,8 +342,9 @@ impl<Out: Write> Window<Out> {
             before: None,
             passed: Vec::new(),
             shut: opens.shut,
-            unread: opens.came == Came::Needing,
+            unread: matches!(opens.came, Came::Needing | Came::Back),
             leaves: opens.leaves,
+            where_he_was: opens.last,
         };
         window.read_waits();
         if opens.came != Came::Named {
@@ -345,6 +360,7 @@ impl<Out: Write> Window<Out> {
             window.modes.mode = Mode::Find(String::new());
             window.choose(Step::Shown);
         }
+        window.keeps_where_he_is();
         window.stand();
         Ok(window)
     }
@@ -368,13 +384,37 @@ impl<Out: Write> Window<Out> {
     ///
     /// The window's terminal couldn't be written to.
     pub fn hear(&mut self, told: Told) -> io::Result<Option<Ended>> {
+        // A window he comes back to is where he is again, though the
+        // keys never left its cell while he was in another.
+        let came_back = matches!(told, Told::Terminal(Event::FocusGained, _));
         let ended = self.heard(told);
+        if matches!(ended, Ok(Some(Ended::Went { .. }))) {
+            self.where_he_was.forget(&self.cell.address);
+        } else {
+            if came_back {
+                self.where_he_was.taken();
+            }
+            self.keeps_where_he_is();
+        }
         self.stand();
         self.selection_kept();
         // Whatever came of the window by it: a copy made as a cell
         // ends, or yanked just before he closes the window, is his.
         self.aside.flush()?;
         ended
+    }
+
+    /// Keeps the cell shown as the one he was in last while the keys
+    /// are its own. A cell he only looks at, the keys still the
+    /// window's, isn't one he was in: the finder floats over a cell
+    /// the portal guessed at, and next and back show a cell for him to
+    /// read before he says anything to it.
+    fn keeps_where_he_is(&mut self) {
+        if self.modes.mode == Mode::Cell {
+            self.where_he_was.keep(&self.cell.address);
+        } else {
+            self.where_he_was.taken();
+        }
     }
 
     fn heard(&mut self, told: Told) -> io::Result<Option<Ended>> {
@@ -477,8 +517,8 @@ impl<Out: Write> Window<Out> {
         Ok(None)
     }
 
-    /// Notes the first thing drawn by a cell that needs Joel and that
-    /// he didn't name, once its screen holds something to read: he can
+    /// Notes the first thing drawn by a cell he didn't name whose keys
+    /// are its own, once its screen holds something to read: he can
     /// read it from now, so what he types is the cell's once half a
     /// second has passed with nothing typed, as it is after any cell
     /// opens. Where he has taken the keys from the cell meanwhile they
@@ -1141,6 +1181,7 @@ mod tests {
     use crate::frame::Looks;
     use crate::handed::{self, Closes, PART};
     use crate::language;
+    use crate::last::State;
     use crate::node::Node;
 
     /// How long an idle host may take over a shell's first words.
@@ -1214,10 +1255,14 @@ mod tests {
 
     /// A window on the gate, which it came by as `came` says.
     fn came_in(script: &str, size: (u16, u16), came: Came) -> Opened {
+        window_on(opens_on(script, came), size)
+    }
+
+    /// A window on what `opens` says, heard by the test alone.
+    fn window_on(opens: Opens, size: (u16, u16)) -> Opened {
         let (tell, told) = mpsc::channel();
         let outs = (Vec::new(), Vec::new());
-        let mut window =
-            Window::open(outs, opens_on(script, came), size, (0, 0), tell).expect("a shell joins");
+        let mut window = Window::open(outs, opens, size, (0, 0), tell).expect("a shell joins");
         // The thread that asks a node ends as its window lets it go.
         let (asks, asked) = mpsc::channel();
         window.asks = asks;
@@ -1256,6 +1301,7 @@ mod tests {
             leaves: chords::leaving(true),
             // The mirror, which needs him from the start, says no time.
             waits: Some(Waits::new()),
+            last: Last::default(),
         }
     }
 
@@ -3673,6 +3719,7 @@ mod tests {
             shut: Vec::new(),
             leaves: None,
             waits: Some(Waits::new()),
+            last: Last::default(),
         };
         let outs = (Vec::new(), Vec::new());
         let window = Window::open(outs, opens, (60, 1), (0, 0), tell).expect("a shell joins");
@@ -3748,40 +3795,152 @@ mod tests {
 
     #[test]
     fn what_s_typed_as_a_window_opens_on_a_cell_he_didn_t_name_reaches_no_cell() {
-        // Read as the window opened, or before: the terminal held it
-        // from while the window was starting.
-        let before = Instant::now();
-        let mut opened = came_in(ONCE, (60, 8), Came::Needing);
-        opened.until_drawn();
-        typed_at(&mut opened, "no", before);
-        // What's typed once he could have read the cell is the cell's.
-        let later = Instant::now() + Duration::from_secs(60);
-        typed_at(&mut opened, "yes", later);
-        let (rows, _) = opened.until("got [");
-        assert!(
-            rows.iter().any(|row| row == "got [yes]"),
-            "what was typed before he could read the cell reached it: {rows:?}"
+        // One that needs him, and the one he was in last, which he
+        // named no more than that.
+        for came in [Came::Needing, Came::Back] {
+            // Read as the window opened, or before: the terminal held
+            // it from while the window was starting.
+            let before = Instant::now();
+            let mut opened = came_in(ONCE, (60, 8), came);
+            assert_eq!(
+                opened.window.modes.mode,
+                Mode::Cell,
+                "the keys aren't the cell's that {came:?} opened on"
+            );
+            opened.until_drawn();
+            typed_at(&mut opened, "no", before);
+            // What's typed once he could have read the cell is the
+            // cell's.
+            let later = Instant::now() + Duration::from_secs(60);
+            typed_at(&mut opened, "yes", later);
+            let (rows, _) = opened.until("got [");
+            assert!(
+                rows.iter().any(|row| row == "got [yes]"),
+                "what was typed before he could read the cell reached it: {rows:?}"
+            );
+        }
+    }
+
+    /// What a window on the gate opens on that keeps where he was
+    /// under a state folder of the test's own, and that folder.
+    fn keeping(test: &str, script: &str, came: Came) -> (Opens, State) {
+        let state = State::of(&format!("window-{test}"));
+        let opens = Opens {
+            last: state.last("home"),
+            ..opens_on(script, came)
+        };
+        (opens, state)
+    }
+
+    /// The cell the realm's next bare portal would read as where he
+    /// was.
+    fn kept_under(state: &State) -> Option<String> {
+        state.last("home").read()
+    }
+
+    #[test]
+    fn a_cell_is_kept_as_where_he_was_once_it_has_the_keys_and_not_while_he_looks_at_it() {
+        let (opens, state) = keeping("listed", "echo ready; sleep 30", Came::Listed);
+        let mut opened = window_on(opens, (60, 14));
+        opened.until("ready");
+        assert_eq!(
+            kept_under(&state),
+            None,
+            "a cell the portal guessed at, the finder over it, was kept"
+        );
+        // Typed once he could have read the list, and each key after
+        // it long enough after the one before.
+        let chose = Instant::now() + Duration::from_secs(60);
+        let [took, gave] = [2, 4].map(|after| chose + Duration::from_secs(after));
+        typed_at(&mut opened, "mirror", chose);
+        assert_eq!(kept_under(&state), None, "a cell not yet shown was kept");
+        opened.hears_joined("MIRROR", "echo the mirror; sleep 30");
+        assert_eq!(opened.window.modes.mode, Mode::Cell, "Return gave no keys");
+        assert_eq!(kept_under(&state).as_deref(), Some("MIRROR"));
+        // Back shows the gate and keeps the keys with the window: he
+        // reads it, and has yet to be in it.
+        opened.struck_at(KeyCode::Esc, KeyModifiers::SHIFT, took);
+        opened.pressed_at(KeyCode::Char(' '), took);
+        opened.pressed_at(KeyCode::Char('b'), took);
+        opened.hears_joined("GATE01", "echo the gate; sleep 30");
+        assert_eq!(opened.window.cell.address, "GATE01", "back went nowhere");
+        assert_eq!(
+            kept_under(&state).as_deref(),
+            Some("MIRROR"),
+            "a cell he only looked at was kept"
+        );
+        opened.pressed_at(KeyCode::Char('i'), gave);
+        assert_eq!(kept_under(&state).as_deref(), Some("GATE01"));
+    }
+
+    #[test]
+    fn a_cell_he_named_is_where_he_was_from_the_window_s_opening() {
+        let (opens, state) = keeping("named", "echo ready; sleep 30", Came::Named);
+        let mut opened = window_on(opens, (60, 8));
+        assert_eq!(kept_under(&state).as_deref(), Some("GATE01"));
+        // Another window of the realm's gives its own cell the keys;
+        // this one, given them again, is where he was last.
+        state.last("home").keep("MIRROR");
+        opened.until("ready");
+        assert_eq!(
+            kept_under(&state).as_deref(),
+            Some("MIRROR"),
+            "what the cell said was taken for his going to it"
+        );
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.press(KeyCode::Char('i'), KeyModifiers::NONE);
+        assert_eq!(kept_under(&state).as_deref(), Some("GATE01"));
+        // So is this one once he comes back to its window, the keys
+        // its cell's all the while he was in the other.
+        state.last("home").keep("MIRROR");
+        let focus = Told::Terminal(Event::FocusGained, Instant::now());
+        opened.window.hear(focus).expect("it hears");
+        assert_eq!(
+            kept_under(&state).as_deref(),
+            Some("GATE01"),
+            "the window he came back to wasn't where he was"
         );
     }
 
     #[test]
-    fn what_s_typed_at_a_cell_he_didn_t_name_before_it_draws_reaches_no_cell_however_late() {
-        let (gate, script) = dialled("late");
-        let began = Instant::now();
-        let mut opened = came_in(&script, (60, 8), Came::Needing);
-        // A minute after the window opened, at a screen still empty.
-        typed_at(&mut opened, "no", began + Duration::from_secs(60));
-        std::fs::write(&gate, "").expect("the gate opened");
-        opened.until_drawn();
-        let _ = std::fs::remove_file(&gate);
-        // Half a second after it drew with nothing typed, the keys are
-        // the cell's.
-        typed_at(&mut opened, "yes", Instant::now() + Duration::from_secs(1));
-        let (rows, _) = opened.until("got [");
+    fn a_cell_whose_join_ends_by_itself_is_where_he_was_no_more() {
+        let script = "echo ready; read -r go; exit 3";
+        let (opens, state) = keeping("ended", script, Came::Named);
+        let mut opened = window_on(opens, (60, 8));
+        opened.until("ready");
+        assert_eq!(kept_under(&state).as_deref(), Some("GATE01"));
+        opened.window.joined.write(b"\n".to_vec());
+        let (_, ended) = opened.until("what no cell says");
         assert!(
-            rows.iter().any(|row| row == "got [yes]"),
-            "what was typed before the cell drew anything reached it: {rows:?}"
+            matches!(ended, Some(Ended::Went { code: Some(3), .. })),
+            "the join didn't end as it was told to: {ended:?}"
         );
+        // The next bare portal would be put in a cell whose join has
+        // just failed, with no finder to leave it by.
+        assert_eq!(kept_under(&state), None, "a cell that ended was kept");
+    }
+
+    #[test]
+    fn what_s_typed_at_a_cell_he_didn_t_name_before_it_draws_reaches_no_cell_however_late() {
+        // One that needs him, and the one he was in last.
+        for (came, test) in [(Came::Needing, "late"), (Came::Back, "late-back")] {
+            let (gate, script) = dialled(test);
+            let began = Instant::now();
+            let mut opened = came_in(&script, (60, 8), came);
+            // A minute after the window opened, at a screen still empty.
+            typed_at(&mut opened, "no", began + Duration::from_secs(60));
+            std::fs::write(&gate, "").expect("the gate opened");
+            opened.until_drawn();
+            let _ = std::fs::remove_file(&gate);
+            // Half a second after it drew with nothing typed, the keys
+            // are the cell's.
+            typed_at(&mut opened, "yes", Instant::now() + Duration::from_secs(1));
+            let (rows, _) = opened.until("got [");
+            assert!(
+                rows.iter().any(|row| row == "got [yes]"),
+                "what was typed before the cell {came:?} opened drew anything reached it: {rows:?}"
+            );
+        }
     }
 
     #[test]
