@@ -616,6 +616,22 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// [`Store::superseded`] does.
     fn superseded_unproved(&self, machine: &str) -> io::Result<Option<i64>>;
 
+    /// Keeps `machine`'s claim for the links whose far end's name is
+    /// proved, from when this is taken until what it gives is
+    /// dropped or its process ends: a link that asks as
+    /// [`Store::supersede`] does takes it before it asks. Any number
+    /// keep it at once. `None` while another looks whether it is
+    /// kept, which lasts no longer than that look, so a later try
+    /// takes it.
+    fn keep_for_proved(&self, machine: &str) -> io::Result<Option<Claim>>;
+
+    /// Whether any link keeps `machine`'s claim so
+    /// ([`Store::keep_for_proved`]): looked for by a link whose far
+    /// end's name isn't proved, which takes no claim while one does.
+    /// A store may say one does while another such link looks, for
+    /// no longer than that look.
+    fn kept_for_proved(&self, machine: &str) -> io::Result<bool>;
+
     /// Until when this store was last linked with `machine`, in
     /// milliseconds since the epoch, if it ever was.
     fn linked_until(&self, machine: &str) -> Option<i64>;
