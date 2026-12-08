@@ -349,3 +349,325 @@ async fn a_strict_hold_and_a_process_in_no_hold_are_refused_a_view() {
     );
     assert!(room.hyphae.records().is_empty(), "nor is the store read");
 }
+
+/// What a link's end says as it asks to carry its node's asks of
+/// `machine`, where it was started with the word that `machine`
+/// keeps copies of the quests shared with it.
+fn carry_keeping(machine: &str) -> Value {
+    json!({"Carry": {"machine": machine, "reopens": true, "hyphae": true, "copies": true}})
+}
+
+/// A view of `quest` as a machine's node answers one, nobody at work
+/// on it.
+fn view_said(quest: &str) -> Value {
+    let open = json!({
+        "summary": "Rows out past the bar.", "documents": [], "holders": [],
+        "home": false, "more": false,
+    });
+    json!({"Ok": {"Hypha": {"record": record_of(quest), "document": {"Open": open}}}})
+}
+
+/// What a session reads where `keeper` answered `answer` from its
+/// copy, osprey having said nothing: the answer, whose it is, who
+/// was asked first, and when the copy's record says it last changed.
+fn copy_read(keeper: &str, answer: &Value) -> Value {
+    let mut read = read_of(keeper, answer);
+    read["Ok"]["Hypha"]["asked"] = json!("osprey");
+    read["Ok"]["Hypha"]["asOf"] = json!("2026-11-30T00:53:20Z");
+    read
+}
+
+/// What a view's refusal opens with on a room that hangs from osprey.
+const ASKED_OF_OSPREY: &str = "a quest's open view is asked of osprey, the machine this node \
+                               hangs from, which holds the quest whole and knows who works on it";
+
+/// What a view's refusal says ahead of the one machine that keeps
+/// copies and why it answered none.
+const NOR_COPY: &str = "; nor did the machine a line here says keeps copies of the quests \
+                        shared with it answer one: ";
+
+// The person, 8 December 2026: "we should not be relying on my
+// laptop". A room asked a quest's open view of the machine it hangs
+// from alone, so while that machine slept no session on any room
+// read what a quest leaves open. HBZALA's ruling e3d9f27b, its first
+// term: the read falls to the one machine a line says keeps copies,
+// where the machine hung from was asked nothing or said nothing.
+#[tokio::test]
+async fn a_view_falls_to_the_machine_that_keeps_copies_where_the_lender_is_asked_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = hanging(dir.path(), "\"fence\"");
+    let (mut lines, mut writing) = dialled(&room, &carry_keeping("tern")).await;
+
+    let mut read = asking(&room, view_of(SKIFF));
+    let asked = handed(&mut lines, &mut read).await;
+    assert_eq!(
+        asked["asked"],
+        json!({"Hypha": {
+            "quest": SKIFF, "document": "open", "by": "the worker's session in 5e551011",
+        }}),
+        "the view's word, asked of tern as it is of osprey"
+    );
+    let answer = view_said(SKIFF);
+    said(&mut writing, &json!({"ask": asked["ask"], "reply": answer})).await;
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        copy_read("tern", &answer),
+        "read as tern said it, said to be tern's, with who was asked first and as of when"
+    );
+
+    // A copy whose record says no time is said to be of a time unknown.
+    let mut read = asking(&room, view_of(SKIFF));
+    let asked = handed(&mut lines, &mut read).await;
+    let mut timeless = view_said(SKIFF);
+    timeless["Ok"]["Hypha"]["record"]["heard"] = json!(0);
+    said(
+        &mut writing,
+        &json!({"ask": asked["ask"], "reply": timeless}),
+    )
+    .await;
+    let read = read.await.expect("the reader's run");
+    assert_eq!(
+        (&read["Ok"]["Hypha"]["asked"], &read["Ok"]["Hypha"]["asOf"]),
+        (&json!("osprey"), &json!("unknown")),
+        "no time is made up for it: {read}"
+    );
+
+    // Only a view is taken of it, and what it says otherwise is said
+    // after why osprey said nothing.
+    let mut read = asking(&room, view_of(SKIFF));
+    let asked = handed(&mut lines, &mut read).await;
+    let wordy = json!({"Ok": {"Hypha": {
+        "record": record_of(SKIFF), "document": {"Said": "a document's own words"},
+    }}});
+    said(&mut writing, &json!({"ask": asked["ask"], "reply": wordy})).await;
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        json!({"Err": format!(
+            "{ASKED_OF_OSPREY}: no link reaches osprey now{NOR_COPY}tern (tern answered no \
+             view of the quest)"
+        )}),
+        "a document's words are handed to nobody as a view"
+    );
+
+    // The word is for a view alone: a record is asked of tern no more
+    // than it was before any line said tern keeps copies.
+    let mut read = asking(&room, json!({"Hyphae": {"quest": OSPREY}}));
+    let refused = tokio::select! {
+        refused = &mut read => refused.expect("the reader's run"),
+        asked = heard(&mut lines) => panic!("tern is asked for no record by it: {asked}"),
+    };
+    assert_eq!(
+        refused,
+        json!({"Err": format!(
+            "this node's index holds no {OSPREY}, so it asked osprey, the machine it hangs \
+             from: no link reaches osprey now"
+        )}),
+    );
+}
+
+// The same, where osprey's link stands and goes under the ask: it
+// said nothing, as much as where it was asked nothing.
+#[tokio::test]
+async fn a_view_falls_to_it_where_the_lenders_link_goes_under_the_ask() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = hanging(dir.path(), "\"fence\"");
+    let mut osprey = dialled(&room, &carry("osprey")).await;
+    let mut tern = dialled(&room, &carry_keeping("tern")).await;
+
+    let mut read = asking(&room, view_of(SKIFF));
+    let _unanswered = handed(&mut osprey.0, &mut read).await;
+    drop(osprey);
+    let asked = handed(&mut tern.0, &mut read).await;
+    let answer = view_said(SKIFF);
+    said(&mut tern.1, &json!({"ask": asked["ask"], "reply": answer})).await;
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        copy_read("tern", &answer),
+        "tern's copy, osprey having gone with the ask unanswered"
+    );
+}
+
+// The same, where osprey's link stands and it says nothing: tern is
+// asked too once it has said nothing for ten seconds, inside the one
+// wait; and osprey's word is the one taken where it comes first.
+#[tokio::test]
+async fn a_view_is_asked_of_it_too_once_the_lender_has_said_nothing_a_while() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = hanging(dir.path(), "\"fence\"");
+    let mut osprey = dialled(&room, &carry("osprey")).await;
+    let mut tern = dialled(&room, &carry_keeping("tern")).await;
+
+    // Short of the ten seconds tern is asked nothing: osprey answers
+    // at nine, of another quest than is viewed below, so the first
+    // thing tern is ever handed is seen to be no ask from here.
+    let mut read = asking(&room, view_of(OSPREY));
+    let ospreys = handed(&mut osprey.0, &mut read).await;
+    // The reader's own thread holds the clock still, so the wait is
+    // let run by hand and by no sleep.
+    tokio::time::pause();
+    tokio::time::advance(std::time::Duration::from_secs(9)).await;
+    tokio::time::resume();
+    let early = view_said(OSPREY);
+    said(
+        &mut osprey.1,
+        &json!({"ask": ospreys["ask"], "reply": early}),
+    )
+    .await;
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        read_of("osprey", &early),
+        "osprey's own word, inside the ten seconds"
+    );
+
+    let mut read = asking(&room, view_of(SKIFF));
+    let ospreys = handed(&mut osprey.0, &mut read).await;
+    tokio::time::pause();
+    tokio::time::advance(std::time::Duration::from_secs(10)).await;
+    tokio::time::resume();
+    let terns = handed(&mut tern.0, &mut read).await;
+    assert_eq!(
+        terns["asked"], ospreys["asked"],
+        "tern is asked what osprey was"
+    );
+    let answer = view_said(SKIFF);
+    said(
+        &mut osprey.1,
+        &json!({"ask": ospreys["ask"], "reply": answer}),
+    )
+    .await;
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        read_of("osprey", &answer),
+        "osprey's own word, though tern was asked meanwhile, and as no copy's"
+    );
+
+    // And tern's is taken where it answers and osprey says nothing yet.
+    let mut read = asking(&room, view_of(SKIFF));
+    let _unanswered = handed(&mut osprey.0, &mut read).await;
+    tokio::time::pause();
+    tokio::time::advance(std::time::Duration::from_secs(10)).await;
+    tokio::time::resume();
+    let terns = handed(&mut tern.0, &mut read).await;
+    said(&mut tern.1, &json!({"ask": terns["ask"], "reply": answer})).await;
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        copy_read("tern", &answer),
+        "tern's copy, osprey having said nothing for the while"
+    );
+}
+
+// HBZALA's ruling e3d9f27b names ONE machine. Where two links each
+// say theirs keeps copies, nothing says which was meant, so neither
+// is asked, and the refusal says so.
+#[tokio::test]
+async fn two_machines_that_each_say_they_keep_copies_are_asked_no_view() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = hanging(dir.path(), "\"fence\"");
+    let mut tern = dialled(&room, &carry_keeping("tern")).await;
+    let mut wren = dialled(&room, &carry_keeping("wren")).await;
+
+    let mut read = asking(&room, view_of(SKIFF));
+    let refused = tokio::select! {
+        refused = &mut read => refused.expect("the reader's run"),
+        asked = heard(&mut tern.0) => panic!("tern is asked for no view: {asked}"),
+        asked = heard(&mut wren.0) => panic!("wren is asked for no view: {asked}"),
+    };
+    assert_eq!(
+        refused,
+        json!({"Err": format!(
+            "{ASKED_OF_OSPREY}: no link reaches osprey now; and more than one machine a link \
+             here reaches is said to keep copies of the quests shared with it, so none of \
+             them was asked"
+        )}),
+    );
+
+    // One of them gone, the other is the one.
+    drop(wren);
+    let mut read = asking(&room, view_of(SKIFF));
+    let mut refusals = 0;
+    let asked = loop {
+        tokio::select! {
+            biased;
+            asked = heard(&mut tern.0) => break asked,
+            refused = &mut read => {
+                // Wren's link is let go as its connection closes, a
+                // moment after it does.
+                assert!(refused.expect("the reader's run")["Err"].is_string());
+                refusals += 1;
+                assert!(refusals < 10_000, "wren's word outlived its link");
+                tokio::task::yield_now().await;
+                read = asking(&room, view_of(SKIFF));
+            }
+        }
+    };
+    let answer = view_said(SKIFF);
+    said(&mut tern.1, &json!({"ask": asked["ask"], "reply": answer})).await;
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        copy_read("tern", &answer)
+    );
+}
+
+// Our council on the head before this one (000028): the machine
+// that keeps copies was chosen by its link's word as a view began
+// and asked by name ten seconds on, so a link that took its name
+// meanwhile and said no word answered as the copy. The word is the
+// link's: the ask goes to the link that says it, or to none.
+#[tokio::test]
+async fn a_link_that_took_the_keepers_name_without_the_word_is_asked_no_view() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = hanging(dir.path(), "\"fence\"");
+    let mut osprey = dialled(&room, &carry("osprey")).await;
+    let mut kept = dialled(&room, &carry_keeping("tern")).await;
+
+    let mut read = asking(&room, view_of(SKIFF));
+    let _unanswered = handed(&mut osprey.0, &mut read).await;
+    // Another link takes tern's name inside the ten seconds, and
+    // says no word.
+    let mut plain = dialled(&room, &carry("tern")).await;
+    let last = kept.0.next_line().await.expect("its connection holds");
+    assert_eq!(
+        last, None,
+        "the link whose name was taken is let go, asked nothing"
+    );
+    tokio::time::pause();
+    tokio::time::advance(std::time::Duration::from_secs(10)).await;
+    tokio::time::resume();
+    drop(osprey);
+    let refused = tokio::select! {
+        refused = &mut read => refused.expect("the reader's run"),
+        asked = heard(&mut plain.0) => panic!("the link that says no word is asked none: {asked}"),
+    };
+    assert_eq!(
+        refused,
+        json!({"Err": format!(
+            "{ASKED_OF_OSPREY}: the link to osprey dropped before it answered{NOR_COPY}tern (no \
+             link that alone says its machine keeps copies of the quests shared with it \
+             reaches tern now)"
+        )}),
+    );
+}
+
+// A machine that was not given a quest answers its view as kept
+// home and no more (HBZALA's fourth term). That is no copy of the
+// quest, and ends no wait on the machine that holds it whole.
+#[tokio::test]
+async fn a_keepers_word_that_a_quest_is_kept_home_is_no_copy_of_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = hanging(dir.path(), "\"fence\"");
+    let (mut lines, mut writing) = dialled(&room, &carry_keeping("tern")).await;
+
+    let mut read = asking(&room, view_of(SKIFF));
+    let asked = handed(&mut lines, &mut read).await;
+    let home = json!({"Ok": {"Hypha": {
+        "record": record_of(SKIFF), "document": {"Open": {"home": true}},
+    }}});
+    said(&mut writing, &json!({"ask": asked["ask"], "reply": home})).await;
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        json!({"Err": format!(
+            "{ASKED_OF_OSPREY}: no link reaches osprey now{NOR_COPY}tern (tern says only \
+             that the quest keeps its documents home)"
+        )}),
+    );
+}

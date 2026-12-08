@@ -62341,6 +62341,72 @@ mod tests {
         asks
     }
 
+    /// What skiff's end says to its node as it asks to carry what the
+    /// node asks of tern, whose link a key a hand pinned proved:
+    /// started with the word that tern keeps copies of the quests
+    /// shared with it where `keeps`.
+    async fn carry_said_of_tern(keeps: bool) -> Value {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("room");
+        std::fs::create_dir_all(&kept).expect("its folder");
+        let declared = serde_json::to_vec(&declares(true)).expect("a declaration");
+        std::fs::write(kept.join("declared.json"), declared).expect("what it declares");
+        let starting = Starting {
+            asking: Some(Asking::Dialled),
+            ..steering(&kept)
+        };
+        let mut asks = standing_node(&starting.node);
+        let shares = places_in(&kept);
+        std::fs::create_dir_all(&shares.state).expect("its state");
+        let (near, far_end) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let _end = tokio::spawn(async move {
+            let end = connection(reading, writing);
+            let (store, shares, starting) = (Memory::default(), Some(shares), Some(starting));
+            let proven = Proven {
+                by: member("skiff"),
+                far: "tern".to_owned(),
+            };
+            if keeps {
+                let keeping = membership::KeepsCopies(proven);
+                run(store, &keeping, end, shares, starting).await
+            } else {
+                run(store, &proven, end, shares, starting).await
+            }
+        });
+        let (_far_reading, mut far_writing) = tokio::io::split(far_end);
+        says(&mut far_writing, &tern_opening(Some(declares(true)))).await;
+        loop {
+            let asked = tokio::time::timeout(Duration::from_secs(30), asks.recv()).await;
+            let asked = asked.expect("its node is asked in time");
+            let asked = asked.expect("the node hears on");
+            if asked.get("Carry").is_some() {
+                return asked;
+            }
+        }
+    }
+
+    // The word reaches a node only as the end of the link says it,
+    // as it asks to carry what the node asks of its machine. Our
+    // council on the head that first read it (000028): nothing held
+    // that an end started with the word says so there and one
+    // started without says nothing, so an end that said it of every
+    // link, or of none, would have passed.
+    #[tokio::test]
+    async fn an_end_says_its_machine_keeps_copies_to_its_node_only_where_its_line_said_so() {
+        let said = carry_said_of_tern(true).await;
+        assert_eq!(said["Carry"]["machine"], "tern", "of the machine admitted");
+        assert_eq!(
+            said["Carry"]["copies"], true,
+            "started with the word, it says so: {said}"
+        );
+        let said = carry_said_of_tern(false).await;
+        assert_ne!(
+            said["Carry"]["copies"], true,
+            "started without it, it says none: {said}"
+        );
+    }
+
     /// What [`standing_node`] answers each ask, a line of its own: a
     /// room no take brought its build to.
     const STOOD: &str = "{\"Ok\":{\"Stood\":{\"machine\":\"skiff\",\"at\":\"2026-12-07T06:00:00Z\",\

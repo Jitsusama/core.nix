@@ -907,6 +907,34 @@ mod tests {
         );
     }
 
+    // The person, 8 December 2026: "we should not be relying on my
+    // laptop". A view read of a copy, the machine its room hangs
+    // from having said nothing, was drawn as any read from another
+    // machine, so nobody saw it was a copy nor how old it might be
+    // (HBZALA's ruling e3d9f27b, its seventh term).
+    #[test]
+    fn a_view_read_of_a_copy_says_whose_it_is_who_gave_no_answer_and_as_of_when() {
+        let record = json!({"id": "QEST-A", "title": "Dives"});
+        let copy = |as_of: Value| {
+            json!({
+                "record": record, "document": {"Open": {}}, "from": "tern",
+                "asked": "osprey\u{1b}", "asOf": as_of,
+            })
+        };
+        assert_eq!(
+            shown(&copy(json!("2026-11-30T00:53:20Z")), Some("open")).expect("a view drawn"),
+            "read from tern's copy of it (newest change there: 2026-11-30T00:53:20Z), since \
+             osprey\\u{1b} gave no answer; who works on it is said only as tern knows\n\
+             QEST-A  Dives\n"
+        );
+        assert_eq!(
+            shown(&copy(Value::Null), Some("open")).expect("a view drawn"),
+            "read from tern's copy of it (newest change there: unknown), since osprey\\u{1b} \
+             gave no answer; who works on it is said only as tern knows\nQEST-A  Dives\n",
+            "a copy that says no time is drawn as of none"
+        );
+    }
+
     // PROTOCOL.md, The Worker Socket: "A reader waits on such an ask
     // longer than on one its own node answers: past the ten seconds
     // and the ninety the node waits." The command gave every read
