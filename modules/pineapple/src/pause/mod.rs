@@ -422,7 +422,7 @@ pub fn tend(
         // stop's is weighed with it. What a later record's look notes
         // isn't: where systemd lists for that one and not this, this
         // one's line says more runs on than does, until the next look.
-        let beside = standing::Beside::of(&records, index);
+        let beside = standing::Beside::of(&records, index, &standing);
         let paused = &mut records[index];
         let id = paused["id"].as_str().unwrap_or_default().to_owned();
         if !paused["undone"].is_null() {

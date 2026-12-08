@@ -1,8 +1,7 @@
-//! What a look tells where another stop not yet undone is beside the
-//! one it holds again. Each standing stop's look holds what its own
-//! record names, and what one resumed names is left held until its
-//! undo, so what a look that can't list agents' work or timers says
-//! runs on is what none of them names, and not all that its own doesn't.
+//! What a look tells where more than one stop stands. Each stop's look
+//! holds what its own record names, so what a look that can't list
+//! agents' work or timers says runs on is what no standing stop's
+//! record names, and not all that its own doesn't.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -39,12 +38,12 @@ fn none_named(things: &str) -> String {
 }
 
 #[test]
-fn a_look_that_cant_list_work_says_only_what_no_stop_not_yet_undone_names_runs_on() {
+fn a_look_that_cant_list_work_says_only_what_no_standing_stop_names_runs_on() {
     let (state, mut here) = two_stops("beside-work-refused", machine(), "--user show");
     here.refusing = Some("--type=service,scope");
     let look = tended(&plan(), &state, 3, &mut here);
-    let told = "couldn't list agents' work: refused here, so any that no stop not yet undone \
-                names runs on; it is listed again at each look";
+    let told = "couldn't list agents' work: refused here, so any that no standing stop's \
+                record names runs on; it is listed again at each look";
     assert_eq!(
         (
             whys(&look),
@@ -69,7 +68,7 @@ fn only_a_stop_whose_record_names_work_says_it_isnt_frozen_again_unanswered() {
     here.refusing = Some("--type=service,scope");
     let look = tended(&plan(), &state, 3, &mut here);
     let told = whys(&look);
-    let so = ", so any that no stop not yet undone names runs on";
+    let so = ", so any that no standing stop's record names runs on";
     let unfrozen = format!(
         "{so}, and what the stop froze isn't frozen again while systemd doesn't answer; it \
          is listed again at each look"
@@ -93,7 +92,7 @@ fn only_a_stop_whose_record_names_work_says_it_isnt_frozen_again_unanswered() {
 }
 
 #[test]
-fn where_no_stop_not_yet_undone_names_any_a_look_says_all_of_it_runs_on() {
+fn where_no_standing_stop_names_any_a_look_says_all_of_it_runs_on() {
     let state = scratch("beside-none-named");
     let mut here = machine();
     here.refusing = Some("--user show");
@@ -115,8 +114,8 @@ fn what_runs_on_is_weighed_by_the_other_stops_names_of_the_same_kind() {
     let (state, mut here) = two_stops("beside-timers", machine(), "--user show");
     here.refusing = Some("--type=timer");
     let look = tended(&plan(), &state, 3, &mut here);
-    let timers = "couldn't list agents' timers: refused here, so any that no stop not yet \
-                  undone names runs on; they are listed again at each look";
+    let timers = "couldn't list agents' timers: refused here, so any that no standing stop's \
+                  record names runs on; they are listed again at each look";
     assert_eq!(
         whys(&look),
         [timers, timers],
@@ -151,7 +150,7 @@ fn what_runs_on_is_weighed_by_the_other_stops_names_of_the_same_kind() {
 }
 
 #[test]
-fn a_stop_resumed_and_not_yet_undone_still_holds_what_its_record_names() {
+fn work_a_stop_resumed_and_not_yet_undone_left_frozen_is_told_as_running_on() {
     let state = scratch("beside-resumed");
     let mut here = machine();
     pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
@@ -163,15 +162,12 @@ fn a_stop_resumed_and_not_yet_undone_still_holds_what_its_record_names() {
     assert_eq!(
         (whys(&look), &look.stood),
         (
-            vec![
-                "couldn't list agents' work: refused here, so any that no stop not yet undone \
-                 names runs on; it is listed again at each look"
-            ],
+            vec![none_named("work").as_str()],
             &vec!["stop-all-2".to_owned()]
         ),
         "the resumed stop's undo waits while the newer one stands, so the work its \
-         record names is still frozen, and the one standing, whose record names none, \
-         doesn't say that all of agents' work runs on"
+         record names is still frozen; but no look freezes it again, so the one \
+         standing, whose record names none, says more runs on than does, not less"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -202,7 +198,7 @@ fn one_stop_among_three_whose_record_names_some_is_enough() {
     here.refusing = Some("list-units");
     let look = tended(&plan(), &state, 4, &mut here);
     let told = whys(&look);
-    let named = "refused here, so any that no stop not yet undone names runs on; ";
+    let named = "refused here, so any that no standing stop's record names runs on; ";
     assert!(
         told.len() == 6 && told.iter().all(|why| why.contains(named)),
         "the first stop's record names work and timers, and the two after it none: \
@@ -254,8 +250,8 @@ fn what_one_stops_look_notes_is_weighed_by_the_next_in_the_same_look() {
         (
             5,
             vec![
-                "couldn't list agents' work: refused here, so any that no stop not yet undone \
-                 names runs on; it is listed again at each look"
+                "couldn't list agents' work: refused here, so any that no standing stop's \
+                 record names runs on; it is listed again at each look"
             ]
         ),
         "the first stop's look lists and freezes the work neither stop could, and the \

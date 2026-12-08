@@ -282,7 +282,7 @@ fn a_part_unshown_where_two_stops_stand_is_told_as_of_either_stops_record() {
     here.refusing = Some(SECOND);
     let look = tended(&plan(), &state, 3, &mut here);
     let told = "couldn't show every running unit: refused here, so agents' work among those \
-                not shown runs on, but for what a stop not yet undone names; it is listed \
+                not shown runs on, but for what a standing stop's record names; it is listed \
                 again at each look";
     assert_eq!(
         whys(&look),
