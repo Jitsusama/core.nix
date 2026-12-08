@@ -1,7 +1,10 @@
 # The Node's Tests, by Area
 
 The node's tests past those in `../mod.rs`, one file to an area, each a
-module of its `tests` that shares its helpers:
+module of its `tests` that shares its helpers.
+Many entries because each area is kept out of `../mod.rs`, so that
+file's tests grow no further, and has a file of its own, so two
+areas sharing one would hide one from a reader:
 
 - `apart.rs`: a lend handed here while no link reaches the machine
   that handed it. It stands past when it would with a link, in the same
@@ -65,6 +68,11 @@ module of its `tests` that shares its helpers:
   no session of it is ever present there, the node that asked it says
   so once on its own log, a sprout's patience on, naming the machine,
   the hold and the quest, and ends nothing.
+- `fold_unlocked.rs`: the node's lock while the day's messages are
+  folded into ties. Another reader takes it within the node's fold
+  about as often as while the same messages are folded with no lock
+  at all, as it couldn't were the lock held while the fold read; held
+  by that share, with no clock.
 - `stood_asked.rs`: a room saying how the take of the build it runs
   went. The build and its commit, when it was taken and proved, how
   often its node started on it since, the sessions it held before and
