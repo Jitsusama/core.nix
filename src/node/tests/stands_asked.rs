@@ -123,6 +123,15 @@ fn the_rules_an_end_was_judged_by_are_read_as_they_were_said() {
     assert_eq!(serde_json::to_value(read).expect("it writes"), said);
 }
 
+// An answer of a node older than any rule says none, and reads as
+// an end judged by none.
+#[test]
+fn an_end_said_with_no_rules_reads_as_one_judged_by_none() {
+    let said = json!({"is": "ended", "since": "2026-12-08T12:00:00Z"});
+    let read: crate::wire::Stands = serde_json::from_value(said.clone()).expect("it reads");
+    assert_eq!(serde_json::to_value(read).expect("it writes"), said);
+}
+
 // One coming back through a turn is being woken: its holder waits,
 // or its pi has started and is yet to say it runs.
 #[tokio::test]
