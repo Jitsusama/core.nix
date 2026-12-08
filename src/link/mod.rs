@@ -43700,6 +43700,37 @@ mod tests {
         );
     }
 
+    // Council 000167 (F9): a room tells its maker of a session beside
+    // it for as long as that session lives in its reach, and ends it
+    // there as any session it told: where it ended on its own machine,
+    // and where that machine's link with the room dropped, which holds
+    // it out of reach.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_ends_to_its_maker_one_beside_it_that_ended_or_went_out_of_reach() {
+        for ended in [true, false] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let skiff = skiff_beside_wren(&["wren01"]);
+            let room = dir.path().join("room");
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+            heard_until(&mut lines, |frame| presence_of(frame, "wren01")).await;
+
+            if ended {
+                skiff
+                    .remove_presence("wren01", "wren")
+                    .expect("wren's session let go");
+            } else {
+                let left = now();
+                store::out_of_reach(&skiff, "wren", left, Some(left));
+            }
+
+            heard_until(
+                &mut lines,
+                |frame| matches!(frame, Frame::Ended { session } if session == "wren01"),
+            )
+            .await;
+        }
+    }
+
     // A sibling's node that takes a build says each session ended and
     // then drops its link: nothing is held through it by then, and the
     // room is still not left the time an end is held with no word of
