@@ -10,31 +10,28 @@ use serde_json::Value;
 use super::super::{Unheld, couldnt, names, units};
 use super::{TIMERS_LISTED, WORK, WORK_LISTED, WORK_PARTED, WORK_SHOWN};
 
-/// What the other stops standing hold beside the one a look holds
-/// again: whether any stands, and whether the record of any names
-/// agents' work, or their timers. Each stop's look holds what its own
-/// record names, so what a look that can't list them tells as running
-/// on is weighed with these, and isn't said of what another holds.
+/// What the other stops not yet undone hold beside the one a look
+/// holds again: whether there is any, and whether the record of any
+/// names agents' work, or their timers. Each standing stop's look holds
+/// what its own record names, and what one resumed and not yet undone
+/// names is left held, as its undo waits while a stop stands; so what a
+/// look that can't list them tells as running on is weighed with these,
+/// and isn't said of what another holds.
 #[derive(Clone, Copy, Default)]
 pub(in crate::pause) struct Beside {
-    pub stands: bool,
+    pub any: bool,
     pub work: bool,
     pub timers: bool,
 }
 
 impl Beside {
-    /// What the stops `standing` hold beside that of `records[index]`.
-    /// One resumed and not yet undone isn't among them, as no look
-    /// holds what its record names.
-    pub(in crate::pause) fn of(records: &[Value], index: usize, standing: &[String]) -> Self {
-        let stands = |other: &Value| {
-            let id = other["id"].as_str();
-            other["undone"].is_null() && id.is_some_and(|id| standing.iter().any(|one| one == id))
-        };
+    /// What the stops of `records` not yet undone hold beside that of
+    /// `records[index]`.
+    pub(in crate::pause) fn of(records: &[Value], index: usize) -> Self {
         let mut beside = Self::default();
         for (at, other) in records.iter().enumerate() {
-            if at != index && stands(other) {
-                beside.stands = true;
+            if at != index && other["undone"].is_null() {
+                beside.any = true;
                 beside.work |= !names(other, "froze").is_empty();
                 beside.timers |= !names(other, "timers").is_empty();
             }
@@ -106,14 +103,18 @@ pub(super) fn shown_again(
 /// lists it; at a look, `looking`, that it runs on, but for what the
 /// stop's record names, which is frozen again shown or not, and no
 /// count, which would change from look to look and spend a line each.
-/// Where another stop stands `beside` the look's, its record's work is
-/// frozen again by its own look, so the words are of either's record.
+/// Where another stop not yet undone is `beside` the look's, its
+/// record's work is held too, so the words are of either's record.
 pub(in crate::pause) fn part_shown(left: &units::Unshown, looking: bool, beside: bool) -> String {
     if looking {
-        let whose = if beside { "a standing" } else { "the" };
+        let whose = if beside {
+            "a stop not yet undone"
+        } else {
+            "the stop's record"
+        };
         format!(
             "{}, so agents' work among those not shown runs on, but for what {whose} \
-             stop's record names; it is listed again at each look",
+             names; it is listed again at each look",
             couldnt("show every running unit", &left.why)
         )
     } else {
@@ -150,10 +151,12 @@ pub(in crate::pause) fn unlisted_at_stop(things: &str, why: &str) -> String {
 /// some and says among `unsure` that the stop couldn't list them whole,
 /// those it couldn't run on with any started since, and are told so.
 ///
-/// Where another stop stands `beside` this one, its look holds those
-/// its own record names, so what runs on is told as what no standing
-/// stop's record names, and as whatever there is only where the record
-/// of none names any.
+/// Where another stop not yet undone is `beside` this one, those its
+/// record names are held too, so what runs on is told as what no stop
+/// not yet undone names, and as whatever there is only where the record
+/// of none names any. Only a record that names some says what isn't
+/// held again while systemd doesn't answer, as one naming none would
+/// say it of nothing, and read as saying it of another's.
 pub(super) fn unlisted(
     things: &str,
     named: &[String],
@@ -168,8 +171,8 @@ pub(super) fn unlisted(
     } else {
         (TIMERS_LISTED, beside.timers)
     };
-    let new = if beside.stands {
-        "that no standing stop's record names"
+    let new = if beside.any {
+        "that no stop not yet undone names"
     } else if unsure.iter().any(|thing| thing == things) {
         "the stop couldn't list, or started since it,"
     } else {
@@ -188,11 +191,11 @@ pub(super) fn unlisted(
             );
             (Vec::new(), so)
         }
-        Some(unasked) => {
+        Some(unasked) if !named.is_empty() => {
             let so = format!("so any {new} runs on, and {unasked} while systemd doesn't answer");
             (Vec::new(), so)
         }
-        None => (named.to_vec(), format!("so any {new} runs on")),
+        _ => (named.to_vec(), format!("so any {new} runs on")),
     };
     let told = couldnt(&format!("list agents' {things}"), why);
     let are = if work { "it is" } else { "they are" };

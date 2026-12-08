@@ -419,8 +419,10 @@ pub fn tend(
     let mut records: Vec<Value> = pauses(state).into_iter().map(|one| one.1).collect();
     for index in 0..records.len() {
         // Read at each record, so what a look just noted of another
-        // stop's is weighed with it.
-        let beside = standing::Beside::of(&records, index, &standing);
+        // stop's is weighed with it. What a later record's look notes
+        // isn't: where systemd lists for that one and not this, this
+        // one's line says more runs on than does, until the next look.
+        let beside = standing::Beside::of(&records, index);
         let paused = &mut records[index];
         let id = paused["id"].as_str().unwrap_or_default().to_owned();
         if !paused["undone"].is_null() {

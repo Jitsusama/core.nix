@@ -282,13 +282,27 @@ fn a_part_unshown_where_two_stops_stand_is_told_as_of_either_stops_record() {
     here.refusing = Some(SECOND);
     let look = tended(&plan(), &state, 3, &mut here);
     let told = "couldn't show every running unit: refused here, so agents' work among those \
-                not shown runs on, but for what a standing stop's record names; it is listed \
+                not shown runs on, but for what a stop not yet undone names; it is listed \
                 again at each look";
     assert_eq!(
         whys(&look),
         [told, told],
         "each stop's look freezes again what its own record names, so the work that \
          runs on is what neither names, and each says so in the same words"
+    );
+    let _ = fs::remove_dir_all(&state);
+    let state = scratch("parts-two-stops-one-naming");
+    let mut here = crowded();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    here.refusing = Some("--user show");
+    pause::stop(&plan(), &state, "stop-all-2", "here", 2, &mut here).expect("stops again");
+    here.refusing = Some(SECOND);
+    let look = tended(&plan(), &state, 3, &mut here);
+    assert_eq!(
+        whys(&look),
+        [told, told],
+        "and so they do where the second stop's record names none: the first's words \
+         are of either's record whatever the other's names"
     );
     let _ = fs::remove_dir_all(&state);
 }

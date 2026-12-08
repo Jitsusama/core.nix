@@ -82,9 +82,9 @@ pub(super) struct Held {
 /// of them is answered as missed, until a look lists them whole and
 /// writes that down; what it finds after did start since.
 ///
-/// Where other stops stand `beside` this one, what a look that can't
-/// list them, or is shown only a part, tells as running on is what no
-/// standing stop's record names, rather than what this one's doesn't.
+/// Where other stops not yet undone are `beside` this one, what a look
+/// that can't list them, or is shown only a part, tells as running on
+/// is what none of them names, rather than what this one's doesn't.
 pub(super) fn hold(
     plan: &Plan,
     state: &Path,
@@ -98,7 +98,7 @@ pub(super) fn hold(
     let (mut unheld, mut whole) = (Vec::new(), Vec::new());
     let (mut again, work) = match units::agents_work(plan, runs) {
         Ok(found) => {
-            let (again, new, told) = shown_again(found, &froze, beside.stands);
+            let (again, new, told) = shown_again(found, &froze, beside.any);
             if told.as_ref().is_none_or(|told| told.what != WORK_SHOWN) {
                 whole.push("work");
             }

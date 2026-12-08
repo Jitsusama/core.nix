@@ -1,7 +1,8 @@
-//! What a look tells where more than one stop stands. Each stop's look
-//! holds what its own record names, so what a look that can't list
-//! agents' work or timers says runs on is what no standing stop's
-//! record names, and not all that its own doesn't.
+//! What a look tells where another stop not yet undone is beside the
+//! one it holds again. Each standing stop's look holds what its own
+//! record names, and what one resumed names is left held until its
+//! undo, so what a look that can't list agents' work or timers says
+//! runs on is what none of them names, and not all that its own doesn't.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -38,50 +39,61 @@ fn none_named(things: &str) -> String {
 }
 
 #[test]
-fn a_look_that_cant_list_work_says_only_what_no_standing_stop_names_runs_on() {
-    for (name, refusal, and, freezes) in [
-        ("refused", None, "", 1),
+fn a_look_that_cant_list_work_says_only_what_no_stop_not_yet_undone_names_runs_on() {
+    let (state, mut here) = two_stops("beside-work-refused", machine(), "--user show");
+    here.refusing = Some("--type=service,scope");
+    let look = tended(&plan(), &state, 3, &mut here);
+    let told = "couldn't list agents' work: refused here, so any that no stop not yet undone \
+                names runs on; it is listed again at each look";
+    assert_eq!(
         (
-            "unanswered",
-            Some("no answer in 6 s"),
-            ", and what the stop froze isn't frozen again while systemd doesn't answer",
-            0,
+            whys(&look),
+            asked_with(&here, "systemctl --user freeze").len()
         ),
-    ] {
-        let (state, mut here) = two_stops(&format!("beside-work-{name}"), machine(), "--user show");
-        here.refusal = refusal;
-        here.refusing = Some("--type=service,scope");
-        let look = tended(&plan(), &state, 3, &mut here);
-        let so = format!(
-            ", so any that no standing stop's record names runs on{and}; it is listed again \
-             at each look"
-        );
-        let told = whys(&look);
-        assert!(
-            told.len() == 2
-                && told[0] == told[1]
-                && told[0].starts_with("couldn't list agents' work: ")
-                && told[0].ends_with(&so),
-            "the stop whose record names none says what the one that names some does, \
-             and not that all of agents' work runs on, which the other's look froze \
-             again or the stop left frozen: {told:?}"
-        );
-        assert_eq!(
-            asked_with(&here, "systemctl --user freeze").len(),
-            freezes,
-            "the first stop's work is frozen again where systemd answered"
-        );
-        let lines = Tending::default().lines(&look, 3);
-        assert!(
-            lines.len() == 1 && lines[0].starts_with("<4>couldn't list agents' work: "),
-            "so the journal is told one line of it, not two that differ: {lines:?}"
-        );
-        let _ = fs::remove_dir_all(&state);
-    }
+        (vec![told, told], 1),
+        "the stop whose record names none says what the one that names some does, and \
+         not that all of agents' work runs on, which the other's look froze again"
+    );
+    let lines = Tending::default().lines(&look, 3);
+    assert!(
+        lines.len() == 1 && lines[0].starts_with("<4>couldn't list agents' work: "),
+        "so the journal is told one line of it, not two that differ: {lines:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
 }
 
 #[test]
-fn where_no_standing_stop_names_any_a_look_says_all_of_it_runs_on() {
+fn only_a_stop_whose_record_names_work_says_it_isnt_frozen_again_unanswered() {
+    let (state, mut here) = two_stops("beside-work-unanswered", machine(), "--user show");
+    here.refusal = Some("no answer in 6 s");
+    here.refusing = Some("--type=service,scope");
+    let look = tended(&plan(), &state, 3, &mut here);
+    let told = whys(&look);
+    let so = ", so any that no stop not yet undone names runs on";
+    let unfrozen = format!(
+        "{so}, and what the stop froze isn't frozen again while systemd doesn't answer; it \
+         is listed again at each look"
+    );
+    assert!(
+        told.len() == 2
+            && told
+                .iter()
+                .all(|why| why.starts_with("couldn't list agents' work: "))
+            && told[0].ends_with(&unfrozen)
+            && told[1].ends_with(&format!("{so}; it is listed again at each look")),
+        "the second stop froze nothing, and saying that what the stop froze isn't \
+         frozen again would read as of the first's, which says so itself: {told:?}"
+    );
+    assert_eq!(
+        asked_with(&here, "systemctl --user freeze").len(),
+        0,
+        "none of it is asked frozen again of a systemd that doesn't answer"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn where_no_stop_not_yet_undone_names_any_a_look_says_all_of_it_runs_on() {
     let state = scratch("beside-none-named");
     let mut here = machine();
     here.refusing = Some("--user show");
@@ -103,8 +115,8 @@ fn what_runs_on_is_weighed_by_the_other_stops_names_of_the_same_kind() {
     let (state, mut here) = two_stops("beside-timers", machine(), "--user show");
     here.refusing = Some("--type=timer");
     let look = tended(&plan(), &state, 3, &mut here);
-    let timers = "couldn't list agents' timers: refused here, so any that no standing stop's \
-                  record names runs on; they are listed again at each look";
+    let timers = "couldn't list agents' timers: refused here, so any that no stop not yet \
+                  undone names runs on; they are listed again at each look";
     assert_eq!(
         whys(&look),
         [timers, timers],
@@ -139,7 +151,7 @@ fn what_runs_on_is_weighed_by_the_other_stops_names_of_the_same_kind() {
 }
 
 #[test]
-fn a_stop_resumed_and_not_yet_undone_holds_nothing_beside_the_one_standing() {
+fn a_stop_resumed_and_not_yet_undone_still_holds_what_its_record_names() {
     let state = scratch("beside-resumed");
     let mut here = machine();
     pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
@@ -151,11 +163,15 @@ fn a_stop_resumed_and_not_yet_undone_holds_nothing_beside_the_one_standing() {
     assert_eq!(
         (whys(&look), &look.stood),
         (
-            vec![none_named("work").as_str()],
+            vec![
+                "couldn't list agents' work: refused here, so any that no stop not yet undone \
+                 names runs on; it is listed again at each look"
+            ],
             &vec!["stop-all-2".to_owned()]
         ),
-        "no look freezes again what a resumed stop's record names, so the one standing \
-         says all of agents' work runs on, its own record naming none"
+        "the resumed stop's undo waits while the newer one stands, so the work its \
+         record names is still frozen, and the one standing, whose record names none, \
+         doesn't say that all of agents' work runs on"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -186,7 +202,7 @@ fn one_stop_among_three_whose_record_names_some_is_enough() {
     here.refusing = Some("list-units");
     let look = tended(&plan(), &state, 4, &mut here);
     let told = whys(&look);
-    let named = "refused here, so any that no standing stop's record names runs on; ";
+    let named = "refused here, so any that no stop not yet undone names runs on; ";
     assert!(
         told.len() == 6 && told.iter().all(|why| why.contains(named)),
         "the first stop's record names work and timers, and the two after it none: \
@@ -238,8 +254,8 @@ fn what_one_stops_look_notes_is_weighed_by_the_next_in_the_same_look() {
         (
             5,
             vec![
-                "couldn't list agents' work: refused here, so any that no standing stop's \
-                 record names runs on; it is listed again at each look"
+                "couldn't list agents' work: refused here, so any that no stop not yet undone \
+                 names runs on; it is listed again at each look"
             ]
         ),
         "the first stop's look lists and freezes the work neither stop could, and the \
