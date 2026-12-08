@@ -22,8 +22,10 @@
 //! stands, [`tend`] freezes agents' work started since, as `pineapple
 //! serve` asks it to each time it looks.
 
+mod beyond;
 pub mod carry;
 mod cgroup;
+mod last;
 mod reach;
 mod standing;
 mod system;
@@ -38,6 +40,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 
 pub use cgroup::agents_cgroup;
+pub use last::{ends, last, unwritten};
 pub use reach::{script, session_ids, sessions};
 pub use system::{Runs, System, unstarted};
 pub use tending::Tending;
@@ -190,13 +193,19 @@ pub fn id(at: u64) -> String {
 
 /// Says the stop `id` on this machine, `host`, and on each other machine
 /// it reaches, under the state folder `state`: its record, then what it
-/// pauses, written down before any of it is done.
+/// pauses, written down before any of it is done. Agents' timers and
+/// work here are stopped and frozen first, ahead of all it asks of
+/// mycelium ([`beyond`]), whose node may answer nothing for each ask's
+/// whole wait; so a systemd slow to answer holds those asks back by its
+/// own waits instead.
 ///
 /// # Errors
 ///
-/// Why the record or what it paused couldn't be written; the steps after
-/// are taken whether or not each succeeds, and each one that fails is
-/// said in the answer.
+/// Why the record or what it pauses here couldn't be written, with
+/// nothing stopped or frozen yet, and what stands all the same where
+/// the stop's own record was kept ([`stood`]); the steps after are
+/// taken whether or not each succeeds, and each one that fails is said
+/// in the answer.
 pub fn stop(
     plan: &Plan,
     state: &Path,
@@ -223,11 +232,10 @@ pub fn stop(
     // having listed neither agents' work nor their timers yet, so a stop
     // cut off here leaves a record that doesn't read as having.
     paused[standing::UNLISTED] = json!(["timers", "work"]);
-    write_paused(state, id, &paused)?;
+    write_paused(state, id, &paused).map_err(|error| stood(&error, false))?;
     let mut failed = Vec::new();
     let (timers, work, unlisted, parted) = listed(plan, runs, &mut failed);
     standing::note_parted(&mut paused, parted.as_deref(), false, at);
-    let machines = reach::others(plan, host, runs, &mut failed);
     paused["timers"] = json!(timers);
     paused["froze"] = json!(work);
     if unlisted.is_empty() {
@@ -237,27 +245,9 @@ pub fn stop(
     } else {
         paused[standing::UNLISTED] = json!(unlisted);
     }
-    // Kept as asked before each is asked, so a stop cut off part way
-    // still has each resumed that it may have reached.
-    let asked: Vec<Reached> = machines
-        .iter()
-        .map(|machine| Reached {
-            asked: true,
-            ..machine.clone()
-        })
-        .collect();
-    paused["machines"] = json!(asked.iter().map(Reached::kept).collect::<Vec<_>>());
-    write_paused(state, id, &paused)?;
-    // Kept as refused before each is too, and those whose node said it
-    // refused nothing forgotten after.
-    let open = reach::open_starts(plan, runs);
-    paused["starts"] = json!(open.iter().map(|one| &one.0).collect::<Vec<_>>());
-    write_paused(state, id, &paused)?;
-    let mut unrefused = Vec::new();
-    let refused = reach::refuse_starts(plan, runs, &open, &mut unrefused);
-    failed.extend(unrefused.into_iter().map(|(_, why)| why));
-    paused["starts"] = json!(refused.into_iter().map(|one| one.0).collect::<Vec<_>>());
-    write_paused(state, id, &paused)?;
+    // Written down, then done at once, with nothing asked of mycelium
+    // between: each ask of it may wait its whole limit.
+    write_paused(state, id, &paused).map_err(|error| stood(&error, true))?;
     if !timers.is_empty() {
         let asked = units::user(&["stop"], &timers);
         step(
@@ -271,6 +261,8 @@ pub fn stop(
     if let Some((running, why)) = units::settle(plan, runs, "freeze", &work) {
         failed.push(couldnt(&format!("freeze {}", named(&running)), &why));
     }
+    let keep = |paused: &Value| write_paused(state, id, paused);
+    let others = beyond::asked(plan, host, &said, &keep, &mut paused, &mut failed, runs);
     let mut took = vec![Took {
         machine: host.to_owned(),
         failed,
@@ -278,30 +270,7 @@ pub fn stop(
         reached: true,
         realm: None,
     }];
-    let mut kept = Vec::new();
-    for machine in &asked {
-        let one = reach::elsewhere(plan, runs, machine, &said, "stop");
-        // A machine mycelium never ran the stop on is kept as not asked:
-        // its resume is tried once, which does nothing there if the stop
-        // never landed, and is let go if mycelium never runs that either,
-        // rather than tried each minute.
-        kept.push(
-            Reached {
-                asked: one.reached,
-                ..machine.clone()
-            }
-            .kept(),
-        );
-        took.push(one);
-    }
-    paused["machines"] = json!(kept);
-    // The stop is done by now, so failing to note this keeps the record
-    // above, where every machine is resumed until it can be.
-    if let Err(why) = write_paused(state, id, &paused) {
-        took[0].failed.push(format!(
-            "couldn't note which machines it reached, so each is resumed until it can be: {why}"
-        ));
-    }
+    took.extend(others);
     Ok(took)
 }
 
@@ -734,6 +703,37 @@ fn lock_file(state: &Path) -> io::Result<File> {
         .truncate(false)
         .write(true)
         .open(folder.join(".lock"))
+}
+
+/// Why a stop failed once its own record was kept, and what that leaves:
+/// the stop stands, so sessions park on it though nothing was stopped
+/// or frozen, agents' starts weren't refused and no other machine was
+/// asked. Where what it pauses was `noted` once, a look goes on to
+/// freeze agents' work when it can write, and a minute on to ask the
+/// starts mycelium lists open refused, but none asks another machine,
+/// and a stop said again is answered only as standing already, which
+/// the failure says since that answer exits clean; where it never was,
+/// no look knows of the stop, and nothing here says one stands, so it
+/// can be said again.
+fn stood(error: &io::Error, noted: bool) -> io::Error {
+    let after = if noted {
+        "each look freezes agents' work once it can write that down and, from a minute \
+         after the stop, asks to refuse the starts mycelium lists open, but no other \
+         machine was asked to stop, and none is until pineapple resume all ends it and a \
+         stop is said again: one said before that is told only that this one stands"
+    } else {
+        "no look freezes agents' work or refuses their starts for it, and no other \
+         machine was asked to stop: a stop said again does all of that once it can be \
+         written, and pineapple resume all ends each"
+    };
+    io::Error::new(
+        error.kind(),
+        format!(
+            "couldn't write what it pauses here ({error}); the stop itself is written and \
+             stands with nothing stopped or frozen and agents' starts not refused, so \
+             sessions park, and {after}"
+        ),
+    )
 }
 
 fn paused_file(state: &Path, id: &str) -> PathBuf {

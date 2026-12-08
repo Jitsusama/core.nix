@@ -685,7 +685,7 @@
         "refused:not-joel": "only your own launcher may act on a stop",
         "refused:no-peer": "it couldn't tell this was your launcher",
         "refused:failed": "its record couldn't be written",
-        "refused:paused-already": "your agents are already stopped",
+        "refused:paused-already": "a stop on everything already stands",
         "refused:no-plan": "this machine names nothing to pause",
         "refused:unreached": "nothing answered on this machine",
         "refused:unoffered": "this machine can't do that yet",

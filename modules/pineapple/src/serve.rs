@@ -271,6 +271,22 @@ fn paused(
     if let Err(refused) = from_joel(PAUSE, stream) {
         return refused.answer();
     }
+    let mut runs = pause::System { limit: STEP };
+    pause_all(state, said, plan, host, now_ms(), &mut runs)
+}
+
+/// What Pause All Agents is answered once it is known to be Joel's, at
+/// `at`: the stop's line, or why none was made, which the journal is
+/// told too. A stop that failed is told first as [`pause::unwritten`]
+/// reads it, since one whose own record was kept stands all the same.
+fn pause_all(
+    state: &Path,
+    said: &Value,
+    plan: Option<&pause::Plan>,
+    host: &str,
+    at: u64,
+    runs: &mut dyn Runs,
+) -> Value {
     let refuse = |code: &'static str, message: String| {
         eprintln!("<4>refused pause: {message}");
         Refused { code, message }.answer()
@@ -284,19 +300,21 @@ fn paused(
     if let Some(id) = pause::stands(state) {
         return refuse(
             "paused-already",
-            format!("agents are already stopped, by {id}"),
+            format!("a stop on everything already stands, by {id}"),
         );
     }
-    let at = now_ms();
-    let mut runs = pause::System { limit: STEP };
-    match pause::stop(plan, state, &pause::id(at), host, at, &mut runs) {
+    let id = pause::id(at);
+    match pause::stop(plan, state, &id, host, at, runs) {
         Ok(took) => {
-            let sessions = pause::sessions(plan, &pause::recorded(&took), &mut runs);
+            let sessions = pause::sessions(plan, &pause::recorded(&took), runs);
             let line = pause::said("stopping", &took, sessions);
             eprintln!("Joel paused all agents: {line}");
             json!({"said": line})
         }
-        Err(error) => refuse("failed", format!("couldn't write the stop: {error}")),
+        Err(error) => refuse(
+            "failed",
+            format!("{}: {error}", pause::unwritten(state, &id)),
+        ),
     }
 }
 
@@ -689,6 +707,77 @@ mod shell_written;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A machine with nothing running, answering each thing asked with
+    /// nothing said.
+    struct Idle;
+
+    impl Runs for Idle {
+        fn run(&mut self, _: &Path, _: &[String]) -> Result<String, String> {
+            Ok(String::new())
+        }
+    }
+
+    #[test]
+    fn pause_all_answers_a_stop_that_stands_as_standing_and_a_failed_one_by_its_record() {
+        let root = std::env::temp_dir().join(format!("pineapple-pause-all-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let plan = pause::Plan {
+            systemctl: PathBuf::from("systemctl"),
+            mycelium: None,
+            timers: Vec::new(),
+            machines: Vec::new(),
+            realms: Vec::new(),
+            keep: Vec::new(),
+        };
+        let asked = |state: &Path, at: u64| {
+            let answer = pause_all(
+                state,
+                &json!({"scope": "all"}),
+                Some(&plan),
+                "here",
+                at,
+                &mut Idle,
+            );
+            let error = &answer["error"];
+            let message = error["message"].as_str().unwrap_or_default().to_owned();
+            (error["code"].as_str().map(str::to_owned), message)
+        };
+        let unlocked = root.join("unlocked");
+        fs::create_dir_all(&unlocked).expect("a state folder");
+        fs::write(unlocked.join("paused"), "").expect("a file where the pause folder goes");
+        let (code, message) = asked(&unlocked, 7);
+        assert!(
+            code.as_deref() == Some("failed") && message.starts_with("couldn't write the stop: "),
+            "a stop that kept no record is told as one that couldn't be written: {message}"
+        );
+        let unnoted = root.join("unnoted");
+        fs::create_dir_all(unnoted.join("paused/stop-all-7.new"))
+            .expect("its record's way blocked");
+        let (code, message) = asked(&unnoted, 7);
+        assert!(
+            code.as_deref() == Some("failed")
+                && message.starts_with(
+                    "the stop stands, but not all of it was written: couldn't write what it \
+                     pauses here"
+                ),
+            "a stop whose own record was kept is told first as standing: {message}"
+        );
+        let whole = root.join("whole");
+        assert_eq!(
+            (asked(&whole, 7).0, asked(&whole, 8)),
+            (
+                None,
+                (
+                    Some("paused-already".to_owned()),
+                    "a stop on everything already stands, by stop-all-7".to_owned()
+                )
+            ),
+            "a stop is made, and one asked while it stands is told that it stands, and \
+             not that agents are stopped"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn a_notice_that_cant_be_sent_is_tried_again_then_told_unknocked() {
