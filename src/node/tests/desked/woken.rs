@@ -889,3 +889,27 @@ async fn a_hosts_cell_passed_over_while_the_records_cant_be_read_is_said_once() 
     let of_hosts = |line: &String| line.contains("passed over");
     assert_eq!(logged().into_iter().filter(of_hosts).count(), 2);
 }
+
+#[tokio::test]
+async fn a_host_that_runs_is_found_beside_the_record_a_gone_host_of_its_key_left() {
+    let stood = machine(
+        &[(DESK, "work", &[], &["s-desk"])],
+        vec![parked("s-desk", "DESK01", DESK)],
+    );
+    // Hosts of the key that ended left their records, named before
+    // and after the one that runs.
+    stood.keeps_host((4100, 5), "background", (4100, 5));
+    stood.keeps_host((4300, 9), "background", (4300, 9));
+    let wake = stood.hosts("s-desk", "DESK01", "s-desk", "wake");
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+
+    stood.feeds(&table, now).await;
+
+    assert_eq!(
+        woken_for(&wake),
+        Some(("s-desk".to_owned(), stood.asked_of("@DESK01"))),
+        "the cell is woken by the host of its key that runs"
+    );
+}
