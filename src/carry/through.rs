@@ -6454,4 +6454,94 @@ mod tests {
             "and to whoever asks how the carry stands"
         );
     }
+
+    /// What a carry of `quest` typed on machine `to`, to `to`, is
+    /// answered by the node at `socket`.
+    fn typed_back(socket: &Path, quest: &str, to: &str) -> Result<Value, String> {
+        let _ = (socket, quest, to);
+        Err("a carry typed to its own machine asks the node nothing yet".to_owned())
+    }
+
+    /// A stand-in for a node at `socket`: it takes one client, hears
+    /// its first two lines, says each of `answers` on a line of its
+    /// own and hangs up, answering what it heard.
+    fn node_saying(
+        socket: &Path,
+        answers: &'static [&'static str],
+    ) -> std::thread::JoinHandle<Vec<Value>> {
+        use std::io::{BufRead, BufReader, Write};
+        let listener = std::os::unix::net::UnixListener::bind(socket).expect("bound");
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("a client");
+            let reading = stream.try_clone().expect("its other half");
+            let heard: Vec<Value> = BufReader::new(reading)
+                .lines()
+                .take(2)
+                .map(|line| serde_json::from_str(&line.expect("a line")).expect("an ask"))
+                .collect();
+            for answer in answers {
+                writeln!(stream, "{answer}").expect("answered");
+            }
+            heard
+        })
+    }
+
+    // KP0L6A's a4e80d38, 8 December 2026: `mycelium carry QUEST --to`
+    // the machine it is typed on asks that machine's node, as the
+    // launcher's carry does, in place of running a carry's steps here.
+    #[test]
+    fn a_carry_typed_to_its_own_machine_asks_the_node_as_the_launcher_does() {
+        const QUEST: &str = "QEST-20261115-HARBOR";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("work.sock");
+        // The answers to its hello and to another ask, and a line
+        // that is no answer, come before its own.
+        let node = node_saying(
+            &socket,
+            &[
+                r#"{"id":0,"version":1,"kinds":{}}"#,
+                r#"{"id":7,"carried":{"sessions":["OTHER4"]}}"#,
+                "no answer at all",
+                r#"{"id":1,"carried":{"sessions":["HARBOR"]},"took":{"ms":4}}"#,
+            ],
+        );
+        assert_eq!(
+            typed_back(&socket, QUEST, "skiff"),
+            Ok(json!({"sessions": ["HARBOR"]})),
+            "what the node says of where its sessions went is the answer"
+        );
+        assert_eq!(
+            node.join().expect("the stand-in ended"),
+            [
+                json!({"id": 0, "ask": "hello"}),
+                json!({"id": 1, "ask": "carry", "quest": QUEST, "to": "skiff"}),
+            ],
+            "asked as the launcher asks: a hello, then the carry"
+        );
+    }
+
+    #[test]
+    fn a_node_that_refuses_a_carry_typed_to_its_machine_or_hangs_up_is_said() {
+        const QUEST: &str = "QEST-20261115-HARBOR";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let refusing = dir.path().join("refusing.sock");
+        let node = node_saying(
+            &refusing,
+            &[r#"{"id":1,"error":{"code":"refused","message":"no link reaches tern now"}}"#],
+        );
+        assert_eq!(
+            typed_back(&refusing, QUEST, "skiff"),
+            Err("no link reaches tern now".to_owned()),
+            "a refusal is said in the node's own words"
+        );
+        node.join().expect("the stand-in ended");
+        let silent = dir.path().join("silent.sock");
+        let node = node_saying(&silent, &[r#"{"id":0,"version":1,"kinds":{}}"#]);
+        assert_eq!(
+            typed_back(&silent, QUEST, "skiff"),
+            Err("the node hung up before it answered the carry".to_owned()),
+            "and a node that hangs up is said to have"
+        );
+        node.join().expect("the stand-in ended");
+    }
 }

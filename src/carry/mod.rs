@@ -4187,6 +4187,45 @@ mod tests {
         }
     }
 
+    // KP0L6A's a4e80d38, 8 December 2026: a carry to the machine it
+    // was asked on answered "QUEST is on skiff already" wherever the
+    // quest's sessions ran, which was false of one whose sessions run
+    // on a room, and stopped the person who typed it.
+    #[test]
+    fn a_carry_to_this_machine_says_where_the_quests_sessions_run() {
+        let on = |machines: &[&str]| {
+            let mut realm = realm();
+            realm
+                .sessions
+                .retain(|one| machines.contains(&one.machine.as_str()));
+            let (done, lines) = carried(&mut realm, "skiff");
+            assert_eq!(done, Err(Failed { step: Step::Find }), "{machines:?}");
+            last_said(&lines)
+        };
+        assert_eq!(
+            on(&["skiff"]),
+            format!("{QUEST}'s sessions run on skiff already, so there's nothing to carry"),
+            "where they run here, it says so and that nothing is to do"
+        );
+        assert_eq!(
+            on(&["tern"]),
+            format!(
+                "{QUEST}'s sessions run on tern, so skiff has nothing of it to carry; \
+                 `mycelium carry {QUEST} --to skiff` typed in the person's own login on \
+                 skiff asks tern to carry it back"
+            ),
+            "where they run on one other machine, it says which and what asks it back"
+        );
+        assert_eq!(
+            on(&["skiff", "tern"]),
+            format!(
+                "{QUEST}'s sessions run on skiff and tern, so which machine to carry it \
+                 from can't be told"
+            ),
+            "where they run on more than one, it names them"
+        );
+    }
+
     #[test]
     fn a_worker_that_takes_no_carries_is_refused_before_anything_moves() {
         let mut realm = Realm {
