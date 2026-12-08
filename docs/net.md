@@ -115,6 +115,30 @@ named a VM test that nix didn't answer for, or one the merge builds
 otherwise than the head does whose pass at the head doesn't stand, so
 no machine switches onto a main whose VM test never ran as merged.
 
+The run `ready` started at the head, while it goes in the tree asked
+from, isn't said: `ready` waits for it. Before it weighs the head it
+asks whether that run goes, of a head whose run it started and that
+hasn't ended. Where it does, `ready` says so, and each five minutes
+that it still waits, until the run's log says how it ended, 45 minutes
+by the clock at the longest, and then answers as an ask made after the
+run would be: a run that passed is the head's own pass, and one that
+didn't is said as it was. A run not seen to end in the wait ends the
+ask with no yes. A gate in the tree, a run from another tree and one
+found stopped as the ask begins aren't waited for and are said as
+before: a gate names no head, so waiting for one would hold every ask
+made from its tree. The run an ask starts itself isn't waited for by
+that ask; the next one from that folder waits
+(`tools/merge-net/src/ready/turn.rs`).
+
+Three things end or skip that wait with no weighing of the run. A head
+that origin's main already holds isn't made to wait: it is told that
+nothing of it is left to merge. A run that stops while an ask waits,
+its log left with no ending, ends the ask with no yes and is said to
+have stopped: weighing on would start it again under whoever stopped
+it. And a manager that says nothing of the run ends no wait: it is
+asked three times as the ask begins, and again at each look after.
+A log that is there and can't be read says nothing of it either.
+
 Where a nix file is among those
 main moved that left the pass stale, `ready` asks nix for the names of
 the checks at the commit that passed and at what the head lands as, and

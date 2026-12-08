@@ -286,6 +286,45 @@ does = "The cursor's line last in view"
 act = "place-bottom"
 group = "scrolling/placing"
 
+# The boxes a session draws what it was told and what its tools did in
+# are the folds of its screen, each run of them one, as the outline
+# lists them. Closed, a fold is the one row his editor shows a closed
+# fold as and the rows under it come up to it, so what the session
+# answered is read without what it ran between. Every fold closed or
+# opened holds for the boxes yet to be drawn, as his editor's fold
+# level does, until one is closed or opened by itself. They're shown
+# closed while the keys are the portal's: a cell that has the keys is
+# shown its screen as it drew it.
+[[key]]
+chord = "z c"
+does = "Close the fold the cursor is in"
+act = "fold-close"
+group = "scrolling/folding"
+
+[[key]]
+chord = "z o"
+does = "Open the fold the cursor is in"
+act = "fold-open"
+group = "scrolling/folding"
+
+[[key]]
+chord = "z a"
+does = "Close the fold the cursor is in, or open it if it's closed"
+act = "fold-toggle"
+group = "scrolling/folding"
+
+[[key]]
+chord = "z M"
+does = "Close every fold of the cell's screen"
+act = "fold-close-all"
+group = "scrolling/folding"
+
+[[key]]
+chord = "z R"
+does = "Open every fold of the cell's screen"
+act = "fold-open-all"
+group = "scrolling/folding"
+
 # The cell's screen is listed in the finder by the parts it falls into,
 # as his editor lists a page's headings: what the cell wrote on its
 # plain ground a row each, by its first line, and the boxes between a

@@ -6013,6 +6013,44 @@ mod tests {
     }
 
     #[test]
+    fn a_pass_behind_a_round_that_goes_on_says_so_and_what_it_compares() {
+        // 8 December: four lines "… passed at 75866ffc, behind its
+        // round" came thirteen minutes before that round passed, and
+        // were read as the round being past it.
+        let state = long("trails-on");
+        let world = long_at("h");
+        let settler = Settler::new(&world, &state);
+        let beside = names("vm-a vm-long");
+        let passes = |base: &str, head: &str| {
+            trailing::run(&settler, (&world, &state), (base, head), "vm-long", &beside).unwrap();
+            let log = said(&state);
+            let line = log.lines().last().unwrap_or_default();
+            line[line.find("vm-long passed").unwrap_or(0)..].to_owned()
+        };
+        // The round at h, begun from s, goes on.
+        state.set_heads("s", "s").unwrap();
+        state.begin("h").unwrap();
+        let on = passes("s", "h");
+        // It is over, as at most passes: no round is under way.
+        state.set_heads("h", "h").unwrap();
+        let over = passes("s", "h");
+        // And the next round, at i, goes on, which isn't the test's.
+        state.begin("i").unwrap();
+        let next = passes("s", "h");
+        assert_eq!(
+            [on, over, next],
+            [
+                "vm-long passed at h, behind its round, which goes on still, comparing s \
+                 with it",
+                "vm-long passed at h, behind its round",
+                "vm-long passed at h, behind its round",
+            ],
+            "a pass behind a round that goes on didn't say so with what the round \
+             compares, or one behind a round that is over said it goes on"
+        );
+    }
+
+    #[test]
     fn the_long_test_of_8_december_trails_and_the_next_longest_does_not() {
         // 8 December, the round at 953f2a19: vm-desktop-looks took
         // 1165 s and the next longest test 795 s. From twenty minutes

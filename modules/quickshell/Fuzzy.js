@@ -45,13 +45,28 @@ const number = 6;
 
 const delimiters = "/,:;|";
 
+// Whether a character past ASCII is a mark rather than a letter: General
+// Punctuation's dashes, quotes, bullets and the like (U+2010 to U+2027
+// and U+2030 to U+205E, which leaves out its spaces and its unseen
+// characters, the joiner of emoji among them), and Latin-1's inverted
+// marks, section and paragraph signs, middle dot and angled quotes. With
+// no case each was taken for a letter, so the word after one started
+// nothing: "quar" didn't find a Quarterly in curled quotes, nor "draft"
+// the draft after a long dash. The daemons' matcher names the same
+// (modules/ready-rows/src/fuzzy.rs).
+function marks(code) {
+    return (code >= 0x2010 && code <= 0x2027) || (code >= 0x2030 && code <= 0x205e)
+        || code === 0xa1 || code === 0xa7 || code === 0xab || code === 0xb6 || code === 0xb7
+        || code === 0xbb || code === 0xbf;
+}
+
 function kindOf(c) {
     if (c === " " || c === "\t" || c === "\n") return white;
     if (c >= "0" && c <= "9") return number;
     if (c >= "a" && c <= "z") return lower;
     if (c >= "A" && c <= "Z") return upper;
     if (delimiters.includes(c)) return delimiter;
-    if (c.charCodeAt(0) < 128) return nonWord;
+    if (c.charCodeAt(0) < 128 || marks(c.charCodeAt(0))) return nonWord;
     if (c.toLowerCase() !== c) return upper;
     if (c.toUpperCase() !== c) return lower;
     return /\s/.test(c) ? white : letter;
