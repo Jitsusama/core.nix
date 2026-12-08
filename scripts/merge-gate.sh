@@ -46,8 +46,14 @@ trap '
 # checks of 12 to 13 minutes at a tip that must hold main as it is let
 # one change land in that time and sent every other tip back to build
 # them again. The eleven left took 2 minutes 40 to 49 seconds that
-# night on four rooms, clippy the long one. The tests a change can
-# break are its writer's to run
+# night on four rooms, clippy the long one. Since 8 December 2026
+# clippy's check also runs the command's own tests, those in
+# src/main.rs (nix/checks.nix says what landed green without them,
+# and why they have no name of their own here), so a red
+# `mycelium-passes-clippy` is clippy's or those tests', its last
+# lines saying which; alone and cold on a shared room that day the
+# check took 209 seconds with them and 206 without. The other
+# tests a change can break are its writer's to run
 # before it merges, and a change under src/share is held to it, as
 # said where the gate reads what a tip changes, below; the debug
 # build's run of them all is left for main

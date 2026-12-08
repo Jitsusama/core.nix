@@ -250,18 +250,88 @@ let
     # than building it again.
     mycelium-as-shipped = package;
 
-    # clippy finds nothing, tests included, at the lints Cargo.toml sets.
-    mycelium-passes-clippy = package.overrideAttrs (old: {
-      pname = "mycelium-passes-clippy";
-      nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.clippy ];
-      buildPhase = ''
-        cargo clippy --all-targets --offline -- -D warnings
-      '';
-      doCheck = false;
-      installPhase = ''
-        touch $out
-      '';
-    });
+    # clippy finds nothing, tests included, at the lints Cargo.toml sets,
+    # and the command's own tests pass, those in src/main.rs. The tests
+    # joined it on 8 December 2026: a verb landed whose first help line
+    # was four characters past what `every_command_says_one_plain_line_
+    # and_an_example_that_parses` allows, its writer's run of the
+    # library's tests and the checks a merge waited for all green,
+    # since none of them built the command's tests, and three mains
+    # stood red before the mend was under a green one. They run here
+    # and under no name of their own: `merge-gate.sh --after` asks a
+    # main's record for every name in main's lists, and a name that
+    # joins them is in the record of no main before it, which would
+    # then be given no yes. So a red here is clippy not ending clean,
+    # a test that failed, tests that did not build or a run of none.
+    # Its last lines say which and name again the tests that failed
+    # and clippy's first error lines, since Nix shows of a failed
+    # build its last lines alone; the rest is in the build's log.
+    # The tests are built beside clippy, in a folder of their own, a
+    # debug build with no debug lines, and run once clippy has ended:
+    # one of them holds a wait to 900 ms of the clock, `a_dialled_
+    # links_end_waits_for_the_mark_within_what_its_node_left`, as it
+    # does wherever main's checks run it, and is not run while a
+    # build beside it holds the cores. Clippy's lines and the run's
+    # are said as they come, so one that hangs is seen as it hangs.
+    # The tests are the command's alone: no test of the library and
+    # none under tests/, which are left for main as before
+    # (scripts/merge-gate.sh). A run in which cargo ran none of them
+    # fails, since a run of no test ends as a pass does. They find on
+    # their path what the package gives its tests wherever they run.
+    # On a Mac it asks to be built
+    # outside Nix's sandbox, as every check that runs tests does there
+    # (nix/package.nix says what the sandbox refuses); no gate asks a
+    # Mac for it.
+    mycelium-passes-clippy =
+      let
+        judged = package.overrideAttrs (old: {
+          pname = "mycelium-passes-clippy";
+          nativeBuildInputs = old.nativeBuildInputs ++ old.nativeCheckInputs ++ [ pkgs.clippy ];
+          buildPhase = ''
+            set -o pipefail
+            built=$TMPDIR/command-tests-built
+            CARGO_TARGET_DIR=$TMPDIR/command-tests CARGO_PROFILE_DEV_DEBUG=0 \
+              cargo test --bin mycelium --offline --no-run > "$built" 2>&1 &
+            building=$!
+            found=$TMPDIR/clippy-found
+            lints=0
+            cargo clippy --all-targets --offline -- -D warnings 2>&1 | tee "$found" || lints=1
+            ran=$TMPDIR/command-tests-ran
+            : > "$ran"
+            tests=0
+            if wait "$building"; then
+              cat "$built"
+              CARGO_TARGET_DIR=$TMPDIR/command-tests CARGO_PROFILE_DEV_DEBUG=0 \
+                cargo test --bin mycelium --offline 2>&1 | tee "$ran" || tests=1
+            else
+              cat "$built"
+              tests=2
+            fi
+            if [ "$lints" = 1 ]; then
+              grep -E '^(error|warning)' "$found" | sed -n '1,8p' || true
+              echo "mycelium-passes-clippy: clippy did not end clean; its first error lines are said again above, the rest in this build's log"
+            fi
+            if [ "$tests" = 2 ]; then
+              echo "mycelium-passes-clippy: the command's tests did not build, as cargo's lines above say"
+            elif [ "$tests" = 1 ]; then
+              grep -E '^test .* \.\.\. FAILED$|^test result: ' "$ran" | sed -n '1,8p' || true
+              echo "mycelium-passes-clippy: the run of the command's tests did not end clean; those that failed are named again above"
+            elif ! grep -Eq '^test result: ok\. [1-9][0-9]* passed; 0 failed' "$ran"; then
+              echo "mycelium-passes-clippy: cargo's result line counts no test of the command's as passed, which proves nothing of them"
+              tests=1
+            fi
+            if [ "$lints" != 0 ] || [ "$tests" != 0 ]; then
+              exit 1
+            fi
+          '';
+          doCheck = false;
+          installPhase = ''
+            touch $out
+          '';
+        });
+        mac = pkgs.stdenv.hostPlatform.isDarwin;
+      in
+      if mac then judged.overrideAttrs { __noChroot = true; } else judged;
 
     # Rust is laid out as rustfmt lays it out.
     rust-is-formatted = inTree "rust-is-formatted" [ pkgs.rustfmt ] ''
