@@ -1,10 +1,10 @@
 # shellcheck shell=bash
-# Counts, for a few minutes, who dirties the pages the drive later writes,
-# and leaves /run/drive-dirtiers/last.json for any account to read: pages by
+# Counts, for a few minutes, who dirties the pages the disk later writes,
+# and leaves /run/disk-dirtiers/last.json for any account to read: pages by
 # cgroup and command name, most first (dirtiers.py lays it). The tracer
 # (dirtied.bt) reads the kernel's word that a page was dirtied and nothing
 # of the page, so no file's name, argument or content is in what is left.
-# drive-dirtiers.service runs it as root, on its timer or when an
+# disk-dirtiers.service runs it as root, on its timer or when an
 # administrator starts it, and it ends by itself.
 # Its help and failures take the shape every command of ours does
 # (docs/commands.md), by hand.
@@ -12,14 +12,14 @@
 case "${1:-}" in
 -h | --help)
   cat << 'EOF'
-drive-dirtiers-as-root  count who dirties the drive's pages
+disk-dirtiers-as-root  count who dirties the disk's pages
 
-  drive-dirtiers.service runs it as root for a few
-  minutes, writing /run/drive-dirtiers/last.json.
+  disk-dirtiers.service runs it as root for a few
+  minutes, writing /run/disk-dirtiers/last.json.
   People start the unit, and read the file.
 
 EXAMPLES
-  systemctl start drive-dirtiers.service
+  systemctl start disk-dirtiers.service
 
 EXIT
   0   counted, and the file is left
@@ -32,19 +32,20 @@ EOF
 esac
 
 if [ "$#" -ne 0 ]; then
-  printf '%s\n' "drive-dirtiers-as-root takes no words" \
-    "  try  drive-dirtiers-as-root --help" >&2
+  printf '%s\n' "disk-dirtiers-as-root takes no words" \
+    "  try  disk-dirtiers-as-root --help" >&2
   exit 64
 fi
 
 # What its unit gives it (nixos.nix): the program that names the cgroups and
-# lays the file, the trace, and the seconds to count for.
+# lays the file, the trace, the seconds to count for, and the folder systemd
+# makes for it and names to it (RuntimeDirectory), which only root writes.
 lay=${LAY:?}
 trace=${DIRTIED:?}
 span=${SPAN:?}
+left=${RUNTIME_DIRECTORY:?}
 
-# In the unit's own folder, which only root writes.
-work=$(mktemp -d /run/drive-dirtiers/count.XXXXXX)
+work=$(mktemp -d "$left/count.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 
 # Named before the count, so a cgroup that ends during it still has a name.
@@ -65,4 +66,4 @@ fi
 # Laid beside the file and moved over it, so a reader finds a whole one.
 "$lay" lay /sys/fs/cgroup "$work/before" "$work/counts" "$span" > "$work/last.json"
 chmod 0644 "$work/last.json"
-mv "$work/last.json" /run/drive-dirtiers/last.json
+mv "$work/last.json" "$left/last.json"

@@ -367,11 +367,11 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         collect = script "collect" ../../modules/linux-builder/collect.sh { };
         console-setup = script "console-setup" ../../modules/console/setup.sh { };
         declared-last = script "declared-last" ../../modules/git/declared-last.sh { };
+        disk-dirtiers-as-root =
+          script "disk-dirtiers-as-root" ../../modules/disk-dirtiers/dirtiers-as-root.sh
+            { };
         disk-guard-merged-on-github =
           script "disk-guard-merged-on-github" ../../modules/disk-guard/merged-on-github.sh
-            { };
-        drive-dirtiers-as-root =
-          script "drive-dirtiers-as-root" ../../modules/drive-dirtiers/dirtiers-as-root.sh
             { };
         disk-order = script "disk-order" ../../modules/slices/disk-order.sh { };
         du = script "du" ../../modules/du/du.sh {

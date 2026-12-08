@@ -391,10 +391,10 @@
         desk-facts = ./modules/desk-facts/nixos.nix;
         device-check = ./modules/device-check/nixos.nix;
         dictation = ./modules/dictation/nixos.nix;
+        disk-dirtiers = ./modules/disk-dirtiers/nixos.nix;
         disk-guard = ./modules/disk-guard/nixos.nix;
         disk-loss-panic = ./modules/disk-loss-panic/nixos.nix;
         disko = moduleFrom ./modules/disko/nixos.nix { inherit disko; };
-        drive-dirtiers = ./modules/drive-dirtiers/nixos.nix;
         ergodox = ./modules/ergodox/nixos.nix;
         firmware-errors = ./modules/firmware-errors/nixos.nix;
         firmware-settings = ./modules/firmware-settings/nixos.nix;

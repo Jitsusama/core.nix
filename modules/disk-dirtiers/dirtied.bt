@@ -1,7 +1,7 @@
 // Counts each page a task dirties, by the task's cgroup and its command's
 // name, until it is interrupted, and prints the counts as it ends. A dirtied
-// page is one the drive is later asked to write, so the counts say whom the
-// drive's writes are for where the block layer charges them to nobody, as it
+// page is one the disk is later asked to write, so the counts say whom the
+// disk's writes are for where the block layer charges them to nobody, as it
 // does for what a filesystem's own workers submit.
 //
 // It reads the kernel's word that a page was dirtied and nothing of the page:
