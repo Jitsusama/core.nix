@@ -49,9 +49,18 @@ pub struct StandIn {
     /// What is said under `tells` goes to whoever watches a session
     /// instead, another answer's fields or the null that hangs it up.
     pub say: Sender<Value>,
-    /// How many watches of a session are open now.
-    pub watching: Arc<AtomicUsize>,
+    watching: Arc<AtomicUsize>,
+    opened: Arc<AtomicUsize>,
     _folder: Folder,
+}
+
+impl StandIn {
+    /// How many watches of a session it has been asked for since it
+    /// started, and how many of them are open now.
+    pub fn watches(&self) -> (usize, usize) {
+        let read = |count: &AtomicUsize| count.load(Ordering::SeqCst);
+        (read(&self.opened), read(&self.watching))
+    }
 }
 
 /// What a stand-in holds, for each connection it answers.
@@ -61,6 +70,7 @@ struct Stood {
     said: Mutex<Receiver<Value>>,
     told: Mutex<Receiver<Value>>,
     watching: Arc<AtomicUsize>,
+    opened: Arc<AtomicUsize>,
 }
 
 /// What a connection asked to watch.
@@ -140,6 +150,7 @@ fn answer(mut stream: UnixStream, stood: &Stood) {
             Some("watch") if asked["kind"] == "session" => {
                 watched = Some(Watches::Sessions);
                 stood.watching.fetch_add(1, Ordering::SeqCst);
+                stood.opened.fetch_add(1, Ordering::SeqCst);
                 json!({"id": id, "records": keyed(session, &asked["keys"])})
             }
             // A session is got only by its own key, where it has one;
@@ -251,13 +262,14 @@ pub fn start(cells: Value, session: Value) -> StandIn {
             }
         }
     });
-    let watching = Arc::new(AtomicUsize::new(0));
+    let (watching, opened) = (Arc::<AtomicUsize>::default(), Arc::<AtomicUsize>::default());
     let stood = Arc::new(Stood {
         cells: Mutex::new(cells),
         session,
         said: Mutex::new(said),
         told: Mutex::new(told),
         watching: Arc::clone(&watching),
+        opened: Arc::clone(&opened),
     });
     thread::spawn(move || {
         for stream in listener.incoming() {
@@ -270,6 +282,7 @@ pub fn start(cells: Value, session: Value) -> StandIn {
         socket,
         say,
         watching,
+        opened,
         _folder: folder,
     }
 }

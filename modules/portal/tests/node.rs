@@ -9,8 +9,7 @@ mod support;
 
 use std::os::unix::net::UnixListener;
 use std::path::Path;
-use std::sync::atomic::Ordering;
-use std::sync::mpsc::{self, Receiver};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::Duration;
 
@@ -145,7 +144,7 @@ fn a_node_that_takes_the_connection_and_says_nothing_isn_t_waited_on_for_ever() 
 /// Waits until the stand-in counts `open` watches of a session.
 fn watches(stand_in: &support::StandIn, open: usize, what: &str) {
     let started = Timed::start();
-    while stand_in.watching.load(Ordering::SeqCst) != open {
+    while stand_in.watches().1 != open {
         assert!(
             started.within(PATIENCE),
             "{what}: it {}",
@@ -201,10 +200,18 @@ fn a_session_watched_is_heard_whole_and_at_each_change_until_the_watch_is_droppe
     // what hears it has gone with its thread.
     drop(watched);
     watches(&stand_in, 0, "the node still holds a watch nobody reads");
-    assert!(
-        told.recv().is_err(),
-        "a watch that was dropped said something more"
-    );
+    let started = Timed::start();
+    loop {
+        match told.recv_timeout(Duration::from_millis(200)) {
+            Err(RecvTimeoutError::Disconnected) => break,
+            Err(RecvTimeoutError::Timeout) => assert!(
+                started.within(PATIENCE),
+                "the dropped watch's thread never went: it {}",
+                started.said(PATIENCE)
+            ),
+            Ok(more) => panic!("a watch that was dropped said something more: {more:?}"),
+        }
+    }
 }
 
 #[test]
@@ -227,11 +234,29 @@ fn a_watch_the_node_ends_or_holds_nothing_for_says_so() {
         .send(json!({ "tells": null }))
         .expect("the stand-in hears");
     assert_eq!(heard(&told, "the watch's end"), None, "its end wasn't said");
+    // A watch the node refuses on is said ended, and is shut at the
+    // node though what holds it hasn't been dropped: the node isn't
+    // left saying changes to nobody.
+    let _refused = node::watching(&node_of(&stand_in), "id-MIRROR", hears.clone())
+        .expect("the stand-in listens");
+    assert_eq!(heard(&told, "the mirror whole"), Some(json!("h2")));
+    let refusal = json!({"error": "the watch is no longer held"});
+    stand_in
+        .say
+        .send(json!({ "tells": refusal }))
+        .expect("the stand-in hears");
+    assert_eq!(heard(&told, "the refusal"), None, "a refusal wasn't said");
+    watches(
+        &stand_in,
+        0,
+        "a watch given up on is still open at the node",
+    );
     // A session the node doesn't hold is said as nothing, at once.
     let _unheld =
         node::watching(&node_of(&stand_in), "id-NOBODY", hears).expect("the stand-in listens");
     assert_eq!(heard(&told, "nothing held"), None, "nothing was a session");
-    // And where nothing listens no watch opens.
+    // And where nothing listens no watch opens, which a window that
+    // looks at a cell there is told as its session not being said.
     let nowhere = Node {
         socket: stand_in.socket.with_extension("gone"),
         realm: None,
@@ -239,6 +264,21 @@ fn a_watch_the_node_ends_or_holds_nothing_for_says_so() {
     assert!(
         node::watching(&nowhere, "id-GATE01", |_| {}).is_err(),
         "a watch opened on no node"
+    );
+    let reach = Reach {
+        node: nowhere,
+        socket: None,
+    };
+    let (tell, told) = mpsc::channel();
+    let looks = reach::looking(reach, move |answered| {
+        let _ = tell.send(format!("{answered:?}"));
+    });
+    let gate = cells::at(&held_of("GATE01"), "GATE01").expect("it's held");
+    looks.send(Some(gate)).expect("the thread listens");
+    assert_eq!(
+        heard(&told, "that nothing was seen"),
+        r#"Seen("id-GATE01", None)"#,
+        "a look at no node wasn't answered"
     );
 }
 
@@ -251,11 +291,11 @@ fn one_cell_is_watched_at_a_time_and_none_once_the_finder_looks_away() {
     };
     let (tell, told) = mpsc::channel();
     let looks = reach::looking(reach, move |answered| {
-        let reach::Answered::Seen(address, session) = answered else {
+        let reach::Answered::Seen(id, session) = answered else {
             panic!("a look was answered with {answered:?}");
         };
         let now = session.map(|session| session["presence"]["strip"]["now"]["text"].clone());
-        let _ = tell.send((address, now));
+        let _ = tell.send((id, now));
     });
     let looked = |address: &str| {
         let cell = cells::at(&held_of(address), address).expect("it's held");
@@ -264,14 +304,14 @@ fn one_cell_is_watched_at_a_time_and_none_once_the_finder_looks_away() {
     looked("GATE01");
     assert_eq!(
         heard(&told, "the gate's session"),
-        ("GATE01".to_owned(), Some(json!("Cutting the gate"))),
+        ("id-GATE01".to_owned(), Some(json!("Cutting the gate"))),
         "the cell looked at wasn't the one seen"
     );
     // The choice moves: the gate's watch is shut as the mirror's opens.
     looked("MIRROR");
     assert_eq!(
         heard(&told, "the mirror's session"),
-        ("MIRROR".to_owned(), Some(json!("Polishing the glass"))),
+        ("id-MIRROR".to_owned(), Some(json!("Polishing the glass"))),
         "the cell looked at next wasn't the one seen"
     );
     watches(

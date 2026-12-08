@@ -7,7 +7,6 @@
 mod support;
 
 use std::process::Command;
-use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use serde_json::json;
@@ -96,9 +95,10 @@ fn where_a_cell_is_named_tab_offers_each_cell_the_node_holds() {
         .send(json!({"holds": [now]}))
         .expect("the stand-in hears");
     offers(&[], &["--socket", socket, ""], "OLDONE\tAn Old Room\n");
-    // Tab reads the cells and goes: it leaves no session watched.
-    let watched = stand_in.watching.load(Ordering::SeqCst);
-    assert_eq!(watched, 0, "Tab left a session watched at the node");
+    // Tab reads the cells and goes: none of these asked the node to
+    // watch a session, which only a finder left open has a use for.
+    let (asked, _) = stand_in.watches();
+    assert_eq!(asked, 0, "Tab asked the node to watch a session");
 }
 
 #[test]

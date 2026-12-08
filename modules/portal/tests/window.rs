@@ -10,7 +10,6 @@ mod support;
 
 use std::cell::{Cell, RefCell};
 use std::process::{Command, Stdio};
-use std::sync::atomic::Ordering;
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
 
@@ -236,7 +235,7 @@ impl Running {
     /// meanwhile.
     fn watches(&self, open: usize, what: &str) {
         let started = Timed::start();
-        while self.node.watching.load(Ordering::SeqCst) != open {
+        while self.node.watches().1 != open {
             assert!(
                 started.within(PATIENCE),
                 "{what}: it {}",

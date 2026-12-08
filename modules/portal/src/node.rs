@@ -255,7 +255,8 @@ pub fn watching(
     let dropped = Arc::clone(&watched.dropped);
     thread::spawn(move || {
         let mut held = Held::default();
-        let mut lines = BufReader::new(stream).lines();
+        let mut reader = BufReader::new(stream);
+        let mut lines = (&mut reader).lines();
         // The watch reads with no bound, since a session with nothing
         // moving says nothing, and ends at the connection's end, at a
         // line from outside the interface or where the node refuses.
@@ -272,6 +273,11 @@ pub fn watching(
             }
             hear(held.get(&key).cloned());
         }
+        // A watch given up from this side is shut at the node too,
+        // which would else keep saying changes to nobody until what
+        // holds the watch is dropped. One the node ended has nothing
+        // left to shut.
+        let _ = reader.get_ref().shutdown(Shutdown::Both);
         if !dropped.load(Ordering::Relaxed) {
             hear(None);
         }

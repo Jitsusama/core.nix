@@ -3239,7 +3239,8 @@ mod tests {
         opened.finds();
         assert_eq!(opened.asked(), ["look MIRROR"]);
         let seen = json!({"presence": {"strip": {"now": {"text": "Polishing the glass"}}}});
-        let answered = Answered::Seen("MIRROR".to_owned(), Some(seen));
+        // The mirror's session is s2, which is what an answer goes by.
+        let answered = Answered::Seen("s2".to_owned(), Some(seen));
         opened.window.hear(Told::Reach(answered)).expect("it hears");
         opened.closes_the_finder();
         opened.type_in(" f");
@@ -3258,7 +3259,7 @@ mod tests {
             "lines the node hasn't said are left blank, as if it said none"
         );
         // The node gives nothing; the next look at the choice asks again.
-        let nothing = Answered::Seen("MIRROR".to_owned(), None);
+        let nothing = Answered::Seen("s2".to_owned(), None);
         opened.window.hear(Told::Reach(nothing)).expect("it hears");
         let elsewhere = json!({"changed": [{"key": "cell:GATE01", "standing": "quiet"}]});
         let heard = Told::Node(Heard::Answer(elsewhere));
@@ -3274,7 +3275,7 @@ mod tests {
         // each time, and its cell's record moving asks nothing.
         for now in ["Polishing the glass", "The glass is clear"] {
             let seen = json!({"presence": {"strip": {"now": {"text": now}}}});
-            let answered = Answered::Seen("MIRROR".to_owned(), Some(seen));
+            let answered = Answered::Seen("s2".to_owned(), Some(seen));
             opened.window.hear(Told::Reach(answered)).expect("it hears");
             assert!(says(&opened, now), "the preview doesn't say {now:?}");
         }
@@ -3297,6 +3298,41 @@ mod tests {
             !says(&opened, "The glass is clear") && says(&opened, "aren't read"),
             "another session's lines are shown as this one's"
         );
+        // What the first session's watch says late, before it is
+        // shut, isn't taken for the session the cell is now.
+        let late = json!({"presence": {"strip": {"now": {"text": "Said too late"}}}});
+        let answered = Answered::Seen("s2".to_owned(), Some(late));
+        opened.window.hear(Told::Reach(answered)).expect("it hears");
+        assert!(
+            !says(&opened, "Said too late") && says(&opened, "aren't read"),
+            "a late answer of the session it was is shown as the cell's"
+        );
+        let seen = json!({"presence": {"strip": {"now": {"text": "Another's own"}}}});
+        let answered = Answered::Seen("id-ANOTHER".to_owned(), Some(seen));
+        opened.window.hear(Told::Reach(answered)).expect("it hears");
+        assert!(says(&opened, "Another's own"), "its own lines aren't shown");
+    }
+
+    #[test]
+    fn a_chosen_cell_the_node_lets_go_leaves_no_session_watched() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 24));
+        opened.until("ready");
+        opened.finds();
+        opened.type_in("mirror");
+        assert_eq!(opened.asked(), ["look MIRROR"]);
+        // The one cell the list holds goes: the choice rests on none,
+        // and the session it looked at is watched no more.
+        let gone = json!({"gone": ["cell:MIRROR"]});
+        let heard = Told::Node(Heard::Answer(gone));
+        opened.window.hear(heard).expect("it hears");
+        assert_eq!(
+            opened.asked(),
+            ["look away"],
+            "a cell that went left its session watched"
+        );
+        // Nothing is watched, so the finder going has nothing to end.
+        opened.closes_the_finder();
+        assert_eq!(opened.asked(), [""; 0], "a watch was ended twice");
     }
 
     #[test]
@@ -3306,6 +3342,10 @@ mod tests {
         opened.finds();
         let shrunk = Told::Terminal(Event::Resize(60, 6), Instant::now());
         opened.window.hear(shrunk).expect("it hears");
+        // The finder stood down, the session it looked at is watched
+        // no more, as when a key puts it away.
+        let stood_down = ["look MIRROR", "look away"];
+        assert_eq!(opened.asked(), stood_down, "a finder with no room");
         let rows = opened.rows();
         assert!(
             rows[5].starts_with(" NOR ") && rows[5].contains("no room"),
@@ -3489,7 +3529,7 @@ mod tests {
         opened.until("ready");
         opened.finds();
         let seen = json!({"presence": {"strip": {"now": {"text": "Polishing the glass"}}}});
-        let answered = Answered::Seen("MIRROR".to_owned(), Some(seen));
+        let answered = Answered::Seen("s2".to_owned(), Some(seen));
         opened.window.hear(Told::Reach(answered)).expect("it hears");
         let rows = opened.rows();
         assert!(

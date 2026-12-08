@@ -36,9 +36,11 @@ pub(super) struct Finding {
     /// that has waited longest is.
     order: Order,
     choice: Choice,
-    /// The address of the cell the node was last asked about.
+    /// The id of the session the node was last asked to watch, which
+    /// is the chosen cell's: an answer that names another is of a
+    /// session he no longer looks at.
     looked: Option<String>,
-    /// That cell's session, once the node has said it.
+    /// That session by its id, once the node has said it.
     seen: Option<(String, Value)>,
     /// Whether the node gave nothing for that cell, which is asked for
     /// again when Joel next moves or types, and not as the node talks.
@@ -151,21 +153,14 @@ impl<Out: Write> Window<Out> {
     /// Keeps the choice on its cell as the node's cells change. What
     /// that cell keeps above its prompt is watched, so its record
     /// moving asks nothing; only where the cell comes to be another
-    /// session is that one watched in the first's place.
+    /// session is that one watched in the first's place, and where
+    /// the cell goes and the choice rests on none, no session is.
     pub(super) fn found_again(&mut self) {
         if self.sought().is_none() {
             return;
         }
-        let session = |finding: &Finding| {
-            let chosen = finding.choice.cell(&finding.found);
-            chosen.map(|cell| cell.session.clone())
-        };
-        let was = session(&self.finding);
         self.find();
         self.finding.choice.settle(&self.finding.found);
-        if was != session(&self.finding) {
-            self.finding.looked = None;
-        }
         self.look();
     }
 
@@ -239,16 +234,16 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Has the session of the cell the choice rests on watched, once
-    /// for each cell it comes to rest on: the watch of the cell it
+    /// for each session it comes to rest on: the watch of the one it
     /// rested on before ends as this one begins, and where it rests on
     /// none no session is watched.
     fn look(&mut self) {
         let chosen = self.finding.choice.cell(&self.finding.found);
-        let address = chosen.map(|cell| cell.address.clone());
-        if address == self.finding.looked {
+        let session = chosen.map(|cell| cell.session.clone());
+        if session == self.finding.looked {
             return;
         }
-        self.finding.looked = address;
+        self.finding.looked = session;
         // What was seen was another session's, or this one's before
         // its watch ended: neither is shown as what it says now.
         self.finding.seen = None;
@@ -591,10 +586,10 @@ impl<Out: Write> Window<Out> {
     /// The window's terminal couldn't be written to.
     pub(super) fn answered(&mut self, answered: Answered) -> io::Result<()> {
         match answered {
-            Answered::Seen(address, session) => {
-                if self.finding.looked.as_deref() == Some(&address) {
+            Answered::Seen(id, session) => {
+                if self.finding.looked.as_deref() == Some(&id) {
                     self.finding.unanswered = session.is_none();
-                    self.finding.seen = session.map(|session| (address, session));
+                    self.finding.seen = session.map(|session| (id, session));
                 }
             }
             Answered::Waited(wants, since) => self.waited(wants, since),
@@ -694,7 +689,7 @@ impl<Out: Write> Window<Out> {
             .finding
             .seen
             .as_ref()
-            .filter(|(address, _)| chosen.is_some_and(|cell| cell.address == *address));
+            .filter(|(id, _)| chosen.is_some_and(|cell| cell.session == *id));
         // The list's order holds still under his eye, by the waits it
         // was laid by; what a row says is by the waits held now, so a
         // cell whose wait ended since says none of it.

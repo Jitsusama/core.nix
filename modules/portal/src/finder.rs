@@ -1314,6 +1314,27 @@ mod tests {
             beside(&rows[11]),
             both(&listed("#", "An Old Room", "OLDONE"), "")
         );
+        // A session the node hasn't said yet says so where its lines
+        // go, and one it has said that keeps no lines says nothing
+        // there: the two aren't shown alike.
+        let unread = Shows {
+            seen: None,
+            ..shows
+        };
+        let (rows, _) = drawn(140, 30, &unread);
+        let first = listed("W", "Keys for Rooms", "ROOMS2");
+        assert_eq!(beside(&rows[7]), both(&first, "its lines aren't read yet"));
+        let keeps_none = json!({"held": "h1"});
+        let read = Shows {
+            seen: Some(&keeps_none),
+            ..unread
+        };
+        let (rows, _) = drawn(140, 30, &read);
+        assert_eq!(beside(&rows[7]), both(&first, ""));
+        assert!(
+            !rows.iter().any(|row| row.contains("read yet")),
+            "a session that was read and keeps no lines is said unread"
+        );
     }
 
     #[test]

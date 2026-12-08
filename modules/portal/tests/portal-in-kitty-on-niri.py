@@ -16,6 +16,10 @@ by its deadline:
 - after a search, V and y the desktop's clipboard holds the line searched
   for, which takes the portal reading Vim's keys and kitty passing on what
   was copied;
+- after Space and f the finder's preview says what the cell that needs Joel
+  does now, and then, no key pressed, what the node says it does next, which
+  takes the portal watching that cell's session, and Escape, `:q` and Return
+  put the finder away;
 - `:q` and Return close the window, and the portal and kitty end well.
 
 What is on the screen is read as kitty tells it over its own socket, which
@@ -60,6 +64,9 @@ SOUGHT = "waits on"
 # selected.
 NORMAL = "NOR"
 LINES = "V-L"
+# What the stand-in node says the cell that needs Joel does now: the first
+# when the finder comes to rest on it, and the second a few seconds on.
+DOES = ("Reading what the build said", "Cutting the next build")
 # What kitty runs in place of a command: the words after the file named,
 # and then how they ended written to that file, since kitty's own end says
 # nothing of how its child's went.
@@ -194,6 +201,22 @@ def typed_into(desk: Desk, pictures: Path, title: str) -> None:
     held(lambda: clipboard() == YANKED, f"the line yanked, {YANKED!r}, wasn't on the clipboard")
     held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
     shot(pictures, "5-y")
+
+    def shows(words: str) -> bool:
+        """Say whether kitty's screen holds some words."""
+        return words in screen(desk.listening)
+
+    press(" ")
+    press("f")
+    held(lambda: shows(DOES[0]), "the finder hadn't said what its chosen cell does now")
+    shot(pictures, "6-space-f")
+    held(lambda: shows(DOES[1]), "the finder hadn't followed its chosen cell with no key pressed")
+    shot(pictures, "7-no-key-pressed")
+    press("-k", "Escape")
+    press(":q")
+    press("-k", "Return")
+    held(lambda: not shows(DOES[1]), "Escape, :q and Return hadn't put the finder away")
+    held(lambda: opens(NORMAL), "the finder put away hadn't left Normal")
     press(":q")
     held(lambda: ":q" in line(desk.listening), "the line didn't hold the command typed")
     press("-k", "Return")

@@ -41,13 +41,13 @@ impl Reach {
     /// where it holds none, won't say it, or isn't there to watch. The
     /// watch is open until what this gives is dropped.
     fn look(&self, cell: &Cell, answer: &Arc<Answers>) -> Option<Watched> {
-        let seen = |address: &str, session| Answered::Seen(address.to_owned(), session);
-        let (address, hears) = (cell.address.clone(), Arc::clone(answer));
+        let seen = |id: &str, session| Answered::Seen(id.to_owned(), session);
+        let (id, hears) = (cell.session.clone(), Arc::clone(answer));
         let watched = node::watching(&self.node, &cell.session, move |session| {
-            hears(seen(&address, session));
+            hears(seen(&id, session));
         });
         if watched.is_err() {
-            answer(seen(&cell.address, None));
+            answer(seen(&cell.session, None));
         }
         watched.ok()
     }
@@ -138,9 +138,11 @@ pub enum Asked {
 /// One answer to the window.
 #[derive(Debug)]
 pub enum Answered {
-    /// The session of the cell at an address as the node says it now,
-    /// said again at each change while the cell is looked at, or
-    /// nothing where the node gave none.
+    /// A session by its id as the node says it now, said again at
+    /// each change while its cell is looked at, or nothing where the
+    /// node gave none. It goes by the session and not its cell, so
+    /// what a watch said late, of a session the cell has since ceased
+    /// to be, is told apart from what the cell's session says.
     Seen(String, Option<Value>),
     /// The words that join a cell, or why nothing joins it.
     Words(Box<Cell>, Result<Vec<String>, Failure>),
@@ -283,7 +285,7 @@ mod tests {
         };
         let asked = answering(ask, move |answered| {
             let said = match answered {
-                Answered::Seen(address, _) => format!("seen {address}"),
+                Answered::Seen(id, _) => format!("seen {id}"),
                 Answered::Words(cell, _) => format!("words {}", cell.address),
                 Answered::Waited(..) => "waits".to_owned(),
             };

@@ -44,7 +44,7 @@ WAITED = dt.timedelta(hours=2, minutes=30)
 LANDED = "The hourly build is green"
 NOW = ("Reading what the build said", "Cutting the next build")
 WAITS_ON = "Joel, to say which room it runs in"
-MOVES = 3.0
+MOVES = 5.0
 
 
 def cells() -> list[dict[str, str]]:
