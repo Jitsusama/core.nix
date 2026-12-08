@@ -286,10 +286,35 @@ async fn an_end_a_cell_asks_of_the_lane_it_sprouted_beside_is_noted_as_relayed()
 
 // Our council 000128, 7 December 2026: the end noted was the machine
 // and hold the lane's room answered, not the one asked of it. A room
-// answering with another machine's hold had this node keep that one
-// as ended on purpose, so its loss went untold.
+// answering by another machine's name had this node keep a pair no
+// going matches, and the lane asked was told as lost.
 #[tokio::test]
 async fn the_end_noted_is_of_the_lane_asked_whatever_its_room_answers() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let says = ("osprey", "7e7e7e7e");
+    let _ends = room.asks.ending_another_as("tern", "7e7e7e7e", says);
+    let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
+    sprouts(&room, asked).await.expect("it sprouts on tern");
+    answers_to(&room, "4UHC5Q");
+    let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
+    assert_eq!(ended["Ok"]["Ended"]["machine"], "osprey", "{ended}");
+    assert!(
+        room.lost.end_relayed("tern", "7e7e7e7e"),
+        "the lane asked is noted as ended"
+    );
+    assert!(
+        !room.lost.end_relayed("osprey", "7e7e7e7e"),
+        "and the pair its room named is not"
+    );
+}
+
+// Our council 000129, 8 December 2026: a room answering the end of
+// a lane with another hold says nothing of the lane asked, which was
+// noted as ended on purpose all the same. Neither is noted, and the
+// cell is answered as the room answered.
+#[tokio::test]
+async fn an_end_a_room_answers_as_another_hold_is_noted_of_neither() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, _given, _book) = skiff_beside_rooms(dir.path());
     let says = ("osprey", "0a0a0a0a");
@@ -300,11 +325,11 @@ async fn the_end_noted_is_of_the_lane_asked_whatever_its_room_answers() {
     let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
     assert_eq!(ended["Ok"]["Ended"]["held"], "0a0a0a0a", "{ended}");
     assert!(
-        room.lost.end_relayed("tern", "7e7e7e7e"),
-        "the lane asked is noted as ended"
+        !room.lost.end_relayed("tern", "7e7e7e7e"),
+        "the lane asked is not noted as ended"
     );
     assert!(
         !room.lost.end_relayed("osprey", "0a0a0a0a"),
-        "and the hold its room named is not"
+        "nor the hold its room named"
     );
 }

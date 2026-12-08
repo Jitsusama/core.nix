@@ -11720,9 +11720,11 @@ impl<S: Store> Shared<S> {
     /// starter, saying what of its tree in `tree` ([`Self::orphaned`]).
     ///
     /// An end its machine took is noted as relayed, so it is no loss
-    /// ([`Self::tell_lost`]): the hold asked on the machine asked,
-    /// whatever that machine answers, whose word of another hold would
-    /// else hush that one's loss.
+    /// ([`Self::tell_lost`]): the hold asked on the machine asked, by
+    /// whatever name that machine answers as. Where it answers with
+    /// another hold neither is noted ([`ended::lost::Lost::end_answered`]):
+    /// its word of another hold would else hush that one's loss, and
+    /// says nothing of the one asked.
     async fn end_away(
         &self,
         held: &str,
@@ -11753,8 +11755,16 @@ impl<S: Store> Shared<S> {
         let ended = self
             .end_on((&machines, by_book), held, asker, asking, sessions)
             .await;
-        if let (Ok(Response::Ended { .. }), [machine]) = (&ended, machines.as_slice()) {
-            self.lost.relayed_end(machine, held);
+        if let (
+            Ok(Response::Ended {
+                machine: said,
+                held: answered,
+                ..
+            }),
+            [machine],
+        ) = (&ended, machines.as_slice())
+        {
+            self.lost.end_answered((machine, held), (said, answered));
         }
         ended
     }

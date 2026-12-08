@@ -76,6 +76,7 @@ use serde_json::Value;
 
 use crate::forage;
 use crate::hold::outcome::Outcome;
+use crate::link::stubs::RELAYED_FROM;
 pub use crate::node::ended::relayed::{Relayed, relayed_in};
 use crate::node::idle::{self, Notice, Stretch, Told};
 use crate::record::{Session, State};
@@ -149,6 +150,30 @@ impl Telling {
         }
     }
 
+    /// Notes the end this node asked of the hold `held` on `machine`
+    /// as relayed ([`Self::relayed_end`]), where its machine answered
+    /// it as an end of that hold, by whatever name it gave itself.
+    /// An answer naming another hold is the one sign the hold asked
+    /// may not have ended: until 8 December 2026 the hold asked was
+    /// noted all the same, so one that ran on and was lost within
+    /// two days was told to nobody. Neither hold is noted then, which
+    /// the log says, so each is told as any lane is if it ends with
+    /// no end asked.
+    pub fn end_answered(&self, (machine, held): (&str, &str), answered: (&str, &str)) {
+        if answered.1 == held {
+            return self.relayed_end(machine, held);
+        }
+        said!(
+            "{} answered the end of {} this node asked of it as an end of {} on {}, another \
+             hold, so neither is kept as ended on purpose, and this node may tell of \
+             either as ended with no end asked",
+            machine.escape_debug(),
+            held.escape_debug(),
+            answered.1.escape_debug(),
+            answered.0.escape_debug()
+        );
+    }
+
     /// Whether this node, or one before it on this machine, relayed
     /// an end of the hold `held` on `machine`.
     pub fn end_relayed(&self, machine: &str, held: &str) -> bool {
@@ -197,8 +222,9 @@ impl Telling {
 
     /// Each of `gone` that stands nowhere among `sessions`, with when
     /// this node first knew it gone ([`Noticed::since`]). One whose
-    /// session stands on another machine than it went from went on
-    /// from there, which is kept ([`Relayed::went_on`]) and leaves it
+    /// session stands on another machine than it went from, by a
+    /// word written after it went ([`went_on_to`]), went on from
+    /// there, which is kept ([`Relayed::went_on`]) and leaves it
     /// out from then on, though that session ends where it went: on
     /// this node's own machine no store says it went, and until 8
     /// December 2026 its starter was told it was lost on the machine
@@ -210,10 +236,7 @@ impl Telling {
         now: jiff::Timestamp,
     ) -> Vec<(Session, jiff::Timestamp)> {
         for one in &gone {
-            let moved = sessions
-                .iter()
-                .any(|other| other.id == one.id && other.machine != one.machine);
-            if !moved {
+            if !sessions.iter().any(|other| went_on_to(one, other)) {
                 continue;
             }
             if let Err(error) = self.relayed.went_on((&one.machine, &one.id), &one.at, now) {
@@ -235,6 +258,35 @@ impl Telling {
             .unwrap_or_else(PoisonError::into_inner)
             .since(gone, &stands, now)
     }
+}
+
+/// Whether `other` shows that `gone`, a session its machine said
+/// went, went on to stand on another machine: that machine's own
+/// word of the same session, written after the going. A word from
+/// before it shows where the session was, not where it went, and a
+/// home node's stub is no machine's own word and says no time, so
+/// neither counts: until the mend of 8 December 2026 any presence of
+/// the id under another machine's name did, one parked there long
+/// since or a stub of the lane on the very machine it ended on, and
+/// one look at it kept a real loss from its starter for eight days.
+/// A lane seen elsewhere only so is held back while it stands there,
+/// and judged once it doesn't.
+fn went_on_to(gone: &Session, other: &Session) -> bool {
+    let written_after = || {
+        let went = gone.at.parse::<jiff::Timestamp>().ok()?;
+        let written = other.at.parse::<jiff::Timestamp>().ok()?;
+        Some(written > went)
+    };
+    other.id == gone.id
+        && other.machine != gone.machine
+        && own_word(other)
+        && written_after() == Some(true)
+}
+
+/// Whether `session` is its machine's own word, not a home node's
+/// stub of a session that lives on another.
+fn own_word(session: &Session) -> bool {
+    session.presence.get(RELAYED_FROM).is_none()
 }
 
 /// What this node's book says of a hold: the cells to tell of it, its
@@ -422,9 +474,11 @@ pub fn elsewhere(
     now: jiff::Timestamp,
 ) -> Vec<Lost> {
     // When each session last went, from whichever machine: one that
-    // went again later from another was carried on from this one.
+    // went again later from another was carried on from this one. A
+    // stub that went says nothing of where its session did, whatever
+    // time it says.
     let mut last: HashMap<&str, jiff::Timestamp> = HashMap::new();
-    for (one, _) in gone {
+    for (one, _) in gone.iter().filter(|(one, _)| own_word(one)) {
         if let Ok(at) = one.at.parse::<jiff::Timestamp>() {
             let latest = last.entry(one.id.as_str()).or_insert(at);
             *latest = (*latest).max(at);
