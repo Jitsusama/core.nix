@@ -2010,6 +2010,22 @@ mod tests {
     }
 
     #[test]
+    fn a_session_parked_in_no_host_that_says_nothing_of_its_screen_is_off_it() {
+        let sessions = [
+            asleep_in("s1", None, None),
+            asleep_in("s2", None, Some(&Value::Null)),
+            session("s3", "skiff", &json!({})),
+        ];
+        assert_eq!(
+            on_screens(&sessions),
+            [Some(false), Some(false), None],
+            "a session in a window of its own parks only out of the person's sight, so \
+             one parked before its harness said anything of its screen is off it; one \
+             still running that says nothing can't be told"
+        );
+    }
+
+    #[test]
     fn the_nodes_record_and_the_quests_each_name_orchestrators() {
         let claim = |quests: &[&str]| chain::Claim {
             address: "STEWARD".to_owned(),
