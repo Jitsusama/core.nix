@@ -357,3 +357,13 @@ on a closed fold's row, which holds the four lines the fold hides
 and lights its row from edge to edge. From the kept check as it
 stands at that commit, run once. Its own README has the table,
 the keys and what the run doesn't show.
+
+## box-folds-1
+
+Core's branch `jitsusama/portal-box-folds` at cb06fb0185a4: each
+box of a run of boxes is a fold within the run. A search opens
+the one box its word is in and leaves the box beside it closed,
+`za` closes that box alone and `zc` from its closed row closes
+the run. From the kept check as it stands at that commit, run
+once. Its own README has the table, the keys and what the run
+doesn't show.
