@@ -189,3 +189,52 @@ async fn an_answer_that_comes_after_the_signal_was_let_go_is_a_word() {
         "wren answered in the ten seconds: the link stands, judged, and is asked no more"
     );
 }
+
+// A refusal the far machine gave to an ask whose signal was let go
+// was read as this end's own: the link was said to be left unjudged
+// in the far machine's words, though a word had come over it.
+#[tokio::test(start_paused = true)]
+async fn a_refusal_that_comes_after_the_signal_was_let_go_is_the_far_machines_word() {
+    let unjudged = "the link to wren is not judged at this move of this machine's own \
+                    addresses, and ends only as any link does: no link reaches wren now";
+    let link = minded(true);
+    moved_to(&link, 5).await;
+    let (mut asked, reaching) = link.asks.reach("wren", there());
+    moved_to(&link, 7).await;
+    let Ask { answer, .. } = asked.try_recv().expect("wren is asked for a word");
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    let _ = answer.send(Err(
+        "wren says how its take went only to a proven machine".to_owned()
+    ));
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    assert_eq!(
+        said_unjudged(),
+        [unjudged],
+        "wren refused in the ten seconds, which is a word: nothing is said of its link"
+    );
+    drop(reaching);
+    moved_to(&link, 5).await;
+    assert_eq!(
+        said_unjudged(),
+        [unjudged, unjudged],
+        "and the link was judged by it, so what leaves it unjudged after is said anew"
+    );
+}
+
+// The reasons said were kept without end: a link refused in other
+// words at each move said a line at each, and held every one.
+#[tokio::test(start_paused = true)]
+async fn a_link_says_no_more_than_eight_reasons_until_it_is_judged_again() {
+    let link = minded(true);
+    let (mut asked, _reaching) = link.asks.reach("wren", there());
+    for reason in 0..10_u8 {
+        moved_to(&link, 5 + reason % 2).await;
+        refused(&mut asked, &format!("reason {reason}"));
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+    assert_eq!(
+        said_unjudged().len(),
+        8,
+        "ten moves and ten reasons: the ninth and the tenth are not said"
+    );
+}
