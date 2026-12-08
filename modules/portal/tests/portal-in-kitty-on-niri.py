@@ -565,7 +565,10 @@ def across_what_cells_say(desk: Desk, pictures: Path) -> None:
     press("jj")
     held(lambda: shows(SEARCH), "- and j twice hadn't gone on to the search across the cells")
     press("-k", "Return")
-    held(lambda: shows(ASKS), "Return hadn't gone in to what every cell says, under each cell")
+    held(
+        lambda: shows(ASKS) and shows(SAYS_IT),
+        "Return hadn't gone in to what every cell says, under each cell",
+    )
     shot(pictures, "17a-minus-j-j-return")
     press(f"/{AGAIN}")
     held(

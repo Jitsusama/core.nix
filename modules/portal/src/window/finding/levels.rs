@@ -56,14 +56,19 @@ impl<Out: Write> Window<Out> {
         };
         // What each cell says of itself is as the node last listed
         // it, under the cells in the order the list of every cell has
-        // them; a quest's name stands for its cells there.
+        // them; a quest's name stands for its cells there. Until it
+        // has listed them no cell is a row, one that asks neither:
+        // what the cells ask alone would read as all they say.
         let said = |typed: &str| {
+            let Some(listed) = &self.finding.lines else {
+                return Vec::new();
+            };
             let quests = grouped();
             let quested = |cell: &Cell| {
                 let named = quests.iter().find(|quest| quest.id == cell.quest);
                 named.map(|quest| quest.name.clone()).unwrap_or_default()
             };
-            let all = lines::among(&ordered(""), &self.finding.lines, &cells::wants(&self.held));
+            let all = lines::among(&ordered(""), listed, &cells::wants(&self.held));
             lines::answering(all, typed, quested)
         };
         let rows = |(cell, lines): Under| {

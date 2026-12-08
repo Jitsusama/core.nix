@@ -91,11 +91,11 @@ impl<Out: Write> Window<Out> {
     /// the list is found over again at once, the choice staying on
     /// its row. A node that didn't say leaves what it last said. An
     /// answer that comes once the finder is put away is of a list
-    /// nobody reads, and is forgotten at his next key as all a
-    /// finder held is: one floated after holds nothing as old.
+    /// nobody reads and is let go, though it come between the two
+    /// keys that float the next: that one holds nothing as old.
     fn gathered(&mut self, sessions: Option<Vec<Value>>) {
-        if let Some(sessions) = sessions {
-            self.finding.lines = sessions;
+        if let Some(sessions) = sessions.filter(|_| self.sought().is_some()) {
+            self.finding.lines = Some(sessions);
             self.found_again();
         }
     }

@@ -34,8 +34,10 @@ pub(super) struct Finding {
     outer: Vec<String>,
     /// The node's sessions with the lines each keeps above its
     /// prompt, as it last listed them to this finder: what a search
-    /// across the cells reads, kept through every level of it.
-    lines: Vec<Value>,
+    /// across the cells reads, kept through every level of it. None
+    /// until it has listed them, which isn't that no cell says a
+    /// thing.
+    lines: Option<Vec<Value>>,
     /// The rows that answer what's typed, and how many the list holds
     /// with nothing typed.
     found: Vec<Found>,

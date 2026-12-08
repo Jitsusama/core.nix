@@ -61,6 +61,13 @@ fn line(cell: &Cell, (field, called): (&str, &str), words: &str) -> Option<Line>
     })
 }
 
+/// Whether `key` is that of a line the cell at `address` says, as
+/// `line` keys it: the row it stood under is then that cell's.
+pub fn under(key: &str, address: &str) -> bool {
+    let field = key.strip_prefix(address);
+    field.is_some_and(|field| field.starts_with(' '))
+}
+
 /// A session the node listed, by its key.
 fn keyed(session: &Value) -> Option<(&str, &Value)> {
     Some((session.get("key")?.as_str()?, session))
@@ -96,7 +103,8 @@ pub fn among(cells: &[Cell], sessions: &[Value], wants: &Wants) -> Vec<Under> {
 
 /// The cells with a line that answers what's typed, each with those
 /// of its lines that do. A line answers where every word typed is in
-/// it or in what its cell goes by, whatever the case: the cell's name
+/// it as its row reads, what it's called with what it says, or in
+/// what its cell goes by, whatever the case: the cell's name
 /// and address, and what `quest` says the quest it works on is
 /// called. So a quest's name typed with a word narrows to that
 /// quest's cells that say the word, and a cell's name alone lists all
@@ -205,6 +213,9 @@ mod tests {
         let keys: Vec<&str> = all[1].1.iter().map(|line| line.key.as_str()).collect();
         assert_eq!(keys, ["MIRROR now", "MIRROR asks"], "the mirror's rows");
         assert_eq!(all[1].1[0].cell, three()[1], "the cell a row opens");
+        assert!(under(keys[0], "MIRROR"), "a line isn't under its cell");
+        let apart = [under("MIRROR", "MIRROR"), under("MIRROR2 now", "MIRROR")];
+        assert_eq!(apart, [false; 2], "a cell, or another's line, is under it");
         // With no session listed, only what a cell asks is said.
         let asked = among(&three(), &[], &wants());
         assert_eq!(

@@ -2246,6 +2246,15 @@ mod tests {
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         let titled = opened.starting("Search  ");
         assert!(titled.ends_with("  5 of 5"), "every row: {titled}");
+        // A level out and in again keeps what the node listed.
+        opened.type_in("-");
+        let kept = opened.rested_on();
+        assert!(
+            kept.starts_with("Search  ") && kept.ends_with("  5"),
+            "the lines went with the level: {kept}"
+        );
+        opened.returns(went + Duration::from_secs(1));
+        assert_eq!(opened.gathers(), 2, "out a level and in again");
         // Each cell in the order the list of every cell has them,
         // and under each what it says.
         let rows = opened.rows();
@@ -2308,6 +2317,13 @@ mod tests {
         opened.type_in("mirror log");
         let titled = opened.starting("Search  ");
         assert!(titled.ends_with("  2 of 5"), "the gate's line: {titled}");
+        // Each in a quest of its own, the gate goes by the mirror's
+        // name no more.
+        let alone = |cell: &str| json!({"key": format!("cell:{cell}"), "quest": cell});
+        node_says(&mut opened, &[alone("GATE01"), alone("MIRROR")]);
+        let titled = opened.starting("Search  ");
+        assert!(titled.ends_with("  0 of 5"), "by another's quest: {titled}");
+        node_says(&mut opened, &[works("GATE01"), works("MIRROR")]);
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.type_in("j");
         assert_eq!(opened.rested_on(), "now       Reading the room's log");
@@ -2320,10 +2336,13 @@ mod tests {
             0,
             "lines were asked for by a finder put away"
         );
-        // And what the node lists late is of a list nobody reads: a
-        // finder floated after holds none of it.
+        // And what the node lists late is of a list nobody reads,
+        // though it come between the two keys that float the next:
+        // a finder floated after holds none of it.
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.type_in(" ");
         node_lists(&mut opened, "Mirroring the rooms");
-        opened.finds();
+        opened.type_in("f");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.type_in("-");
         let unread = opened.starting("Search  ");
@@ -2331,6 +2350,18 @@ mod tests {
             unread.ends_with("  0"),
             "lines as old as the last: {unread}"
         );
+        // Unlisted, the search says so whatever is typed, and what a
+        // cell asks is no row of it, as if that were all it said.
+        let asks = json!({"key": "cell:MIRROR", "asks": "Which room?"});
+        node_says(&mut opened, &[asks]);
+        opened.type_in("/search");
+        opened.returns(Instant::now());
+        opened.type_in("which");
+        let unlisted = "no cell's lines have come from the node";
+        assert_eq!(opened.starting("no cell"), unlisted);
+        node_lists(&mut opened, "Mirroring the rooms");
+        let titled = opened.starting("Search  ");
+        assert!(titled.ends_with("  2 of 6"), "once listed: {titled}");
     }
 
     #[test]
