@@ -170,6 +170,33 @@ async fn a_gate_and_a_lend_answered_as_their_runs_are_held_are_started_and_kept(
     }
 }
 
+// Our council 000161, 8 December: a gate's or a lend's hold is a
+// name no holder could have, so it names nothing held here and
+// nothing is asked of the held folder for it. Where that folder
+// can't be looked into, a file standing where a folder is looked
+// for, each is still started and kept: a refusal that looked before
+// it judged the name would refuse every gate and lend a room
+// answers.
+#[tokio::test]
+async fn a_gate_and_a_lend_are_started_though_what_is_held_here_cant_be_looked_at() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let holds = ["gate-0123456789ab", "lend-0123456789ab"];
+    let mut skiff = skiff_asking_tern(dir.path(), &store, &holds).await;
+    let file = dir.path().join("no-folder");
+    fs::write(&file, "").expect("a file where a folder is looked for");
+    skiff.held = file.join("held");
+    for (act, held) in [("answer", holds[0]), ("lend", holds[1])] {
+        let command = ["nix-offload", act, QUEST, COMMIT];
+        let started = started_on_tern(&skiff, &command, false).await;
+        assert_eq!(started, began_on_tern(dir.path(), held), "as tern said");
+        assert!(
+            skiff.starts.landed_on(held).is_some(),
+            "and its book keeps it on tern under {held}"
+        );
+    }
+}
+
 /// How this node refuses a hold tern answered that is held here.
 const HELD_HERE: &str = "tern answered its start as a hold held on skiff, so this node names it \
                          by none and ends it by none: whatever began there is its person's to \
