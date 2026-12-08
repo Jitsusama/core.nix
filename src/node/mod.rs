@@ -52967,6 +52967,62 @@ exec sleep 30 >/dev/null 2>&1
         }
     }
 
+    // Our council 000136's rider: the case of a model named last stood
+    // a prompt before it and never a session's id, which is let through
+    // too, nor a continuing with neither, which is not.
+    #[test]
+    fn pi_fences_itself_told_a_model_after_a_sessions_id_too() {
+        use crate::declared::Kind;
+        let launch = |kind: Kind| Ok(vec!["fence".to_owned(), format!("{kind}"), "--".to_owned()]);
+        let words = |said: &[&str]| said.iter().map(|&word| word.to_owned()).collect::<Vec<_>>();
+        let model = "anthropic/claude-fable-5-2";
+        for fencing in [
+            words(&["pi", "--session", "s-harbour", "--model", model]),
+            words(&["pi", "-c", "--session", "01a1fa83-84a3", "--model", model]),
+            words(&["pi", "--session", "s-1", "go on", "--model", model]),
+            words(&["pi-claude", "--session", "s_1", "--model", model]),
+            words(&[
+                "env",
+                "PI_SANDBOX=strict",
+                "pi",
+                "--session",
+                "s-1",
+                "go on",
+                "--model",
+                model,
+            ]),
+        ] {
+            assert_eq!(
+                held_within(false, Some(Kind::Strict), (&fencing, "pi-claude"), launch),
+                Ok(words(&["/usr/bin/env", "PI_SANDBOX=strict"])),
+                "a session's id, then the model it runs on: {fencing:?}"
+            );
+            // The harm the model's road named: such a start no longer
+            // begins away from home alone.
+            assert_eq!(
+                needs_its_folder(false, false, Some(Kind::Strict), (&fencing, "pi-claude")),
+                start::Needs::Nothing,
+                "and so needs no folder away from home: {fencing:?}"
+            );
+        }
+        for other in [
+            words(&["pi", "-c", "--model", model]),
+            words(&["pi", "--continue", "--model", model]),
+            words(&["pi", "--session", "$(sh)", "--model", model]),
+        ] {
+            assert_eq!(
+                held_within(false, Some(Kind::Strict), (&other, "pi"), launch),
+                Ok(words(&["fence", "strictly fenced", "--"])),
+                "a model after neither a prompt nor an id goes through its launcher: {other:?}"
+            );
+            assert_eq!(
+                needs_its_folder(false, false, Some(Kind::Strict), (&other, "pi")),
+                start::Needs::AwayFromHome,
+                "and so begins away from home alone: {other:?}"
+            );
+        }
+    }
+
     #[test]
     fn a_held_spawns_first_text_is_never_read_by_a_shell() {
         // The start as the node runs it, through the script its login
