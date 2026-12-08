@@ -1526,9 +1526,16 @@ fn parked_presence(session: &Session) -> bool {
 /// asked is never another. Its presence still names the process of the
 /// pi that parked, a number another holder's program may have been
 /// given since, so that says nothing of a park but that the pi is yet
-/// to go.
+/// to go. One whose presence says it is hosted, yet names no host, is
+/// kept by none: no holder's word holds a hosted session, so what the
+/// node saw hold it is a join the session names of itself
+/// ([`mesh::joined_by`]), which says nothing of its park.
 fn unparked(session: &Session, held: &[hold::Held]) -> Option<&'static str> {
-    let named = session.held.as_deref();
+    let hosted = session
+        .presence
+        .get("hosted")
+        .is_some_and(serde_json::Value::is_object);
+    let named = session.held.as_deref().filter(|_| !hosted);
     let Some(holder) = named.and_then(|id| held.iter().find(|one| one.id == id)) else {
         return Some("is parked where no holder or host would wake it");
     };
