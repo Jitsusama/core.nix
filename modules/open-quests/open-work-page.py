@@ -107,11 +107,15 @@ NOT_WHOLE = "it does not end as a whole record does"
 TOO_EARLY = "it is dated before any record came"
 AHEAD_OF_CLOCK = "it is dated ahead of this machine's clock"
 # What ends the fault of a kept record that can't be read, by what is there. A whole record
-# takes the place of a file or a link and of no folder. One dated ahead of the clock is whole,
-# so removing it would lose the last record, and is not named for it.
-ENDS_UNREAD = "said until a whole record is kept in its place or it is removed"
-ENDS_NO_FILE = "said until it is removed"
-ENDS_AHEAD = "said until the clock passes its date or a whole record is kept in its place"
+# takes the place of a file or a link and of no folder, where removal is the one end true of
+# all that is no plain file. One dated ahead of the clock is whole, so its removal is named
+# last, with what it loses: it is the one end in reach where the date is far off.
+ENDS_UNREAD = "this ends when a whole record is kept in its place or it is removed"
+ENDS_NO_FILE = "this ends when it is removed"
+ENDS_AHEAD = (
+    f"this ends when the clock comes within {AHEAD // 60} minutes of its date or a whole record"
+    " is kept in its place; removing it ends this too, and loses the last record"
+)
 ENDED_BY = {NO_PLAIN_FILE: ENDS_NO_FILE, AHEAD_OF_CLOCK: ENDS_AHEAD}
 GONE = "it is not there"
 SINCE = " No whole record has come since, so what it says may no longer be so."

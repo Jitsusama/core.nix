@@ -42,9 +42,12 @@ KEPT_UNREAD = "the last one kept can't be read"
 A_LINK = "it is a link, and a record is read through none"
 NO_PLAIN_FILE = "it is no plain file"
 AHEAD_OF_CLOCK = "it is dated ahead of this machine's clock"
-ENDS_UNREAD = "said until a whole record is kept in its place or it is removed"
-ENDS_NO_FILE = "said until it is removed"
-ENDS_AHEAD = "said until the clock passes its date or a whole record is kept in its place"
+ENDS_UNREAD = "this ends when a whole record is kept in its place or it is removed"
+ENDS_NO_FILE = "this ends when it is removed"
+ENDS_AHEAD = (
+    "this ends when the clock comes within 10 minutes of its date or a whole record"
+    " is kept in its place; removing it ends this too, and loses the last record"
+)
 NO_RECORD_LAID = "a page that shows no record is laid\n"
 SINCE = " No whole record has come since, so what it says may no longer be so."
 NONE_CAME = "<body>\n<p>No record of open work has come to this machine.</p>\n</body>\n"
@@ -273,7 +276,8 @@ def a_kept_record_that_cant_be_read_is_said_beside_the_records_own_fault(sent: S
 
 def what_ends_a_kept_records_fault_is_said_by_what_is_kept(sent: Sent) -> None:
     # A folder where the record is kept gives way to no record, so its removal alone is
-    # named: a whole record is laid and fails to be kept, and the folder stands.
+    # named: a whole record is laid and fails to be kept, which is then the fault said, and
+    # the folder stands.
     sent.came(RECORD[:60])
     sent.kept.mkdir()
     where = f"open-work-page: the last one kept is {sent.kept}: "
@@ -282,7 +286,11 @@ def what_ends_a_kept_records_fault_is_said_by_what_is_kept(sent: Sent) -> None:
     told = f"open-work-page: {sent.record} can't be read: {unread}\n{where}{ENDS_NO_FILE}\n"
     assert (folder.returncode, folder.stderr) == (1, told)
     sent.came(RECORD)
-    assert (sent.run().returncode, sent.kept.is_dir()) == (1, True)
+    unkept = sent.run()
+    cant = f"open-work-page: the record can't be kept at {sent.kept}: "
+    assert (unkept.returncode, unkept.stdout, sent.kept.is_dir()) == (1, LAID, True)
+    assert (unkept.stderr[: len(cant)], unkept.stderr.count("\n")) == (cant, 1)
+    assert f"<pre>\n{RECORD}</pre>" in sent.page.read_text()
     # Removed under a record that is turned away, it leaves the record's own fault alone.
     sent.came(RECORD[:60])
     sent.kept.rmdir()
@@ -290,8 +298,8 @@ def what_ends_a_kept_records_fault_is_said_by_what_is_kept(sent: Sent) -> None:
     told = f"open-work-page: {sent.record} can't be read: {NOT_WHOLE}\n"
     assert (alone.returncode, alone.stderr) == (1, told)
     # A clock set back leaves a whole record kept that is dated ahead of it, which no hand
-    # made. Removing it would lose the last record, so the clock is named and removal is
-    # not: once the clock is at its date the kept record is read and laid again.
+    # made. Once the clock is within ten minutes of its date the kept record is read and
+    # laid again.
     sent.came(RECORD)
     assert sent.run().returncode == 0
     sent.record.unlink()
@@ -301,7 +309,7 @@ def what_ends_a_kept_records_fault_is_said_by_what_is_kept(sent: Sent) -> None:
     unread = f"it is not there, and {KEPT_UNREAD}: {AHEAD_OF_CLOCK}"
     told = f"open-work-page: {sent.record} can't be read: {unread}\n{where}{ENDS_AHEAD}\n"
     assert (back.returncode, back.stdout, back.stderr) == (1, NO_RECORD_LAID, told)
-    reached = int(time.time())
+    reached = int(time.time()) + AHEAD - 60
     os.utime(sent.kept, (reached, reached))
     right = sent.run()
     assert (right.returncode, right.stderr) == (0, "")
@@ -311,6 +319,14 @@ def what_ends_a_kept_records_fault_is_said_by_what_is_kept(sent: Sent) -> None:
     os.utime(sent.kept, (ahead, ahead))
     sent.came(RECORD)
     assert (sent.run().returncode, sent.kept.stat().st_mtime) == (0, CAME)
+    # Removing it ends it as well, and loses the last record: the page says none has come.
+    sent.record.unlink()
+    os.utime(sent.kept, (ahead, ahead))
+    assert sent.run().stderr == told
+    sent.kept.unlink()
+    lost = sent.run()
+    assert (lost.returncode, lost.stderr) == (0, "")
+    assert NONE_CAME in sent.page.read_text()
 
 
 def a_record_that_is_gone_has_stopped_coming(sent: Sent) -> None:
