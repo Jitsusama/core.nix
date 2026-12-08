@@ -1,7 +1,7 @@
 //! The tests of the words that join a start another machine's node
-//! answered as started: this node builds them, from its own realm and
-//! the start's hold, and takes none of them from the machine that
-//! answered, since whoever joins the start runs them here.
+//! answered as started, and a session a list names: this node builds
+//! them, from its own realm and the hold's id, and takes none of them
+//! from another machine, since whoever joins it runs them here.
 
 use super::*;
 
@@ -39,7 +39,8 @@ async fn asked_of_heron(dir: &Path, held: &str, attach: &[&str]) -> Started {
     }
 }
 
-// HBZALA's row, raised by VTE40Q's council (8 December): the words a
+// The reviewer of risk's row, raised by our council 000156 (8
+// December): the words a
 // far end answered a start with were wrapped and run here, its own
 // first, by whoever joined the start. The node knows its realm and the
 // answer names the hold, so it builds the words itself, the same
@@ -118,4 +119,47 @@ async fn a_start_held_as_the_word_for_an_askers_own_hold_is_joined_by_nothing() 
         Vec::<String>::new(),
         "no holder has it as its id, so no words join it"
     );
+}
+
+/// Skiff's node, linked to heron in `dir`, whose link runs words
+/// there as they are.
+async fn skiff_linked_to_heron(dir: &Path) -> Shared<Memory> {
+    let store = Memory::default();
+    let processes = Processes::Folder("/nowhere/proc".into());
+    let skiff = holding_skiff(dir, store.clone(), None, processes);
+    let heron = reaching_basin("heron", false, true);
+    linked_to_one_answering((&skiff, &store), dir, heron, Vec::new()).await;
+    skiff
+}
+
+/// A session on heron whose presence, as heron's link carried it,
+/// says a holder there keeps it as `held`.
+fn held_on_heron(held: &str) -> Session {
+    let mut session = on_quest("s-far", "LANE01", "heron", "idle", "QEST-20261208-LANE01");
+    session.held = Some(held.to_owned());
+    session
+}
+
+// The same row, of a presence: the hold another machine says a
+// session of its own is held as was one word of the command that
+// joins it from here, ahead of its `--`, whatever it was. It could
+// choose no program, and it could read as an option of `attach`, or
+// as `self`, the hold of whoever runs the words. A list of sessions
+// gives the words to whoever joins one, so one held as no id is
+// listed with none, here as elsewhere: a holder's id is always one.
+#[tokio::test]
+async fn a_session_held_as_no_id_is_listed_with_no_words_to_join_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_linked_to_heron(dir.path()).await;
+    for held in ["--host=/tmp/led", "-h", "self", "5e55 -- sh", "../5e55", ""] {
+        let joined = skiff.attach(&held_on_heron(held));
+        assert_eq!(joined, None, "no words join one held as {held:?}");
+        let mut here = held_on_heron(held);
+        here.machine = "skiff".to_owned();
+        assert_eq!(skiff.attach(&here), None, "nor one here held so");
+    }
+    let joined = skiff.attach(&held_on_heron("5e55aa01"));
+    let built = ["mycelium", "--realm", "work", "attach", "5e55aa01"];
+    let built = built.map(str::to_owned).to_vec();
+    assert_eq!(joined, Some(built), "one held as an id is joined by it");
 }
