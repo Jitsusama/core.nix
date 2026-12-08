@@ -378,3 +378,112 @@ impl Passing {
             .is_ok_and(|held| held.is_some_and(|held| held.from == self.other))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A way to `machine`, as its one line reads.
+    fn way(machine: &str) -> Way {
+        format!("{machine} 192.0.2.7 ssh-ed25519 AAAA ssh-ed25519 BBBB")
+            .parse()
+            .expect("a way")
+    }
+
+    /// Keeps `name`'s way in `folder` as heard from `from` at `at`.
+    fn holds(folder: &std::path::Path, name: &str, from: &str, at: Timestamp) {
+        let heard = Heard {
+            way: way(name),
+            from: from.to_owned(),
+            at,
+        };
+        keep_one(&folder.join(name), &heard).expect("the way is kept");
+    }
+
+    /// Kestrel's passing of the ways kept in `folder` over a link
+    /// with osprey, nothing said over it yet.
+    fn with_osprey(folder: &std::path::Path) -> Passing {
+        Passing {
+            folder: folder.to_owned(),
+            machine: "kestrel".to_owned(),
+            other: "osprey".to_owned(),
+            made_it: false,
+            let_go: false,
+            told: BTreeMap::new(),
+            read: None,
+            refused: BTreeSet::new(),
+            waiting: Vec::new(),
+        }
+    }
+
+    /// `name`'s way as an end says it, dated `at`.
+    fn says(name: &str, at: Timestamp) -> Said {
+        Said {
+            way: way(name).to_string(),
+            at: at.to_string(),
+        }
+    }
+
+    // Council 000047 (F2, F6, F10, F15), 8 December 2026: the
+    // maker's name in other letters is judged as the maker's. Where
+    // no file is held under such letters, as here, a note of what
+    // was told under each would grow with what an end says and be
+    // read by nothing. None is made: the way is let go, noted
+    // nowhere.
+    #[test]
+    fn a_way_under_the_makers_name_in_letters_none_is_held_under_is_noted_nowhere() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let said = now - SignedDuration::from_mins(1);
+        holds(dir.path(), "osprey", "osprey", said);
+        let mut passing = with_osprey(dir.path());
+        passing.hear(
+            vec![says("SKIFF", said), says("Skiff", said), says("tern", said)],
+            now,
+            &Maker::Another("skiff".to_owned()),
+        );
+        assert_eq!(
+            passing.told.keys().collect::<Vec<_>>(),
+            vec!["tern"],
+            "tern's is noted as told, and nothing under the maker's name in other letters"
+        );
+    }
+
+    // Council 000047 (F3, F5, F14, F17): where a node holds all it
+    // may, a way none is held for is kept under no name, and noted
+    // as told under none, the maker's among them: each is said to
+    // the end that said it once its own machine says it, where its
+    // name is among those a passing reads.
+    #[test]
+    fn a_way_none_is_held_for_is_noted_under_no_name_where_no_more_are_held() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let said = now - SignedDuration::from_mins(1);
+        // Osprey's own way, and as many more as fill the folder, each
+        // heard from osprey, so none of them is said to it, and named
+        // to be read after skiff's and tern's.
+        holds(dir.path(), "osprey", "osprey", said);
+        for wren in 1..MOST_HELD {
+            holds(dir.path(), &format!("wren{wren}"), "osprey", said);
+        }
+        let mut passing = with_osprey(dir.path());
+        passing.hear(
+            vec![says("skiff", said), says("tern", said)],
+            now,
+            &Maker::Another("skiff".to_owned()),
+        );
+        assert!(passing.told.is_empty(), "neither is noted as told");
+        // Skiff and tern then say those ways as their own word, each
+        // over its own link, which keeps them whatever is held.
+        for name in ["skiff", "tern"] {
+            holds(dir.path(), name, name, said);
+        }
+        let mut said_back = passing.say(now);
+        said_back.sort_by(|one, other| one.way.cmp(&other.way));
+        assert_eq!(
+            said_back,
+            vec![says("skiff", said), says("tern", said)],
+            "both are said to the end that said them"
+        );
+    }
+}
