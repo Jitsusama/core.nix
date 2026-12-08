@@ -132,7 +132,9 @@ EXIT
 # The line's own version, raised when a field changes what it means. The second gave `how`
 # the mycelium's words in place of `unknown`, and `end_reason` the reason none fits. The
 # third says where a tree is only as the work tool said it: an older line's `path` may be a
-# folder above the tree or inside it, so nothing is removed by one.
+# folder above the tree or inside it, so nothing is removed by one. A sweep writes anew
+# only the lines it finds a log for, so an older line can stand beside this version's for
+# good: whoever removes a tree by a line's `path` reads that line's own `v` first.
 VERSION = 3
 # The first version whose lines say a tree's path only as the work tool said it.
 PATHS_AS_SAID = 3
@@ -201,6 +203,8 @@ DOLLARS = re.compile(r"\$\s?(\d+(?:\.\d+)?)")
 # The tree the work tool says it acted on, on its answer's first line after its mark and
 # nowhere further in: alone, or as what is on a branch, or as where paths were recorded.
 # What an answer quotes below that line names no tree.
+# The work tool's actions that cut a tree: only their answers give a tree's key and path.
+CUTS = frozenset({"tree", "snapshot"})
 HEX = "[0-9a-f]{7,40}"
 TREE_SAID = re.compile(
     rf"\A\S (?:(\S+)(?:$| is on \S)|Recorded \d+ paths? in (\S+) at {HEX}\b)", re.MULTILINE
@@ -370,18 +374,20 @@ class Tip:
 
         Where the tree is comes from the answer alone, never from the path asked by, which
         may be a folder inside the tree, nor cut from it at the tree's key, which may be a
-        folder above. An answer that cuts a tree gives its key and its path together beside
-        its words, and only the two together are taken, since another action's answer may
-        hold a path of its own. That path stands whatever a later call asks by. Else the
-        tree's own name says where it is, where the answer names it by a path. Whoever
-        removes a tree by this path would remove the wrong folder on a guess, so none is
-        made.
+        folder above. An answer that cuts a tree gives its key beside its words, which
+        names the tree whatever its first line reads, and its path beside that key, which
+        is taken where it is whole. Another action's answer may hold a key or a path of its
+        own, as a bundle's, so neither is taken from one. A cut's path stands whatever a
+        later call asks by. Else the tree's own name says where it is, where the answer
+        names it by a path. Whoever removes a tree by this path would remove the wrong
+        folder on a guess, so none is made.
         """
         asked = words(within(arguments, "tree"))
-        key, at = words(within(details, "key")), words(within(details, "path"))
-        cut = (key, at) if key and at and at.startswith("/") else None
+        cuts = words(within(arguments, "action")) in CUTS
+        key = words(within(details, "key")) if cuts else None
+        at = words(within(details, "path")) if key else None
         said = TREE_SAID.search(text)
-        named = cut[0] if cut else ((said[1] or said[2]) if said else None)
+        named = key or ((said[1] or said[2]) if said else None)
         under: dict[str, str | None] = {}
         if named and named != self.tree:
             self._at(named)
@@ -392,7 +398,7 @@ class Tip:
         self.branch = branch or self.branch
         self.commit = words(within(details, "commit")) or self.commit
         own = named if named and named.startswith("/") else None
-        path = cut[1] if cut else own
+        path = at if at and at.startswith("/") else own
         self._keep({"path": path, "repo": words(within(arguments, "repo"))}, under)
 
     def held(self, key: str | None) -> str | None:
@@ -903,6 +909,11 @@ def derived(hypha: str | None, session: str) -> str:
     return hypha.rsplit("-", 1)[-1] if hypha else session[-8:].upper()
 
 
+def unplaced(named: object) -> object:
+    """Give what names a tree without where it says the tree is."""
+    return named | {"path": None} if isinstance(named, dict) else named
+
+
 def trees(
     reading: Reading, presence: object, before: object, machine: str
 ) -> list[dict[str, str | None]]:
@@ -915,16 +926,16 @@ def trees(
     log's word outranks the presence's, and the presence's the older line's. A tree is on the
     machine its line is of unless whoever named it says another, so a room's trees aren't
     looked for at home. An older line's path is taken only where its version says paths as
-    the work tool said them: one from before that may be a guess, and is left unsaid.
+    the work tool said them: one from before that may be a guess, and is left unsaid. A
+    presence's is never taken: it names a tree by its folder's last part, which may be
+    another tree's here, and the harness writes no path there.
     """
     logged = [{**said, "tree": tree} for tree, said in reading.tip.worked.items()]
     as_said = figure(within(before, "v")) >= PATHS_AS_SAID
-    older = [
-        named if as_said or not isinstance(named, dict) else named | {"path": None}
-        for named in each(within(before, "trees"))
-    ]
+    held = [unplaced(named) for named in each(within(presence, "trees"))]
+    older = [named if as_said else unplaced(named) for named in each(within(before, "trees"))]
     found: dict[str, dict[str, str | None]] = {}
-    for named in (*logged, *each(within(presence, "trees")), *older):
+    for named in (*logged, *held, *older):
         tree = words(within(named, "tree")) or reading.tip.held(words(within(named, "key")))
         if tree is None:
             continue
