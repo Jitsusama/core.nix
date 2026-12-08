@@ -515,18 +515,25 @@ impl State {
         append(&self.root.join("results.jsonl"), &line)
     }
 
-    /// How many seconds each check takes, by check: the longest of its
-    /// newest [`LATE`] passes. A pass says how long the net waited for
-    /// it, and a check a builder had already built passes in seconds.
+    /// How many seconds each check takes, by check: the middle of its
+    /// newest [`NEWEST`] passes of [`HELD`] seconds or more, by how
+    /// long they took, and the longer middle of an even count. A pass
+    /// says how long the net waited for it, which is no time where a
+    /// builder already held the check, and more than the check takes
+    /// where builders were busy.
+    ///
     /// On 8 December vm-desktop-keeps-pace, 24 minutes long, was run
     /// again at a head it had passed at and took 5 s; read by its
     /// newest pass alone, it began last in the next round and that
-    /// round stood 22 minutes for it.
+    /// round stood 22 minutes for it. The round ran under a load of
+    /// 168, and fourteen tests passed in fifteen minutes or more that
+    /// take ten: the longest of a test's passes would have kept that
+    /// figure for each until five passes on.
     pub fn lasted(&self) -> HashMap<String, u64> {
         // A failure may end early, an excused one too, and a stall at its
         // limit, so only a run that passed says how long a check takes.
         let mut lines = self.results();
-        let mut late: HashMap<String, VecDeque<u64>> = HashMap::new();
+        let mut newest: HashMap<String, VecDeque<u64>> = HashMap::new();
         let passes = lines
             .by_ref()
             .filter_map(|line| serde_json::from_str::<Value>(&line).ok())
@@ -536,8 +543,11 @@ impl State {
             else {
                 continue;
             };
-            let of = late.entry(check.to_owned()).or_default();
-            if of.len() == LATE {
+            if seconds < HELD {
+                continue;
+            }
+            let of = newest.entry(check.to_owned()).or_default();
+            if of.len() == NEWEST {
                 of.pop_front();
             }
             of.push_back(seconds);
@@ -545,8 +555,13 @@ impl State {
         if lines.failed() {
             return HashMap::new();
         }
-        late.into_iter()
-            .filter_map(|(check, of)| Some((check, of.into_iter().max()?)))
+        newest
+            .into_iter()
+            .map(|(check, of)| {
+                let mut of = Vec::from(of);
+                of.sort_unstable();
+                (check, of[of.len() / 2])
+            })
             .collect()
     }
 
@@ -819,12 +834,19 @@ const LOGS_READ: Duration = Duration::from_hours(24);
 const EXCUSED_KEPT: usize = 3;
 
 /// How many of a check's newest passes say how long it takes, by the
-/// longest of them (`State::lasted`). One would do but for a pass a
-/// builder already held; five, so that a check run again and again at
-/// heads it has passed at, as a net restarted twice in an hour runs
-/// one, still reads as long, and one that came to take less reads so
-/// within five passes.
-pub const LATE: usize = 5;
+/// middle of them (`State::lasted`): five, so that one pass slowed by
+/// busy builders, or one that joined a build part way, changes
+/// nothing, and a check that came to take more or less reads so at
+/// its third such pass.
+pub const NEWEST: usize = 5;
+
+/// The fewest seconds a pass takes that says how long its check runs.
+/// Under a minute, a builder already held what the check builds: no
+/// VM test boots and ends in less. A search writes two such passes
+/// for each merge it tries that left its test as it was, so they come
+/// by the dozen, and no count of newest passes would outlast them. A
+/// check that really takes less has no figure, and begins first.
+const HELD: u64 = 60;
 
 /// How many bytes of runs' logs are kept, the newest first. Three days
 /// of logs grew to 14 GiB by 17 November on a disk 83% full, 13 GiB of

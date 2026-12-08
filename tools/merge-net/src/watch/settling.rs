@@ -90,8 +90,8 @@ pub enum Job {
         newest: String,
         test: String,
     },
-    /// Run `test`, whose newest pass took long enough to go on behind
-    /// its round (`trailing.rs`), at the round's `head`, and settle
+    /// Run `test`, which runs long enough to go on behind its round
+    /// (`trailing.rs`), at the round's `head`, and settle
     /// what it comes to as the round would. `base` is where the test
     /// last stood judged, and `beside` the round's tests, by which a
     /// flaky one's owner is read.

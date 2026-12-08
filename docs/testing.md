@@ -658,17 +658,20 @@ A failure already found fixed forward at a head isn't searched again when a
 restarted round hears it. A round ends with its tests: its searches, and the
 PRs that list its flaky tests, settle beside the rounds after it, each kept in
 `~/.local/state/net/settling` until done, so a restarted net takes them up
-again. A test that took fifteen minutes or more in one of its newest five
-passes runs behind its round the same way: the round ends on its other tests
-and says which go on behind it, and what such a test comes to is settled as
-the round's own are, a failure by a search and a flake by a list handed on in
-its place. Up to four such tests run at once, over the count a round runs at,
-and a round leaves no more than have a place there, its longest first: a
-further long test runs in its round, where it is judged sooner than it would
-be waiting for a place behind it.
-The longest of five passes, not the newest, since a test a builder already
-built passes in seconds, and a round begins its tests longest first by the
-same figure.
+again. A test that runs fifteen minutes or more runs behind its round the
+same way: the round ends on its other tests and says which go on behind it,
+and what such a test comes to is settled as the round's own are, a failure by
+a search and a flake by a list handed on in its place.
+How long a test runs is the middle of its newest five passes of a minute or
+more, the longer middle where they are four or two. A pass under a minute is
+one a builder already held, and the middle forgets a pass slowed by busy
+builders or one that joined a build part way. A round begins its tests longest
+first by the same figure.
+Up to four such tests run at once, over the count a round runs at, and a round
+leaves no more than have a place there, the longest first of those new to it.
+A test with a run already behind a round keeps its place, and a further long
+test runs in its round, which says so: it is judged sooner there than it would
+be waiting for a place.
 A search with no room asks there, not in the round, whether main's
 newest head fixed its test. A switch leaves the net running, since stopping
 it mid-round loses every run in flight; once its new build is installed, it

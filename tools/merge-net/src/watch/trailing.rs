@@ -7,7 +7,7 @@
 //! minutes: a merge then waited an hour to be judged, against the half
 //! hour the net is held to.
 //!
-//! A test one of whose newest passes took `FROM` seconds or more is handed to
+//! A test that runs `FROM` seconds or more (`State::lasted`) is handed to
 //! the settler as its round begins. It runs beside the round's other
 //! tests, as it would have, but the round ends without it and says
 //! which tests go on behind it. What the test comes to is settled as a
@@ -41,9 +41,8 @@ use super::{
 };
 use crate::state::{State, now, short};
 
-/// How long the longest of a test's newest passes took
-/// (`State::lasted`), in seconds, from which it runs behind its round:
-/// fifteen minutes. It was twenty until 8 December, when
+/// How long a test runs (`State::lasted`), in seconds, from which it
+/// runs behind its round: fifteen minutes. It was twenty until 8 December, when
 /// vm-desktop-looks, at 1165 s, kept the round at 953f2a19 going six
 /// minutes past its next longest test, 795 s, and a merge waited 38
 /// minutes to be judged. Not ten: eight tests of that round's 117 took
@@ -60,11 +59,18 @@ pub const FROM: u64 = 15 * 60;
 /// in the round after the one above) and no round had moved all four.
 /// It was three while two tests ran past twenty minutes.
 ///
-/// A test with no place here is left to its round. The round at
-/// bb3dd6d8 that day ran on a machine whose load reached 168, and
-/// fourteen tests passed in fifteen minutes or more; the round after
-/// left all fourteen behind it, four at a time, where its own sixteen
-/// at once would have judged them sooner.
+/// A test with no place here is left to its round, which says so.
+/// The round at bb3dd6d8 that day ran on a machine whose load reached
+/// 168, and fourteen tests passed in fifteen minutes or more; the
+/// round after left all fourteen behind it, four at a time, where its
+/// own sixteen at once would have judged them sooner.
+///
+/// A place is kept by the test that has it: one with a run behind an
+/// earlier round follows it there whatever its length, so a round's
+/// longest test may be the one with no place. And the bound is on
+/// who comes in: a net that takes up more kept runs than this, as one
+/// handed over by a build without the bound, runs them this many at a
+/// time, and holds them for as long as rounds keep moving their tests.
 pub const AT_ONCE: usize = 4;
 
 /// Hand each of `tests` that runs long, or has a run behind an earlier
@@ -86,14 +92,29 @@ pub fn hand(
         .filter(|test| (took(test) >= FROM || settler.trails(test)) && !left_be(test))
         .collect();
     long.sort_by_key(|test| std::cmp::Reverse(took(test)));
+    let mut unplaced = Vec::new();
     long.retain(|test| {
-        settler.trail(Job::Trail {
+        let taken = settler.trail(Job::Trail {
             base: base.to_owned(),
             head: head.to_owned(),
             test: (*test).clone(),
             beside: tests.to_vec(),
-        })
+        });
+        // Refused for a search or a flake's list that waits for it,
+        // the test is held: only one refused a place is not.
+        if !taken && !settler.holds(test) {
+            unplaced.push(test.as_str());
+        }
+        taken
     });
+    if !unplaced.is_empty() {
+        unplaced.sort_unstable();
+        state.say(&format!(
+            "running long with no place behind the round, where {AT_ONCE} tests' runs \
+             wait or go, these run in it: {}",
+            unplaced.join(", ")
+        ));
+    }
     tests.iter().cloned().partition(|test| long.contains(&test))
 }
 

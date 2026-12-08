@@ -252,7 +252,7 @@ fn log_aged(state: &State, now: SystemTime, name: &str, age: Duration, bytes: us
 }
 
 #[test]
-fn a_check_lasts_as_long_as_the_longest_of_its_late_passes() {
+fn a_check_of_two_passes_lasts_as_long_as_the_longer() {
     let state = state("lasted");
     let log = state.log("aaaa", "vm-a", 1);
     let runs = [
@@ -279,35 +279,60 @@ fn a_check_lasts_as_long_as_the_longest_of_its_late_passes() {
     );
 }
 
+/// Keep that `check` passed once for each of `passes`, in their order,
+/// taking as many seconds.
+fn passed(state: &State, check: &str, passes: &[u64]) {
+    let log = state.log("aaaa", check, 1);
+    for seconds in passes {
+        state
+            .record("aaaa", check, Ran::Passed, Some(0), &log, *seconds)
+            .unwrap();
+    }
+}
+
 // 8 December: vm-desktop-keeps-pace passed in 1450 s at one head, and
 // in 5 s at the next, where a builder already held what it built. Read
 // as 5 s long, it began last in the round after and ended it 22 minutes
-// behind every other test.
+// behind every other test. A search writes two such passes for each
+// merge it tries.
 #[test]
-fn a_pass_a_builder_already_held_makes_no_long_check_short() {
+fn a_pass_a_builder_already_held_says_nothing_of_how_long_a_check_takes() {
     let state = state("lasted-held");
-    let log = state.log("aaaa", "vm-a", 1);
-    for (commit, seconds) in [("aaaa", 1450), ("bbbb", 5)] {
-        state
-            .record(commit, "vm-a", Ran::Passed, Some(0), &log, seconds)
-            .unwrap();
-    }
+    passed(&state, "vm-a", &[1450, 5, 5, 5, 5, 5, 5]);
+    passed(&state, "vm-b", &[HELD - 1]);
+    passed(&state, "vm-c", &[HELD]);
+    let lasted = state.lasted();
     assert_eq!(
-        state.lasted().get("vm-a"),
-        Some(&1450),
-        "a pass of 5 seconds made a check of 1450 short"
+        (lasted.get("vm-a"), lasted.get("vm-b"), lasted.get("vm-c")),
+        (Some(&1450), None, Some(&HELD)),
+        "passes of 5 seconds made a check of 1450 short, a pass under a minute alone \
+         said how long its check takes, or one of a minute didn't"
     );
-    // A check that came to take less is read so once its long passes
-    // are older than its newest few.
-    for _ in 1..LATE {
-        state
-            .record("cccc", "vm-a", Ran::Passed, Some(0), &log, 300)
-            .unwrap();
-    }
+}
+
+// The same round ran under a load of 168: fourteen tests that take ten
+// minutes passed in fifteen or more, and read by their longest pass
+// each would have run behind its round until five passes on, taking
+// the places there from tests that are long.
+#[test]
+fn a_check_lasts_as_long_as_the_middle_of_its_newest_five_passes() {
+    let state = state("lasted-middle");
+    passed(&state, "vm-loaded", &[600, 600, 1700, 600, 600]);
+    // A run that joined a build part way is short and no cached pass.
+    passed(&state, "vm-joined", &[1450, 1450, 300]);
+    // Four of these would read 1450, and six too: the middle of
+    // 300, 1450, 1450, 300, 300 is 300.
+    passed(&state, "vm-five", &[1450, 300, 1450, 1450, 300, 300]);
+    let lasted = state.lasted();
     assert_eq!(
-        state.lasted().get("vm-a"),
-        Some(&300),
-        "a pass older than the newest {LATE} still says how long a check takes"
+        (
+            lasted.get("vm-loaded"),
+            lasted.get("vm-joined"),
+            lasted.get("vm-five")
+        ),
+        (Some(&600), Some(&1450), Some(&300)),
+        "one slow pass made a check long, one quick pass made it short, or the passes \
+         read aren't the newest {NEWEST}"
     );
 }
 
