@@ -1848,6 +1848,22 @@ pub(crate) mod tests {
         }
     }
 
+    // The cell goes into a command the lane is told to run, where one
+    // opening with a dash reads as a flag.
+    #[test]
+    fn a_cell_it_came_from_never_opens_as_a_flag() {
+        for not in ["-", "-h", "--how", "--help", "-HARBOR"] {
+            assert_eq!(
+                origin_cell(not),
+                Err(format!(
+                    "{not:?} isn't a cell: give its address or its quest's id"
+                )),
+                "{not:?}"
+            );
+        }
+        assert_eq!(origin_cell("HAR-BOR"), Ok("HAR-BOR"), "a dash within");
+    }
+
     #[test]
     fn the_first_words_make_a_top_level_quest_it_owns() {
         let issue = "https://example.org/owner/skiff/issues/3";
