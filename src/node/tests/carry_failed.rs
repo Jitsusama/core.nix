@@ -1003,3 +1003,38 @@ async fn what_a_failed_step_said_reaches_its_session_on_one_line_and_cut() {
     let long = asked.text.chars().count();
     assert!(long < 1600, "and they are cut: {long} characters");
 }
+
+// The newest carry decides, never any carry kept as failed: a session
+// whose first carry failed, that came back and is carried again, rests
+// with a done file newer than both, and a word for it would open its
+// log here as the second carry starts it where it goes (council 000005
+// of 8 December 2026).
+#[tokio::test]
+async fn a_session_carried_again_since_its_failure_has_no_word_left_for_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    let ago = |hours: i64| began - jiff::SignedDuration::from_hours(hours);
+    rests(
+        &skiff,
+        "s-again",
+        Some((ago(3), Some("push"))),
+        (Some(ago(2)), false),
+    );
+    rests(
+        &skiff,
+        "s-again",
+        Some((ago(1), None)),
+        (Some(jiff::Timestamp::now()), false),
+    );
+    let failing = carry_fails(&skiff, (&session, began), "WCJQSG", ("share", "it failed"));
+    let (_given, _let_go) = given_and_held(dir.path(), Box::pin(failing)).await;
+    assert!(
+        word_left(&skiff, "s-harbour").is_some(),
+        "the one this carry was told has its word"
+    );
+    assert_eq!(
+        word_left(&skiff, "s-again"),
+        None,
+        "none for one whose newer carry is on its way yet"
+    );
+}
