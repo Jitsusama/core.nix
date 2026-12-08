@@ -7662,6 +7662,31 @@ mod tests {
         );
     }
 
+    // Council 000127, on the change that keeps a record by what
+    // isn't held: the record a build before that one wrote is a
+    // list of ids, whenever each was sent, and it is the one every
+    // node reads at its first link under a later build. It is
+    // answered whole, whatever messages the store holds: pinned
+    // ahead of that change, which must leave it so.
+    #[test]
+    fn a_record_an_older_build_wrote_is_answered_whole() {
+        let (dir, store) = store();
+        let sent = |ago: i64, nth: usize| format!("{}-OSPREY01-1-{nth}", now() - ago);
+        let lately = sent(60_000, 0);
+        let days_ago = sent(72 * 60 * 60 * 1000, 1);
+        // One the store holds that the list doesn't name.
+        let unnamed = sent(120_000, 2);
+        let said = json!({"id": unnamed, "from": "OSPREY01", "text": "a line"});
+        store.put_message(&unnamed, &said).expect("it is kept");
+        let file = dir.path().join("claims").join("kestrel.held");
+        fs::write(file, json!([lately, days_ago]).to_string()).expect("the record is written");
+        assert_eq!(
+            store.held_back("kestrel", 0),
+            BTreeSet::from([lately, days_ago]),
+            "each the list names, and nothing else"
+        );
+    }
+
     // KP0L6A (877ba9e2), 7 December 2026: a record of what was held
     // back that didn't read as one was taken as empty with nothing
     // said, so the link after it judged none of it again and no log
