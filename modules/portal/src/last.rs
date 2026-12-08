@@ -5,10 +5,15 @@
 //! on the cell this names. Once the node says where he was, this file
 //! gives way to it.
 
-use std::fs;
+use std::fs::{self, File};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use crate::node;
+
+/// The most of the file that is read, in bytes: far past any address
+/// the node gives a cell.
+const LONGEST: u64 = 256;
 
 /// Where the cell he was in last is kept, and what this window last
 /// wrote there.
@@ -25,11 +30,10 @@ pub struct Last {
 
 impl Last {
     /// The file of `realm` under the state folder. A realm whose name
-    /// isn't a plain one names no file: a socket named outright is
-    /// reached whatever the realm is called, and such a name would be
+    /// isn't a plain one names no file, since such a name would be
     /// read here as a path out of the folder.
     pub fn of(state: Option<&Path>, realm: Option<&str>) -> Self {
-        let realm = realm.filter(|realm| !realm.is_empty() && node::plain(realm));
+        let realm = realm.filter(|realm| node::plain(realm));
         Self {
             file: state
                 .zip(realm)
@@ -39,8 +43,16 @@ impl Last {
     }
 
     /// The address kept, or none where none was or it can't be read.
+    /// No more is read than an address could fill, so a file that
+    /// holds something else, however long, holds a bare portal up no
+    /// longer than one that holds a cell.
     pub fn read(&self) -> Option<String> {
-        let kept = fs::read_to_string(self.file.as_ref()?).ok()?;
+        let mut kept = String::new();
+        File::open(self.file.as_ref()?)
+            .ok()?
+            .take(LONGEST)
+            .read_to_string(&mut kept)
+            .ok()?;
         Some(kept.trim().to_owned()).filter(|kept| !kept.is_empty())
     }
 
@@ -68,11 +80,58 @@ impl Last {
         }
     }
 
-    /// Notes that the keys were taken from the cell: the next cell
-    /// given them is written anew though it's the same one, since
-    /// another window of the realm's may have kept its own meanwhile.
+    /// Notes that the keys were taken from the cell, or that he came
+    /// back to its window: the next cell given them is written anew
+    /// though it's the same one, since another window of the realm's
+    /// may have kept its own meanwhile.
     pub fn taken(&mut self) {
         self.kept = None;
+    }
+
+    /// Forgets the cell at `address` where it's the one kept, as its
+    /// join ends by itself: a cell that can't be stayed in is none to
+    /// open the next bare portal on with no finder to leave it by, and
+    /// one whose join fails once run would fail it each time. A cell
+    /// another window of the realm's kept since is left as it is.
+    pub fn forget(&mut self, address: &str) {
+        self.kept = None;
+        let kept = self.read();
+        if let Some(file) = self
+            .file
+            .as_ref()
+            .filter(|_| kept.as_deref() == Some(address))
+        {
+            // One that can't be removed is read again by the next bare
+            // portal, which is what there was before anything forgot.
+            let _ = fs::remove_file(file);
+        }
+    }
+}
+
+/// A state folder of one test's own, gone again once the test is.
+#[cfg(test)]
+pub struct State(pub PathBuf);
+
+#[cfg(test)]
+impl State {
+    /// An empty one, named for `test`.
+    pub fn of(test: &str) -> Self {
+        let named = format!("portal-where-he-was-{test}-{}", std::process::id());
+        let folder = std::env::temp_dir().join(named);
+        let _ = fs::remove_dir_all(&folder);
+        Self(folder)
+    }
+
+    /// Where a window of `realm` keeps the cell he was in last.
+    pub fn last(&self, realm: &str) -> Last {
+        Last::of(Some(&self.0), Some(realm))
+    }
+}
+
+#[cfg(test)]
+impl Drop for State {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
     }
 }
 
@@ -80,30 +139,18 @@ impl Last {
 mod tests {
     use super::*;
 
-    /// A state folder of this test's own, empty.
-    fn state(test: &str) -> PathBuf {
-        let named = format!("portal-where-he-was-{test}-{}", std::process::id());
-        let folder = std::env::temp_dir().join(named);
-        let _ = fs::remove_dir_all(&folder);
-        folder
-    }
-
     #[test]
     fn the_cell_kept_is_read_back_by_the_realm_s_next_window_and_no_other_realm_s() {
-        let state = state("kept");
-        let mut last = Last::of(Some(&state), Some("home"));
+        let state = State::of("kept");
+        let mut last = state.last("home");
         assert_eq!(last.read(), None, "nothing was kept yet");
         last.keep("GATE01");
         last.keep("MIRROR");
-        let next = Last::of(Some(&state), Some("home"));
-        assert_eq!(next.read().as_deref(), Some("MIRROR"), "the last kept");
-        let other = Last::of(Some(&state), Some("work"));
-        assert_eq!(
-            other.read(),
-            None,
-            "another realm's cells aren't this one's"
-        );
-        let left: Vec<_> = fs::read_dir(state.join("portal/last"))
+        let next = state.last("home").read();
+        assert_eq!(next.as_deref(), Some("MIRROR"), "the last kept");
+        let other = state.last("work").read();
+        assert_eq!(other, None, "another realm's cells aren't this one's");
+        let left: Vec<_> = fs::read_dir(state.0.join("portal/last"))
             .expect("the folder kept in")
             .map(|entry| entry.expect("an entry").file_name())
             .collect();
@@ -112,11 +159,11 @@ mod tests {
 
     #[test]
     fn a_cell_is_written_as_it_s_first_kept_and_not_at_each_time_after() {
-        let state = state("once");
-        let mut last = Last::of(Some(&state), Some("home"));
+        let state = State::of("once");
+        let mut last = state.last("home");
         last.keep("GATE01");
         // Another window of the realm's keeps its own cell meanwhile.
-        Last::of(Some(&state), Some("home")).keep("MIRROR");
+        state.last("home").keep("MIRROR");
         last.keep("GATE01");
         assert_eq!(
             last.read().as_deref(),
@@ -125,42 +172,69 @@ mod tests {
         );
         last.taken();
         last.keep("GATE01");
-        assert_eq!(
-            last.read().as_deref(),
-            Some("GATE01"),
-            "given the keys again"
-        );
+        let again = last.read();
+        assert_eq!(again.as_deref(), Some("GATE01"), "given the keys again");
     }
 
     #[test]
     fn nothing_is_kept_or_read_where_no_realm_or_state_folder_names_a_file() {
-        let state = state("unnamed");
+        let state = State::of("unnamed");
         for (folder, realm) in [
-            (Some(state.as_path()), None),
-            (Some(state.as_path()), Some("")),
-            (Some(state.as_path()), Some("../elsewhere")),
+            (Some(state.0.as_path()), None),
+            (Some(state.0.as_path()), Some("")),
+            (Some(state.0.as_path()), Some("../elsewhere")),
             (None, Some("home")),
         ] {
             let mut last = Last::of(folder, realm);
             last.keep("GATE01");
             assert_eq!(last.read(), None, "{realm:?} under {folder:?} read a cell");
+            last.forget("GATE01");
         }
-        assert!(!state.exists(), "something was written with no file named");
+        assert!(
+            !state.0.exists(),
+            "something was written with no file named"
+        );
     }
 
     #[test]
     fn a_file_that_holds_no_address_or_can_t_be_written_keeps_no_cell() {
-        let state = state("empty");
-        let folder = state.join("portal/last");
+        let state = State::of("empty");
+        let folder = state.0.join("portal/last");
         fs::create_dir_all(&folder).expect("the folder kept in");
         fs::write(folder.join("home"), " \n").expect("a file of blanks");
-        assert_eq!(Last::of(Some(&state), Some("home")).read(), None);
+        let blank = state.last("home").read();
+        assert_eq!(blank, None, "blanks were read as a cell");
+        // What is longer than any address is read no further than one
+        // could go, and so as no cell.
+        let long = format!("{}GATE01\n", " ".repeat(300));
+        fs::write(folder.join("home"), long).expect("a long file");
+        let long = state.last("home").read();
+        assert_eq!(long, None, "a long file was read to its end");
         // A folder where the realm's file would be can't be moved over.
         fs::create_dir_all(folder.join("work/held")).expect("a folder in the file's place");
-        let mut last = Last::of(Some(&state), Some("work"));
+        let mut last = state.last("work");
         last.keep("GATE01");
         assert_eq!(last.read(), None, "a folder was read as a cell");
         let beside = folder.join(format!("work.{}", std::process::id()));
         assert!(!beside.exists(), "what was written beside it was left");
+    }
+
+    #[test]
+    fn a_cell_whose_join_ended_is_forgotten_and_one_another_window_kept_since_isn_t() {
+        let state = State::of("forgotten");
+        let mut last = state.last("home");
+        last.keep("GATE01");
+        last.forget("GATE01");
+        assert_eq!(last.read(), None, "a cell that ended is where he was");
+        last.keep("GATE01");
+        let again = last.read();
+        assert_eq!(again.as_deref(), Some("GATE01"), "joined again, unkept");
+        state.last("home").keep("MIRROR");
+        last.forget("GATE01");
+        assert_eq!(
+            last.read().as_deref(),
+            Some("MIRROR"),
+            "the gate's end forgot the cell another window is in"
+        );
     }
 }

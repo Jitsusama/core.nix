@@ -33,12 +33,12 @@ pub struct Node {
     pub realm: Option<String>,
 }
 
-/// Whether a realm's name is a plain one: letters, figures, - and _,
-/// so it names one file in a folder and no path out of it.
+/// Whether a realm's name is a plain one: some letters, figures, - and
+/// _ and nothing else, so it names one file in a folder, and neither
+/// the folder itself nor a path out of it.
 pub fn plain(realm: &str) -> bool {
-    realm
-        .chars()
-        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    let plain = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+    !realm.is_empty() && realm.chars().all(plain)
 }
 
 /// What names the node, each as the process was given it.

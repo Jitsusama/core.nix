@@ -247,7 +247,7 @@ pub fn opening<Joins>(
     joins: impl Fn(&Cell) -> Result<Result<Joins, Failure>, Failure>,
 ) -> Result<Opening<Joins>, Failure> {
     let listed = matching(all, "", order);
-    let mut refused = None;
+    let mut refused = Vec::new();
     let mut shut = Vec::new();
     // The list has the cells that need him first. Among the rest the
     // one he was in last is tried before any other.
@@ -272,12 +272,18 @@ pub fn opening<Joins>(
                 });
             }
             Err(why) => {
-                refused = refused.or(Some(why));
+                refused.push(why);
                 shut.push(cell.address.clone());
             }
         }
     }
-    let Some(first) = refused else {
+    // Every cell was refused, the first listed among them whenever it
+    // was tried: its refusal is the one said, as the list would show.
+    let first = listed
+        .first()
+        .and_then(|first| shut.iter().position(|shut| *shut == first.address))
+        .map(|first| refused.swap_remove(first));
+    let Some(first) = first else {
         return Err(
             Failure::new(Exit::NotFound, "the node holds no cell to open")
                 .because("with no cell named, portal opens the first that needs you")
@@ -876,6 +882,18 @@ mod tests {
             after(&quiet, "GATE01", |address| address != "GATE01"),
             Ok(("ROOMS1".to_owned(), true, vec!["GATE01".to_owned()]))
         );
+        // Where none that needs him can be joined, where he was goes
+        // before the rest, the cells passed over said.
+        assert_eq!(
+            after(&some(), "GATE01", |address| {
+                !matches!(address, "ROOMS2" | "MIRROR")
+            }),
+            Ok((
+                "GATE01".to_owned(),
+                false,
+                vec!["ROOMS2".to_owned(), "MIRROR".to_owned()]
+            ))
+        );
         // Where he was needs him and can't be joined: it's tried in its
         // turn among those that do and not again after them.
         assert_eq!(
@@ -930,6 +948,23 @@ mod tests {
         assert_eq!(
             out_of_reach.map(|_| ()).map_err(|why| why.exit),
             Err(Exit::Unavailable)
+        );
+        // The cell he was in last is tried before the first listed of
+        // those that don't need him, and it's still the first listed
+        // whose refusal is said to be that.
+        let quiet = [
+            cell("GATE01", "Gate on a Room", Standing::Moving),
+            cell("ROOMS1", "Rooms Link to Rooms", Standing::Stuck),
+        ];
+        let none = opening(&quiet, &Order::default(), Some("GATE01"), |cell| {
+            let what = format!("{} has nothing to join", cell.address);
+            Ok(Err::<(), _>(Failure::new(Exit::NotFound, what)))
+        });
+        assert_eq!(
+            none.map(|_| ()).map_err(|why| why.why),
+            Err(Some(
+                "the first listed says why: ROOMS1 has nothing to join".to_owned()
+            ))
         );
     }
 

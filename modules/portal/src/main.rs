@@ -282,7 +282,11 @@ fn open(
     let socket = asked.named.socket.clone();
     let state = asked.named.state.clone();
     let node = asked.named.node()?;
-    let last = Last::of(state.as_deref(), node.realm.as_deref());
+    // A socket named outright isn't known to be the realm's node,
+    // whatever realm the account is in, so nothing is kept of its
+    // cells among the realm's, and nothing read.
+    let realm = node.realm.as_deref().filter(|_| socket.is_none());
+    let last = Last::of(state.as_deref(), realm);
     let watch = tell.clone();
     let held = node::cells(&node, move |heard| {
         // A window that has closed hears nothing more.

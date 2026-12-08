@@ -114,7 +114,9 @@ onLinux {
   # Shift+Escape with Shift held as his keyboard sends it: the window is
   # titled by the cell that needs him, Shift+Escape gives Normal, a
   # search, V and y put the line searched for on the desktop's clipboard,
-  # and :q closes the window (tests/portal-in-kitty-on-niri.py). The
+  # and :q closes the window; then, opened again with no cell named and
+  # none needing him, it is on the cell he left, no finder over it
+  # (tests/portal-in-kitty-on-niri.py). The
   # screen after each step is its output, a picture each at the scale of
   # his laptop's screen, for a person to look at: the check holds no step
   # to what one shows. It's no local build as the desktop's other checks on niri are,
