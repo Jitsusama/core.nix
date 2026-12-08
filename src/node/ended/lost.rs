@@ -488,8 +488,12 @@ pub fn elsewhere(
     // went again later from another was carried on from this one. A
     // stub that went says nothing of where its session did, whatever
     // time it says. The word alone is read, not whose machine it is
-    // under ([`own_word`]): a store says only what another machine
-    // ran went, so none of these is this machine's.
+    // under ([`own_word`]): a link is never made with this machine
+    // itself, so none it lets go is under this machine's name. A
+    // store that holds one all the same, as a machine renamed may,
+    // is trusted for nothing: its stub is read as any stub is, which
+    // tells of a loss rather than keeps it, and it is left out
+    // below.
     let mut last: HashMap<&str, jiff::Timestamp> = HashMap::new();
     let stub = |one: &Session| one.presence.get(RELAYED_FROM).is_some();
     for (one, _) in gone.iter().filter(|(one, _)| !stub(one)) {

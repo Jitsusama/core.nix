@@ -228,26 +228,45 @@ async fn a_stub_or_an_older_word_elsewhere_is_no_move_on() {
 // it as no session at all: it is no move on, and it holds no telling
 // back either, though the words of 8 December said it did. The lane
 // is told ten minutes after its machine said it went, its stub
-// standing or not.
+// standing or not. Our council 000141: and whichever machine the
+// stub names, the one the lane left or a third it lives on, since
+// nothing reads the name: a mend that held a lane back where its
+// stub names a third machine would change what the protocol says.
 #[tokio::test]
 async fn a_stub_as_a_link_keeps_it_holds_no_telling_back() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    booked(dir.path(), "tern", "s1", &json!({}));
-    let store = Memory::default();
-    runs_here(&store, "OAR001");
-    lane_on(&store, ("0s01", "LANE01"), ("tern", "s1"), 30);
-    let skiff = started(dir.path(), &store);
-    store.remove_presence("0s01", "tern").expect("let go");
-    let stub = json!({"session": "0s01", "addresses": ["LANE01"], "groups": [],
-                      "state": "idle", "relayedFrom": "tern"});
-    store.start_elsewhere("0s01", "kestrel", stub);
-    looks_in(&skiff, 1);
-    assert_eq!(told_lost(&store).len(), 0, "its going has not settled");
-    looks_in(&skiff, 12);
-    assert!(!keeps_a_move_on(dir.path()), "a stub is no move on");
-    let told = told_lost(&store);
-    assert_eq!(told.len(), 1, "told with its stub standing: {told:?}");
-    assert!(told[0].contains("on tern, held s1,"), "of tern: {told:?}");
+    for lives_on in ["tern", "gull"] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        booked(dir.path(), "tern", "s1", &json!({}));
+        let store = Memory::default();
+        runs_here(&store, "OAR001");
+        lane_on(&store, ("0s01", "LANE01"), ("tern", "s1"), 30);
+        let skiff = started(dir.path(), &store);
+        store.remove_presence("0s01", "tern").expect("let go");
+        let stub = json!({"session": "0s01", "addresses": ["LANE01"], "groups": [],
+                          "state": "idle", "relayedFrom": lives_on});
+        store.start_elsewhere("0s01", "kestrel", stub);
+        looks_in(&skiff, 1);
+        assert_eq!(
+            told_lost(&store).len(),
+            0,
+            "its going has not settled, its stub naming {lives_on}"
+        );
+        looks_in(&skiff, 12);
+        assert!(
+            !keeps_a_move_on(dir.path()),
+            "a stub naming {lives_on} is no move on"
+        );
+        let told = told_lost(&store);
+        assert_eq!(
+            told.len(),
+            1,
+            "told with its stub naming {lives_on} standing: {told:?}"
+        );
+        assert!(
+            told[0].contains("on tern, held s1,"),
+            "of tern, its stub naming {lives_on}: {told:?}"
+        );
+    }
 }
 
 // A hand mutant of 8 December 2026 lived: nothing held that a lane
@@ -292,7 +311,12 @@ async fn a_lane_back_on_the_machine_it_went_from_is_no_move_on() {
 // relayed it is kept as a move on since that day, so its end here is
 // told of the machine it left no more. Killed here in a hold the
 // book names a cell for, it is still told, of this machine: the half
-// that shows the loss reaches someone.
+// that shows the loss reaches someone. Our council 000141: that it
+// is not told of tern holds here by more than the move on, since the
+// lane's dead presence still stands on this machine and holds any
+// telling of tern back. What the second turn holds is that a word
+// here saying what relayed it is found by its writer and told of
+// this machine as a bare one is; each failure names its turn.
 #[tokio::test]
 async fn a_lane_that_moved_here_and_is_killed_here_is_told_of_this_machine() {
     for relayed in [json!({}), json!({"relayedFrom": "tern"})] {
@@ -315,8 +339,15 @@ async fn a_lane_that_moved_here_and_is_killed_here_is_told_of_this_machine() {
         };
         here(true);
         looks_in(&skiff, 1);
-        assert!(keeps_a_move_on(dir.path()), "it moved on to skiff");
-        assert_eq!(told_lost(&store).len(), 0, "it stands here");
+        assert!(
+            keeps_a_move_on(dir.path()),
+            "it moved on to skiff, landing with {relayed}"
+        );
+        assert_eq!(
+            told_lost(&store).len(),
+            0,
+            "it stands here, landed with {relayed}"
+        );
 
         // Killed here, as the holder of the hold it landed in keeps.
         ended_here(dir.path(), "k2", 0, &json!({"signal": 9, "pid": 4242}));
@@ -325,10 +356,14 @@ async fn a_lane_that_moved_here_and_is_killed_here_is_told_of_this_machine() {
         skiff.tell_idle();
         looks_in(&skiff, 14);
         let told = told_lost(&store);
-        assert_eq!(told.len(), 1, "its starter is told once: {told:?}");
+        assert_eq!(
+            told.len(),
+            1,
+            "its starter is told once, landed with {relayed}: {told:?}"
+        );
         assert!(
             told[0].contains("LANE01 on skiff, held k2,") && !told[0].contains("on tern"),
-            "of this machine, where it was lost, and not of tern: {told:?}"
+            "of this machine, where it was lost, landed with {relayed}: {told:?}"
         );
     }
 }
@@ -463,9 +498,13 @@ async fn a_landing_word_no_later_than_the_going_is_no_move_on() {
 // two clocks cost, and the worse one, since it is silent. A word of
 // the lane from before it went, on a machine whose clock runs ahead,
 // reads later than the going. So it reads as a move on, and the
-// lane's loss where it went from is kept from its starter for the
-// eight days a move on is kept. Said here so the cost is seen, and a
-// mend of it fails this case and says so.
+// lane's loss where it went from is never told to its starter. Said
+// here so the cost is seen, and a mend of it fails this case and
+// says so. Our council 000141: by the file's line alone. That
+// nobody is told at the end holds with no move on kept too, since
+// heron's word, once it goes, is a later going of the id from
+// another machine, and the lane reads as carried on; the case below
+// holds that rule by itself.
 #[tokio::test]
 async fn an_older_word_under_a_clock_ahead_reads_as_a_move_on() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -493,4 +532,81 @@ async fn an_older_word_under_a_clock_ahead_reads_as_a_move_on() {
     looks_in(&skiff, 15);
     let told = told_lost(&store);
     assert_eq!(told.len(), 0, "its loss on tern reaches nobody: {told:?}");
+}
+
+// Our council 000141, 8 December 2026: the same clock ahead costs
+// the same silence with no look made while the older word stood, so
+// with no move on kept. A word of the lane that went from another
+// machine under a later time reads as the lane carried on, and its
+// going from tern is told to nobody, for the week that later going
+// is kept, which outlasts tern's own. Under a time before the going
+// the same word keeps nothing back. A mend of the move on alone
+// leaves the first turn as it is.
+#[tokio::test]
+async fn an_older_word_gone_under_a_clock_ahead_reads_as_carried_on() {
+    let went = jiff::Timestamp::now();
+    let ahead = went + jiff::SignedDuration::from_mins(2);
+    let behind = went - jiff::SignedDuration::from_mins(2);
+    for (said, tells) in [(ahead, 0), (behind, 1)] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        booked(dir.path(), "tern", "j1", &json!({}));
+        let store = Memory::default();
+        runs_here(&store, "OAR001");
+        let at = json!({"at": went.to_string()});
+        lane_saying(&store, ("0j01", "LANE01"), ("tern", "j1"), 0, &at);
+        let skiff = started(dir.path(), &store);
+        store.remove_presence("0j01", "tern").expect("let go");
+        // Heron's word of it from before it was carried to tern,
+        // stood and let go again between two looks of this node.
+        let parked = json!({"at": said.to_string(), "state": "parked"});
+        lane_saying(&store, ("0j01", "LANE01"), ("heron", "j0"), 0, &parked);
+        store.remove_presence("0j01", "heron").expect("let go");
+        looks_in(&skiff, 1);
+        looks_in(&skiff, 13);
+        looks_in(&skiff, 14);
+        assert!(
+            !keeps_a_move_on(dir.path()),
+            "no look saw the word of {said} stand, so no move on is kept"
+        );
+        let told = told_lost(&store);
+        assert_eq!(
+            told.len(),
+            tells,
+            "a word of {said} gone from heron after a going of {went}: {told:?}"
+        );
+        if let Some(told) = told.first() {
+            assert!(told.contains("on tern, held j1,"), "of tern: {told:?}");
+        }
+    }
+}
+
+// The same council: nothing a link lets go is under this machine's
+// own name, since a link is never made with this machine itself, but
+// no store refuses one. A stub so kept, whatever time it says, is
+// read as any stub is: it carries no lane on, so a going from tern
+// before it is told, where reading it as this machine's own word
+// kept that loss untold.
+#[tokio::test]
+async fn a_stub_gone_under_this_machines_own_name_carries_no_lane_on() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "m1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    let went = jiff::Timestamp::now();
+    let at = json!({"at": went.to_string()});
+    lane_saying(&store, ("0m01", "LANE01"), ("tern", "m1"), 0, &at);
+    let skiff = started(dir.path(), &store);
+    store.remove_presence("0m01", "tern").expect("let go");
+    let later = went + jiff::SignedDuration::from_mins(2);
+    let stub = json!({"session": "0m01", "addresses": ["LANE01"], "groups": [],
+                      "state": "idle", "relayedFrom": "tern",
+                      "at": later.to_string()});
+    store.start_elsewhere("0m01", "skiff", stub);
+    store.remove_presence("0m01", "skiff").expect("let go");
+    looks_in(&skiff, 1);
+    looks_in(&skiff, 13);
+    looks_in(&skiff, 14);
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "its going from tern is told once: {told:?}");
+    assert!(told[0].contains("on tern, held m1,"), "of tern: {told:?}");
 }
