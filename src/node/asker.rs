@@ -5925,6 +5925,22 @@ mod tests {
         places
     }
 
+    // Council 000043, F6: `lsof` is asked under a count of its own.
+    #[test]
+    fn a_full_count_of_ps_keeps_no_lsof_from_being_asked() {
+        let logs = tempfile::tempdir().expect("pi's logs");
+        let log = log_of(logs.path(), "s-own");
+        let root = tools(&[LISTED_58], &[(58, &log)], 0);
+        let lists = || lists_log(root.path(), 58, logs.path(), "s-own");
+        let full = every_place(&Tools::of_ps());
+        assert!(lists(), "a full count of `ps` leaves `lsof` asked");
+        drop(full);
+        let full = every_place(&Tools::of_lsof());
+        assert!(!lists(), "a full count of `lsof` leaves it unasked");
+        drop(full);
+        assert!(lists(), "asked again");
+    }
+
     // HBZALA 30d7e674: a real full count, by the line and by the
     // lineage, to the judge's answer.
     #[test]
