@@ -2754,6 +2754,80 @@ pub(super) mod tests {
         room
     }
 
+    /// `machine` saying its launcher makes a carry's arrival a session.
+    fn starting(mut machine: Machine) -> Machine {
+        machine.declared.as_mut().expect("declared").starts_carried =
+            crate::declared::StartsCarried::Yes;
+        machine
+    }
+
+    #[test]
+    fn it_carries_to_no_room_or_worker_where_a_carried_session_starts_nowhere() {
+        let silent = vec![machine("skiff", 86.0), a_room("tern", 4.6)];
+        assert_eq!(
+            why_not(&chose(&silent, &[cell("s1")], &hot_for(&silent, 11))),
+            "tern has room, but it is a room or a worker where a carried session doesn't \
+             start yet, so nothing is carried there",
+            "a carry to a room that says nothing of starting one is refused as it is \
+             asked, so none is chosen for it"
+        );
+        let mut worker = machine("wren", 4.6);
+        worker.worker = true;
+        worker.declared.as_mut().expect("declared").takes_carries = true;
+        let several = vec![
+            machine("skiff", 86.0),
+            a_room("tern", 4.6),
+            worker.clone(),
+            a_room("osprey", 4.6),
+        ];
+        let declared = declaring(&[Kind::None, Kind::Fence]);
+        let here = Here {
+            name: "skiff",
+            declared: Some(&declared),
+            machines: &several,
+            loads: &Loads::new(),
+            workers: &["wren".to_owned()].into(),
+        };
+        let chosen = choose(
+            &here,
+            &[cell("s1")],
+            &reading(&several, now()),
+            &hot_for(&several, 11),
+            now(),
+        );
+        assert_eq!(
+            why_not(&chosen),
+            "osprey and 2 more have room, but they are rooms or workers where a carried \
+             session doesn't start yet, so nothing is carried there",
+            "a worker named here that takes carries starts none unsaid either"
+        );
+        let one_starts = vec![
+            machine("skiff", 86.0),
+            a_room("tern", 1.0),
+            starting(a_room("osprey", 4.6)),
+        ];
+        assert_eq!(
+            carries(&chose(
+                &one_starts,
+                &[cell("s1")],
+                &hot_for(&one_starts, 11)
+            )),
+            Some(("s1", "osprey")),
+            "the room that says a carried session starts there takes it, though the \
+             other is lighter"
+        );
+        let own = vec![
+            machine("skiff", 86.0),
+            a_room("tern", 1.0),
+            machine("wren", 20.0),
+        ];
+        assert_eq!(
+            carries(&chose(&own, &[cell("s1")], &hot_for(&own, 11))),
+            Some(("s1", "wren")),
+            "one of the person's own starts a carried session with no word of it"
+        );
+    }
+
     // Easing moves load into the cloud to keep the person's own machines
     // light, so a room goes first though one of theirs has more room.
     #[test]
