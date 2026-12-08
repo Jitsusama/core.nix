@@ -2023,6 +2023,12 @@ The lines are:
    for three minutes by the wall clock ends the link, so one left from
    before its machine slept gives way to its dialler's new one. Any end
    whose write the other end takes none of for three minutes ends too.
+   A node asks its kernel every three seconds which address its
+   machine would send from, one of each kind and nothing sent, and
+   says in its log each time the answer moves, as `this machine's own
+   addresses moved: it sends from A now, where it sent from B`, with
+   `no address` for a machine that has no way far. It counts the
+   moves, and no link ends by that count yet.
 8. `{"Start": {"ask", "start"}}`: start a session held on the other
    end's machine, as a `"Start"` request says it. The other end hands it
    to its own node's socket as `{"Relayed": {"from", "start",
