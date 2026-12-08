@@ -1451,7 +1451,7 @@ mod tests {
             let named = |asked| match asked {
                 Asked::Waits(wants) => wants
                     .iter()
-                    .map(|(cell, _)| cell.address.as_str())
+                    .map(|want| want.address.as_str())
                     .collect::<Vec<&str>>()
                     .join(" "),
                 Asked::Look(_) | Asked::Join(_) => "a cell".to_owned(),
@@ -4130,6 +4130,27 @@ mod tests {
         ];
         opened.waits(&three);
         assert_eq!(at_rest(&opened), "W 2 of 3 need you \u{b7} Alt+n next");
+        // A cell that titles itself anew has waited no less.
+        let titled = [json!({"key": "cell:MIRROR",
+            "title": "\u{3c0} - The Mirror Built - world"})];
+        node_says(&mut opened, &titled);
+        assert_eq!(opened.read(), [""; 0], "a title asked for the waits");
+        assert_eq!(at_rest(&opened), "W 2 of 3 need you \u{b7} Alt+n next");
+        // He answers the gate and it comes to need him again: the wait
+        // read for it ended, so the three aren't read until the node
+        // says since when it has waited now, though they are the
+        // three the waits held were read for.
+        node_says(&mut opened, &[says("GATE01", "Gate on a Room", "quiet")]);
+        assert_eq!(opened.read(), ["MIRROR NEARBY"]);
+        assert_eq!(at_rest(&opened), "W 2 need you \u{b7} Alt+n next");
+        node_says(
+            &mut opened,
+            &[says("GATE01", "Gate on a Room", "needs-you")],
+        );
+        assert_eq!(opened.read(), ["GATE01 MIRROR NEARBY"]);
+        assert_eq!(at_rest(&opened), unread);
+        opened.waits(&three);
+        assert_eq!(at_rest(&opened), "W 2 of 3 need you \u{b7} Alt+n next");
         // Another comes to need him. An answer for the three asked
         // before is old, and one that gives nothing leaves them unread
         // and is asked for again as the cells next change.
@@ -4158,7 +4179,7 @@ mod tests {
         let first = first.expect("the one that has waited longest is listed");
         let listed = [
             ("Zones Open", "4 h  ZONES1"),
-            ("The Mirror Builds", "2 h  MIRROR"),
+            ("The Mirror Built", "2 h  MIRROR"),
             ("Gate on a Room", "2 h  GATE01"),
             ("lanes Are Woven", "11 min  NEARBY"),
         ];
@@ -4171,16 +4192,83 @@ mod tests {
     }
 
     #[test]
-    fn next_goes_to_the_cell_that_has_waited_longest_and_on_round_them() {
-        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+    fn a_finder_floated_before_the_waits_are_read_says_so_and_is_laid_by_them_once_they_are() {
+        let mut opened = opened_in(ONCE, (80, 14));
         opened.until("ready");
         let more = [
             says("GATE01", "Gate on a Room", "needs-you"),
             says("NEARBY", "lanes Are Woven", "needs-you"),
         ];
         node_says(&mut opened, &more);
-        // By name they go the gate, the lanes, the mirror; the lanes
-        // have waited longest and the mirror least.
+        opened.finds();
+        let row = |opened: &Opened, name: &str| -> (usize, String) {
+            let rows = opened.rows();
+            let at = rows.iter().position(|row| row.contains(name));
+            let at = at.unwrap_or_else(|| panic!("no row lists {name}"));
+            (at, rows[at].trim_end().to_owned())
+        };
+        let three = [
+            ("lanes Are Woven", "NEARBY"),
+            ("Gate on a Room", "GATE01"),
+            ("The Mirror Builds", "MIRROR"),
+        ];
+        for (name, address) in three {
+            let (_, said) = row(&opened, name);
+            assert!(
+                said.ends_with(&format!("not read yet  {address}")),
+                "{said:?} says a wait, or nothing, of one not read"
+            );
+        }
+        // The node answers under the list: the lanes have waited
+        // longest and the mirror least, which by name is last too, so
+        // by name alone the gate would be first.
+        let (lanes, gate, mirror) = (since("09:00:00"), since("10:00:00"), since("11:00:00"));
+        opened.waits(&[
+            ("NEARBY", &*lanes),
+            ("GATE01", &*gate),
+            ("MIRROR", &*mirror),
+        ]);
+        let (first, _) = row(&opened, three[0].0);
+        for (below, ((name, address), waited)) in
+            three.into_iter().zip(["3 h", "2 h", "1 h"]).enumerate()
+        {
+            let (at, said) = row(&opened, name);
+            assert_eq!(at, first + below, "{name} isn't where its wait puts it");
+            assert!(
+                said.ends_with(&format!("{waited}  {address}")),
+                "{said:?} doesn't say {name} waited {waited}"
+            );
+        }
+        // The gate is answered and comes to need him again under the
+        // list: the wait read for it ended, so its row says none of
+        // it, and the rows whose waits go on say them still.
+        node_says(&mut opened, &[says("GATE01", "Gate on a Room", "quiet")]);
+        node_says(
+            &mut opened,
+            &[says("GATE01", "Gate on a Room", "needs-you")],
+        );
+        for (name, waited) in [
+            ("Gate on a Room", "not read yet  GATE01"),
+            ("lanes Are Woven", "3 h  NEARBY"),
+        ] {
+            let (_, said) = row(&opened, name);
+            assert!(said.ends_with(waited), "{said:?} isn't {name}, {waited}");
+        }
+    }
+
+    #[test]
+    fn next_goes_to_the_cell_that_has_waited_longest_and_on_round_them() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        let more = [
+            says("GATE01", "Gate on a Room", "needs-you"),
+            says("NEARBY", "lanes Are Woven", "needs-you"),
+            says("ZONES1", "Zones Open", "needs-you"),
+        ];
+        node_says(&mut opened, &more);
+        // By name they go the gate, the lanes, the mirror, the zones;
+        // the lanes have waited longest and the mirror least, and the
+        // zones' session says no time.
         let (lanes, gate, mirror) = (since("09:00:00"), since("10:00:00"), since("11:00:00"));
         opened.waits(&[
             ("NEARBY", &*lanes),
@@ -4193,12 +4281,14 @@ mod tests {
             opened.hears_joined(next, &format!("echo at {next}; sleep 30"));
             opened.until(&format!("at {next}"));
         };
-        // From the gate, shown, on to the mirror and round to the lanes.
-        for next in ["MIRROR", "NEARBY", "GATE01"] {
+        // From the gate, shown, on to the mirror, the one that says no
+        // time and round to the lanes.
+        for next in ["MIRROR", "ZONES1", "NEARBY", "GATE01"] {
             goes(&mut opened, next);
         }
         // He answers the gate, which then waits no more: from it next
-        // goes to the one that has waited longest, not on to the mirror.
+        // goes to the one that has waited longest, not on to the mirror,
+        // nor to the zones for being named after it.
         node_says(&mut opened, &[says("GATE01", "Gate on a Room", "quiet")]);
         opened.waits(&[("NEARBY", &*lanes), ("MIRROR", &*mirror)]);
         goes(&mut opened, "NEARBY");

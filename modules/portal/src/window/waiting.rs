@@ -22,8 +22,10 @@ pub(super) struct Waiting {
     /// answers that it can't say, when it's asked again as the cells
     /// next change.
     asked: Option<Wants>,
-    /// The cells the waits now held were read for.
-    read: Option<Wants>,
+    /// The cells the waits now held were read for, less each that
+    /// has since stopped needing him or asked something else: its
+    /// wait ended there, so it is no wait of the one it begins next.
+    read: Wants,
 }
 
 impl Waiting {
@@ -32,7 +34,7 @@ impl Waiting {
     pub(super) fn opened(wants: Option<Wants>) -> Self {
         Self {
             asked: wants.clone(),
-            read: wants,
+            read: wants.unwrap_or_default(),
         }
     }
 }
@@ -40,10 +42,21 @@ impl Waiting {
 impl<Out: Write> Window<Out> {
     /// Asks the node since when each cell that needs Joel has, where
     /// who needs him or what one asks has changed since it was last
-    /// asked. Nothing is asked while no cell needs him.
+    /// asked. Nothing is asked while no cell needs him. A wait held
+    /// for a cell that needs him no more, or asks something else, is
+    /// let go first: were it kept, a cell that came to need him again
+    /// would stand on the wait it had before, said as though read.
     pub(super) fn read_waits(&mut self) {
         let wants = cells::wants(&self.held);
-        if wants.is_empty() || self.waiting.asked.as_ref() == Some(&wants) {
+        let waiting = &mut self.waiting;
+        waiting.read.retain(|want| wants.contains(want));
+        let held = |address: &String| waiting.read.iter().any(|want| want.address == *address);
+        self.order.waits.retain(|address, _| held(address));
+        if wants.is_empty() {
+            waiting.asked = None;
+            return;
+        }
+        if waiting.asked.as_ref() == Some(&wants) {
             return;
         }
         self.waiting.asked = Some(wants.clone());
@@ -65,15 +78,17 @@ impl<Out: Write> Window<Out> {
             return;
         };
         self.order.waits = since;
-        self.waiting.read = Some(wants);
+        self.waiting.read = wants;
         self.laid_by_waits();
     }
 
     /// Whether since when the cells that need Joel have isn't read:
-    /// some need him, and the waits held were read for others or for
-    /// none.
+    /// one of them needs him, or asks what it asks, since the waits
+    /// held were read.
     pub(super) fn unread_waits(&self) -> bool {
-        let wants = cells::wants(&self.held);
-        !wants.is_empty() && self.waiting.read.as_ref() != Some(&wants)
+        let read = &self.waiting.read;
+        !cells::wants(&self.held)
+            .iter()
+            .all(|want| read.contains(want))
     }
 }

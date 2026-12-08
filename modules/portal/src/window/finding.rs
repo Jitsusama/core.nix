@@ -342,9 +342,19 @@ impl<Out: Write> Window<Out> {
             .and_then(|address| cells::at(&self.held, address))
             .unwrap_or_else(|| self.cell.clone());
         let place = finder::round(&from, waits);
+        // A cell that needs him no more goes on from its place by name
+        // only while no cell says a time: where one does, next goes to
+        // the one that has waited longest, which from that place it
+        // would pass for a cell that says none and is named after
+        // this one.
+        let left = !listed.iter().any(|cell| cell.address == from.address);
+        let longest = needing
+            .first()
+            .filter(|cell| left && waits.contains_key(&cell.address));
         let after = needing
             .iter()
-            .find(|cell| finder::round(cell, waits) > place);
+            .find(|cell| finder::round(cell, waits) > place)
+            .filter(|_| longest.is_none());
         match after.or(needing.first()).copied().cloned() {
             Some(cell) => self.ask_to_open(cell, By::Next),
             // What a silent node last said is no word on who needs him
@@ -667,10 +677,12 @@ impl<Out: Write> Window<Out> {
             .seen
             .as_ref()
             .filter(|(address, _)| chosen.is_some_and(|cell| cell.address == *address));
-        let waits = &self.finding.order.waits;
+        // The list's order holds still under his eye, by the waits it
+        // was laid by; what a row says is by the waits held now, so a
+        // cell whose wait ended since says none of it.
         let waited = finder::waited(
             &self.finding.found,
-            waits,
+            &self.order.waits,
             self.unread_waits(),
             (self.clock)(),
         );

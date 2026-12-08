@@ -178,11 +178,10 @@ pub fn by_name(cell: &Cell) -> (String, &str) {
 /// start over at each answer and two cells that kept asking could
 /// keep him from a third; a wait has no such trouble, since a cell
 /// answered stops waiting and one that asks again has waited least.
-/// A cell that doesn't need him is placed as one that says no time.
+/// A cell that doesn't need him has no wait read for it, so it is
+/// placed as one that says no time.
 pub fn round<'a>(cell: &'a Cell, waits: &'a Waits) -> (bool, &'a str, (String, &'a str)) {
-    let since = Some(cell)
-        .filter(|cell| cell.standing == Standing::NeedsYou)
-        .and_then(|cell| waits.get(&cell.address));
+    let since = waits.get(&cell.address);
     (
         since.is_none(),
         since.map_or("", String::as_str),
@@ -585,7 +584,10 @@ fn tail(words: &str, room: usize) -> &str {
 /// its standing's colour, its name, and at the row's end how long it
 /// has waited on Joel, where it needs him, and its address. A row too
 /// narrow for all of them gives up its address first, which the
-/// preview says too, and then the wait.
+/// preview says too, and then the wait: so words of a wait too wide
+/// to leave the name twelve squares are left out and the address
+/// stands, where it fits, as "not read yet" is in a list of thirty
+/// squares, which the window's line still says.
 fn list(
     frame: &mut Frame,
     (first, top): (u16, u16),
@@ -1133,7 +1135,8 @@ mod tests {
             format!("W Keys for Rooms{}not read yet  ROOMS2", " ".repeat(24))
         );
         // A row too narrow for both gives up its address for the wait,
-        // and its wait where the name would be cut under twelve.
+        // and its wait where the name would be cut under twelve, where
+        // the address may fit again.
         let (rows, _) = drawn(34, 11, &shows);
         assert_eq!(row(&rows, "The Mirror"), "W The Mirror Builds    2 h");
         assert_eq!(row(&rows, "Keys for"), "W Keys for Rooms    ROOMS2");

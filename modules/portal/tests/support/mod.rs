@@ -85,21 +85,21 @@ fn answer(
                     None => json!({"id": id, "records": held}),
                 }
             }
-            // Sessions are listed as a node lists them cut to the one
-            // field the portal asks for: each that has a key, with
-            // since when it wants its person where it says so.
+            // Sessions are listed as a node lists them: each that has
+            // a key, cut to the fields asked for and whole where none
+            // are. One given as unlisted has the node answer with no
+            // list at all.
             Some("list") if asked["kind"] == "session" => {
-                let listed: Vec<Value> = sessions(session)
+                let held = sessions(session);
+                let listed: Vec<Value> = held
                     .iter()
-                    .filter_map(|session| {
-                        let mut listed = json!({"key": session.get("key")?, "kind": "session"});
-                        if let Some(since) = session["wants"].get("since") {
-                            listed["wants"] = json!({ "since": since });
-                        }
-                        Some(listed)
-                    })
+                    .filter_map(|session| cut(session, asked["fields"].as_array()))
                     .collect();
-                json!({"id": id, "records": listed})
+                if held.iter().any(|session| session["unlisted"] == true) {
+                    json!({ "id": id })
+                } else {
+                    json!({"id": id, "records": listed})
+                }
             }
             _ => json!({"id": id, "error": "not here"}),
         };
@@ -124,6 +124,29 @@ fn answer(
             break;
         }
     }
+}
+
+/// A session's record as a list gives it: with its key and kind
+/// always, and of the rest only what the paths in `fields` name, each
+/// a path of keys joined by dots, or all of it where no fields are
+/// asked for (mycelium's PROTOCOL.md, The Daemon Interface). None for
+/// one that has no key.
+fn cut(session: &Value, fields: Option<&Vec<Value>>) -> Option<Value> {
+    let mut listed = json!({"key": session.get("key")?, "kind": "session"});
+    let Some(fields) = fields else {
+        let mut whole = session.clone();
+        whole["kind"] = json!("session");
+        return Some(whole);
+    };
+    for path in fields.iter().filter_map(Value::as_str) {
+        let keys: Vec<&str> = path.split('.').collect();
+        let found = keys.iter().try_fold(session, |at, key| at.get(key));
+        if let Some(found) = found {
+            let into = keys.iter().fold(&mut listed, |at, key| &mut at[*key]);
+            *into = found.clone();
+        }
+    }
+    Some(listed)
 }
 
 /// The sessions a stand-in was given: several, or the one.

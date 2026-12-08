@@ -245,21 +245,26 @@ fn asked(node: &Node, ask: &Value) -> io::Result<Result<Value, Value>> {
 ///
 /// Unavailable, 69, where the node doesn't answer in time; refused,
 /// 77, where it answers that it won't list them so, as a node from
-/// before a list took `fields` does.
+/// before a list took `fields` does, or with no list at all: an
+/// answer that names no record isn't every session saying no time.
 pub fn waits(node: &Node) -> Result<Vec<Value>, Failure> {
     let fields = ["wants.since"];
     let list = json!({"id": 2, "ask": "list", "kind": "session", "fields": fields});
     asked(node, &list)
         .map_err(|why| unavailable(node, &why))?
-        .map(|answer| answer["records"].as_array().cloned().unwrap_or_default())
-        .map_err(|refused| {
-            Failure::new(
-                Exit::Refused,
-                "the node refused to say how long its sessions have waited",
-            )
-            .because(format!("it answered: {}", reason(&refused)))
-            .try_this("mycelium health")
-        })
+        .map(|answer| answer["records"].as_array().cloned())
+        .map_err(|refused| unlisted().because(format!("it answered: {}", reason(&refused))))?
+        .ok_or_else(|| unlisted().because("it answered with no list of them"))
+}
+
+/// The failure where the node gave no list of its sessions' waits,
+/// still to be told why.
+fn unlisted() -> Failure {
+    Failure::new(
+        Exit::Refused,
+        "the node refused to say how long its sessions have waited",
+    )
+    .try_this("mycelium health")
 }
 
 /// Why the node refused, in the words Joel reads in the window held:

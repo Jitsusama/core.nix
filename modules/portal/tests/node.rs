@@ -231,7 +231,8 @@ fn since_when_the_cells_that_need_him_have_is_read_from_the_node_s_sessions() {
         cell("QUIET1", "π - A Room at Rest - world", "quiet"),
     ]);
     // A session's record is hundreds of fields; the node is asked for
-    // the one, and the stand-in gives no other.
+    // the one, and the stand-in gives what it is asked for: every
+    // field where none is named.
     let sessions = json!([
         {"key": "session:id-GATE01", "held": "h1",
             "wants": {"kind": "question", "since": "2026-12-08T09:30:00.250Z", "said": "Which?"}},
@@ -265,6 +266,16 @@ fn since_when_the_cells_that_need_him_have_is_read_from_the_node_s_sessions() {
     let resting = start(json!([gate("quiet")]), json!({}));
     let held = node::cells(&node_of(&resting), |_| {}).expect("the stand-in answers");
     assert_eq!(reach::waits(&nowhere, &held), Some(cells::Waits::new()));
+    // An answer with no list of them is no word that none says a time.
+    let unlisting = start(
+        json!([gate("needs-you")]),
+        json!({"key": "session:id-GATE01", "unlisted": true}),
+    );
+    let node = node_of(&unlisting);
+    let failure = node::waits(&node).expect_err("it read waits out of no list");
+    assert_eq!(failure.code(), Exit::Refused.code(), "{failure:?}");
+    let held = node::cells(&node, |_| {}).expect("the stand-in answers");
+    assert_eq!(reach::waits(&node, &held), None);
 }
 
 #[test]

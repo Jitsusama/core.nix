@@ -190,18 +190,37 @@ impl Order {
     }
 }
 
+/// A cell that needs Joel, by what begins and ends its wait: which
+/// cell it is, the session that waits, and what it asks. Its name is
+/// no part of it, since a cell that titles itself anew has waited no
+/// less.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Want {
+    pub address: String,
+    /// The id the node keys its session by.
+    pub session: String,
+    pub asks: String,
+}
+
 /// The cells that need Joel with what each asks, by address: what the
 /// waits are read for. So they are read again once a cell comes to
 /// need him, stops, or asks something else, each of which starts or
 /// ends a wait, and never as cells take turns, which moves none.
-pub type Wants = Vec<(Cell, String)>;
+pub type Wants = Vec<Want>;
 
 /// The cells that need Joel and what each asks, as the node now says
 /// them, in the order it keys them by, which is their addresses'.
 pub fn wants(held: &Held) -> Wants {
     held.records()
         .filter(|(_, record)| text(record, "standing") == "needs-you")
-        .filter_map(|(_, record)| Some((cell(record)?, text(record, "asks").to_owned())))
+        .filter_map(|(_, record)| {
+            let cell = cell(record)?;
+            Some(Want {
+                address: cell.address,
+                session: cell.session,
+                asks: text(record, "asks").to_owned(),
+            })
+        })
         .collect()
 }
 
@@ -212,13 +231,13 @@ pub fn wants(held: &Held) -> Wants {
 pub fn waits(wants: &Wants, sessions: &[Value]) -> Waits {
     wants
         .iter()
-        .filter_map(|(cell, _)| {
-            let key = format!("session:{}", cell.session);
+        .filter_map(|want| {
+            let key = format!("session:{}", want.session);
             let session = sessions
                 .iter()
                 .find(|session| text(session, "key") == key)?;
             let since = instant(session.get("wants")?.get("since")?.as_str()?)?;
-            Some((cell.address.clone(), since))
+            Some((want.address.clone(), since))
         })
         .collect()
 }
@@ -641,7 +660,7 @@ mod tests {
         let wants = wants(&held("Which rooms?"));
         let asked: Vec<(&str, &str)> = wants
             .iter()
-            .map(|(cell, asks)| (cell.address.as_str(), asks.as_str()))
+            .map(|want| (want.address.as_str(), want.asks.as_str()))
             .collect();
         // A machine is no cell, whatever standing a node gives it.
         assert_eq!(asked, [("MIRROR", "Which rooms?"), ("ROOMS2", "")]);
@@ -650,6 +669,15 @@ mod tests {
             wants,
             super::wants(&held("Which keys?")),
             "a cell that asks something else has begun another wait"
+        );
+        let mut retitled = held("Which rooms?");
+        let mut mirror = session("MIRROR", "π - The Mirror Built - world", "needs-you");
+        mirror["asks"] = json!("Which rooms?");
+        retitled.took(&json!({"changed": [mirror]}));
+        assert_eq!(
+            wants,
+            super::wants(&retitled),
+            "a cell that titled itself anew began another wait"
         );
     }
 
