@@ -55,7 +55,8 @@
 //! aren't said (`Uncarried::quietly`), and the first is met before
 //! any other, so on such a machine none is said. A full run is said
 //! still: the lines after don't always name it. Of the 346 answers one
-//! room kept to 8 December, one said a cause, for a VM test.
+//! room kept to 8 December, one said a cause, for a VM test. Said or
+//! not, the cause is kept with the head's run again (`answers.rs`).
 //!
 //! Where a nix file is among those main moved that left the pass
 //! stale, each check the merge has that the pass lacked is built too

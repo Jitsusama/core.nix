@@ -25,6 +25,12 @@
 //! ask that did keeps it for the head it made (`ready/brought.rs`).
 //! Until 7 December a head that boarded the
 //! merge train kept one too.
+//!
+//! A run again over a pass main's moves left stale says `unweighed`
+//! too: why those moves weren't weighed at the merge in its place
+//! (`ready/overlap.rs`). Two of those causes are the machine's and
+//! aren't said to the writer, so until 8 December nothing kept them
+//! and none could be counted. Lines kept before then have none.
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
@@ -72,8 +78,16 @@ impl Rerun {
     }
 }
 
-/// The line kept for an answer of `verdict` on `head` at `at`.
-pub fn line(at: u64, head: &str, verdict: Verdict, files: &[String]) -> String {
+/// The line kept for an answer of `verdict` on `head` at `at`, and
+/// for a run again `unweighed`, why what main moved wasn't weighed at
+/// the merge, where that was asked.
+pub fn line(
+    at: u64,
+    head: &str,
+    verdict: Verdict,
+    files: &[String],
+    unweighed: Option<&str>,
+) -> String {
     let mut said = serde_json::json!({
         "at": at,
         "head": head,
@@ -82,6 +96,9 @@ pub fn line(at: u64, head: &str, verdict: Verdict, files: &[String]) -> String {
     });
     if let Verdict::Regate(rerun) = verdict {
         said["why"] = rerun.said().into();
+        if let Some(unweighed) = unweighed {
+            said["unweighed"] = unweighed.into();
+        }
     }
     format!("{said}\n")
 }
@@ -89,8 +106,19 @@ pub fn line(at: u64, head: &str, verdict: Verdict, files: &[String]) -> String {
 /// Keep an answer of `verdict` on `head`, saying so when it can't be,
 /// since the answer stands either way: the session asking was told it.
 pub fn keep(head: &str, verdict: Verdict, files: &[String]) {
+    keep_line(head, verdict, files, None);
+}
+
+/// Keep a run again of `head` over a pass main's moves in `files` left
+/// stale, with why those moves weren't weighed at the merge.
+pub fn keep_unweighed(head: &str, files: &[String], unweighed: &str) {
+    keep_line(head, Verdict::Regate(Rerun::Files), files, Some(unweighed));
+}
+
+/// [`keep`], with what a run again says of the merge's weighing.
+fn keep_line(head: &str, verdict: Verdict, files: &[String], unweighed: Option<&str>) {
     let root = crate::state::State::from_env().root;
-    let kept = line(crate::state::now(), head, verdict, files);
+    let kept = line(crate::state::now(), head, verdict, files, unweighed);
     if let Err(error) = keep_in(&root, &kept) {
         eprintln!(
             "merge-net: this answer wasn't kept in {}: {error}",
@@ -118,8 +146,8 @@ mod tests {
     fn each_answer_is_kept_a_line_after_the_last() {
         let root = std::env::temp_dir().join(format!("merge-net-answers-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
-        let passed = line(5, "abc", Verdict::Ok, &["flake.nix".to_owned()]);
-        let ran = line(6, "def", Verdict::Regate(Rerun::Files), &[]);
+        let passed = line(5, "abc", Verdict::Ok, &["flake.nix".to_owned()], None);
+        let ran = line(6, "def", Verdict::Regate(Rerun::Files), &[], None);
         keep_in(&root, &passed).unwrap();
         keep_in(&root, &ran).unwrap();
         let kept = fs::read_to_string(root.join("answers.jsonl")).unwrap_or_default();
@@ -138,7 +166,13 @@ mod tests {
     #[test]
     fn a_run_again_says_whether_main_moved_only_lists_or_files_its_checks_read() {
         let said = |rerun| {
-            let kept = line(7, "abc", Verdict::Regate(rerun), &["a.nix".to_owned()]);
+            let kept = line(
+                7,
+                "abc",
+                Verdict::Regate(rerun),
+                &["a.nix".to_owned()],
+                None,
+            );
             serde_json::from_str::<serde_json::Value>(&kept).unwrap_or_default()
         };
         assert_eq!(
@@ -155,6 +189,35 @@ mod tests {
             said(Rerun::Files)["verdict"],
             "regate",
             "a run again wasn't kept as the verdict cadence counts"
+        );
+    }
+
+    #[test]
+    fn a_run_again_says_why_main_s_moves_werent_weighed_only_where_that_was_asked() {
+        let said = |verdict, unweighed| {
+            let kept = line(8, "abc", verdict, &["a.rs".to_owned()], unweighed);
+            serde_json::from_str::<serde_json::Value>(&kept).unwrap_or_default()
+        };
+        let why = "this machine doesn't build its own checks";
+        let ran = said(Verdict::Regate(Rerun::Files), Some(why));
+        assert_eq!(
+            ran["unweighed"], why,
+            "a run again over a stale pass didn't keep why the merge wasn't weighed"
+        );
+        assert_eq!(
+            (ran["verdict"].as_str(), ran["why"].as_str()),
+            (Some("regate"), Some("files")),
+            "keeping the cause changed what cadence counts the line as"
+        );
+        assert!(
+            said(Verdict::Regate(Rerun::Files), None)
+                .get("unweighed")
+                .is_none(),
+            "a run again nothing was asked of said a cause"
+        );
+        assert!(
+            said(Verdict::Ok, Some(why)).get("unweighed").is_none(),
+            "a pass said why it wasn't weighed"
         );
     }
 }

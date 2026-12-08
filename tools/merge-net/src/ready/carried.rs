@@ -74,8 +74,9 @@ impl Uncarried {
     /// and asks nothing of the writer, which isn't said: it builds
     /// none of its own checks, or kept no pass with its names. What
     /// follows is said as it was (`stale.rs`), and `why` would add no
-    /// step to it. Until 8 December each was said first. Nothing
-    /// keeps `why` past the ask: only the cases read it.
+    /// step to it. Until 8 December each was said first. `why` is
+    /// kept with the head's run again (`answers.rs`), so it can be
+    /// counted though nobody is told it.
     pub fn quietly(why: String) -> Self {
         Self {
             quiet: true,
