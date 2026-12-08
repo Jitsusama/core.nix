@@ -395,7 +395,9 @@ fn a_record_unread_three_reads_running_is_asked_of_the_keeper_and_again_at_six()
 // the run's own line and asked of the keeper as any record unread is,
 // since a folder emptied would else read as all being well. One never
 // laid is only absent, and one gone a day of reads is taken as laid
-// no more.
+// no more, the keeper asked of it a last time. The day is counted
+// from its going: one stale longer than that and then removed, stamp
+// and all, is unread as any gone is.
 #[test]
 fn a_copy_that_read_and_is_gone_is_unread_until_a_day_of_reads_on() {
     let folder = tempfile::tempdir().expect("a folder for the copies");
@@ -444,11 +446,16 @@ fn a_copy_that_read_and_is_gone_is_unread_until_a_day_of_reads_on() {
         on.iter().all(|said| said == gone),
         "a copy gone under a day of reads was let go: {on:?}"
     );
-    let after = read(&mut state);
-    assert_eq!(
-        after,
-        ("no copy of the bookings".to_owned(), 0),
-        "a copy gone a day of reads was still counted unread"
+    let (due, read_as) = further(&unit, &scene.look(NOW), &mut state, Ok(""));
+    let last = "the copy of the bookings that was there has been gone 144 reads running, so it \
+                is taken as laid no more";
+    assert!(
+        read_as.contains(&"no copy of the bookings".to_owned())
+            && told(&due) == [KEEPER]
+            && due[0].asks
+            && due[0].text.contains(last),
+        "a copy gone a day of reads was still counted unread, or the keeper wasn't asked of it \
+         a last time: {read_as:?}, {due:?}"
     );
     assert!(
         state.blind.is_empty() && state.copied.is_empty() && state.asked.is_empty(),
@@ -456,5 +463,21 @@ fn a_copy_that_read_and_is_gone_is_unread_until_a_day_of_reads_on() {
         state.blind,
         state.copied,
         state.asked
+    );
+    fs::write(&copy, BOOKINGS).expect("the copy, laid again");
+    let again = read(&mut state);
+    fs::write(&stamp, "2026-12-07T05:00:00Z 6007783d\n").expect("a stamp grown old");
+    let aged: Vec<String> = (0..150).map(|_| read(&mut state).0).collect();
+    fs::remove_file(&copy).expect("the copy goes");
+    fs::remove_file(&stamp).expect("and its stamp with it");
+    let then_gone = read(&mut state);
+    assert!(
+        again.0 == "11 bookings read"
+            && aged.iter().all(|said| said.contains("it was last copied"))
+            && then_gone.0 == gone
+            && state.gone.get("staging-3-bookings.tsv") == Some(&1),
+        "a copy stale over a day and then gone wasn't counted gone from its going: {again:?}, \
+         {then_gone:?}, {:?}",
+        state.gone
     );
 }
