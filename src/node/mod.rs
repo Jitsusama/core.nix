@@ -65438,6 +65438,49 @@ esac
         );
     }
 
+    // The security register's row on the change above, 8 December
+    // 2026, and our round on it (000125): a session parked here that
+    // its pi host has just woken is neither parked nor running in
+    // the node's record until its own pi names itself, half a minute
+    // or so, and for that long its carry was noted still.
+    #[tokio::test]
+    async fn an_unproven_carry_takes_no_cell_from_a_session_a_host_here_just_woke() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shared, store, handover) = skiff_with_terns_handover(dir.path());
+        leaves_harbours_cell(&handover, "HARBOR", None);
+        let woken = json!({"session": "s-harbour", "addresses": ["STAND1"], "groups": [],
+                           "busy": false, "state": "listening", "quest": HARBOURS,
+                           "hosted": {"host": "work-background", "conversation": "c-harbour"},
+                           "boot": store::folders::boot_id(),
+                           "at": jiff::Timestamp::now().to_string()});
+        store.start_here("s-harbour", woken, false);
+        shared.read_sessions();
+        let mut asker = shared.clone();
+        asker.client = i32::try_from(std::process::id()).ok();
+        let before = crate::lines::said().len();
+        asker
+            .relayed("tern", carried_from_tern(HARBOURS))
+            .await
+            .expect("its start is the carry's to judge");
+        harbour_presents(&store, "working", true);
+        shared.read_sessions();
+        assert_eq!(
+            stands(&shared),
+            "STAND1",
+            "one a host here just woke keeps what it stands as once its pi names itself"
+        );
+        let said = crate::lines::said();
+        let unnoted = "\"s-harbour\" carried from \"tern\" wouldn't be noted: it stands here";
+        assert_eq!(
+            said[before..]
+                .iter()
+                .filter(|line| line.contains(unnoted))
+                .count(),
+            1,
+            "and the log says once that it isn't noted: {said:?}"
+        );
+    }
+
     #[tokio::test]
     async fn each_minute_lets_go_of_a_machine_made_whose_time_is_up() {
         let dir = tempfile::tempdir().expect("a temporary folder");
