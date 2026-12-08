@@ -9013,11 +9013,13 @@ onLinux {
         # Another machine saying a message. What this machine's
         # end takes of one is not read here but for one thing the
         # lock at 2e5b12ae brought, read once for this record in
-        # `message_refused` and `speaks_as` of src/link/mod.rs
-        # and in src/link/last_words.rs, and held by no check: a
-        # lock that changes it fails nothing here. From a worker,
-        # a line whose sender holds no presence through the link
-        # waited for one and was taken only once it stood. From
+        # `message_refused`, `speaks_as`, `holds_name`,
+        # `long_gone`, `hear_ended` and `let_go_unnamed` of
+        # src/link/mod.rs and in src/link/last_words.rs, and
+        # held by no check: a lock that changes it fails nothing
+        # here. From a worker, a line whose sender holds no
+        # presence through the link waits for one and is taken
+        # only once it stands, at that lock as before it. From
         # that lock one signed by a name that a session gone from
         # that worker answered to, among those this machine's
         # store still keeps as gone, is taken as it comes, as
@@ -9029,25 +9031,53 @@ onLinux {
         # they were. So is one signed by a name a session
         # elsewhere answers to, but only while this machine
         # holds a presence of that session that holds the name:
-        # `speaks_as`, which says so, is the same line for line,
-        # and what it leans on to say a presence holds a name
-        # was not read. So a name both a session gone from the
+        # `speaks_as`, which says so, and `holds_name` and
+        # `long_gone`, which it asks, are the same line for
+        # line. By those two a presence holds a name only while
+        # it stands: its session's own id for as long, and any
+        # other name of it until its machine has been seen out
+        # of reach ten minutes. What says a presence stands was
+        # not read. So a name both a session gone from the
         # worker and a session elsewhere answered to is taken as
-        # the worker's once no such presence stands. The names
-        # are read from the store at a link's first need of them
-        # and stand a minute, or until the link lets a session
-        # of the worker's go, which the worker's own word that a
-        # session ended does: a worker can have them read at
-        # every line. Not read: how long the store keeps a
-        # session as gone, a week by the comment there, and how
-        # many; and src/link/ahead.rs, which the same lock
-        # brings, by whose comment a link says once more, behind
-        # a presence, a line of its own sessions that went ahead
-        # of its sayer, the far end judging it afresh. As the
-        # start's record below says of a node on Linux, no
-        # switch starts a node again: an end takes this from its
-        # node's next start, and a lock taken back leaves it
-        # until then.
+        # the worker's once no presence of the other holds it,
+        # which for a name that is not its id is ten minutes
+        # after its machine went out of reach, that session
+        # living on. The names are read from the store at a
+        # link's first need of them and stand a minute, or until
+        # the link lets them go, which `let_go_unnamed` does as
+        # it lets a presence go and `hear_ended` at each word
+        # that a session ended that the end does not hold back,
+        # whether the link kept that session or not: the
+        # store's `remove_presence`, asked first, is no fault
+        # where none was kept (src/store/folders.rs). So a
+        # worker can have them read at every line, and by the
+        # comment of last_words.rs that read is every machine's
+        # week of sessions on disk, on the thread every link
+        # shares. Mycelium's lead says its main mends that after
+        # this lock (#1808 there), which was not read here. Not
+        # read: how long the store keeps a session as gone, a
+        # week by that comment, and how many; and
+        # src/link/ahead.rs, which the same lock brings, by
+        # whose comment a link says once more, behind a
+        # presence, a line of its own sessions that went ahead
+        # of its sayer, the far end judging it afresh. When an
+        # end takes this turns on where it runs. By the comment
+        # of `Housed` in src/link/mod.rs, the same at both
+        # locks, an end of a link another machine dialled runs
+        # in a process SSH started, apart from its node: the
+        # key's line names the lock's build (`system.nix`), so
+        # such an end takes this from the switch that brings the
+        # lock and loses it at the switch that takes the lock
+        # back. An end its node keeps takes it when the node
+        # next starts as a build that holds it. A Mac's node
+        # does at the switch, which changes its agent's file
+        # (`units.nix`). A node on Linux does at its next start,
+        # which no switch brings, and it starts as the build its
+        # own link names where a take pointed it at one, as the
+        # lock's otherwise. So a lock taken back leaves this
+        # with a node on Linux until it starts as a build
+        # without it, and a take that stands decides which build
+        # that is: `home.nix` says how to go back from one.
         "frame Message"
         "frame Presence"
         "frame Patch"
@@ -9103,8 +9133,12 @@ onLinux {
         # comment over `answer_back`. At 2e5b12ae, the lock core
         # took after 18b1dd1a, those three runs and `answer_back`
         # are the same line for line, and so are the comment
-        # lines over the four, which the words said above by the
-        # comments came from. `carried_back` asks
+        # lines over the four and over the holder of carries
+        # back, its `keep` and its `checked` word, which the
+        # words said above by the comments came from: the lock
+        # changes no line of src/link/mod.rs there. `carried_back`
+        # asks `names_its_own` whether the name is that
+        # machine's own, the same line for line, and
         # `sibling_arrival` of src/carry/mod.rs whether a start
         # is such an arrival, and `answer_back` asks
         # `unordered_arrival` there: each is the same line for
