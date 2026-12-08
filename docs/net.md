@@ -410,7 +410,7 @@ its context lines and whitespace, so a block moved within its file is
 another change. A round over a range of commits stands for its head only
 when the range starts on main, at a commit that held each file the head
 pins or judges by as main did where the head left it or as main does
-now, or its diff is the
+now (one it carries in under a new name goes by the file it was), or its diff is the
 head's whole change against main, as from a stacked parent since squashed into main, so one
 over the newest commit alone doesn't. A stack round's witness counts too
 when its diff from the witness below it in that round is the head's
