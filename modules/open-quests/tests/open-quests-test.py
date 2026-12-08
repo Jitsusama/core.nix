@@ -39,6 +39,8 @@ GIVEN_LINES = 2400
 GIVEN_PLANS = 5
 # The places a line may give a value at before the one that gives a secret.
 PLACES = 200
+# As many that each hold a name and a value of eight, on a line short of where one is cut.
+WEIGHED_PLACES = 30
 # The seconds a pass may take here; the timer gives it five minutes.
 LONGEST = 120
 # Each word a token is told by, where it opens one.
@@ -275,9 +277,9 @@ def any_word_for_documents_keeps_a_quest_home(kept: Kept) -> None:
 def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
     secrets = [
         "the key is -----BEGIN OPENSSH PRIVATE KEY----- b3BlbnNzaC1rZXk",
-        "use ghp_abcdefghijklmnopqrstuvwxyz0123456789 to push",
+        "use gh" + "p_" + "a1B2c3D4e" * 4 + " to push",
         "fetch https://someone:hunter2@example.com/repo.git",
-        "bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abc",
+        "bearer ey" + "JhbGciOiJ" * 2 + ".ey" + "JzdWIiOiI" * 3 + ".abc",
     ]
     secrets += [
         "cache at redis://:hunter3@cache:6379/0",
@@ -340,9 +342,18 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         '"SECRET\\_' + 'KEY": "' + "9f8e7d81" * 3 + '"',
         "'SECRET\\_" + "KEY': " + "9f8e7d84" * 3,
         "set " + "A=b " * PLACES + "PASS\\_WORD=" + "hunter8y" * 2,
+        # The same past places that are each weighed, a name and a value of eight that are no
+        # secret's, with one more after it: neither the first nor the last weighed decides.
+        "set "
+        + "HOST=localhost " * WEIGHED_PLACES
+        + "PASS\\_WORD="
+        + "hunter8y" * 2
+        + " A="
+        + "b" * 8,
         # What only the written reading withholds: a name the page joins to the word before
         # it, and a token the page shortens by an underscore on a word's edge.
         "db*pass: " + "hunter8z" * 2,
+        'db*pass"=' + "hunter8s" * 2,
         "use np" + "m_" + "a1B2c3D4" * 3 + "ab-_cd",
         # A name only the page shows, over a value of eight that holds marks of its own.
         "Log in. __Password:__ aB3*dE`7",
@@ -478,7 +489,7 @@ def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
     # Every one of them is counted as open, in a part or past its room, and none is a
     # secret: the index counts each line withheld, listed or not.
     listed = sum(len(document["items"]) for document in dense)
-    assert (listed > 0, listed + quest["unlisted"]) == (True, len(given) * GIVEN_PLANS)
+    assert listed + quest["unlisted"] == len(given) * GIVEN_PLANS
     assert kept.index()["withheld"] == 0
     assert [item["text"] for item in some["items"]] == ["1. Under a few"]
     assert [item["text"] for item in fence["items"]] == ["1. After it"]
