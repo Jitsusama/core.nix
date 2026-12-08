@@ -100,6 +100,10 @@ FOLLOWED_NAMED = re.compile(
 LEADS = "on"
 # The stand-in source that holds a row of its own becoming when asked (stand-ins/holds-a-row.qml).
 HOLDS = "holdsARow"
+# The line where it was that source's row held becoming while it still waited to wake.
+FOLLOWED_HOLDING = re.compile(
+    rb"followed its open before their turn to wake, for a row becoming: holdsARow\n"
+)
 # The place stepped into for it, home's tenth row here, whose source is the twenty-sixth woken.
 STEPPED = "Keyboard"
 WANTED_UNFOLLOWED = b"rows were wanted before it followed the launcher's open"
@@ -2457,6 +2461,42 @@ def test_an_opening_begun_while_an_acts_row_is_held_has_only_its_source_follow_f
     early = {name for names in FOLLOWED_NAMED.findall(said) for name in names.decode().split()}
     assert early == {HOLDS}, (
         f"with a row of {HOLDS}'s held, these followed the open before their turn to wake: {early}"
+    )
+
+
+def test_a_row_held_as_a_kept_openings_sources_wake_has_its_source_follow_first(
+    shell: Shell,
+) -> None:
+    """A row held becoming while its source still waits to wake has that source follow first.
+
+    An act with no key behind it can hold a row as sources wake, and its source's rows are
+    wanted from then, so the hold's own call has it follow the open before the hold is told,
+    alone. The stand-in is among the last woken, so it still waits as it's asked to hold, and
+    its hold is let go before the next try, which would otherwise open with it held.
+    """
+    shell.as_account(shell.ipc("wakeEachAlone", "true"))
+    try:
+        for _ in range(WAKES_HELD):
+            shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+            since = shell.mark()
+            shell.as_account(shell.ipc("toggle"))
+            shell.launcher_until(lambda shown: shown["keys"])
+            shell.as_account(f"qs -p {shell.folder} ipc call holds-a-row hold")
+            shell.launcher_until(lambda shown: bool(shown["open"]))
+            said = shell.log.read_bytes()[since:]
+            shell.as_account(f"qs -p {shell.folder} ipc call holds-a-row letGo")
+            assert WANTED_UNFOLLOWED not in said, (
+                "a source's rows were wanted before it followed the launcher's open:"
+                f" {said.decode(errors='replace').splitlines()[-40:]}"
+            )
+            shell.close_launcher()
+            if FOLLOWED_HOLDING.search(said):
+                return
+    finally:
+        shell.as_account(shell.ipc("wakeEachAlone", "false"))
+        shell.as_account(f"qs -p {shell.folder} ipc call holds-a-row letGo")
+    pytest.fail(
+        f"in none of {WAKES_HELD} openings did the launcher say {FOLLOWED_HOLDING.pattern!r}"
     )
 
 
