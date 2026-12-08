@@ -62,11 +62,13 @@ impl Bare {
 
 /// A window over a screen's lines as Vim counts them, from 1, a
 /// closed fold one line: the rows it shows, the lines there are,
-/// and the first line it shows.
+/// the last of them its cell has written on, and the first line it
+/// shows.
 #[derive(Clone, Copy)]
 struct Window {
     rows: i32,
     lines: i32,
+    end: i32,
     first: i32,
 }
 
@@ -82,6 +84,18 @@ fn top<T>(screen: &Term<T>) -> i32 {
     gone(screen) - back + 1
 }
 
+/// The last line of a screen its cell has written on, as the screen
+/// counts its lines from 1: the lowest row that holds anything. The
+/// rows under that are the screen's own and no line of the cell's,
+/// so a window shows from none of them: it would show nothing at
+/// all.
+fn ends<T>(screen: &Term<T>) -> i32 {
+    let grid = screen.grid();
+    let rows = i32::try_from(screen.screen_lines()).unwrap_or(i32::MAX);
+    let held = (0..rows).rev().find(|row| !grid[Line(*row)].is_clear());
+    gone(screen) + held.unwrap_or(0) + 1
+}
+
 impl Window {
     /// The window a screen shows with those lines hidden and so many
     /// rows of nothing under its last, and the line its own cursor is
@@ -91,15 +105,17 @@ impl Window {
         let window = Self {
             rows: count(screen.screen_lines()),
             lines: hidden.row(count(screen.total_lines())),
+            end: hidden.row(ends(screen)),
             first: 1,
         };
         // A screen on its newest shows fewer rows than the window has
         // once a fold is closed among them, and the window is filled
         // from over them: it shows from no line past the last that
         // fills it, wherever the screen shows from, but by the rows of
-        // nothing a key of his left under the last line.
+        // nothing a key of his left under the last line, which are
+        // no more than leave the last line the cell wrote on first.
         let filled = hidden.row(top(screen)).min(window.last());
-        let window = window.from((filled + bare.rows()).min(window.lines));
+        let window = window.from((filled + bare.rows()).min(window.end));
         let line = gone(screen) + screen.vi_mode_cursor.point.line.0 + 1;
         (window, hidden.row(line))
     }
@@ -253,13 +269,13 @@ impl Window {
         let by = (self.rows - 2).max(1);
         // A window too short for both margins keeps its middle.
         let middle = (self.rows - 1) / 2;
-        if !back && self.under() > self.lines {
-            return (self.lines, self.lines);
+        if !back && self.under() > self.end {
+            return (self.end, self.end);
         }
         if !back {
             let first = self.first + by;
             let to = first + MARGIN.min(middle);
-            return (first.min(self.lines), to.min(self.lines));
+            return (first, to.min(self.lines));
         }
         if self.first == 1 {
             return (1, line);
@@ -448,7 +464,7 @@ pub fn bring_from<T>(screen: &mut Term<T>, hidden: &Hidden, bare: &Bare, back: u
 /// does.
 pub fn lines<T>(screen: &mut Term<T>, hidden: &Hidden, bare: &Bare, back: i32) {
     let (window, line) = Window::of(screen, hidden, bare);
-    let first = (window.first - back).clamp(1, window.lines);
+    let first = (window.first - back).clamp(1, window.end);
     turn(
         screen,
         hidden,
@@ -1184,6 +1200,28 @@ mod tests {
             super::first(&screen, &hidden, &bare),
             30,
             "the line a window past every row its folds left shows from"
+        );
+    }
+
+    #[test]
+    fn a_page_on_puts_first_no_row_under_the_last_the_cell_wrote_on() {
+        // Thirty rows in a window of ten whose cell then went six
+        // rows up and cleared all under it: row 23 is the last it
+        // wrote on, and six rows of the screen's own are under it.
+        let (mut screen, bare) = (long(10), Bare::default());
+        crate::written::goes_on(&mut screen, "\x1b[6A\x1b[J");
+        // A window three lines back from the newest shows the last
+        // row written on and three of the screen's own: a page on
+        // puts that row first, where two rows fewer than the window
+        // shows would put one of the screen's own. His margin is
+        // kept under it, on rows of the screen's own.
+        from(&mut screen, &bare, 17);
+        stand(&mut screen, 21);
+        page(&mut screen, &Hidden::default(), &bare, false);
+        assert_eq!(
+            first_and_cursor(&screen, &bare),
+            (23, 27),
+            "the first row shown and the cursor's, a page on"
         );
     }
 
