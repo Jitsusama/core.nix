@@ -17,6 +17,7 @@ use crate::wire::{Document, Kept};
 mod below;
 mod closed;
 mod open;
+mod readers;
 mod record;
 
 pub(super) const KESTRL: &str = "QEST-20261116-KESTRL";
