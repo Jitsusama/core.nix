@@ -2176,6 +2176,50 @@ fn a_guard_started_within_an_emptied_disk_s_hour_rests_it_for_what_is_left() {
 }
 
 #[test]
+fn a_pass_a_survey_s_spacing_held_off_still_follows_its_rest_in_a_row() {
+    // On 8 December a filling laptop's surveys walked about five minutes
+    // each, so each spaced the next an hour off, four times the quarter
+    // hour a pass may follow its rest by. No pass followed in a row, no
+    // rest waited for what ripens, and 17 surveys an hour apart read
+    // 170 GB to free 7. No scenario's survey walks long enough to space
+    // the next, so the walk here is one an earlier guard kept.
+    let home = Home::new();
+    let (begun, at) = emptied_by_a_first_guard(&home);
+    assert_eq!(
+        rests(&home).len(),
+        1,
+        "the first guard's second pass didn't empty the disk"
+    );
+    // Its six hours end 21,670 s on. A survey that walked five minutes
+    // and ended 670 s before that spaces the next until 24,600 s on.
+    let mut kept = home.memory();
+    kept["surveyed"] = serde_json::json!([begun + 21_000.0, 300.0]);
+    fs::write(home.root.join("state/memory.json"), kept.to_string()).unwrap();
+    let mut next = home.guard(filling(&home));
+    let mut seen = Vec::new();
+    for (wall, monotonic) in [
+        (21_100.0, 24_700.0),
+        (21_700.0, 25_300.0),
+        (24_610.0, 28_210.0),
+    ] {
+        next.step(&at(wall, monotonic), &CALM).unwrap();
+        seen.push(passes(&home));
+    }
+    assert_eq!(
+        seen,
+        [2, 2, 3],
+        "the rest and then the spacing didn't hold the third pass off"
+    );
+    let rested = rests(&home);
+    assert_eq!(
+        rested.len(),
+        2,
+        "a pass ten seconds after the spacing let it go didn't follow its rest in a row, so \
+         the disk rests minutes and surveys again: {rested:?}"
+    );
+}
+
+#[test]
 fn a_rest_kept_without_its_length_rests_for_what_is_left_too() {
     // A guard from before the length was kept leaves only the rest's end,
     // which the six hours an emptied disk rests at most still bound.

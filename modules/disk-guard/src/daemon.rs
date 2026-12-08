@@ -562,7 +562,7 @@ fn ending(end: &End) -> String {
 mod tests {
     use super::deletes::ends_waiting;
     use super::nix_garbage::min_free_again;
-    use super::passes::{pressed, survey_spacing};
+    use super::passes::{in_a_row, pressed, spacing_ended, survey_spacing};
     use super::revived::{GaveUp, held_at, judged, revived_hold};
     use super::surveying::upkept_after;
     use super::{Band, Decision, Goal, Walked, Why, aim};
@@ -620,6 +620,52 @@ mod tests {
             "a survey was spaced other than not at all under five seconds, then twelve \
              times its walk up to three hours"
         );
+    }
+
+    #[test]
+    fn a_pass_follows_in_a_row_from_when_the_spacing_let_it_go() {
+        // A rest that ended at 1,000 s, with a quarter hour to follow it
+        // in, and a spacing that ended at 4,600 s or not at all.
+        let follows = |held: Option<f64>, now: f64| in_a_row(1000.0, held, now, 900.0);
+        assert!(
+            follows(None, 1900.0) && !follows(None, 1901.0),
+            "a pass nothing held off didn't count from its rest's end"
+        );
+        assert!(
+            follows(Some(4600.0), 5500.0) && !follows(Some(4600.0), 5501.0),
+            "a pass the spacing held off didn't count from the spacing's end"
+        );
+        assert!(
+            !follows(Some(400.0), 1901.0),
+            "a spacing that ended before the rest moved when the pass could go"
+        );
+    }
+
+    #[test]
+    fn a_spacing_has_ended_only_once_its_survey_is_behind_the_clock_by_it() {
+        let tick = |wall: f64| crate::clock::Tick {
+            wall,
+            monotonic: 50_000.0,
+            suspended: 0.0,
+            boot: String::new(),
+        };
+        // A walk of 300 s that ended at 10,000 s spaces until 13,600 s.
+        let surveyed = Some((10_000.0, 300.0));
+        let ended: Vec<Option<f64>> = [9000.0, 13_599.0, 13_600.0, 13_700.0]
+            .into_iter()
+            .map(|wall| spacing_ended(surveyed, &tick(wall)))
+            .collect();
+        assert_eq!(
+            ended,
+            [None, None, Some(50_000.0), Some(49_900.0)],
+            "a spacing ended other than twelve walks after a survey behind the clock"
+        );
+        assert_eq!(
+            spacing_ended(Some((10_000.0, 4.0)), &tick(13_700.0)),
+            None,
+            "a survey too short to space any held a pass off"
+        );
+        assert_eq!(spacing_ended(None, &tick(13_700.0)), None);
     }
 
     #[test]

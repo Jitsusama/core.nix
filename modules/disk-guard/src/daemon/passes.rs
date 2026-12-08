@@ -167,6 +167,33 @@ pub(super) fn healthy_ends_rest(watched: &mut Watched, memory: &mut Memory) -> b
     memory.emptied.remove(&watched.path).is_some() || forgot_for || forgot_band
 }
 
+/// When the spacing after the whole survey `surveyed`, its end on the
+/// wall clock and its walk's length, ended, on `tick`'s monotonic clock:
+/// none while it lasts, where the survey walked too little to space any,
+/// or where it is dated after `tick`, as a clock set back leaves it, which
+/// spaces nothing.
+pub(super) fn spacing_ended(surveyed: Option<(f64, f64)>, tick: &Tick) -> Option<f64> {
+    let (ended, seconds) = surveyed?;
+    let spacing = survey_spacing(seconds);
+    let since = tick.wall - ended - spacing;
+    (spacing > 0.0 && tick.wall >= ended && since >= 0.0).then_some(tick.monotonic - since)
+}
+
+/// Whether a pass begun at `now` follows in a row the one whose rest ended
+/// at `rested`: within `longest` of when it could first go, which is the
+/// rest's end, or the end of the survey's spacing that `held` it past
+/// that. All on the monotonic clock.
+///
+/// On 8 December a filling disk's surveys walked about five minutes
+/// each, so each spaced the next an hour off, four times the quarter hour
+/// a pass may follow its rest by. Counted from the rest's end alone no
+/// pass followed in a row, no rest waited for what ripens, and 17 surveys
+/// an hour apart read 170 GB to free 7.
+pub(super) fn in_a_row(rested: f64, held: Option<f64>, now: f64, longest: f64) -> bool {
+    let could_go = held.map_or(rested, |held| held.max(rested));
+    now - could_go <= longest
+}
+
 /// Whether a pass due as `decision` on a disk in `band` goes past a
 /// survey's spacing: one for a disk worse than filling, or forecast to
 /// be, as a forecast's pass starts early so it's done before the band
@@ -458,6 +485,9 @@ impl Guard {
         due: &[(u64, Decision, Thresholds)],
     ) -> io::Result<()> {
         self.tried.clear();
+        // Read before this step's survey replaces it: the spacing that
+        // held these passes off until now, if one did.
+        let spaced_until = spacing_ended(self.memory.surveyed, tick);
         // Garbage alone needs no survey, which walks every source.
         let (mut scan, offers, surveyed) = if due
             .iter()
@@ -556,12 +586,15 @@ impl Guard {
                 // hold, and a critically full one can't wait. Nor a
                 // forecast's pass, reaching past the band the disk is in, as
                 // the band it's forecast to reach is near. In a row only when
-                // its rest ended within the longest rest before this pass:
-                // one after hours of holding off judges what those hours
-                // built.
+                // it began within the longest rest of when it could first
+                // go: one after hours of holding off judges what those hours
+                // built. A survey's spacing holds off only a pass that isn't
+                // pressed, and a pressed one counts from its rest's end.
+                let held = spaced_until.filter(|_| !pressed(decision, watched.band));
                 let emptied = exhausted
                     && watched.rest.is_some_and(|rest| {
-                        rest.exhausted && tick.monotonic - rest.until <= longest_rest(band)
+                        rest.exhausted
+                            && in_a_row(rest.until, held, tick.monotonic, longest_rest(band))
                     })
                     && band <= watched.band
                     && matches!(watched.band, Band::Filling | Band::NearlyFull);
