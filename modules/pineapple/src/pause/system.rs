@@ -222,7 +222,9 @@ impl Running {
 /// that says something, of no work or of whatever its title names, and
 /// so change which work is told as left (src/pause/units.rs). Such a
 /// line is moved and not dropped, since a title still names its work,
-/// and where it stands among the lines is nothing that reading goes by.
+/// and where it stands among the lines is nothing that reading goes
+/// by; what a machine couldn't be given is told line by line, and
+/// leaves each such line out (`without_begun`, src/pause/reach.rs).
 fn spoken(said: &str) -> String {
     let (mut end, mut at) = (0, 0);
     for line in said.split_inclusive('\n') {
@@ -430,6 +432,21 @@ mod tests {
                 r"printf 'listed\n'; printf '\033]0;x\007\n' >&2; exit 1",
                 "\u{1b}]0;x\u{7}\nlisted (exit status: 1)",
                 "errors that say nothing give way to what it printed, and are kept",
+            ),
+            (
+                "a title over words that end no line",
+                r"printf 'listed'; printf '\033]0;freeze work-1-2.scope\007' >&2; exit 1",
+                "\u{1b}]0;freeze work-1-2.scope\u{7}\nlisted (exit status: 1)",
+                "errors kept beside what was printed stand on lines of their own, so a \
+                 title joins no line that says something",
+            ),
+            (
+                "lines of nothing among the rest",
+                r"printf 'first\n\033[0m\nlast\n \033[0m \n\033]0;t\007\n \t\n' >&2; exit 1",
+                "\u{1b}[0m\n\u{1b}]0;t\u{7}\nfirst\n\u{1b}[0m\nlast (exit status: 1)",
+                "only the lines after the last that says something are set ahead, in \
+                 their order and without the blanks about them; one between two that \
+                 say something stays, and a line of blanks goes",
             ),
             (
                 "a cause over words printed",

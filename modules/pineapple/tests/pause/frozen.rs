@@ -275,6 +275,9 @@ impl<Inner: Runs> Runs for Saying<Inner> {
 #[test]
 fn work_named_by_a_line_that_says_nothing_isnt_told_with_what_was_said_of_other_work() {
     let state = scratch("left-untold");
+    // What the system's runner hands on of a title set before a cause or
+    // after it: the row "a title after a cause" of its own case holds the
+    // same text (src/pause/system.rs).
     let mut here = Saying {
         inner: machine(),
         said: format!(
