@@ -34398,6 +34398,45 @@ mod tests {
         );
     }
 
+    // Council 000151 (F24, F32, F38, F42): the store answers an end
+    // of a session it never kept as it answers one it carried out,
+    // and the reading was dropped for either, so a worker that said
+    // an end of anything before each line signed by a name nobody
+    // holds had the record read for every such line: the cost the
+    // minute bounds, asked for by the worker's own word. An end
+    // that lets nothing go drops no reading.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_of_a_session_never_kept_has_nothing_read_anew() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_tern_end, _tern_reading, mut tern_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        let both = [lane(), lane_of("lane02", &["SAK9G2"])];
+        says(&mut tern_writing, &both).await;
+        until(&skiff, |store| standing(store, "lane02")).await;
+        says(&mut tern_writing, &[ends("lane01"), present("another")]).await;
+        until(&skiff, |store| !standing(store, "lane01")).await;
+        let first = recent(0, "SAK9FZ", 1);
+        says(&mut tern_writing, &[signed(&first, "SAK9FZ")]).await;
+        until(&skiff, |store| store.message(&first).is_some()).await;
+
+        // Another hand's doing, which only a reading anew would show.
+        (skiff.remove_presence("lane02", "tern")).expect("its presence is let go");
+        let (second, after) = (recent(0, "SAK9G2", 2), recent(0, "another", 3));
+        let lines = [
+            ends("never-kept"),
+            signed(&second, "SAK9G2"),
+            signed(&after, "another"),
+        ];
+        says(&mut tern_writing, &lines).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        assert!(
+            skiff.message(&second).is_none(),
+            "an end of a session the link never kept had the sessions gone read anew"
+        );
+    }
+
     // Only the worker that ran a session says its last words: a line
     // signed by a session gone from another machine waits for a
     // presence of its sender's, as any signed by a name the worker
