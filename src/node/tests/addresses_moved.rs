@@ -681,3 +681,35 @@ async fn a_way_out_of_hurries_says_so_once_in_ten_minutes() {
         "and it is said again as the third is, ten minutes past its first saying"
     );
 }
+
+// The one line that makes a node watch its machine's addresses was
+// held by no test: gone, or its watch dropped at once, all passed.
+#[tokio::test(start_paused = true)]
+async fn a_node_says_what_its_machine_sends_from_as_it_starts() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let given = given_beside(&socket, None, None);
+    let bound = bind(&socket).expect("the socket binds");
+    let skiff = Realm {
+        name: "work".to_owned(),
+        machine: "skiff".to_owned(),
+    };
+    let found = Listed(Vec::<Played>::new());
+    let stopped = std::future::pending();
+    let _node = tokio::spawn(run(Memory::default(), skiff, found, given, bound, stopped));
+    let watched = || {
+        (crate::lines::said().iter()).any(|line| {
+            line.starts_with("this machine's own addresses are watched: it sends from ")
+        })
+    };
+    let said = tokio::time::timeout(PATIENCE, async {
+        while !watched() {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    })
+    .await;
+    assert!(
+        said.is_ok(),
+        "a node that starts watches its addresses, and says so"
+    );
+}

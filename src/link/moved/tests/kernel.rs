@@ -114,3 +114,62 @@ fn what_a_machine_sends_from_is_said_by_each_kind_it_has() {
         ]
     );
 }
+
+/// What a machine that last sent from `last` is taken to send from
+/// once `asked` has answered for each kind. Nothing here can yet
+/// say a kernel that can't be asked, so this stands in for how such
+/// an asking is read: whatever fails is no address.
+fn taken(last: Sends, asked: impl Fn(IpAddr, IpAddr) -> io::Result<Option<IpAddr>>) -> Sends {
+    let _ = last;
+    let kind = |near, far| asked(near, far).ok().flatten();
+    Sends {
+        v4: kind(IpAddr::V4(Ipv4Addr::UNSPECIFIED), FAR_V4),
+        v6: kind(IpAddr::V6(Ipv6Addr::UNSPECIFIED), FAR_V6),
+    }
+}
+
+// A socket can't be bound to an address the machine doesn't hold, so
+// the kernel is never asked: the one failure of the asking that can
+// be shown wherever this runs. It read as no way there.
+#[test]
+fn a_kernel_that_cant_be_asked_is_told_apart_from_no_way_there() {
+    let lacked = IpAddr::V4(Ipv4Addr::new(192, 0, 2, 7));
+    let asked = kernel_says(lacked, IpAddr::V4(Ipv4Addr::LOCALHOST));
+    assert!(asked.is_err(), "it can't be asked, and says so: {asked:?}");
+}
+
+// A machine out of files can't ask its kernel. That read as no
+// address, so it was said as a move, and counted as one once the
+// files were back, though no address had moved.
+#[test]
+fn a_kernel_that_cant_be_asked_keeps_what_it_last_said_of_that_kind() {
+    let last = Sends {
+        v6: Some(newer(5)),
+        ..at([192, 0, 2, 9])
+    };
+    let out_of_files = |near: IpAddr, _: IpAddr| -> io::Result<Option<IpAddr>> {
+        if near.is_ipv4() {
+            Err(io::Error::other("no file is to be had"))
+        } else {
+            Ok(None)
+        }
+    };
+    assert_eq!(
+        taken(last, out_of_files),
+        at([192, 0, 2, 9]),
+        "the kind that can't be asked stands, and the one that has no way now has none"
+    );
+}
+
+// A watch that saw nothing looked the same as a machine that never
+// moved: neither said a word.
+#[tokio::test(start_paused = true)]
+async fn a_watch_says_once_where_the_machine_stands_as_it_starts() {
+    let said = Arc::new(Mutex::new(at([192, 0, 2, 9])));
+    let (_watching, _moves) = watched(&said);
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    assert_eq!(
+        said_watched(),
+        ["this machine's own addresses are watched: it sends from 192.0.2.9"]
+    );
+}
