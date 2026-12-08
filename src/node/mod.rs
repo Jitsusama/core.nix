@@ -18796,6 +18796,39 @@ impl<S: Store> Shared<S> {
         }
     }
 
+    /// The place another machine gives `work` as the realm's machines
+    /// move, for a start that waits beside the one a room linked for
+    /// ([`Self::waits_beside`]); it ends on nothing else. A look that
+    /// counts nothing finds the place, so a wait is written to no log
+    /// as the realm moves; who asks is then read anew, as the start's
+    /// own weighing reads it, and the place is counted in the turn
+    /// that weighs it, so one place takes one of the starts beside
+    /// and the rest wait on. Counted only once the wait was over,
+    /// every start beside left for the one place, and all but one
+    /// went on to a make with the room's time still running.
+    async fn taken_elsewhere(
+        &self,
+        work: &Work,
+        (fence, screen, admits): (Option<crate::declared::Kind>, Screen, &Admits),
+        mut moved: watch::Receiver<u64>,
+    ) -> (String, (placement::Decision, jiff::Timestamp)) {
+        loop {
+            if moved.changed().await.is_err() {
+                // The node answers no longer: nothing moves.
+                return std::future::pending().await;
+            }
+            let (record, _) = self.weigh(work, Counts::Never, (fence, screen, admits), &[]);
+            if !matches!(record.decision.placement, Placement::Placed { .. }) {
+                continue;
+            }
+            let admits = self.admits().await;
+            let taken = self.decided(work, Counts::Always, fence, screen, &admits);
+            if let Placement::Placed { machine: on, .. } = &taken.0.placement {
+                break (on.clone(), taken);
+            }
+        }
+    }
+
     /// Has `asked` wait beside the start a room linked for, where that
     /// room is in the time it was given to be fed ([`Inner::feeding`])
     /// and what it says a session there would lack is all that keeps
@@ -18828,7 +18861,7 @@ impl<S: Store> Shared<S> {
         let work = placed_as(asked);
         // Heard from before the room is judged, so no move is missed.
         let mut changed = self.said.machines.subscribe();
-        let mut moved = self.said.machines.subscribe();
+        let moved = self.said.machines.subscribe();
         let (record, _) = self.weigh(&work, Counts::Never, (fence, screen, &admits), &[]);
         let (Placement::Pending { misses } | Placement::Refused { misses }) =
             &record.decision.placement
@@ -18865,32 +18898,8 @@ impl<S: Store> Shared<S> {
         let who = "the start that waits beside the one it linked for";
         // Weighed again as the realm's machines move, so a machine
         // that comes to take the start ends the wait: the room it
-        // waits on is one place among those it may go. A look that
-        // counts nothing finds the place, so a wait is written to no
-        // log as the realm moves; who asks is then read anew, as the
-        // start's own weighing reads it, and the place is counted in
-        // the turn that weighs it, so one place takes one of the
-        // starts beside and the rest wait on. Counted only once the
-        // wait was over, every start beside left for the one place,
-        // and all but one went on to a make with the room's time
-        // still running.
-        let elsewhere = async {
-            loop {
-                if moved.changed().await.is_err() {
-                    // The node answers no longer: nothing moves.
-                    return std::future::pending().await;
-                }
-                let (record, _) = self.weigh(&work, Counts::Never, (fence, screen, &admits), &[]);
-                if !matches!(record.decision.placement, Placement::Placed { .. }) {
-                    continue;
-                }
-                let admits = self.admits().await;
-                let taken = self.decided(&work, Counts::Always, fence, screen, &admits);
-                if let Placement::Placed { machine: on, .. } = &taken.0.placement {
-                    break (on.clone(), taken);
-                }
-            }
-        };
+        // waits on is one place among those it may go.
+        let elsewhere = self.taken_elsewhere(&work, (fence, screen, &admits), moved);
         // The room first: fed, the start is placed there by the same
         // move that would say so of the weighing.
         let waited = tokio::select! {
