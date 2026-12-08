@@ -386,10 +386,15 @@ impl Joined {
         if !upright {
             self.opens_over(&screen);
         }
+        // The screen's parts are read once for however many lines are
+        // asked, since reading them is reading every line it keeps.
+        let folded = upright && self.folds().any();
+        let parts = folded.then(|| outline::spans(&screen));
         for _ in 0..times {
             let was = screen.vi_mode_cursor.point;
             // A closed fold is one line to go up or down from.
-            if let Some((first, last)) = self.closed_over(&screen).filter(|_| upright) {
+            let closed = parts.as_deref();
+            if let Some((first, last)) = closed.and_then(|parts| self.closed_over(&screen, parts)) {
                 let end = if motion == Motion::Up { first } else { last };
                 screen.vi_mode_cursor.point.line = end;
             }
@@ -400,6 +405,9 @@ impl Joined {
         }
         if upright {
             settle(&mut screen, wanted);
+        } else {
+            // A word's start or end may be in the next fold down.
+            self.opens_over(&screen);
         }
         // The screen's own motions bring the view after each step, and
         // a word or a line's end found here may be on a row it doesn't
@@ -432,14 +440,10 @@ impl Joined {
     }
 
     /// The first line and the last of the closed fold the window's
-    /// own cursor is in, as the screen counts its lines.
-    fn closed_over(&self, screen: &Term<Listener>) -> Option<(Line, Line)> {
-        let folds = self.folds();
-        if !folds.any() {
-            return None;
-        }
-        let parts = outline::spans(screen);
-        let part = folds::over(&parts, &folds, outline::stands(screen))?;
+    /// own cursor is in, of the screen's parts, as the screen counts
+    /// its lines.
+    fn closed_over(&self, screen: &Term<Listener>, parts: &[Part]) -> Option<(Line, Line)> {
+        let part = folds::over(parts, &self.folds(), outline::stands(screen))?;
         let line = |down: usize| Line(screen.topmost_line().0 + i32::try_from(down).unwrap_or(0));
         Some((line(part.down), line(part.down + part.rows - 1)))
     }
@@ -851,8 +855,15 @@ impl Joined {
     /// underline, and takes the colours of a match.
     pub fn light(&self, frame: &mut Frame, lit: &Lit) {
         let screen = self.screen.lock();
-        let found = self.seeking().lights(&screen);
         let rows = self.rows(&screen);
+        // Closed folds draw lines up from under the screen's own view,
+        // and what's found on those is lit as well.
+        let view = i32::try_from(screen.screen_lines()).unwrap_or(i32::MAX);
+        let back = i32::try_from(screen.grid().display_offset()).unwrap_or(i32::MAX);
+        let more = rows.last().map_or(0, |row| match row {
+            Row::Line(line) | Row::Closed { to: line, .. } => line + 1 + back - view,
+        });
+        let found = self.seeking().lights(&screen, more.max(0));
         let stands = screen.mode().contains(TermMode::VI);
         let cursor = screen.vi_mode_cursor.point;
         self.light_selected(&screen, frame, lit.selected, &rows);
@@ -3161,14 +3172,16 @@ mod tests {
         assert_eq!((joined.selects(), selected(&joined)), (false, vec![]));
     }
 
-    /// A cell that draws an answer, two boxes a blank row apart, an
-    /// answer and a box, joined with the keys the window's and its
-    /// cursor on the first box.
+    /// What a shell prints of an answer, two boxes a blank row apart,
+    /// an answer and a box.
+    const BOXED: &str = "one\\n\\033[48;5;236m$ ran this\\033[m\\n\\n\
+                         \\033[48;5;236mand this\\033[m\\ntwo\\n\
+                         \\033[48;5;236m$ last\\033[m";
+
+    /// A cell that draws those, joined with the keys the window's and
+    /// its cursor on the first box.
     fn on_the_first_box() -> Joined {
-        let script = "printf 'one\\n\\033[48;5;236m$ ran this\\033[m\\n\\n\
-                      \\033[48;5;236mand this\\033[m\\ntwo\\n\
-                      \\033[48;5;236m$ last\\033[m'; sleep 30";
-        let (joined, _, _) = shown(script, "$ last");
+        let (joined, _, _) = shown(&format!("printf '{BOXED}'; sleep 30"), "$ last");
         joined.stand(true);
         joined.scroll(Move::Top);
         joined.go(Motion::Down, 1);
@@ -3252,6 +3265,46 @@ mod tests {
         for fold in [Fold::Close, Fold::Open, Fold::Toggle] {
             assert!(!joined.fold(fold), "{fold:?} found a fold in an answer");
         }
+        // A word on from the answer is in the last fold, which opens.
+        joined.fold(Fold::CloseAll);
+        joined.go(Motion::WordOn, 1);
+        assert_eq!(stood(&joined), ((0, 3), "$ last".into()));
+    }
+
+    #[test]
+    fn folds_are_closed_gone_over_and_lit_under_with_lines_scrolled_off_the_screen() {
+        // Four lines are over the six the screen shows.
+        let script = format!("printf 'a\\nb\\nc\\nd\\n{BOXED}'; sleep 30");
+        let (joined, _, _) = shown(&script, "$ last");
+        joined.stand(true);
+        assert!(joined.fold(Fold::CloseAll), "every fold wasn't closed");
+        let last = "+-- 1 line: $ last";
+        let newest = ["one", CLOSED, "two", last, "", ""];
+        assert_eq!(read(&joined), newest, "on the newest");
+        // He's in the last fold: up is the answer, then the fold over
+        // it, then the answer over that.
+        let mut up = Vec::new();
+        for _ in 0..3 {
+            joined.go(Motion::Up, 1);
+            up.push(stood(&joined).1);
+        }
+        assert_eq!(up, ["two", CLOSED, "one"]);
+        let sought = Seek::Keeps {
+            said: "two".to_owned(),
+            back: false,
+        };
+        assert_eq!(joined.seek(&sought), Some(Found::At(None)));
+        joined.scroll(Move::Top);
+        let oldest = ["a", "b", "c", "d", "one", CLOSED];
+        assert_eq!(read(&joined), oldest, "from the oldest");
+        // Two lines on, the fold's row has two lines under it that
+        // the screen's own view ends over, and what the search found
+        // on one is lit there.
+        joined.scroll(Move::Lines(-2));
+        let on = ["c", "d", "one", CLOSED, "two", last];
+        assert_eq!(read(&joined), on, "two lines on");
+        let found = [(0, 4), (1, 4), (2, 4)];
+        assert_eq!(lit(&joined).0, found, "a match drawn up isn't lit");
     }
 
     #[test]

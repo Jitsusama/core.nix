@@ -300,6 +300,22 @@ mod tests {
         assert_eq!(named(&firsts), named(&whole), "they're named otherwise");
         let read: Vec<usize> = firsts.iter().map(|part| part.lines.len()).collect();
         assert_eq!(read, [1, 1, 1], "more than each part's first line was read");
+        // A box that begins with a row of its ground alone is named
+        // by the first row of it that holds words, read either way.
+        let padded = [boxed(""), boxed(" $ ls"), "Bye.".to_owned(), String::new()];
+        let screen = crate::written::screen(&padded.join("\r\n"));
+        let (whole, firsts) = (of(&screen), spans(&screen));
+        assert_eq!(
+            named(&firsts),
+            named(&whole),
+            "a padded box is named otherwise"
+        );
+        assert_eq!(
+            parted(&firsts),
+            parted(&whole),
+            "a padded box runs otherwise"
+        );
+        assert_eq!(firsts[0].says, "+-- 2 lines: $ ls");
     }
 
     #[test]
