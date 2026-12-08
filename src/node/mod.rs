@@ -16589,6 +16589,45 @@ impl<S: Store> Shared<S> {
         }
     }
 
+    /// What the start `admitted` was answered, as [`held_by_an_id`]
+    /// judges it, and refused too where another machine answered it
+    /// as a hold held on this one. A machine hears the hold of each
+    /// session here beside its presence, and a holder gives each
+    /// hold an id of its own making, so one that answers a start as
+    /// a hold held here says a thing no honest holder would. A cell
+    /// told to end that lane by its hold would end its own, or a
+    /// lane of its own here, since this node reads an id as a hold
+    /// of its own first ([`Self::end`]): so it is kept as no hold,
+    /// as one that is no id is, and the log says who asked. Until 8
+    /// December 2026 `self` alone was refused, and not the id it
+    /// stands for.
+    fn held_there(
+        &self,
+        answered: Reply,
+        run: Option<&str>,
+        admitted: &starts::Admitted,
+    ) -> Result<Started, String> {
+        let started = held_by_an_id(answered, run, admitted)?;
+        let here = started.machine != self.machine
+            && (hold::held(&self.held).iter()).any(|one| one.id == started.held);
+        if !here {
+            return Ok(started);
+        }
+        let room = &started.machine;
+        let asker = (admitted.starter()).filter(|one| forage::is_address(one));
+        said!(
+            "{room} answered a start {} asked as {}, a hold held on this machine, refused and \
+             kept as no hold",
+            asker.unwrap_or("no cell"),
+            started.held
+        );
+        Err(format!(
+            "{room} answered its start as a hold held on {}, so this node names it by none \
+             and ends it by none: whatever began there is its person's to end",
+            self.machine
+        ))
+    }
+
     /// Starts `asked`, from the asker judged `by` whose start counts
     /// toward `charged`'s cell, as [`Self::started`] does, where
     /// `whither` says: counted, limited and booked, and waiting for room
@@ -16703,7 +16742,7 @@ impl<S: Store> Shared<S> {
             }
             (Whither::Here, _) => self.here(asked, fence, by != By::Person).await,
         };
-        let started = held_by_an_id(says_who(answered, within), run.as_deref(), &admitted);
+        let started = self.held_there(says_who(answered, within), run.as_deref(), &admitted);
         // Its lead ends first, so the joins counted till then are kept
         // on its line, those asked before it was admitted among them.
         let joined = lead.map_or(0, |lead| {

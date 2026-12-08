@@ -16201,7 +16201,14 @@ digits it asked, and under no other that is no id. A lend a session
 asks through its worker socket is counted in no book of starts and
 is answered as its lender said. From 8 December
 2026 until this was so a cell's sprout alone was refused it, after
-its name was held to it and the book kept it. A hold a book from
+its name was held to it and the book kept it. A hold that is an
+id is refused the same way, and kept the same way, where another
+machine answers it and a session is held under it on this one: a
+holder makes each hold's id itself, so no honest machine answers
+one held here, and a cell told to end that lane by its hold would
+end its own, since a node reads an id as a hold of its own first.
+The refusal says the machine answered its start as a hold held on
+this machine, and the log says who asked. A hold a book from
 before keeps, or a lane's presence names, that is neither an id
 nor shaped as a gate's or a lend's is said as `under what is no
 id` where a refusal or a notice of a lane idle or lost would

@@ -2,6 +2,7 @@
 //! what this node, which asked it, says on its own log where no session
 //! of it is ever present there.
 
+use super::stood_asked::holds as held_here;
 use super::*;
 
 /// The quest of the cell whose starts these tests ask.
@@ -167,6 +168,54 @@ async fn a_gate_and_a_lend_answered_as_their_runs_are_held_are_started_and_kept(
             "and its book keeps it on tern under {held}"
         );
     }
+}
+
+/// How this node refuses a hold tern answered that is held here.
+const HELD_HERE: &str = "tern answered its start as a hold held on skiff, so this node names it \
+                         by none and ends it by none: whatever began there is its person's to \
+                         end";
+
+// Our council 000156, 8 December: `self` was refused as a hold, and
+// the id it stands for was not. A machine hears the hold of each
+// session beside its presence, so it could answer a start as the
+// hold its asker runs in here, or as one of a lane that cell started
+// here. A notice of the lane then told the cell to end it by that
+// id, which this node reads as a hold of its own first: the cell
+// ended itself, or its own lane, believing it ended tern's. A hold
+// held here is the hold of no start there, whoever asked.
+#[tokio::test]
+async fn a_start_answered_as_a_hold_held_here_is_refused_and_kept_in_no_book() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let answers = ["5e55aa01", "5e55aa01", "5e55aa02"];
+    let mut skiff = skiff_asking_tern(dir.path(), &store, &answers).await;
+    skiff.held = dir.path().join("held");
+    held_here(&skiff.held, "5e55aa01");
+    for person in [false, true] {
+        assert_eq!(
+            asked_of_tern(&skiff, &["pi"], person).await,
+            Err(HELD_HERE.to_owned()),
+            "a hold held here is none of tern's"
+        );
+    }
+    assert!(
+        skiff.starts.landed_on("5e55aa01").is_none(),
+        "and the book keeps nothing under it"
+    );
+    let started = started_on_tern(&skiff, &["pi"], false).await;
+    let began = began_on_tern(dir.path(), "5e55aa02");
+    assert_eq!(started, began, "one held nowhere here is started");
+    let said: Vec<String> = crate::lines::said()
+        .into_iter()
+        .filter(|line| line.contains("a hold held on this machine"))
+        .collect();
+    let line = |asker: &str| {
+        format!(
+            "tern answered a start {asker} asked as 5e55aa01, a hold held on this machine, \
+             refused and kept as no hold"
+        )
+    };
+    assert_eq!(said, [line("KESTRL1"), line("no cell")], "once each");
 }
 
 /// The lines skiff's log holds of the start held as `held`.
