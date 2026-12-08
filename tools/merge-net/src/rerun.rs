@@ -459,7 +459,31 @@ fn speaks_with(
     }
     // One that goes at another commit says nothing of the run at this.
     // A log that isn't there is of no run started here, so none speaks.
-    words(root, commit).is_some_and(|words| !passed(&words))
+    // One that is there and can't be read is of a run nothing is known
+    // of, which speaks as one going does: read as no run, the head
+    // was weighed over a run that may have failed (council 000067).
+    // It is named with its way out, since one that stays unreadable
+    // speaks at every ask and no other line says why (000070).
+    match kept(root, commit) {
+        Ok(words) => !passed(&words),
+        Err(why) if why.kind() == std::io::ErrorKind::NotFound => false,
+        Err(why) => {
+            eprintln!("merge-net: {}", unreadable(&log(root, commit), &why));
+            true
+        }
+    }
+}
+
+/// What an asker is told of a run's log at `log` that is there and
+/// couldn't be read, for `why`.
+fn unreadable(log: &Path, why: &std::io::Error) -> String {
+    format!(
+        "the log of the run started at this head, {}, is there and can't be read ({why}), \
+         so nothing is known of how that run ended and nothing is weighed over it: where \
+         asking again says the same, remove that file, and the head is weighed as one no \
+         run was started at",
+        log.display()
+    )
 }
 
 /// The words of the run started at `commit`, or none where none was
@@ -467,9 +491,12 @@ fn speaks_with(
 /// says goes into them: read as text, one byte of it that is no UTF-8
 /// made the log read as no run, which neither spoke for the head nor
 /// was waited for while it went (council 000060, F26).
+///
+/// Only `offer` reads them so, to tell a run that failed: a log it
+/// can't read is of no run known to have failed, so it starts one.
+/// Whether that run can write such a log wasn't tried: `speaks`
+/// names the file to whoever asked.
 fn words(root: &Path, commit: &str) -> Option<String> {
-    // A log that isn't there, or can't be read, is of a commit no run
-    // was started at from here.
     kept(root, commit).ok()
 }
 
@@ -1307,26 +1334,42 @@ mod tests {
     }
 
     #[test]
-    fn a_run_whose_log_has_no_ending_speaks_from_any_tree() {
+    fn a_run_speaks_from_any_tree_until_its_log_says_it_passed() {
         // A run `ready` started in one tree goes as that tree's unit,
         // and ready's own words send the writer to another tree at the
         // same head. Asked from there, no unit of that tree's goes, and
         // the log, which has no ending while the run goes, was read
         // only for one that failed: the head was weighed over the run.
+        // A log that is there and can't be read, here a folder, read
+        // as no run too (council 000067). It speaks now, so a log read
+        // as text would speak wherever one byte of a check's is no
+        // UTF-8: the run that passed with such a byte holds the read
+        // by the byte, since that one must not (000070).
         let folder = Path::new("/trees/another-tree");
-        let root = state("speaks-unended");
-        let log = log(&root, "c1");
-        std::fs::create_dir_all(log.parent().unwrap()).unwrap();
-        std::fs::write(&log, "changed-checks: evaluates the tree\n").unwrap();
-        let stand_ins = StandIns::new("rerun-speaks-unended", "machine");
-        let spoke = stand_ins.with(nothing, |manager| {
-            speaks_with(&root, folder, "c1", &[], manager)
-        });
-        let _ = std::fs::remove_dir_all(&root);
-        assert!(
-            spoke,
-            "a run that goes on as another tree's unit didn't speak for its head"
-        );
+        let clean = b"changed-checks: evaluates the tree\n".as_slice();
+        let torn = [b"along \xff the way\n", ending("c1", Some(0)).as_bytes()].concat();
+        for (name, words, speaks, what) in [
+            ("speaks-unended", Some(clean), true, "a run that goes on"),
+            ("speaks-unread", None, true, "a run whose log can't be read"),
+            ("speaks-torn", Some(&*torn), false, "a run that passed"),
+        ] {
+            let root = state(name);
+            let log = log(&root, "c1");
+            std::fs::create_dir_all(log.parent().unwrap()).unwrap();
+            match words {
+                Some(words) => std::fs::write(&log, words).unwrap(),
+                None => std::fs::create_dir(&log).unwrap(),
+            }
+            let stand_ins = StandIns::new(&format!("rerun-{name}"), "machine");
+            let spoke = stand_ins.with(nothing, |manager| {
+                speaks_with(&root, folder, "c1", &[], manager)
+            });
+            let _ = std::fs::remove_dir_all(&root);
+            assert_eq!(
+                spoke, speaks,
+                "{name}: whether {what} as another tree's unit speaks for its head was misread"
+            );
+        }
     }
 
     #[test]
