@@ -39172,6 +39172,71 @@ exec sleep 30 >/dev/null 2>&1
         );
     }
 
+    /// A presence that says parked and hosted and names no host, with
+    /// the wake file it names where it names one.
+    fn parked_saying_hosted(wake: Option<&str>) -> store::Presence {
+        let mut body = json!({
+            "session": "01a1",
+            "addresses": ["4UHC5Q"],
+            "at": "2026-11-11T02:00:00Z",
+            "state": "parked",
+            "owner": {"pid": P4242},
+            "hosted": {"conversation": "c7"},
+        });
+        if let Some(wake) = wake {
+            body["wake"] = json!(wake);
+        }
+        store::Presence {
+            session: "01a1".to_owned(),
+            body: body.into(),
+            elsewhere: None,
+            lives: false,
+            unreachable_since: None,
+        }
+    }
+
+    /// A holder here as `id`, whose program is `pid` and runs `command`.
+    fn holder_running(id: &str, pid: u32, command: &[&str], parked: bool) -> hold::Held {
+        hold::Held {
+            id: id.to_owned(),
+            command: command.iter().map(|&word| word.to_owned()).collect(),
+            folder: "/home/jitsusama".into(),
+            holder: 1,
+            pid,
+            parked,
+            since: "2026-11-11T02:00:00Z".to_owned(),
+            windows: Vec::new(),
+        }
+    }
+
+    // Our council on the change above (8 December): a presence that
+    // says it is hosted is held by no holder's word, so what the node
+    // saw hold it is a join the session names of itself. Asked of that
+    // one, a session read as kept parked wherever the joining holder
+    // had parked, and a carry would wake and record a stranger's
+    // holder.
+    #[test]
+    fn a_park_that_says_hosted_and_names_no_host_is_kept_by_no_join_it_names() {
+        let presence = parked_saying_hosted(None);
+        let held = [holder_running(
+            "5b992038",
+            7003,
+            &["pi", "--session", "c7"],
+            true,
+        )];
+        let session = session_held(&presence, "skiff", &held).expect("a session here");
+        assert_eq!(
+            (session.host.as_deref(), session.held.as_deref()),
+            (None, Some("5b992038")),
+            "it names no host, and the join it names is what the node saw hold it"
+        );
+        assert_eq!(
+            unparked(&session, &held),
+            Some("is parked where no holder or host would wake it"),
+            "a join the session names of itself says nothing of its park"
+        );
+    }
+
     #[test]
     fn a_hosted_session_is_in_the_window_its_join_holds() {
         let presence = store::Presence {
