@@ -175,8 +175,16 @@ Programs run beside the repository rather than built into the command:
   Where `CARGO_TARGET_DIR` is set it lays main's code and builds it in
   a place kept under that folder, `red-first-kept/1` to `4`, whatever
   tree asks: the compiler keeps its work by the path a tree is built
-  at, so a path that stays builds in some two minutes what a new one
-  builds in eight. One run holds a place at a time, by `flock`; with
+  at, so a path that stays is built on what the last run left. It
+  builds main's code its own way, with no debug lines, the units of
+  machine code unmerged, and the compiler checking the crate's own
+  targets on as many threads as the build has jobs, sixteen at most
+  (`RED_FIRST_THREADS` says another count, and 1 none): measured on
+  8 December 2026, the library's tests built cold, one main on and
+  five mains on took 511 s, 232 s and 383 s as the crate builds, and
+  198 s, 82 s and 122 s so. A compiler that breaks on its threads is
+  run once more on one, and the run says so.
+  One run holds a place at a time, by `flock`; with
   all four held, or no `flock`, it builds in a folder of the asking
   tree's own, as every run did before. Either way a build folder
   trees share never holds main's code as a tree's build, and a run

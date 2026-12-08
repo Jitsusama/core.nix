@@ -25,8 +25,8 @@
 # built in a place kept under it, `red-first-kept` and a number: the
 # tree at its `tree`, the build in its `built`. The compiler keeps its
 # work by the path a tree is built at, so main's code laid at a path
-# that stays builds in some two minutes what the same code laid at a
-# new one builds in eight. Until the change after 8 December 2026 the
+# that stays is built on what the last run left, where the same code
+# laid at a new one is built cold. Until the change after 8 December 2026 the
 # folder was named for the tree asked in and main's code laid under
 # TMPDIR, so every run built it cold. One run holds a place at a time,
 # by a lock on its `lock` that ends with the run however it ends. A
@@ -147,7 +147,8 @@
 # reads a path given it as from the folder it is run in.
 #
 # RED_FIRST_CARGO names the cargo to run, and RED_FIRST_FLOCK the flock,
-# for this script's own tests.
+# for this script's own tests. RED_FIRST_THREADS says how many threads
+# the compiler checks the crate on, where the build's jobs shouldn't.
 set -euo pipefail
 # What a writer's shell may hold that bends what git reads here: how
 # a path asked for is matched, which left `*.rs` matching no file,
@@ -759,6 +760,42 @@ else
   echo "red-first: CARGO_TARGET_DIR names no build folder, so main's code is built in a" \
     "folder that goes with this run; name one and the next run builds on this one's." >&2
 fi
+# How main's code is built here, which is this check's own build and
+# no tree's: with no debug lines, which a test's result doesn't read
+# and which took a third of a cold build; with the units of machine
+# code left one to a module, since merged to the crate's own count
+# they are merged anew by size and none is kept once main has moved;
+# and with the compiler's own checking on as many threads as the
+# build has jobs, sixteen at most. The last is a setting the compiler
+# takes only where it is told it may, so it is told for the crate's
+# own targets alone, by a program cargo runs the compiler through for
+# those, kept beside the build so cargo sees the same one each run:
+# what the crate depends on is built as ever. Measured on
+# 8 December 2026, the library's tests built on sixteen cores, cold,
+# then one main on, then five mains on: 511 s, 232 s and 383 s as the
+# crate has it, 198 s, 82 s and 122 s so. A shell that names such a
+# program itself keeps its own, and RED_FIRST_THREADS=1 builds on one
+# thread.
+export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0
+export CARGO_PROFILE_DEV_CODEGEN_UNITS=10000 CARGO_PROFILE_TEST_CODEGEN_UNITS=10000
+threads=${RED_FIRST_THREADS:-${CARGO_BUILD_JOBS:-}}
+[[ ${threads} =~ ^[0-9]{1,4}$ ]] || threads=$(getconf _NPROCESSORS_ONLN 2> /dev/null) || threads=1
+[[ ${threads} =~ ^[0-9]{1,4}$ ]] || threads=1
+threads=$((10#${threads}))
+((threads <= 16)) || threads=16
+through=""
+if ((threads > 1)) && [[ -z ${RUSTC_WORKSPACE_WRAPPER:-} ]]; then
+  through=${red}/compiler
+  if [[ -n ${CARGO_TARGET_DIR:-} ]] && mkdir -p "${CARGO_TARGET_DIR}" 2> /dev/null; then
+    through=${CARGO_TARGET_DIR}/red-first-compiler
+  fi
+  printf '%s\n' '#!/bin/sh' \
+    "# Written by red-first.sh: the compiler, for the crate's own targets, on ${threads} threads." \
+    "RUSTC_BOOTSTRAP=1 exec \"\$@\" -Zthreads=${threads}" > "${through}.$$"
+  chmod +x "${through}.$$"
+  mv -f "${through}.$$" "${through}"
+  export RUSTC_WORKSPACE_WRAPPER="${through}"
+fi
 # The clone takes no template and names no folder of hooks, so no
 # hook of the shell's or of a writer's own settings runs in it:
 # until the change after 7 December 2026's second a folder of
@@ -1182,10 +1219,25 @@ fi
 # target given none. A run that says a result but not that cargo
 # compiled the tree laid here read another build's, as a tree did on
 # 5 December, so it isn't judged.
+broke='^ *error: (internal compiler error|the compiler unexpectedly panicked)'
+broke+='|^ *error: (the option .Z. is only accepted|unknown (unstable|debugging) option)'
+broke+='|^ *process didn.t exit successfully: .*\(signal: '
 run() {
   anothers
   ran=$(CARGO_TERM_QUIET=false "${cargo}" test --no-fail-fast "$@" -- "${asked[@]}" 2>&1) ||
     true
+  # A compiler that broke on its threads, or wouldn't take them, has
+  # said nothing of the code: it is run once more as it comes. What
+  # it says of code it can't compile never opens as these lines do.
+  if [[ -n ${through} ]] && grep -qE "${broke}" <<< "${ran}"; then
+    echo "red-first: the compiler broke building main's code on ${threads} threads, saying:" >&2
+    grep -E "${broke}" <<< "${ran}" | sed -n '1,3p' >&2
+    echo "red-first: so it is built once more on one, which takes some minutes longer." >&2
+    through=""
+    unset RUSTC_WORKSPACE_WRAPPER
+    ran=$(CARGO_TERM_QUIET=false "${cargo}" test --no-fail-fast "$@" -- "${asked[@]}" 2>&1) ||
+      true
+  fi
   if [[ ${ran} == *"error: could not compile"* || ${ran} == *$'\nerror['* ]]; then
     echo "Can't judge: main's code with HEAD's tests doesn't compile:"
     grep -E '^error' <<< "${ran}" || true
