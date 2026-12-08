@@ -808,6 +808,13 @@ fn the_finder_lists_a_cell_he_was_in_that_took_a_turn_since_until_a_window_shows
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     running.until("the mirror, in the window", |rows| rows[0] == "the mirror");
     running.closes();
+    // The window wrote what it showed: the gate it opened on and the
+    // mirror it went to, each at the turn the node says of it.
+    let kept = std::fs::read_to_string(seen.join("harbour")).expect("what he saw, kept");
+    for shown in ["GATE01 2026-12-08T10:00:00", "MIRROR 2026-12-08T10:00:00"] {
+        let wrote = kept.lines().any(|line| line.starts_with(shown));
+        assert!(wrote, "the window didn't keep {shown:?}: {kept:?}");
+    }
     let next = running.again(&["gate"]);
     out_a_level(&next);
     next.until("no cell he was in changed", |rows| {

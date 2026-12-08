@@ -21,9 +21,9 @@ use crate::node;
 /// cells kept could fill, each an address and an instant.
 const LONGEST: u64 = 64 * 1024;
 
-/// The most cells the file keeps. Past it the ones whose turns were
-/// seen longest ago are let go: a cell he hasn't been in since that
-/// many others is one he follows no more.
+/// The most cells the file keeps. Past it the ones whose last turns
+/// are oldest are let go: a cell that has taken none since that many
+/// others have is one he follows no more.
 const MOST: usize = 512;
 
 /// What he has seen of each cell, and where that's kept.
@@ -73,8 +73,14 @@ impl Seen {
         for line in whole.lines() {
             let mut words = line.split_whitespace();
             if let Some(address) = words.next() {
-                let turn = words.next().and_then(cells::instant);
-                self.take(address, turn.unwrap_or_default());
+                // No second word is a cell seen before it took any
+                // turn. One that isn't an instant is nothing this
+                // wrote: read as no turn it would list its cell as
+                // changed for good, so the line is left out.
+                let turn = words.next().map_or(Some(String::new()), cells::instant);
+                if let Some(turn) = turn {
+                    self.take(address, turn);
+                }
             }
         }
     }
@@ -243,13 +249,15 @@ mod tests {
         let state = State::of("seen-odd");
         let folder = state.0.join("portal/seen");
         fs::create_dir_all(&folder).expect("the folder kept in");
-        // A line with no turn that reads as one is a cell seen before
-        // any; a last line that doesn't end is left out whole.
-        let odd = format!("\n \nGATE01 yesterday\nMIRROR {TEN}\nROOMS1 {NINE}");
+        // A line whose turn doesn't read as one is left out, as is a
+        // last line that doesn't end; a line with no turn is a cell
+        // seen before it took any.
+        let odd = format!("\n \nGATE01 yesterday\nDRAWER\nMIRROR {NINE}\nROOMS1 {NINE}");
         fs::write(folder.join("home"), odd).expect("an odd file");
         let seen = home(&state);
-        assert!(seen.changed("GATE01", Some(NINE)), "a turn unread is none");
-        assert!(!seen.changed("MIRROR", Some(TEN)), "a whole line");
+        assert!(!seen.changed("GATE01", Some(TEN)), "a turn unread was one");
+        assert!(seen.changed("DRAWER", Some(NINE)), "no turn wasn't none");
+        assert!(seen.changed("MIRROR", Some(TEN)), "a whole line unread");
         assert!(!seen.changed("ROOMS1", Some(TEN)), "a line that didn't end");
         fs::write(folder.join("home"), [0xff, b'\n']).expect("no words");
         assert!(!home(&state).changed("GATE01", Some(TEN)), "not words");
