@@ -34344,6 +34344,46 @@ mod tests {
         );
     }
 
+    // Council 000152 (F1): a store can let a session go and answer an
+    // error, as the folders do where its leases can't be let go after
+    // the file went. The try after finds nothing to let go, so a link
+    // that dropped its reading only for an end that answered well kept
+    // the reading, and the session's last words waited and were let
+    // go though the record held it. The end is carried out twenty
+    // seconds after it is heard and the reading made before it stands
+    // a minute, which is what has the line find that reading still
+    // standing: with an end held as long as a reading stands, this
+    // would tell the two orders apart no longer.
+    #[tokio::test(start_paused = true)]
+    async fn a_session_let_go_by_an_end_that_failed_has_its_last_words_taken() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_tern_end, _tern_reading, mut tern_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        let both = [lane(), lane_of("lane02", &["SAK9G2"])];
+        says(&mut tern_writing, &both).await;
+        until(&skiff, |store| standing(store, "lane02")).await;
+        says(&mut tern_writing, &[ends("lane01"), present("another")]).await;
+        until(&skiff, |store| !standing(store, "lane01")).await;
+        let first = recent(0, "SAK9FZ", 1);
+        says(&mut tern_writing, &[signed(&first, "SAK9FZ")]).await;
+        until(&skiff, |store| store.message(&first).is_some()).await;
+
+        skiff.fail_removes_late(true);
+        says(&mut tern_writing, &[ends("lane02"), present("third")]).await;
+        until(&skiff, |store| !standing(store, "lane02")).await;
+        assert_eq!(skiff.removes_failed(), 1, "its end failed once it went");
+        let (second, after) = (recent(0, "SAK9G2", 2), recent(0, "another", 3));
+        let lines = [signed(&second, "SAK9G2"), signed(&after, "another")];
+        says(&mut tern_writing, &lines).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        assert!(
+            skiff.message(&second).is_some(),
+            "a session an end that failed let go had its last words wait on an old reading"
+        );
+    }
+
     // Council 000150 (F1, F8): the line that says a word was taken on
     // a presence gone is the one trace of it, and no test read it. It
     // is said of the first line a name signs so over a link, by that

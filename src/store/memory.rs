@@ -102,7 +102,11 @@ struct Held {
     /// How removing a machine's presence fails, while it does, as a
     /// folder the account can't write does.
     removes_fail: Option<io::ErrorKind>,
-    /// How many removals of a machine's presence have failed so.
+    /// How removing a machine's presence fails once the presence has
+    /// gone, while it does ([`Memory::fail_removes_late`]).
+    removes_fail_late: Option<io::ErrorKind>,
+    /// How many removals of a machine's presence have failed, before
+    /// anything moved or once the presence had gone.
     removes_failed: usize,
     linked: BTreeMap<String, i64>,
     /// Until when each machine was sent every line of this one's own.
@@ -535,6 +539,16 @@ impl Memory {
     /// as `failing` says.
     pub fn fail_removes(&self, failing: bool) {
         self.held().removes_fail = failing.then_some(io::ErrorKind::PermissionDenied);
+    }
+
+    /// Has every removal of a machine's presence it carries fail once
+    /// the presence has gone, or work again, as `failing` says: the
+    /// presence is let go and told as moved, and the removal answers
+    /// an error, as the folders do where the file is gone and the
+    /// session's leases then can't be let go. A removal of a session
+    /// it doesn't carry lets nothing go and fails in nothing.
+    pub fn fail_removes_late(&self, failing: bool) {
+        self.held().removes_fail_late = failing.then_some(io::ErrorKind::NotADirectory);
     }
 
     /// Has every write of a machine's record fail, or work again, as
@@ -1393,10 +1407,15 @@ impl Store for Memory {
                     ..presence
                 });
             }
-            if held.holds_for(session, machine) {
+            let late = held.removes_fail_late;
+            if late.is_none() && held.holds_for(session, machine) {
                 held.holdings.remove(session);
             }
             held.tell(&Change::Presence);
+            if let Some(kind) = late {
+                held.removes_failed += 1;
+                return Err(io::Error::new(kind, "its leases can't be let go"));
+            }
         }
         Ok(())
     }

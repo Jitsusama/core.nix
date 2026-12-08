@@ -7969,6 +7969,98 @@ mod tests {
         );
     }
 
+    /// Holds `store` to what [`Store::presence_moved`] says of an
+    /// end: the count stays across one that lets nothing go, a
+    /// session never kept or one kept as another machine's, and has
+    /// moved once one that lets a presence go returns.
+    fn moves_only_where_an_end_lets_go(store: &impl Store) {
+        store
+            .put_presence("there", "kestrel", &json!({"session": "there"}))
+            .expect("the Mac's session is kept");
+        let before = store.presence_moved();
+        (store.remove_presence("never", "kestrel")).expect("an end of a session never kept");
+        (store.remove_presence("there", "tern")).expect("an end as another machine's");
+        assert_eq!(
+            store.presence_moved(),
+            before,
+            "an end that let nothing go moved the count of presence"
+        );
+        (store.remove_presence("there", "kestrel")).expect("let go");
+        assert_ne!(
+            store.presence_moved(),
+            before,
+            "an end that let a presence go left the count where it was"
+        );
+    }
+
+    // Council 000152 (F2, F7, F11): a link reads the count on either
+    // side of an end it hears, to drop what it read of the sessions
+    // gone only where the end let one go, and nothing held either
+    // store to that. A store moving it for an end of none has every
+    // such end buy a reading of the record again; one that moves it
+    // after the call returns has a real end missed.
+    #[test]
+    fn the_count_of_presence_moves_across_an_end_only_where_it_lets_one_go() {
+        let (_dir, store) = store();
+        moves_only_where_an_end_lets_go(&store);
+    }
+
+    #[test]
+    fn the_fakes_count_of_presence_moves_across_an_end_only_where_it_lets_one_go() {
+        moves_only_where_an_end_lets_go(&crate::store::memory::Memory::default());
+    }
+
+    // Council 000152 (F1): the presence goes before the leases are
+    // let go, so an end can let a session go and answer an error. The
+    // count has moved by then, which is how a link learns the session
+    // went though its end failed.
+    #[test]
+    fn an_end_that_fails_once_the_presence_went_has_moved_the_count_of_presence() {
+        let (_dir, store) = store();
+        store
+            .put_presence("there", "kestrel", &json!({"session": "there"}))
+            .expect("the Mac's session is kept");
+        // A file where the leases' folder would be opens as no folder.
+        let leases = store.leases();
+        let _ = fs::remove_dir_all(&leases);
+        fs::write(&leases, b"").expect("a file in the folder's place");
+        let before = store.presence_moved();
+        let ended = store.remove_presence("there", "kestrel");
+        assert!(ended.is_err(), "its leases couldn't be let go: {ended:?}");
+        assert!(held_of(&store, "there").is_none(), "its presence is let go");
+        assert!(
+            store.gone().iter().any(|gone| gone.session == "there"),
+            "and it is kept among the sessions gone, which a reading anew finds"
+        );
+        assert_ne!(
+            store.presence_moved(),
+            before,
+            "an end that let a presence go and then failed left the count where it was"
+        );
+    }
+
+    #[test]
+    fn the_fakes_end_that_fails_late_has_let_the_presence_go_and_moved_the_count() {
+        let store = crate::store::memory::Memory::default();
+        store
+            .put_presence("there", "kestrel", &json!({"session": "there"}))
+            .expect("the Mac's session is kept");
+        store.fail_removes_late(true);
+        let before = store.presence_moved();
+        (store.remove_presence("never", "kestrel")).expect("an end of none fails in nothing");
+        assert_eq!(store.presence_moved(), before, "and moves nothing");
+        let ended = store.remove_presence("there", "kestrel");
+        assert!(ended.is_err(), "the end fails as it was set to: {ended:?}");
+        assert!(held_of(&store, "there").is_none(), "its presence is let go");
+        assert!(
+            store.gone().iter().any(|gone| gone.session == "there"),
+            "and it is kept among the sessions gone, as the folders keep it"
+        );
+        assert_ne!(store.presence_moved(), before, "and the count has moved");
+        assert_eq!(store.removes_failed(), 1, "the failure is counted");
+        (store.remove_presence("there", "kestrel")).expect("tried again, nothing is left to fail");
+    }
+
     #[test]
     fn a_claim_is_held_by_one_at_a_time() {
         let (_dir, store) = store();
