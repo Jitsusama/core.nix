@@ -2830,14 +2830,21 @@ fn lost_told_beside(runs: &Path, realm: &str) -> ended::lost::Telling {
 /// Joel's own window does once its pi handed it to a host.
 fn session_held(presence: &store::Presence, machine: &str, held: &[hold::Held]) -> Option<Session> {
     let mut session = mesh::session(presence, machine)?;
-    let holding = mesh::held_by(presence, held).or_else(|| mesh::joined_by(presence, held));
-    if let Some(one) = holding {
+    if let Some(one) = hold_of(presence, held) {
         session.held = Some(one.id.clone());
         // A held session is in whichever window joined it last and is
         // still joined, or in none.
         session.window = one.windows.last().cloned();
     }
     Some(session)
+}
+
+/// What of `held` holds `presence`'s session here, or joins it.
+fn hold_of<'held>(
+    presence: &store::Presence,
+    held: &'held [hold::Held],
+) -> Option<&'held hold::Held> {
+    mesh::held_by(presence, held).or_else(|| mesh::joined_by(presence, held))
 }
 
 /// Tells each machine within this one, as its configuration declares
@@ -6638,6 +6645,173 @@ impl Reads {
 struct Judgements {
     begun: std::sync::atomic::AtomicU64,
     ended: watch::Sender<u64>,
+    /// What the last judgement to set the sessions made of each
+    /// presence, which the next keeps where it stands.
+    last: Mutex<KeptSessions>,
+}
+
+impl Judgements {
+    /// What the last judgement to set the sessions made.
+    fn last(&self) -> KeptSessions {
+        let last = self.last.lock();
+        last.unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Sets `state`'s sessions to those `judged` holds, one for each of
+    /// `presences` in their order, each with whether it was made again,
+    /// and keeps them for the next judgement: the events of what
+    /// changed, came or went.
+    ///
+    /// Only those made again are given the state to compare, where it
+    /// still holds what `last`, the judgement these were kept from,
+    /// set, and no two presences make a session of one id, then or
+    /// now. Anywhere else every session is given it, as each judgement
+    /// gave them before any was kept: where another judgement set them
+    /// since, this one may have read before it did, and of two
+    /// presences that say one session the later stands.
+    fn set(
+        &self,
+        state: &mut State,
+        presences: &[store::Presence],
+        judged: Vec<(Arc<KeptSession>, bool)>,
+        last: &KeptSessions,
+    ) -> Vec<Event> {
+        let sessions = || judged.iter().filter_map(|(one, _)| one.session.as_ref());
+        let mut ids = HashSet::new();
+        let apart = sessions().all(|session| ids.insert(session.id.as_str()));
+        let events = if apart && last.apart && last.set == state.sessions_set() {
+            let moved: Vec<Session> = (judged.iter().filter(|(_, moved)| *moved))
+                .filter_map(|(one, _)| one.session.clone())
+                .collect();
+            #[cfg(test)]
+            judged_tally::compared(moved.len());
+            state.set_moved(|id| ids.contains(id), moved)
+        } else {
+            let all: Vec<Session> = sessions().cloned().collect();
+            #[cfg(test)]
+            judged_tally::compared(all.len());
+            state.set_sessions(all)
+        };
+        let by_presence: HashMap<String, Arc<KeptSession>> = (presences.iter().zip(judged))
+            .map(|(presence, (one, _))| (presence.session.clone(), one))
+            .collect();
+        #[cfg(test)]
+        judged_tally::keeps(by_presence.len());
+        let kept = KeptSessions {
+            set: state.sessions_set(),
+            apart,
+            by_presence: Arc::new(by_presence),
+        };
+        let last = self.last.lock();
+        *last.unwrap_or_else(std::sync::PoisonError::into_inner) = kept;
+        events
+    }
+}
+
+/// What the last judgement to set the sessions made of every presence
+/// it read, and of none that had gone.
+#[derive(Clone, Default)]
+struct KeptSessions {
+    /// How many times the state's sessions had been set once it set
+    /// them, so a judgement kept from it knows whether the state still
+    /// holds what it set.
+    set: u64,
+    /// Whether no two of its presences made a session of one id.
+    apart: bool,
+    /// What it made of each presence, by the session the presence is
+    /// kept as.
+    by_presence: Arc<HashMap<String, Arc<KeptSession>>>,
+}
+
+/// The starter and the naming the book of starts gives a session's
+/// hold, each where it gives one.
+type BookLine = (Option<String>, Option<starts::Naming>);
+
+/// What a judgement made of one presence, with all that shaped it: the
+/// presence as its store read it, the hold found of it and what the
+/// book names that hold. A later judgement that finds each as it was
+/// keeps the session, and neither makes it nor compares it again; one
+/// that finds any moved makes it again.
+///
+/// The body is held as its store shares it, so a presence stands only
+/// while its store reads it as the same body: one written again as it
+/// was is made again, and found the same.
+struct KeptSession {
+    body: Arc<serde_json::Value>,
+    lives: bool,
+    elsewhere: Option<String>,
+    unreachable_since: Option<i64>,
+    /// The hold found of it, and the window that joined that last.
+    holding: Option<(String, Option<crate::record::Window>)>,
+    /// What the book named its hold.
+    book: BookLine,
+    /// The session made of it, as the state was given it: none where
+    /// the presence is no session.
+    session: Option<Session>,
+}
+
+impl KeptSession {
+    /// What a judgement made of `presence`, held by `holding` and
+    /// named as `book`: `session`.
+    fn of(
+        presence: &store::Presence,
+        holding: Option<&hold::Held>,
+        book: BookLine,
+        session: Option<Session>,
+    ) -> Self {
+        Self {
+            body: Arc::clone(&presence.body),
+            lives: presence.lives,
+            elsewhere: presence.elsewhere.clone(),
+            unreachable_since: presence.unreachable_since,
+            holding: holding.map(|one| (one.id.clone(), one.windows.last().cloned())),
+            book,
+            session,
+        }
+    }
+
+    /// Whether `presence`, held by `holding`, is as it was when this
+    /// was made of it.
+    fn stands(&self, presence: &store::Presence, holding: Option<&hold::Held>) -> bool {
+        let held = self.holding.as_ref();
+        Arc::ptr_eq(&self.body, &presence.body)
+            && self.lives == presence.lives
+            && self.elsewhere == presence.elsewhere
+            && self.unreachable_since == presence.unreachable_since
+            && held.map(|(id, window)| (id.as_str(), window.as_ref()))
+                == holding.map(|one| (one.id.as_str(), one.windows.last()))
+    }
+
+    /// Whether the book named its hold as `starter` and `naming` say.
+    fn named_as(&self, starter: Option<&str>, naming: Option<&starts::Naming>) -> bool {
+        self.book.0.as_deref() == starter && self.book.1.as_ref() == naming
+    }
+}
+
+/// What a judgement makes of one presence before the book names it.
+enum First<'held> {
+    /// What the last judgement made of it, which stands unless the
+    /// book names its hold otherwise now.
+    Stands(Arc<KeptSession>),
+    /// The hold found of it and the session made of it again.
+    Made(Option<&'held hold::Held>, Option<Box<Session>>),
+}
+
+impl First<'_> {
+    /// The session it holds, where its presence is one.
+    fn session(&self) -> Option<&Session> {
+        match self {
+            Self::Stands(kept) => kept.session.as_ref(),
+            Self::Made(_, made) => made.as_deref(),
+        }
+    }
+
+    /// The machine and hold its session names, where it names one.
+    fn claim(&self) -> Option<(&str, &str)> {
+        let session = self.session()?;
+        Some((session.machine.as_str(), session.held.as_deref()?))
+    }
 }
 
 /// How many sessions the judgements run on this thread made from their
@@ -7696,34 +7870,26 @@ fn claims(sessions: &[Session]) -> impl Iterator<Item = (&str, &str)> {
         .filter_map(|session| Some((session.machine.as_str(), session.held.as_deref()?)))
 }
 
-/// `sessions` named as this node's book of `starts` names them: the cell
-/// that started each, the title its start gave it, the owner its asker
-/// named, the quest its starter worked on and who its asker said asked
-/// for its cell, by its machine and hold.
+/// `session`, which names a hold, named as `line`, what this node's
+/// book of starts gives that hold on its machine: the cell that started
+/// it, the title its start gave it, the owner its asker named, the quest
+/// its starter worked on and who its asker said asked for its cell.
 /// The book names the starts this node was asked, on this machine or
 /// relayed to another; past it, a session elsewhere keeps the starter
 /// its own machine's book told the link, and its window's name. A hold
 /// two sessions claim is named by neither, since the book can't say
-/// which of them it started. Only the presences and the book are read,
-/// so it runs wherever the sessions are judged.
-fn named_by_book(sessions: &mut [Session], starts: &starts::Starts) {
-    let starters = starts.starters().but_shared(claims(sessions));
-    let named = starts.named().but_shared(claims(sessions));
-    for session in sessions {
-        let Some(held) = session.held.as_deref() else {
-            continue;
-        };
-        let started_by = starters.of(&session.machine, held).map(str::to_owned);
-        let naming = named
-            .of(&session.machine, held)
-            .cloned()
-            .unwrap_or_default();
-        session.started_by = started_by.or(session.started_by.take());
-        session.title = naming.title.or(session.title.take());
-        session.owner = naming.owner;
-        session.starter_quest = naming.quest;
-        session.made_by = naming.made_by.map(Box::new);
-    }
+/// which of them it started, so `line` is read from a book held to the
+/// holds one session claims ([`starts::Starters::but_shared`]). Only
+/// the presences and the book are read, so it runs wherever the
+/// sessions are judged.
+fn named_by(session: &mut Session, line: &BookLine) {
+    let (starter, naming) = line.clone();
+    let naming = naming.unwrap_or_default();
+    session.started_by = starter.or(session.started_by.take());
+    session.title = naming.title.or(session.title.take());
+    session.owner = naming.owner;
+    session.starter_quest = naming.quest;
+    session.made_by = naming.made_by.map(Box::new);
 }
 
 /// The cells of `machine` that work on a quest, each with what its forage
@@ -8310,28 +8476,97 @@ impl<S: Store> Shared<S> {
         matches!(tokio::time::timeout(within, judged).await, Ok(Ok(())))
     }
 
+    /// The session made of `presence`, held as `held` holds it, with
+    /// the words that join it, before the book names it.
+    fn made(&self, presence: &store::Presence, held: &[hold::Held]) -> Option<Session> {
+        let mut session = session_held(presence, &self.machine, held)?;
+        #[cfg(test)]
+        judged_tally::made();
+        session.attach = self.attach(&session);
+        Some(session)
+    }
+
+    /// What `last`, the last judgement, made of `presence` where that
+    /// stands, held as `held` holds it, and else the session made of it
+    /// again.
+    ///
+    /// A session on another machine is joined through the link that
+    /// reaches it, which comes and goes with nothing of its presence
+    /// moving, so one stands only while the words that join it do.
+    fn judged_first<'held>(
+        &self,
+        presence: &store::Presence,
+        held: &'held [hold::Held],
+        last: &KeptSessions,
+    ) -> First<'held> {
+        let holding = hold_of(presence, held);
+        let joined = |session: &Session| {
+            session.machine == self.machine || self.attach(session) == session.attach
+        };
+        let kept = (last.by_presence.get(&presence.session))
+            .filter(|kept| kept.stands(presence, holding))
+            .filter(|kept| kept.session.as_ref().is_none_or(joined));
+        match kept {
+            Some(kept) => First::Stands(Arc::clone(kept)),
+            None => First::Made(holding, self.made(presence, held).map(Box::new)),
+        }
+    }
+
+    /// What a judgement makes of `presence` once the `book` of starts,
+    /// its starters and its namings, names `first`, what it made of it
+    /// before: what the last judgement made where the book names its
+    /// hold as it did, which is not made again, and else the session
+    /// made of it and named, which is.
+    fn judged_named(
+        &self,
+        presence: &store::Presence,
+        held: &[hold::Held],
+        first: First<'_>,
+        book: &(starts::Starters, starts::Named),
+    ) -> (Arc<KeptSession>, bool) {
+        let claim = first.claim();
+        let starter = claim.and_then(|(machine, held)| book.0.of(machine, held));
+        let naming = claim.and_then(|(machine, held)| book.1.of(machine, held));
+        let (holding, made) = match first {
+            First::Stands(kept) if kept.named_as(starter, naming) => return (kept, false),
+            First::Stands(_) => (hold_of(presence, held), self.made(presence, held)),
+            First::Made(holding, made) => (holding, made.map(|made| *made)),
+        };
+        let line = (starter.map(str::to_owned), naming.cloned());
+        let session = made.map(|mut session| {
+            if session.held.is_some() {
+                named_by(&mut session, &line);
+            }
+            session
+        });
+        (
+            Arc::new(KeptSession::of(presence, holding, line, session)),
+            true,
+        )
+    }
+
     /// Judges every session again and sends what changed, with what is
-    /// held on this machine, which the node also watches.
+    /// held on this machine, which the node also watches. What the last
+    /// judgement made of a presence is kept where the presence, the
+    /// hold found of it and what the book names that hold all stand
+    /// ([`KeptSession`]), so only the sessions that moved are made again and
+    /// compared with the ones held.
     fn read_sessions(&self) {
         let began = tokio::time::Instant::now();
         let held = hold::held(&self.held);
         let reading = self.store.reading();
-        let mut sessions: Vec<_> = (reading.presences.iter())
-            .filter_map(|presence| {
-                let mut session = session_held(presence, &self.machine, &held)?;
-                #[cfg(test)]
-                judged_tally::made();
-                session.attach = self.attach(&session);
-                Some(session)
-            })
+        let last = self.judgements.last();
+        let first: Vec<_> = (reading.presences.iter())
+            .map(|presence| self.judged_first(presence, &held, &last))
             .collect();
+        let claims = || first.iter().filter_map(First::claim);
         // Before the book names them, so a line it kept past its bound
         // for a hold that has since gone names nothing.
         let here = held
             .iter()
             .map(|one| (self.machine.as_str(), one.id.as_str()));
         let now = jiff::Timestamp::now().as_millisecond();
-        let let_go = self.starts.lives(claims(&sessions).chain(here), now);
+        let let_go = self.starts.lives(claims().chain(here), now);
         if let_go > 0 {
             said!(
                 "the book of starts held more starts past its bound than it may, so it let \
@@ -8339,14 +8574,18 @@ impl<S: Store> Shared<S> {
                  whose start was among them is told as started and asked for by nobody"
             );
         }
-        named_by_book(&mut sessions, &self.starts);
-        // A judgement keeps nothing of what it made.
-        #[cfg(test)]
-        judged_tally::keeps(0);
-        #[cfg(test)]
-        judged_tally::compared(sessions.len());
+        // A hold two sessions claim is named by neither, since the book
+        // can't say which of them it started.
+        let book = (
+            self.starts.starters().but_shared(claims()),
+            self.starts.named().but_shared(claims()),
+        );
+        let judged: Vec<_> = (reading.presences.iter().zip(first))
+            .map(|(presence, first)| self.judged_named(presence, &held, first, &book))
+            .collect();
         let mut inner = self.lock();
-        let events = inner.state.set_sessions(sessions);
+        let presences = &reading.presences;
+        let events = (self.judgements).set(&mut inner.state, presences, judged, &last);
         self.ends.heard(reading.whole && !reading.left_out);
         // Said while the sessions it set are still held, so a look
         // at what a room's seats are owed reads them with this

@@ -19,6 +19,8 @@ pub const KEPT_MESSAGES: usize = 50_000;
 #[derive(Debug, Default)]
 pub struct State {
     sessions: BTreeMap<String, Session>,
+    /// How many times the sessions have been set.
+    sessions_set: u64,
     /// Each shared, so a reader takes them all while the node is locked
     /// by counting each once more, and reads them once it is let go.
     messages: VecDeque<Arc<Message>>,
@@ -71,13 +73,40 @@ impl State {
     /// Takes `sessions` as every session there is, returning an event for
     /// each that changed, came or went.
     pub fn set_sessions(&mut self, sessions: Vec<Session>) -> Vec<Event> {
+        let ids: HashSet<&str> = sessions.iter().map(|one| one.id.as_str()).collect();
+        let gone = self.gone(|id| ids.contains(id));
+        self.settle(gone, sessions)
+    }
+
+    /// Takes `moved` as every session that changed or came since the
+    /// sessions were last set, and each held whose id `stands` does not
+    /// say as one that went: an event for each that changed, came or
+    /// went, as [`Self::set_sessions`] gives them for every session
+    /// there is. Its caller holds that each session it does not give
+    /// stands as the last set left it ([`Self::sessions_set`]).
+    pub fn set_moved(&mut self, stands: impl Fn(&str) -> bool, moved: Vec<Session>) -> Vec<Event> {
+        let gone = self.gone(stands);
+        self.settle(gone, moved)
+    }
+
+    /// How many times the sessions have been set, so whoever keeps what
+    /// it set them from knows whether they are still as it left them.
+    #[must_use]
+    pub fn sessions_set(&self) -> u64 {
+        self.sessions_set
+    }
+
+    /// The ids of the sessions held that `stands` does not say.
+    fn gone(&self, stands: impl Fn(&str) -> bool) -> Vec<String> {
+        let held = self.sessions.keys();
+        held.filter(|id| !stands(id)).cloned().collect()
+    }
+
+    /// Forgets the sessions `gone` and takes each of `sessions` that is
+    /// not held as it is, with an event for each.
+    fn settle(&mut self, gone: Vec<String>, sessions: Vec<Session>) -> Vec<Event> {
+        self.sessions_set += 1;
         let mut events = Vec::new();
-        let gone: Vec<String> = self
-            .sessions
-            .keys()
-            .filter(|id| !sessions.iter().any(|session| &session.id == *id))
-            .cloned()
-            .collect();
         for id in gone {
             self.sessions.remove(&id);
             events.push(Event::SessionForgotten { id });
