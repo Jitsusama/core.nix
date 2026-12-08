@@ -481,12 +481,16 @@ mod tests {
         // answer here is slow, so without their lock each reads none
         // taken before the first is answered, and all take the place.
         let asked = Asked::default();
-        let together = std::sync::Barrier::new(6);
+        let go = AtomicBool::new(false);
         let yeses = AtomicUsize::new(0);
         std::thread::scope(|scope| {
             for _ in 0..6 {
                 scope.spawn(|| {
-                    together.wait();
+                    // Held until all six are started, and no longer
+                    // than the paced while: a thread the host refused
+                    // to start then fails the case, where five held
+                    // at a barrier for a sixth would hang it.
+                    crate::scratch::soon(|| go.load(Ordering::Relaxed));
                     let yes = asked.ask(|under_way| {
                         std::thread::sleep(Duration::from_millis(20));
                         under_way < 1
@@ -494,6 +498,7 @@ mod tests {
                     yeses.fetch_add(usize::from(yes), Ordering::Relaxed);
                 });
             }
+            go.store(true, Ordering::Relaxed);
         });
         assert_eq!(
             yeses.into_inner(),
@@ -510,7 +515,13 @@ mod tests {
         let free = |under_way: usize| under_way == 0;
         assert!(asked.ask(free), "a free place was refused");
         let begun = asked.begun();
-        assert!(!asked.ask(free), "a place taken was given twice");
+        // The first of a run's traces begins without asking, and
+        // takes no place to give back.
+        drop(asked.begun());
+        assert!(
+            !asked.ask(free),
+            "a place taken was given twice, or a trace begun unasked gave one back"
+        );
         drop(begun);
         assert!(asked.ask(free), "a trace that ended kept its place");
         drop(asked.begun());

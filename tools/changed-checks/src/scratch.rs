@@ -82,7 +82,7 @@ mod tests {
     use std::cell::Cell;
 
     #[test]
-    fn what_never_comes_is_waited_for_to_the_limit_and_no_longer() {
+    fn what_never_comes_is_waited_for_to_the_limit_in_five_asks_at_most() {
         let asks = Cell::new(0);
         let began = Instant::now();
         let came = within(Duration::from_millis(20), || {
@@ -92,10 +92,14 @@ mod tests {
         // A sleep lasts at least what it is asked, so the fifth ask
         // comes twenty milliseconds in or later, on any host: more
         // asks mean the wait went past its limit, or didn't sleep.
+        // No fewest is held: a thread kept off the processor for the
+        // whole limit is rightly asked once. Nor is the time waited,
+        // which load stretches: a wait that sleeps too long between
+        // its asks passes here.
         assert!(
-            !came && (2..=5).contains(&asks.get()) && began.elapsed() >= Duration::from_millis(20),
-            "what never came was said to have, was asked for once, was given up early, \
-             or was waited for past the limit: asked {} times",
+            !came && asks.get() <= 5 && began.elapsed() >= Duration::from_millis(20),
+            "what never came was said to have, was given up early, or was asked for \
+             more often than its limit leaves time for: asked {} times",
             asks.get()
         );
     }
