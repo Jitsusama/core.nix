@@ -312,3 +312,13 @@ kept check as it stands at that commit, run once; the check itself
 writes what a window would have seen, since its stand-in node is
 still. Its own README has the table, the keys and what the run
 doesn't show.
+
+## changed-ended-1
+
+Core's branch `jitsusama/changed-ended` at c1304a96df8e (pull
+request 8894): the finder's Changed list holding two cells, one
+of them ended; Return on that one, where the portal's line says
+it has nothing to join; and the list gone in to again, holding
+the other alone. From the kept check as it stands at that commit,
+run once. Its own README has the table, the keys and what the run
+doesn't show.
