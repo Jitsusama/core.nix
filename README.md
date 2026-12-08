@@ -240,3 +240,14 @@ each quest that has a cell, and in again to the first quest's two
 cells. From the kept check as it stands at that commit, run once;
 nothing was changed by hand. Its own README has the table and the
 keys.
+
+## finder-receptors-1
+
+Core's branch `jitsusama/finder-receptors` at e87bf48ce121 (pull
+request 8834): the portal's finder in the account's kitty on niri,
+gone out a level to a list that now names Receptors too, in to
+Receptors, a row for each with what it brought in today, the failing
+one first, and Return on one, which the line says has nothing to
+open. From the kept check as it stands at that commit, run once;
+nothing was changed by hand. Its own README has the table and the
+keys.
