@@ -1241,24 +1241,33 @@ impl Places {
     }
 
     /// Takes back from worker `worker` the gift of quest `id` a
-    /// carry made it ([`Self::give_to_write_for_a_carry`]), as
-    /// [`Self::take_back_a_carrys`] takes a carry's seat: only where
-    /// its mark still reads as the carry's own
+    /// carry made it ([`Self::give_to_write_for_a_carry`]): only
+    /// where its mark still reads as the carry's own
     /// ([`Self::written_for_a_carry`]), looked at and taken holding
     /// this machine's gifts, and keeping no time, since it is no
-    /// person's word that the quest was taken back. What the worker
-    /// holds already stays there, so a carry made again goes on from
-    /// it. Answers whether it was taken.
+    /// person's word that the quest was taken back. The mark alone
+    /// goes. What stands between the two machines of the quest is a
+    /// carry's that comes from the worker, its handover taken from
+    /// there or asked back, which a person's taking back ends
+    /// ([`Self::take_back`]) and a carry out has no word on: taken
+    /// too, that carry's arrivals would be refused, and sessions
+    /// told to end there would start nowhere (G2E0EI's a3674d10, 8
+    /// December 2026). No word that a person gave the quest by hand
+    /// since it was taken back stands beside a carry's own mark,
+    /// since that word makes the mark theirs. What the worker holds
+    /// already stays there, so a carry made again goes on from it.
+    /// Answers whether it was taken.
     ///
     /// # Errors
     ///
-    /// As [`Self::take_back`].
+    /// When this machine's gifts can't be held
+    /// ([`Self::holds_gifts`]), or the mark can't be taken away.
     pub fn take_back_a_carrys_gift(&self, worker: &str, id: &str) -> io::Result<bool> {
         let _gifts = self.holds_gifts()?;
         if !self.written_for_a_carry(worker, id) {
             return Ok(false);
         }
-        self.take_back_held(worker, id).map(|()| true)
+        fs::remove_file(self.given_to(worker).join(id)).map(|()| true)
     }
 
     /// Writes `what` as the mark `mark`, aside as `given.new` in

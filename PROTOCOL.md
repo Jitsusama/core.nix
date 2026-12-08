@@ -7244,8 +7244,9 @@ in order and says each step:
    step is done: its mark under `given` holds the line `write for a
    carry`, served as one given to write is, and a step whose wait for
    the done files fails takes it back, keeping no time as a person's
-   taking back does, and says so in its line, or says that it stands
-   and how a person takes it back where it couldn't be. What the worker holds by
+   taking back does and leaving what a carry that comes from the
+   worker marked, and says so in its line, or says that it stands and
+   how a person takes it back where it couldn't be. What the worker holds by
    then stays there. A gift that stood before the carry is left, and
    so is one a person gave since, by `--write`, `--seat` or sharing
    the quest with the worker again, each of which writes the mark as
