@@ -63,6 +63,7 @@ pub mod hands;
 mod held_once;
 mod hyphae;
 mod interest;
+mod last_words;
 mod late;
 mod left_out;
 mod line;
@@ -1841,6 +1842,7 @@ async fn run_paced(
         carried: HashSet::new(),
         unkept: BTreeMap::new(),
         waiting: taken_up,
+        last_words: last_words::LastWords::default(),
         ending: BTreeMap::new(),
         lived: HashSet::new(),
         keeps: Keeps::of(worker || releases),
@@ -4699,6 +4701,9 @@ struct End<S: Store> {
     /// they came, each judged again as its presences come and at each
     /// look, and let go once it has waited long enough ([`waiting`]).
     waiting: waiting::Waiting,
+    /// The names a worker's sessions gone from it answered to, by
+    /// which their last words are taken ([`last_words`]).
+    last_words: last_words::LastWords,
     /// The sessions a worker said ended, or had and left out of a Have,
     /// that this end, a home node's, hasn't yet let go ([`HeldEnd`]). A
     /// worker's node on an older build reads its own fenced session as
@@ -6890,7 +6895,9 @@ impl<S: Store> End<S> {
     /// no words in the mouth of a session another machine holds, nor say
     /// what no session said. One from a session of the worker's own
     /// between its presences waits for the next ([`waiting`]), and is
-    /// taken only once it stands; one signed with a name a session
+    /// taken only once it stands, but for one a session gone from the
+    /// worker answered to, which is the last that session said and is
+    /// taken as it comes ([`last_words`]); one signed with a name a session
     /// elsewhere answers to, between its presences or not, is refused
     /// as it comes. One that waited already and is found so since may
     /// wait on, to be refused here once somebody can be told
@@ -6972,7 +6979,25 @@ impl<S: Store> End<S> {
             );
             return Some(Untaken::Dropped(why));
         }
-        (!its_own).then_some(Untaken::Waits)
+        if its_own {
+            return None;
+        }
+        // Judged last, so a name a session elsewhere holds now is
+        // refused whoever answered to it before.
+        if !(self.last_words).answers(&self.store, &self.other, from) {
+            return Some(Untaken::Waits);
+        }
+        if self.last_words.first(from) {
+            said!(
+                "{} said {} as {}, which holds no presence through it and which a session \
+                 gone from it within the week answered to, so it is taken as that \
+                 session's last words, as each more it signs so over this link is, unsaid",
+                self.other,
+                id_said(id),
+                cut(from)
+            );
+        }
+        None
     }
 
     /// Whether a session the worker holds a presence for now answers to
