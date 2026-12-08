@@ -142,7 +142,7 @@ SPOKEN = "occupied"
 # do now and no cell is named by; and the end of what one of them does, with
 # how the title counts those two cells and their two lines.
 SEARCH = "what every cell says it landed"
-DID = "merged    Link the Rooms a Pair at a Time  core.nix"
+LATELY = "merged    Link the Rooms a Pair at a Time  core.nix"
 AGAIN = "again"
 SAYS_IT = "the first pair again"
 FOUR = "4 of "
@@ -622,7 +622,7 @@ def across_what_cells_say(desk: Desk, pictures: Path) -> None:
     held(lambda: shows(SEARCH), "- and j twice hadn't gone on to the search across the cells")
     press("-k", "Return")
     held(
-        lambda: shows(ASKS) and shows(SAYS_IT) and shows(DID),
+        lambda: shows(ASKS) and shows(SAYS_IT) and shows(LATELY),
         "Return hadn't gone in to what every cell says and did, under each cell",
     )
     shot(pictures, "17a-minus-j-j-return")
