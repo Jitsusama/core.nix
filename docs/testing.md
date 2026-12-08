@@ -367,8 +367,10 @@ passed over, which lets a change rename or drop one; the check
 `every-check-weighed-at-the-merge-exists` holds each name on the list
 to a check the flake has, so a rename can't leave one unweighed, and is
 on the list itself. Where a builder fails, at the merge or at main, the same
-checks are built once more there, and those that pass then failed by chance,
-which is said for the test's owner (`tools/merge-net/src/ready/merged/again.rs`).
+checks are built once more there, under the limit anew, and where each passes
+then, what failed did so by chance, which is said for the test's owner; where
+they don't, what the first build said is said beside the second's
+(`tools/merge-net/src/ready/merged/again.rs`).
 Where they fail, ready builds them at main too, though
 only after a build that ended by itself: one stopped at its limit, ended
 by a signal or never begun says which on the refusal's last line, that
