@@ -141,7 +141,7 @@
     name = "the-launcher-shows-the-moment-in-now";
     test = ../tests/now-moment.qml;
     # The margin's in-tray, the shell's own, which this case alone holds
-    # to For You's count.
+    # to what needs him now.
     before = "cp ${../pieces/ForYou.qml} pieces/ForYou.qml";
   };
 

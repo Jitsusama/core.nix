@@ -78,7 +78,7 @@ Provider {
     // as are its location's, For You's own, Later's and History's, since
     // a piece moving, the minute turning and anything For You counts each
     // made them again: 199 in four minutes with the launcher shut on
-    // Joel's shell (YQZGPC, 2026-11-10). The tray's count is ForYouHolds',
+    // Joel's shell (YQZGPC, 2026-11-10). The tray's number is needsNow's,
     // and home's row says what homeItems reads, so neither waits on them.
     readonly property var all: whileWanted("all", () => Hearing.reader("Now's rows after", () => {
         const lit = Facts.all.filter(fact => fact.entry.mark !== null && fact.piece
@@ -2283,8 +2283,8 @@ Provider {
     // the same whatever waits, so Super+O, Return, Return reaches the
     // pressing thing and each press can be foreseen (VKCF3Z, 2026-10-29).
     // Not a session whose want is an action, though, which is one of its
-    // own items (Holding.js's wanting). It's counted once, with the margin's
-    // tray, in ForYouHolds.qml, so the two say one number (Y2YBTS,
+    // own items (Holding.js's wanting). It's counted once for For You's
+    // count, in ForYouHolds.qml, which its row says (Y2YBTS,
     // 2026-11-09); here it's the same rule over the same sessions, as For
     // You hears them (wantingHeard).
     // One whose want is a look stands among the looks instead (wantLooks).
@@ -2963,15 +2963,26 @@ Provider {
         if (minute !== Math.floor(Math.max(liftedAt, Date.now()) / 60000)) {
             return ForYou.banded(items, now);
         }
-        if (bandsKept.items !== items || bandsKept.minute !== minute) {
+        // Made again as a lift comes too: one that came in the minute they
+        // were made in found the same items in the same minute, and the look
+        // it was for stayed unlifted until something else moved.
+        if (bandsKept.items !== items || bandsKept.minute !== minute
+                || bandsKept.lifted !== liftedAt) {
             bandsKept.items = items;
             bandsKept.minute = minute;
+            bandsKept.lifted = liftedAt;
             bandsKept.bands = ForYou.banded(items, now);
             bandsKept.times += 1;
         }
         return bandsKept.bands;
     }
-    readonly property var bandsKept: ({ items: null, minute: -1, bands: null, times: 0 })
+    readonly property var bandsKept: ({
+            items: null,
+            minute: -1,
+            lifted: 0,
+            bands: null,
+            times: 0
+        })
     // The bands without what the rows Joel took out hold (ForYouGone.js's
     // shown), so For You lists no such row, and its counts, home's Now row
     // and the tray leave out what it holds, as a count he can't clear is
@@ -3188,12 +3199,12 @@ Provider {
                 Sessions.wantSeen(there, moved.at);
         }
     }
-    // How many things the tray counts sit inside rows he took out, which
-    // it takes off its count (ForYouHolds.qml's out), so the tray, For
-    // You's row and its rows say one number. What To Read holds is never
+    // How many things For You's count holds sit inside rows he took out,
+    // which it takes off (ForYouHolds.qml's out), so For You's row and
+    // its rows say one number. What To Read holds is never
     // counted. The critical notices in a row of Lately's he took out are
     // among them, and so is Sessions to Reopen while Agents hasn't made
-    // its row: the tray counts the sessions themselves, and no band holds
+    // its row: the count holds the sessions themselves, and no band holds
     // the row then to be the fewer for it.
     readonly property int takenOut: {
         const shown = forYouBands;
@@ -3216,12 +3227,19 @@ Provider {
     readonly property int toDoCount: forYouBands.now.length + forYouBands.agent.length
         + criticalShown.length
     // How many need him now as the margin's tray says it, lit for these
-    // alone: those to do, and the sessions to reopen while Agents hasn't
-    // made its row, which no band holds then and the tray counts all the
-    // same (takenOut). What To Look At and To Try hold only waits, and
-    // lights nothing (pieces/ForYou.qml says why).
-    readonly property int needsNow: toDoCount
-        + (toReopen === null && Sessions.toReopen.length > 0 && !reopenOut ? 1 : 0)
+    // alone: those to do, with the sessions to reopen read from the
+    // sessions themselves and never from Agents' row. Agents makes that
+    // row only while it's read, so with the launcher shut there is none
+    // after a boot, and the one last made stands after its last session
+    // is back, which would keep the tray lit for nothing. What To Look At
+    // and To Try hold only waits, and lights nothing (pieces/ForYou.qml
+    // says why).
+    readonly property int needsNow: {
+        const row = ForYouGone.reopenItem();
+        const rowBanded = forYouBands.now.some(item => item.is === row);
+        return toDoCount - (rowBanded ? 1 : 0)
+            + (Sessions.toReopen.length > 0 && !reopenOut ? 1 : 0);
+    }
     Binding {
         target: ForYouHolds
         property: "needs"

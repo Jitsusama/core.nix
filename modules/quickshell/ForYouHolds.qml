@@ -1,11 +1,11 @@
 pragma Singleton
 // What For You holds that waits on Joel, counted once (pieces/Holding.js)
-// for the two that say it: For You's own row (launcher/Now.qml's
-// waitsNow) and the margin's tray (pieces/ForYou.qml), so they never say
-// different numbers (Y2YBTS, 2026-11-09). The sessions, the to-dos and
+// for For You's own row (launcher/Now.qml's waitsNow; Y2YBTS,
+// 2026-11-09), and how many of them need him now, which the margin's tray
+// (pieces/ForYou.qml) says and is lit by. The sessions, the to-dos and
 // the notices it hears itself. The looks are the to-do daemon's stream
-// (modules/to-do), which it holds here, so the tray lights for one left
-// while the launcher is closed, as WCJQSG asked (2026-11-09): one Rust
+// (modules/to-do), which it holds here, so one left while the launcher
+// is closed is counted, as WCJQSG asked (2026-11-09): one Rust
 // daemon per domain, heard, never a folder watched in the shell. Now
 // takes them from it, with Joel's acts laid over them until the daemon
 // says them too, and sets those that wait here, as it sets what the

@@ -1533,10 +1533,10 @@ def test_for_yous_filter_lists_what_is_there_and_steps_into_a_kind(desktop: Desk
         # over the launcher in the shots, so it's left to rest first, ten seconds on.
         with desktop.told("rests Answer the ask", timeout=dt.timedelta(seconds=60)):
             kept(desktop, f"{MISSION}/waiting/QUEST2.json", asked)
-        # The tray says how many need him now, the to-do alone: the look only waits, so it
-        # counts in For You's row, as the bands below say, and lights nothing.
-        tray_counts(desktop, 1)
         for_you_counts_its_bands(desktop)
+        # The tray says how many need him now, the to-do alone: the look only waits, so it
+        # counts in For You's row, as the bands just read say, and lights nothing.
+        tray_counts(desktop, 1)
         for scale in (*JOELS_SCALES, "1"):
             named = at_scale_shooting_now(desktop, scale)
             waiting_opened(desktop)

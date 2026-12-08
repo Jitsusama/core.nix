@@ -1,9 +1,9 @@
 // What For You holds that waits on Joel, from each source as it stands:
-// one count that For You's row (launcher/Now.qml's waitsNow) and the
-// margin's one mark (pieces/ForYou.qml) both read through ForYouHolds.qml,
-// so the two never say different numbers (Y2YBTS, 2026-11-09). The mark
-// is lit only for those of them that need him now, which Now says from
-// its bands (ForYouHolds.qml's needs), and nothing while none does. It's
+// one count, which For You's row (launcher/Now.qml's waitsNow) reads
+// through ForYouHolds.qml (Y2YBTS, 2026-11-09). The margin's one mark
+// (pieces/ForYou.qml) said that count too; it now says only how many of
+// them need him now, which Now says from its bands (ForYouHolds.qml's
+// needs), and is lit for nothing else. It's
 // a function of the sources alone, so tests/marks.qml holds it in Qt's
 // own engine.
 .pragma library

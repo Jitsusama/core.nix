@@ -347,8 +347,8 @@ ShellRoot {
         id: noticesWaiting
     }
 
-    // The margin's in-tray, the shell's own, which says For You's count
-    // and lights while it holds any.
+    // The margin's in-tray, the shell's own, which says how many need
+    // him now and lights while any do.
     Pieces.ForYou {
         id: inTray
     }
@@ -1049,13 +1049,13 @@ ShellRoot {
                 noticed().length === 0 && tray() === 0, counts());
             // Shut, it's gone, and the tray counts it no more.
             theLauncher.open = false;
-            expect("the launcher shut, it's gone, and the tray counts it no more",
+            expect("the launcher shut, it's gone, and For You counts it no more",
                 noticed().length === 0 && tray() === 0, counts());
             // Raised again with the launcher shut, the tray counts it.
             Notices.history = Notices.history.map(one => one.id !== 40 ? one
                 : Object.assign({}, one, { read: false, readAt: null, left: undefined,
                     leftAt: undefined, withdrawn: undefined }));
-            expect("raised with the launcher shut, the tray counts it", tray() === 1, counts());
+            expect("raised with the launcher shut, For You counts it", tray() === 1, counts());
         }) && tried(root.movedCases))
             root.keptReadings();
     }
@@ -1923,7 +1923,7 @@ ShellRoot {
         // 2026-11-09); its card up, it's the card's to say.
         Notices.history = [{ id: 7, at: Date.now(), app: "power", summary: "Battery at 5%",
             urgency: "critical", read: false }];
-        expect("a critical notice unread is one For You holds to do, as its tray counts",
+        expect("a critical notice unread is one For You holds to do, as its count says",
             now.waiting.side === "1 to do" && ForYouHolds.count === 1,
             JSON.stringify([now.waiting.side, ForYouHolds.count]));
         expect("and home's row names it", now.homeSays() === "Battery at 5%", now.homeSays());
@@ -2732,7 +2732,7 @@ ShellRoot {
         // Counted once in the tray, as a look and not as what its session asks, and gone from
         // it once the node took the answer, though its session hasn't lowered its want yet.
         const trayTaken = ForYouHolds.count;
-        expect("a room's look counts once in the tray, and leaves it once its answer is taken",
+        expect("a room's look counts once in For You, and leaves it once its answer is taken",
             trayAsked === trayBare + 1 && trayTaken === trayBare,
             JSON.stringify([trayBare, trayAsked, trayTaken]));
         expect("a refused answer to a room's look says why on the foot",
@@ -3613,7 +3613,7 @@ ShellRoot {
             now.tally.rows === before && castRow()?.side === "to the TV"
             && now.location.side === place,
             `${now.tally.rows - before} made, ${held.length} held`);
-        expect("and the tray and home's row count what waits",
+        expect("and For You's count and home's row say what waits",
             ForYouHolds.count === 2 && now.homeSays() === "Session C needs you \u00b7 1 more",
             JSON.stringify([ForYouHolds.count, now.homeSays()]));
         const placedShut = theLauncher.placed;
@@ -4547,9 +4547,34 @@ ShellRoot {
         const reopensWere = Sessions.toReopen;
         Sessions.toReopen = [{ id: "s-boot" }];
         const unmade = [agents.toReopen, inTray.value, inTray.active];
+        // Agents' row made, they're counted once; and with the last of them
+        // back while the launcher is shut, when Agents gives the row it last
+        // made, the tray reads the sessions and goes dark.
+        agents.toReopen = { key: "agents:to-reopen", name: "Sessions to Reopen",
+            forYou: { kind: "do", source: "sessions" }, verbs: () => [] };
+        const made = [inTray.value, inTray.active];
+        Sessions.toReopen = [];
+        const stale = [inTray.value, inTray.active];
+        agents.toReopen = null;
         Sessions.toReopen = reopensWere;
         const none = stands().filter((_each, at) => at !== 4);
-        const all = [waits, needed, calmed, lifted, unmade, none];
+        // A look due a little past a day off lights nothing, and does as its
+        // lift comes within the minute its bands were made in. The lift is
+        // set a second or more ahead of the clock, and a run that stalled
+        // past it reads the look lit already, which is no fault.
+        const liftedWas = now.liftedAt;
+        const liftAt = (Math.floor((Date.now() + 1000) / 60000) + 1) * 60000 - 2;
+        const soon = given("look", "Read E");
+        soon.thing.due = liftAt + 86400000;
+        agents.forYou = [soon];
+        const dark = [inTray.value, inTray.active];
+        const early = Date.now() < liftAt;
+        now.liftedAt = liftAt + 1;
+        const lit = [inTray.value, inTray.active];
+        now.liftedAt = liftedWas;
+        agents.forYou = [];
+        const all = [waits, needed, calmed, lifted, unmade, made, stale, none,
+            early ? dark : ["0", false], lit];
         const waiting = "1 to look at \u00b7 1 to try";
         expect("the tray lights only for what needs him now, and says how many",
             JSON.stringify(all) === JSON.stringify([
@@ -4558,7 +4583,11 @@ ShellRoot {
                 ["0", false, false, 2, waiting, waiting],
                 ["1", true, true, 3, `1 to do \u00b7 ${waiting}`, "Read D"],
                 [null, "1", true],
-                ["0", false, false, 0, ""]]),
+                ["1", true],
+                ["0", false],
+                ["0", false, false, 0, ""],
+                ["0", false],
+                ["1", true]]),
             JSON.stringify(all));
     }
 
