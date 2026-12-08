@@ -5614,6 +5614,25 @@ def agents_stand(shell: Shell, went: set[str], began: str) -> int:
     return among_sessions(shell.showing())
 
 
+def node_holds(session: str) -> None:
+    """Wait until the realm's node holds `session`, one begun while Agents was shut."""
+    deadline = time.monotonic() + 10
+    while session not in held_by_node():
+        assert time.monotonic() < deadline, f"the node never held {session}, begun while shut"
+        time.sleep(0.1)
+
+
+def catching_up_ends(shell: Shell, every: tuple[str, ...]) -> None:
+    """Set the making's bound back off and take `every` session away, the launcher shut."""
+    shell.as_account(shell.ipc("makingWithin", "0"))
+    for address in every:
+        (PRESENCE / f"{address.lower()}.json").unlink(missing_ok=True)
+    shell.close_launcher()
+    for address in every:
+        left_the_node(f"s-{address.lower()}")
+    heard_leave(shell, *every)
+
+
 def test_agents_opened_lists_sessions_as_they_stand_not_as_they_were_shut(shell: Shell) -> None:
     """Agents opened just after sessions ended and one began lists them as they stand.
 
@@ -5656,10 +5675,7 @@ def test_agents_opened_lists_sessions_as_they_stand_not_as_they_were_shut(shell:
         for address in went:
             left_the_node(f"s-{address.lower()}")
         lay("CAMENEW", "Came New Quest", {"state": "listening", "busy": False, "wants": asks})
-        deadline = time.monotonic() + 10
-        while "session:s-camenew" not in held_by_node():
-            assert time.monotonic() < deadline, "the node never held the session begun"
-            time.sleep(0.1)
+        node_holds("session:s-camenew")
         shell.as_account(shell.ipc("collection", "agents"))
         shell.launcher_ready()
         agents_stand(shell, theirs, "agent:CAMENEW")
@@ -5680,13 +5696,41 @@ def test_agents_opened_lists_sessions_as_they_stand_not_as_they_were_shut(shell:
             )
         )
     finally:
-        shell.as_account(shell.ipc("makingWithin", "0"))
-        for address in every:
-            (PRESENCE / f"{address.lower()}.json").unlink(missing_ok=True)
-        shell.close_launcher()
-        for address in every:
-            left_the_node(f"s-{address.lower()}")
-        heard_leave(shell, *every)
+        catching_up_ends(shell, every)
+
+
+def test_agents_opened_keeps_a_cursor_nobody_moved_on_its_first_row(shell: Shell) -> None:
+    """Agents catching up with its opening leaves a cursor no key has moved on the first row.
+
+    An opening rests the cursor on the first row of what the shell held. Said afresh as the
+    place catches up, the rows took their own order and the cursor followed the row it stood
+    on, so where a session had begun asking while Agents was shut, or the one shown first had
+    stopped, the cursor and the view went down the list with the row that had been first: to
+    row 150 of 309 in three of the net's nine runs of the desktop's held arrow (2026-12-08),
+    and on his desk Agents opened and a blink later stood mid-list on a session he never
+    chose. Nobody chose the first row either, so the cursor stays on it, whichever session
+    stands there now.
+    """
+    every = ("CAMEFIRST",)
+    since = datetime.now(UTC).isoformat()
+    asks = {"kind": "question", "since": since, "said": "Which now?"}
+    # Far out, as the case above sets it and for its reason: no case here judges a time.
+    shell.as_account(shell.ipc("makingWithin", "600000"))
+    try:
+        # Shut, and inside one pace: a session begins that asks, so it stands above every other.
+        lay("CAMEFIRST", "Came First Quest", {"state": "listening", "busy": False, "wants": asks})
+        node_holds("session:s-camefirst")
+        shell.as_account(shell.ipc("collection", "agents"))
+        shell.launcher_ready()
+        shell.launcher_until(lambda shown: shown["things"][0]["is"] == "agent:CAMEFIRST")
+        shown = shell.showing()
+        on = (shown["selected"] or {}).get("is")
+        assert shown["current"] == 0, (
+            f"the cursor no key moved went to row {shown['current']}, {on},"
+            f" of {[one['is'] for one in shown['things']]}"
+        )
+    finally:
+        catching_up_ends(shell, every)
 
 
 def no_words_come_back(shell: Shell, drawn: Callable[[Json], bool], why: str) -> None:

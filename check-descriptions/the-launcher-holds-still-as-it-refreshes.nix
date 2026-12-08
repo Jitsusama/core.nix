@@ -9,5 +9,6 @@
   its place, in its own order, only as Steady's making has it: a source that holds back
   while shut, each change since its own place opened with no key taken since and soon
   after its frame, each before it where a frame is awaited, or soon after it opened where
-  none is, the selection going to the first row where its own went
+  none is, the selection going to the first row where its own went and staying on the
+  first where it stood there, whatever became of its row
 ''

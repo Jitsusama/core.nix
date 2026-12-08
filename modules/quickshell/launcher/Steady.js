@@ -354,7 +354,14 @@ function letGoTold(marks, way) {
 // (-1 when an answer's headline stands above the rows) and no further than
 // the last row; or, where the rows were said in their own order
 // (`was.first`, a place still being made), it goes to the first, since
-// the place it stood at is no row's any more.
+// the place it stood at is no row's any more. There a selection on the
+// first row stays on the first whatever became of its row: the opening
+// rested it there and no key has moved it since (making), so nobody chose
+// that row, and following it took the cursor and the view down Agents'
+// list to wherever the session shown first as it opened had gone, row
+// 150 of 309 (the net, 2026-12-08). One standing elsewhere was put
+// there, by a place kept from its last opening or a landing, and stays
+// on its thing.
 // How many rows alike in id to the one at `at` stand above it, the `nth`
 // selection takes: none where nothing is selected.
 function alikeAbove(rows, at, id) {
@@ -366,6 +373,9 @@ function alikeAbove(rows, at, id) {
 }
 
 function selection(rows, was, id) {
+    if (was.first === true && was.at === 0) {
+        return 0;
+    }
     let first = -1;
     let above = was.nth ?? 0;
     for (let at = 0; was.row !== "" && at < rows.length; at++) {
