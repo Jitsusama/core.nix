@@ -610,3 +610,103 @@ async fn a_seat_carried_from_a_room_is_kept_as_left_until_a_start_brings_it_back
         "and the end of the hold it came back into is noted of it"
     );
 }
+
+// The security reading of this mend's first head (11f91bd9): a seat
+// whose hold is over, started again in a hold whose command names
+// it in no way the node reads (`pi --continue`, a wrapper that takes
+// the id from a file), keeps its old seat. Out of that seat it
+// didn't stand, so its old hold's end was noted of it while it ran.
+// A hold's end is the end of no session the node itself sees in a
+// hold that lives here: the hold a presence is in is the node's own
+// word, so a held program holds back another session's end no
+// longer than its own hold lives.
+#[tokio::test]
+async fn an_old_holds_end_ends_no_seat_the_node_sees_in_a_living_hold() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 9);
+    let seat = minted(jiff::SignedDuration::from_secs(5), 11);
+    let store = Memory::default();
+    let held = dir.path().join("held");
+    let mut let_go = LetGo::default();
+    let skiff = room(dir.path(), &store);
+    let said = (seat.as_str(), &json!({}));
+    said_in((&store, &held), ("5e55108b", &["pi"]), said, &mut let_go);
+    looks(&skiff);
+    // Its hold ends, and it runs again in another before the next
+    // look, started by a command that names no session.
+    over(dir.path(), &store, ("5e55108b", &["pi"]), &seat);
+    let again = ["pi", "--continue"];
+    said_in((&store, &held), ("5e55108c", &again), said, &mut let_go);
+    looks(&skiff);
+    let told = ended(&skiff);
+    assert!(
+        told.is_empty(),
+        "one that runs here is not ended by a hold it ran in before: {told:?}"
+    );
+    assert_eq!(
+        line_of(dir.path(), &seat),
+        None,
+        "and nothing is kept of it"
+    );
+}
+
+// Our round on that head (000013 F3, F11, F19): the same seat, where
+// a look falls between its hold's end and its running again. It is
+// kept as ended by then, truly; out of its seat it didn't stand, so
+// that line was never forgotten, and it would be told ended the
+// moment its presence went, as while its pi starts again in a hold
+// that lives. One kept as ended that the node sees in a living hold
+// is forgotten, as it was before seats were kept.
+#[tokio::test]
+async fn one_kept_as_ended_that_runs_again_in_any_living_hold_is_forgotten() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 9);
+    let seat = minted(jiff::SignedDuration::from_secs(5), 12);
+    let store = Memory::default();
+    let held = dir.path().join("held");
+    let mut let_go = LetGo::default();
+    let skiff = room(dir.path(), &store);
+    let said = (seat.as_str(), &json!({}));
+    said_in((&store, &held), ("5e55108d", &["pi"]), said, &mut let_go);
+    looks(&skiff);
+    over(dir.path(), &store, ("5e55108d", &["pi"]), &seat);
+    looks(&skiff);
+    let kept = line_of(dir.path(), &seat).expect("it is kept");
+    assert_eq!(kept["why"], json!("ended"), "as ended: {kept}");
+    let again = ["pi", "--continue"];
+    said_in((&store, &held), ("5e55108e", &again), said, &mut let_go);
+    looks(&skiff);
+    assert_eq!(line_of(dir.path(), &seat), None, "it runs here again");
+}
+
+// The same round (F6): a conversation a host runs says its presence
+// from the host's hold, and the record never took a hold's end as
+// the end of one: its host is started again and takes it up with no
+// command naming it. So the end of a host's hold ends none of the
+// conversations begun in it.
+#[tokio::test]
+async fn a_hosts_holds_end_ends_no_conversation_it_ran() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 9);
+    let hosted = minted(jiff::SignedDuration::from_secs(5), 13);
+    let store = Memory::default();
+    let held = dir.path().join("held");
+    let mut let_go = LetGo::default();
+    let skiff = room(dir.path(), &store);
+    let host = json!({"hosted": {"host": "h1", "conversation": "c1"}});
+    let said = (hosted.as_str(), &host);
+    said_in((&store, &held), ("5e55108f", &["pi"]), said, &mut let_go);
+    looks(&skiff);
+    over(dir.path(), &store, ("5e55108f", &["pi"]), &hosted);
+    looks(&skiff);
+    let told = ended(&skiff);
+    assert!(
+        told.is_empty(),
+        "a host's hold ended, and no conversation with it: {told:?}"
+    );
+    assert_eq!(
+        line_of(dir.path(), &hosted),
+        None,
+        "and nothing is kept of it"
+    );
+}
