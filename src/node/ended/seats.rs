@@ -61,10 +61,11 @@
 //!
 //! A session a marked hold was rightly started for thus keeps an
 //! older seat. So a session a living hold's command names, whose
-//! seat is another hold, is claimed by that hold: the end of the
-//! hold that is its seat is no end of it while the claim stands,
-//! unless something says it went on as that hold ended. A command
-//! naming a session thus keeps an end back, and makes none.
+//! seat is another hold, is claimed by that hold: once its seat's
+//! hold is over it stands for the record while the claim does, as
+//! one seen living out of its seat stands, unless it is kept as
+//! having left or something says it went on as that hold ended. A
+//! command naming a session thus keeps an end back, and makes none.
 //!
 //! What this does not close: a session of another machine that a
 //! held program says within [`FRESH_WITHIN`] of its beginning, and a
@@ -325,12 +326,12 @@ impl Seats {
         self.write()
     }
 
-    /// Whether a living hold's command names `session`, whose seat
-    /// is another hold, as the last look found: the end of the hold
+    /// Each session a living hold's command names whose seat is
+    /// another hold, as the last look found: the end of the hold
     /// that is its seat is no end of it meanwhile.
     #[must_use]
-    pub fn claimed(&self, session: &str) -> bool {
-        self.lock().claims.contains_key(session)
+    pub fn claimed(&self) -> Vec<String> {
+        self.lock().claims.keys().cloned().collect()
     }
 
     /// Whether the seat of `session` is a hold that lived here at

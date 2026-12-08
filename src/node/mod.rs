@@ -8485,6 +8485,12 @@ impl<S: Store> Shared<S> {
     /// hold ended: a seat that left, said here before the first look
     /// after its hold ended, is kept as having left like any other,
     /// and not let stand until what says it left is cleared away.
+    ///
+    /// With them, held to the same, stands each session a living
+    /// hold's command names whose own seat's hold `ran` says is over
+    /// ([`ended::seats::Seats::claimed`]): that hold is to start it,
+    /// so the older hold's end is no end of it, and an end noted of
+    /// it at a look that missed the claim is forgotten.
     fn lives_on(
         &self,
         living: Option<&HashSet<String>>,
@@ -8502,7 +8508,9 @@ impl<S: Store> Shared<S> {
                 leaving(&one).went(&one)
             })
         };
-        let living = living.into_iter().flatten();
+        let claimed = living.map(|_| self.seats.claimed()).unwrap_or_default();
+        let claimed = claimed.iter().filter(|one| ran.contains_key(*one));
+        let living = living.into_iter().flatten().chain(claimed);
         let stand = living.filter(|one| !self.kept_left(one, now) && !went(one));
         stand.cloned().collect()
     }
@@ -8549,32 +8557,19 @@ impl<S: Store> Shared<S> {
     /// are over ran with when the latest ended, that neither stands
     /// nor is among them. A room's node lets a seat's presence go as
     /// its hold ends, so what its holder kept of the end names the
-    /// session there. Where sessions have seats, `leaving` says what
-    /// is seen of one's leaving, and one a living hold's command
-    /// names is left out ([`ended::seats::Seats::claimed`]) unless
-    /// something says it went on as its seat's hold ended: that hold
-    /// is to start it, so the older hold's end is no end of it.
+    /// session there.
     fn ran_gone(
-        &self,
         ran: BTreeMap<String, String>,
         stand: &HashSet<String>,
         gone: &mut Vec<ended::every::Gone>,
-        leaving: Option<&dyn Fn(&ended::every::Gone) -> ended::every::Leaving>,
     ) {
         for (session, at) in ran {
-            if stand.contains(&session) || gone.iter().any(|one| one.session == session) {
-                continue;
-            }
-            let one = ended::every::Gone {
-                session,
-                at,
-                why: ended::every::ENDED,
-            };
-            let claimed = leaving.is_some_and(|leaving| {
-                self.seats.claimed(&one.session) && !leaving(&one).went(&one)
-            });
-            if !claimed {
-                gone.push(one);
+            if !stand.contains(&session) && !gone.iter().any(|one| one.session == session) {
+                gone.push(ended::every::Gone {
+                    session,
+                    at,
+                    why: ended::every::ENDED,
+                });
             }
         }
     }
@@ -8722,9 +8717,7 @@ impl<S: Store> Shared<S> {
         let leaving = |one: &every::Gone| left(one, self.ends.refused_of(&one.session));
         stand.extend(self.lives_on(seated.as_ref(), &ran, &leaving, now));
         let mut gone = Self::gone_here(here(), &stand);
-        let asked: Option<&dyn Fn(&every::Gone) -> every::Leaving> =
-            if has_seats { Some(&leaving) } else { None };
-        self.ran_gone(ran, &stand, &mut gone, asked);
+        Self::ran_gone(ran, &stand, &mut gone);
         // One coming back through a turn, waiting for it or let
         // through with its pi yet to say it runs, stands.
         {
