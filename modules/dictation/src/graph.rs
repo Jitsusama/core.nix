@@ -52,6 +52,11 @@ impl Graph {
     /// The call app's recording, as modules/calls counts one: the lowest
     /// id, so the same one is found each time while several record.
     pub fn call(&self) -> Option<u64> {
+        self.calls().into_iter().min()
+    }
+
+    /// Every call app's recording, as modules/calls counts one.
+    fn calls(&self) -> Vec<u64> {
         self.of_type("PipeWire:Interface:Node")
             .filter(|(_, node)| {
                 calls::records(
@@ -60,7 +65,18 @@ impl Graph {
                 )
             })
             .map(|(id, _)| id)
-            .min()
+            .collect()
+    }
+
+    /// The nodes `node` records from, each with its id: those a port of
+    /// theirs is linked into it from.
+    fn recorded_from(&self, node: u64) -> Vec<(u64, &Value)> {
+        self.feeding(node)
+            .iter()
+            .filter_map(|port| self.objects.get(port))
+            .filter_map(|port| port["info"]["props"]["node.id"].as_u64())
+            .filter_map(|owner| Some((owner, self.objects.get(&owner)?)))
+            .collect()
     }
 
     /// The call app's program and the nodes it records from, by name: a
@@ -73,59 +89,62 @@ impl Graph {
             node,
             calls::client_of(node).and_then(|c| self.objects.get(&c)),
         );
-        let feeding = self.feeding(call);
-        let from = feeding
+        let from = self
+            .recorded_from(call)
             .iter()
-            .filter_map(|port| self.objects.get(port))
-            .filter_map(|port| port["info"]["props"]["node.id"].as_u64())
-            .filter_map(|owner| self.objects.get(&owner))
-            .filter_map(|owner| owner["info"]["props"]["node.name"].as_str())
+            .filter_map(|(_, owner)| owner["info"]["props"]["node.name"].as_str())
             .map(str::to_owned)
             .collect();
         Some((program, from))
     }
 
-    /// The microphones recorded from now, by node name: devices' own
-    /// sources, running, that something running other than
-    /// noise-cancelled records from, and never a filter's source or a
-    /// noise-cancelled twin. Running alone doesn't say so, since
-    /// noise-cancelled's own capture keeps a microphone running for as
-    /// long as it's heard: on 8 December a call fell back to the
-    /// laptop's microphone for two seconds as the MV7 dropped off USB,
-    /// and it was heard for the 41 minutes the call went on.
-    pub fn microphones_recorded(&self) -> BTreeSet<String> {
-        let links = self.links();
-        self.of_type("PipeWire:Interface:Node")
-            .filter_map(|(id, node)| {
-                let info = &node["info"];
+    /// The microphones the calls on record from, by node name: each
+    /// device's own source, running, that a call's recording is linked
+    /// from, itself or through a filter, as the MV7 is behind its voice
+    /// filter, and never through a noise-cancelled twin, whose call is
+    /// the twin's. None while no call's recording is linked from
+    /// anything, as one that reconnects isn't for a moment. Neither a
+    /// microphone's running nor a recorder that is no call says a call
+    /// records from it, since noise-cancelled's own capture keeps a
+    /// microphone running, and a filter before it, for as long as it's
+    /// heard: on 8 December a call fell back to the laptop's microphone
+    /// for two seconds as the MV7 dropped off USB, and it was heard for
+    /// the 41 minutes the call went on.
+    pub fn calls_microphones(&self) -> Option<BTreeSet<String>> {
+        let mut recorders = self.calls();
+        let mut walked = BTreeSet::new();
+        let mut microphones = BTreeSet::new();
+        let mut linked = false;
+        while let Some(recorder) = recorders.pop() {
+            if !walked.insert(recorder) {
+                continue;
+            }
+            for (id, from) in self.recorded_from(recorder) {
+                linked = true;
+                let info = &from["info"];
                 let props = &info["props"];
-                let name = props["node.name"].as_str()?;
-                let microphone = props["media.class"] == "Audio/Source"
-                    && !props["device.id"].is_null()
-                    && !name.starts_with(OURS);
-                (microphone && info["state"] == "running" && self.recorded(id, &links))
-                    .then(|| name.to_owned())
-            })
-            .collect()
+                let theirs = props["node.name"]
+                    .as_str()
+                    .filter(|name| !name.starts_with(OURS));
+                let Some(name) = theirs else { continue };
+                if props["media.class"] == "Audio/Source" && !props["device.id"].is_null() {
+                    if info["state"] == "running" {
+                        microphones.insert(name.to_owned());
+                    }
+                } else if let Some(group) = props["node.link-group"].as_str() {
+                    recorders.extend(self.grouped(group).filter(|half| *half != id));
+                }
+            }
+        }
+        linked.then_some(microphones)
     }
 
-    /// Whether a node other than noise-cancelled's, running, records
-    /// from `microphone`, by `links`: one a port of its is linked into.
-    fn recorded(&self, microphone: u64, links: &[Link]) -> bool {
-        let outputs = self.ports(microphone, "output");
-        links
-            .iter()
-            .filter(|link| outputs.contains(&link.output))
-            .filter_map(|link| self.objects.get(&link.input))
-            .filter_map(|port| port["info"]["props"]["node.id"].as_u64())
-            .filter_map(|recorder| self.objects.get(&recorder))
-            .any(|recorder| {
-                let info = &recorder["info"];
-                let ours = info["props"]["node.name"]
-                    .as_str()
-                    .is_some_and(|name| name.starts_with(OURS));
-                !ours && info["state"] == "running"
-            })
+    /// The nodes in the link group `group`, as a filter's two halves
+    /// are: what it records with and the source it gives.
+    fn grouped<'a>(&'a self, group: &'a str) -> impl Iterator<Item = u64> + 'a {
+        self.of_type("PipeWire:Interface:Node")
+            .filter(move |(_, node)| node["info"]["props"]["node.link-group"] == group)
+            .map(|(id, _)| id)
     }
 
     /// The node named `name`, as a recorder of ours is.
@@ -337,38 +356,48 @@ mod tests {
         ])
     }
 
+    /// Chrome recording at `id`, as a call does.
+    fn chrome(id: u64) -> Value {
+        node(id, "Stream/Input/Audio", "chrome", 900, "running")
+    }
+
+    /// `node` as one half of the filter `group`.
+    fn half_of(mut node: Value, group: &str) -> Value {
+        node["info"]["props"]["node.link-group"] = json!(group);
+        node
+    }
+
+    fn names(microphones: &[&str]) -> Option<BTreeSet<String>> {
+        Some(microphones.iter().map(|&name| name.to_owned()).collect())
+    }
+
     #[test]
-    fn only_a_devices_own_source_recorded_from_is_a_microphone_recorded() {
+    fn only_a_devices_own_source_running_is_a_calls_microphone() {
         let mut graph = Graph::default();
         graph.take(&json!([
             source(30, "alsa_input.mv7", Some(70), "running"),
             source(31, "alsa_input.laptop", Some(71), "suspended"),
-            source(32, "shure_mv7_voice", None, "running"),
+            source(32, "a_filters_source", None, "running"),
             source(33, "noise-cancelled.alsa_input.mv7", Some(70), "running"),
         ]));
         for microphone in 30..=33 {
             graph.take(&recording(40 + microphone, microphone));
-            graph.take(&json!([node(
-                40 + microphone,
-                "Stream/Input/Audio",
-                "chrome",
-                900,
-                "running"
-            )]));
+            graph.take(&json!([chrome(40 + microphone)]));
         }
         assert_eq!(
-            graph.microphones_recorded(),
-            BTreeSet::from(["alsa_input.mv7".to_owned()]),
-            "a suspended microphone, a filter's source or a twin was taken for one recorded"
+            graph.calls_microphones(),
+            names(&["alsa_input.mv7"]),
+            "a suspended microphone, a filter's source or a twin was taken for a call's"
         );
     }
 
-    /// A noise-cancelled capture as pw-dump prints it, `state` as it runs.
-    fn capture(id: u64, state: &str) -> Value {
+    /// A noise-cancelled capture at `id` as pw-dump prints it.
+    fn capture(id: u64) -> Value {
         json!({
             "id": id, "type": "PipeWire:Interface:Node",
-            "info": {"state": state, "props": {
+            "info": {"state": "running", "props": {
                 "media.class": "Stream/Input/Audio",
+                "application.process.binary": "noise-cancelled",
                 "node.name": "noise-cancelled.alsa_input.laptop.capture",
             }},
         })
@@ -376,60 +405,130 @@ mod tests {
 
     // 8 December: the laptop's microphone ran for a whole call because
     // noise-cancelled's own capture heard it, and was taken for the
-    // call's.
+    // call's, which had gone back to the MV7.
     #[test]
-    fn a_microphone_only_noise_cancelled_records_from_isnt_recorded() {
+    fn a_microphone_only_noise_cancelled_records_from_is_no_calls() {
         let mut graph = Graph::default();
         graph.take(&json!([
             source(30, "alsa_input.laptop", Some(71), "running"),
-            capture(50, "running"),
+            source(31, "alsa_input.mv7", Some(70), "running"),
+            capture(50),
+            chrome(40),
         ]));
         graph.take(&recording(50, 30));
+        graph.take(&recording(40, 31));
         assert_eq!(
-            graph.microphones_recorded(),
-            BTreeSet::new(),
-            "a microphone noise-cancelled alone hears was taken for one recorded from"
+            graph.calls_microphones(),
+            names(&["alsa_input.mv7"]),
+            "a microphone noise-cancelled alone hears was taken for the call's"
         );
-        graph.take(&json!([node(
-            40,
-            "Stream/Input/Audio",
-            "chrome",
-            900,
-            "running"
-        )]));
-        graph.take(&recording(40, 30));
+        graph.take(&json!([chrome(41)]));
+        graph.take(&recording(41, 30));
         assert_eq!(
-            graph.microphones_recorded(),
-            BTreeSet::from(["alsa_input.laptop".to_owned()]),
+            graph.calls_microphones(),
+            names(&["alsa_input.laptop", "alsa_input.mv7"]),
             "a microphone a call records from beside noise-cancelled went unheard"
         );
     }
 
+    // The shell's level meter and a recorder of its own are no calls, so
+    // what they record from beside a call isn't the call's.
     #[test]
-    fn a_microphone_wired_to_a_recorder_that_rests_isnt_recorded() {
+    fn a_microphone_a_recorder_that_is_no_call_records_from_is_no_calls() {
         let mut graph = Graph::default();
         graph.take(&json!([
             source(30, "alsa_input.laptop", Some(71), "running"),
-            node(40, "Stream/Input/Audio", "chrome", 900, "idle"),
+            source(31, "alsa_input.mv7", Some(70), "running"),
+            node(50, "Stream/Input/Audio", "quickshell", 800, "running"),
+            node(51, "Stream/Input/Audio", "pw-record", 801, "running"),
+            chrome(40),
         ]));
-        graph.take(&recording(40, 30));
+        graph.take(&recording(50, 30));
+        graph.take(&recording(51, 30));
+        graph.take(&recording(40, 31));
         assert_eq!(
-            graph.microphones_recorded(),
-            BTreeSet::new(),
-            "a microphone a resting recorder is wired to was taken for one recorded from"
+            graph.calls_microphones(),
+            names(&["alsa_input.mv7"]),
+            "a microphone a level meter records from was taken for the call's"
         );
-        graph.take(&json!([{"id": 402, "info": null}]));
+    }
+
+    /// The MV7 behind its voice filter: the filter's capture records
+    /// from the MV7, and what asks for the MV7 is given the filter's
+    /// source, 32.
+    fn behind_its_filter() -> Graph {
+        let mut graph = Graph::default();
+        let records = node(34, "Stream/Input/Audio", "pipewire", 1, "running");
+        graph.take(&json!([
+            source(30, "alsa_input.mv7", Some(70), "running"),
+            source(31, "alsa_input.laptop", Some(71), "running"),
+            half_of(source(32, "shure_mv7_voice", None, "running"), "voice"),
+            half_of(records, "voice"),
+            chrome(40),
+            capture(50),
+        ]));
+        graph.take(&recording(34, 30));
+        graph
+    }
+
+    #[test]
+    fn a_call_through_a_filter_records_from_the_filters_microphone() {
+        let mut graph = behind_its_filter();
+        graph.take(&recording(40, 32));
+        graph.take(&recording(50, 32));
+        assert_eq!(
+            graph.calls_microphones(),
+            names(&["alsa_input.mv7"]),
+            "the microphone behind the filter a call records from went unheard"
+        );
+    }
+
+    // Noise-cancelled's capture is given the filter's source as well,
+    // and keeps the filter recording from the MV7 once the call has
+    // left it: that is no call's recording.
+    #[test]
+    fn a_filter_only_noise_cancelled_records_from_gives_no_calls_microphone() {
+        let mut graph = behind_its_filter();
+        graph.take(&recording(50, 32));
+        graph.take(&recording(40, 31));
+        assert_eq!(
+            graph.calls_microphones(),
+            names(&["alsa_input.laptop"]),
+            "a filter our capture alone keeps running was taken for the call's"
+        );
+    }
+
+    #[test]
+    fn a_call_linked_from_nothing_says_none_and_one_resting_is_no_call() {
+        let mut graph = Graph::default();
+        graph.take(&json!([
+            source(30, "alsa_input.laptop", Some(71), "running"),
+            source(33, "noise-cancelled.alsa_input.laptop", None, "running"),
+            chrome(40),
+        ]));
+        assert_eq!(
+            graph.calls_microphones(),
+            None,
+            "a call linked from nothing was said to record from no microphone"
+        );
+        graph.take(&recording(40, 33));
+        assert_eq!(
+            graph.calls_microphones(),
+            names(&[]),
+            "a twin's call wasn't said to record from no microphone"
+        );
+        graph.take(&recording(40, 30));
         graph.take(&json!([node(
             40,
             "Stream/Input/Audio",
             "chrome",
             900,
-            "running"
+            "idle"
         )]));
         assert_eq!(
-            graph.microphones_recorded(),
-            BTreeSet::new(),
-            "a microphone no longer wired to its recorder was taken for one recorded from"
+            graph.calls_microphones(),
+            None,
+            "a microphone a resting recorder is wired to was taken for a call's"
         );
     }
 

@@ -152,6 +152,44 @@ fn a_microphone_running_once_a_call_is_on_is_heard_then() {
     );
 }
 
+// pw-dump may print a call's link gone an array before its recorder, and
+// its app back an array before its link: one call still, heard
+// throughout, where two pieces would each need a minute of their own.
+#[test]
+fn a_call_whose_link_goes_first_and_comes_back_last_is_heard_throughout() {
+    let mut follower = Follower::default();
+    let start = Instant::now();
+    follower.take(&json!([mv7("running"), chrome()]));
+    follower.take(&wired_from(31));
+    follower.stepped(start);
+    let on = start + Duration::from_secs(3);
+    assert_eq!(follower.stepped(on), Some(the_mv7()));
+    follower.take(&json!([{"id": 45, "info": null}]));
+    assert_eq!(
+        follower.stepped(on + Duration::from_secs(1)),
+        None,
+        "a call whose link went before its recorder was heard no longer"
+    );
+    follower.take(&json!([{"id": 40, "info": null}]));
+    assert_eq!(
+        follower.stepped(on + Duration::from_secs(2)),
+        None,
+        "a call a moment away was heard no longer"
+    );
+    follower.take(&json!([chrome()]));
+    assert_eq!(
+        follower.stepped(on + Duration::from_secs(4)),
+        None,
+        "a call back before its link was heard no longer"
+    );
+    follower.take(&wired_from(31));
+    assert_eq!(
+        follower.stepped(on + Duration::from_secs(5)),
+        None,
+        "a call back on its microphone was told again"
+    );
+}
+
 /// Noise-cancelled's own capture recording from the MV7's port, which
 /// keeps the MV7 running for as long as it's heard.
 fn our_capture() -> Value {

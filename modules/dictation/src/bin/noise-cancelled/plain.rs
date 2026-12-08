@@ -6,15 +6,15 @@
 //!
 //! PipeWire's graph is followed as `pw-dump --monitor` prints it, as
 //! call-transcripts follows it, and a call counts as modules/calls counts
-//! one. While a call is on, every microphone something else records from
-//! is told to pipe.rs, which wakes its capture so the worker hears it
-//! (worker.rs), and it's told no longer once nothing else does, since
-//! that capture alone would keep it running to the call's end. Nothing is
-//! cleaned while it's heard, and nothing it hears leaves memory but the
-//! scorer's numbers. A microphone whose twin is recorded from is the
-//! twin's call, and judged as that. Which app the call is in, and what it
-//! records from, is said in the journal, so each app's calls show whether
-//! it hears a twin.
+//! one. While a call is on, every microphone a call records from, itself
+//! or through a filter, is told to pipe.rs, which wakes its capture so the
+//! worker hears it (worker.rs), and it's told no longer once no call does,
+//! since that capture alone would keep it running to the call's end, and
+//! a filter before it. Nothing is cleaned while it's heard, and nothing
+//! it hears leaves memory but the scorer's numbers. A microphone whose
+//! twin is recorded from is the twin's call, and judged as that. Which
+//! app the call is in, and what it records from, is said in the journal,
+//! so each app's calls show whether it hears a twin.
 
 use std::collections::BTreeSet;
 use std::io::BufReader;
@@ -57,12 +57,17 @@ impl Follower {
     }
 
     /// Steps the call on at `now`, answering the microphones to hear when
-    /// they've changed: those recorded from while a call is on, until
+    /// they've changed: those a call records from while one is on, until
     /// it's over.
     pub fn stepped(&mut self, now: Instant) -> Option<BTreeSet<String>> {
         self.call.step(self.graph.call().is_some(), now);
         let heard = match self.call {
-            Call::On => self.graph.microphones_recorded(),
+            // A call linked from nothing is between microphones, or its
+            // app is back before its link is: what was heard stays heard.
+            Call::On => self
+                .graph
+                .calls_microphones()
+                .unwrap_or_else(|| self.heard.clone()),
             // Still heard while a call is ending, so an app reconnecting is
             // the one call, as modules/calls counts it: its recorder is
             // gone for the moment, so what it recorded from stays heard.
