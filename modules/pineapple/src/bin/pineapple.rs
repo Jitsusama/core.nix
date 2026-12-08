@@ -54,8 +54,9 @@ const DEEPEST: usize = 64;
 const STEP: Duration = Duration::from_secs(6);
 
 /// How long a stop waits for its note that it holds here to be taken,
-/// so an output that takes it within this has it before mycelium is
-/// asked, and one that takes nothing holds the asks back no longer.
+/// so an output that takes it within this has it before the stop's
+/// records are synced and mycelium is asked, and one that takes
+/// nothing holds the syncs and the asks back no longer.
 const NOTED: Duration = Duration::from_secs(1);
 
 /// How long a stop watches its sessions park.
@@ -288,9 +289,10 @@ fn stop_all(context: &terminal_kit::Context) -> Result<(), Failure> {
 
 /// Notes `words` on the error stream, drawn as the kit's `tell` draws a
 /// note, waiting on the stream no longer than [`NOTED`]. A stop notes
-/// while it holds the pause folder, with mycelium not yet asked, and an
-/// output that takes nothing, as a terminal whose output is held does,
-/// would hold both for as long. So a thread of its own writes the note,
+/// while it holds the pause folder, with its records not yet synced
+/// and mycelium not yet asked, and an output that takes nothing, as a
+/// terminal whose output is held does, would hold all three for as
+/// long. So a thread of its own writes the note,
 /// which the stop waits on for [`NOTED`] and then leaves: it ends with
 /// the command where the stream never takes it. It writes to a handle
 /// of its own on the stream, since one left writing under the stream's

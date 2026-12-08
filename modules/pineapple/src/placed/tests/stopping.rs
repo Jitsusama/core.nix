@@ -392,13 +392,13 @@ fn a_stop_on_everything_that_cant_write_what_it_pauses_syncs_what_it_did_place()
         (
             true,
             vec![
-                "couldn't sync the folder of the stop's record, so it may not last: a \
-                 folder that won't sync"
+                "stop-all-1: couldn't sync the folder of the stop's record, so it may \
+                 not last: a folder that won't sync"
                     .to_owned()
             ]
         ),
-        "and where that sync fails it is said on the error output, the answer being \
-         why the stop failed"
+        "and where that sync fails it is said on the error output, naming the stop, \
+         the answer being why the stop failed"
     );
     let _ = fs::remove_dir_all(&state);
 
@@ -441,8 +441,9 @@ fn a_stop_on_everything_that_cant_write_what_it_listed_warns_of_each_sync_refuse
         ..Machine::default()
     };
     let stop = stopped_on(machine, &state, Some(Refused::Both));
-    let couldnt =
-        |what: &str, why: &str| format!("couldn't sync {what}, so it may not last: {why}");
+    let couldnt = |what: &str, why: &str| {
+        format!("stop-all-1: couldn't sync {what}, so it may not last: {why}")
+    };
     let (record, its_folder) = ("a record that won't sync", "a folder that won't sync");
     assert_eq!(
         (
@@ -463,8 +464,8 @@ fn a_stop_on_everything_that_cant_write_what_it_listed_warns_of_each_sync_refuse
         ),
         "a stop that can't write down what it listed, with its own record and what it \
          first wrote of its pause in place, says on the error output each sync of \
-         the two that failed, the answer being why the stop failed and that a look \
-         goes by what stands"
+         the two that failed, naming the stop, the answer being why the stop failed \
+         and that a look goes by what stands"
     );
     let _ = fs::remove_dir_all(&state);
 }

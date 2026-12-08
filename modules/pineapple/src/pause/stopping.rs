@@ -32,8 +32,9 @@ use crate::record;
 /// Joel then whether his agents here are held, rather than after the
 /// last node's wait. It is called holding the pause folder and with
 /// nothing asked of mycelium yet, so it is to answer at once: what it
-/// waits on holds back each ask after it, each look of the daemon's,
-/// and a resume; and it is to ask the pause for nothing that takes the
+/// waits on holds back the syncs of both records, each ask after
+/// them, each look of the daemon's, and a resume; and it is to ask
+/// the pause for nothing that takes the
 /// folder, as a resume does, which would wait on this stop for good.
 /// It isn't called where the stop fails, which is before anything here
 /// is stopped. Once it has answered, the stop's record, where this
@@ -102,9 +103,7 @@ pub fn stop_told(
     // cut off here leaves a record that doesn't read as having.
     paused[standing::UNLISTED] = json!(["timers", "work"]);
     place_unsynced(state, id, &paused).map_err(|error| {
-        for line in sync(false) {
-            placed::warned(&line);
-        }
+        warned(id, sync(false));
         stood(&error, false)
     })?;
     let mut failed = Vec::new();
@@ -122,9 +121,7 @@ pub fn stop_told(
     // Written down, then done at once, with nothing asked of mycelium
     // between: each ask of it may wait its whole limit.
     place_unsynced(state, id, &paused).map_err(|error| {
-        for line in sync(true) {
-            placed::warned(&line);
-        }
+        warned(id, sync(true));
         stood(&error, true)
     })?;
     if !timers.is_empty() {
@@ -153,6 +150,16 @@ pub fn stop_told(
     }];
     took.extend(others);
     Ok(took)
+}
+
+/// Says each of `unsynced`, the syncs the stop `id` couldn't make as
+/// it failed, as a warning on the error output that names the stop:
+/// said there it stands alone, with no answer's line around it to say
+/// whose records they are.
+fn warned(id: &str, unsynced: Vec<String>) {
+    for line in unsynced {
+        placed::warned(&format!("{id}: {line}"));
+    }
 }
 
 /// Each sync of `what` that failed, its own and then its folder's as

@@ -372,8 +372,8 @@ fn a_stop_notes_whether_agents_here_are_held_before_it_asks_mycelium_a_thing() {
             "{name}: and a note taken at once costs the stop less than the second it \
              would wait on one: between its last ask of systemd and its first of \
              mycelium lay {waited:?}, unless the machine had no time to give the stop, \
-             its disk was slow to sync what the stop pauses, or its stand-ins couldn't \
-             read when they ran: {at:?}"
+             its disk was slow to sync the stop's record and what it pauses, each with \
+             its folder, or its stand-ins couldn't read when they ran: {at:?}"
         );
         if inked {
             // As the kit's own pen marks each where there is no theme,
@@ -454,8 +454,8 @@ fn a_stop_with_no_mycelium_to_ask_notes_nothing_ahead_of_its_own_line() {
     assert!(
         own.starts_with("stopping every session on ") && told.is_empty(),
         "where the plan's mycelium isn't on the machine nothing is asked after, so the \
-         stop's own line follows at once and nothing is noted ahead of it: {own:?}, \
-         {told:?}"
+         stop's own line follows once its records are synced and nothing is noted \
+         ahead of it: {own:?}, {told:?}"
     );
 }
 
