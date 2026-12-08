@@ -298,7 +298,10 @@ pub struct PiSigns {
 
 /// One interaction that slowed him, as the day file says it: when it began
 /// (seconds since the epoch), what he was doing as a kind, how long it
-/// took against his usual, what it lost him, and what slowed it.
+/// took against his usual, what it lost him, and what slowed it. One in
+/// pi names the session it was typed in, by the id its log opens with,
+/// so whoever answers for that session can be found from the day file;
+/// the launcher's and Chrome's are no session's, and say none.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Painful {
     pub at: i64,
@@ -312,6 +315,8 @@ pub struct Painful {
     pub part: &'static str,
     pub openings: usize,
     pub signs: Signs,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session: Option<String>,
 }
 
 /// The day's interactions that lost him at least a second, worst first:
@@ -413,6 +418,7 @@ fn interaction(go: &[Trial], usable: &Usable, usual: &Usual) -> Painful {
         part,
         openings: go.len(),
         signs: Signs::Launcher(signs),
+        session: None,
     }
 }
 
