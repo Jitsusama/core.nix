@@ -148,3 +148,8 @@ a module of `tests.rs` that shares its helpers:
   ties of talk name it, whichever address it senses by, and one no
   tie could name is tied to nothing; and what a room's lanes said was
   found says whose word it is.
+- `unread.rs`: what a record does as it stands again, by whether
+  its cell read it, on the helpers of `again.rs`. One its cell read
+  before it rested stands at its count though the cell reads on
+  past it meanwhile, and so does one resting under a node that
+  said nothing of who read it.

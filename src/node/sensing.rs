@@ -2568,7 +2568,7 @@ mod tests {
     // told, where it was told before a record could wait for its
     // sense.
     #[test]
-    fn a_record_a_read_passed_while_the_look_left_its_cell_out_is_newly_taken() {
+    fn a_record_a_read_passed_while_the_look_left_its_cell_out_is_told_past_that_read() {
         let (sensing, [twelve, three]) = both_sensed();
         let said = [twelve.as_str(), three.as_str()];
         let after = sensing.tray.seq();
@@ -2586,7 +2586,11 @@ mod tests {
         let read = sensing
             .tray
             .of("aaaaaa", "AAAAAA", shown[0].1, Proof::Alone);
-        assert_eq!(read.len(), 1, "it reads the sense as newly taken: {read:?}");
+        assert_eq!(
+            read.len(),
+            1,
+            "it reads the record that read passed: {read:?}"
+        );
         assert_eq!(
             (&read[0]["want"], &read[0]["told"][0]["fields"]["draft"]),
             (&json!("sense@1"), &json!("yes")),
@@ -4138,6 +4142,11 @@ mod tests {
         assert_eq!(found.map(|found| found.moved), Ok(1));
         let told = shared.sensing.tray.seq();
         assert!(told > before, "the cell's record moved");
+        let read = shared
+            .sensing
+            .tray
+            .of("aaaaaa", "AAAAAA", before, Proof::Alone);
+        assert_eq!(read.len(), 1, "which the cell read");
         shared.sensing.tray.rest().expect("it rests");
 
         // The node starts again, and the cell asks before its sense

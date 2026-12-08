@@ -58,13 +58,15 @@ pub(super) fn other(said: &str) -> (&'static str, Cell) {
 }
 
 /// A tray whose one cell said [`sense`] and was told twice of the
-/// change, the second time that its checks moved; with its folder.
+/// change, the second time that its checks moved, and read it; with
+/// its folder.
 pub(super) fn told_twice() -> (tempfile::TempDir, Tray) {
     let (dir, tray) = resting_tray();
     tray.stand(&one(&[&sense()]), 1_000);
     let opened = json!({"state": "open", "checks": "pending"});
     found(&tray, &[line(12, opened)], 2);
     found(&tray, &[line(12, json!({"checks": "passing"}))], 3);
+    assert_eq!(read(&tray, 0).len(), 1, "which its cell read");
     (dir, tray)
 }
 
