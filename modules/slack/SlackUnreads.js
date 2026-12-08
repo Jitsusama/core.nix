@@ -442,7 +442,9 @@ function seenRead(notices, seen) {
 // A message held with its words, and whether the daemon may have cut it,
 // kept by the message, which the daemon replaces whole as it changes, so
 // a notice or a message heard words only the messages new since rather
-// than every one held again.
+// than every one held again. What is kept holds its message (`one`), and
+// must: Qt 6.12's engine falls over once a WeakMap's key is collected,
+// and a key its own value holds never is.
 const wordings = new WeakMap();
 
 function worded(one) {
