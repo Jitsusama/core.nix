@@ -70,6 +70,8 @@ fn a_crate_main_added_that_reads_the_changes_reaches_it() {
     git_in(&repo, &["checkout", "-q", "--detach", &main]);
     let reads = "[package]\nname = \"d\"\n[dependencies]\na = { path = \"../a\" }\n";
     put(&repo, "d/Cargo.toml", reads);
+    // A crate main added that nothing ties to the change.
+    put(&repo, "e/Cargo.toml", "[package]\nname = \"e\"\n");
     let moved = put(&repo, "c/src/lib.rs", "main's\n");
     // The head comes to read `c`, which main's `a` doesn't.
     git_in(&repo, &["checkout", "-q", &head]);
@@ -80,9 +82,9 @@ fn a_crate_main_added_that_reads_the_changes_reaches_it() {
     assert_eq!(
         reached,
         Ok(files(&["c/src/lib.rs", "d/Cargo.toml"])),
-        "what main moved wasn't judged by the crates of what the head lands as: the \
-         head's own tree lacks a crate main added that reads the change's, and main's \
-         lacks a reading the head added"
+        "what main moved wasn't judged by the head's crates and main's both: the head's \
+         own tree lacks a crate main added that reads the change's, main's lacks a \
+         reading the head added, and neither ties main's other new crate to the change"
     );
 }
 

@@ -89,6 +89,10 @@ at what the head lands as, each check the earlier pass's run named, VM
 tests apart: one main's moves don't reach builds nothing, and nothing is
 taken in.
 
+The crates are the head's and main's both, each tree's alone and the two
+joined: a crate main added since that reads the change's counts, and so
+does a reading the head added.
+
 A weighing that passes is kept with the checks it built, and for a
 day it is a pass made at its main: at a later main that has since moved
 nothing that reaches the change, as any pass is judged, nor a lock or the

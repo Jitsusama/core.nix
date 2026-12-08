@@ -43,7 +43,7 @@ pub fn fetched(repo: &Path, commit: &str) {
         Ok(0) => {}
         Ok(count) => eprintln!(
             "merge-net: this clone lacked {count} objects of {at}, which git has fetched \
-             for nix to read"
+             for nix and the search of its crates to read"
         ),
         Err(why) => eprintln!(
             "merge-net: this clone may lack objects of {at}, as {why}, so nix may not read it"
@@ -163,7 +163,7 @@ fn cut_from(repo: &Path) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::fs;
     use std::path::PathBuf;
 
@@ -173,7 +173,7 @@ mod tests {
     /// A repository that lets a clone leave objects out, holding two
     /// commits, and a clone of it cut with `filter`, which holds none
     /// of the older commit's files.
-    fn cut(name: &str, filter: &str) -> (PathBuf, PathBuf) {
+    pub(crate) fn cut(name: &str, filter: &str) -> (PathBuf, PathBuf) {
         let from = scratch(name);
         git_in(&from, &["config", "uploadpack.allowFilter", "true"]);
         git_in(&from, &["config", "uploadpack.allowAnySHA1InWant", "true"]);
