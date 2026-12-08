@@ -68,8 +68,9 @@ const PS: &str = "bin/ps";
 /// Where `lsof` is found under the folder a machine's tools are in.
 const LSOF: &str = "usr/sbin/lsof";
 
-/// How long a machine's tool is given before it is killed. `ps` and
-/// `lsof` answer in well under a second, and one that answers
+/// How long a machine's tool is given, one still running then being
+/// killed. `ps` and `lsof` answer in well under a second, and one
+/// that answers
 /// nothing would hold the thread that asked for as long as it ran.
 /// It bounds a tool a kill ends, and not one the kernel can't end,
 /// as `lsof` may be on a mount that answers nothing: the wait after
@@ -1692,8 +1693,12 @@ fn tool(root: &Path, name: &str) -> Option<Command> {
 /// that, [`may_say`] takes doubt as leave, which see; and two that
 /// prove nothing read an asker with no forebear seen as one with
 /// none: [`charged`], so a start asked below a pi then counts toward
-/// no cell's limit, and [`claimed_above`], so no claim above the
-/// asker limits it.
+/// no cell's limit, and [`claimed_above`], which then names no claim
+/// above the asker. That gives no leave: [`judge`], which reads it,
+/// makes the strictest fence of an asker nothing claims and nothing
+/// tells of. The rest that read a listing refuse, in words that
+/// name no `ps`: "this asks from no session this node knows", or
+/// that the asker doesn't run in a hold.
 fn ran(mut tool: Command) -> Option<Vec<u8>> {
     use std::io::Read as _;
     let asked = Instant::now();
@@ -1740,8 +1745,9 @@ fn ran(mut tool: Command) -> Option<Vec<u8>> {
 /// in `logs` among the files it holds open. No host's record is read
 /// here, so a claim that names a host proves nothing.
 /// `ps` is asked once for every claim, and `lsof` only of a process
-/// whose claim the listing backs; each is waited on no longer than
-/// [`PATIENCE`], and one still running then tells nothing ([`ran`]).
+/// whose claim the listing backs; each is given [`PATIENCE`], and
+/// one still running then is killed and tells nothing ([`ran`]),
+/// the wait for it to end having no bound.
 ///
 /// This fences habit and no more, as [`proved`] does for a session no
 /// fence holds: any process of the account may name itself `pi`, write
@@ -2265,9 +2271,13 @@ enum Told {
 /// and anything else goes. An asker whose process can't be read is taken
 /// at its word here, but not seen, so what it says as the person crosses
 /// no link. On a Mac that is so of any asker its `ps` tells nothing
-/// of: one it doesn't list, and every asker while `ps` is missing,
-/// ends badly or is cut off at its time (`ran`), which a loaded
-/// machine can bring on and a process of the account can at will. So
+/// of: one it doesn't list, or lists with a forebear it doesn't; one
+/// whose first 64 forebears (`FOREBEARS`), itself counted, hold no
+/// pi and don't reach the first process, which an agent can make of
+/// itself while `ps` is in good health; and every asker while `ps`
+/// is missing, ends badly or is cut off at its time (`ran`), which a
+/// loaded machine can bring on and a process of the account can at
+/// will. So
 /// there an agent's say marked as the person's can reach a session
 /// of that machine. It stands as a habit of a Mac's, not a fence:
 /// refusing it would refuse the person's own words while `ps` is
@@ -4564,9 +4574,9 @@ mod tests {
         );
         let log = log_of(logs.path(), "s-own");
         let root = tools(&[LISTED_58], &[], 0);
-        // One that names the log only where asked for no host's or
-        // port's name and no warning, which a Mac's own answers
-        // without a lookup for each socket.
+        // One that names the log only where asked to look up no
+        // network name and no port's, and to warn of nothing. A
+        // Mac's own then answers without a lookup for each socket.
         crate::stand_in::program(
             &root.path().join("usr/sbin/lsof"),
             &format!(
@@ -4807,7 +4817,9 @@ mod tests {
             ),
             Ok(owned(&[("s-own", 58)])),
             "pi 58 holds both logs open: the claim that names a host proves nothing of \
-             its session, and doesn't count as a second claim of that pi"
+             its session, and doesn't count as a second claim of that pi in what is \
+             proved; what a command below that pi is told is another matter, since \
+             `session_alone` counts every claim"
         );
     }
 
@@ -4846,7 +4858,7 @@ mod tests {
     }
 
     /// Puts at `path` a stand-in tool that says `said` only once
-    /// seven seconds have passed, longer than any tool is waited on.
+    /// seven seconds have passed, longer than any tool is given.
     fn slow(path: &Path, said: &str) {
         crate::stand_in::program(path, &format!("#!/bin/sh\nsleep 7\n{said}"));
     }
@@ -6998,15 +7010,67 @@ mod tests {
             Ok(false),
             "where `ps` lists no such process: not seen, so its say crosses no link"
         );
-        // The control: the same `ps`, asked and heard, refuses one it
-        // lists below a pi, so the two above aren't a `ps` never read.
+        // The control: this root's `ps`, asked and heard, refuses one
+        // it lists below a pi, so the case above it, of the same root,
+        // isn't a `ps` never read. The first holds no `ps` by design.
         crate::stand_in::program(
             &root.path().join("bin/ps"),
             "#!/bin/sh\necho '   58     1 pi'\necho '   70    58 sh'\n",
         );
         assert!(
-            may_say(Some(70), &Processes::Listed(root.path().into()), &pause).is_err(),
+            may_say(Some(70), &Processes::Listed(root.path().into()), &pause)
+                .is_err_and(|why| why.contains("pi's process 58")),
             "where `ps` lists it below a pi it is an agent, which can't pause"
+        );
+    }
+
+    #[test]
+    fn an_asker_is_taken_at_its_word_while_a_macs_ps_goes_on_past_its_time() {
+        let root = tempfile::tempdir().expect("a root");
+        fs::create_dir_all(root.path().join("bin")).expect("its folder");
+        slow(
+            &root.path().join("bin/ps"),
+            "echo '   58     1 pi'\necho '   70    58 sh'\n",
+        );
+        assert_eq!(
+            may_say(
+                Some(70),
+                &Processes::Listed(root.path().into()),
+                &json!({"act": "pause"})
+            ),
+            Ok(false),
+            "a `ps` cut off at its time tells nothing, whatever it would have listed: \
+             heard, it lists this asker below a pi"
+        );
+    }
+
+    #[test]
+    fn an_asker_a_macs_ps_lists_too_far_below_its_pi_is_taken_at_its_word() {
+        use std::fmt::Write as _;
+        let pause = json!({"act": "pause"});
+        let root = tempfile::tempdir().expect("a root");
+        fs::create_dir_all(root.path().join("bin")).expect("its folder");
+        // A pi, 100, with seventy shells in a line below it, and one
+        // more, 70, whose parent isn't listed.
+        let mut lines = String::from("#!/bin/sh\necho '100 1 pi'\necho '70 58 sh'\n");
+        for pid in 101..=170 {
+            let _ = writeln!(lines, "echo '{pid} {} sh'", pid - 1);
+        }
+        crate::stand_in::program(&root.path().join("bin/ps"), &lines);
+        let listed = Processes::Listed(root.path().into());
+        assert!(
+            may_say(Some(163), &listed, &pause).is_err(),
+            "its pi is the last of the 64 looked at, so it is an agent"
+        );
+        assert_eq!(
+            may_say(Some(164), &listed, &pause),
+            Ok(false),
+            "one more below, its pi is past the 64: untold, with `ps` in good health"
+        );
+        assert_eq!(
+            may_say(Some(70), &listed, &pause),
+            Ok(false),
+            "and so is one listed with a forebear that isn't"
         );
     }
 
