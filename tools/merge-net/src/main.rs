@@ -408,7 +408,7 @@ fn needs_heard(
     asked.push(commit);
     gated::heard(&asked, &speaks).or_else(|| {
         let records = ready::recent_records();
-        let earlier = earlier::same::same_change(commit, main, files, &records, patch_id);
+        let earlier = earlier::same::same_change(commit, main, files, &records, gits::patch_id);
         gated::heard(
             &earlier.iter().map(String::as_str).collect::<Vec<_>>(),
             &speaks,
@@ -632,57 +632,6 @@ fn lines(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// The stable patch id of the change from `base` to `head`, in the repo
-/// at `repo`, which stays the same when a rebase moves the change without
-/// changing it. The diff carries no lines of context: with git's three, a
-/// rebase over a commit that edits only the lines beside the change gave
-/// it a new id, as happened to #2504 in a busy words.json, so its earlier
-/// run stopped counting. What main moved in the change's files is caught
-/// by the files it shares, not by the id.
-fn patch_id(repo: &Path, base: &str, head: &str) -> Option<String> {
-    patch_of(repo, (base, head), &["--unified=0"], "--stable", &[])
-}
-
-/// The id `git patch-id` gives, taken `kind`, of the diff from `base` to
-/// `head` with `options`, over the `paths` named, or every path when none
-/// are.
-fn patch_of(
-    repo: &Path,
-    (base, head): (&str, &str),
-    options: &[&str],
-    kind: &str,
-    paths: &[&str],
-) -> Option<String> {
-    let diff = crate::gits::git()
-        .arg("-C")
-        .arg(repo)
-        .arg("diff")
-        .args(options)
-        .args([base, head, "--"])
-        .args(paths)
-        .output()
-        .ok()
-        .filter(|ran| ran.status.success())?
-        .stdout;
-    let mut id = crate::gits::git()
-        .arg("-C")
-        .arg(repo)
-        .args(["patch-id", kind])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .ok()?;
-    {
-        use std::io::Write;
-        id.stdin.take()?.write_all(&diff).ok()?;
-    }
-    let said = id.wait_with_output().ok()?;
-    String::from_utf8_lossy(&said.stdout)
-        .split_whitespace()
-        .next()
-        .map(str::to_owned)
-}
-
 /// What `git log` says of each of `commits`, in `format`, from one git for
 /// them all, in the repo at `repo`: its subject, or what it changed in its
 /// own commit, for `candidates::could_be`. A commit this clone lacks is
@@ -767,32 +716,5 @@ mod tests {
         fs::write(repo.join("w"), words).unwrap();
         git_in(repo, &["commit", "-qam", "w"]);
         git_in(repo, &["rev-parse", "HEAD"])
-    }
-
-    #[test]
-    fn a_change_rebased_over_an_edit_beside_it_keeps_its_patch_id() {
-        let repo = env::temp_dir().join(format!("merge-net-patch-{}", std::process::id()));
-        fs::create_dir_all(&repo).unwrap();
-        git_in(&repo, &["init", "-q", "-b", "main"]);
-        fs::write(repo.join("w"), "a\nb\nc\nd\ne\n").unwrap();
-        git_in(&repo, &["add", "w"]);
-        git_in(&repo, &["commit", "-qm", "w"]);
-        let base = git_in(&repo, &["rev-parse", "HEAD"]);
-        let change = commit(&repo, "a\nb\nC\nd\ne\n");
-        git_in(&repo, &["checkout", "-q", &base]);
-        let moved = commit(&repo, "a\nB\nc\nd\ne\n");
-        let rebased = commit(&repo, "a\nB\nC\nd\ne\n");
-        let other = commit(&repo, "a\nB\nc\nD\ne\n");
-        assert_eq!(
-            patch_id(&repo, &base, &change),
-            patch_id(&repo, &moved, &rebased),
-            "main's edit beside the change leaves it the same change"
-        );
-        assert_ne!(
-            patch_id(&repo, &base, &change),
-            patch_id(&repo, &rebased, &other),
-            "a change of other lines is another change"
-        );
-        fs::remove_dir_all(&repo).unwrap();
     }
 }

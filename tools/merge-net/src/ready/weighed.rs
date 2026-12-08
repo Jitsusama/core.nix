@@ -29,7 +29,7 @@
 //! more: a file of a crate apart from the change's that another
 //! module's check reads through nix, as a list of words or a site's
 //! folder, and Markdown a check reads as data, move on main and leave
-//! it speaking, as they leave a gate's pass standing. The six checks
+//! it speaking, as they leave a gate's pass standing. The checks
 //! that judge the whole tree are built at every merge, and the net
 //! checks main after each. A list file main quarantines a test by is
 //! in no crate, so it ends a weighing's say, which costs a build.
@@ -149,8 +149,8 @@ fn keep(root: &Path, commit: &str, weighing: &Weighing) -> Result<(), String> {
 
 /// Remove each weighing in `folder` dated more than [`KEPT_FOR`] from
 /// `now`, before or after: a keeper whose own clock is a day out
-/// forgets the rest, which costs their builds again. A file that holds no time is left: another ask may be
-/// writing it.
+/// forgets the rest, which costs their builds again. A file that
+/// holds no time is left: another ask may be writing it.
 fn forget_old(folder: &Path, now: u64) {
     super::carried::forget(folder, &|kept| {
         let kept = serde_json::from_str::<Value>(kept).ok();

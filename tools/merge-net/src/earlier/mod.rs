@@ -18,7 +18,8 @@ use std::path::Path;
 
 use crate_reach::Crates;
 
-use crate::{candidates, git, gone, lines, patch_id, ready, stands, touched_in};
+use crate::gits::patch_id;
+use crate::{candidates, git, gone, lines, ready, stands, touched_in};
 
 /// The record of the run that passed at an earlier commit of `commit`'s
 /// change and speaks for it on `main` as `ready` takes one, since main
