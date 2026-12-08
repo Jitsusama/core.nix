@@ -3881,7 +3881,18 @@ Three seams shape a link:
   sender holds no presence through it waits, up to two minutes, and
   is judged again, whole, as each of its presences comes and at each
   look: a worker's node can say a session ended and say it again a
-  moment later, and a worker says a message once to a link. At most
+  moment later, and a worker says a message once to a link, but for
+  one case. A line of its own sessions that went while no session
+  answering to its sender lived on the worker, as a room's do whose
+  link opens ahead of its seats after a start, is said again by
+  that link, once, behind a presence it says of such a session, at
+  most 200 between two keeps, and the worker's log says how many
+  went so. It goes as it did the first time, and the worker judges
+  it no more. This end judges it afresh, so one let go here at its
+  two minutes is taken then. The worker's link remembers at most
+  4096 such lines, each for a day from when it was sent and until
+  the link ends, and its log says once when it remembers no more.
+  At most
   64 wait for one link, the oldest let go for the next, and one
   whose body is more than 65536 bytes as this node would write it,
   or names another id than the one it came under, doesn't wait: it

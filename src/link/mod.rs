@@ -48,6 +48,7 @@
 //! How an end is reached is [`dial`]'s, and which ends to reach is
 //! [`discovery`]'s.
 
+mod ahead;
 mod beside;
 mod brake;
 mod build_said;
@@ -1848,6 +1849,7 @@ async fn run_paced(
         said_again: said_again::SaidAgain::default(),
         late: late::Late::default(),
         aside: set_aside::Gathered::default(),
+        ahead: ahead::Ahead::default(),
         unkept_said: None,
         moving: BTreeMap::new(),
         longest_return: None,
@@ -4743,6 +4745,10 @@ struct End<S: Store> {
     /// What this link's keeps set aside of the messages held back,
     /// since its log last said so ([`set_aside`]).
     aside: set_aside::Gathered,
+    /// The lines of this machine's own sessions this link sent while
+    /// no session answering to their sender lived here, each to go
+    /// again behind that sender's presence ([`ahead`]).
+    ahead: ahead::Ahead,
     /// How many presences this link held unkept as its log last said
     /// so, and when that was; none while it holds none.
     unkept_said: Option<(usize, tokio::time::Instant)>,
@@ -11592,6 +11598,8 @@ impl<S: Store> End<S> {
         // keep's catch-up may send the next.
         self.mark_told_whole();
         self.day.went = false;
+        // And what is owed again behind a presence, as many a keep.
+        self.ahead.keep(now() - millis(READ_BACK));
         self.catch_up(writing).await?;
         self.keep_carried()?;
         self.keep_held_back(false);
@@ -11984,6 +11992,7 @@ impl<S: Store> End<S> {
     ) -> io::Result<()> {
         let mut lives = None;
         let mut linked = None;
+        let mut answered = None;
         // What is held moves the record as it moves, so a send that fails
         // after it still leaves it to be kept as the link ends.
         for id in ids {
@@ -12071,6 +12080,9 @@ impl<S: Store> End<S> {
             }
             self.held_back.release(&id);
             self.has.insert(id.clone());
+            if own {
+                self.went_ahead(&id, &body, &mut answered);
+            }
             // Where this machine heard it is its own to know.
             let body = unmarked(body);
             // Noted as sent before it is written, since a far end slow
@@ -12082,6 +12094,126 @@ impl<S: Store> End<S> {
             let path = self.path_of(own, &body, &mut linked);
             send(writing, &Frame::Message { id, body, path }).await?;
         }
+        Ok(())
+    }
+
+    /// Remembers the line `id`, which says `body` and is this
+    /// machine's own, as one sent ahead of its sayer ([`ahead`]):
+    /// this machine isn't known to be lasting
+    /// ([`Homed::marks_heard`]), so a far end may take a line only
+    /// from a sender holding a presence through the link, and no
+    /// session answering to this one's sender has had its presence
+    /// said over this link or lives here now, by `answered`, the
+    /// names such sessions answer to as the store last read, read
+    /// once for all the lines sent together. One whose sayer lives
+    /// is left out, though the link has yet to say its presence: a
+    /// link sends its words ahead of its presences as it opens, and
+    /// each line within reach would else go twice at every opening.
+    /// A line a node said under its name is no session's, and none
+    /// will answer to it. Where no more is remembered the log says
+    /// so, once a link.
+    fn went_ahead(&mut self, id: &str, body: &Value, answered: &mut Option<HashSet<String>>) {
+        if !self.homed.marks_heard() || said_by_a_node(body) {
+            return;
+        }
+        let Some(from) = body.get("from").and_then(Value::as_str) else {
+            return;
+        };
+        let said = (self.sent.iter()).any(|(session, said)| {
+            said.body.get(stubs::RELAYED_FROM).is_none()
+                && (names(session, &said.body).iter()).any(|its| its.eq_ignore_ascii_case(from))
+        });
+        if said {
+            return;
+        }
+        if answered.is_none() {
+            *answered = Some(self.answered_here());
+        }
+        let lives =
+            (answered.as_ref()).is_some_and(|names| names.contains(&from.to_ascii_uppercase()));
+        if lives {
+            return;
+        }
+        if self.ahead.is_full() {
+            if self.ahead.went_past() {
+                said!(
+                    "{} remembers no more than the {} lines it sent {} ahead of their sayer, so \
+                     one sent ahead past these goes once and is said again behind no presence",
+                    self.here,
+                    ahead::MOST,
+                    self.other
+                );
+            }
+            return;
+        }
+        self.ahead.went(from, id);
+    }
+
+    /// What the sessions of this machine's own that live answer to,
+    /// as the store last read, each in upper case.
+    fn answered_here(&self) -> HashSet<String> {
+        let boot = store::folders::boot_id();
+        (self.store.reading().presences.iter())
+            .filter(|presence| self.lives_here(presence, boot.as_deref()))
+            .flat_map(|presence| names(&presence.session, &presence.body))
+            .map(|name| name.to_ascii_uppercase())
+            .collect()
+    }
+
+    /// Says again the next lines owed so ([`ahead`]): each went
+    /// ahead of its sayer ([`Self::went_ahead`]), and this link has
+    /// since said the presence of a session answering to its
+    /// sender. The far end let it go if it waited its time out for
+    /// a presence, and judges it afresh now. Each goes as it went
+    /// the first time and is judged here no more: it stays counted
+    /// as sent, and is held back by nothing, so one whose reader
+    /// has left the far end since isn't told of as held. They go
+    /// [`ahead::A_KEEP`] a keep. The log says how many went, since
+    /// nothing else tells a line said twice from one the far end
+    /// asked for.
+    ///
+    /// Only a machine that has said it is a worker says any: one
+    /// whose node has yet to answer waits for a keep after it has,
+    /// and one known to be lasting forgets them all, since what it
+    /// kept unmarked meanwhile was not all its own.
+    async fn say_again(
+        &mut self,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        if !self.homed.marks_heard() {
+            self.ahead.forget();
+            return Ok(());
+        }
+        if !matches!(self.homed.here, Here::Worker) {
+            return Ok(());
+        }
+        let (mut went, mut linked) = (0_usize, None);
+        for id in self.ahead.next() {
+            let Some(body) = self.store.message(&id) else {
+                continue;
+            };
+            if is_filed(&body) || mesh::stays_here(&body, |earlier| self.store.message(earlier)) {
+                continue;
+            }
+            let body = unmarked(body);
+            let path = self.path_of(true, &body, &mut linked);
+            send(writing, &Frame::Message { id, body, path }).await?;
+            went += 1;
+        }
+        if went == 0 {
+            return Ok(());
+        }
+        let left = match self.ahead.left() {
+            0 => String::new(),
+            left => format!("; {left} still to go, {} a keep", ahead::A_KEEP),
+        };
+        said!(
+            "{} says {went} of its own sessions' lines to {} again, behind the presence of a \
+             session that answers to their sender: each went while none lived here, and an \
+             end that waited its time out for a presence let it go{left}",
+            self.here,
+            self.other
+        );
         Ok(())
     }
 
@@ -12841,6 +12973,9 @@ impl<S: Store> End<S> {
         let (mut first, rest): (Vec<_>, Vec<_>) = living
             .into_iter()
             .partition(|(session, _)| self.told_first.remove(session));
+        // What each session said in this pass answers to, while any
+        // line waits on its sayer.
+        let mut come = Vec::new();
         first.sort_by_cached_key(|(session, _)| taken_in_a_have(session));
         for (session, (body, held)) in first.into_iter().chain(rest) {
             if self.judged(&session, &body, held.as_deref(), pass) && !due.contains(&session) {
@@ -12886,10 +13021,14 @@ impl<S: Store> End<S> {
             }
             send(writing, &self.saying(&session, &said)).await?;
             self.pacing.sent(&session, now);
+            if !stub && self.ahead.waits() {
+                come.extend(names(&session, &whole));
+            }
             let said = said.going_after(self.sent.get(&session));
             self.sent.insert(session, said);
         }
-        Ok(())
+        self.ahead.behind(&come);
+        self.say_again(writing).await
     }
 
     /// The frame that says `said` of `session`: its presence, or, to
@@ -13472,17 +13611,23 @@ impl<S: Store> End<S> {
         reading
             .presences
             .iter()
-            .filter(|presence| {
-                presence.elsewhere.is_none()
-                    && (presence.lives
-                        || woken_here(presence)
-                        || (self.said.parks && parked_in(&presence.body, boot.as_deref())))
-            })
+            .filter(|presence| self.lives_here(presence, boot.as_deref()))
             .map(|presence| {
                 let id = mesh::held_by(presence, held).map(|one| one.id.clone());
                 (presence.session.clone(), (Arc::clone(&presence.body), id))
             })
             .collect()
+    }
+
+    /// Whether `presence` is of a session of this machine's own that
+    /// lives, as this link says its sessions ([`Self::living`]): one
+    /// living, one a host here woke, or, to an end that keeps a
+    /// parked session as parked, one parked since `boot`.
+    fn lives_here(&self, presence: &store::Presence, boot: Option<&str>) -> bool {
+        presence.elsewhere.is_none()
+            && (presence.lives
+                || woken_here(presence)
+                || (self.said.parks && parked_in(&presence.body, boot)))
     }
 
     /// Marks, for a link whose end runs apart from its node, that it
