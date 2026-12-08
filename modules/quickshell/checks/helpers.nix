@@ -690,6 +690,7 @@ let
         property var foremost: null
         function titled(each) { return each.title; }
         function identity(each) { return each.title; }
+        function said(each) { return [each.title, each.why, each.ready].join(" "); }
         function questOf(each) { return ""; }
         function windowOf(each) { return null; }
         function settle(each, how) {}
