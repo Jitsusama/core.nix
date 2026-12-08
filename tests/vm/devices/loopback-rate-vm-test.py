@@ -172,8 +172,7 @@ def test_a_check_restarted_as_it_runs_is_not_said_failed(machine: BaseMachine) -
     """A run a restart stops, as a switch and a camera's start both ask, isn't a failure.
 
     A run that never ends stands in for the check, so the restart can only land while it goes.
-    The cases before start the check too, so a burst past systemd's start limit is refused
-    here unless the unit lifts it.
+    That the unit has no start limit is v4l2loopback-is-current-starts-whenever-asked's.
     """
     held = f"/run/systemd/system/{CHECK}.d/held.conf"
     stand_in = "'[Service]\\nExecStart=\\nExecStart=%s infinity\\n' $(command -v sleep)"
@@ -189,7 +188,7 @@ def test_a_check_restarted_as_it_runs_is_not_said_failed(machine: BaseMachine) -
         again = f'test "$(systemctl show -P InvocationID {CHECK})" != {first} && {running}'
         machine.wait_until_succeeds(again, WITHIN)
         read = f"journalctl --sync; journalctl -u {CHECK} --after-cursor={shlex.quote(since)}"
-        # health counts a unit's lines by priority, cadence systemd's failure by its id.
+        # health counts a unit's lines by priority, and cadence the same failure line by its id.
         loud = machine.succeed(f"{read} -o cat -p warning; {read} -o cat MESSAGE_ID={FAILED}")
         assert not loud.strip(), f"a check a restart stopped was warned of: {loud}"
     finally:
