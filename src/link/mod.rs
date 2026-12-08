@@ -10660,7 +10660,8 @@ impl<S: Store> End<S> {
         let dropped = stubs::links_heard(&mut said.links);
         if dropped > 0 && !std::mem::replace(&mut self.linked.dropped, true) {
             said!(
-                "{} says it links {dropped} machines that aren't kept: {} are, each by a                  machine's name",
+                "{} says it links {dropped} machines that aren't kept: {} are, each by a \
+                 machine's name",
                 self.other,
                 stubs::MOST
             );
