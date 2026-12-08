@@ -24,9 +24,13 @@ fn rested_now(dir: &tempfile::TempDir, tray: &Tray) -> Vec<u8> {
     fs::read(dir.path().join("receptors/sensed.json")).expect("read")
 }
 
-/// What BBBBBB's records say after the count `after`.
+/// What BBBBBB's records say after the count `after`, to a reader
+/// that has what it is shown, as [`read`] is.
 fn of_other(tray: &Tray, after: u64) -> Vec<Value> {
-    tray.of("bbbbbb", "BBBBBB", after, Proof::Alone)
+    let shown = tray.of("bbbbbb", "BBBBBB", after, Proof::Alone);
+    let on = tray.of("bbbbbb", "BBBBBB", tray.seq(), Proof::Alone);
+    assert_eq!(on, [json!(null); 0], "nothing is past the node's count");
+    shown
 }
 
 /// The tray of a node that starts in `dir` with `behind` resting

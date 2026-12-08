@@ -193,3 +193,62 @@ fn a_refusal_that_rested_unread_is_told_at_the_nodes_next_count() {
         "a refusal its cell had not read is told as any record unread is"
     );
 }
+
+/// What AAAAAA's records say after the count `after`, in an answer
+/// its reader may never get: nothing asks on past it.
+fn shown(tray: &Tray, after: u64) -> Vec<Value> {
+    tray.of("aaaaaa", "AAAAAA", after, Proof::Alone)
+}
+
+// Pins of what stands. A reader's ask by a count past a record set
+// aside is its word that it has it, as much as one that comes while
+// the record stands; the person's read is no read of the cell's; and
+// what a read marks rests, so a read leaves the file behind.
+#[test]
+fn a_record_set_aside_as_its_reader_asks_on_past_it_stands_at_its_count() {
+    let (_dir, tray) = told_of_both();
+    let [both, second] = both_and_second();
+    let before = shown(&tray, 0);
+    assert_eq!(before.len(), 2, "its cell is shown both");
+
+    tray.stand_asked(&second, &first_asked(), 4_000);
+    assert_eq!(shown(&tray, 4).len(), 0, "and asks on past both");
+    tray.stand(&both, 5_000);
+    assert_eq!(shown(&tray, 0), before, "each stands as it stood");
+}
+
+#[test]
+fn the_persons_read_of_a_cell_leaves_its_records_unread() {
+    let (_dir, tray) = told_of_both();
+    let [both, second] = both_and_second();
+    assert_eq!(
+        tray.of_address("AAAAAA", 0).len(),
+        2,
+        "the person reads both"
+    );
+    assert_eq!(
+        tray.of_address("AAAAAA", 4).len(),
+        0,
+        "and asks on past both"
+    );
+
+    tray.stand_asked(&second, &first_asked(), 4_000);
+    tray.stand(&both, 5_000);
+    assert_eq!(
+        first_at(&tray),
+        json!(5),
+        "its cell read nothing, so the record takes the node's next count"
+    );
+}
+
+#[test]
+fn a_read_of_what_rested_unread_leaves_the_tray_to_rest_again() {
+    let (_dir, tray) = told_of_both();
+    tray.rest().expect("it rests");
+    assert!(!tray.unrested(), "the file says what is held");
+    assert_eq!(read(&tray, 0).len(), 2, "its cell reads both");
+    assert!(
+        tray.unrested(),
+        "what its cell read rests with each record, so the file is behind"
+    );
+}
