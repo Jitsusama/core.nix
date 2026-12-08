@@ -12,17 +12,21 @@ use std::path::Path;
 
 use serde_json::Value;
 
-/// What a record is put in place over.
+/// What becomes of a record whose own sync fails.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Over {
-    /// A record that reads: the stop as it stands, being resumed or
-    /// widened. It is left there unless the new one is synced, since
-    /// the stop it says stands holds either way.
-    Record,
-    /// Nothing that reads as a record: a stop being said. One that may
-    /// not outlast a power loss holds where none would hold nothing,
-    /// so where only its sync fails it is put in place all the same.
-    Nothing,
+pub(crate) enum Unsynced {
+    /// It is put in place all the same, and that is said. So a stop
+    /// being said, since one that may not last holds where none would
+    /// hold nothing. So too a stop being resumed, which Joel asked
+    /// for: what a power loss leaves of it is the record before, to be
+    /// resumed again, or one that can't be read, which stands for no
+    /// stop, where refusing it would leave him no way to end a stop on
+    /// a disk that won't sync.
+    Placed,
+    /// It is answered as unwritten and the record there is left. So a
+    /// stop being widened: the narrower stop there holds what it holds
+    /// either way, and a wider one lost as unreadable would end both.
+    Left,
 }
 
 /// Puts `record` in place at `path` whole: written to a file beside it,
@@ -31,33 +35,31 @@ pub(crate) enum Over {
 /// the record that was there or this one, never an empty one. Its
 /// folder is synced after, so the record's name outlasts a power loss
 /// too. Where that last sync fails the record is in place all the same,
-/// as is one put `over` nothing whose own sync failed, so it is said on
-/// the error output and isn't answered as a failure, which would have
-/// a caller take a stop that stands for one that doesn't.
+/// as is one whose own sync failed where `unsynced` has it placed, so
+/// each is said as a warning and isn't answered as a failure, which
+/// would have a caller take a stop that stands for one that doesn't.
+/// After a sync that failed the record may not last at all, power loss
+/// or none, which is what the warning says.
 ///
 /// # Errors
 ///
-/// Why the record couldn't be written or put in place, or, `over` a
-/// record, synced; what was there before is then left as it was, and
-/// nothing beside it.
-pub(crate) fn place(path: &Path, record: &Value, over: Over) -> io::Result<()> {
-    place_saying(path, record, over, &mut |line| crate::record::warned(line))
-}
-
-/// As [`place`], saying by `say` what it couldn't sync.
-fn place_saying(
-    path: &Path,
-    record: &Value,
-    over: Over,
-    say: &mut dyn FnMut(&str),
-) -> io::Result<()> {
+/// Why the record couldn't be written or put in place, or, where
+/// `unsynced` has it left, synced, which names it; what was there
+/// before is then left as it was, and nothing beside it.
+pub(crate) fn place(path: &Path, record: &Value, unsynced: Unsynced) -> io::Result<()> {
     let written = path.with_extension("new");
-    let put = write(&written, record).and_then(|unsynced| match (unsynced, over) {
-        (Some(error), Over::Record) => Err(error),
-        (unsynced, _) => fs::rename(&written, path).map(|()| unsynced),
+    let put = write(&written, record).and_then(|failed| match (failed, unsynced) {
+        (Some(why), Unsynced::Left) => Err(io::Error::new(
+            why.kind(),
+            format!(
+                "the record written for {} couldn't be synced, so the one there is left: {why}",
+                path.display()
+            ),
+        )),
+        (failed, _) => fs::rename(&written, path).map(|()| failed),
     });
-    let unsynced = match put {
-        Ok(unsynced) => unsynced,
+    let failed = match put {
+        Ok(failed) => failed,
         Err(error) => {
             // Whole where only its sync or its rename failed, and what
             // reads every file beside a stop's would take it for the
@@ -68,16 +70,26 @@ fn place_saying(
         }
     };
     let folder = File::open(folder_of(path)).and_then(|folder| synced(&folder));
-    for (what, why) in [("it", unsynced), ("its folder", folder.err())] {
+    for (what, why) in [("it", failed), ("its folder", folder.err())] {
         if let Some(why) = why {
-            say(&format!(
-                "a record put in place at {} may not outlast a power loss, as {what} \
-                 couldn't be synced: {why}",
+            warned(&format!(
+                "a record put in place at {} may not last, as {what} couldn't be synced: {why}",
                 path.display()
             ));
         }
     }
     Ok(())
+}
+
+/// Says `line` as a warning on the error output. Where this is built
+/// for its tests the line is noted in its place, on the thread that
+/// placed the record, so a case of what keeps, resumes or widens a
+/// stop can hold what was said of it.
+fn warned(line: &str) {
+    #[cfg(test)]
+    tests::warned(line);
+    #[cfg(not(test))]
+    crate::record::warned(line);
 }
 
 /// Writes `record` at `written` whole and syncs it, answering why it
@@ -154,6 +166,7 @@ mod tests {
     enum Refused {
         Records,
         Folders,
+        Both,
     }
 
     thread_local! {
@@ -161,6 +174,13 @@ mod tests {
         static SYNCED: RefCell<Vec<Synced>> = const { RefCell::new(Vec::new()) };
         /// What the case on this thread has refused its sync, if any.
         static REFUSED: Cell<Option<Refused>> = const { Cell::new(None) };
+        /// Each warning said of a record the case on this thread placed.
+        static WARNED: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// Notes a warning said of a record placed on this thread.
+    pub(super) fn warned(line: &str) {
+        WARNED.with_borrow_mut(|all| all.push(line.to_owned()));
     }
 
     /// Notes a sync of `file` with what it holds now, and refuses it
@@ -179,32 +199,36 @@ mod tests {
             Synced::Record(file.metadata()?.len())
         };
         SYNCED.with_borrow_mut(|all| all.push(synced));
-        match REFUSED.get() {
-            Some(Refused::Records) if !folder => Err(io::Error::other("a record that won't sync")),
-            Some(Refused::Folders) if folder => Err(io::Error::other("a folder that won't sync")),
+        match (REFUSED.get(), folder) {
+            (Some(Refused::Records | Refused::Both), false) => {
+                Err(io::Error::other("a record that won't sync"))
+            }
+            (Some(Refused::Folders | Refused::Both), true) => {
+                Err(io::Error::other("a folder that won't sync"))
+            }
             _ => Ok(()),
         }
     }
 
     /// What `act` answers with `refused` refused its sync, what was
-    /// synced before it forgotten, and what it had synced.
+    /// synced and said before it forgotten, and what it had synced.
     fn refusing<T>(refused: Option<Refused>, act: impl FnOnce() -> T) -> (T, Vec<Synced>) {
         SYNCED.take();
+        WARNED.take();
         REFUSED.set(refused);
         let answered = act();
         REFUSED.set(None);
         (answered, SYNCED.take())
     }
 
-    /// As [`refusing`], `act` placing by a `say` whose lines are
-    /// answered too.
-    fn placing(
+    /// As [`refusing`], answering too each warning said of what `act`
+    /// placed.
+    fn placing<T>(
         refused: Option<Refused>,
-        act: impl FnOnce(&mut dyn FnMut(&str)) -> io::Result<()>,
-    ) -> (io::Result<()>, Vec<String>, Vec<Synced>) {
-        let mut said = Vec::new();
-        let (placed, synced) = refusing(refused, || act(&mut |line| said.push(line.to_owned())));
-        (placed, said, synced)
+        act: impl FnOnce() -> T,
+    ) -> (T, Vec<String>, Vec<Synced>) {
+        let (answered, synced) = refusing(refused, act);
+        (answered, WARNED.take(), synced)
     }
 
     /// A stops folder of its own.
@@ -234,8 +258,10 @@ mod tests {
         let folder = scratch("synced");
         let path = folder.join("stop-1.json");
         let record = json!({"id": "stop-1"});
-        let (placed, said, synced) =
-            placing(None, |say| place_saying(&path, &record, Over::Record, say));
+        // What a writer cut off left beside the place, longer than the
+        // record, is written over whole and never joined to it.
+        fs::write(path.with_extension("new"), "x".repeat(4096)).expect("a record left beside");
+        let (placed, said, synced) = placing(None, || place(&path, &record, Unsynced::Left));
         assert!(
             placed.is_ok() && said.is_empty() && synced == whole_syncs(&record, "stop-1.json"),
             "the record is synced with all of it written, and its folder once the record \
@@ -250,22 +276,28 @@ mod tests {
         let folder = scratch("unsynced");
         let path = folder.join("stop-1.json");
         let first = json!({"id": "stop-1", "resumed": null});
-        place(&path, &first, Over::Nothing).expect("the first is placed");
-        let resumed = json!({"id": "stop-1", "resumed": {"at": 2}});
-        let (placed, said, synced) = placing(Some(Refused::Records), |say| {
-            place_saying(&path, &resumed, Over::Record, say)
+        place(&path, &first, Unsynced::Placed).expect("the first is placed");
+        let wider = json!({"id": "stop-1", "resumed": null, "reaches": ["everything"]});
+        let (placed, said, synced) = placing(Some(Refused::Records), || {
+            place(&path, &wider, Unsynced::Left)
         });
+        let names = format!(
+            "the record written for {} couldn't be synced, so the one there is left: \
+             a record that won't sync",
+            path.display()
+        );
         assert!(
-            placed.is_err()
+            placed.as_ref().is_err_and(|why| why.to_string() == names)
                 && said.is_empty()
-                && synced == whole_syncs(&resumed, "stop-1.json")[..1],
-            "a record put over one that stands is answered as unwritten where its sync \
-             fails, its folder not reached: {placed:?} {said:?} {synced:?}"
+                && synced == whole_syncs(&wider, "stop-1.json")[..1],
+            "a record to be left where its sync fails is answered as unwritten, naming \
+             it and that it was the sync, its folder not reached: {placed:?} {said:?} \
+             {synced:?}"
         );
         assert!(
             read(&path) == first && !path.with_extension("new").exists(),
-            "and the record there is left as it was, whole, with nothing left beside it \
-             that reads as the stop resumed: {}",
+            "and the record there is left as it was, whole, with nothing left beside \
+             it: {}",
             read(&path)
         );
         let _ = fs::remove_dir_all(&folder);
@@ -276,12 +308,13 @@ mod tests {
         let folder = scratch("unsynced-first");
         let path = folder.join("stop-1.json");
         let record = json!({"id": "stop-1", "resumed": null});
-        let (placed, said, synced) = placing(Some(Refused::Records), |say| {
-            place_saying(&path, &record, Over::Nothing, say)
+        let (placed, said, synced) = placing(Some(Refused::Records), || {
+            place(&path, &record, Unsynced::Placed)
         });
         let names = |line: &String| {
             line.contains(&path.display().to_string())
-                && line.ends_with("as it couldn't be synced: a record that won't sync")
+                && line
+                    .ends_with("may not last, as it couldn't be synced: a record that won't sync")
         };
         assert!(
             placed.is_ok()
@@ -290,9 +323,19 @@ mod tests {
                 && synced == whole_syncs(&record, "stop-1.json")
                 && read(&path) == record
                 && !path.with_extension("new").exists(),
-            "a stop said where nothing stands holds unsynced where it would hold \
-             nothing unwritten: it is in place, its folder synced after, and that it \
-             may not outlast a power loss is said: {placed:?} {said:?} {synced:?}"
+            "a record to be placed though its sync fails is in place, its folder synced \
+             after, and that it may not last is said once: {placed:?} {said:?} {synced:?}"
+        );
+        let (again, said, _) = placing(Some(Refused::Both), || {
+            place(&path, &record, Unsynced::Placed)
+        });
+        assert!(
+            again.is_ok()
+                && said.len() == 2
+                && names(&said[0])
+                && said[1].ends_with("as its folder couldn't be synced: a folder that won't sync"),
+            "and where neither it nor its folder syncs, as on a disk that fails, each is \
+             said, the record first: {again:?} {said:?}"
         );
         let _ = fs::remove_dir_all(&folder);
     }
@@ -302,8 +345,8 @@ mod tests {
         let folder = scratch("folder-unsynced");
         let path = folder.join("stop-1.json");
         let record = json!({"id": "stop-1"});
-        let (placed, said, synced) = placing(Some(Refused::Folders), |say| {
-            place_saying(&path, &record, Over::Record, say)
+        let (placed, said, synced) = placing(Some(Refused::Folders), || {
+            place(&path, &record, Unsynced::Left)
         });
         let names = |line: &String| {
             line.contains(&path.display().to_string())
@@ -327,9 +370,8 @@ mod tests {
         let path = folder.join("stop-1.json");
         fs::create_dir(&path).expect("a folder where the record goes");
         let record = json!({"id": "stop-1"});
-        for over in [Over::Record, Over::Nothing] {
-            let (placed, said, synced) =
-                placing(None, |say| place_saying(&path, &record, over, say));
+        for unsynced in [Unsynced::Left, Unsynced::Placed] {
+            let (placed, said, synced) = placing(None, || place(&path, &record, unsynced));
             assert!(
                 placed.is_err()
                     && said.is_empty()
@@ -337,7 +379,7 @@ mod tests {
                     && path.is_dir()
                     && !path.with_extension("new").exists(),
                 "a record written and synced that can't take its place, a folder being \
-                 there, is answered as unwritten over {over:?}, and isn't left beside \
+                 there, is answered as unwritten ({unsynced:?}), and isn't left beside \
                  it: {placed:?} {said:?} {synced:?}"
             );
         }
@@ -391,28 +433,48 @@ mod tests {
     }
 
     #[test]
-    fn a_stop_is_kept_unsynced_and_one_that_stands_is_never_resumed_or_widened_so() {
+    fn a_stop_is_kept_and_resumed_unsynced_with_a_warning_and_never_widened_so() {
         let state = scratch("callers-unsynced");
         let stops = state.join("stops");
         let said = said_stop();
         let records = Some(Refused::Records);
-        let (kept, _) = refusing(records, || crate::record::keep(&stops, "s1", &said));
-        let stands = read(&stops.join("s1.json"));
+        let standing = || -> Vec<String> {
+            let stands = crate::resume::standing(&stops);
+            stands.into_iter().map(|stop| stop.id).collect()
+        };
+        let warns = |said: &[String]| {
+            let at = stops.join("s1.json").display().to_string();
+            said.len() == 1 && said[0].contains(&at) && said[0].contains("may not last, as it ")
+        };
+        let (kept, told, _) = placing(records, || crate::record::keep(&stops, "s1", &said));
+        assert!(
+            kept.as_ref().is_ok_and(|kept| *kept) && warns(&told) && standing() == ["s1"],
+            "a stop said is kept though its record can't be synced, so it stands, and \
+             that it may not last is said: {kept:?} {told:?}"
+        );
         let words = crate::vocabulary::Words::default();
         let widen = json!({"ask": "widen", "key": "pineapple:s1"});
-        let (widened, _) = refusing(records, || crate::acts::press(&state, &widen, 5, &words));
-        let (resumed, _) = refusing(records, || crate::resume::resume(&stops, "s1", 7, "joel"));
+        let (widened, told, _) = placing(records, || crate::acts::press(&state, &widen, 5, &words));
         let left = read(&stops.join("s1.json"));
         assert!(
-            kept.as_ref().is_ok_and(|kept| *kept)
-                && stands == said
-                && widened.is_err()
-                && resumed.is_err()
+            widened
+                .as_ref()
+                .is_err_and(|refused| refused.code == "failed"
+                    && refused
+                        .message
+                        .contains("couldn't be synced, so the one there is left"))
+                && told.is_empty()
                 && left == said
                 && !stops.join("s1.new").exists(),
-            "a stop said is kept though its record can't be synced, so it stands; \
-             widening it or resuming it then is answered as failed and it stands as \
-             it did, nothing left beside it: {kept:?} {widened:?} {resumed:?} {left}"
+            "widening it then is answered as failed for the sync, and it stands as it \
+             did, nothing left beside it: {widened:?} {told:?} {left}"
+        );
+        let (resumed, told, _) =
+            placing(records, || crate::resume::resume(&stops, "s1", 7, "joel"));
+        assert!(
+            resumed.is_ok() && warns(&told) && standing().is_empty(),
+            "and resuming it ends it, as Joel asked, saying that the record may not \
+             last: {resumed:?} {told:?}"
         );
         let _ = fs::remove_dir_all(&state);
     }

@@ -189,7 +189,10 @@ fn held_to(path: &Path, journal: bool, to: &mut dyn Write) -> String {
 }
 
 /// Says `line` on the error output as a warning: marked as one where
-/// that output is the journal's, and bare at a terminal or a pipe.
+/// that output is the journal's, and bare at a terminal or a pipe. Not
+/// built for this crate's own tests, where what places a record notes
+/// its warnings in place of saying them (placed.rs).
+#[cfg(not(test))]
 pub(crate) fn warned(line: &str) {
     say(&mut std::io::stderr(), &marked(*JOURNAL, 4, line));
 }
@@ -287,9 +290,9 @@ fn put(log: &mut impl Write, line: &Value, torn: bool) -> std::io::Result<()> {
 /// already there that reads is left as it stands, since a stop said
 /// again is the same stop; what is there and isn't a record stands for
 /// no stop, so the stop said is kept over it. A stop that may not
-/// outlast a power loss holds where none would hold nothing, so one
-/// that only couldn't be synced is kept all the same, which is said on
-/// the error output. Where this makes the folder, for the first record
+/// last holds where none would hold nothing, so one that only
+/// couldn't be synced is kept all the same, which is said on the
+/// error output. Where this makes the folder, for the first record
 /// a machine keeps, nothing here syncs the folder's own name into the
 /// one above it.
 ///
@@ -303,7 +306,7 @@ pub fn keep(folder: &Path, name: &str, record: &Value) -> std::io::Result<bool> 
     if crate::placed::whole(&path)? {
         return Ok(false);
     }
-    crate::placed::place(&path, record, crate::placed::Over::Nothing)?;
+    crate::placed::place(&path, record, crate::placed::Unsynced::Placed)?;
     Ok(true)
 }
 

@@ -167,7 +167,9 @@ fn ended(resumed: resume::Resumed) -> Vec<String> {
 /// Makes the stop `id` reach everything, keeping what it reached before
 /// and when it was widened, written whole, synced and renamed into
 /// place, so a power loss leaves the stop as it was or widened, never
-/// a record that can't be read, which would end it.
+/// a record that can't be read, which would end it. One that can't be
+/// synced is so answered and the stop left as it was: narrower, and
+/// sure to hold.
 fn widen(stops: &Path, id: &str, now: u64) -> io::Result<()> {
     let stop = resume::standing(stops)
         .into_iter()
@@ -180,7 +182,7 @@ fn widen(stops: &Path, id: &str, now: u64) -> io::Result<()> {
         fields.insert("reaches".to_owned(), json!(["everything"]));
         fields.insert("widened".to_owned(), json!({"at": now, "by": BY}));
     }
-    crate::placed::place(&stop.file, &record, crate::placed::Over::Record)
+    crate::placed::place(&stop.file, &record, crate::placed::Unsynced::Left)
 }
 
 #[cfg(test)]

@@ -130,12 +130,16 @@ pub struct Resumed {
 }
 
 /// Marks each stop `scope` names resumed at `at` (milliseconds since the
-/// epoch) by `by`, written whole, synced and renamed into place, and answers the
-/// ids it resumed; none when the scope names none standing. Once they're
-/// all marked, the resume is kept beside them as the scope it named, so a
-/// stop of Joel's that scope names, said before it and heard late, is
-/// ended too. A resume of one stop by its id names no stop heard after,
-/// as it leaves standing any other stop said where it was.
+/// epoch) by `by`, written whole, synced and renamed into place, and
+/// answers the ids it resumed; none when the scope names none standing.
+/// A record that only couldn't be synced is put in place all the same,
+/// which is said on the error output: the stop is ended as asked, and
+/// what a power loss leaves of it stands again or for no stop. Once
+/// they're all marked, the resume is kept beside them as the scope it
+/// named, so a stop of Joel's that scope names, said before it and
+/// heard late, is ended too. A resume of one stop by its id names no
+/// stop heard after, as it leaves standing any other stop said where
+/// it was.
 ///
 /// # Errors
 ///
@@ -243,7 +247,7 @@ pub fn resume_only(
         if let Some(fields) = record.as_object_mut() {
             fields.insert("resumed".to_owned(), json!({ "at": at, "by": by }));
         }
-        crate::placed::place(&stop.file, &record, crate::placed::Over::Record)?;
+        crate::placed::place(&stop.file, &record, crate::placed::Unsynced::Placed)?;
         resumed.push(stop.id);
     }
     Ok(resumed)
@@ -294,13 +298,16 @@ fn said_by(record: &Value) -> Option<u128> {
 
 /// The reply ledger without the what-stopped replies of stops since
 /// resumed, so the gate answers a thread again once its stop is over; a
-/// line naming no stop, or one never kept, is left as it is.
+/// line naming no stop, or one never kept, is left as it is. Only a
+/// record in its place says so, as [`standing`] reads them: one left
+/// beside its place by a resume cut off before it took it says nothing.
 #[must_use]
 pub fn cleared(ledger: &str, folder: &Path) -> String {
     let over: Vec<String> = fs::read_dir(folder)
         .into_iter()
         .flatten()
         .flatten()
+        .filter(|entry| entry.path().extension().is_some_and(|kind| kind == "json"))
         .filter_map(|entry| {
             let record: Value =
                 serde_json::from_str(&fs::read_to_string(entry.path()).ok()?).ok()?;
@@ -608,6 +615,9 @@ mod tests {
             ],
         );
         resume(&dir, "over", 1, "joel").expect("resumes");
+        // A resume of the other, cut off before it took its place.
+        let beside = json!({"id": "still", "resumed": {"at": 1, "by": "joel"}});
+        fs::write(dir.join("still.new"), beside.to_string()).expect("a record left beside");
         let ledger = concat!(
             "{\"at\":1,\"thread\":\"t1\",\"reply\":\"what-stopped\",\"key\":\"over\"}\n",
             "{\"at\":2,\"thread\":\"t2\",\"reply\":\"what-stopped\",\"key\":\"still\"}\n",
@@ -618,7 +628,8 @@ mod tests {
         assert_eq!(
             ats,
             [2, 3],
-            "the resumed stop's reply goes; the standing one's and the ask stay"
+            "the resumed stop's reply goes; the ask stays, and so does the reply of one \
+             that stands, whatever a resume cut off left beside its record"
         );
     }
 }
