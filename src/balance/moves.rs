@@ -29,10 +29,12 @@ pub struct WouldMove {
     /// of them in turn, the lightest first, so machines over
     /// together name different ones while they last. The turns go
     /// by the names of the machines over that name a session, so
-    /// every node says the same in whatever order it holds the rows,
-    /// and one with nothing to move names the lightest and spends no
-    /// turn. One new work is kept off is named only where no other
-    /// has room. None where there is none.
+    /// nodes that hold the same rows say the same in whatever order
+    /// they hold them, and one with nothing to move names the
+    /// lightest and spends no turn. One new work is kept off, by the
+    /// cordon's key alone, is named only where no other has room;
+    /// only the node given a cordon marks its rows so, and it may
+    /// name another machine than the rest. None where there is none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to: Option<String>,
 }
