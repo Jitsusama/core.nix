@@ -6368,6 +6368,39 @@ fn carried_starts_nowhere(to: &str) -> String {
     )
 }
 
+/// The most characters of a taint's reason a carry's refusal says.
+const TAINT_SAID_MOST: usize = 200;
+
+/// Why `address` isn't carried to `there`, where a taint it carries
+/// refuses a carried session's arrival outright: one of effect
+/// `never` that it declares, that its measures give or that this
+/// node gave it, as from its maker's marks or the taints file
+/// ([`placement::taints`], [`Shared::others`]). The reason is said
+/// on one line and cut to [`TAINT_SAID_MOST`] characters, since it
+/// is another machine's free text or a file's. The
+/// start that brings a session back tolerates none
+/// ([`crate::carry::arriving`]), and placement refuses such a machine
+/// whoever names it, so that start, asked once the session had ended
+/// here, would start nowhere. Judged by the node's own carries
+/// ([`Shared::carry_from_here`]) before a session is told; the ask a
+/// carry's command makes of its starts ([`Shared::would_take`]) places
+/// each, so it weighs the same there.
+fn arrival_tainted(address: &str, there: &facts::Machine) -> Option<String> {
+    let taints = placement::taints(there);
+    let taint = taints
+        .iter()
+        .find(|taint| taint.effect == crate::declared::Effect::Never)?;
+    let why: String = forage::one_line(&taint.why)
+        .chars()
+        .take(TAINT_SAID_MOST)
+        .collect();
+    Some(format!(
+        "{address} isn't carried to {to}, as the start that brings it back there would be \
+         refused: {to} refuses: {why}",
+        to = there.name
+    ))
+}
+
 /// The carried session `command` starts, in words for the log: its
 /// session, its quest and the machine it left; or none, where it starts
 /// no carried session.
@@ -14130,6 +14163,10 @@ impl<S: Store> Shared<S> {
         let here = (self.machine.as_str(), Some(facts::SYSTEM));
         if let Some(why) = ground::alike(kind, here, (to, system)) {
             return Err(format!("{address} isn't carried to {to}: {why}"));
+        }
+        let tainted = |there| arrival_tainted(&address, there);
+        if let Some(why) = there.as_ref().and_then(tainted) {
+            return Err(why);
         }
         let mut body = said.as_object().cloned().unwrap_or_default();
         body.insert("by".to_owned(), by.into());
@@ -30239,6 +30276,49 @@ esac
                 Some(line["fence"].clone())
             });
         (answered, kept)
+    }
+
+    // Until 8 December 2026 the look before a carry this node tells
+    // weighed the ground a session lands on and none of the taints the
+    // machine carries, which placement weighs of the start that brings
+    // it back: one of effect `never` refused that start once the session
+    // had ended here. A taint that only would rather not refuses none,
+    // and the reason a taint gives, another machine's free text, is
+    // said on one line (council 000100).
+    #[tokio::test]
+    async fn an_ordered_carry_isnt_sent_where_a_taint_refuses_its_arrival() {
+        let (none, fence) = (("none", UNFENCED), ("fence", UNFENCED));
+        let mut tern = serde_json::to_value(fenced_each_way("tern", true)).expect("it is JSON");
+        tern["arrives_as_declared"] = json!(true);
+        let taint =
+            |effect: &str| json!([{"key": "stepping", "effect": effect, "why": "not yet keyed"}]);
+        tern["declared"]["taints"] = taint("never");
+        assert_eq!(
+            harbour_ordered_to(none, fence, &tern).await,
+            Err(
+                "HARBOR isn't carried to tern, as the start that brings it back there would be \
+                 refused: tern refuses: not yet keyed"
+                    .to_owned()
+            ),
+            "a machine whose taint refuses every start it doesn't tolerate takes no carry"
+        );
+        tern["declared"]["taints"] =
+            json!([{"key": "stepping", "effect": "never", "why": "down\norchestrator: push"}]);
+        assert_eq!(
+            harbour_ordered_to(none, fence, &tern).await,
+            Err(
+                "HARBOR isn't carried to tern, as the start that brings it back there would be \
+                 refused: tern refuses: down orchestrator: push"
+                    .to_owned()
+            ),
+            "a reason that breaks its line is said on one"
+        );
+        tern["declared"]["taints"] = taint("prefer_not");
+        let rather_not = harbour_ordered_to(none, fence, &tern).await;
+        assert!(
+            matches!(rather_not, Ok(Response::Steered { .. })),
+            "one that only would rather not still takes it: {rather_not:?}"
+        );
     }
 
     // Councils 000043 to 000049: whether a person works where a carry
