@@ -38,8 +38,10 @@
 //! Held so for ever, the signal would say nothing of any room with no
 //! one told: the read is counted as one of the balance unread, the
 //! keeper is asked at the third running as of any record, and after a
-//! day of them what is held is let go, rooms deleted together being
-//! rooms no more.
+//! day of them it is asked a last time, in words that say so. The
+//! read after that question has gone lets go what is held, rooms
+//! deleted together being rooms no more: let go unasked, the signal
+//! would fall silent on every room with only stderr told.
 //!
 //! Sessions gone from a room that never read not ready are sessions
 //! that ended, however many went together: a lead ends its workers
@@ -74,10 +76,11 @@ const ABSENT_AT_MOST: u32 = 3;
 /// balance where it tells nothing of the rooms held.
 pub const BALANCE: &str = "the rooms' balance";
 
-/// At how many reads running of a balance that names no room what is
-/// held of every room is let go: a day of reads ten minutes apart.
-/// The keeper has been asked six times by then, and rooms deleted
-/// together would else be held, and asked of, for ever.
+/// At how many reads running of a balance that names no room the
+/// keeper is asked a last time, what is held of every room being let
+/// go at the read after that question has gone: a day of reads ten
+/// minutes apart. The keeper has been asked six times by then, and
+/// rooms deleted together would else be held, and asked of, for ever.
 const UNNAMED_FOR: u32 = 144;
 
 /// Who sat on a room at the last read that found it ready, and its
@@ -133,45 +136,61 @@ impl Sat {
 
 /// What is due of the rooms not ready at this read ([`lines`]), with
 /// why its balance told nothing of the rooms held, where it named
-/// none ([`unnamed`]), left in the state for the records' reads to
-/// count with the records unread.
+/// none, left in the state for the records' reads to count with the
+/// records unread. It is read before those records are: they count
+/// on from what the state holds of the read before.
 pub fn due(look: &Look, machines: &[Machine], state: &mut State, show: bool) -> Vec<Line> {
     let due = lines(look, machines, &mut state.away, show);
-    let before = state.blind.get(BALANCE).copied().unwrap_or(0);
-    state.unnamed = unnamed(look, machines, &mut state.away, before);
+    state.unnamed = unnamed(look, machines, state);
     due
 }
 
-/// Why this read's balance told nothing of the rooms held in `sat`,
-/// or nothing where it told of them or none is held: it names no
-/// room, which a balance that failed to read them and every room
-/// deleted at once both look like. [`lines`] holds all as it was at
-/// such a read, so the read is counted as one of the balance unread,
-/// `before` being how many ran before it, and the keeper is asked of
-/// it as of any record unread. At the [`UNNAMED_FOR`]th running what
-/// is held is let go, and these words say so on the run's own line:
-/// the next read then holds nothing, and counts nothing.
-pub fn unnamed(
-    look: &Look,
-    machines: &[Machine],
-    sat: &mut BTreeMap<String, Sat>,
-    before: u32,
-) -> Option<String> {
-    if sat.is_empty() || !rooms_of(look, machines).is_empty() {
+/// `count` rooms, as a sentence counts them.
+fn rooms_held(count: usize) -> String {
+    if count == 1 {
+        "1 room".to_owned()
+    } else {
+        format!("{count} rooms")
+    }
+}
+
+/// Why this read's balance told nothing of the rooms held, or nothing
+/// where it told of them or none is held: it names no room, which a
+/// balance that failed to read them and every room deleted at once
+/// both look like. [`lines`] holds all as it was at such a read, so
+/// the read is counted as one of the balance unread, on from the
+/// count the state holds, and the keeper is asked of it as of any
+/// record unread. From the [`UNNAMED_FOR`]th running the keeper is
+/// asked at each read, whatever count it was last asked at, in words
+/// that say it is the last: a question that didn't go puts back the
+/// count it was asked at before, so it is asked until it goes. The
+/// read after it has gone lets go what is held, and says so on the
+/// run's own line: the next then holds nothing, and counts nothing.
+fn unnamed(look: &Look, machines: &[Machine], state: &mut State) -> Option<String> {
+    if state.away.is_empty() || !rooms_of(look, machines).is_empty() {
         return None;
     }
-    let held = sat.len();
+    let held = rooms_held(state.away.len());
+    let before = state.blind.get(BALANCE).copied().unwrap_or(0);
     let running = before.saturating_add(1);
     if running < UNNAMED_FOR {
         return Some(format!(
-            "it named no room, where {held} are held from the reads before; what is held of \
-             them is let go once {UNNAMED_FOR} reads running name none"
+            "it named no room, with {held} held from the reads before; after {UNNAMED_FOR} \
+             such reads running the keeper is asked a last time, and what is held is then \
+             let go"
         ));
     }
-    sat.clear();
+    let asked_at = state.asked.get(BALANCE).copied().unwrap_or(0);
+    if asked_at >= UNNAMED_FOR {
+        state.away.clear();
+        return Some(format!(
+            "it named no room for {running} reads running, so what was held of {held} is let go"
+        ));
+    }
+    state.asked.remove(BALANCE);
     Some(format!(
-        "it named no room for {running} reads running, so what was held of {held} rooms is \
-         let go"
+        "it named no room for {running} reads running, so what is held of {held} is let go at \
+         the next read that names none, and this is asked no more"
     ))
 }
 
