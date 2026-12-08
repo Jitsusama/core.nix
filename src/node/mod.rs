@@ -25382,6 +25382,257 @@ mod tests {
         keeping.abort();
     }
 
+    /// A way in that says its machine is stopped the first time it is
+    /// dialled and whose every dial after stands unanswered, as one
+    /// whose link came up and stays does, telling of each as `way`
+    /// does.
+    struct StoppedOnce {
+        way: Saying,
+        dialled: std::sync::atomic::AtomicBool,
+    }
+
+    impl StoppedOnce {
+        fn telling(dialled: mpsc::UnboundedSender<tokio::time::Instant>) -> Self {
+            Self {
+                way: stopped(dialled),
+                dialled: std::sync::atomic::AtomicBool::new(false),
+            }
+        }
+    }
+
+    impl Dial for StoppedOnce {
+        fn describe(&self) -> String {
+            self.way.describe()
+        }
+
+        fn machine(&self) -> Option<String> {
+            self.way.machine()
+        }
+
+        fn lasting(&self) -> Option<String> {
+            self.way.lasting()
+        }
+
+        fn dial(&self, realm: &str) -> impl Future<Output = io::Result<Connection>> + Send {
+            let first = !(self.dialled).swap(true, std::sync::atomic::Ordering::SeqCst);
+            let said = self.way.dial(realm);
+            async move {
+                if first {
+                    said.await
+                } else {
+                    std::future::pending().await
+                }
+            }
+        }
+
+        fn there(&self, words: &[String]) -> Vec<String> {
+            self.way.there(words)
+        }
+    }
+
+    /// Waits until what the way in to wren said its machine rests by
+    /// is kept in `refusals`.
+    async fn rest_kept(refusals: &Refusals) {
+        let words = ["into-wren".to_owned()];
+        let kept = async {
+            while refusals.rested(&words).is_none() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        tokio::time::timeout(PATIENCE, kept)
+            .await
+            .expect("what its way in said of its machine is kept");
+    }
+
+    // The word kept was dropped only as a link over its way ended, so
+    // a room started again whose link then stood kept it, and a node
+    // that started again with that link up read a living room stopped,
+    // let its sessions go and left it undialled.
+    #[tokio::test(start_paused = true)]
+    async fn a_given_machine_named_afresh_since_it_said_stopped_is_dialled_as_the_node_starts() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (dialled, mut dials) = mpsc::unbounded_channel();
+        let refusals = || Refusals::kept_in(dir.path().join("refused"));
+        let membership = || Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let (naming, named) = link::discovery::naming(1);
+        let keeping = tokio::spawn(keep_linked(
+            Arc::new(StoppedOnce::telling(dialled.clone())),
+            Memory::default(),
+            membership(),
+            (None, starting_in(dir.path()), refusals()),
+            Whose::Given(named),
+            || false,
+        ));
+        dials.recv().await.expect("the link is dialled");
+        rest_kept(&refusals()).await;
+        naming.afresh(2);
+        tokio::time::timeout(PATIENCE, dials.recv())
+            .await
+            .expect("named afresh, it is dialled again")
+            .expect("the link is kept");
+        // That dial stands, as a link that came up does, when the node
+        // stops.
+        keeping.abort();
+        let _ = keeping.await;
+
+        let (_naming, named) = link::discovery::naming(1);
+        let keeping = tokio::spawn(keep_linked(
+            Arc::new(stopped(dialled)),
+            Memory::default(),
+            membership(),
+            (None, starting_in(dir.path()), refusals()),
+            Whose::Given(named),
+            || false,
+        ));
+        tokio::time::timeout(REDIAL_MOST, dials.recv())
+            .await
+            .expect("its rest ended before the node stopped, so it is dialled as the node starts")
+            .expect("the link is kept");
+        keeping.abort();
+    }
+
+    // Nothing names a machine given for good afresh but the node's own
+    // start, which its log tells a person to make.
+    #[tokio::test(start_paused = true)]
+    async fn a_machine_given_for_good_that_said_stopped_is_dialled_as_the_node_starts() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (dialled, mut dials) = mpsc::unbounded_channel();
+        let refusals = || Refusals::kept_in(dir.path().join("refused"));
+        let before = stopped(dialled.clone());
+        dialled_once_before_a_restart(before, dir.path(), refusals(), &mut dials).await;
+
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let keeping = tokio::spawn(keep_linked(
+            Arc::new(stopped(dialled)),
+            Memory::default(),
+            membership,
+            (None, starting_in(dir.path()), refusals()),
+            Whose::Given(Named::for_good()),
+            || false,
+        ));
+        tokio::time::timeout(REDIAL_MOST, dials.recv())
+            .await
+            .expect("the node's start is all that names it afresh, so it is dialled then")
+            .expect("the link is kept");
+        keeping.abort();
+    }
+
+    // The stop a node that starts lays by the name kept over a way was
+    // taken off only by a name said since the start, so a room stopped
+    // before a restart and let go for good after read stopped still.
+    #[tokio::test(start_paused = true)]
+    async fn a_machine_read_stopped_as_the_node_starts_reads_out_of_reach_once_said_gone() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (dialled, mut dials) = mpsc::unbounded_channel();
+        let refusals = || Refusals::kept_in(dir.path().join("refused"));
+        let before = stopped(dialled.clone());
+        dialled_once_before_a_restart(before, dir.path(), refusals(), &mut dials).await;
+
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let store = Memory::default();
+        let mut wren = fenced("wren", &["remote"]);
+        wren.declared = Some(crate::declared::Declared::default());
+        wren.state = Readiness::Ready;
+        store.put_machine(&wren).expect("wren is kept");
+        let way = Saying::gone(dialled, false);
+        let lasting = way.lasting().expect("a way known past a restart");
+        store
+            .keep_named_over(&lasting, "wren")
+            .expect("the name said over its way in before the restart is kept");
+        let (_naming, named) = link::discovery::naming(1);
+        let keeping = tokio::spawn(keep_linked(
+            Arc::new(way),
+            store.clone(),
+            membership,
+            (None, starting_in(dir.path()), refusals()),
+            Whose::Given(named),
+            || false,
+        ));
+        let wren = |stopped: bool| {
+            let store = store.clone();
+            async move {
+                loop {
+                    let wren = (store.machines().into_iter()).find(|one| one.name == "wren");
+                    let read = wren.filter(|wren| (wren.state == Readiness::Stopped) == stopped);
+                    if let Some(wren) = read {
+                        break wren;
+                    }
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            }
+        };
+        tokio::time::timeout(REDIAL_MOST, wren(true))
+            .await
+            .expect("it reads stopped as the node starts, on the word kept");
+        tokio::time::timeout(Duration::from_secs(30 * 60), dials.recv())
+            .await
+            .expect("nothing names it afresh, and it is still dialled once")
+            .expect("the link is kept");
+        let read = tokio::time::timeout(PATIENCE, wren(false))
+            .await
+            .expect("said gone at that dial, it reads stopped no longer");
+        assert_eq!(
+            (read.state, read.stopped),
+            (Readiness::Unreachable, None),
+            "it reads out of reach, as a machine gone that a file still names does"
+        );
+        keeping.abort();
+    }
+
+    // A line taken out of the links file and put back names its machine
+    // afresh, and was dialled at once before a word was kept of it.
+    #[tokio::test(start_paused = true)]
+    async fn a_machine_named_no_more_as_it_rests_is_dialled_once_a_line_names_it_again() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (dialled, mut dials) = mpsc::unbounded_channel();
+        let refusals = || Refusals::kept_in(dir.path().join("refused"));
+        let membership = || Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let (naming, named) = link::discovery::naming(1);
+        let keeping = tokio::spawn(keep_linked(
+            Arc::new(stopped(dialled.clone())),
+            Memory::default(),
+            membership(),
+            (None, starting_in(dir.path()), refusals()),
+            Whose::Given(named),
+            || false,
+        ));
+        dials.recv().await.expect("the link is dialled");
+        rest_kept(&refusals()).await;
+        naming.unname();
+        let ended = tokio::time::timeout(PATIENCE, keeping)
+            .await
+            .expect("named no more, its link ends")
+            .expect("the link's task ends well");
+        assert!(matches!(ended, Linked::Unnamed), "as one nothing names");
+
+        let (_naming, named) = link::discovery::naming(2);
+        let keeping = tokio::spawn(keep_linked(
+            Arc::new(stopped(dialled)),
+            Memory::default(),
+            membership(),
+            (None, starting_in(dir.path()), refusals()),
+            Whose::Given(named),
+            || false,
+        ));
+        tokio::time::timeout(REDIAL_MOST, dials.recv())
+            .await
+            .expect("a line that names it again is dialled at once, as one new is")
+            .expect("the link is kept");
+        keeping.abort();
+    }
+
     // A room let go for good was dialled again every ten minutes for
     // as long as the links file went on naming it.
     #[tokio::test(start_paused = true)]
