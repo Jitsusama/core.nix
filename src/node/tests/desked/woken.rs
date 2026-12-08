@@ -1,7 +1,8 @@
 //! The tests of a desk whose cells all parked: the one the node can
-//! wake, parked on this machine and marked since it started, is fed
-//! its desk's feeding and woken for the question that starts its
-//! turn, and no other parked cell is fed a word.
+//! wake, parked on this machine and marked since it started with a
+//! wake file a running holder reads, is fed its desk's feeding and
+//! woken for the question that starts its turn, and no other parked
+//! cell is fed a word.
 
 use super::*;
 
@@ -47,10 +48,27 @@ impl Machine {
         wake
     }
 
+    /// Has a holder hold `session` in the holders' folder `held`
+    /// beside the node's own, as one whose program parked: its
+    /// record, naming the process `holder` as the one that holds
+    /// it, and its socket.
+    fn holds_in(&self, session: &str, held: &str, holder: u32) {
+        let folder = self.folder(held);
+        let record = json!({
+            "id": session, "command": ["pi"], "folder": "/",
+            "holder": holder, "pid": 0, "parked": true,
+            "since": "2026-11-18T08:00:00Z",
+        });
+        fs::write(folder.join(format!("{session}.json")), record.to_string()).expect("its record");
+        fs::write(hold::socket(&folder, session), "").expect("its socket");
+    }
+
     /// Marks `session` parked here, answering to `address`, as
-    /// [`Machine::marks_in`] does, in a folder of this account's alone.
+    /// [`Machine::marks_in`] does, its wake file the one a holder
+    /// that runs, this process, reads for it in `work.held`.
     fn marks(&self, session: &str, address: &str) -> PathBuf {
-        self.marks_in(session, &[address], "wakes")
+        self.holds_in(session, "work.held", std::process::id());
+        self.marks_in(session, &[address], "work.held")
     }
 
     /// The id of the one question the node asked `cell`.
@@ -64,6 +82,12 @@ impl Machine {
         assert_eq!(asked.next(), None, "one question to {cell}");
         id
     }
+}
+
+/// The lines the node's log was told of a desk's parked cell.
+fn logged() -> Vec<String> {
+    let of_a_cell = |line: &String| line.contains("desk cell");
+    crate::lines::said().into_iter().filter(of_a_cell).collect()
 }
 
 /// What the wake file `wake` says: its session and the message it is
@@ -114,6 +138,11 @@ async fn a_desks_cell_parked_and_marked_here_is_fed_and_woken_for_its_turn() {
         "and is woken for that question, as a sender here wakes one"
     );
     assert_eq!(woken_for(&other), None, "no other parked cell is woken");
+    assert_eq!(
+        logged(),
+        ["mycelium: woke desk cell DESK01, parked, for jsama/tern#12"],
+        "and the log is told once that it was woken, and for what"
+    );
 }
 
 #[tokio::test]
@@ -266,11 +295,10 @@ async fn a_question_said_to_a_parked_cell_that_couldnt_be_woken_isnt_said_again(
         &[(DESK, "work", &[], &["s-desk"])],
         vec![parked("s-desk", "DESK01", DESK)],
     );
-    // A wake file in a folder another account may write is never
-    // written, since what it names could be any file of this one's.
-    let wake = stood.marks_in("s-desk", &["DESK01"], "shared");
-    let shared = wake.parent().expect("its folder");
-    fs::set_permissions(shared, fs::Permissions::from_mode(0o777)).expect("opened");
+    // A folder stands where its wake file would be written, so the
+    // write fails once the question is said.
+    let wake = stood.marks("s-desk", "DESK01");
+    fs::create_dir(&wake).expect("a folder in its place");
     let table = stood.table(&desk_for("osprey-dev"));
     let now = jiff::Timestamp::now();
     stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
@@ -289,5 +317,168 @@ async fn a_question_said_to_a_parked_cell_that_couldnt_be_woken_isnt_said_again(
         )],
         "the question is kept for the cell's next start, once"
     );
+    assert!(wake.is_dir(), "and no wake is written there");
+    let logged = logged();
+    let told = "mycelium: desk cell DESK01, parked, was fed jsama/tern#12 and couldn't be woken: ";
+    assert!(
+        logged.len() == 1 && logged[0].starts_with(told),
+        "the log is told once that it was fed and not woken, and why: {logged:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_mark_no_running_holder_reads_is_passed_over_for_the_next_parked_cell() {
+    let cells = vec![
+        parked_at("s-old", "DESK02", "2026-11-18T08:00:00Z", DESK),
+        parked_at("s-new", "DESK03", "2026-11-18T09:00:00Z", DESK),
+        parked_at("s-out", "DESK05", "2026-11-18T08:45:00Z", DESK),
+        parked_at("s-mid", "DESK04", "2026-11-18T08:30:00Z", DESK),
+    ];
+    let listed = ["s-old", "s-new", "s-out", "s-mid"];
+    let stood = machine(&[(DESK, "work", &[], &listed)], cells);
+    // The one parked last names a holder's wake file whose holder
+    // left no record: it is gone.
+    let gone = stood.marks_in("s-new", &["DESK03"], "work.held");
+    // The next names a file that is no holder's.
+    let astray = stood.marks_in("s-out", &["DESK05"], "wakes");
+    // The next names one whose holder's record stands and whose
+    // holder, a process no machine runs, doesn't.
+    stood.holds_in(
+        "s-mid",
+        "work.held",
+        u32::try_from(i32::MAX).expect("a process id"),
+    );
+    let ended = stood.marks_in("s-mid", &["DESK04"], "work.held");
+    // The one parked first is read by a holder that runs.
+    let wake = stood.marks("s-old", "DESK02");
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+
+    for _ in 0..2 {
+        stood.feeds(&table, now).await;
+    }
+
+    assert_eq!(
+        stood.lines(),
+        [line(
+            "mycelium@skiff",
+            "@DESK02",
+            "question",
+            unclaimed("jsama/tern#12")
+        )],
+        "the one a running holder reads is asked, and none that nothing would start"
+    );
+    assert_eq!(
+        woken_for(&wake),
+        Some(("s-old".to_owned(), stood.asked_of("@DESK02"))),
+        "and it is woken"
+    );
+    let unread: Vec<_> = [gone, astray, ended]
+        .iter()
+        .map(|wake| woken_for(wake))
+        .collect();
+    assert_eq!(
+        unread,
+        [None, None, None],
+        "no file nothing reads is written"
+    );
+    assert_eq!(
+        logged(),
+        ["mycelium: woke desk cell DESK02, parked, for jsama/tern#12"],
+        "and the log says woken of the one cell a holder starts"
+    );
+}
+
+#[tokio::test]
+async fn a_parked_cell_whose_wake_another_account_may_write_is_fed_nothing() {
+    let stood = machine(
+        &[(DESK, "work", &[], &["s-desk"])],
+        vec![parked("s-desk", "DESK01", DESK)],
+    );
+    // A wake file in a folder another account may write is never
+    // written, since what it names could be any file of this one's:
+    // known before a word is said, so none is.
+    stood.holds_in("s-desk", "shared.held", std::process::id());
+    let wake = stood.marks_in("s-desk", &["DESK01"], "shared.held");
+    let shared = wake.parent().expect("its folder");
+    fs::set_permissions(shared, fs::Permissions::from_mode(0o777)).expect("opened");
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+
+    stood.feeds(&table, now).await;
+
+    assert_eq!(stood.lines(), SILENT, "nothing is said to a cell not woken");
     assert_eq!(woken_for(&wake), None, "and no wake is written there");
+    assert_eq!(logged(), [""; 0], "nor is the log told it was");
+}
+
+#[tokio::test]
+async fn of_two_parked_sessions_at_one_address_the_one_its_quest_lists_is_woken() {
+    let stood = machine(
+        &[(DESK, "work", &[], &["s-desk"])],
+        vec![
+            parked_at("s-desk", "DESK01", "2026-11-18T08:00:00Z", DESK),
+            // One at the same address, parked later, that the
+            // quest's README doesn't list: no cell of the desk.
+            parked_at("s-stray", "DESK01", "2026-11-18T09:00:00Z", DESK),
+        ],
+    );
+    let wake = stood.marks("s-desk", "DESK01");
+    let stray = stood.marks("s-stray", "DESK01");
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+
+    stood.feeds(&table, now).await;
+
+    assert_eq!(
+        woken_for(&wake),
+        Some(("s-desk".to_owned(), stood.asked_of("@DESK01"))),
+        "the session that sits at the desk is woken for its question"
+    );
+    assert_eq!(
+        woken_for(&stray),
+        None,
+        "and never one the README doesn't list"
+    );
+}
+
+#[tokio::test]
+async fn a_desks_question_wakes_its_own_session_of_two_desks_parked_at_one_address() {
+    let stood = machine(
+        &[
+            (DESK, "work", &[], &["s-desk"]),
+            (OSPREY, "work", &[], &["s-other"]),
+        ],
+        vec![
+            parked_at("s-desk", "DESK01", "2026-11-18T08:00:00Z", DESK),
+            // Another desk's cell at the same address, parked later
+            // and listed by its own quest's README.
+            parked_at("s-other", "DESK01", "2026-11-18T09:00:00Z", OSPREY),
+        ],
+    );
+    let wake = stood.marks("s-desk", "DESK01");
+    let other = stood.marks("s-other", "DESK01");
+    let table = stood.table(&format!(
+        r#"{{"say": ["github"], "desks": [
+            {{"quest": "{DESK}", "reason": "review-asked", "by": ["osprey-dev"]}},
+            {{"quest": "{OSPREY}", "reason": "review-asked", "by": ["heron-dev"]}}]}}"#
+    ));
+    let now = jiff::Timestamp::now();
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+
+    stood.feeds(&table, now).await;
+
+    assert_eq!(
+        woken_for(&wake),
+        Some(("s-desk".to_owned(), stood.asked_of("@DESK01"))),
+        "the session the fed desk's quest lists is woken for its question"
+    );
+    assert_eq!(
+        woken_for(&other),
+        None,
+        "and never one that sits at another desk"
+    );
 }

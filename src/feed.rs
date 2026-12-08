@@ -31,8 +31,8 @@
 //! of the desk's quest, or one parked here that its node can wake,
 //! listed by its README, once while the change stands, told in fixed
 //! words which quest claims it where one does and lists no live cell
-//! here. Its turn is started at most once in ten minutes, and what is
-//! read between is held for the next start.
+//! here. Of one source's feedings its turn is started at most once in
+//! ten minutes, and what is read between is held for the next start.
 //! What a node fed its desks it keeps beside the items, in
 //! `<state>/receptors/<source>.desked` ([`keep_desks`]), for the node
 //! started after it, which so feeds a desk only what is new.
@@ -1038,6 +1038,14 @@ impl Claimant {
             && self.realm.as_deref() == Some(realm)
             && self.sessions.contains(&self.session)
     }
+
+    /// Whether it would be a cell of a desk for its own quest in
+    /// `realm` ([`Claimant::sits_at`]): listed as active by that
+    /// quest's README, which says it is of this realm.
+    #[must_use]
+    pub fn listed(&self, realm: &str) -> bool {
+        self.sits_at(&self.quest, realm)
+    }
 }
 
 /// One desk's cell fed one change no live cell here claims.
@@ -1045,6 +1053,9 @@ impl Claimant {
 pub struct Desked {
     /// The desk's cell, the change and when.
     pub fed: Fed,
+    /// The session of the cell fed, which a parked cell's wake goes
+    /// to: an address may be answered to by more than one.
+    pub session: String,
     /// The quest whose README claims the change with no live cell
     /// here, where one does: the least by name of them.
     pub claimed_by: Option<String>,
@@ -1133,17 +1144,17 @@ pub struct Feeder {
     /// Whether the last keeping failed, and was said.
     failed: bool,
     /// The cells parked on this machine that its node can wake, by
-    /// address, the one to wake first leading, as the node last said
+    /// session, the one to wake first leading, as the node last said
     /// them: [`Feeder::seated`] says which of them a desk's feeding
     /// reaches.
     woken: Vec<String>,
 }
 
 impl Feeder {
-    /// Has the cells at the addresses `parked`, and no others, stand
-    /// in for a desk no cell runs at: each is parked on this machine,
-    /// and the node wakes it for the question that starts its turn.
-    /// Of a desk's several, the one named first is fed.
+    /// Has the cells whose sessions are `parked`, and no others,
+    /// stand in for a desk no cell runs at: each is parked on this
+    /// machine, and the node wakes it for the question that starts
+    /// its turn. Of a desk's several, the one named first is fed.
     pub fn wakes(&mut self, parked: Vec<String>) {
         self.woken = parked;
     }
@@ -1166,7 +1177,7 @@ impl Feeder {
         (self.woken.iter())
             .find_map(|parked| {
                 (claimants.iter())
-                    .filter(|each| !each.live && each.address == *parked)
+                    .filter(|each| !each.live && each.session == *parked)
                     .find(sits)
             })
             .into_iter()
@@ -1351,8 +1362,9 @@ impl Feeder {
     /// stands, as a claimant is and by the same count, so one fed here
     /// isn't fed again should its quest claim the item later.
     ///
-    /// A cell's turn is started at most once in [`QUIET_FOR`], and
-    /// nothing is said to it between: what is read meanwhile is held,
+    /// A cell's turn is started by this feeder, one source's, at most
+    /// once in [`QUIET_FOR`], and it says nothing to the cell
+    /// between: what is read meanwhile is held,
     /// neither said nor counted as fed, so none sits unread on a cell
     /// nothing woke; a parked cell's start is what its node wakes it
     /// for. Where a start is due, everything held for the
@@ -1441,6 +1453,7 @@ impl Feeder {
                         item: item.clone(),
                         at: now,
                     },
+                    session: cell.session.clone(),
                     claimed_by: claimed_by.cloned(),
                     starts: false,
                 });
@@ -3244,6 +3257,7 @@ mod tests {
                 item: item("jsama/tern", 12),
                 at: at(NOW),
             },
+            session: "s-kestrl".to_owned(),
             claimed_by: quest.map(str::to_owned),
             starts: true,
         }
