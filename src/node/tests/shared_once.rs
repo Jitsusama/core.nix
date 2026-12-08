@@ -1,8 +1,10 @@
 //! What the kinds a watch is sent are made of, read once for all of
-//! them until the node tells of a change: the teams, which their own
-//! records and the model of the cells and the networks are made of,
-//! and the sessions that model is made of, with how each stands,
-//! which the cells and the networks share.
+//! them until the node tells of a change to it: the teams, which
+//! their own records and the model of the cells and the networks are
+//! made of, and the sessions that model is made of, with how each
+//! stands, which the cells and the networks share. A message kept or
+//! a weaving moved changes none of it, so what is shared stands
+//! through both.
 
 use super::*;
 
@@ -82,5 +84,240 @@ async fn the_models_sessions_are_read_once_for_the_cells_and_the_networks() {
         cells["cell:KELP01"].value()["title"],
         json!("Counts the Kelp Again"),
         "so nothing told is missed"
+    );
+}
+
+// Our council 000162's read of the cut above: what the kinds share
+// stood only while every count the node tells by did, so on a node
+// that talks a message kept or a weaving moved between two of the
+// three builds began another telling, and the teams were made and
+// the sessions read again though no session, quest or carry moved.
+#[tokio::test]
+async fn a_message_kept_between_two_builds_begins_no_other_telling() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, _) = skiff_asked_of_both(dir.path());
+    let asked = |kind: &str| daemon::Holds::records(&shared, kind).expect("its records");
+    kelp_says(&shared, &store, "Counts the Kelp");
+    let (teams, read) = (TEAMS_MADE.get(), MODEL_READ.get());
+    asked(team::KIND);
+    shared.said.messages_moved();
+    let cells = asked(cell::KIND);
+    shared.said.woven_moved(false);
+    asked(network::KIND);
+    assert_eq!(
+        (TEAMS_MADE.get() - teams, MODEL_READ.get() - read),
+        (1, 1),
+        "one making of the teams and one reading of the sessions for the three"
+    );
+    assert_eq!(
+        cells["cell:KELP01"].value()["title"],
+        json!("Counts the Kelp"),
+        "made of what the node held once it told of it"
+    );
+}
+
+// The same council: a reading found the same as the last making's by
+// comparing every session was not kept as the very one, so the next
+// kind built at that telling compared every session again.
+#[tokio::test]
+async fn a_reading_found_the_same_is_kept_as_the_very_one() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _store, models) = skiff_asked_of_both(dir.path());
+    // The sessions told of, each as it was: a judgement that found
+    // one changed and changed back.
+    shared.said.sessions_moved();
+    let read = MODEL_READ.get();
+    let (_, _, made) = cells_and_networks(&shared, models);
+    assert_eq!(
+        (MODEL_READ.get() - read, made),
+        (1, 0),
+        "read once more, and no model made of the same"
+    );
+    assert!(
+        the_reading_kept_is_the_one_shared(&shared),
+        "kept as the very reading, which the next kind built knows by sight"
+    );
+}
+
+/// Whether the reading the last making is kept by is the very one
+/// the kinds built now share, so one of them built next knows it
+/// without comparing a session.
+fn the_reading_kept_is_the_one_shared(shared: &Shared<Memory>) -> bool {
+    let telling = shared.telling();
+    let last = shared.made_once.last.lock().expect("unpoisoned");
+    let kept = last.as_ref().map(|made| &made.of.from);
+    kept.zip(telling.model.get())
+        .is_some_and(|(kept, shared)| Arc::ptr_eq(kept, shared))
+}
+
+/// Has TERN01 say it answers to REEF01, at work or idle, and
+/// `shared` read it: REEF01's team, of that one member.
+fn tern_answers_to_reef(shared: &Shared<Memory>, store: &Memory, works: bool) {
+    let state = if works { "working" } else { "idle" };
+    let said = json!({"session": "s-tern", "addresses": ["TERN01"], "groups": [],
+           "busy": works, "state": state, "orchestratedBy": "REEF01",
+           "at": jiff::Timestamp::now().to_string()});
+    store.start_here("s-tern", said, true);
+    shared.read_sessions();
+}
+
+// The first case above holds no team, so what it says of the teams'
+// records it says of none (our council 000162). Here one stands,
+// and what the kinds share of it is the team as the node told of
+// it.
+#[tokio::test]
+async fn the_teams_shared_are_the_teams_as_the_node_told_of_them() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, _) = skiff_asked_of_both(dir.path());
+    let asked = |kind: &str| daemon::Holds::records(&shared, kind).expect("its records");
+    let counts = |teams: &BTreeMap<String, daemon::Record>| {
+        let team = teams.get("team:REEF01")?;
+        Some(team.value()["counts"].clone())
+    };
+    tern_answers_to_reef(&shared, &store, true);
+    let teams = asked(team::KIND);
+    assert!(
+        counts(&teams).is_some(),
+        "a team stands: {:?}",
+        teams.keys().collect::<Vec<_>>()
+    );
+    cells_and_networks(&shared, 0);
+    assert_eq!(asked(team::KIND), teams, "the same to each kind built");
+    tern_answers_to_reef(&shared, &store, false);
+    cells_and_networks(&shared, 0);
+    let told = asked(team::KIND);
+    assert_ne!(
+        counts(&told),
+        counts(&teams),
+        "and as it stands at the next telling, whichever kind is built first"
+    );
+    let read = daemon::Holds::read_records(&shared, team::KIND);
+    assert_eq!(read, Some(told), "which a get reads the same");
+}
+
+// A get or a list of the cells or the networks is told of nothing
+// either: each reads the sessions as it asks, and says what the
+// watches were sent while nothing moved.
+#[tokio::test]
+async fn a_get_of_the_cells_or_the_networks_shares_no_telling() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, _) = skiff_asked_of_both(dir.path());
+    kelp_says(&shared, &store, "Counts the Kelp");
+    let (cells, networks, _) = cells_and_networks(&shared, 0);
+    let read = MODEL_READ.get();
+    let got = |kind: &str| daemon::Holds::read_records(&shared, kind);
+    assert_eq!(
+        (got(cell::KIND), got(network::KIND)),
+        (Some(cells), Some(networks)),
+        "a get reads what the watches were sent"
+    );
+    assert_eq!(
+        MODEL_READ.get() - read,
+        2,
+        "each reading the sessions as it asks"
+    );
+}
+
+// What the kinds share stands while the counts of what is shared
+// do. Every case above moves the sessions'; this moves the two of
+// the cells sessions carried here arrived with, which the model's
+// sessions go by: KELP01's session is carried in from kestrel as
+// DRIFT1, and then carried in again.
+#[tokio::test]
+async fn a_cell_arrived_or_a_carry_noted_begins_another_telling() {
+    const QUEST: &str = "QEST-20261115-HARBOUR";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let scratch = tempfile::tempdir().expect("a scratch folder");
+    let (mut shared, _store, _) = skiff_asked_of_both(dir.path());
+    let handover = scratch.path().join(QUEST).join("handover/kestrel");
+    fs::create_dir_all(&handover).expect("a handover");
+    let brought = json!({"session": "s-kelp", "cell": "DRIFT1", "ties": []});
+    fs::write(handover.join("s-kelp.cell.json"), brought.to_string()).expect("written");
+    shared.scratch = Some(scratch.path().to_owned());
+    let carried = || arrival::Carried {
+        quest: QUEST.to_owned(),
+        from: "kestrel".to_owned(),
+        at: jiff::Timestamp::now().as_millisecond(),
+    };
+    let cells = || {
+        let (cells, _, _) = cells_and_networks(&shared, 0);
+        cells.into_keys().collect::<Vec<_>>()
+    };
+    shared.arrivals.carried("s-kelp", carried());
+    let before = cells();
+    assert!(
+        before.contains(&"cell:KELP01".to_owned()),
+        "its own cell until the one it arrived with is read: {before:?}"
+    );
+    shared.read_arrivals();
+    let arrived = cells();
+    assert!(
+        arrived.contains(&"cell:DRIFT1".to_owned()),
+        "the cell it arrived with once that is read: {arrived:?}"
+    );
+    shared.arrivals.carried("s-kelp", carried());
+    let again = cells();
+    assert!(
+        again.contains(&"cell:KELP01".to_owned()),
+        "and its own once its carry is noted again: {again:?}"
+    );
+}
+
+// A session whose time can't be read is said heard as its record is
+// made, which no count says. What is made of one is shared by the
+// kinds one word wakes, as any is, and by no build a later word
+// wakes, whatever that word is of: it is heard anew at each. TERN01
+// answers to REEF01 here, so the teams' making reads its time as
+// the model's reading does.
+#[tokio::test]
+async fn a_session_with_no_readable_time_is_shared_until_the_next_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, _) = skiff_asked_of_both(dir.path());
+    let asked = |kind: &str| daemon::Holds::records(&shared, kind).expect("its records");
+    let said = json!({"session": "s-tern", "addresses": ["TERN01"], "groups": [],
+           "busy": true, "state": "working", "orchestratedBy": "REEF01",
+           "at": "no time at all"});
+    store.start_here("s-tern", said, true);
+    shared.read_sessions();
+    let (teams, read) = (TEAMS_MADE.get(), MODEL_READ.get());
+    let moved = || (TEAMS_MADE.get() - teams, MODEL_READ.get() - read);
+    for kind in [team::KIND, cell::KIND, network::KIND] {
+        asked(kind);
+    }
+    assert_eq!(
+        moved(),
+        (1, 1),
+        "one making and one reading for the kinds one word wakes"
+    );
+    shared.said.messages_moved();
+    asked(team::KIND);
+    assert_eq!(
+        moved(),
+        (2, 1),
+        "the teams made anew at a later word, whatever it is of"
+    );
+    shared.said.messages_moved();
+    asked(cell::KIND);
+    assert_eq!(moved(), (3, 2), "and the sessions read anew at the next");
+}
+
+// Our council 000163: a get's reading found the same as the last
+// making's was kept as the very one too, so the build after it,
+// which had known its own reading by sight, compared every session
+// again. A get's reading is its own, and no build brings it again.
+#[tokio::test]
+async fn a_get_between_two_builds_leaves_the_reading_they_share_kept() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, _) = skiff_asked_of_both(dir.path());
+    kelp_says(&shared, &store, "Counts the Kelp");
+    let cells = daemon::Holds::records(&shared, cell::KIND);
+    assert_eq!(
+        daemon::Holds::read_records(&shared, cell::KIND),
+        cells,
+        "a get reads what the watch was sent"
+    );
+    assert!(
+        the_reading_kept_is_the_one_shared(&shared),
+        "the build's reading stays the one kept, known by the build after it"
     );
 }
