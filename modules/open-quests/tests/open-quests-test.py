@@ -325,7 +325,12 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         "export SECRET\\_" + "KEY=" + "9f8e7d79" * 3,
         "export SECRET\\_" + "KEY\\_BASE=" + "9f8e7d7a" * 3,
         # Escapes of two kinds, and underscores inside a name that stay as the escapes go.
-        "MY\\_DB__PASS\\_2=" + "hunter8p" * 2,
+        "MY\\_DB__PASS\\_OLD\\_2=" + "hunter8p" * 2,
+        # A mark inside a name, which only the page's reading names, and a word in emphasis
+        # joined to its key.
+        "pas**sword**: " + "hunter8s" * 2,
+        "passw`ord`: " + "hunter8r" * 2,
+        "_api_-key: " + "9f8e7d86" * 3,
         "API\\-" + "KEY=" + "9f8e7d7e" * 3,
         "push with gh" + "p\\_" + "A1b2C3d5" * 3,
         # Marks past what may stand between a bare key and its word, and a mark set off by a
@@ -348,14 +353,10 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         '"SECRET\\_' + 'KEY": "' + "9f8e7d81" * 3 + '"',
         "'SECRET\\_" + "KEY': " + "9f8e7d84" * 3,
         "set " + "A=b " * PLACES + "PASS\\_WORD=" + "hunter8y" * 2,
-        # The same past places that are each weighed, a name and a value of eight that are no
-        # secret's, with one more after it: neither the first nor the last weighed decides.
-        "set "
-        + "HOST=localhost " * VALUED_PLACES
-        + "PASS\\_WORD="
-        + "hunter8i" * 2
-        + " A="
-        + "b" * 8,
+        # The same past places that are each named and measured, a secret's name over a value
+        # under eight, with a place after it that is no secret's: neither the first nor the
+        # last measured decides.
+        "set " + "pass=no " * VALUED_PLACES + "PASS\\_WORD=" + "hunter8i" * 2 + " A=" + "b" * 8,
         # A secret's name over a value under eight on each side of the one that gives a
         # secret: neither the first nor the last place so named decides.
         "pass: no PASS\\_WORD=" + "hunter8k" * 2 + " pass: no",
@@ -382,6 +383,19 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         'password => "' + "hunter8b" * 2 + '"',
         "password == '" + "hunter8c" * 2 + "'",
         'os.environ["DB_PASSWORD"] = "' + "hunter8d" * 2 + '"',
+        # One word between a name and its sign, in brackets and as a subscript, and a type
+        # between a name's sign and the one that gives its value, of the most that may stand
+        # there.
+        "password (prod): " + "hunter8i" * 2,
+        'secrets["db"] = "' + "hunter8j" * 2 + '"',
+        'let password: Option<String> = Some("' + "hunter8k" * 2 + '")',
+        "password: " + "ab " * 10 + "x= " + "hunter8l" * 2,
+        # A bare key set off from its word as a name is from its sign: by a subscript, by
+        # braces, by an arrow, and by sixteen marks.
+        'auth["key"] = "' + "9f8e7d85" * 3 + '"',
+        '{"auth": {"key": "' + "9f8e7d86" * 3 + '"}}',
+        "api->key = " + "9f8e7d87" * 3,
+        "auth" + "!" * 16 + "key: " + "9f8e7d88" * 3,
         # The written-only name set off from its sign by an escape, by marks with a space
         # among them, and by sixteen marks, the most that may stand there.
         "db*pass\\: " + "hunter8e" * 2,
@@ -395,6 +409,7 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         "use np" + "m_" + "a1B2c3D4" * 3 + "ab-_cd",
         # A value of eight that holds marks of its own, past underscores and a space.
         "Log in. __Password:__ aB3*dE`7",
+        "pas**sword**: aB*3d*E7",
         "__API__ key: " + "9f8e7d7b" * 3,
         "_**Password**_: " + "hunter8q" * 2,
         "the API _key_: " + "9f8e7d7c" * 3,
@@ -411,8 +426,18 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
     lines = [f"- [ ] {secret}" for secret in secrets]
     # Words that name no secret: `pass` inside a word, and a key no word makes a secret's.
     plain = ["a plain secret, to bypass: everything", "the keyboard's home key: everything-else"]
-    # A secret's name over a value of seven, in each reading: under eight it is not weighed.
-    plain += ["the password: opensez", "db*pass: opensez"]
+    # A secret's name over a value of seven: as written with a space after its sign and with
+    # none, and as only the page names it. Under eight it is not weighed.
+    plain += ["the password: opensez", "db*pass:opensez", "PASS\\_WORD: opensez"]
+    # A word under eight ends the measure, so a sentence under a secret's name is listed.
+    plain += ["the password: see the runbook-page"]
+    # Past the most that may stand there: seventeen marks between a name and its sign, and
+    # between a bare key and its word; two words between a name and its sign; and more than
+    # a type between a name's sign and the next.
+    plain += ["db*pass" + "*" * 17 + ": " + "opensez" * 2]
+    plain += ["auth" + "!" * 17 + "key: " + "opensez" * 2]
+    plain += ["push with a token on https://example.org/world.git"]
+    plain += ["the password: " + "ab " * 10 + "xy= " + "opensez" * 2]
     kept.quest(
         OPEN,
         readme(OPEN, "Holds a Key", *lines, *[f"- [ ] {line}" for line in plain]),
@@ -531,6 +556,7 @@ def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
     # Every one of them is counted as open, in a part or past its room, and none is a
     # secret: the index counts each line withheld, listed or not.
     listed = sum(len(document["items"]) for document in dense)
+    assert listed > 0, "no dense line is listed"
     assert listed + quest["unlisted"] == len(given) * GIVEN_PLANS
     assert kept.index()["withheld"] == 0
     assert [item["text"] for item in some["items"]] == ["1. Under a few"]
@@ -544,6 +570,18 @@ def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
     assert (most["name"], len(most["items"])) == ("plans/PLAN_3.md", MOST_BOXES)
     assert quest["unread_documents"] == UNCOUNTED
     assert "PLAN_2.md is not counted: it leaves more than 5000 lines open" in ran.stderr
+
+
+def a_run_of_spaces_or_signs_under_a_name_costs_a_pass_little(kept: Kept) -> None:
+    # Spaces before a value that never comes, a sign after every name, and a mark more than
+    # may stand before a sign, each behind a run of spaces: were a run of spaces measured
+    # more ways than one, a line of these would cost a pass its clock.
+    lines = ["password:" + " " * 900 + "tbd", "pass" + ": " * 400]
+    lines += ["pass" + (" " * 50 + "*") * 17 + ":"]
+    kept.quest(OPEN, readme(OPEN, "Aligned", *[f"- [ ] {line}" for line in lines]))
+    assert kept.run().returncode == 0
+    (said,) = kept.listed()[OPEN]["documents"]
+    assert (len(said["items"]), kept.index()["withheld"]) == (len(lines), 0)
 
 
 def a_part_is_under_its_most_at_every_size(kept: Kept) -> None:
@@ -847,6 +885,7 @@ def main() -> None:
         a_box_inside_a_fence_is_no_open_line,
         what_shows_as_nothing_is_left_out,
         a_document_no_person_wrote_costs_a_pass_little,
+        a_run_of_spaces_or_signs_under_a_name_costs_a_pass_little,
         a_part_is_under_its_most_at_every_size,
         a_quest_larger_than_a_part_lists_what_fits,
         a_quests_seats_are_the_sessions_its_record_calls_active,
