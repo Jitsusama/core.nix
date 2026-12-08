@@ -7,7 +7,8 @@
   large, and one dated before any came or over ten minutes ahead of the clock each fail the
   pass and lay the last whole record with why the one sent since can't be shown and how old
   it is, or with none kept a page that says why; a record that is gone lays the kept one, or a
-  page that says none has come, and passes; a record that can't be kept is laid and fails the
+  page that says none has come, and passes; a kept record that can't be read is said beside
+  the record's own fault and fails the pass; a record that can't be kept is laid and fails the
   pass; a link laid where the page goes, or left by a pass that was stopped, is replaced and
   never written through; and no folder for the page fails saying what makes one
 ''

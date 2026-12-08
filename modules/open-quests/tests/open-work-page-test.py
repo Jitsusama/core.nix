@@ -36,6 +36,10 @@ NOT_WHOLE = "it does not end as a whole record does"
 UNWRITTEN = "open-work-page: the page can't be written: "
 LAID = "4 lines laid as a page\n"
 STANDS = "the page stands: 4 lines\n"
+KEPT_LAID = "4 lines of the last record kept laid as a page\n"
+KEPT_STANDS = "the page stands: 4 lines of the last record kept\n"
+KEPT_UNREAD = "the last one kept can't be read"
+A_LINK = "it is a link, and a record is read through none"
 SINCE = " No whole record has come since, so what it says may no longer be so."
 NONE_CAME = "<body>\n<p>No record of open work has come to this machine.</p>\n</body>\n"
 
@@ -87,17 +91,19 @@ class Sent:
             env={**os.environ, "TZ": "UTC"},
         )
 
-    def turned_away(self, why: str, came: int = CAME) -> str:
+    def turned_away(self, why: str, came: int = CAME) -> None:
         """Run a pass that fails saying why, and lays the record kept at came with why beside it."""
         ran = self.run()
         told = f"open-work-page: {self.record} can't be read: {why}\n"
         assert (ran.returncode, ran.stderr) == (1, told)
+        assert ran.stdout in (KEPT_LAID, KEPT_STANDS), (
+            "the pass doesn't say the kept record is laid"
+        )
         page = self.page.read_text()
         when = f"The record below is kept on another machine, and came to this one {said(came)}."
         unshown = html.escape(f"One sent since can't be shown: {why}.")
         assert f"<p>{when} {unshown}</p>\n<pre>\n{RECORD}</pre>" in page
         assert (self.kept.read_text(), self.kept.stat().st_mtime) == (RECORD, came)
-        return ran.stdout
 
 
 def a_record_is_laid_as_a_page_that_says_when_it_came(sent: Sent) -> None:
@@ -159,6 +165,7 @@ def a_page_nobody_changed_is_not_written_again(sent: Sent) -> None:
     os.utime(sent.record, (CAME + 300, CAME + 300))
     assert sent.run().stdout == LAID
     assert f"came to this one {said(CAME + 300)}.</p>" in sent.page.read_text()
+    assert sent.kept.stat().st_mtime == CAME + 300
     assert sorted(path.name for path in sent.page.parent.iterdir()) == ["index.html"]
 
 
@@ -170,7 +177,7 @@ def a_record_that_stopped_coming_is_said_to_have(sent: Sent) -> None:
     assert f"came to this one {said(last)}.{SINCE}</p>" in sent.page.read_text()
     said_so = f"no whole record has come since {said(last)}, which the page says\n"
     assert (ran.returncode, ran.stdout) == (0, f"{LAID}{said_so}")
-    sent.came(RECORD, at=last + 120)
+    sent.came(RECORD, at=int(time.time()) - STOPPED + 60)
     assert sent.run().stdout == LAID
     assert sent.page.read_text().count("has come since") == 0
 
@@ -193,7 +200,7 @@ def a_record_turned_away_shows_the_last_whole_one_and_how_old_it_is(sent: Sent) 
     sent.came(RECORD[:60])
     ran = sent.run()
     told = f"came to this one {said(last)}.{SINCE} One sent since can&#x27;t be shown: {NOT_WHOLE}."
-    assert (ran.returncode, ran.stdout.splitlines()[0]) == (1, LAID.rstrip("\n"))
+    assert (ran.returncode, ran.stdout.splitlines()[0]) == (1, KEPT_LAID.rstrip("\n"))
     assert f"{told}</p>\n<pre>\n{RECORD}</pre>" in sent.page.read_text()
     # The next whole record is shown, and kept in its place.
     sent.came(f"newer\n{ENDS}")
@@ -210,11 +217,38 @@ def a_record_turned_away_with_none_kept_lays_a_page_that_says_why(sent: Sent) ->
     why = f"The record of open work sent to this machine can&#x27;t be shown: {NOT_WHOLE}."
     assert f"<body>\n<p>{why}</p>\n</body>\n" in sent.page.read_text()
     assert (sent.kept.exists(), sent.run().stdout) == (False, "the page stands: no record\n")
-    # What is kept is read as a record is: one that is a link, or no whole record, is not shown.
+    # What is kept is read as a record is: one that is a link, or no whole record, is not
+    # shown, and is said beside the record's own fault.
     private = sent.root / "private"
     private.write_text(f"kept here\n{ENDS}")
     sent.kept.symlink_to(private)
-    assert (sent.run().returncode, sent.page.read_text().count("kept here")) == (1, 0)
+    both = sent.run()
+    unread = f"{NOT_WHOLE}, and {KEPT_UNREAD}: {A_LINK}"
+    where = f"open-work-page: the last one kept is {sent.kept}\n"
+    assert (both.returncode, both.stderr) == (
+        1,
+        f"open-work-page: {sent.record} can't be read: {unread}\n{where}",
+    )
+    assert sent.page.read_text().count("kept here") == 0
+    # A whole record takes the link's place, and is written through none.
+    sent.came(RECORD)
+    assert (sent.run().returncode, sent.kept.is_symlink()) == (0, False)
+    assert (sent.kept.read_text(), private.read_text()) == (RECORD, f"kept here\n{ENDS}")
+    # With the record gone too the pass still fails, where one that never came would pass.
+    sent.record.unlink()
+    sent.kept.write_text(RECORD[:60])
+    gone = sent.run()
+    unread = f"it is not there, and {KEPT_UNREAD}: {NOT_WHOLE}"
+    assert (gone.returncode, gone.stderr) == (
+        1,
+        f"open-work-page: {sent.record} can't be read: {unread}\n{where}",
+    )
+    shown = html.escape(f"The record of open work sent to this machine can't be shown: {unread}.")
+    assert f"<body>\n<p>{shown}</p>\n</body>\n" in sent.page.read_text()
+    # The next whole record is shown and kept, and the fault is over.
+    sent.came(RECORD)
+    assert (sent.run().returncode, sent.kept.read_text()) == (0, RECORD)
+    assert f"{said(CAME)}.</p>\n<pre>\n{RECORD}</pre>" in sent.page.read_text()
 
 
 def a_record_that_is_gone_has_stopped_coming(sent: Sent) -> None:
@@ -226,11 +260,12 @@ def a_record_that_is_gone_has_stopped_coming(sent: Sent) -> None:
     assert none.stdout == f"a page that shows no record is laid\n{gone}"
     assert NONE_CAME in sent.page.read_text()
     # One that came and is gone is shown as it came, with no word of one sent since.
-    last = int(time.time()) - STOPPED - 60
-    sent.came(RECORD, at=last + 120)
+    sent.came(RECORD)
     assert sent.run().returncode == 0
     sent.record.unlink()
-    assert (sent.run().stdout, sent.run().returncode) == (f"{STANDS}{gone}", 0)
+    after = sent.run()
+    assert (after.returncode, after.stdout) == (0, f"{KEPT_STANDS}{gone}")
+    last = int(time.time()) - STOPPED - 60
     os.utime(sent.kept, (last, last))
     assert sent.run().returncode == 0
     assert f"came to this one {said(last)}.{SINCE}</p>\n<pre>\n{RECORD}" in sent.page.read_text()
@@ -253,7 +288,7 @@ def a_record_that_is_a_link_is_not_followed(sent: Sent) -> None:
     private.write_text(f"kept here\n{ENDS}")
     sent.record.unlink()
     sent.record.symlink_to(private)
-    sent.turned_away("it is a link, and a record is read through none")
+    sent.turned_away(A_LINK)
     assert sent.page.read_text().count("kept here") == 0
 
 
