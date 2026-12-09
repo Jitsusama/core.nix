@@ -213,3 +213,46 @@ fn a_link_to_nothing_in_a_told_names_place_is_an_error_and_never_no_name() {
     kept(&store, None).expect("and the link itself is taken away");
     assert_eq!(named(&store).ok(), Some(None), "none is kept once it is");
 }
+
+/// A store over folders of its own whose node is told `name` is the
+/// machine that keeps copies, and its claims folder.
+fn told(name: Option<&str>) -> (tempfile::TempDir, Folders, PathBuf) {
+    let (dir, store, claims) = folders();
+    kept(&store, name).expect("the name is held");
+    (dir, store, claims)
+}
+
+/// The name `store` says its node is told, none where it says none.
+fn says(store: &impl Store) -> Option<String> {
+    named(store).ok().flatten()
+}
+
+// A link that comes in asks its node where it keeps its folders
+// before it can say hello, so the node says the name with them and
+// each process's store holds it: a file beside the claims had no
+// reader left, and every way it could be spoiled, swapped or taken
+// away went with it (the design row of 9 December 2026).
+#[test]
+fn a_name_for_copies_is_held_by_the_store_over_folders_and_written_nowhere() {
+    let (_dir, store, claims) = told(Some("tern"));
+    assert_eq!(
+        says(&store).as_deref(),
+        Some("tern"),
+        "the store says the name its node is told"
+    );
+    assert_eq!(
+        says(&store.clone()).as_deref(),
+        Some("tern"),
+        "and each clone of it says it too"
+    );
+    let written: Vec<_> = fs::read_dir(&claims)
+        .expect("the claims folder is read")
+        .map(|entry| entry.expect("an entry").file_name())
+        .collect();
+    assert!(
+        written.is_empty(),
+        "nothing of the name is written beside the claims: {written:?}"
+    );
+    let (_dir, store, _) = told(None);
+    assert_eq!(says(&store), None, "and one told no name says none");
+}

@@ -2691,6 +2691,23 @@ mod tests {
         }
     }
 
+    // A link that comes in never hears its node's start line, so the
+    // node says the name it is told the machine that keeps copies
+    // says with its folders (the design row of 9 December 2026).
+    #[test]
+    fn a_nodes_folders_carry_the_name_it_is_told_for_copies() {
+        let told = serde_json::json!({"Ok": {"Keeps": {
+            "steers": "/s", "waiting": "/w", "parked": "/p",
+            "held": "/h", "mesh": "/m", "state": "/st", "copies": "tern",
+        }}});
+        let read: Answer = serde_json::from_value(told.clone()).expect("its answer reads");
+        assert_eq!(
+            serde_json::to_value(&read).expect("it writes"),
+            told,
+            "the name is read, and written again as it was said"
+        );
+    }
+
     // KP0L6A's 93b90d67, 6 December 2026: a room's node started where
     // no person works can't tell what the machine that made it relays
     // from a room beside it's, so it takes each as an agent's or not at
