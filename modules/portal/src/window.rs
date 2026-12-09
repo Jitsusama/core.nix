@@ -6856,6 +6856,14 @@ mod tests {
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
         assert_eq!(opened.closes(), [""; 0], "a cell kept was closed");
         assert_eq!(opened.asked(), ["look away", "join ROOMS1"]);
+        // A cell kept is no part of what is asked after it: Return
+        // then closes the cell that ask names, and it alone.
+        let (mut opened, _) = over_three_cells_in(160);
+        opened.type_in("dd");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("jdd");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(opened.closes(), ["GATE01"], "a cell kept was closed");
     }
 
     #[test]
