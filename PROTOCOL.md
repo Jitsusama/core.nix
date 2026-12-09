@@ -7404,18 +7404,6 @@ in order and says each step:
    stop it, and an answer lost after the ask says the carry may
    still be under way. Where no node answers at its socket it says
    so, naming the socket.
-   Typed with no `--why` on a machine whose node says the quest's
-   sessions run or are parked on one other machine, where `--to`
-   names a third, it asks that same one-act `carry` of the node it
-   is typed on, and runs no step there either: the node has the
-   machine they run on carry it (The Daemon Interface), as from one
-   room to the room beside it, and the `find` line says so, as
-   `asking skiff's node to have QEST-... carried to wren from tern,
-   the machine its sessions run on; the node carries it, so ending
-   this command doesn't stop it`. Where they run on the machine it
-   is typed on, on the machine `--to` names, on several machines or
-   on none, or its node's sessions can't be read, the carry's steps
-   run where it is typed, as said here.
    So is one to a worker (The Link) whose
    `declared` doesn't say `takes_carries`, as `tern is a worker that
    doesn't declare it takes carries, so nothing is carried there (a
