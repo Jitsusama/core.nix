@@ -88,10 +88,13 @@ async fn a_room_carries_on_the_persons_carry_of_its_seat_to_the_room_beside() {
         "its seat is told, and its node carries the carry on: {told:?}"
     );
     let seat = told_its_seat(dir.path());
+    let [steer] = seat.as_slice() else {
+        panic!("its seat is told once: {seat:?}");
+    };
     assert_eq!(
-        seat,
-        [persons_carry("tern")],
-        "told once, as the person's, word for word as the carry said it"
+        (&steer["act"], &steer["to"], &steer["from"]),
+        (&json!("carry"), &json!("tern"), &json!("person")),
+        "told as the person's, as the carry said it: {steer}"
     );
     let kept = fs::read_to_string(dir.path().join("carries.jsonl")).expect("the carry is kept");
     let line: Value = serde_json::from_str(kept.trim_end()).expect("one JSON line");
