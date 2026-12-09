@@ -58,7 +58,9 @@
   where no ask in hand lists a session read whole too, the runs of three files of the share's
   that weigh a mark and a listing kept there, with the two hours they weigh by and each line
   that opens a run of one of their names, the line that holds the link's hour to the disk's
-  read with what opens it, and the three runs that keep an arrival's name with a listing, no
+  read with what opens it, the three runs that keep an arrival's name with a listing, what
+  lays an ask in a listing and puts a change in place, the two names the mark and the listing
+  are filed under, and each line of the share's that calls for or names their folder, no
   file of the link's mounting
   another by a path or an include, that file calling the lender's answer in one line,
   with that word, and the file that
