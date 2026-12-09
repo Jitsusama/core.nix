@@ -10423,6 +10423,11 @@ was given. So does one opened through a room (`attach --through`),
 whose way to that room may stand where no link of this node's own
 reaches the session's machine: the node says no words once such a
 link goes, and a way swapped for them would be left reaching nothing.
+Words taken of the node whose first names a program that can't be
+started from this terminal, as one only the node's account finds,
+start nothing: the join says `PROGRAM can't be started here (WHY),
+so this join runs the words it ran last.`, runs those, and takes
+the node's words again only once it says others.
 And a join takes no words said at a socket whose folder is not this
 account's alone, as a node's is made, or was not there as the join
 started: where others may write there, or may make the folder later,
