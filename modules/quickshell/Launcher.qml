@@ -6746,13 +6746,13 @@ Scope {
         target: prompt
 
         // Only a key that acted moves the clock, as the prompt says it
-        // (its keyActed, before counting the key): a modifier alone, as
-        // the Shift before a capital, a letter typed into the find or a
-        // count begun leaves it at the key before, so a source changing
-        // beside one is left to the pacing, as Slack's answers arriving
-        // while Joel types are.
+        // (its keyActed, before counting the key): a letter typed into
+        // the find or a count begun leaves it at the key before, so a
+        // source changing beside one is left to the pacing, as Slack's
+        // answers arriving while Joel types are. A modifier alone, as the
+        // Shift before a capital, is no key taken, so it never comes here
+        // and the Return after it is still the first key after a leave.
         function onKeysTakenChanged() {
-            root.guessed = Held.passedOver(root.guessed, prompt.keyAlone);
             if (prompt.keyActed)
                 root.keyActs();
         }

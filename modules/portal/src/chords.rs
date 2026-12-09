@@ -1017,8 +1017,8 @@ mod tests {
             .collect();
         assert_eq!(
             named.len(),
-            2,
-            "one chord does a verb outright, in two places"
+            4,
+            "Alt+n in two places, and Vim's key to the buffer before as a terminal says it"
         );
         for listed in &named {
             let place = places(&listed.when).remove(0);

@@ -42,6 +42,15 @@ impl Last {
         }
     }
 
+    /// The realm's file of another `kind` the portal keeps, beside
+    /// the folder this one is in: named wherever this one is, and
+    /// nowhere else.
+    pub fn beside(&self, kind: &str) -> Option<PathBuf> {
+        let file = self.file.as_ref()?;
+        let kinds = file.parent()?.parent()?;
+        Some(kinds.join(kind).join(file.file_name()?))
+    }
+
     /// The address kept, or none where none was or it can't be read.
     /// No more is read than an address could fill, so a file that
     /// holds something else, however long, holds a bare portal up no

@@ -4,7 +4,14 @@
 
 pub(super) fn and(names: &[&str]) -> String {
     let plain: Vec<String> = names.iter().map(|name| one_line(name, " ")).collect();
-    match plain.as_slice() {
+    listed(&plain)
+}
+
+/// `parts` as a line lists them, each as it stands: what is already
+/// said plain and short, and longer than one name may be, isn't cut
+/// again.
+pub(super) fn listed(parts: &[String]) -> String {
+    match parts {
         [] => String::new(),
         [one] => one.clone(),
         [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
@@ -72,7 +79,7 @@ fn breaks(character: char) -> bool {
 }
 
 /// What stands where [`cut`] took the middle of a part out.
-const CUT: &str = " ... ";
+pub(super) const CUT: &str = " ... ";
 
 /// `whole` as it is when it holds at most `most` characters, and past
 /// that its start and its last [`SAID_LAST`] characters with [`CUT`]

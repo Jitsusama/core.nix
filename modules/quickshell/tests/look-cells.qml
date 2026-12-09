@@ -495,6 +495,19 @@ QtObject {
                     { f: { sent: 1, raised: 1 } }),
                 [3, "3", 0, 1.5, null, undefined].map(said => LookWants.shownAt({ raised: said }))],
             [["f"], ["f"], ["f"], [], [], [], [], [3, null, null, null, null, null]]);
+        expect("a look named as a member every object has is answered by nothing kept",
+            LookWants.shownAgain([{ id: "constructor", raised: 2 }], {}), []);
+        // A press on a row drawn before: a file's look is read as told, a want's as listed.
+        const retitled = Object.assign({}, seen, { title: "Another" });
+        expect("a row is stale where its file's look is told as another showing, where its"
+            + " want's look is no longer listed, and where one that reads otherwise is listed"
+            + " under its id; never while it stands as drawn, nor a file's look told no longer",
+            [LookWants.staleAs(filed(1), [], [filed(2)]),
+                LookWants.staleAs(filed(1), [filed(2)], [filed(1)]),
+                LookWants.staleAs(filed(1), [], []), LookWants.staleAs(filed(null), [], [filed(1)]),
+                LookWants.staleAs(seen, [], [seen]), LookWants.staleAs(seen, [retitled], []),
+                LookWants.staleAs(seen, [seen], [retitled])],
+            ["again", "", "", "again", "unlisted", "again", ""]);
         expect("its since, its quest, and no file",
             [seen.since, seen.quest, seen.file],
             [Date.parse("2026-11-08T13:00:00.000Z"), "QEST-1-ROOMQS", ""]);

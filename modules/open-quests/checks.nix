@@ -55,7 +55,12 @@ onLinux {
   # over the README's; lays parts no larger than a part may be, named by
   # an index whose sizes and hashes they match, under the letter the last
   # pass didn't use, so a pass that stops midway leaves the last list
-  # whole; reads again only a file that moved, a ticked box among them;
+  # whole; reads again only a file that moved, a ticked box among them,
+  # and none afresh once it has gone on too long, leaving a document
+  # midway, counting what it left, laying its list and keeping what the
+  # last pass kept of what it didn't ask after, and none again that alone
+  # took over half its reading time or was turned away for what it
+  # holds, so the next pass reads on, also after one that laid no list;
   # follows no link and waits on no pipe, naming in its index a quest it
   # can't read and counting a document; and fails where there are no
   # quests to read (tests/open-quests-test.py), as the command itself,
@@ -88,7 +93,9 @@ onLinux {
   # read and a byte that is no text as that; sends a
   # file's newest two thousand and a pass's newest six thousand and
   # counts the rest, a day at its most read in the unit's memory
-  # whatever it says; reads a pass's twelve newest files; counts a day
+  # whatever it says; counts as left out what a pass gone on too long
+  # doesn't weigh, and lays its list; reads a pass's twelve newest
+  # files; counts a day
   # that is a link, a folder, too large or dated further ahead, and a
   # file under no day's name, reads the others, and lists as days only
   # those it read; says that no record is there yet without failing;

@@ -126,7 +126,7 @@ const STAY_STOPPED: &str = "agents' timers the stop had noted are no longer foun
 
 impl Tending {
     /// Tends what a stop paused on `host` at `at`, in milliseconds, as
-    /// [`tend`] does, and answers the journal lines for how it went.
+    /// [`super::tend`] does, and answers the journal lines for how it went.
     pub fn tend(
         &mut self,
         plan: &Plan,

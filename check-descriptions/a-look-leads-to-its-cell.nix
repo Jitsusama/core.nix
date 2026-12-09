@@ -9,7 +9,8 @@
   in every word reads as another, an answer
   or a read kept for one being named to let go once another look is heard under its id, an
   answer to a look read from its file once the look names another showing than it was
-  given to, and
+  given to, never for a look named as a member every object has, a row drawn before read
+  as stale by its file's look as told and its want's as listed, and
   a read sent back with nothing heard of it too soon to try again until a second answer goes,
   though never one dated after now, as a clock set back leaves it
 ''
