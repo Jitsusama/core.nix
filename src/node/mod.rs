@@ -9089,6 +9089,15 @@ fn judged_as(by: By, claims: &[String], unclaimed: &str) -> String {
     }
 }
 
+/// What a recall is refused with where the node reads when a process
+/// began and read no start of its asker as it took the connection up
+/// ([`Shared::recall`]): the process had gone by then, or the node's
+/// own read failed, as where it is out of files, which no later ask
+/// on that connection mends.
+const START_UNREAD: &str = "when the process that asked began wasn't read as its connection \
+                            was taken up, so it can't be told from one that took its number: \
+                            connecting again mends it";
+
 /// What a refusal that names how its asker was judged says after it
 /// where no listing told the node whether a session claims the
 /// asker, `unlisted`, which made it a strict agent: why, and that
@@ -14220,17 +14229,22 @@ impl<S: Store> Shared<S> {
     /// 9 December 2026). Both read the asker by its number as it is
     /// when it asks, so once both have judged it the node reads
     /// again when it began, and refuses one it can't tell from a
-    /// process that took the number since it connected
-    /// ([`worker::still_the_asker`]); where the node reads no start,
-    /// as on a Mac, the number is taken at its word. And where a
-    /// listing tells a machine's processes, as on a Mac, no
-    /// fence's mark is read, so a process an agent left behind,
-    /// below no pi and claimed by no session, is answered as the
-    /// person there, as its carry is. A listing that told nothing refuses the person's
-    /// own login too: the first judgement in the words a carry's
-    /// refusal has, which name no listing, and the second, where
-    /// its listing is the one that failed, saying so and that
-    /// asking again mends it. The ask is bounded before anything
+    /// process that took the number since the node took its
+    /// connection up ([`worker::still_the_asker`]); one that took
+    /// it before then is read as the asker. A connection whose
+    /// asker's start the node didn't read then is refused in words
+    /// of its own ([`START_UNREAD`]), since the cause may be the
+    /// node's own failed read and a new connection mends it. Where
+    /// the node reads no start, as on a Mac, the number is taken at
+    /// its word. And where a listing tells a machine's processes,
+    /// as on a Mac, no fence's mark is read, so a process an agent
+    /// left behind, below no pi and claimed by no session, is
+    /// answered as the person there, as its carry is. A listing
+    /// that told nothing refuses the person's own login too: the
+    /// first judgement in the words a carry's refusal has, which
+    /// name no listing, and the second, where its listing is the
+    /// one that failed, saying so and that asking again mends it.
+    /// The ask is bounded before anything
     /// is run ([`recall::Ask::read`]). This machine's reader is asked of
     /// each session the ask names but those the record shows on
     /// another machine, so of one that ended or was never heard of
@@ -14241,12 +14255,16 @@ impl<S: Store> Shared<S> {
         &self,
         asked: &serde_json::Value,
     ) -> Result<serde_json::Map<String, serde_json::Value>, String> {
-        let (client, processes) = (self.client, self.processes.clone());
-        tokio::task::spawn_blocking(move || {
-            asker::persons_own(client, &processes, "recall what sessions wrote")
-        })
-        .await
-        .map_err(|error| format!("who asks couldn't be told: {error}"))??;
+        const DOES: &str = "recall what sessions wrote";
+        // Named once, so each judgement and the hold to the process
+        // that asked read one number, and a connection the kernel
+        // names no process of has one refusal.
+        let pid = self.client.ok_or_else(|| asker::unnamed(DOES))?;
+        let (began, processes) = (self.client_started, self.processes.clone());
+        let judging = processes.clone();
+        tokio::task::spawn_blocking(move || asker::persons_own(Some(pid), &judging, DOES))
+            .await
+            .map_err(|error| format!("who asks couldn't be told: {error}"))??;
         let ((by, ..), unlisted) = self.judged_noting().await?;
         if by != By::Person {
             return Err(format!(
@@ -14255,8 +14273,9 @@ impl<S: Store> Shared<S> {
                 since_unlisted(unlisted.as_ref())
             ));
         }
-        let (pid, began, processes) = (self.client, self.client_started, self.processes.clone());
-        let pid = pid.ok_or("who asks couldn't be told: the kernel named no process")?;
+        if began.is_none() && worker::reads_starts(&processes) {
+            return Err(START_UNREAD.to_owned());
+        }
         tokio::task::spawn_blocking(move || worker::still_the_asker((pid, began), &processes))
             .await
             .map_err(|error| format!("who asks couldn't be told: {error}"))??;

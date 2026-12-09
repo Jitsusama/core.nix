@@ -178,16 +178,25 @@ async fn a_recall_from_a_process_that_took_its_askers_number_is_refused() {
         "one that began at another time is not"
     );
 
-    // One the node read no start of as it connected had gone by then.
+    // One the node read no start of as it took its connection up is
+    // told so and what mends it, its start unread still or read since.
     let stat = procs_of(&socket).join(std::process::id().to_string());
     fs::remove_file(stat.join("stat")).expect("its stat is taken away");
     let mut late = Speaking::greeted(&socket).await;
-    began(&socket, 4242);
-    let refused = recalls(&mut late, json!([seeks("s-a")])).await;
-    assert_eq!(
-        refused["error"], taken,
-        "nor is one whose start was never read"
-    );
+    let unread = "when the process that asked began wasn't read as its connection was taken \
+                  up, so it can't be told from one that took its number: connecting again \
+                  mends it";
+    for reads_now in [false, true] {
+        if reads_now {
+            began(&socket, 4242);
+        }
+        let refused = recalls(&mut late, json!([seeks("s-a")])).await;
+        assert_eq!(
+            refused["error"],
+            json!({"code": "refused", "message": unread}),
+            "nor is one whose start was never read, read now or not: {reads_now}"
+        );
+    }
     assert!(
         !asked.exists(),
         "and the reader is handed nothing for either"

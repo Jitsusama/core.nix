@@ -3263,6 +3263,24 @@ fn says_as(told: Told) -> Result<bool, String> {
     }
 }
 
+/// How a refusal of what only the person's own login `does` ends
+/// ([`persons_own`]).
+fn only_the_persons(does: &str) -> String {
+    format!("so it can't {does}: only the person's own login does")
+}
+
+/// What an ask of what only the person's own login `does` is refused
+/// with where the kernel names no process at its connection
+/// ([`persons_own`]), for an ask that names its process before it is
+/// judged.
+#[must_use]
+pub fn unnamed(does: &str) -> String {
+    format!(
+        "nothing names the process that asks, {}",
+        only_the_persons(does)
+    )
+}
+
 /// Whether process `asker` is the person's own login, as `processes` tell
 /// it, as only the person frees a quest an orchestrator holds or carries
 /// a quest in one act: what it may then `do`, as a person says it.
@@ -3271,9 +3289,9 @@ fn says_as(told: Told) -> Result<bool, String> {
 ///
 /// When the asker is an agent's, or nothing can be told of it.
 pub fn persons_own(asker: Option<i32>, processes: &Processes, does: &str) -> Result<(), String> {
-    let only = format!("so it can't {does}: only the person's own login does");
+    let only = only_the_persons(does);
     let Some(pid) = asker else {
-        return Err(format!("nothing names the process that asks, {only}"));
+        return Err(unnamed(does));
     };
     match processes.tell(pid) {
         Told::Person => Ok(()),

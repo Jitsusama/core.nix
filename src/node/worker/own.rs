@@ -333,12 +333,17 @@ pub(in crate::node) fn still_the_asker(
     (pid, started): (i32, Option<u64>),
     processes: &Processes,
 ) -> Result<(), String> {
-    let told = matches!(processes.kernel(), Processes::Folder(_));
     let same = started.is_some() && super::super::started_at(Some(pid), processes) == started;
-    if told && !same {
+    if reads_starts(processes) && !same {
         return Err(TAKEN.to_owned());
     }
     Ok(())
+}
+
+/// Whether the node reads when a process began: of a kernel's folder
+/// of processes, and of no listing, as on a Mac.
+pub(in crate::node) fn reads_starts(processes: &Processes) -> bool {
+    matches!(processes.kernel(), Processes::Folder(_))
 }
 
 /// The id of the one hold kept in `held` that the process `client`,

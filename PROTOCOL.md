@@ -19856,8 +19856,11 @@ login may ask it: one an agent's process asks is `refused`, as a
 `carry` is, and so is one from a process a session claims or a
 fence marks, as of a cell's tray, since such a process may stand
 in the person's own unit. The asking process must be told from any
-that took its number since it connected, so one whose start the
-node couldn't read as it connected is `refused`; where the node
+that took its number since the node took its connection up; a
+number taken again before then is read as the asker's. A connection
+whose asker's start the node didn't read then is `refused` each
+recall, saying so and that connecting again mends it, since the
+process had gone or the node's own read failed. Where the node
 reads no start, as on a Mac, the number is taken at its word. Where
 a listing tells a machine's processes, as on a Mac, no fence's mark
 is read, so a process an agent left behind, below no pi and claimed

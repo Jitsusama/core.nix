@@ -790,7 +790,7 @@ pub(super) mod stands;
 mod unsaid;
 mod wanted;
 
-pub(super) use own::still_the_asker;
+pub(super) use own::{reads_starts, still_the_asker};
 pub(super) use sprout::end_orphans;
 
 pub use socket::Worker;

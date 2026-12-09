@@ -13,6 +13,10 @@
 use mycelium::feed::{Desked, Fed, Item, Named, Reason};
 use mycelium::link::too_old;
 use mycelium::node::CORES_TAKEN_NOW;
+use mycelium::node::recall_bounds::{
+    ID_LONGEST, LINE_LONGEST, LINES_MOST, SESSIONS_MOST, TEXT_MOST, WAITS_LONGEST, WAITS_UNSAID,
+    WORD_LONGEST, WORDS_MOST,
+};
 use mycelium::receptor::Source;
 use mycelium::share::exchange::{
     LARGEST_FILE, MOST_BYTES, MOST_FILES, WORKER_LARGEST, kept_from_a_keeper,
@@ -175,5 +179,35 @@ fn what_is_written_of_a_link_too_old_to_be_handed_a_build_by_name_is_what_the_no
     assert!(
         protocol().contains(&format!("`{by_name}`")),
         "PROTOCOL.md quotes: {by_name}"
+    );
+}
+
+// PROTOCOL.md says a recall's bounds as numbers laid by hand beside
+// the constants an ask is refused by, and its caller is written to
+// the document: either moved alone, every test passing, has a caller
+// refused an ask the document says is taken, or cut one the node
+// takes. Each sentence stands once in the document.
+#[test]
+fn what_is_written_of_a_recalls_bounds_is_what_the_node_holds() {
+    let protocol = protocol();
+    let words = format!(
+        "1 to {WORDS_MOST} a session together, each a printable line of 1 to {WORD_LONGEST} \
+         characters"
+    );
+    let written = [
+        format!("`sessions` names 1 to {SESSIONS_MOST} of them, each once"),
+        format!("`-` and `_`, {ID_LONGEST} at most"),
+        words,
+        format!("of each session, 1 to {LINES_MOST}, and {LINES_MOST} unsaid"),
+        format!("1 to {WAITS_LONGEST} milliseconds, and {WAITS_UNSAID} unsaid"),
+        format!("one printable line of {LINE_LONGEST} characters at most"),
+    ];
+    for written in written {
+        assert!(protocol.contains(&written), "PROTOCOL.md says: {written}");
+    }
+    assert_eq!(TEXT_MOST, 1 << 20, "written as a mebibyte");
+    assert!(
+        protocol.contains("A machine's answer holds a mebibyte of text at most"),
+        "PROTOCOL.md says a machine's answer holds a mebibyte"
     );
 }
