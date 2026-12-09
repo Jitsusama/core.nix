@@ -50,6 +50,24 @@ impl Seed {
         }
     }
 
+    /// The one link its words hold, so a line such as `review <link>`
+    /// asked from no repository begins where the link does. A link alone
+    /// is judged as a link, so it holds none here, and nor do words
+    /// holding two links or none.
+    fn link_in_words(&self) -> Option<&str> {
+        let Self::Words(words) = self else {
+            return None;
+        };
+        let mut links = words
+            .split_whitespace()
+            .map(unwrapped)
+            .filter(|word| is_link(word));
+        match (links.next(), links.next()) {
+            (Some(one), None) => Some(one),
+            _ => None,
+        }
+    }
+
     /// What it is, as its seed's key names it, and what it says.
     fn said(&self) -> (&'static str, &str) {
         match self {
@@ -57,6 +75,14 @@ impl Seed {
             Self::Words(words) => ("words", words),
         }
     }
+}
+
+/// `word` with what a sentence wraps a link in left off: a quote, a
+/// backtick, `<` or `(` before it, and those, `>`, `)` or a mark ending
+/// a clause after it.
+fn unwrapped(word: &str) -> &str {
+    word.trim_start_matches(['<', '(', '`', '"', '\''])
+        .trim_end_matches(['>', ')', '`', '"', '\'', '.', ',', ';', ':', '!', '?'])
 }
 
 fn is_link(word: &str) -> bool {
@@ -274,6 +300,11 @@ fn begins(asked: Asked<'_>, seed: &Seed, disk: &impl Disk) -> Result<Begins, Ref
         .any(|above| disk.is_checkout(above));
     if cwd != home && in_repository {
         return Ok(Begins::at(asked.cwd.to_owned()));
+    }
+    if let Some(link) = seed.link_in_words()
+        && let Some(begins) = linked(link, asked.home, disk)
+    {
+        return Ok(begins);
     }
     Err(Refusal::new(
         Code::NeedsFolder,
@@ -1876,6 +1907,124 @@ pub(crate) mod tests {
         assert!(
             begun("https://elsewhere.org/owner/basin/pull/7").is_err(),
             "another host's repository of that name isn't it"
+        );
+    }
+
+    #[test]
+    fn words_holding_one_link_into_a_places_checkout_begin_where_it_points() {
+        let disk =
+            places::tests::home().fetching(BASIN, "https://mirror.example.org/owner/basin.git");
+        let begun =
+            |said: &str| folder(asked(None, Path::new("/home/kestrel")), &words(said), &disk);
+        assert_eq!(
+            begun(
+                "startup a cell to holistically review https://mirror.example.org/owner/basin/pull/7"
+            ),
+            Ok(PathBuf::from(BASIN))
+        );
+        assert_eq!(
+            begun("look at https://mirror.example.org/owner/basin/tree/main/system/reef/src first"),
+            Ok(PathBuf::from(BASIN).join("system/reef")),
+            "words around it change nothing of where the link points"
+        );
+    }
+
+    #[test]
+    fn words_holding_one_link_begin_in_its_owners_repository_checked_out_here() {
+        let disk = Held::of(&["/home/kestrel/src/example.org/owner/skiff"], &[]);
+        let begun = |said: &str| folder(asked(None, Path::new("/tmp")), &words(said), &disk);
+        for said in [
+            "startup a cell to holistically review https://example.org/owner/skiff/pull/7",
+            "review https://example.org/owner/skiff/pull/7 for me",
+            "review <https://example.org/owner/skiff/pull/7>.",
+        ] {
+            assert_eq!(
+                begun(said),
+                Ok(PathBuf::from("/home/kestrel/src/example.org/owner/skiff")),
+                "{said}"
+            );
+        }
+    }
+
+    #[test]
+    fn words_holding_one_link_in_quotes_or_marks_begin_where_it_points() {
+        let disk = Held::of(&["/home/kestrel/src/example.org/owner/skiff"], &[]);
+        let begun = |said: &str| folder(asked(None, Path::new("/tmp")), &words(said), &disk);
+        for said in [
+            "review (https://example.org/owner/skiff/pull/7), please",
+            "review `https://example.org/owner/skiff/pull/7`",
+            "review \"https://example.org/owner/skiff/pull/7\"!",
+            "review 'https://example.org/owner/skiff/pull/7';",
+        ] {
+            assert_eq!(
+                begun(said),
+                Ok(PathBuf::from("/home/kestrel/src/example.org/owner/skiff")),
+                "{said}"
+            );
+        }
+    }
+
+    #[test]
+    fn words_holding_two_links_or_a_folder_named_begin_as_words_alone_do() {
+        let disk = Held::of(
+            &[
+                "/home/kestrel/src/example.org/owner/skiff",
+                "/home/kestrel/src/tern",
+            ],
+            &[],
+        );
+        let two = words(
+            "compare https://example.org/owner/skiff/pull/7 with \
+             https://example.org/owner/skiff/pull/8",
+        );
+        let refused = folder(asked(None, Path::new("/home/kestrel")), &two, &disk).unwrap_err();
+        assert_eq!(
+            refused.code,
+            Code::NeedsFolder,
+            "two links say no one place"
+        );
+        let one = words("review https://example.org/owner/skiff/pull/7");
+        assert_eq!(
+            folder(
+                asked(Some(Path::new("src/tern")), Path::new("/home/kestrel")),
+                &one,
+                &disk
+            ),
+            Ok(PathBuf::from("/home/kestrel/src/tern")),
+            "a folder named wins over the link"
+        );
+    }
+
+    #[test]
+    fn words_holding_one_link_asked_from_a_repository_begin_in_it() {
+        let disk = Held::of(
+            &[
+                "/home/kestrel/src/example.org/owner/skiff",
+                "/home/kestrel/src/tern",
+            ],
+            &["/home/kestrel/src/tern"],
+        );
+        let one = words("review https://example.org/owner/skiff/pull/7");
+        assert_eq!(
+            folder(
+                asked(None, Path::new("/home/kestrel/src/tern")),
+                &one,
+                &disk
+            ),
+            Ok(PathBuf::from("/home/kestrel/src/tern")),
+            "a seat in a repository keeps working where it sits"
+        );
+    }
+
+    #[test]
+    fn words_holding_one_link_stay_words_in_the_seed_and_its_hash() {
+        let said = "startup a cell to holistically review https://example.org/owner/skiff/pull/7";
+        let asked: Vec<String> = said.split(' ').map(str::to_owned).collect();
+        assert_eq!(Seed::of(&asked), words(said));
+        assert_eq!(
+            seed_read(&words(said), None),
+            Some(serde_json::json!({ "v": 1, "words": said, "id": ID })),
+            "the seed holds his words whole, so its hash is theirs"
         );
     }
 
