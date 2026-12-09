@@ -25,7 +25,9 @@
 //! for the hours until it's let go, three more while its row in For You
 //! can't be written (six on a site searched by author, a round a minute),
 //! and on while what notifies Joel owes it afresh, so it reads as a
-//! reader that isn't reading, which there it isn't.
+//! reader that isn't reading, which there it isn't. One read where a
+//! stop's record couldn't be kept is owed and holds it back the same,
+//! as a reader that hears a stop and can't make it stand isn't whole.
 
 use std::path::Path;
 
@@ -48,8 +50,9 @@ pub struct Judged {
     pub owed: Vec<Owed>,
 }
 
-/// A pull request or issue a round couldn't read, read again from where it
-/// was to be until it is: what's judged on it from `from`, in seconds
+/// A pull request or issue a round couldn't read, or read where a stop's
+/// record couldn't be kept, read again from where it was to be until it
+/// is, or that record is kept: what's judged on it from `from`, in seconds
 /// since the epoch, read from `read_from`, owed since `at`, asked and
 /// failed `tries` times, and asked again after `skip` more rounds.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -60,10 +63,11 @@ pub struct Owed {
     pub from: u64,
     /// From when it's read, before `from` where a late stop is told of.
     pub read_from: u64,
-    /// When a round first couldn't read it.
+    /// When a round first couldn't read it, or keep a stop said there.
     pub at: u64,
-    /// How many asks its wait chose failed: not asks a spent limit kept
-    /// back, nor those made early as it changed.
+    /// How many asks its wait chose failed, or kept no record of a stop
+    /// said there: not asks a spent limit kept back, nor those made
+    /// early as it changed.
     pub tries: u32,
     /// How many rounds it waits before it's asked again.
     pub skip: u32,

@@ -38,7 +38,10 @@
 //! meanwhile, so nothing it couldn't read is skipped, but for a search of
 //! what's older than one GitHub cut short (own.rs) and one failing for
 //! hours (owed.rs), each named in the journal and to Joel in For You,
-//! beside the row of what waits on him (left.rs).
+//! beside the row of what waits on him (left.rs). A stop whose record
+//! couldn't be kept is owed the same way, its thread read and the stop
+//! judged again until its record is kept, and told to him the same if
+//! it never is.
 //!
 //! Unless `run` is given `--live`, it is in shadow: every stop's record
 //! says so, and nothing acting on records takes a shadow one for a stop.
@@ -78,7 +81,7 @@ mod own;
 mod said;
 mod watch;
 
-use judging::judge;
+use judging::judge_each;
 use left::Left;
 use own::Searched;
 use said::said_on;
@@ -612,9 +615,10 @@ fn searched(github: &GitHub<'_>, query: &str) -> Result<Value, Unread> {
 /// One round: what changed since the last, judged oldest first, and how
 /// far it has read moved on, Joel's own search only once what it found
 /// lets it (own.rs). What it couldn't read is owed, read again from where
-/// it was to be (owed.rs); at a spent limit, or after [`FAILS`] failures,
-/// it reads no more, and owes what's left. What nothing reads again is
-/// told to Joel in rows of its own (left.rs).
+/// it was to be (owed.rs), as is a thread where a stop's record couldn't
+/// be kept; at a spent limit, or after [`FAILS`] failures, it reads no
+/// more, and owes what's left. What nothing reads again is told to Joel
+/// in rows of its own (left.rs).
 fn round(
     github: &GitHub<'_>,
     how: &Run,
@@ -704,18 +708,14 @@ fn round(
             }
         }
     }
-    heard.sort_by_key(|(said, _, _, _)| said.at);
-    for (said, thread, context, outsider) in heard {
-        let place = (&thread, context, outsider);
-        judge(state, &joel, &said, place, how.shadow);
-        judged.keys.push(said.key);
-    }
+    let minded = (&mut judged.keys, &threads[..]);
+    let unkept = judge_each(state, &joel, heard, how.shadow, minded);
     judged.since = began;
     if let Some(hits) = hits {
         own.moved_on(began, hits, left);
     }
     let read = (&failed[..], &gone[..], unasked);
-    judged.owed = owed::kept(left, &threads, read, &judged.owed, began);
+    judged.owed = owed::kept(left, &threads, read, &judged.owed, began, &unkept);
     // Kept only where Joel's words are searched for, as a site read by
     // what he opened never moves it on, and dropping that flag later
     // would search from its first start.
