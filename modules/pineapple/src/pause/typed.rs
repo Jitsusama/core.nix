@@ -242,7 +242,11 @@ pub fn after(state: &Path) -> (Option<String>, Beside) {
 /// here lets none of them go, and whether Joel has by hand isn't
 /// known here, so the line says only what this resume doesn't do.
 /// The script writes its mark before it asks, so a stop may be named
-/// whose ask the node then failed, which errs toward saying held.
+/// whose ask the node then failed, which errs toward saying held. One
+/// run of it asks with no mark: a stop's second run on a machine,
+/// over starts its first kept as refused before it, where their list
+/// doesn't say. That stop isn't named here, though its hold may have
+/// landed on starts let go since.
 /// Where the folder can't be listed, or a name in it can't be read,
 /// no mark is seen there and nothing is said refused by it, as a
 /// record that can't be read isn't seen. A mark names its realm as a

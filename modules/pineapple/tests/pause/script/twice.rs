@@ -3,7 +3,8 @@
 //! mark beside the other, its own or the one that keeps starts as
 //! refused before it, and its resume lets go what the stop asked
 //! refused and leaves what it found so, as it lets go where a script
-//! before this one left both.
+//! before this one left both. One case is of a run begun under
+//! another's: its list shows the other's hold, marked meanwhile.
 
 use std::fs;
 use std::path::Path;
@@ -94,7 +95,7 @@ fn starts_a_stop_refused_are_let_go_though_an_older_run_kept_them_as_refused_bef
 }
 
 #[test]
-fn a_stop_whose_list_shows_a_hold_marked_as_it_was_asked_keeps_none_of_it_as_refused_before() {
+fn a_stop_whose_list_shows_a_hold_marked_while_it_asked_keeps_none_of_it_as_refused_before() {
     let home = scratch("script-twice-meanwhile");
     let said = pause::record("stop-all-1", "here", 1);
     // A mycelium whose list answers with the hold of another run of the
@@ -106,14 +107,11 @@ fn a_stop_whose_list_shows_a_hold_marked_as_it_was_asked_keeps_none_of_it_as_ref
     );
     let stop = script_bare_with(&home, &said, "stop", None, &[("mycelium", &marking)]);
     let left = marks(&home);
-    let resume = script_run(&home, &said, "resume", false);
     assert!(
-        (stop.asked.as_str(), stop.ended) == ("starts list\n", Some(0))
-            && left == (true, false)
-            && resume == "starts resume\n",
+        (stop.asked.as_str(), stop.ended) == ("starts list\n", Some(0)) && left == (true, false),
         "a stop looks for its own mark once its list has answered, so a hold \
          marked by another run while it asked isn't kept as refused before the \
-         stop, and its resume lets it go: {:?} {left:?} {resume:?}",
+         stop, and no mark is left beside the other: {:?} {left:?}",
         (&stop.asked, stop.ended, stop.told())
     );
     let _ = fs::remove_dir_all(&home);

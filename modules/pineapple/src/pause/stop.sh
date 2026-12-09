@@ -99,8 +99,9 @@ sweep() {
 # leaves its mark all the same where it can, as each resume that ends
 # well does: each run of a stop is sent before its resume, so one that
 # begins after its resume ran here came late, held up on the way, and
-# nothing would be sent after it to let go what it refused or to end
-# the record it put back. Such a stop does nothing: the record stays as
+# nothing sent after it would let go what it refused or end the record
+# it put back: a resume sent here again finds this mark and asks
+# nothing. Such a stop does nothing: the record stays as
 # its resume left it, or unwritten, and no start is refused. It ends as
 # a failure of its own and says why, so whoever still listens, as where
 # the mark isn't its resume's, is told nothing stopped here. The mark of
