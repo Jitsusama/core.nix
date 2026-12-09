@@ -91,15 +91,16 @@ impl Default for Beside {
 
 impl Beside {
     /// Reads the looks in `looks` and Joel's word in `settled` again.
-    /// A look that can't be read as one is named on the journal and left
-    /// out. Joel's word that can't be read keeps the last he said, rather
+    /// A file that can't be read as a look, or isn't the one named for
+    /// the look it holds, is named on the journal and left out. Joel's
+    /// word that can't be read keeps the last he said, rather
     /// than bringing back all he marked done or put off, and says its
     /// source is failing; one gone is none.
     pub fn read(&mut self, looks: Option<&Path>, settled: Option<&Path>) {
         if let Some(folder) = looks {
             let (read, unread) = looks_in(folder);
             for name in unread {
-                eprintln!("<4>{name} couldn't be read as a look, so it's left out");
+                eprintln!("<4>{name} isn't a look in the file named for it, so it's left out");
             }
             self.looks = read;
             self.looks_standing = standing(folder.is_dir());
@@ -150,8 +151,13 @@ pub fn said(item: &Value) -> String {
 }
 
 /// Every look in `folder`, each its file whole, in the order of their
-/// names, and the names of those that aren't a look with an id. A file
-/// gone between listing and reading, as one replaced, is neither.
+/// names, and the names of those that aren't a look with an id, or hold
+/// an id their file isn't named for. A look is its session's by the file
+/// it wrote, `<id>.json`, the one file an act on it is written to
+/// (looked.rs) and the harness reads it from: a copy under another name
+/// would show as that look, with its own words and cell, and take the
+/// pick Joel meant for the first. A file gone between listing and
+/// reading, as one replaced, is neither.
 fn looks_in(folder: &Path) -> (Vec<Value>, Vec<String>) {
     let Ok(entries) = fs::read_dir(folder) else {
         return (Vec::new(), Vec::new());
@@ -168,10 +174,11 @@ fn looks_in(folder: &Path) -> (Vec<Value>, Vec<String>) {
         let Ok(text) = fs::read_to_string(&path) else {
             continue;
         };
+        let named = path.file_name().and_then(|name| name.to_str());
         let look = serde_json::from_str::<Value>(&text).ok().filter(|look| {
             look.get("id")
                 .and_then(Value::as_str)
-                .is_some_and(|id| !id.is_empty())
+                .is_some_and(|id| own_file(id, named))
         });
         match look {
             Some(look) => looks.push(look),
@@ -179,6 +186,13 @@ fn looks_in(folder: &Path) -> (Vec<Value>, Vec<String>) {
         }
     }
     (looks, unread)
+}
+
+/// Whether a file `named` so is the one the look `id` is written to: its
+/// id and `.json`, the id none that would name a hidden file.
+fn own_file(id: &str, named: Option<&str>) -> bool {
+    let own = named.and_then(|name| name.strip_suffix(".json")) == Some(id);
+    own && !id.starts_with('.')
 }
 
 /// When an item is for, in milliseconds, as Waiting.js's `timeOf` reads
@@ -570,6 +584,34 @@ mod tests {
             .map(|name| unread.iter().any(|path| path.ends_with(name)))
             .collect();
         assert_eq!(names, [true, true], "each other is named: {unread:?}");
+    }
+
+    #[test]
+    fn a_look_is_read_only_from_the_file_named_for_its_id() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let look = |id: &str, title: &str| json!({"id": id, "title": title}).to_string();
+        for (name, text) in [
+            ("a1.json", look("a1", "Its Own")),
+            ("a2.json", look("a1", "A Copy Under Another Name")),
+            ("A1.json", look("a1", "A Copy in Another Case")),
+            ("a1.json.json", look("a1", "A Copy Named Past It")),
+            (".h1.json", look(".h1", "A Hidden One")),
+        ] {
+            fs::write(dir.path().join(name), text).expect("written");
+        }
+        let (looks, unread) = looks_in(dir.path());
+        let titles: Vec<&Value> = looks.iter().map(|look| &look["title"]).collect();
+        assert_eq!(titles, ["Its Own"], "only its own file is its look");
+        let mut names: Vec<&str> = unread
+            .iter()
+            .filter_map(|path| path.rsplit('/').next())
+            .collect();
+        names.sort_unstable();
+        assert_eq!(
+            names,
+            [".h1.json", "A1.json", "a1.json.json", "a2.json"],
+            "each other is named"
+        );
     }
 
     #[test]
