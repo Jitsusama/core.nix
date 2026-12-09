@@ -29,7 +29,9 @@ onLinux {
   # with no sign-in no file, and over its socket what's unread, what Joel
   # read last and how Slack stands are listed and watched, each record
   # said only as it changes and gone once read, each message wanting Joel
-  # held until it's said done, read in Slack, its history read once, and a
+  # held until it's said done, read in Slack, its history read once, and
+  # said done still by a daemon started after it, from the file it's
+  # given to keep them in, and a
   # search says each message found and what's around one, Slack too busy
   # told apart, and a channel's notice is said a post or a thread's reply
   # by the channel's history. For the cells that sense Slack it asks a
@@ -46,7 +48,8 @@ onLinux {
   # message is planted in the stand-in Slack, held by
   # the daemon and served to the shell, and no word of it, of who said it
   # or of its channel's name may show in any file the daemon or its
-  # mycelium wrote, its journal among them. A step-in holds Write in Slack's place,
+  # mycelium wrote, its journal among them, given no file to keep what's
+  # done in. A step-in holds Write in Slack's place,
   # looking in Slack, until Slack answers, or no one at this address once
   # it finds nobody; Reply in Slack leads while Joel owes an answer, and a
   # conversation waits on whoever owes the other. A stand-in on the
@@ -71,15 +74,19 @@ onLinux {
   # Its socket is systemd's, so it stays when the daemon stops, and both
   # start at login without the file pi kept its sign-in in before the
   # keyring, which the daemon reads through a reader of pi's own item.
+  # It is told where to keep the messages done with, in the runtime
+  # folder beside its socket, so a switch restarting it loses none of
+  # them: nothing takes that file as it stops, nor systemd its folder.
   slack-unreads-go-with-the-service =
     let
       home = account (bareNixos [ { home-manager.sharedModules = [ self.homeModules.slack ]; } ]);
       unit = home.systemd.user.services.slack-unreads;
       socket = home.systemd.user.sockets.slack-unreads;
       waiting = "${home.xdg.stateHome}/mission/waiting/slack.json";
+      done = "%t/slack-unreads/done.json";
     in
     holds "slack-unreads-go-with-the-service"
-      "slack-unreads lacks its start, keyring, switch restart, watchdog, ask cleanup, socket or words."
+      "slack-unreads lacks its start, keyring, restart, watchdog, cleanup, socket, words or file."
       (
         # Each start is listed, as home-manager takes ExecStart.
         lib.any (lib.hasInfix waiting) (lib.toList unit.Service.ExecStart)
@@ -96,6 +103,9 @@ onLinux {
         # Handed the launcher's vocabulary, its rows are said in it.
         && lib.any (lib.hasPrefix "LAUNCHER_WORDS=/nix/store/") (lib.toList unit.Service.Environment)
         && lib.any (lib.hasSuffix "-slack-sign-in") (lib.toList unit.Service.Environment)
+        && lib.elem "SLACK_DONE=${done}" (lib.toList unit.Service.Environment)
+        && !(lib.hasInfix "slack-unreads/done" unit.Service.ExecStopPost)
+        && !(unit.Service ? RuntimeDirectory)
       );
   # The daemon reads Slack for cells only where the machine says both a
   # realm and the workspace's word: it is then told its mycelium, the

@@ -160,6 +160,19 @@ Singleton {
     // on windows read this, so a thing to read marks nothing as waiting.
     readonly property var needing: wanting
         .filter(session => !Shows.only(session.presence?.wants))
+    // Those `wanting` leaves off only for their machine being out of reach
+    // whose want only shows him something: a look to read is his until he
+    // opens or clears it, and asks nothing he could be kept from giving,
+    // so For You lists it still, said out of reach (Now.qml's wantLooks).
+    // His laptop fell from wire to wifi, the rooms were out of reach for
+    // five minutes, and both his looks to read left For You and came back
+    // with them (WCJQSG [76aa7c05], 2026-12-09). Nothing else reads these:
+    // they wait on nobody, ring nothing and mark no window.
+    readonly property var shownBeyondReach: running.concat(parked)
+        .filter(session => session.reachable === false && asks(session)
+            && Shows.only(session.presence?.wants)
+            && !putOff[String(session.address).toUpperCase()])
+        .sort(Waiting.askedBefore)
     // The windows of those that need Joel, as one string, so a session's
     // other changes (working or not, its step) leave it the same and don't
     // remake the windows that read it.

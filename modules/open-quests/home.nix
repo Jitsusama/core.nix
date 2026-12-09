@@ -31,6 +31,10 @@
 # unit's alone to write: a row for it among the sites' must ask for no
 # strip, which the home would write into it and the next pass take out
 # again.
+#
+# `open-work`, on that account's path, says the same kept record in a
+# terminal, set to its width: how much is open and where it sits, or
+# all of it (open-work/src/main.rs); omni runs it as `omni mycelium open-work`.
 {
   config,
   lib,
@@ -194,8 +198,13 @@ in
     '';
   };
 
-  config.systemd.user = lib.mkMerge [
-    (lib.mkIf (pkgs.stdenv.hostPlatform.isLinux && into != null) listing)
-    (lib.mkIf paged paging)
-  ];
+  config = {
+    systemd.user = lib.mkMerge [
+      (lib.mkIf (pkgs.stdenv.hostPlatform.isLinux && into != null) listing)
+      (lib.mkIf paged paging)
+    ];
+    # Where the record is kept for the page, the command that reads the
+    # kept record is on the path.
+    home.packages = lib.mkIf paged [ (pkgs.callPackage ./open-work/package.nix { }) ];
+  };
 }

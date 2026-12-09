@@ -147,7 +147,8 @@ pass named, VM tests apart, which takes minutes where main's moves reach them
 them it evaluates the checks' names at the pass and at the merge, to build each
 check main has added (`tools/merge-net/src/ready/added.rs`). Once that build passes it isn't
 made again while main moves nothing that reaches the change, as any pass is judged, and no
-lock or `flake.nix`
+lock or `flake.nix`; until ten minutes after it passes it stands through what does reach the
+change too, where that is only files both moved that no build compiles
 (`tools/merge-net/src/ready/weighed.rs`). For such a head behind main whose
 `needs` named VM tests, and that nothing cheaper refuses, it evaluates those
 tests too, at the head and at the merge, to say whether each is the same build

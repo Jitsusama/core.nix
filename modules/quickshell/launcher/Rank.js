@@ -50,6 +50,16 @@ function keyed(keys) {
     return out;
 }
 
+// A table kept by what was typed, from one read or made, with no prototype,
+// so it holds only what was put in it. What's typed can name a member every
+// object has: in a plain object a pick for "__proto__" was written onto the
+// prototype every object shares, where each plain object in the shell then
+// walked the picked row's key as its own, and one for "constructor" onto
+// Object itself, which no file kept (a council, 2026-12-09).
+function byTyped(kept) {
+    return Object.assign(Object.create(null), kept);
+}
+
 // What a row is, for telling two rows apart.
 function identity(row) {
     return row.is ?? row.key ?? "";
@@ -289,9 +299,10 @@ function heldOn(held) {
     return typeof held === "string" ? held : held?.on ?? "";
 }
 
-// The latches after a pick for `typed`, as a new table: each query the pick
-// counts at (it, and every start of it when it's one word) left on what's
-// latched there now, and a latch on a row with no picks left forgotten.
+// The latches after a pick for `typed`, as a new table (byTyped): each
+// query the pick counts at (it, and every start of it when it's one word)
+// left on what's latched there now, and a latch on a row with no picks left
+// forgotten.
 function relatch(latches, picks, typed, there) {
     // Only the top latches: inside a step, what's learned orders the rows
     // found there and never lands on one by itself.
@@ -305,12 +316,12 @@ function relatch(latches, picks, typed, there) {
         }
     }
     const query = plainly(typed);
-    const fresh = {};
+    const fresh = byTyped({});
     for (let n = query.includes(" ") ? query.length : 1; n <= query.length; n += 1) {
         const start = query.slice(0, n);
         fresh[start] = latched(picks, start, { there, held: heldAt(latches, start) });
     }
-    const out = {};
+    const out = byTyped({});
     for (const asked of Object.keys(latches)) {
         // Read by the query it's kept under, which is plain already: making
         // it plain again for each of a big table's latches cost more than
@@ -358,7 +369,7 @@ function leastOf(row) {
 }
 
 // The picks with each row that's gone left out, and a query left with none
-// dropped. Gone is a row not in `known` (key -> anything) whose kind is
+// dropped, as a table byTyped makes. Gone is a row not in `known` (key -> anything) whose kind is
 // (the key's start, "window" or "notice"), so a kind not read yet, or off,
 // keeps its picks; and one not picked within `stale` milliseconds of `now`,
 // so a row that comes and goes, as a call's Leave does, keeps its own.
@@ -366,7 +377,7 @@ function forget(picks, known, now, stale) {
     const kinds = keyed(Object.keys(known).map(kindOf));
     const gone = (key, entry) => known[key] === undefined && kinds[kindOf(key)] === true
         && now - (entry.t ?? 0) > stale;
-    const out = {};
+    const out = byTyped({});
     for (const asked of Object.keys(picks)) {
         const kept = {};
         let any = false;

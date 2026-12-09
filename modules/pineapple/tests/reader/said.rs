@@ -11,10 +11,10 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
-use super::live::until_a_line_and_a_round;
+use super::live::{records, until_a_line_and_a_round, whole};
 use super::{
     PATIENCE, a_stop, answering, decisions, each, home, joel_hears_his_own_alert, joel_resumes,
-    journal, reader, resumed, stand_in, until_decided,
+    journal, reader, resumed, stand_in, stop_in, until, until_decided,
 };
 
 #[test]
@@ -63,6 +63,124 @@ fn joels_own_resume_in_shadow_ends_only_the_shadow_stop_it_names() {
         resumed(&home, "later"),
         Value::Null,
         "a stop said after the resume, though found beside it, still stands"
+    );
+    std::fs::remove_dir_all(&home).expect("the case's home goes");
+}
+
+/// What Slack would answer when Joel's resume of a minute ago, as
+/// [`joel_resumes`] has it, comes with no permalink.
+fn joel_resumes_with_no_link(line: &str, now: u64) -> Value {
+    let mut found = joel_resumes(line, now);
+    if let Some(resume) = found.pointer_mut("/messages/matches/0") {
+        resume["permalink"] = Value::Null;
+    }
+    found
+}
+
+#[test]
+fn joels_resume_slack_gives_no_link_for_is_named_by_its_key() {
+    let (origin, _) = answering(joel_resumes_with_no_link);
+    let home = home();
+    a_stop(&home, "named", "everything", true, 120);
+    let mut reading = reader(&home, &origin);
+    until_decided(&home, 1);
+    // The line is written once the stop's record is resumed and its
+    // folder synced, so it is waited for whole, and not the record.
+    let told = |journal: &str| {
+        let mut lines = whole(journal).lines();
+        lines
+            .find(|line| line.starts_with("<5>a resume, in shadow, of "))
+            .map(str::to_owned)
+    };
+    until("Joel's resume was never told", || {
+        told(&journal(&home)).is_some()
+    });
+    reading.kill().expect("the reader stops");
+    reading.wait().expect("the reader is gone");
+
+    let said = decisions(&home);
+    let key = said[0]["key"].as_str().expect("the decision's key");
+    let journal = journal(&home);
+    assert!(
+        key.starts_with("slack:C0ONE00001:")
+            && told(&journal) == Some(format!("<5>a resume, in shadow, of named: {key}"))
+            && resumed(&home, "named")["by"] == "joel",
+        "a resume of Joel's that Slack says no link for is named by the key its \
+         decision is written under, and not by nothing: {said:?} {journal}"
+    );
+    std::fs::remove_dir_all(&home).expect("the case's home goes");
+}
+
+/// What Slack would answer when Joel's resume of a minute ago, as
+/// [`joel_resumes`] has it, is found beside a stop said before it and
+/// one said after, each in the thread it names.
+fn joel_resumes_between_stops(line: &str, now: u64) -> Value {
+    let mut found = joel_resumes(line, now);
+    let matches = found
+        .pointer_mut("/messages/matches")
+        .and_then(Value::as_array_mut);
+    if let Some(matches) = matches {
+        matches.push(stop_in(now, 90, "1700000000.000001"));
+        matches.push(stop_in(now, 30, "1700000000.000001"));
+    }
+    found
+}
+
+#[test]
+fn joels_resume_ends_the_stop_of_its_round_said_before_it_and_not_the_one_said_after() {
+    let (origin, _) = answering(joel_resumes_between_stops);
+    let home = home();
+    let mut reading = reader(&home, &origin);
+    // Each is written down in turn, and the resume has ended what it
+    // ends before the stop said after it is.
+    until_decided(&home, 3);
+    reading.kill().expect("the reader stops");
+    reading.wait().expect("the reader is gone");
+
+    let said = decisions(&home);
+    assert_eq!(
+        each(&said, "verdict"),
+        ["stop", "resume", "stop"],
+        "a stop, Joel's own resume and a stop, as they were said"
+    );
+    let mut stops = records(&home.join("state/pineapple/stops"));
+    stops.sort_by_key(|stop| stop["said_at"].as_str().map(str::to_owned));
+    let ended: Vec<&Value> = stops.iter().map(|stop| &stop["resumed"]["by"]).collect();
+    assert_eq!(
+        ended,
+        [&json!("joel"), &Value::Null],
+        "his resume ends the stop said before it and leaves the one said after it"
+    );
+    assert_eq!(
+        [&said[0]["gate"], &said[2]["gate"]],
+        [&json!("through:first-in-thread"); 2],
+        "each stop's reply is let through: the earlier was followed before his \
+         resume ended it, and the later, which stands, isn't held for the stop \
+         resumed beside it in its thread: {said:?}"
+    );
+    let journal = journal(&home);
+    let at = |said: &str| -> Vec<usize> {
+        let lines = journal.lines().enumerate();
+        let found = lines.filter(|(_, line)| line.starts_with(said));
+        found.map(|(at, _)| at).collect()
+    };
+    let (kept, ends) = (
+        at("<5>a stop, in shadow: "),
+        at("<5>a resume, in shadow, of "),
+    );
+    let names = |stop: &Value| {
+        let named = ends.first().and_then(|at| journal.lines().nth(*at));
+        named.is_some_and(|line| line.contains(stop["id"].as_str().unwrap_or("no id")))
+    };
+    assert!(
+        kept.len() == 2
+            && ends.len() == 1
+            && kept.iter().all(|kept| *kept < ends[0])
+            && names(&stops[0])
+            && !names(&stops[1]),
+        "and both stops were kept before the resume was followed, as the journal has \
+         them, so the one said after it was on disk by then and stands all the same: \
+         the resume names the earlier alone: {journal}"
     );
     std::fs::remove_dir_all(&home).expect("the case's home goes");
 }

@@ -107,6 +107,18 @@ only the ones that
 judge the whole tree and any the weighing didn't build
 (`tools/merge-net/src/ready/weighed.rs`).
 
+Until ten minutes after it is kept, a weighing stands through what
+main has moved since it began that does reach the change, where all of
+that is files both moved that no build compiles: another writer's merge
+that landed while it ran sends no writer to weigh again behind it, and
+main's own run after the merge reads what the two make together.
+
+What is tied to a build is weighed again whatever the weighing's age: a
+file in a crate or of Rust or C source, a lock, the flake's own file and
+what judges a list file. So is a file naming a path the other side took
+away. Each weighing heard through a landing is kept as a line of
+`through.jsonl` in merge-net's state folder.
+
 A head whose pass went stale takes
 main in and is gated again
 instead. It is told why as it is turned from the merge, but for two
@@ -235,7 +247,7 @@ too.
 for saying that main holds a head already, when
 the merge-net asked isn't the one main builds: the program knows each
 source file it was built from, as git names it, and says which main
-holds otherwise, so a lane landing its own change can't be answered by
+holds otherwise, so a writer landing its own change can't be answered by
 rules main has left. An older merge-net builds main's with nix itself,
 asks it `needs` where the commit asked of is the one checked out, and
 hands it the ask, ending on its yes or no; where nix can't build it, it
@@ -245,6 +257,13 @@ was weighed, hands it on the same way, four times in one ask at the most,
 and the last one handed it refuses and says last to ask again. One built
 at the very main it finds itself older than refuses at once, since
 building it again would give the same program.
+
+On the system every merge's checks are built for, main's merge-net is
+built for that without its tests, which ran where the merge that put it
+on main was gated. They were 52 of the 73 seconds the build took on
+9 December, and each writer's first ask after each merge of merge-net
+waited them out. On any other system, a Mac among them, the tests run as
+it builds, no gate having run them there.
 
 ## The Checks That Judge the Whole Tree
 
@@ -372,76 +391,10 @@ counts only when its base was given as a commit.
 
 ## Pins
 
-Only when no round read
-the head does it ask about a pin. A head whose only change is flake.lock moving mycelium,
-whose own changes merge through our rounds, needs none when GitHub says
-the newer commit is what a pull request into mycelium's own trunk merged
-as, and that each of the at most 100 commits it brings came through such
-a pull request. Its lock must also be what Nix makes of that commit, with
-every other field and node as it was; Nix is asked with an empty fetcher
-cache made for that ask, so each ask downloads the pinned repo. The
-cache is a folder under `pin-caches` in merge-net's state folder, gone
-when the ask ends; each ask first removes any there over an hour old,
-which an ask that was killed leaves. Nix's answer must be about that
-source alone: a head is turned down when the answer names another repo,
-commit or host, any field beside the source, its hash and its time, or
-was asked for more than the source, each of which an entry in the
-machine's flake registry can cause, and the refusal names the field.
-
-`ready` says so, and a lock-only
-head turned down says why and waits for a round, since what it brings in
-no session of ours wrote. So does any other unread head adding, in any
-file, a line that sets a fetch's pin (`url`, `urls`, `rev`, `tag`,
-`hash`, `sha256`, `sha512`, `checksum`, `integrity`, `resolved` or a
-name ending in `Hash`), renames
-read as a removal and an addition and every file as text; one touching a
-flake.nix, a flake.lock or a Cargo.lock at any depth, whose pins need
-no such line; one whose change git can't read; and
-one changing a file of merge-net's that judges this: `gits.rs`, or under
-`earlier/` its `critical.rs`, `patch.rs`, `pins.rs`, `same.rs`, `seen.rs`
-or `under.rs`.
-
-A head that meets main at more than one commit, as one stacked on a change
-that landed after the head took main in, is judged by what it lands: main
-against the merge. Git reads its change from whichever of those commits it
-likes and a round from one of them, and from the wrong one a pin the head
-kept over main's shows as no change at all. Where what it lands pins
-outside code, or changes a file that judges this, it is told to take main
-in, whether or not a round read it: a merge of main leaves it meeting main
-at that commit alone, where it waits for a round as any head that pins.
-The merge is the plain one, whatever the tree's attributes or the asker's
-config say of how a file merges, since that is the merge that lands.
-One that lands nothing of the kind goes on as any head, though its change
-read from one of them holds a pin main already has.
-
-It passes, too, when the head
-is a clean rebase of a commit one read, by the same patch id taken with
-its context lines and whitespace, so a block moved within its file is
-another change. A round over a range of commits stands for its head only
-when the range starts on main, at a commit that held each file the head
-pins or judges by as main did where the head left it or as main does
-now (one git reads as another file renamed, only where both names stood there as where
-the head left main), or its diff is the
-head's whole change against main, as from a stacked parent since squashed into main, so one
-over the newest commit alone doesn't. A stack round's witness counts too
-when its diff from the witness below it in that round is the head's
-change against main, as for an upper change rebased once the lower
-landed; a squash or a reworded subject asks
-for a round again.
-
-A head that added commits past one a round read in full isn't that commit's
-patch. Where it would wait for a round, the newest such commit under it
-that a round kept on this machine read counts all the same when each file
-the head's change pins or judges by merges as that round read it: the file
-is at the head as it is at that commit, and was on main under the head as
-it was under that commit. What the head pins was then read, and what else
-it adds merges as any change of ours does, on its green gate with its
-round beside it. A head that took main in and put a lock back as the
-commit read had it waits, since merging it undoes main's move unread; so
-does one whose commit read meets main at more than one commit, where which
-file main moved can't be told. A round that left a critical finding nobody decided,
-or whose record can't be read, stands in for nothing, and neither does one
-only a mirror holds, since a mirror carries no findings.
+A head that pins code from outside, or changes a file that judges
+this, waits until a review round has read it; a lock that only moves
+one of ours along its own trunk waits for none. [pins.md][2] says how
+each is told, and what is known to go on unread.
 
 ## The Same Change at Another Commit
 
@@ -757,3 +710,4 @@ The net starts nothing while a hold on the whole machine stands, or while
 is.
 
 [1]: testing.md
+[2]: pins.md

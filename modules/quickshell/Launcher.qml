@@ -7363,17 +7363,30 @@ Scope {
         const took = Awaited.answerTakes(answersAwaited, answersLate, source);
         lateTold(took.late, source);
         answersLate = took.lateLeft;
-        if (answersAwaited !== null) {
-            if (took.waiting === null)
-                return;
-            answersAwaited.sources = took.waiting;
-            if (took.waiting.length === 0)
-                searchAwaited();
+        if (heldWaitsOn(took.waiting))
             return;
-        }
         if (!open || asking || typed.trim() === "")
             return;
         lateAnswers.found(fresh, typed);
+    }
+
+    // What a source's answer, or its daemon's going, leaves a held key
+    // waiting on (answerTakes' and droppedTakes' `waiting`, null where it
+    // changes nothing): the key is listed once it waits on none. Says
+    // whether a key was held. One place for both, where each had a copy, so
+    // the two can't come apart (a council, 2026-12-09). No case holds the
+    // listing itself: without it the key lists at its bound,
+    // answersWaitedFor on, and the niri check, which times no hold, stays
+    // green (shown so, 2026-12-09).
+    function heldWaitsOn(waiting) {
+        if (answersAwaited === null)
+            return false;
+        if (waiting !== null) {
+            answersAwaited.sources = waiting;
+            if (waiting.length === 0)
+                searchAwaited();
+        }
+        return true;
     }
 
     // An answer come late to a key listed without it (answerTakes' `late`,
@@ -7404,11 +7417,7 @@ Scope {
         lateTold(took.late, source);
         leftTold(took.left, source);
         answersLate = took.lateLeft;
-        if (answersAwaited === null || took.waiting === null)
-            return;
-        answersAwaited.sources = took.waiting;
-        if (took.waiting.length === 0)
-            searchAwaited();
+        heldWaitsOn(took.waiting);
     }
 
     // An ask left unanswered after its key was listed without its answer
@@ -15551,9 +15560,9 @@ Scope {
         const spans = feltSpans.concat(Hearing.listen(false));
         const ranInto = stalled > 0
             ? Pacing.stallSpent(spans, stallAt, stallAt + feltTicks.stall) : "";
-        // What ran in the stall it was usable only after, which the line
-        // says where its head names another (Felt.said).
-        const held = feltWatch.held;
+        // What ran in the stall it was usable only after, worked out only
+        // where the line says that stall apart from its head's (Felt.said).
+        const held = Felt.heldApart(feltWatch, feltFrom);
         const heldBy = held === null ? ""
             : Pacing.stallSpent(spans, held.stallAt, held.stallAt + held.stall);
         const tail = Collector.collectorSaid(feltTicks.stallCollected,

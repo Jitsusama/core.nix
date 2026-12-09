@@ -155,18 +155,38 @@ function behindSaid(behind, ticks, since) {
     return behind === null ? "" : stallSaid(behind, ticks, since);
 }
 
-// The stall an opening told usable was usable only after (`held`), for
-// the line's end, with what ran in it (`ranInto`): nothing where no tick
-// came late or where the line's head names it. The head names the
-// longest of the whole watch, which may come long after: Joel's chord
-// openings of 8 Dec 2026 were usable 77 to 144 ms in, each line naming
-// only a drawer's stall 327 to 679 ms in, so nothing said what to cut.
-function heldSaid(held, ticks, since, ranInto) {
-    const stall = held === null ? "" : stallSaid(held, ticks, since);
-    if (stall === "") {
+// The stall an opening told usable was usable only after, as `{ stall,
+// stallAt }`, where its line says it apart from its head, each time
+// since `from`: null where it wasn't told usable, where no tick came
+// late and where the head names that stall. What ran in it is worked out
+// only for one this gives (Launcher.qml's feltSaid).
+function heldApart(felt, from) {
+    const ticks = told(felt);
+    const held = felt.held ?? null;
+    if (ticks.usable < 0 || held === null) {
+        return null;
+    }
+    return stallSaid(held, ticks, at => Math.round(at - from)) === "" ? null : held;
+}
+
+// The stall an opening told usable was usable only after, for the line's
+// end, with what ran in it (`ranInto`): nothing where heldApart gives
+// none. The head names the longest of the whole watch, which may come
+// long after: Joel's chord openings of 8 Dec 2026 were usable 77 to 144
+// ms in, each line naming only a drawer's stall 327 to 679 ms in, so
+// nothing said what to cut. Where he acted before that stall ended, what
+// ran in it from then was his key's work and not the opening's, so the
+// line says when he did (#8991's round).
+function heldSaid(felt, from, ranInto) {
+    const held = heldApart(felt, from);
+    if (held === null) {
         return "";
     }
-    return `; usable only ${stall}` + (ranInto === "" ? "" : `: ${ranInto}`);
+    const since = at => Math.round(at - from);
+    const his = felt.acted >= 0 && felt.acted < held.stallAt + held.stall;
+    return `; usable only ${stallSaid(held, told(felt), since)}`
+        + (his ? `, he having acted ${since(felt.acted)} ms in` : "")
+        + (ranInto === "" ? "" : `: ${ranInto}`);
 }
 
 // The opening's line for the journal, past the launcher's tag, each time
@@ -182,9 +202,14 @@ function heldSaid(held, ticks, since, ranInto) {
 // `how.tail` ends either, the collector's and the thread's words, each
 // opening with a `;` of its own, and after it one told usable says the
 // stall it was usable only after, where that isn't the one its head
-// names: `; usable only after a stall of S ms begun I ms in: ` and
-// what ran in it (`how.heldBy`).
+// names: `; usable only after a stall of S ms begun I ms in`, then
+// `, he having acted A ms in` where he did before it ended, then `: `
+// and what ran in it (`how.heldBy`).
 //
+// Four read a line told usable, each its first time alone, so what
+// follows that is free to say more: launcher.rs in modules/health/src
+// and modules/call-under-load/src, modules/pain-points/src/pain.rs and
+// modules/cadence/src/speed.rs, the second of which holds such a line.
 // modules/call-under-load/src/launcher.rs reads these words for the
 // hour's figures, and takes `, closed first` only at the line's end or
 // before a `;`, which is why what the watch knows follows one. It holds
@@ -201,7 +226,7 @@ function said(felt, how) {
     const whence = how.chord ? "the chord" : "the ask";
     if (ticks.usable >= 0) {
         return `opening usable ${since(ticks.usable)} ms from ${whence}${stall}${how.tail}`
-            + heldSaid(felt.held ?? null, ticks, since, how.heldBy ?? "");
+            + heldSaid(felt, how.from, how.heldBy ?? "");
     }
     const known = [felt.before < 0 ? "" : `not usable before ${since(felt.before)} ms`,
         behindSaid(felt.behind, ticks, since),

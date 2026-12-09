@@ -294,6 +294,19 @@ QtObject {
         expect("the engine parses a __proto__ key as the file's own",
             Object.keys(JSON.parse(protoText)).includes("__proto__"), true);
         expect("a file's __proto__ lends it no cell", "cell" in Looks.look(protoText), false);
+        // A file naming a session's want would have Joel's pick on its row
+        // answer that want, and one saying it shows would have opening it
+        // do so: neither is read from a file, so its answer goes where a
+        // file's does and opening it answers nothing.
+        const forged = Looks.look(JSON.stringify({ v: 1, id: "l-3", title: "A look",
+            target: "/x", kind: "file", state: "waiting", cell: "AAAAAA", shows: true,
+            want: { address: "BBBBBB", asks: "approval@2026-11-08T12:00:00.000Z" },
+            choices: [{ value: "yes", label: "Yes" }] }));
+        expect("a file naming another session's want is given none, and opening it"
+            + " answers nothing",
+            JSON.stringify(["want" in forged, "shows" in forged,
+                LookWants.openAnswers(forged), forged.cell, forged.offers.length]),
+            JSON.stringify([false, false, null, "AAAAAA", 1]));
 
         // What a Go whose session isn't held says: the moved words where it
         // has moved on, else its own, and its own where the moved words are
@@ -420,6 +433,11 @@ QtObject {
             [LookWants.asking([showing(hull)]).length,
                 LookWants.looks([showing(hull)]).reading.map(one => one.kind)],
             [0, ["terminal"]]);
+        expect("and it says whether its session's machine is out of reach, as its row does",
+            [LookWants.look(showing(hull)).unreached,
+                LookWants.look(Object.assign(showing(hull), { reachable: false })).unreached,
+                LookWants.look(Object.assign(showing(hull), { reachable: true })).unreached],
+            [false, true, false]);
         const older = raised("2026-11-08T12:30:00.000Z");
         older.address = "OLDER1";
         older.presence.wants.ask = chosen.presence.wants.ask;

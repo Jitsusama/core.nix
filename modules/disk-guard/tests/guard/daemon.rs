@@ -220,6 +220,7 @@ fn fake_system_saying(
                             Reply::Collected((*ended.lock().unwrap()).to_owned())
                         }
                         Request::Footprint { paths } => Reply::Footprints(vec![None; paths.len()]),
+                        Request::Leftovers { .. } => Reply::Emptied,
                     };
                     let _ = telling.send(request);
                     responder.send(&reply);
