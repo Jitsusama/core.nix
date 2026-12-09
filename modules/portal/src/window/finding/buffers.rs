@@ -10,6 +10,7 @@ use std::io::Write;
 use terminal_kit::layout::cut;
 
 use super::{NAMED, OFFERED};
+use crate::buffers::Buffers;
 use crate::cells::{self, Cell};
 use crate::finder::{self, Found, Lists};
 use crate::modes::{Does, Step};
@@ -73,6 +74,27 @@ impl<Out: Write> Window<Out> {
             // never comes here.
             _ => {}
         }
+    }
+
+    /// Takes up the buffers the realm's last window kept, those the
+    /// node still holds a cell for, and lists the cell this window
+    /// opens on among them: the last of them where it wasn't one
+    /// already, as a file his editor is started on joins the buffers
+    /// it kept.
+    pub(in crate::window) fn takes_up_buffers(&mut self) {
+        let file = self.where_he_was.beside("buffers");
+        let held = &self.held;
+        self.buffers = Buffers::kept(file, |address| cells::at(held, address).is_some());
+        self.buffers.opened(&self.cell.address);
+    }
+
+    /// The buffer on the chosen row of the list of buffers, where
+    /// that's the list floating.
+    fn chosen_buffer(&self) -> Option<String> {
+        let floats = self.sought().is_some() && self.finding.lists == Lists::Buffers;
+        let chosen = self.finding.found.get(self.finding.choice.at());
+        let cell = chosen.filter(|_| floats)?.cell()?;
+        Some(cell.address.clone())
     }
 
     /// The buffers the node holds a cell for, in the order of their
@@ -259,18 +281,57 @@ impl<Out: Write> Window<Out> {
 
     /// Takes a buffer off the list and leaves its cell running, as
     /// `:bd` leaves a file on the disk: the one of the number or the
-    /// name said, or the one shown where nothing is said. Where it
-    /// was the one shown the window goes to the buffer shown before
-    /// it, or else the first of the others, as his editor shows
-    /// another buffer in its place; with no other, the cell stays
-    /// shown and is a buffer no more. What it says, it says with the
-    /// keys left whose they are, so over the list of buffers the list
-    /// stays up, a buffer the fewer.
+    /// name said, or where nothing is said the one on the chosen row
+    /// of the list of buffers, as a command named over a list is the
+    /// list's, or else the one shown.
     fn deletes(&mut self, said: &str) {
-        let Some(address) = self.deleted(said) else {
+        if let Some(address) = self.deleted(said) {
+            self.unlists(&address);
+        }
+    }
+
+    /// Takes the buffers on rows of their list off it, as `dd`
+    /// deletes a line of a buffer and `d` the lines selected: the
+    /// chosen row and those after it that make `count`, or the rows
+    /// `V` selected. Nothing is asked first, since nothing is lost:
+    /// each cell runs on, and `:e` or the list of every cell opens it
+    /// again.
+    pub(super) fn unlists_rows(&mut self, count: u32) {
+        let taken = self.rows_taken(count);
+        let cells = taken.map_or_else(Vec::new, |rows| self.cells_on(rows));
+        if let [cell] = cells.as_slice() {
+            self.unlists(&cell.address);
             return;
-        };
-        let Some(number) = self.buffers.deleted(&address) else {
+        }
+        let shown = self.cell.address.clone();
+        let others = cells.iter().filter(|cell| cell.address != shown);
+        let others: Vec<&Cell> = others.collect();
+        let unlisted = |cell: &&&Cell| self.buffers.deleted(&cell.address).is_some();
+        let mut deleted = others.iter().filter(unlisted).count();
+        if others.len() < cells.len() {
+            // The one shown goes last, so the window turns to a
+            // buffer that is still one.
+            self.unlists(&shown);
+            deleted += 1;
+        }
+        self.found_again();
+        if deleted == 0 {
+            self.notes(&["no buffer on this row"]);
+        } else {
+            let deleted = format!("{deleted} buffers deleted");
+            self.notes(&[&deleted, "their cells run on"]);
+        }
+    }
+
+    /// Takes the buffer at an address off the list. Where it was the
+    /// one shown the window goes to the buffer shown before it, or
+    /// else the first of the others, as his editor shows another
+    /// buffer in its place; with no other, the cell stays shown and
+    /// is a buffer no more. What it says, it says with the keys left
+    /// whose they are, so over the list of buffers the list stays
+    /// up, a buffer the fewer.
+    fn unlists(&mut self, address: &str) {
+        let Some(number) = self.buffers.deleted(address) else {
             let unlisted = format!("no buffer: {}", cut(&self.cell.name, NAMED));
             self.notes(&[&unlisted, ":ls lists them"]);
             return;
@@ -300,7 +361,8 @@ impl<Out: Write> Window<Out> {
     /// line has said why it names none.
     fn deleted(&mut self, said: &str) -> Option<String> {
         if said.is_empty() {
-            return Some(self.cell.address.clone());
+            let chosen = self.chosen_buffer();
+            return Some(chosen.unwrap_or_else(|| self.cell.address.clone()));
         }
         if let Some(number) = figure(said) {
             let address = self.buffers.numbered(number).map(str::to_owned);

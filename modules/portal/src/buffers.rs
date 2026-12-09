@@ -12,6 +12,29 @@
 //! it, so one whose cell the node has let go stays listed here and is
 //! passed over wherever the cells are asked of, and is found again
 //! where the node holds it once more.
+//!
+//! The list outlives the window: it's kept in a file of the realm's
+//! under the state folder, written at each cell opened or taken off,
+//! and the realm's next window opens with the cells it names that the
+//! node still holds, numbered anew from one in the order kept, as his
+//! editor numbers anew the buffers it kept from the last time it ran.
+//! Of two windows of one realm the one that changed its list last is
+//! the one the next window reads.
+
+use std::fmt::Write as _;
+use std::fs::File;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+
+use crate::last;
+
+/// The most of the file that is read, in bytes: far past what the
+/// cells he is on at once could fill.
+const LONGEST: u64 = 32 * 1024;
+
+/// The longest an address kept may be, as the node's own are far
+/// under: a line longer names no cell.
+const ADDRESS: usize = 96;
 
 /// One buffer: a cell by its address, under the number it was given.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -26,9 +49,54 @@ pub struct Buffers {
     listed: Vec<Buffer>,
     /// The last number given, which none after it is given again.
     given: u32,
+    /// The realm's file the list is kept in, or none where nothing
+    /// names one: the list then lasts as long as the window does.
+    kept: Option<PathBuf>,
+}
+
+/// The addresses a file of buffers names, a line each, in its order.
+/// One that can't be read names none, and a line that couldn't be an
+/// address is passed over.
+fn read(file: &Path) -> Vec<String> {
+    let mut kept = String::new();
+    let read = File::open(file).and_then(|file| file.take(LONGEST).read_to_string(&mut kept));
+    if read.is_err() {
+        return Vec::new();
+    }
+    let word = |line: &&str| {
+        let blank = |c: char| c.is_whitespace() || c.is_control();
+        !line.is_empty() && line.len() <= ADDRESS && !line.contains(blank)
+    };
+    let lines = kept.lines().map(str::trim).filter(word);
+    lines.map(str::to_owned).collect()
 }
 
 impl Buffers {
+    /// The buffers a window opens with: the cells the file names that
+    /// `holds` says the node still has, numbered from one in the order
+    /// kept, and kept there from now on. A cell closed since is a
+    /// buffer no more, so the list never fills with cells long gone.
+    pub fn kept(file: Option<PathBuf>, holds: impl Fn(&str) -> bool) -> Self {
+        let mut buffers = Self::default();
+        let named = file.as_deref().map(read).unwrap_or_default();
+        for address in named.iter().filter(|address| holds(address)) {
+            buffers.opened(address);
+        }
+        buffers.kept = file;
+        buffers
+    }
+
+    /// Writes the list where it's kept, each address on a line.
+    fn keep(&self) {
+        let Some(file) = &self.kept else { return };
+        let mut lines = String::new();
+        for address in self.addresses() {
+            // Writing to a string can't fail.
+            let _ = writeln!(lines, "{address}");
+        }
+        last::write_whole(file, &lines);
+    }
+
     /// Lists the cell at `address` as one he opened, under the next
     /// number, and says its number; one listed already keeps its own.
     pub fn opened(&mut self, address: &str) -> u32 {
@@ -40,6 +108,7 @@ impl Buffers {
             number: self.given,
             address: address.to_owned(),
         });
+        self.keep();
         self.given
     }
 
@@ -48,6 +117,7 @@ impl Buffers {
     pub fn deleted(&mut self, address: &str) -> Option<u32> {
         let number = self.number(address)?;
         self.listed.retain(|buffer| buffer.address != address);
+        self.keep();
         Some(number)
     }
 
@@ -111,7 +181,82 @@ impl Buffers {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
+    use crate::last::{Last, State};
+
+    #[test]
+    fn the_buffers_are_kept_in_the_realm_s_file_for_its_next_window_to_open_with() {
+        let state = State::of("buffers-kept");
+        let file = |realm: &str| state.last(realm).beside("buffers");
+        let mut buffers = Buffers::kept(file("home"), |_| true);
+        assert_eq!(buffers.addresses().count(), 0, "nothing was kept yet");
+        for address in ["GATE01", "MIRROR", "ROOMS1"] {
+            buffers.opened(address);
+        }
+        // Taken off and opened again, the gate is the last of them.
+        buffers.deleted("GATE01");
+        assert_eq!(buffers.opened("GATE01"), 4, "a number given again");
+        // The next window's are those the node still holds, in the
+        // order kept and numbered from one.
+        let next = Buffers::kept(file("home"), |address| address != "ROOMS1");
+        let listed: Vec<&str> = next.addresses().collect();
+        assert_eq!(listed, ["MIRROR", "GATE01"], "those the node holds");
+        assert_eq!(next.number("MIRROR"), Some(1), "numbered from one");
+        assert_eq!(next.number("GATE01"), Some(2), "in the order kept");
+        // Opening with them wrote nothing: the rooms are kept still.
+        let again = Buffers::kept(file("home"), |_| true);
+        let listed: Vec<&str> = again.addresses().collect();
+        assert_eq!(listed, ["MIRROR", "ROOMS1", "GATE01"], "as it was kept");
+        let other = Buffers::kept(file("work"), |_| true);
+        assert_eq!(other.addresses().count(), 0, "another realm's buffers");
+        let left: Vec<_> = fs::read_dir(state.0.join("portal/buffers"))
+            .expect("the folder kept in")
+            .map(|entry| entry.expect("an entry").file_name())
+            .collect();
+        assert_eq!(left, ["home"], "nothing written beside the file is left");
+    }
+
+    #[test]
+    fn a_file_of_buffers_names_a_cell_by_each_line_that_could_be_an_address_and_no_other() {
+        let state = State::of("buffers-odd");
+        let file = state.last("home").beside("buffers").expect("a file");
+        fs::create_dir_all(file.parent().expect("its folder")).expect("it's made");
+        let long = "X".repeat(ADDRESS + 1);
+        let lines = format!("\n  GATE01  \nno address\n{long}\nMIRROR\nGATE01\nbell\u{7}\n");
+        fs::write(&file, lines).expect("it's written");
+        let buffers = Buffers::kept(Some(file.clone()), |_| true);
+        let listed: Vec<&str> = buffers.addresses().collect();
+        assert_eq!(listed, ["GATE01", "MIRROR"], "each address once");
+        // No more is read than the cells he is on could fill.
+        let many = usize::try_from(LONGEST).expect("it fits") / 8;
+        // Each line is seven figures and its end.
+        let lines = (0..many + 9).map(|nth| format!("{}\n", 1_000_000 + nth));
+        let lines: String = lines.collect();
+        fs::write(&file, lines).expect("it's written");
+        let buffers = Buffers::kept(Some(file), |_| true);
+        assert_eq!(buffers.addresses().count(), many, "read to its end");
+    }
+
+    #[test]
+    fn buffers_with_no_file_named_are_kept_nowhere_and_open_with_none() {
+        let state = State::of("buffers-unnamed");
+        let unnamed = Last::of(None, Some("home")).beside("buffers");
+        assert_eq!(unnamed, None, "a file is named with no state folder");
+        let mut buffers = Buffers::kept(unnamed, |_| true);
+        buffers.opened("GATE01");
+        buffers.deleted("GATE01");
+        assert!(!state.0.exists(), "something was written");
+        // A folder where the realm's file would be is read as no
+        // buffers, and can't be written over.
+        let file = state.last("home").beside("buffers").expect("a file");
+        fs::create_dir_all(file.join("held")).expect("a folder in its place");
+        let mut buffers = Buffers::kept(Some(file.clone()), |_| true);
+        assert_eq!(buffers.addresses().count(), 0, "a folder read");
+        assert_eq!(buffers.opened("GATE01"), 1, "it is a buffer all the same");
+        assert!(file.is_dir(), "the folder was written over");
+    }
 
     fn of(addresses: &[&str]) -> Buffers {
         let mut buffers = Buffers::default();
