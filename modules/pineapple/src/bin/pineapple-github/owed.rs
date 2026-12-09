@@ -17,10 +17,11 @@
 //! try ends, once it's let go the journal and a row of its own say the
 //! stop may not stand, never that the thread went unread. It's let go
 //! only once that row is written, and only at a round that asked its
-//! thread, so a row that can be written again never ends what a read
-//! might yet keep: where the row can't be, as on the full disk that
-//! keeps no stop either, it's owed for as long as it takes, asked each
-//! quarter hour, since a stop heard is never dropped untold. That holds
+//! thread, so a round cut short before it never ends what the read it
+//! wasn't given might yet keep. Where the row can't be written, as on
+//! the full disk that keeps no stop either, it's owed for as long as
+//! it takes, asked each thirty-second round, since a stop heard is
+//! never dropped untold. That holds
 //! as far as the mark does: what's owed is kept in the mark, so where
 //! that can't be written either, a reader started again knows what it
 //! owed only as the mark last said it, and hears the stop again where
@@ -225,7 +226,8 @@ pub(super) fn kept(
         let at = was.map_or(began, |owed| owed.at);
         let tries = was.map_or(0, |owed| owed.tries) + u32::from(chosen);
         // One whose stop went unkept is let go only where it was asked:
-        // a round cut short before it may be the one that keeps it.
+        // the read a round cut short before it didn't give it may yet
+        // keep it.
         let ends = tries >= TRIES && (asked || !unkept);
         if ends && let_go(tell, (thread, *from), (at, tries), (chosen, unkept)) {
             continue;
@@ -665,6 +667,12 @@ mod tests {
             owing == [heard(UNTOLD + 1, 30)] && row().is_empty(),
             "a round that didn't ask it lets nothing go and writes no row, as a read \
              may yet keep its stop: {owing:?}"
+        );
+        let read = kept(&rows.left, &threads, (&[], &[], 1), &owing, 955, &[]);
+        assert!(
+            read.is_empty() && row().is_empty(),
+            "and one that reads it, nothing there left unkept, ends what it owes with \
+             no row, however many its tries: {read:?}"
         );
         let owing = kept(&rows.left, &threads, (&[0], &[], 1), &owing, 960, &[]);
         let written = row();
