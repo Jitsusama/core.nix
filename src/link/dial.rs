@@ -1595,6 +1595,38 @@ mod tests {
         );
     }
 
+    // Joel (2026-12-09): two windows on sessions in rooms closed
+    // themselves, the sessions still running. A room is reached by a
+    // provider's program, whose join was served bare and so run once.
+    #[test]
+    fn a_program_s_join_is_served_as_one_here_that_joins_again() {
+        let program = Program {
+            program: "skiff-link".to_owned(),
+            place: "sandbox-1".to_owned(),
+            named: Arc::default(),
+            booked: None,
+            worker: true,
+        };
+        let joins: Vec<String> = "mycelium --realm work attach 5e55"
+            .split(' ')
+            .map(str::to_owned)
+            .collect();
+
+        let served = program.joins("tern", &joins);
+
+        assert_eq!(
+            served.join(" "),
+            "mycelium --realm work attach --on tern 5e55 -- skiff-link run sandbox-1 -- mycelium \
+             --realm work attach 5e55",
+            "a join here that carries the program's words whole, to run them again"
+        );
+        assert_eq!(
+            Way::Program(program).joins("tern", &joins),
+            served,
+            "however the way is held"
+        );
+    }
+
     #[tokio::test]
     async fn a_program_bounds_the_hello_only_once_its_machine_is_named() {
         let dir = tempfile::tempdir().expect("a temporary folder");
