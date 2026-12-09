@@ -60,7 +60,8 @@ onLinux {
   # midway, counting what it left, laying its list and keeping what the
   # last pass kept of what it didn't ask after, and none again that alone
   # took over half its reading time or was turned away for what it
-  # holds, so the next pass reads on, also after one that laid no list;
+  # holds, so the next pass reads on, also after one that laid no list,
+  # and failing, its list laid, where it can't keep what it read;
   # follows no link and waits on no pipe, naming in its index a quest it
   # can't read and counting a document; and fails where there are no
   # quests to read (tests/open-quests-test.py), as the command itself,
