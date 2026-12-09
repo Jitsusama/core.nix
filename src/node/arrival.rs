@@ -31,6 +31,7 @@ use super::tie;
 use crate::carry::cell::{self, Brought};
 use crate::carry::through;
 use crate::daemon;
+use crate::forage;
 use crate::record::{Session, State};
 
 /// How long a tie a cell brought is kept from when it was heard, in
@@ -355,7 +356,11 @@ impl Arrivals {
 
     /// `aliases`, as the tie kind names cells, with each session's
     /// address, and every alias of it, naming the cell it arrived with
-    /// instead, as `sessions` say each session's address.
+    /// instead, as `sessions` say each session's address. A session
+    /// whose address is none ([`forage::is_address`]) is passed over,
+    /// as [`tie::aliases`] passes over it: its address is the first
+    /// name its presence says, and one that said a receptor's would
+    /// have that receptor's ties told as the cell it brought.
     pub(super) fn alias<'a>(
         &self,
         sessions: impl IntoIterator<Item = &'a Session>,
@@ -366,6 +371,9 @@ impl Arrivals {
             let Some(cell) = cells.get(&session.id) else {
                 continue;
             };
+            if !forage::is_address(&session.address) {
+                continue;
+            }
             let address = session.address.to_ascii_uppercase();
             for named in aliases.values_mut() {
                 if *named == address {
@@ -1105,6 +1113,30 @@ mod tests {
             (told(no_longer), told(stands)),
             (1, 1),
             "and once one goes by it again it stands as none, said once"
+        );
+    }
+
+    // A session's own address is the first name its presence says. One
+    // that arrived by a carry and then said a receptor's name first had
+    // that name told as the cell it brought, so the receptor's ties
+    // read as that cell's (our round on #1925, 000056 F1, F14, F19).
+    #[test]
+    fn an_arrived_session_whose_address_is_no_address_names_no_cell() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        left(scratch.path(), "tern", "s-harbour", &harbour());
+        let arrivals = Arrivals::default();
+        arrivals.carried("s-harbour", from("tern"));
+        let mut sessions = vec![session("s-harbour", "stand1", "skiff")];
+        arrivals.read(scratch.path(), "skiff", &sessions, NOW);
+        sessions[0].address = "slack@skiff".to_owned();
+
+        let kelp = || HashMap::from([("KELP01".to_owned(), "KELP01".to_owned())]);
+        let mut aliases = kelp();
+        arrivals.alias(&sessions, &mut aliases);
+        assert_eq!(
+            aliases,
+            kelp(),
+            "a receptor's name is told as no cell a session brought"
         );
     }
 

@@ -168,9 +168,14 @@ pub(super) fn faded(since: i64) -> f64 {
 /// A name a presence lists that is no address ([`forage::is_address`])
 /// names no cell: a presence lists what it likes, and one listing a
 /// receptor's name would have that receptor's talk told as its own.
+/// A session's own address is the first name its presence says, so
+/// one whose own is no address has no name folded to it either.
 pub fn aliases<'a>(sessions: impl IntoIterator<Item = &'a Session>) -> HashMap<String, String> {
     let mut aliases = HashMap::new();
     for session in sessions {
+        if !forage::is_address(&session.address) {
+            continue;
+        }
         let address = session.address.to_ascii_uppercase();
         let others = session.presence["addresses"]
             .as_array()
