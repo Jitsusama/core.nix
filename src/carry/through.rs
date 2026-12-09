@@ -2690,16 +2690,16 @@ fn named_in(locks: &str, stands: (u32, u32, u64)) -> Option<u32> {
 /// names the process that keeps it, so its reader knows what to end.
 #[must_use]
 pub fn holder(procs: &Path, handover: &Path, session: &str) -> Option<Holder> {
-    use std::os::unix::fs::MetadataExt as _;
     if !names_a_mark(session) {
         return None;
     }
-    let hold = fs::symlink_metadata(handover.join(format!(".{session}{CARRY_HELD}"))).ok()?;
-    let device = hold.dev();
+    // Read as the system types a device, which isn't one width on
+    // every system this builds on.
+    let hold = rustix::fs::lstat(handover.join(format!(".{session}{CARRY_HELD}"))).ok()?;
     let stands = (
-        rustix::fs::major(device),
-        rustix::fs::minor(device),
-        hold.ino(),
+        rustix::fs::major(hold.st_dev),
+        rustix::fs::minor(hold.st_dev),
+        hold.st_ino,
     );
     let locks = fs::read_to_string(procs.join("locks")).ok()?;
     let pid = named_in(&locks, stands)?;
