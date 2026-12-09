@@ -2553,6 +2553,20 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn the_hold_as_the_cable_fell_begins_just_past_the_loss_a_call_hears() {
+        let held_losing = |lost: f64| {
+            let (mut chooser, near) = (after_a_bad_minute(DESK), [hall(-53, Some(20), None)]);
+            chooser.cable_fell(true);
+            let on = (DESK, &carried(119, lost), -50, CH52);
+            chooser.choose(Instant::now(), on, &near, false);
+            chooser.held_as_the_cable_fell().is_some()
+        };
+
+        assert!(!held_losing(LOSSY), "a link at the bar itself was held");
+        assert!(held_losing(LOSSY + 0.1), "one just past the bar wasn't");
+    }
+
+    #[test]
     fn a_call_s_hold_as_the_cable_fell_is_said_once_a_spell_and_anew_after_a_steady_one() {
         let mut chooser = Chooser::default();
         let untold = chooser.call_held_as_the_cable_fell(true);
@@ -2563,7 +2577,7 @@ pub(crate) mod tests {
         let let_go = chooser.call_held_as_the_cable_fell(false);
         let held_again = chooser.call_held_as_the_cable_fell(true);
         chooser.cable_fell(false);
-        let steady = chooser.cable_has_fallen();
+        let told_still = chooser.cable_has_fallen();
         chooser.cable_fell(true);
         let anew = chooser.call_held_as_the_cable_fell(true);
 
@@ -2572,7 +2586,7 @@ pub(crate) mod tests {
         assert!(!still, "a hold going on was said again a second later");
         assert!(!let_go, "a call no longer held was said as held");
         assert!(held_again, "a hold begun anew in the same fall went unsaid");
-        assert!(!steady, "a fall out of its span was still told as lately");
+        assert!(!told_still, "a fall out of its span was still told lately");
         assert!(anew, "a later fall's hold went unsaid");
     }
 

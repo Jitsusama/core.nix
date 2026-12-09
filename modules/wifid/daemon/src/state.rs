@@ -373,9 +373,10 @@ impl State {
     /// second the card's gateway answered none of 44 echoes, its access
     /// point heard at -41 dBm throughout. A card that's gone is no fall,
     /// as a dock pulled out takes its card with it, and the laptop may be
-    /// carried off; nor is networkd describing nothing. A dock pulled out
-    /// does read as one where networkd is asked between its carrier's
-    /// loss and its card's going. A fall within `FALLS_APART` of the last
+    /// carried off; nor is networkd describing nothing, nor a cable that
+    /// reached before the machine slept (`slept`). A dock pulled out does
+    /// read as one where networkd is asked between its carrier's loss and
+    /// its card's letting go. A fall within `FALLS_APART` of the last
     /// taken in isn't one.
     pub fn cables(
         &mut self,
@@ -397,6 +398,14 @@ impl State {
         self.cables.clone_from(cables);
         self.wired(cables.values().any(|reaches| *reaches));
         fell
+    }
+
+    /// Takes in that the machine goes to sleep or wakes: which cables
+    /// reached is forgotten, so one unplugged while it slept, the laptop
+    /// carried off, or one whose carrier comes and goes as it wakes, is
+    /// no fall.
+    pub fn slept(&mut self) {
+        self.cables.clear();
     }
 
     /// Whether a cable fell within `span` before `now` (`cables`).
@@ -1044,7 +1053,7 @@ mod tests {
         assert!(!state.described().radio);
     }
 
-    /// The tests' cable, reaching or not, and no cable at all.
+    /// The tests' one cable, reaching or not.
     fn eth0(reaches: bool) -> BTreeMap<String, bool> {
         BTreeMap::from([("eth0".to_owned(), reaches)])
     }
@@ -1053,19 +1062,20 @@ mod tests {
     fn a_cable_still_there_that_stopped_reaching_fell_within_the_span_after_and_no_longer() {
         let (mut state, now) = (State::default(), boot::Instant::now());
         let span = Duration::from_secs(120);
-        let unplugged = state.cables(&eth0(false), now);
+        let unplugged = [false, false].map(|reaches| state.cables(&eth0(reaches), now));
         let plugged = state.cables(&eth0(true), now);
-        let before = state.cable_fell_within(now, span);
+        let (before, wired) = (state.cable_fell_within(now, span), state.described().wired);
 
         let fell = state.cables(&eth0(false), now);
         let back = state.cables(&eth0(true), now + Duration::from_secs(18));
 
         assert_eq!(
             (unplugged, plugged, back),
-            (None, None, None),
+            ([None, None], None, None),
             "a cable that never reached, or came to reach, was taken as fallen"
         );
         assert!(!before, "a fall was kept before any cable fell");
+        assert!(wired, "a cable come to reach didn't show as wired");
         assert_eq!(fell, Some("eth0".into()), "the fall wasn't named");
         assert!(
             state.cable_fell_within(now + span, span),
@@ -1092,6 +1102,32 @@ mod tests {
             "a fall was kept though no cable still there stopped reaching"
         );
         assert!(!state.described().wired, "a cable gone still showed wired");
+    }
+
+    #[test]
+    fn a_cable_that_reached_before_the_machine_slept_is_no_fall_after() {
+        let (mut state, now) = (State::default(), boot::Instant::now());
+        state.cables(&eth0(true), now);
+
+        state.slept();
+        let woke = state.cables(&eth0(false), now);
+
+        assert_eq!(woke, None, "a cable unplugged across a sleep was a fall");
+    }
+
+    #[test]
+    fn one_cable_s_fall_is_taken_in_though_another_still_reaches() {
+        let (mut state, now) = (State::default(), boot::Instant::now());
+        let both = |dock: bool| {
+            let cables = [("eth0".to_owned(), true), ("eth1".to_owned(), dock)];
+            BTreeMap::from(cables)
+        };
+        state.cables(&both(true), now);
+
+        let fell = state.cables(&both(false), now);
+
+        assert_eq!(fell, Some("eth1".into()), "the fallen cable wasn't named");
+        assert!(state.described().wired, "a wired machine showed unwired");
     }
 
     #[test]

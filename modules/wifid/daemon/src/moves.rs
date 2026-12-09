@@ -24,7 +24,7 @@ use crate::state::{Joined, State};
 /// choice is still made on echoes lost about then: its span reaches back
 /// `measure::SPAN`, so a choice made up to twice that after the fall
 /// weighs echoes lost within a span of it.
-const FELL_LATELY: Duration = Duration::from_secs(2 * measure::SPAN.as_secs());
+pub const FELL_LATELY: Duration = Duration::from_secs(2 * measure::SPAN.as_secs());
 
 /// How long after the machine's cable fell a call's give-way is held: a
 /// span, as a call's window reaches back only `fading::WINDOW`.
@@ -1903,12 +1903,14 @@ mod tests {
 
         let reaching = given_hearing(&mut Chooser::default(), now, &on, &reaches, LOSING);
         let fallen = given_hearing(&mut chooser, now, &on, &fell, LOSING);
-        let again = given_hearing(&mut chooser, now, &on, &fell, LOSING);
+        let at_its_end = (start + FELL_IN_CALL, booted + FELL_IN_CALL);
+        let again = given_hearing(&mut chooser, at_its_end, &on, &fell, LOSING);
         let said_again = chooser.call_held_as_the_cable_fell(true);
         let kept_off = chooser.call_keeps_off(DESK, booted, false);
         let past = FELL_IN_CALL + Duration::from_secs(1);
+        let heard_past = as_the_cable_fell(on_the_hall_by_the_desk(booted + past), booted);
         let later = (start + past, booted + past);
-        given_hearing(&mut chooser, later, &on, &fell, LOSING);
+        let after = given_hearing(&mut chooser, later, &on, &heard_past, LOSING);
 
         assert_eq!(
             reaching,
@@ -1922,9 +1924,10 @@ mod tests {
         );
         assert!(!said_again, "each second of the hold would say it again");
         assert!(!kept_off, "the desk was kept off by a give-way never made");
-        assert!(
-            !chooser.cable_has_fallen(),
-            "a call was still told of the fall more than a span after it"
+        assert_eq!(
+            after,
+            Some(Next::Move(DESK.into())),
+            "a call was still held more than a span after the fall"
         );
     }
 
@@ -1968,6 +1971,8 @@ mod tests {
 
         let untold = given(&mut Chooser::default(), booted, &on, &alone, LOSING);
         let held = given(&mut told, booted, &on, &alone, LOSING);
+        given(&mut told, booted, &on, &alone, (0, Some(-50)));
+        let anew = told.call_held_as_the_cable_fell(true);
 
         assert_eq!(
             untold,
@@ -1978,6 +1983,7 @@ mod tests {
             held, None,
             "a call looked, off its channel, for echoes lost as the cable fell"
         );
+        assert!(anew, "a hold begun again once the link held went unsaid");
     }
 
     /// Whether the minute's choice asks a card on the hall to move, having

@@ -49,11 +49,7 @@ impl Link {
     /// card joining networks.
     pub fn described(link: &Value) -> Option<Link> {
         let joining = link["Type"] == "wlan" && link["WirelessLanInterfaceTypeString"] == "station";
-        // A card udev is still naming may yet change its name, and one in
-        // linger is already gone.
-        let settled =
-            !["pending", "linger"].contains(&link["AdministrativeState"].as_str().unwrap_or(""));
-        if !joining || !settled {
+        if !joining || !settled(link) {
             return None;
         }
         Some(Link {
@@ -68,14 +64,22 @@ impl Link {
     }
 }
 
+/// Whether networkd has a link settled: a card udev is still naming may
+/// yet change its name, and one in linger is already gone.
+fn settled(link: &Value) -> bool {
+    !["pending", "linger"].contains(&link["AdministrativeState"].as_str().unwrap_or(""))
+}
+
 /// Each real Ethernet card there is, by name, not a container's or a
 /// bridge's, with whether its cable reaches beyond the machine: its link
 /// is routable. A card that's gone, as a dock's pulled out, is in none,
-/// so it's told from one still there whose cable stopped reaching.
+/// nor is one networkd is letting go of, so it's told from one still
+/// there whose cable stopped reaching.
 pub fn cables(links: &[Value]) -> BTreeMap<String, bool> {
     links
         .iter()
         .filter(|link| link["Type"] == "ether" && link["Kind"].is_null())
+        .filter(|link| settled(link))
         .filter_map(|link| {
             let reaches = link["OperationalState"] == "routable";
             Some((link["Name"].as_str()?.to_owned(), reaches))
@@ -177,14 +181,16 @@ mod tests {
     }
 
     #[test]
-    fn a_container_s_link_isn_t_a_cable() {
+    fn a_container_s_link_isn_t_a_cable_nor_is_a_card_networkd_lets_go_of() {
         let mut veth = cable("routable");
         veth["Kind"] = json!("veth");
+        let mut going = cable("routable");
+        going["AdministrativeState"] = json!("linger");
 
         assert_eq!(
-            cables(&[veth]),
-            BTreeMap::new(),
-            "a container's veth was taken as a cable"
+            (cables(&[veth]), cables(&[going])),
+            (BTreeMap::new(), BTreeMap::new()),
+            "a container's veth, or a dock's card in linger, was taken as a cable"
         );
     }
 
