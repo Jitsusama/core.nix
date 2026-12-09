@@ -1337,7 +1337,7 @@ Provider {
         if (one.want !== undefined) {
             const seen = LookWants.openAnswers(one);
             if (seen !== null)
-                answerLook(one, { value: seen, label: one.offers[0].label });
+                answerLook(one, { value: seen, label: one.offers[0].label }, true);
             return true;
         }
         if (one.state === "waiting" || one.state === "quiet")
@@ -1548,7 +1548,7 @@ Provider {
     // would let any program put one on his screen. The guard reads the
     // walk as the act runs, so an answer's act stays (lookRow), never
     // later, which would run once the walk had ended.
-    function answerLook(one, choice) {
+    function answerLook(one, choice, opened) {
         if (!Sprouting.fromJoel(provider.launcher ?? null)) {
             const outside = (Words.of("verb:on:look:answer").said ?? {}).outside
                 || "not answered from outside the launcher";
@@ -1588,7 +1588,7 @@ Provider {
                 + "machine is out of reach: off his list, and said so to it once it's back");
             return;
         }
-        lookSent(one, choice);
+        lookSent(one, choice, false, opened);
     }
     // What Joel gave each look he read while its session's machine was out of reach, by the
     // look's id, kept in memory alone: a shell started again lists the look anew. Each is
@@ -1676,8 +1676,10 @@ Provider {
     readonly property bool looksBackOwed: seenBackAgain.running
     // Sends `choice` as the answer to look `one`: answerLook's, once it's his own Return's
     // and its session can be reached, then or since. `later` is one sent since, at no Return
-    // of his, so a refusal of it is said to the journal alone, never on his foot.
-    function lookSent(one, choice, later) {
+    // of his, so a refusal of it is said to the journal alone, never on his foot. `opened`
+    // is one given by his opening a look that asks nothing back (openLook), which opened
+    // what he asked for, so where it's answered already no more is said.
+    function lookSent(one, choice, later, opened) {
         // The answer kept for it till now, put back where this one is refused.
         const before = LookWants.keptOf(lookAnswers, one.id);
         // A row held still on screen (Steady.js) can offer a want-look's choices after its
@@ -1713,11 +1715,6 @@ Provider {
                     ""]], true);
             return;
         }
-        if (Looks.awaiting(one, lookAnswers)) {
-            console.warn(`Now: not sending ${Presented.quoted(choice.label)} to look`
-                + ` ${Presented.quoted(one.id)}, whose answer may still reach its session`);
-            return;
-        }
         // A want answered once is done with, as its session lowers it, though To Read keeps
         // one asking nothing back until it does; one refused or unsent may be answered again.
         // A file's look whose answer was taken is done with too, though its file waits
@@ -1725,16 +1722,17 @@ Provider {
         // sent again and laid an answer still out over the one taken (#9261's round). The
         // answer kept is to the showing the row names, one to another being let go as the
         // look is told again (looksShownAgain) and a row of another refused above, but
-        // for one not told while the looks told aren't whole, which is refused here. A
-        // file's look is answered only by a choice he pressed, never since at no Return of
-        // his, so his foot says why none went; a want's says nothing, as before, opened
-        // again or its one choice pressed again.
-        const spent = before !== undefined && !before.failed
-            && (one.want !== undefined || before.taken === true);
-        if (spent) {
-            console.info(`Now: look ${Presented.quoted(one.id)} was answered already`);
-            if (one.want === undefined)
-                provider.launcher?.say([[waitingSaid("answeredAlready", {}), ""]], true);
+        // for one not told while the looks told aren't whole, which is refused here. And
+        // none follows an answer still on its way, which may yet reach its session. His
+        // foot says which, for any press of his but an opening (LookWants.js's spentAs).
+        const spent = LookWants.spentAs(one, before);
+        if (spent !== "") {
+            console.info(`Now: not sending ${Presented.quoted(choice.label)} to look`
+                + ` ${Presented.quoted(one.id)}, ${spent === "answeredAlready"
+                    ? "which was answered already"
+                    : "whose answer may still reach its session"}`);
+            if (later !== true && opened !== true)
+                provider.launcher?.say([[waitingSaid(spent, {}), ""]], true);
             return;
         }
         answersSent += 1;

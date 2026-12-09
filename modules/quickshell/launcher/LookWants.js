@@ -274,16 +274,35 @@ function staleAs(one, listed, told) {
     return moved ? "again" : "";
 }
 
-// The words a stale press is told in (words/on.json's waiting): off his list; or shown
+// The words a stale press is told in (words/on.json's waiting): off his list, or
+// answered already where it left his list as the answer kept under its id (`kept`) was
+// taken, which is why it's gone and says more than that it is (#9271's round); or shown
 // again, where what now stands is his to answer as it reads, or was answered since
-// (`kept`, the answer kept under its id, taken or still out), so it's listed no more:
-// "it's listed as it now reads" was said of one that had just left his list as answered
-// (#9227's round).
+// (`kept`, taken or still out), so it's listed no more: "it's listed as it now reads"
+// was said of one that had just left his list as answered (#9227's round).
 function staleSaid(stale, kept) {
+    const answered = !!kept && !kept.failed;
     if (stale !== "again") {
-        return "offList";
+        return answered && kept.taken === true ? "answeredAlready" : "offList";
     }
-    return kept !== undefined && !kept.failed ? "shownAnswered" : "shownAgain";
+    return answered ? "shownAnswered" : "shownAgain";
+}
+
+// Why a press on a look's row, drawn as `one`, sends nothing though the look stands, from
+// the answer `kept` under its id, as the words it's told in, or "" where it may send:
+// answered already once the node took one, and still on its way while one is out with no
+// word come of it, for a session's want look or a file's still waiting (Looks.js's
+// awaiting), since a second can't follow one that may yet reach its session. One that
+// failed may be answered again. Each was refused with no word but a file's taken one, and
+// a Return that did nothing and said nothing read as one unheard (#9271's round).
+function spentAs(one, kept) {
+    if (!kept || kept.failed) {
+        return "";
+    }
+    if (kept.taken === true) {
+        return "answeredAlready";
+    }
+    return one.want !== undefined || one.state === "waiting" ? "answerOnItsWay" : "";
 }
 
 // `held` with one more send tried for `id`, where it holds it.
