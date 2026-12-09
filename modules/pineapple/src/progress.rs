@@ -76,7 +76,8 @@ pub struct Owed {
     /// How many rounds it waits before it's asked again.
     pub skip: u32,
     /// Whether a stop was heard there, while it's been owed, whose
-    /// record couldn't be kept; a file from before this says not.
+    /// record couldn't be kept; a file from before this says not, and
+    /// so does one that couldn't be written since the stop was heard.
     pub unkept: bool,
 }
 

@@ -16,14 +16,26 @@
 //! a stop was heard there is kept with what's owed, so however its last
 //! try ends, once it's let go the journal and a row of its own say the
 //! stop may not stand, never that the thread went unread. It's let go
-//! only once that row is written: where it can't be, as on the full disk
-//! that keeps no stop either, it's owed for as long as it takes, asked
-//! each quarter hour, since a stop heard is never dropped untold. Two
-//! ways out say nothing. A stop whose comment is taken away or edited
-//! before its record is kept is judged as it then reads, as one edited
-//! before it was first read is. And one let go whose thread is listed
-//! again while the stop is still within reach is owed afresh, which may
-//! yet keep a stop its row said may not stand.
+//! only once that row is written, and only at a round that asked its
+//! thread, so a row that can be written again never ends what a read
+//! might yet keep: where the row can't be, as on the full disk that
+//! keeps no stop either, it's owed for as long as it takes, asked each
+//! quarter hour, since a stop heard is never dropped untold. That holds
+//! as far as the mark does: what's owed is kept in the mark, so where
+//! that can't be written either, a reader started again knows what it
+//! owed only as the mark last said it, and hears the stop again where
+//! its thread is listed again from where the mark had read to.
+//!
+//! Two ways out tell Joel nothing, the journal alone saying the thread
+//! is owed no more. A stop whose comment is taken away or
+//! edited before its record is kept is judged as it then reads, as one
+//! edited before it was first read is. So is one whose words stand and
+//! whose standing changed: a stop counts by who said it and where Joel
+//! works, both asked again at each read, so one said by a colleague
+//! since removed, or on a repository that then answers as none of his,
+//! is waved through at that read. Nor is being let go the end: one let
+//! go whose thread is listed again while the stop is still within reach
+//! is owed afresh, which may yet keep a stop its row said may not stand.
 
 use pineapple::github::{self, Thread};
 use pineapple::progress::Owed;
@@ -191,10 +203,19 @@ pub(super) fn kept(
     for (place, (thread, from, read_from)) in threads.iter().enumerate() {
         let asked = place < unasked;
         let unkept = unkept.contains(&place);
+        let was = was(thread);
         if asked && !unread(place) && !unkept {
+            // Kept at last, or no stop as it now reads (the module's
+            // doc): either way the journal says its debt ended.
+            if was.is_some_and(|owed| owed.unkept) {
+                eprintln!(
+                    "<5>{} is owed no more: read again, nothing said there is a stop left \
+                     unkept",
+                    thread.key()
+                );
+            }
             continue;
         }
-        let was = was(thread);
         // Kept from each try before, so one that ends unread tells of
         // the stop heard there all the same.
         let unkept = unkept || was.is_some_and(|owed| owed.unkept);
@@ -203,7 +224,10 @@ pub(super) fn kept(
         let chosen = asked && was.is_none_or(|owed| owed.skip == 0);
         let at = was.map_or(began, |owed| owed.at);
         let tries = was.map_or(0, |owed| owed.tries) + u32::from(chosen);
-        if tries >= TRIES && let_go(tell, (thread, *from), (at, tries), (chosen, unkept)) {
+        // One whose stop went unkept is let go only where it was asked:
+        // a round cut short before it may be the one that keeps it.
+        let ends = tries >= TRIES && (asked || !unkept);
+        if ends && let_go(tell, (thread, *from), (at, tries), (chosen, unkept)) {
             continue;
         }
         // Asked the round after a first failure, then after waits doubling;
@@ -230,7 +254,8 @@ pub(super) fn kept(
 /// of `tries`, is let go: once Joel's row says so; one whose row can't
 /// be written is owed still, its row tried again each round that lists
 /// it and doesn't end it, until its tries reach [`UNTOLD`], or with no
-/// such end where a stop heard there went `unkept` on any try. It's said
+/// such end where a stop heard there went `unkept` on any try, whose
+/// row is tried only at rounds that asked it. It's said
 /// aloud where this ask was `chosen` by its wait, and as a stop that
 /// couldn't be kept where one went `unkept`.
 fn let_go(
@@ -362,14 +387,16 @@ mod tests {
             "not let go untold, its row tried again when it's next listed"
         );
 
+        // No stop was heard there, so no read is waited for.
         rows.free_home();
         let threads = list(Vec::new(), vec![(thread(14), 100, 100)], &owing);
-        let owing = kept(&rows.left, &threads, (&[0], &[], 1), &owing, 950, &[]);
+        let owing = kept(&rows.left, &threads, (&[], &[], 0), &owing, 950, &[]);
         let written = std::fs::read_to_string(rows.home.join("pineapple/missed-github.json"))
             .unwrap_or_default();
         assert!(
             owing.is_empty() && written.contains("pineapple-github-missed-thread-"),
-            "listed again, unread, its row is written and it's let go: {written}"
+            "listed again, in a round cut short before it, its row is written and it's \
+             let go: {written}"
         );
     }
 
@@ -607,21 +634,40 @@ mod tests {
             [heard(UNTOLD, 31)],
             "not let go untold, however many tries a thread that went unread would be"
         );
-        // Its next try fails to read it, and the one after isn't asked.
-        let ended = [heard(UNTOLD, 0)];
-        let threads = list(Vec::new(), Vec::new(), &ended);
-        let owing = kept(&rows.left, &threads, (&[0], &[], 1), &ended, 930, &[]);
+        // Its wait counts down in rounds that don't list it.
+        let mut owing = owing;
+        for round in 1..=31 {
+            owing = kept(&rows.left, &[], (&[], &[], 0), &owing, 900 + round, &[]);
+        }
+        assert_eq!(
+            owing,
+            [heard(UNTOLD, 0)],
+            "that a stop was heard there is kept through each round that doesn't list it"
+        );
+        // Its next try fails to read it.
+        let threads = list(Vec::new(), Vec::new(), &owing);
+        let owing = kept(&rows.left, &threads, (&[0], &[], 1), &owing, 940, &[]);
         assert_eq!(
             owing,
             [heard(UNTOLD + 1, 31)],
             "nor at a try that fails to read it, the stop heard before owed still"
         );
 
+        // Its row can be written again, in a round cut short before it.
         rows.free_home();
+        let row = || {
+            std::fs::read_to_string(rows.home.join("pineapple/missed-github.json"))
+                .unwrap_or_default()
+        };
         let threads = list(Vec::new(), vec![(thread(14), 100, 100)], &owing);
         let owing = kept(&rows.left, &threads, (&[], &[], 0), &owing, 950, &[]);
-        let written = std::fs::read_to_string(rows.home.join("pineapple/missed-github.json"))
-            .unwrap_or_default();
+        assert!(
+            owing == [heard(UNTOLD + 1, 30)] && row().is_empty(),
+            "a round that didn't ask it lets nothing go and writes no row, as a read \
+             may yet keep its stop: {owing:?}"
+        );
+        let owing = kept(&rows.left, &threads, (&[0], &[], 1), &owing, 960, &[]);
+        let written = row();
         assert!(owing.is_empty(), "its row written, it's let go: {owing:?}");
         for said in [
             "pineapple-github-missed-unkept-",
@@ -634,8 +680,8 @@ mod tests {
         }
         assert!(
             !written.contains("never read") && !written.contains("-missed-thread-"),
-            "and nothing says the thread went unread, as it was read, though its row was \
-             written in a round that didn't ask it: {written}"
+            "and nothing says the thread went unread, as it was read, though the try \
+             its row was written at didn't read it: {written}"
         );
     }
 

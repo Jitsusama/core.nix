@@ -149,6 +149,14 @@ fn github_a_stop_whose_record_couldnt_be_kept_is_judged_again_until_it_is() {
         mark(&home).get("owed").is_none() && judged(&home, STOP)
     });
     stopped(again);
+    let ended = "<5>github:example/shop#12 is owed no more: read again, nothing said there \
+                 is a stop left unkept";
+    let said = lines(&home);
+    assert_eq!(
+        said.iter().filter(|line| *line == ended).count(),
+        1,
+        "the journal says, once, that its thread is owed no more: {said:?}"
+    );
 
     let record: Value = serde_json::from_str(&only_stop(&home).expect("the stop's record"))
         .expect("the record is JSON");
@@ -188,16 +196,16 @@ fn github_a_stop_whose_record_couldnt_be_kept_is_judged_again_until_it_is() {
 /// A home last read half a minute ago, and when, that can keep no stop
 /// and owes example/shop#12 from a minute before then, a try from let
 /// go; and a stand-in no notification of which lists it, with a stop
-/// said there since. It owes example/shop#7 too, never yet tried, so
-/// that is read first and the stop's thread isn't the first a round
-/// lists.
-fn a_try_from_let_go() -> (std::path::PathBuf, u64, String, Arc<Mutex<Vec<String>>>) {
+/// said there since: a try from `tries` in all. It owes example/shop#7
+/// too, never yet tried, so that is read first and the stop's thread
+/// isn't the first a round lists.
+fn a_try_from(tries: u32) -> (std::path::PathBuf, u64, String, Arc<Mutex<Vec<String>>>) {
     let (home, last) = read_lately();
     let (origin, asked) = stand_in(0, last - 20);
     bar_stops(&home);
     let owed = json!({"repo": "example/shop", "number": 12, "pull": true,
         "from": last - 60, "read_from": last - 60, "at": last - 3 * 60 * 60,
-        "tries": 11, "skip": 0});
+        "tries": tries - 1, "skip": 0});
     let first = json!({"repo": "example/shop", "number": 7, "pull": false,
         "from": last - 60, "read_from": last - 60, "at": last - 60, "tries": 0, "skip": 0});
     let seeded = json!({"since": last, "keys": [], "owed": [owed, first]});
@@ -207,14 +215,15 @@ fn a_try_from_let_go() -> (std::path::PathBuf, u64, String, Arc<Mutex<Vec<String
 
 #[test]
 fn github_a_stop_never_kept_whose_row_cant_be_written_is_owed_still_and_says_so() {
-    let (home, _, origin, _) = a_try_from_let_go();
+    // The try at which a thread that only went unread is let go untold.
+    let (home, _, origin, _) = a_try_from(24);
     std::fs::write(home.join("state/mission"), "").expect("a file where the rows' folder is");
     let reading = github_reader(&home, &origin, &["--live"]);
     // Held as it was when its try was seen, a round or so on at most.
     let mut kept = Value::Null;
-    until("its last try was never made", || {
+    until("its try was never made", || {
         kept = mark(&home);
-        kept["owed"][0]["tries"] == 12
+        kept["owed"][0]["tries"] == 24
     });
     stopped(reading);
 
@@ -223,11 +232,9 @@ fn github_a_stop_never_kept_whose_row_cant_be_written_is_owed_still_and_says_so(
         owed.as_array().is_some_and(|owed| owed.len() == 1)
             && owed[0]["number"] == 12
             && owed[0]["unkept"] == true
-            && owed[0]["skip"]
-                .as_u64()
-                .is_some_and(|skip| (16..=31).contains(&skip)),
-        "not let go untold: the stop's thread alone is owed still, as one whose stop \
-         couldn't be kept, at the longest wait: {kept}"
+            && owed[0]["skip"].as_u64().is_some_and(|skip| skip <= 31),
+        "not let go untold, at the try one that only went unread is: the stop's \
+         thread alone is owed still, as one whose stop couldn't be kept: {kept}"
     );
     let still = "<4>github:example/shop#12 is owed still, as a stop said there couldn't be \
                  kept and Joel's row saying so isn't written, until its record is kept or \
@@ -248,7 +255,7 @@ fn github_a_stop_never_kept_whose_row_cant_be_written_is_owed_still_and_says_so(
 
 #[test]
 fn github_a_stop_never_kept_is_let_go_live_as_one_that_may_not_stand() {
-    let (home, last, origin, asked) = a_try_from_let_go();
+    let (home, last, origin, asked) = a_try_from(12);
     let reading = github_reader(&home, &origin, &["--live"]);
     let gone = format!(
         "<3>a stop said on github:example/shop#12 couldn't be kept in 12 tries since {}, each \
@@ -310,6 +317,11 @@ fn github_a_stop_never_kept_is_let_go_live_as_one_that_may_not_stand() {
         "tried the once more, at its last try, and never read again"
     );
     let said = lines(&home);
+    assert!(
+        !said.iter().any(|line| line.contains(" is owed no more")),
+        "nothing is said owed no more: not the thread let go, told of in its row, nor \
+         the one beside it that only went unread and was then read: {said:?}"
+    );
     assert!(
         !said.iter().any(|line| line.starts_with("<5>a stop")),
         "and no stop is said to stand: {said:?}"
