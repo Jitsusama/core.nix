@@ -396,11 +396,15 @@ ShellRoot {
         // under a session another machine runs is said to the daemon, by
         // its address alone, OUTRCH's too, whose machine is out of reach,
         // as a room's is when the way to it drops. One that ended well,
-        // one this machine runs, one nobody runs and words of no such
-        // shape are said nothing of (forgetting reads what was asked).
-        for (const [address, code] of [["FARAWY", "0"], ["LIVE01", "255"], ["NOBODY", "255"],
-            ["FARAWY", "x"], ["FARAWY", "0255"], ["FARAWY x", "255"], ["OUTRCH", "255"],
-            ["FARAWY", "255"]])
+        // one this machine runs, with a window (LIVE01) or none (NOWIN6),
+        // one nobody runs and words of no such shape are said nothing of
+        // (forgetting reads what was asked).
+        expect("one here in no window niri lists is here all the same",
+            find("NOWIN6").here === true && !find("NOWIN6").window,
+            JSON.stringify(find("NOWIN6")));
+        for (const [address, code] of [["FARAWY", "0"], ["LIVE01", "255"], ["NOWIN6", "255"],
+            ["NOBODY", "255"], ["FARAWY", "x"], ["FARAWY", "0255"], ["FARAWY x", "255"],
+            ["OUTRCH", "255"], ["FARAWY", "255"]])
             Sessions.joinEnded(address, code, "pi-session.9");
         // Its window opens on its orchestrator's workspace, never on the
         // one Joel is on, keeping niri's token, since he asked for it (Joel,
@@ -1668,6 +1672,8 @@ ShellRoot {
     // A join that ended badly while another window here is still on its
     // session offers nothing: he has it. The window's own join ending
     // does, though niri still lists it for the moment it takes to close.
+    // A join said after both is the last the daemon hears, so what came
+    // before it is all that was asked (lost).
     function shut() {
         const far = find("FARAWY");
         if (!far?.window)
@@ -1676,6 +1682,7 @@ ShellRoot {
             far.window.opened === "pi-session.7", JSON.stringify(far.window));
         Sessions.joinEnded("FARAWY", "255", "pi-session.9");
         Sessions.joinEnded("FARAWY", "255", "pi-session.7");
+        Sessions.joined(far);
         stage = "lost";
         node.active = false;
         root.answering.connected = false;
@@ -1685,12 +1692,12 @@ ShellRoot {
     function lost() {
         expect("a node lost leaves what it said", addresses() === "FARAWY NOWIN6 OUTRCH",
             addresses());
-        const shut = joinsAsked.slice(shutBefore);
-        if (Sessions.node?.state !== "not answering" || drawnAsked || shut.length === 0)
+        const shut = joinsAsked.slice(shutBefore).map(one => `${one.ask} ${one.address}`);
+        if (Sessions.node?.state !== "not answering" || drawnAsked
+            || shut[shut.length - 1] !== "joined FARAWY")
             return;
         expect("a join cut says so once, for its own window and not while another is on it",
-            JSON.stringify(shut.map(one => `${one.ask} ${one.address}`)) === '["join-shut FARAWY"]',
-            JSON.stringify(shut));
+            JSON.stringify(shut) === '["join-shut FARAWY","joined FARAWY"]', JSON.stringify(shut));
         drawnAsked = true;
         drawn();
         console.log("a session is known by its own record");
