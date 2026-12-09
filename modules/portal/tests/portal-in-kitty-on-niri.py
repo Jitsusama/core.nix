@@ -46,6 +46,10 @@ by its deadline:
   rows of each that hold it, which takes the portal asking the node for
   every session's lines and for what its cells murmured; after / and a word past where a row is
   cut, Escape and j, the preview beside the list says that row whole;
+  after / and a word only the log of one cell's session holds, written
+  here as pi writes its own, that cell is listed with what he typed to it
+  and what its model wrote back, a row each, and nothing a tool printed
+  or the model thought, which takes the portal reading that log;
   out in the list of every cell, after the name of one, Escape and d
   twice the line asks whether to close it, Escape keeps it, and d twice
   and Return close it: the line says it is closing, and once the stand-in
@@ -201,11 +205,11 @@ QUEST = "QEST-20261203-BLD7HR"
 WITHIN = "DRAWER"
 # A word he said to one of that quest's two cells, which neither goes by and
 # a cell of another quest does; the row of what he said; and how the title
-# counts that cell and that row, of the quest's two cells and the eight
-# lines they say.
+# counts that cell and that row, of the quest's two cells, the eight
+# lines they say and the three one of them wrote in its log.
 LANE = "sandbox"
 LANED = "you said  Run it in the sandbox"
-OF_LANE = " 2 of 10"
+OF_LANE = " 2 of 13"
 # What the list a level out says of its list of receptors once the choice
 # is on it, what the row of the stand-in node's receptor that fails ends in,
 # and what the portal's line says of that receptor at Return.
@@ -230,17 +234,32 @@ SPOKEN = "occupied"
 SEARCH = "what each cell says, asks, did, murmured"
 LATELY = "merged    Link the Rooms a Pair at a Time  core.nix"
 OLDER = "feat(rooms)"
-LISTED = "37 of 39"
+LISTED = "37 of 42"
 # How the title counts the cell he said the long thing to and that row of
 # it, once its last word is typed; and a word of it past where the row is
 # cut, which only the row's preview has room for.
-PAIR = " 2 of 39"
+PAIR = " 2 of 42"
 WHOLE = "anything,"
 AGAIN = "again"
 SAYS_IT = "the first pair again"
 HEARD = "you said  Cut the keys again"
-SIX = " 6 of 39"
+SIX = " 6 of 42"
 MURMURED = "murmured  Cut again, and handed to the rooms"
+# The log pi would keep of one cell's session, by the folder pi names for
+# where that cell works and the session's id at its name's end; what Joel
+# typed to that cell in it and the two lines its model wrote back; a word
+# they hold that nothing the node says does, which what a tool printed and
+# what the model thought hold too; the rows of the two lines that hold it,
+# and how the title counts those and their cell.
+LOG = "--home-joel-src-core.nix--/2026-12-09T10-00-00-000Z_id-DRAWER.jsonl"
+ASKED_IT = "Does the drawer still stutter over a long list?"
+ANSWERED = ("It drew a thousand rows in nine milliseconds.", "The stutter was the shadow.")
+WROTE = "stutter"
+THOUGHT = "The stutter may be the shadow, or the list."
+PRINTED = "bench: stutter 0 of 1000 frames"
+TYPED = f"you typed {ASKED_IT}"
+WRITTEN = f"wrote     {ANSWERED[1]}"
+TRIO = " 3 of 42"
 # A word of the name of the one cell closed, which no later step stands on;
 # what its row ends in; and how the line asks of it and says it is closing.
 CLOSED = "Launcher"
@@ -857,6 +876,13 @@ def across_what_cells_say(desk: Desk, pictures: Path) -> None:
     held(lambda: shows(MURMURED), "a word a cell murmured hadn't kept that row under its cell")
     shot(pictures, "17c-slash-a-word")
     press("-k", "Escape")
+    press(f"/{WROTE}")
+    held(
+        lambda: shows(TYPED) and shows(WRITTEN) and shows(TRIO),
+        "a word only a cell's log holds hadn't found what he typed and its model wrote, under it",
+    )
+    shot(pictures, "17c1-slash-a-word-it-wrote")
+    press("-k", "Escape")
 
 
 def a_cell_closed(desk: Desk, pictures: Path) -> None:
@@ -946,6 +972,31 @@ def windowed(serving: subprocess.Popen[bytes], socket: Path, typed: Callable[[De
         ended(kitty)
 
 
+def logged(home: Path) -> None:
+    """Write the log pi would keep of one cell's session, where pi keeps them under `home`."""
+    model = [
+        {"type": "thinking", "thinking": THOUGHT},
+        {"type": "text", "text": "\n\n".join(ANSWERED)},
+    ]
+    said = [
+        {"role": "user", "content": ASKED_IT},
+        {"role": "toolResult", "toolName": "bash", "content": [{"type": "text", "text": PRINTED}]},
+        {"role": "assistant", "content": model},
+    ]
+    entries = [
+        {"type": "session", "version": 3, "id": "id-DRAWER", "cwd": "/home/joel/src/core.nix"}
+    ]
+    entries += [
+        {"type": "message", "id": f"e{nth}", "message": one} for nth, one in enumerate(said)
+    ]
+    log = home / ".pi" / "agent" / "sessions" / LOG
+    log.parent.mkdir(parents=True)
+    # With nothing between a name and what it holds, as pi writes a line: the
+    # portal looks for who wrote one before it reads it.
+    lines = [json.dumps(entry, separators=(",", ":")) for entry in entries]
+    log.write_text("".join(f"{line}\n" for line in lines))
+
+
 def main() -> None:
     """Start the stand-in node, type into the portal's kitty twice over, and end all."""
     node, pictures, mark, command = sys.argv[1], Path(sys.argv[2]), sys.argv[3], sys.argv[4:]
@@ -954,6 +1005,7 @@ def main() -> None:
     seen = Path(os.environ["XDG_STATE_HOME"]) / "portal" / "seen" / REALM
     seen.parent.mkdir(parents=True)
     seen.write_text(SEEN)
+    logged(Path(os.environ["HOME"]))
     # Where the stand-in for the desktop's shell says what it brought back.
     os.environ["SHELL_STANDING_IN_TELLS"] = str(socket)
     output = next(iter(json.loads(niri("--json", "outputs"))))

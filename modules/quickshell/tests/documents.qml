@@ -641,6 +641,24 @@ ShellRoot {
                 borrower.found.words === "twice" && borrower.foundKept.size === 0,
                 JSON.stringify([borrower.found.words, [...borrower.foundKept.keys()]]));
             borrower.ended();
+            // The answer to an ask given up on says the daemon answers these words, so the
+            // ask made in its place is no longer one a live daemon sat on twice: past its
+            // bound it's asked again. Left a minute, words a row moving had let go stayed
+            // unlisted for it, though the daemon had just answered them.
+            const slowFirst = asked("slowly");
+            borrower.onTheirWay.get("slowly").at -= borrower.onTheirWayFor;
+            const slowSecond = asked("slowly");
+            slowFirst();
+            borrower.letFoundGo();
+            borrower.onTheirWay.get("slowly").at -= borrower.onTheirWayFor;
+            const slowThirdFrom = link.asked;
+            const slowThird = asked("slowly");
+            Expect.expect("the ask made in the place of one answered late is asked again "
+                + "past its bound, not left",
+                link.asked === slowThirdFrom + 1 && borrower.answerComing("slowly"),
+                JSON.stringify([link.asked - slowThirdFrom, borrower.onTheirWay.get("slowly")]));
+            borrower.ended();
+            [slowSecond, slowThird].forEach(answer => answer());
             // An ask made again that goes unanswered past its bound too is left a minute
             // from its making, then asked once more: asked at every search past the bound,
             // words a live daemon sat on were sent it every ten seconds while they stayed
