@@ -647,13 +647,39 @@ ShellRoot {
                 found.length === 4 && names(found).endsWith(", Tune the banner")
                     && !rows.searchless && theQuests.heading === "",
                 JSON.stringify([names(found), rows.searchless, theQuests.heading]));
-            root.droppedByThen = root.dropped.length;
-            root.acts(laptop, prompt);
+            root.leftHoldsNoKey(laptop, prompt);
         } };
         const meanwhile = theQuests.search("the").rows;
         expect("a minute on it's asked by the listing, the open ones matched here meanwhile",
             open(meanwhile) && rows.link.asked === askedFrom + 1,
             JSON.stringify([names(meanwhile), rows.link.asked - askedFrom]));
+    }
+
+    // A key is held, and a terminal's find told an answer is coming, only while one is:
+    // an ask made again past its bound that goes unanswered too is left a minute
+    // (documents.qml holds when), and no answer to it is on its way. Read as asked
+    // still, every key typed back to its words was held for one, and a find waited on
+    // it (a council, 2026-12-09). The daemon here answers, so each ask is aged past its
+    // bound before its answer can land, and the search is ended after, as a closing ends
+    // it, so neither answer is taken under the cases that follow.
+    function leftHoldsNoKey(laptop, prompt) {
+        const rows = theQuests.served;
+        const askedFrom = rows.link.asked;
+        const held = [theQuests.awaits("stick")];
+        rows.onTheirWay.get("stick").at -= rows.onTheirWayFor;
+        held.push(theQuests.awaits("stick"));
+        const coming = theQuests.findingStill("");
+        rows.onTheirWay.get("stick").at -= rows.onTheirWayFor;
+        held.push(theQuests.awaits("stick"));
+        expect("a key is held for words asked, and asked again past their bound, and for "
+            + "none once that ask is left, which a find is told isn't coming",
+            JSON.stringify(held) === "[true,true,false]" && coming === true
+                && theQuests.findingStill("") === false && rows.link.asked === askedFrom + 2,
+            JSON.stringify([held, coming, theQuests.findingStill(""),
+                rows.link.asked - askedFrom]));
+        rows.ended();
+        root.droppedByThen = root.dropped.length;
+        root.acts(laptop, prompt);
     }
 
     // How many answers Quests had said dropped once the cases above had read theirs.

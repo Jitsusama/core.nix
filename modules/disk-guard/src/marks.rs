@@ -22,6 +22,13 @@
 //! aren't marked keeps the hour, as one in a folder that couldn't be
 //! marked does, and one no survey finds is offered by none.
 //!
+//! A folder whose stamp moved is walked again at once, but on a calm
+//! disk, where it waits until its walk is six hours old
+//! ([`WALK_AGAIN_CHANGED`]): one at work moves at every look. On 9
+//! December the scratch of 40 quests at work, two checkouts and a work
+//! tree were walked whole by every survey and every hour's marks, which
+//! read 1 to 1.7 GB a walk, about 1.2 GB an hour for the marks alone.
+//!
 //! What's kept is saved in the state folder's [`FILE`], so a guard started
 //! again marks at once from what the last one walked, and walks only the
 //! roots that changed: on 3 December each switch's restart walked them all
@@ -68,6 +75,31 @@ pub const WALK_AGAIN_LATEST: f64 = WALK_AGAIN_AFTER + 10.0 * 3_600.0;
 /// they did then at most. A pass a forecast sends above filling for a
 /// disk still in that band surveys with a day's sparing, as any calm one.
 pub const WALK_AGAIN_PRESSED: f64 = 3_600.0;
+
+/// How old the walk of a folder whose stamp moved must be, in wall
+/// seconds, before a calm disk's walk goes into it again: as long as a
+/// filling disk waits for a build nobody uses, the soonest a band up to
+/// filling takes anything a walk finds that isn't spent, so what is found
+/// that much later is found by when such a disk's pass could first take
+/// it. A folder at work moves at every look, and one walked for that
+/// reads all it holds each time.
+pub const WALK_AGAIN_CHANGED: f64 = 6.0 * 3_600.0;
+
+/// Which of the folders straight under a root a walk spares.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sparing {
+    /// One whose stamp holds since its walk, but for its turn by age.
+    Unchanged,
+    /// As [`Sparing::Unchanged`], but none walked
+    /// [`WALK_AGAIN_PRESSED`] ago or longer: a survey's for a disk nearly
+    /// full or worse.
+    Pressed,
+    /// As [`Sparing::Unchanged`], and one whose stamp moved while its
+    /// walk is under [`WALK_AGAIN_CHANGED`] old: a walk for a disk no
+    /// pass reaches past filling for, of a root no budget holds, since a
+    /// budget takes a build minutes old in any band.
+    Calm,
+}
 
 /// What a daemon's walks go on from: when its marks last came, in wall
 /// seconds, and what each root's last walk found, by a survey or by the
@@ -131,10 +163,14 @@ impl Marks {
     /// stamp holds since a walk kept what it held gives that unread,
     /// unless its walk is [`WALK_AGAIN_AFTER`] old and among the one in
     /// [`WALK_AGAIN_SHARE`] this walk goes into again for their age, or
-    /// [`WALK_AGAIN_LATEST`] old, or, when `pressed`, as a survey for a
-    /// disk nearly full or worse is, [`WALK_AGAIN_PRESSED`] old. A root
+    /// [`WALK_AGAIN_LATEST`] old, or as `sparing` says besides. A root
     /// of work trees moves whenever one is cut or taken, while most trees
     /// in it lie idle.
+    ///
+    /// A folder spared though its stamp moved gives what its last walk
+    /// kept, and leaves the root matching no stamp, so the hourly marks
+    /// come back to it until that folder's walk is old enough to go
+    /// into. One a walk couldn't list all of isn't spared so.
     ///
     /// What it found is kept for the next walk, a survey's or the marks',
     /// and the root's targets are dated by the oldest walk reused, so the
@@ -154,7 +190,7 @@ impl Marks {
         (root, depth): (&Path, Option<u32>),
         home: Option<&Path>,
         stop: &dyn Fn() -> bool,
-        (stamp, now, pressed): (f64, f64, bool),
+        (stamp, now, sparing): (f64, f64, Sparing),
     ) -> io::Result<Rewalked> {
         let below = depth.map(|depth| depth.saturating_sub(1));
         let due = self.trees.due_under((root, below), now);
@@ -163,6 +199,7 @@ impl Marks {
         let mut standing = BTreeSet::new();
         let mut walked = Vec::new();
         let mut oldest = now;
+        let mut waits = false;
         let mut unread = Vec::new();
         let found = discover::walk_sparing(
             root,
@@ -175,10 +212,14 @@ impl Marks {
                 // folder written while it's walked is stamped otherwise
                 // by the next look, which walks it again.
                 let stamp = crate::sizes::stamp(tree);
-                let held = kept
-                    .held((tree, below), stamp, now)
+                let unchanged = kept.held((tree, below), stamp, now);
+                let waiting = || kept.waiting((tree, below), now);
+                let held = unchanged
+                    .or_else(|| (sparing == Sparing::Calm).then(waiting).flatten())
                     .filter(|_| !due.contains(tree))
-                    .filter(|held| !pressed || now - held.at < WALK_AGAIN_PRESSED);
+                    .filter(|held| {
+                        sparing != Sparing::Pressed || now - held.at < WALK_AGAIN_PRESSED
+                    });
                 let Some(held) = held else {
                     walked.push((tree.to_owned(), stamp));
                     return false;
@@ -187,12 +228,13 @@ impl Marks {
                 spared.extend(held.targets.iter().map(|path| (path.clone(), Kind::Target)));
                 spared.extend(installs.map(|path| (path.clone(), Kind::Install)));
                 oldest = oldest.min(held.at);
+                waits |= unchanged.is_none();
                 true
             },
         )?;
         // What lies under no folder there is the root's own listing.
         let roots_own = |dir: &PathBuf| !standing.iter().any(|tree| dir.starts_with(tree));
-        let mut unsettled = unread.iter().any(roots_own);
+        let mut unsettled = waits || unread.iter().any(roots_own);
         for (tree, stamp) in &walked {
             let mut missed: Vec<PathBuf> = unread
                 .iter()
@@ -392,6 +434,17 @@ impl Targets {
         let walked = self.0.get(&(tree.to_owned(), depth))?;
         let same = walked.stamp.to_bits() == stamp.to_bits() && stamp.is_finite();
         (same && now >= walked.at && walked.installs.is_some()).then_some(walked)
+    }
+
+    /// What the last walk of the folder `tree` to `depth` found, whatever
+    /// the folder's stamp now, while that walk is under
+    /// [`WALK_AGAIN_CHANGED`] old at `now`. None for a walk that kept no
+    /// stamp that's a number, as one that couldn't list all of the folder
+    /// does, or no installs, or one dated after `now`.
+    fn waiting(&self, (tree, depth): (&Path, Option<u32>), now: f64) -> Option<&Walked> {
+        let walked = self.0.get(&(tree.to_owned(), depth))?;
+        let young = (0.0..WALK_AGAIN_CHANGED).contains(&(now - walked.at));
+        (young && walked.stamp.is_finite() && walked.installs.is_some()).then_some(walked)
     }
 
     /// The folders kept straight under `root`, walked to `depth`, that a

@@ -5,10 +5,12 @@ use super::{Guard, Hearing, Holding, held_off};
 use crate::clock::Tick;
 use crate::config::Source;
 use crate::disk_reads::Walk;
+use crate::marks::Sparing;
 use crate::opens::Seen;
 use crate::replaced::Uses;
+use std::collections::BTreeSet;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -41,6 +43,19 @@ pub(super) fn spoken_for(hearing: Option<&Hearing>, device: u64) -> bool {
             .get(&device)
             .is_some_and(|at| at.elapsed() < SPOKEN_FOR)
     })
+}
+
+/// How the hourly marks' walk of `root` spares the folders under it: on a
+/// disk among `calm`, one that changed waits besides, unless its source
+/// is `budgeted`. The marks take nothing, so they never walk as for a
+/// disk short of room, which its surveys do.
+fn marks_spare(root: &Path, budgeted: bool, calm: &BTreeSet<u64>) -> Sparing {
+    let on_calm = crate::pool::pool(root).is_ok_and(|disk| calm.contains(&disk));
+    if on_calm && !budgeted {
+        Sparing::Calm
+    } else {
+        Sparing::Unchanged
+    }
 }
 
 impl Guard {
@@ -163,7 +178,11 @@ impl Guard {
     /// folder straight under it whose own stamp holds since a walk kept
     /// what it held gives those targets unread, and
     /// the walk line says how many were spared. A root of work trees moves
-    /// whenever one is cut or taken, while most trees in it lie idle.
+    /// whenever one is cut or taken, while most trees in it lie idle. On
+    /// a calm disk a folder that changed waits besides until its walk is
+    /// six hours old ([`crate::marks::WALK_AGAIN_CHANGED`]), unless a
+    /// budget holds its source: a target made in a folder at work goes
+    /// unmarked that long, which fails safe as above.
     pub(super) fn mark(&mut self, tick: &Tick) {
         let Some(watch) = self.opens.clone() else {
             return;
@@ -189,10 +208,17 @@ impl Guard {
         let mut marked = Vec::new();
         let mut unmarked = 0_usize;
         let mut why = None;
+        let (_, calm) = self.short_and_calm(true);
         for source in self.config.sources.values() {
-            let Source::Cargo { roots, depth, .. } = source else {
+            let Source::Cargo {
+                roots,
+                depth,
+                budget,
+            } = source
+            else {
                 continue;
             };
+            let budgeted = crate::survey::budget_bytes(*budget, roots).is_some();
             for root in roots {
                 // Keyed as a survey keys its walks, so the two meet.
                 let root = crate::survey::resolved(root);
@@ -208,6 +234,7 @@ impl Guard {
                     self.marks.targets.kept((&root, *depth)).to_vec()
                 } else {
                     walked = true;
+                    let sparing = marks_spare(&root, budgeted, &calm);
                     // One a stop cut short or that couldn't read its root
                     // found nothing to mark.
                     let rewalked = self
@@ -216,9 +243,7 @@ impl Guard {
                             (&root, *depth),
                             self.home.as_deref(),
                             &crate::commands::stop_waiting,
-                            // The marks take nothing, so they spare
-                            // as ever on a disk a survey walks whole for.
-                            (stamp, tick.wall, false),
+                            (stamp, tick.wall, sparing),
                         )
                         .unwrap_or_default();
                     spared += rewalked.spared;
@@ -257,6 +282,19 @@ impl Guard {
                  so their builds keep the hour"
             );
         }
+        self.date_marks(&watch, marked, &forgot);
+    }
+
+    /// Dates as heard each folder `marked`, by its path, when its mark
+    /// landed and its handle, that `watch` still holds a mark on, and
+    /// forgets what was heard of those gone and of those the watch
+    /// `forgot`.
+    fn date_marks(
+        &self,
+        watch: &crate::opens::Watch,
+        marked: Vec<(PathBuf, f64, Vec<u8>)>,
+        forgot: &[PathBuf],
+    ) {
         // A mark goes with its folder. Which have gone is read before the
         // lock, since a stat on a loaded disk can take seconds, in which
         // the listener would wait and the kernel's queue could overflow.
@@ -277,7 +315,7 @@ impl Guard {
         if !self.listening.load(Ordering::SeqCst) {
             return;
         }
-        for dir in gone.iter().chain(&forgot) {
+        for dir in gone.iter().chain(forgot) {
             uses.heard.remove(dir);
         }
         // One marked in this walk and forgotten after, by the tidy or as

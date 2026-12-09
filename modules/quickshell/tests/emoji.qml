@@ -227,6 +227,26 @@ ShellRoot {
                 link.asked === keyed + 1 && root.fresh.length === 1 && root.fresh[0] === false,
                 JSON.stringify([link.asked - keyed, root.fresh]));
 
+            // A key is held only for an answer that's coming. An ask made again past its
+            // bound that goes unanswered too is left a minute (documents.qml holds when),
+            // and no answer to it is on its way: read as asked still, every key typed back
+            // to its words was held for one (a council, 2026-12-09). Both asks are
+            // answered after, so no later case finds one out.
+            const heldFrom = link.asked;
+            const bound = served.onTheirWayFor;
+            const asksHeld = [theEmoji.awaits("turtles")];
+            served.onTheirWay.get("turtles").at -= bound;
+            asksHeld.push(theEmoji.awaits("turtles"));
+            served.onTheirWay.get("turtles").at -= bound;
+            asksHeld.push(theEmoji.awaits("turtles"));
+            Expect.expect("a key is held for words asked, and asked again past their bound, "
+                + "and for none once that ask is left",
+                JSON.stringify(asksHeld) === "[true,true,false]" && link.asked === heldFrom + 2,
+                JSON.stringify([asksHeld, link.asked - heldFrom]));
+            link.said(JSON.stringify({ id: `find-${heldFrom + 1}`, keys: [], rows: {} }));
+            link.said(JSON.stringify({ id: `find-${heldFrom + 2}`, keys: [], rows: {} }));
+            root.fresh = [];
+
             // An emoji's row is keyed by its thing where it has one, kept under `row:` where
             // that claims the launcher's own kind, and by its key where it has none.
             const claiming = theEmoji.made({ thing: "place:Harbour", kind: "emoji", acts: [] },

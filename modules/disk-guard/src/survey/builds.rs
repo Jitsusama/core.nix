@@ -7,6 +7,7 @@ use crate::activity::{self, Use};
 use crate::clock::Awake;
 use crate::config::{Config, Source};
 use crate::discover::{self, Checkout, Kind};
+use crate::marks::Sparing;
 use crate::plan::{Candidate, Class};
 use crate::replaced::Uses;
 use crate::trees;
@@ -29,11 +30,13 @@ impl Walks {
     /// What a walk of `root` found, walking it only the first time asked.
     /// None when the root is on no device or won't read. What a walk that
     /// finished found is kept in `world` for the next, a survey's or the
-    /// marks', which then goes only into the folders that changed.
+    /// marks', which then goes only into the folders that changed. A
+    /// root of a `budgeted` source is walked wherever it changed, calm
+    /// disk or not.
     pub(super) fn under(
         &mut self,
-        root: &Path,
-        depth: Option<u32>,
+        (root, depth): (&Path, Option<u32>),
+        budgeted: bool,
         world: &mut World,
     ) -> Option<(PathBuf, u64, Vec<discover::Found>)> {
         let root = resolved(root);
@@ -41,8 +44,14 @@ impl Walks {
             let device = device(&root)?;
             world.walked += 1;
             let began = crate::disk_reads::so_far();
-            let pressed = world.pressed.contains(&device);
-            let found = walk(&root, depth, world, pressed);
+            let sparing = if world.pressed.contains(&device) {
+                Sparing::Pressed
+            } else if !budgeted && world.calm.contains(&device) {
+                Sparing::Calm
+            } else {
+                Sparing::Unchanged
+            };
+            let found = walk(&root, depth, world, sparing);
             let read = crate::disk_reads::read_between(began, crate::disk_reads::so_far());
             world.reads.walks += read.unwrap_or(0);
             Some((device, found?))
@@ -56,7 +65,8 @@ impl Walks {
 /// Every target and install under `root`, walked to `depth`: within
 /// `world.only` alone where that is given, and otherwise only into the
 /// folders straight under the root that changed since a walk kept what
-/// they held, as the marks walk it. What a spared folder held is offered
+/// they held, as the marks walk it, or as `sparing` says besides. What a
+/// spared folder held is offered
 /// only where a walk would find it still. On 8 December 17 surveys each
 /// walked about 1,700 work trees whole, reading 170 GB, while the marks
 /// between them went into the 23 at work.
@@ -64,7 +74,7 @@ fn walk(
     root: &Path,
     depth: Option<u32>,
     world: &mut World,
-    pressed: bool,
+    sparing: Sparing,
 ) -> Option<Vec<discover::Found>> {
     if let Some(only) = world.only {
         let spared = |tree: &Path| {
@@ -92,7 +102,7 @@ fn walk(
             (root, depth),
             world.home,
             world.stop,
-            (stamp, world.now, pressed),
+            (stamp, world.now, sparing),
         )
         .ok()?;
     world.spared += rewalked.spared;
