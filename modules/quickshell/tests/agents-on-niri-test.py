@@ -5003,7 +5003,7 @@ def test_super_s_line_shows_a_reply_the_void_wrote_once_in_its_thread_and_not_as
 # What the line's foot says over a line that begins a start, and why one said over no pi
 # session, with no start made from Start New Work before it, starts nothing.
 STARTS_SAID = "starts a cell of your own in the cloud"
-UNPLACED = "say which repository: over a pi session's window, or after a start from Start New Work"
+UNPLACED = "say which repository: over a session's window, or after a start from Start New Work"
 
 
 def test_super_s_line_starts_a_line_that_begins_a_start_and_tells_the_void_how_it_went(

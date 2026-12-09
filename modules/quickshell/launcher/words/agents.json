@@ -138,7 +138,7 @@
         "starts": "starts a cell of your own in the cloud",
         "starting": "starting a cell of your own",
         "startBusy": "one start at a time: the last is still starting",
-        "startUnplaced": "say which repository: over a pi session's window, or after a start from Start New Work",
+        "startUnplaced": "say which repository: over a session's window, or after a start from Start New Work",
         "startUnnamed": "it started on {machine}, but with nothing to find its session by"
       },
       "states": {

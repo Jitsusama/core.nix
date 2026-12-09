@@ -590,6 +590,8 @@
     let
       qt = pkgs.qt6.qtdeclarative;
     in
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # cases, or sets what Qt's engine runs them with.
     pkgs.runCommandLocal "the-talk-line-says-what-became-of-its-words" { } ''
       cp ${../tests/talk-line.qml} talk-line.qml
       cp ${../tests/talk-thread.qml} talk-thread.qml
