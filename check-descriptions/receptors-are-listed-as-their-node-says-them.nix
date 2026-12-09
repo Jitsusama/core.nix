@@ -1,6 +1,9 @@
 ''
   the launcher's Receptors lists a realm's receptors as its node serves them, the one failing first
-  in the alert's colour and the one off dimmed, a row's drawer worked out as it's asked for and a
-  step in holding its figures, a row found by its name or by how it stands, makes no row for a
-  reading in the minute its row names, and makes again only the row a change moves
+  in the alert's colour and the one off in the muted one, a row like the rest that steps into its
+  figures, each row a thing so the drawer it holds is shown and under the realm whose socket said
+  it, that drawer worked out as it's asked for, a row found by its name or by how it stands, makes
+  no row for a reading in the minute its row names, makes again only the row a change moves, holds
+  every row as it last stood and says the node isn't answering while it is gone, and says so too
+  of a realm whose node was never there
 ''
