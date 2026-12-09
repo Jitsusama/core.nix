@@ -5462,6 +5462,11 @@ fn steps_believed(presence: &serde_json::Value) -> Option<Vec<&'static str>> {
     Some(known.into_iter().filter(believed).collect())
 }
 
+/// The name a carry's program runs under, as the system says it of a
+/// process that holds a done file ([`Shared::left_to_holder`]): this
+/// program's, whether the node carries or a command does.
+const CARRIES_AS: &str = "mycelium";
+
 /// What follows of a done file held elsewhere, or started from.
 const UNSTARTED_HERE: &str = "so it may start it where it goes, and nothing is started here";
 
@@ -18826,7 +18831,9 @@ impl<S: Store> Shared<S> {
         // A carry that holds the done file starts it where it goes,
         // and a word left meanwhile would keep it from that.
         let held = match through::held(handover, id, HELD_HERE_WITHIN) {
-            Ok(None) => return Err(format!("{HELD_ELSEWHERE}, {UNSTARTED_HERE}")),
+            Ok(None) if self.left_to_holder(handover, id) => {
+                return Err(format!("{HELD_ELSEWHERE}, {UNSTARTED_HERE}"));
+            }
             Ok(held) => held,
             Err(error) => {
                 Self::unheld_said(handover, id, &error);
@@ -18841,6 +18848,67 @@ impl<S: Store> Shared<S> {
             return Err(STARTED_FROM.to_owned());
         }
         Ok((newest, step, held))
+    }
+
+    /// Whether the done file of the session `id` in `handover`, which
+    /// another holds yet though this node asked for it as long as it
+    /// asks ([`HELD_HERE_WITHIN`]), is left to who holds it, which the
+    /// log says with the process the system's list of locks names
+    /// ([`through::holder`]). Every carry is a program of mycelium's
+    /// name, this node or a command a person typed, so it is left to
+    /// this node itself, to a program of that name ([`CARRIES_AS`]) and
+    /// to one whose name can't be read, as it is where the list names
+    /// no holder or there is none to read, as on a Mac. Held by any
+    /// other program, no carry holds it, and the node goes on without
+    /// the hold, as it does where one can't be asked for. Until 9
+    /// December 2026 whoever could read the hold's file kept its
+    /// session from coming back for as long as it held on, and the
+    /// node said a carry held it (a security reader's row of that
+    /// day).
+    ///
+    /// What it gives: a session whose done file some other program
+    /// holds comes back, and where one is left to its holder the log
+    /// names the process to end. The name is the holder's own word: a
+    /// process that runs under mycelium's name is left as a carry,
+    /// which stands that session still, as before.
+    fn left_to_holder(&self, handover: &Path, id: &str) -> bool {
+        let shown = id.escape_debug();
+        let holder = match self.processes.kernel() {
+            Processes::Folder(procs) => through::holder(procs, handover, id),
+            _ => None,
+        };
+        let Some(holder) = holder else {
+            said!(
+                "{shown}'s done file in {} is held, and the system's list of locks names \
+                 no process that holds it, so it is left as a carry's",
+                handover.display()
+            );
+            return true;
+        };
+        let carries = if holder.pid == std::process::id() {
+            Some(", which is this node")
+        } else {
+            match holder.program.as_deref() {
+                Some(CARRIES_AS) => Some(", a program of mycelium's name"),
+                Some(_) => None,
+                None => Some(""),
+            }
+        };
+        let held_by = holder.said();
+        match carries {
+            Some(why) => said!(
+                "{shown}'s done file in {} is held by {held_by}{why}, so it is left as a \
+                 carry's; where it is none, ending that process lets the hold go",
+                handover.display()
+            ),
+            None => said!(
+                "{shown}'s done file in {} is held by {held_by}, which is no program of \
+                 mycelium's name, so no carry holds it: its session is brought back without \
+                 the hold, and ending that process lets the hold go",
+                handover.display()
+            ),
+        }
+        carries.is_some()
     }
 
     /// Says in the log that the done file of the session `id` in
@@ -19348,7 +19416,7 @@ impl<S: Store> Shared<S> {
         // the hold a carry gathers and starts under: the one its word
         // was written under, or one asked for now where that wasn't.
         let held = match again(HELD_HERE_WITHIN) {
-            Ok(None) => {
+            Ok(None) if self.left_to_holder(handover, id) => {
                 Self::unsay_failed(handover, id);
                 return Err(format!("{HELD_ELSEWHERE} by now, {UNSTARTED_HERE}"));
             }
