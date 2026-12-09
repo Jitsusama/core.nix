@@ -4806,12 +4806,14 @@ onLinux {
 
   # The owners a machine names for it are read through gh's own sign-in,
   # by the gh its account holds, and gh is named to the reader nowhere a
-  # machine names none, so it is never asked there. The owners are joined
+  # machine names none, so it is never asked there; there both words are
+  # unset, so one left in the user manager's environment never reaches
+  # the reader either. The owners are joined
   # by commas into one word, since home-manager writes each item unquoted
   # and systemd splits an unquoted one at whitespace.
   mycelium-changes-reader-asks-gh-for-the-owners-named-alone =
     holds "mycelium-changes-reader-asks-gh-for-the-owners-named-alone"
-      "A machine naming owners for GitHub's changes to be read through gh doesn't hand the reader exactly those owners and its account's gh, or one naming none hands it either."
+      "A machine naming owners for GitHub's changes to be read through gh doesn't hand the reader exactly those owners and its account's gh, or one naming none hands it either or leaves either to the user manager's own environment."
       (
         let
           sensing = both // {
@@ -4826,13 +4828,21 @@ onLinux {
               ];
             }
           );
-          environment = home: home.systemd.user.services.sense-reader-changes.Service.Environment or [ ];
+          service = home: home.systemd.user.services.sense-reader-changes.Service;
+          environment = home: (service home).Environment or [ ];
+          unset = home: (service home).UnsetEnvironment or [ ];
         in
         environment named == [
           "CHANGES_GITHUB_THROUGH_GH=Someone,other-one"
           "CHANGES_GITHUB_GH=${lib.getExe named.programs.gh.package}"
         ]
+        && unset named == [ ]
         && environment (linux sensing) == [ ]
+        &&
+          unset (linux sensing) == [
+            "CHANGES_GITHUB_THROUGH_GH"
+            "CHANGES_GITHUB_GH"
+          ]
       );
 
   # What a machine lends reaches its home realm's node from the store, as the
