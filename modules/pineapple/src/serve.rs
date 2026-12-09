@@ -24,15 +24,14 @@
 //! the daemon serves none of them and sends no notice. It writes each
 //! row down in would-tell.jsonl as it first appears, in shadow or live,
 //! and again as it goes from one to the other, with the message for
-//! Joel's own Slack as it would be sent. A live reader tells his phone
-//! of a live row from that line's title, words and link, making the
-//! message anew (src/bin/pineapple-slack/alerts.rs).
+//! Joel's own Slack in the alert's one form. A live reader tells his
+//! phone of a live row from that line's title, words and link, making
+//! the message anew (src/bin/pineapple-slack/alerts.rs).
 //!
-//! Long because the cases of what its private look tells, a notice tried
-//! again and a row told anew as it goes between shadow and live, drive
-//! that look with a clock of their own, so they live beside it, as does
-//! the case of the look at what a stop paused, private too and driven
-//! the same way.
+//! Long because the cases of what its private look tells live beside
+//! it, those of a notice tried again driving it with a clock of their
+//! own, as does the case of the look at what a stop paused, private too
+//! and driven the same way.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -450,8 +449,9 @@ impl Shown {
 /// close. A list, as told.json was kept before notices were closed, is
 /// read as told with no notice to close. A name kept from before a
 /// shadow row was named apart reads as a live row's: a row told in
-/// shadow then and live since isn't told anew, till it stops standing.
-/// Only would-tell.jsonl's lines could tell the two apart, and they
+/// shadow then and live since isn't told anew, till it stops standing,
+/// and one still in shadow is written down once more, under its new
+/// name. Only would-tell.jsonl's lines could tell the two apart, and they
 /// aren't read for it, so no start of this knocks for what stood before.
 fn read_told(state: &Path) -> BTreeMap<String, Option<Shown>> {
     let kept = fs::read_to_string(state.join("told.json"))
@@ -590,9 +590,11 @@ struct Tried {
     last: Instant,
 }
 
-/// Writes a row down in would-tell.jsonl as it is first told by a name
-/// ([`told_as`]), so as it first appears and again as it goes between
-/// shadow and live, with the message Joel's own Slack would be sent.
+/// Writes a row down in would-tell.jsonl, with the message for Joel's
+/// own Slack in the alert's one form. [`tell_new`] asks it each time a
+/// row comes to stand under a name ([`told_as`]) that is neither kept
+/// as told nor being tried: as it first appears and again each time it
+/// goes between shadow and live, before any notice of it knocks.
 fn write_down(state: &Path, row: &Value, live: bool) {
     let would = json!({
         "at": now_ms(),
@@ -711,8 +713,8 @@ fn close(busctl: &Path, shown: &Shown) {
     }
 }
 
-/// The message Joel's own Slack would be sent for a row, in the alert's
-/// one form (src/phone.rs). Nothing sends this copy: the safe word's
+/// The message for Joel's own Slack for a row, in the alert's one form
+/// (src/phone.rs). Nothing sends this copy: the safe word's
 /// reader makes its own in that form from the line's title, words and
 /// link, and through a gateway what goes may differ from it.
 fn dm(row: &Value) -> String {
