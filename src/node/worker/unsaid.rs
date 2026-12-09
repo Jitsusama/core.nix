@@ -712,3 +712,34 @@ fn says<S: Store>(shared: &Shared<S>, cell: &str, text: &str, of: &str) -> bool 
     }
     said.is_ok()
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use super::Finding;
+
+    // A finding a pace held back said from when by a sum on a timer
+    // that stands still while a machine sleeps, and then by the clock
+    // as it was told (councils 000053 and 000056). It says the clock
+    // as it was written, which a test under a paused timer can't tell
+    // from the clock as it is told: this one sets the stamp.
+    #[test]
+    fn a_finding_held_back_says_the_time_it_was_written_with() {
+        let mut finding = Finding {
+            cells: BTreeSet::new(),
+            text: "A notice.".to_owned(),
+            of: String::new(),
+            at: "2026-12-08T10:15:30Z".parse().expect("a time"),
+        };
+
+        finding.held_back(2);
+
+        assert_eq!(
+            finding.text,
+            "A notice.\nThis node held this back from 2026-12-08T10:15:30Z: of one hold it \
+             tells one finding in 5 min. Held back before it and told to nobody: 2 more of \
+             that hold, which this node counts in its log."
+        );
+    }
+}
