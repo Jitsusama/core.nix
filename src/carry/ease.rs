@@ -15,9 +15,11 @@
 //! room, and the latest reading says so too, and only once the readings
 //! [`SETTLE`] after its first sleep still say it is over. Those that
 //! wait anew sleep too: while it settles, and once it has, only where it
-//! carries none. It carries one asleep session at a time to a peer, or a
-//! worker that says it takes carries and that its node names, with
-//! room whose latest facts are
+//! carries none. It carries one asleep session at a time to the
+//! person's ground in the cloud, or a worker that says it takes carries
+//! and that its node names, never to one of the person's machines
+//! outside the cloud, nor to a machine that hasn't said its room
+//! lately or is cordoned, with room whose latest facts are
 //! fresh enough to place by, placed as any work is, onto ground as
 //! firm as here's, never one in a turn, on the person's screen,
 //! orchestrating other sessions, part way through something a carry
@@ -915,9 +917,10 @@ fn over(
 /// declare they take carries and that `here` names, whose facts in
 /// `reading` aren't too old to place by, and none a session came from
 /// within the hour; [`carry`] then leaves out those where no carried
-/// session starts. A worker is where the person's load goes off their
-/// machines, so one named that says it takes carries is as good a place
-/// as a peer; [`ground::firm`] still keeps a strict session off it. A
+/// session starts, and [`carried`] the person's own outside the cloud
+/// and those unheard or cordoned. A worker is where the person's load
+/// goes off their machines, so one named that says it takes carries
+/// takes a session where their ground in the cloud takes none; [`ground::firm`] still keeps a strict session off it. A
 /// machine last heard minutes ago may have filled up since, or its link
 /// may be down, so a carry there may close a session here that it can't
 /// open there.
@@ -952,7 +955,8 @@ fn peers(here: &Here, reading: &Reading, history: &History, now: Timestamp) -> V
 /// of it whatever a look reads: it says what it is, and is one of the
 /// person's own, a room included, or a worker that says it takes
 /// carries and that `here`'s node names to ease onto. A worker's word is
-/// only its own, so one unnamed takes none.
+/// only its own, so one unnamed takes none. Of the person's own, a look
+/// then keeps only their ground in the cloud ([`off_the_persons_own`]).
 fn takes_from(here: &Here, machine: &Machine) -> bool {
     machine.name != here.name
         && machine.declared.is_some()

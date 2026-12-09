@@ -9053,7 +9053,8 @@ row starts the ten minutes again, as does a reading five minutes or
 more after the lone one. While it is held over while another has
 room, in the latest reading too, and the readings five minutes after
 the first sleep of its spell over still say over, it would carry one
-session to a peer, or a worker whose `declared` says `takes_carries`
+session to the person's ground in the cloud, or a worker whose
+`declared` says `takes_carries`
 and that the node names with `--eases-onto MACHINE`, once for each
 (a worker's word is only its own, so one unnamed takes none),
 with room in the watch and in the latest reading, straight away where
@@ -9081,17 +9082,23 @@ stands, easing being there to keep those light: where no cloud
 ground and no worker takes a session it carries nothing, and the
 look says once, after the sessions' own reasons, `NAME is one of the
 person's own machines outside the cloud, which easing keeps light,
-so no session is carried there` of each it left out so. Rooms and
-workers alike are ranked as placement ranks machines: by how each
-stands, and of those heard, one kept lively after one that isn't;
-then one not `cordoned`, which is being emptied, then the most
-headroom, then by name. That order is among the machines one step
-weighs, and the steps keep theirs: the best of the person's ground
-in the cloud takes a session before any worker, however it stands,
-and where it is unheard, saturated or over the reason says how it
-stands. Any machine that takes a session while `cordoned` is
-said to take it though it is being emptied, unless it is unheard,
-saturated or over, which is said in its place. A worker takes no strict
+so no session is carried there` of each it left out so. Nor does it
+carry to a machine, cloud ground or a worker, that hasn't said its
+room within the three minutes placement hears one by, which can't
+show a start would land there, or that is `cordoned`, which is being
+emptied, so a session carried there would move twice: where those
+are all there is it carries nothing,
+and the look says with the rest, once of each, `NAME hasn't said its
+room lately, so nothing shows a session carried there would start`
+or `NAME is cordoned, so being emptied, and a session carried there
+would move again`. Rooms and workers alike are ranked as placement
+ranks machines it heard: within its limits, then over one, then
+saturated, and in each, one kept lively after one that isn't; then
+the most headroom, then by name. That order is among the machines
+one step weighs, and the steps keep theirs: the best of the person's
+ground in the cloud takes a session before any worker, saturated or
+over a limit though it be, easing being there to load the cloud, and
+the reason then says how it stands. A worker takes no strict
 session, its strict fence being its own word, and one that leaves
 takes none, since a carried session lasts. A session in a turn,
 on the person's screen (its presence says `"screen": {"focused":
@@ -9142,7 +9149,9 @@ A node told `--eases-onto-file FILE` carries only onto the machines
 the file names, a name a line past blank lines and those opening `#`,
 each as a worker named by `--eases-onto` is, and onto no other,
 the person's own among them: so a machine lent to work sheds onto
-the others lent as it is, and is told which as they come and go. The
+the others lent as it is, and is told which as they come and go. A
+machine of the person's own outside the cloud takes none though the
+file names it. The
 file is read at each look, and trusted as the links file is: it is
 refused where it isn't a plain file, another user than the node's or
 root owns it, or its group or anyone may write it. While it can't be
@@ -12442,10 +12451,9 @@ after all. Only
 the reading node's placements bend: it never gives the taint to its
 own machine, so it cordons none where the file names that, and a
 start asked of the cordoned machine's own node still lands there. A
-carry easing sessions off a machine ranks where they go as placement
-does, one `cordoned` after each standing as well that isn't, and
-passes no cloud ground over for one of the person's other machines,
-cordoned or not, as easing's own words have it. A
+look easing sessions off a machine carries none to a machine
+`cordoned`, cloud ground or a worker, as it carries none to the
+person's machines outside the cloud, in easing's own words. A
 cordon is advice to placement and no guard: it holds nothing against
 a machine that misreports its kit, reach or room, and whoever may
 write the file as the node's user may turn new work from any one
