@@ -572,6 +572,36 @@ mod tests {
         );
     }
 
+    // The realm's map offers a cell on a room Carry It Home, a link at
+    // the cell's carry step: it asks the launcher for that session's row
+    // with its Carry Home selected, and never for the carry itself,
+    // which only his own Return there asks.
+    #[test]
+    fn a_cell_links_carry_step_asks_for_its_carry_home_and_no_other_does() {
+        let asks = |link: &str| named_by(link).map(|named| named.call());
+        for link in [
+            "mycelium:cell/DAHTNJ/carry",
+            "mycelium:cell/DAHTNJ@kestrel/carry",
+            "mycelium://cell/DAHTNJ/carry?to=skiff",
+            "mycelium:cell/DAHTNJ/carry#now",
+            "mycelium:cell/DAHTNJ/carry/home/now",
+        ] {
+            assert_eq!(
+                asks(link),
+                Ok(vec!["carryTo".to_owned(), "DAHTNJ".to_owned()]),
+                "{link}"
+            );
+        }
+        for link in ["mycelium:cell/DAHTNJ/CARRY", "mycelium:cell/DAHTNJ/carried"] {
+            assert_eq!(named_by(link), Ok(cell("DAHTNJ")), "{link} asked for a carry");
+        }
+        assert_eq!(
+            named_by("mycelium:machine/osprey/carry"),
+            Ok(Link::Machine("osprey".to_owned())),
+            "a machine has no quest to carry"
+        );
+    }
+
     #[test]
     fn a_cell_link_names_its_address_wherever_it_says_the_cell_runs() {
         // The forms the notices daemon writes (notice.rs), digits and the

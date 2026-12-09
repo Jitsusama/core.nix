@@ -89,6 +89,10 @@ opening 'MYCELIUM://cell/DAHTNJ/talk?say=hi#now' '[ipc][call][launcher][talkTo][
 # the notice is about, reaches the same session by its address alone.
 opening 'mycelium:cell/DAHTNJ@kestrel#notice:12' '[ipc][call][launcher][talkTo][DAHTNJ]'
 opening 'mycelium:cell/DAHTNJ@kestrel/go#notice:12' '[ipc][call][launcher][goTo][DAHTNJ]'
+# The map's Carry It Home, on a room's cell: its carry step asks for that
+# session's row with its Carry Home under his hand, and for no carry.
+opening 'mycelium:cell/DAHTNJ@kestrel/carry' '[ipc][call][launcher][carryTo][DAHTNJ]'
+opening 'mycelium:cell/DAHTNJ/carry/now?to=skiff' '[ipc][call][launcher][carryTo][DAHTNJ]'
 opening 'mycelium:network/repo.core-nix' '[ipc][call][launcher][network][repo.core-nix]'
 # The system page's Open in the Launcher, on a machine's row.
 opening 'mycelium:machine/osprey?from=system' '[ipc][call][launcher][machine][osprey]'
@@ -136,7 +140,8 @@ fi
 # be one the launcher's IpcHandler has, taking as many arguments as the
 # program passes it, as the asks above show; qs refuses any other, and the
 # link opens nothing.
-passes='code 1
+passes='carryTo 1
+code 1
 goTo 1
 look 1
 machine 1
