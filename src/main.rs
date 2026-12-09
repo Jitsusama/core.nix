@@ -7928,6 +7928,7 @@ fn start_asked(asked: Starting) -> io::Result<Start> {
         command: asked.command,
         may_cost: asked.may_cost,
         carries: false,
+        none_joined: false.into(),
         once: asked.once,
         title: asked.title,
         owner: asked.owner,

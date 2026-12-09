@@ -967,6 +967,7 @@ async fn no_machine_is_made_while_the_taints_file_was_never_read() {
         command: vec!["pi".to_owned()],
         may_cost: true,
         carries: false,
+        none_joined: false.into(),
         once: None,
         strict: false,
         zone: None,

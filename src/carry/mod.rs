@@ -2399,6 +2399,7 @@ pub(crate) fn arriving(
         command,
         may_cost: false,
         carries: false,
+        none_joined: false.into(),
         once: Some(arrival_name(quest, to, one)),
         zone: None,
         made_by: None,
