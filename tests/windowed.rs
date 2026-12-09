@@ -1103,6 +1103,48 @@ fn a_join_waiting_for_a_window_follows_no_session_said_moved_at_a_socket_others_
     );
 }
 
+// Our council on the change that judged a socket by its folder
+// (000103 of 9 December 2026): a hold whose node's socket stands in
+// a folder others may open, as a login that names no runtime folder
+// has it, followed its session nowhere, though the node that said
+// where it went was its own account's. What says a session moved is
+// judged by the account the system says it runs as, so a node of
+// this account's is followed wherever its socket stands.
+#[test]
+fn a_join_waiting_for_a_window_follows_its_own_accounts_node_in_a_folder_others_may_open() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let home = short_home();
+    fs::set_permissions(home.path(), fs::Permissions::from_mode(0o755))
+        .expect("the folder is opened to others");
+    ssh_that_names(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    let _holder = holder_told(
+        home.path(),
+        "moved8",
+        &["--never-joined"],
+        &join_words(home.path(), true),
+    );
+    let waited = node.watching.recv_timeout(PATIENCE);
+    assert!(waited.is_ok(), "never: the join watches the node");
+
+    let words = kestrel_words(home.path());
+    node.says
+        .send(on_kestrel("0e50", "idle", &words))
+        .expect("the node says the session moved");
+
+    let held = home.path().join("r/mycelium/harbour.held");
+    let pointed = says(&held.join("moved8.json"), |said| {
+        said["command"] == serde_json::json!(words)
+    });
+    assert_eq!(pointed["joined"], 0, "with no window on it: {pointed}");
+    assert_eq!(
+        lines_of(&home.path().join("said"), "Harbour work moved to kestrel."),
+        1,
+        "saying where it went"
+    );
+}
+
 // Only a session that runs where it is listed is followed there: one
 // the node lists on another machine as ended has left the hold here
 // and is nowhere to join.

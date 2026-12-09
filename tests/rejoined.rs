@@ -1118,6 +1118,120 @@ fn words_a_node_says_that_start_nothing_here_leave_the_join_on_the_words_it_ran_
     assert_eq!(joined.status.code(), Some(3), "the fourth try joins");
 }
 
+/// What SSH is given a try by a join of the hold 5e55 on skiff that
+/// runs the words a node serves by the port 2200
+/// ([`served_by_port`]).
+const BY_PORT_2200: &str = "-o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o ConnectTimeout=15 \
+                            -p 2200 -t -- skiff mycelium --realm work attach 5e55\n";
+
+// Our council on the change that judged a socket by its folder
+// (000103 of 9 December 2026) and the seat that reads risk: a folder
+// says nothing of what is connected to in it, a link stood as one
+// reads as the folder it names, and a login that names no runtime
+// folder has its node's socket in one others may open, so its join
+// took no words of its own node. What a join is connected to is
+// judged instead, by the account the system says its far end runs
+// as: a node of this account's is taken at its word wherever its
+// socket stands.
+#[test]
+fn a_join_takes_the_words_of_a_node_of_its_own_account_in_a_folder_others_may_open() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins(dir.path(), 2);
+    let node = dir.path().join("work.sock");
+    let listed = harbour_work_joined_by(Some(&served_by_port("skiff", "5e55", "2200")));
+    node_listing_in_turn(&node, &[listed]);
+    fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o755))
+        .expect("the folder is opened to others");
+
+    let joined = attaching(
+        dir.path(),
+        &node,
+        &["--on", "skiff", "--first-wait", "10", "5e55"],
+    )
+    .output()
+    .expect("mycelium runs");
+
+    assert_eq!(joined.status.code(), Some(3), "the third try joins");
+    assert_eq!(
+        asked(dir.path()),
+        [BY_NAME, BY_PORT_2200, BY_PORT_2200].concat(),
+        "each try after the first drop runs the words its own account's node says"
+    );
+    let said = String::from_utf8_lossy(&joined.stderr);
+    assert_eq!(
+        said.matches(BY_THE_NODES_WORDS).count(),
+        1,
+        "saying so once: {said}"
+    );
+}
+
+// The same council (F6, F18 of 000103): the folder was judged once,
+// as the join started, so a join begun before its node stood, as a
+// window opened while the node is started again into a runtime
+// folder not yet made, took no words for as long as it stood. What
+// answers is judged at each taking, so a node of this account's that
+// stands later is taken at its word from the first drop after.
+#[test]
+fn a_join_begun_before_its_node_stood_takes_its_words_once_it_stands() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let stood = dir.path().join("stood");
+    // The first try stays until the node below stands, then drops.
+    stand_ins_ending(
+        dir.path(),
+        1,
+        &format!(
+            "while [ ! -e '{stood}' ]; do sleep 0.01; done\n\
+             echo 'Connection to skiff closed.' >&2\nexit 255",
+            stood = stood.display()
+        ),
+    );
+    let later = dir.path().join("later");
+    let node = later.join("work.sock");
+    let joining = attaching(
+        dir.path(),
+        &node,
+        &["--on", "skiff", "--first-wait", "10", "5e55"],
+    )
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped())
+    .spawn()
+    .expect("mycelium runs");
+    let began = Instant::now();
+    while !dir.path().join("asked").exists() {
+        assert!(began.elapsed() < PATIENCE, "the first try never ran");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+
+    fs::create_dir(&later).expect("the folder is made once the join stands");
+    let listed = harbour_work_joined_by(Some(&served_by_port("skiff", "5e55", "2200")));
+    let listener = UnixListener::bind(&node).expect("the node's socket");
+    let reply = listing(&listed);
+    std::thread::spawn(move || {
+        for client in listener.incoming().map_while(Result::ok) {
+            let mut asked = String::new();
+            let _ = BufReader::new(&client).read_line(&mut asked);
+            let _ = writeln!(&client, "{reply}");
+        }
+    });
+    fs::write(&stood, "").expect("the first try is let drop");
+
+    let joined = joining.wait_with_output().expect("the join ends");
+    assert_eq!(joined.status.code(), Some(3), "the second try joins");
+    assert_eq!(
+        asked(dir.path()),
+        [BY_NAME, BY_PORT_2200].concat(),
+        "and it runs the words the node that stood later says"
+    );
+    let said = String::from_utf8_lossy(&joined.stderr);
+    assert_eq!(
+        said.matches(BY_THE_NODES_WORDS).count(),
+        1,
+        "saying so once: {said}"
+    );
+}
+
 /// How long a window has to say what a step waits for, however loaded
 /// the machine: a bound that ends a test gone wrong, never waited out
 /// by one that goes right.

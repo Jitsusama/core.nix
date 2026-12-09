@@ -1647,6 +1647,11 @@ pub struct Over {
     /// are taken no more while the node says the same, the words
     /// run before them standing.
     pub unstarted: Option<Vec<String>>,
+    /// The account this join runs as. What answers at `node` is taken
+    /// at its word, for the words that join the session from here,
+    /// only where the system says the far end of the connection it
+    /// answered on runs as this account.
+    pub account: u32,
 }
 
 /// What a join given no words fails with.
@@ -3319,6 +3324,7 @@ mod tests {
             takes: Takes::AtEachTry,
             told: None,
             unstarted: None,
+            account: rustix::process::geteuid().as_raw(),
         };
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -3343,6 +3349,91 @@ mod tests {
             asking.read(&mut more).map_err(|error| error.kind()),
             Err(io::ErrorKind::WouldBlock),
             "the ask still waits for its answer: nothing waited it out"
+        );
+    }
+
+    // Our council on the change that judged a socket by its folder
+    // (000103 of 9 December 2026): a folder says nothing of what is
+    // connected to in it. The system says the account the far end of
+    // each connection runs as, and a join takes the words that reach
+    // its session of none but its own account's; whether its session
+    // still runs is read there as ever. No test can answer as another
+    // account, so this one has the join hold itself to be another.
+    #[test]
+    fn a_join_takes_no_words_of_what_answers_as_another_account_than_its_own() {
+        use std::io::{BufRead as _, BufReader, Write as _};
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let node = dir.path().join("work.sock");
+        let listens = std::os::unix::net::UnixListener::bind(&node).expect("a node's socket");
+        let served = [
+            [
+                "mycelium", "--realm", "work", "attach", "--on", "skiff", "5e55",
+            ]
+            .as_slice(),
+            ["--", "ssh", "-p", "2200", "-t", "--", "skiff", "mycelium"].as_slice(),
+            ["--realm", "work", "attach", "5e55"].as_slice(),
+        ]
+        .concat();
+        let listed = serde_json::json!({"Ok": {"Sessions": [{
+            "id": "0e50",
+            "address": "HARBOR",
+            "machine": "skiff",
+            "title": "Harbour work",
+            "groups": [],
+            "state": "idle",
+            "held": "5e55",
+            "at": "2026-11-16T10:00:00Z",
+            "attach": served,
+        }]}})
+        .to_string();
+        std::thread::spawn(move || {
+            for asking in listens.incoming().map_while(Result::ok) {
+                let mut asked = String::new();
+                let _ = BufReader::new(&asking).read_line(&mut asked);
+                let _ = writeln!(&asking, "{listed}");
+            }
+        });
+        let this = rustix::process::geteuid().as_raw();
+        let joining_as = |account: u32| Over {
+            words: Vec::new(),
+            node: node.clone(),
+            on: "skiff".to_owned(),
+            target: Target::Held("5e55".to_owned()),
+            closes: Vec::new(),
+            windows: None,
+            watches_again: Waits::default().most,
+            returns_within: Waits::default().most,
+            reached: None,
+            takes: Takes::AtEachTry,
+            told: None,
+            unstarted: None,
+            account,
+        };
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("a runtime");
+
+        let mut own = joining_as(this);
+        let still = runtime.block_on(own.still());
+        assert!(
+            matches!(still, Still::Runs(_)),
+            "its session is read as running: {still:?}"
+        );
+        assert!(
+            own.reached.is_some(),
+            "and the words of a node of its own account are taken"
+        );
+
+        let mut another = joining_as(this.wrapping_add(1));
+        let still = runtime.block_on(another.still());
+        assert!(
+            matches!(still, Still::Runs(_)),
+            "whether its session runs is read of any account's: {still:?}"
+        );
+        assert_eq!(
+            another.reached, None,
+            "and no words are taken of what answers as another account"
         );
     }
 

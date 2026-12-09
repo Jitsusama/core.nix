@@ -9872,6 +9872,7 @@ fn joined_on(realm: &str, socket: &Path, joined: Far<'_>, waits: rejoin::Waits) 
         takes,
         told: None,
         unstarted: None,
+        account: rustix::process::geteuid().as_raw(),
     };
     let runtime = runtime()?;
     let ended = runtime.block_on(async {
