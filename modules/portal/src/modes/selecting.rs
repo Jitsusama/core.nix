@@ -2,6 +2,7 @@
 //! buffer: `v` from the cursor by letters and `V` by whole lines, the
 //! keys that move Normal's cursor then moving the selection's end, the
 //! same key again or Escape ending it, the other changing its kind,
+//! `o` taking the cursor to its other end, which the keys then move,
 //! and `y` copying what it holds to his clipboard, lit a moment longer
 //! as his editor lights what it yanked. A selection is Normal's: it's
 //! gone once the keys go anywhere else, a search of the screen aside,
@@ -68,7 +69,8 @@ impl Modes {
     }
 
     /// A key while a selection stands. The keys that end it, change
-    /// its kind or copy it are its own; a key that would type into the
+    /// its kind, go to its other end or copy it are its own; a key
+    /// that would type into the
     /// cell is refused, since `viw` is in his hand and its `i` must not
     /// hand the `w` to the cell; and every other key is normal's, the
     /// cursor it moves taking the selection's end with it.
@@ -93,7 +95,9 @@ impl Modes {
             }
             KeyCode::Char('y') if plain => self.yanks(now),
             KeyCode::Char('c') if control => self.yanks(now),
-            KeyCode::Char('i' | 'a' | 'o') | KeyCode::Enter if plain => {
+            // Vim's own takes no count either: one typed is spent.
+            KeyCode::Char('o') if plain => vec![Does::OtherEnd],
+            KeyCode::Char('i' | 'a') | KeyCode::Enter if plain => {
                 self.note = Some(self.not_here(&named(key.code, control, plain)));
                 // A count typed before it is spent with it.
                 self.count = None;
@@ -217,13 +221,37 @@ mod tests {
     }
 
     #[test]
+    fn o_takes_the_cursor_to_the_selection_s_other_end_and_only_while_selecting() {
+        for begins in ['v', 'V'] {
+            let mut modes = normal();
+            pressed(&mut modes, &[letter(begins), letter('x')]);
+            assert_eq!(
+                pressed(&mut modes, &[letter('o')]),
+                [Does::OtherEnd],
+                "{begins}"
+            );
+            assert_eq!(noted(&modes), [] as [&str; 0], "a note stayed over o");
+            assert!(modes.selects().is_some(), "o ended what {begins} began");
+            // A count before it is spent with it, as Vim's takes none.
+            assert_eq!(
+                pressed(&mut modes, &[letter('3'), letter('o'), letter('j')]),
+                [Does::OtherEnd, Does::Go(Motion::Down, 1)],
+                "{begins} counted"
+            );
+        }
+        // With nothing selected the key is normal's own, as it was.
+        let mut modes = normal();
+        let plain = pressed(&mut modes, &[letter('o')]);
+        assert!(!plain.contains(&Does::OtherEnd), "o with no selection");
+    }
+
+    #[test]
     fn a_key_that_would_type_into_the_cell_is_refused_while_selecting() {
         let mut modes = normal();
         pressed(&mut modes, &[letter('v')]);
         for (refused, said) in [
             (letter('i'), "i"),
             (letter('a'), "a"),
-            (letter('o'), "o"),
             (key(KeyCode::Enter, NONE), "that key"),
         ] {
             assert_eq!(pressed(&mut modes, &[letter('2'), refused]), [], "{said}");

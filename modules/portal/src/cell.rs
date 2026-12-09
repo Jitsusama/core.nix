@@ -786,6 +786,23 @@ impl Joined {
         self.left(&mut screen, owed);
     }
 
+    /// Takes the window's own cursor to the selection's other end, as
+    /// `o` does while his editor selects: what's selected stays, the
+    /// keys then moving the end they hadn't, and the view goes after
+    /// the cursor as it goes after a key's. The column a run of j and
+    /// k kept is let go, as Vim's is. Nothing with no selection.
+    pub fn other_end(&self) {
+        let mut screen = self.screen.lock();
+        let owed = self.hold(&mut screen, Instant::now());
+        seat(&mut screen);
+        self.moved.store(true, Ordering::Relaxed);
+        self.wanted.store(NOWHERE, Ordering::Relaxed);
+        select::other(&mut screen);
+        let hidden = self.hidden(&screen);
+        view::bring(&mut screen, &hidden, &self.bare);
+        self.left(&mut screen, owed);
+    }
+
     /// Puts out the selection, where the screen holds one.
     pub fn unselect(&self) {
         let mut screen = self.screen.lock();
@@ -2098,6 +2115,66 @@ mod tests {
             ("line 31\nline 32\n", Picked::Lines(2)),
             "M took no selection with it"
         );
+    }
+
+    #[test]
+    fn o_goes_to_the_selection_s_other_end_the_view_after_it_and_the_keys_move_that_end() {
+        let script = "i=1; while [ $i -le 60 ]; do echo line $i; i=$((i+1)); done; \
+                      printf end; sleep 30";
+        let (joined, _, _) = shown_in(script, "end", TALL);
+        joined.stand(true);
+        joined.go(Motion::Up, 30);
+        let after = |what: &str, line: &str, back: usize| {
+            assert_eq!(
+                (stood(&joined).1.as_str(), joined.back()),
+                (line, back),
+                "after {what}"
+            );
+        };
+        // With nothing selected it moves nothing.
+        joined.other_end();
+        after("o with nothing selected", "line 31", 24);
+        joined.select(Span::Lines);
+        joined.go(Motion::Down, 20);
+        after("twenty j", "line 51", 4);
+        // Where it began is off the view by then, which goes after
+        // the cursor as it does after a yank: that line in the middle.
+        joined.other_end();
+        after("o", "line 31", 24);
+        assert_eq!(
+            joined.picked(),
+            Some(Picked::Lines(21)),
+            "o changed what's held"
+        );
+        // The keys then move the end they hadn't.
+        joined.go(Motion::Up, 1);
+        assert_eq!(joined.picked(), Some(Picked::Lines(22)), "k after o");
+        joined.other_end();
+        after("o again", "line 51", 4);
+        let (text, picked) = joined.yanked().expect("a selection to yank");
+        assert_eq!(picked, Picked::Lines(22), "the yank's own count");
+        assert!(
+            text.starts_with("line 30\n") && text.ends_with("line 51\n"),
+            "the yank copied {text:?}"
+        );
+    }
+
+    #[test]
+    fn o_lets_go_of_the_column_a_run_of_j_and_k_kept_as_vim_s_does() {
+        let script = "printf 'abcdef\\nabc\\nabcdef\\nend'; sleep 30";
+        let (joined, _, _) = shown_in(script, "end", TALL);
+        joined.stand(true);
+        joined.go(Motion::Up, 3);
+        joined.go(Motion::LineEnd, 1);
+        joined.go(Motion::Down, 1);
+        assert_eq!(stood(&joined), ((2, 1), "abc".to_owned()), "after j");
+        // The longer line's column is wanted still, until `o`: the
+        // cursor stays on the one line selected, and `j` then keeps
+        // the column it's in.
+        joined.select(Span::Lines);
+        joined.other_end();
+        joined.go(Motion::Down, 1);
+        assert_eq!(stood(&joined), ((2, 2), "abcdef".to_owned()), "j after o");
     }
 
     #[test]
