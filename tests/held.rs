@@ -647,3 +647,81 @@ fn how_a_hold_ended_keeps_what_its_record_last_counted() {
         "since its last left, after it began: {left}"
     );
 }
+
+// Joel, 9 December 2026: two of his sessions on other machines lost
+// their windows and nothing said which; every session he had was on
+// a holder from before the count, which says none. The join keeps
+// the count where its holder can't, by a mark the kernel lets go the
+// moment the join dies: killed outright, it writes nothing as it
+// goes, and what is held reads one fewer at once.
+#[test]
+fn a_join_of_a_hold_that_counts_nothing_is_counted_until_it_is_killed() {
+    use std::os::unix::net::UnixListener;
+    let home = short_home();
+    let held = home.path().join("r/mycelium/harbour.held");
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&held)
+        .expect("its folder of holds is made");
+    // A hold as a holder from before the count keeps one: this
+    // process stands in for its holder, and listens as it would.
+    let record = serde_json::json!({
+        "id": "e0d1", "command": ["pi"], "folder": home.path(),
+        "holder": std::process::id(), "pid": std::process::id(),
+        "since": "2026-12-08T20:16:00Z",
+    });
+    fs::write(held.join("e0d1.json"), record.to_string()).expect("its record");
+    let listener = UnixListener::bind(socket(&held, "e0d1")).expect("its socket");
+    let joins = || {
+        let join = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+            .env("HOME", home.path())
+            .env("XDG_RUNTIME_DIR", home.path().join("r"))
+            .env("XDG_STATE_HOME", home.path().join("s"))
+            .env_remove("AGENTS_RUNTIME_DIR")
+            .env_remove("MYCELIUM_WORKER_SOCKET")
+            .args(["--realm", "harbour", "attach", "e0d1"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("a join starts");
+        let (joined, _) = listener.accept().expect("it joins");
+        (Running(join), joined)
+    };
+    // What `holds` says is joined to it, once it says `wanted`.
+    let counted = |wanted: Option<u64>| {
+        let asked = Instant::now();
+        loop {
+            let listed = mycelium_in(home.path(), &["holds"]);
+            let said: Option<serde_json::Value> = String::from_utf8_lossy(&listed.stdout)
+                .lines()
+                .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+                .find(|one| one["id"] == "e0d1");
+            let joined = said.as_ref().and_then(|one| one["joined"].as_u64());
+            if let Some(one) = said.as_ref().filter(|_| joined == wanted) {
+                return one.clone();
+            }
+            assert!(
+                asked.elapsed() < PATIENCE,
+                "the hold never counted {wanted:?} joined; it said {said:?}"
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    };
+    assert_eq!(counted(None)["joined"], serde_json::Value::Null, "none yet");
+
+    let (first, _first_joined) = joins();
+    counted(Some(1));
+    let (second, _second_joined) = joins();
+    counted(Some(2));
+    // Killed outright, as no program can answer.
+    drop(first);
+    counted(Some(1));
+    drop(second);
+    let after = counted(None);
+    assert!(
+        after.get("joined").is_none() && after.get("unjoined_since").is_none(),
+        "with no node to say when the last left it is not known, never nobody: {after}"
+    );
+}
