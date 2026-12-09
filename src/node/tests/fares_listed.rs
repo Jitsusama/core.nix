@@ -223,3 +223,37 @@ async fn where_no_person_works_a_word_refused_says_so() {
         "the step that refused: {refused}"
     );
 }
+
+// An end a listing told is its link's end for as long as it runs,
+// started when it had: what it said of a line held back counts no
+// longer once its id is another process's, or no process's.
+#[test]
+fn an_end_a_listing_told_ends_its_link_while_it_runs_started_as_it_had() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let [end, _, _, unlisted] = ends();
+    let shared = listing(dir.path(), &login(), &[end]);
+    let ends_yet = |process: &Ender| shared.ends_yet("tern", process, &Starts::new());
+    let said = Ender::Listed(end, STARTED.to_owned());
+    assert!(ends_yet(&said), "the one that said so, running still");
+    assert!(
+        !ends_yet(&Ender::Listed(end, "Wed Dec 9 10:00:01 2026".to_owned())),
+        "another process that took its id since"
+    );
+    assert!(
+        !ends_yet(&Ender::Listed(unlisted, STARTED.to_owned())),
+        "one that runs no longer"
+    );
+    // One listing answers for every end of a look: a second would
+    // say the id is another process's by now.
+    let starts = Starts::new();
+    assert!(shared.ends_yet("tern", &said, &starts));
+    crate::stand_in::program(
+        &dir.path().join("tools/bin/ps"),
+        &format!("#!/bin/sh\necho '{end} Wed Dec 9 10:00:01 2026'\n"),
+    );
+    assert!(
+        shared.ends_yet("tern", &said, &starts),
+        "the listing was asked once"
+    );
+    assert!(!ends_yet(&said), "and the next look lists again");
+}
