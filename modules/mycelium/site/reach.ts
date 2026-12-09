@@ -101,7 +101,11 @@ type Reading = {
   readonly networks: readonly Network[];
   readonly cells: readonly Cell[];
   /** Which cell made which, as the node knows it (lineage.ts). */
-  readonly made?: readonly { readonly cell: string; readonly by: string }[];
+  readonly made?: readonly {
+    readonly cell: string;
+    readonly by: string;
+    readonly asked?: true;
+  }[];
   /** The ties the node serves, or none where it says nothing of them. */
   readonly ties?:
     | readonly { readonly ends: readonly [string, string]; readonly strength: number }[]
@@ -237,9 +241,12 @@ function hangsFrom(maker: string, cell: string, model: Model): boolean {
 
 /**
  * The cells a map laid out by its cells laid out wrongly, each with why:
- * one the node says a drawn cell made, the first said of it, that isn't
- * drawn standing by that maker, and one drawn alone though a tie of any
- * strength joins it to a cell drawn. None on a map laid out otherwise.
+ * one the node says a drawn cell made, the first said of it, that is
+ * drawn standing neither by that maker nor by a cell said to have asked
+ * for it, where the maker doesn't hang from it; one only said to have
+ * been asked for that stands by no asker, where none hangs from it; and
+ * one drawn alone though a tie of any strength joins it to a cell drawn.
+ * None on a map laid out otherwise.
  */
 function mislaid(reading: Reading, model: Model): Map<string, Why> {
   const wrong = new Map<string, Why>();
@@ -252,14 +259,29 @@ function mislaid(reading: Reading, model: Model): Map<string, Why> {
     const drawn = model.byAddress.get(address);
     return drawn !== undefined && drawn.kind !== "receptor";
   };
-  const judged = new Set<string>();
-  for (const { cell, by } of reading.made ?? []) {
-    const drawn = model.byAddress.get(cell);
-    if (judged.has(cell) || !drawn || !woven(cell) || !woven(by) || cell === by) {
+  // A cell's maker and its asker may both be said: it stands by its
+  // asker where the weave could hang it there, else by its maker
+  // (weave.ts). An asker hanging from the cell excuses only a cell with
+  // no maker said, since one with a maker then stands by that.
+  const said = new Map<string, { maker: string | undefined; askers: string[] }>();
+  for (const each of reading.made ?? []) {
+    if (!(woven(each.cell) && woven(each.by)) || each.cell === each.by) {
       continue;
     }
-    judged.add(cell);
-    if (drawn.stem?.from !== by && !hangsFrom(by, cell, model)) {
+    const its = said.get(each.cell) ?? { maker: undefined, askers: [] };
+    if (each.asked) {
+      its.askers.push(each.by);
+    } else {
+      its.maker ??= each.by;
+    }
+    said.set(each.cell, its);
+  }
+  for (const [cell, { maker, askers }] of said) {
+    const from = model.byAddress.get(cell)?.stem?.from;
+    const refused = (by: string): boolean => hangsFrom(by, cell, model);
+    const byAsker = from !== undefined && askers.includes(from);
+    const byMaker = maker === undefined ? askers.some(refused) : from === maker || refused(maker);
+    if (!(byAsker || byMaker)) {
       wrong.set(cell, "apart from its maker");
     }
   }

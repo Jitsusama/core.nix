@@ -6,7 +6,9 @@ that a basin's machines are drawn as one stand, `fed.test.ts` what the map keeps
 a receptor feeding a cell something, and for how long, `woven.test.ts` how a network of
 ties is kept and which of its ties join its cells, `lineage.test.ts` who started
 each cell and what it split from, `weave.test.ts` which cell each stands by
-and that it keeps standing there while who talks most shifts, `sow.test.ts`
+and that it keeps standing there while who talks most shifts,
+`asked.test.ts` that a cell stands by the cell its start said asked for it
+where that unseats no other cell, `sow.test.ts`
 that a word heard late seats each cell as one heard at once does, and that
 no other reading moves a seated cell, `groups.test.ts` where a cell in no
 network is drawn, `names.test.ts` what each cell is called,
