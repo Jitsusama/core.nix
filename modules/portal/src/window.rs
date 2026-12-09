@@ -2960,8 +2960,8 @@ mod tests {
         opened.type_in(" ?");
         lists(&opened, "Space ?");
         opened.type_in("ZZ");
-        // The command lists them over a list that floats too, which
-        // is forgotten for them.
+        // The command lists them over a list that floats too, in
+        // that list's place.
         let went = Instant::now();
         opened.type_in(":ls");
         opened.returns(went);
@@ -2976,6 +2976,11 @@ mod tests {
         opened.type_in("j");
         let leaves = "Shift+Escape   Take the keys from the cell";
         assert_eq!(opened.rested_on(), leaves);
+        // The node's word of its cells moves nothing here: the
+        // choice stays on its key.
+        let heard = Told::Node(Heard::Answer(json!({"changed": []})));
+        opened.window.hear(heard).expect("it hears");
+        assert_eq!(opened.rested_on(), leaves, "the node moved the choice");
         let place = "while the cell has the keys";
         assert_eq!(
             previewed(&opened, "Shift+Escape")[..4],
@@ -3016,6 +3021,13 @@ mod tests {
         assert!(
             named.starts_with("Keys  ") && named.ends_with(&format!("  {all}")),
             "{named:?}"
+        );
+        let holds = "every key here, under where it works";
+        let said = opened.rows().iter().any(|row| row.contains(holds));
+        assert!(
+            said,
+            "the list isn't said to hold them: {:#?}",
+            opened.rows()
         );
         opened.type_in(":q");
         opened.returns(went + Duration::from_secs(8));

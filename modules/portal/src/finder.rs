@@ -275,7 +275,6 @@ impl Keyed for Found {
     fn over(&self, key: &str) -> bool {
         match self {
             Self::Cell(cell) => lines::under(key, &cell.address),
-            Self::Help(row) => row.pressed.is_none() && help::under(key, &row.key),
             _ => false,
         }
     }
@@ -3056,6 +3055,26 @@ mod tests {
         let (rows, _) = drawn(80, 24, &Shows { chosen: 0, ..shows });
         let said: Vec<&str> = rows[14..17].iter().map(|row| row.trim()).collect();
         assert_eq!(said, ["While the cell has the keys", "3 keys", ""]);
+        // One key under a place is counted as one, and a word no
+        // key holds is said to find none.
+        let one = help::answering("shift+escape");
+        let one: Vec<Found> = one.into_iter().map(Found::Help).collect();
+        let alone = Shows {
+            typed: "shift+escape",
+            found: &one,
+            chosen: 0,
+            ..shows
+        };
+        let (rows, _) = drawn(80, 24, &alone);
+        assert_eq!(rows[3].trim(), across("Keys", &format!("2 of {all}")));
+        assert_eq!(rows[15].trim(), "1 key");
+        let none = Shows {
+            typed: "no key says this",
+            found: &[],
+            ..alone
+        };
+        let (rows, _) = drawn(80, 24, &none);
+        assert_eq!(rows[6].trim(), "no key answers that");
         // A key at a page's head stands under no row of its place's,
         // and ends in where it works; the next row doesn't.
         let (rows, _) = drawn(80, 24, &Shows { chosen: 8, ..shows });

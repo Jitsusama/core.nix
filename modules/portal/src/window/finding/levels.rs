@@ -255,11 +255,11 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Floats the finder on the portal's own keys, as `:help` opens
-    /// a page in his editor: over whatever list was floating, which
-    /// is forgotten, the choice on the first place keys work in and
-    /// the keys the list's from the first.
+    /// a page in his editor: in the place of whatever list was
+    /// floating, as if he had gone out of that one and in to this,
+    /// the choice on the first place keys work in and the keys the
+    /// list's from the first.
     pub(in crate::window) fn lists_keys(&mut self) {
-        self.forgets();
         self.finding.lists = Lists::Keys;
         self.choose(Step::First);
     }

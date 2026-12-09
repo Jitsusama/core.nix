@@ -86,12 +86,6 @@ impl Row {
     }
 }
 
-/// Whether `key` is that of a key's row under the row of `place`.
-pub fn under(key: &str, place: &str) -> bool {
-    let chord = key.strip_prefix(place);
-    chord.is_some_and(|chord| chord.starts_with('\n'))
-}
-
 /// The keys as rows, in the file's order: each chord, what it does
 /// and where it works.
 fn read(every: &[[String; 3]]) -> Vec<Row> {
@@ -209,7 +203,7 @@ mod tests {
         let mut last = None;
         for row in &rows {
             if row.pressed.is_none() {
-                let listed = keys.iter().filter(|key| under(&key.key, &row.key));
+                let listed = keys.iter().filter(|key| key.place == row.place);
                 assert_eq!(listed.count(), row.holds, "{} keys", row.says);
                 last = Some(row);
             } else {
@@ -241,13 +235,6 @@ mod tests {
         let asked = found("asks whether");
         assert_eq!(chords(&asked), ["Return", "Escape"]);
         assert_eq!(found("no key says this"), [], "a word no key holds");
-    }
-
-    #[test]
-    fn a_key_s_row_is_under_its_own_place_and_no_other() {
-        assert!(under("in the finder\nReturn", "in the finder"));
-        assert!(!under("in the finder's list\nj", "in the finder"));
-        assert!(!under("in the finder", "in the finder"), "a place itself");
     }
 
     #[test]
