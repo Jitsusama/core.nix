@@ -3956,6 +3956,68 @@ pub(super) mod tests {
         );
     }
 
+    // Our council on the look leaving silent and cordoned ground out
+    // (9 December 2026): nothing held the one new move it makes, a
+    // session going to a worker past the person's cloud ground left
+    // out so, nor that a worker gone silent is left out as a room is.
+    #[test]
+    fn a_session_goes_to_a_worker_past_cloud_ground_silent_or_cordoned() {
+        let worker = |name: &str, cpu: f64| {
+            let mut worker = laptop(name, cpu);
+            worker.worker = true;
+            worker.declared.as_mut().expect("declared").takes_carries = true;
+            worker.declared.as_mut().expect("declared").starts_carried = StartsCarried::Yes;
+            worker
+        };
+        let idle = || with_free(a_room("tern", 4.6), 64, 100);
+        for room in [unheard(idle()), cordoned(idle())] {
+            let realm = vec![
+                machine("skiff", 86.0),
+                room,
+                with_free(worker("osprey", 20.0), 16, 10),
+            ];
+            assert_eq!(
+                carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+                Some(("s1", "osprey")),
+                "the worker takes it, the room left out"
+            );
+        }
+        let alone = vec![machine("skiff", 86.0), unheard(worker("osprey", 4.6))];
+        assert_eq!(
+            why_not(&chose(&alone, &[cell("s1")], &hot_for(&alone, 11))),
+            "\"osprey hasn't said its room lately, so nothing shows a session carried there \
+             would start\"",
+            "a worker gone silent takes none"
+        );
+    }
+
+    // The same council: silence was held only at ten minutes behind.
+    // A room is heard as placement hears one, within three minutes
+    // either way of the look, and one both silent and cordoned is said
+    // as silent, which is what its reader can mend first.
+    #[test]
+    fn a_room_is_heard_within_three_minutes_either_way_as_placement_hears_one() {
+        let said = |mins: i64| {
+            let mut room = a_room("tern", 4.6);
+            room.room.as_mut().expect("a room").said_at = ago(mins).to_string();
+            room
+        };
+        for (mins, takes) in [(2, true), (-2, true), (4, false), (-4, false)] {
+            let realm = vec![machine("skiff", 86.0), said(mins)];
+            assert_eq!(
+                carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))).is_some(),
+                takes,
+                "a room that said its room {mins} minutes before the look"
+            );
+        }
+        let both = vec![machine("skiff", 86.0), cordoned(said(4))];
+        assert_eq!(
+            why_not(&chose(&both, &[cell("s1")], &hot_for(&both, 11))),
+            "\"tern hasn't said its room lately, so nothing shows a session carried there \
+             would start\""
+        );
+    }
+
     // Round 000083, F1: placement ranks a machine kept lively within its
     // ceiling after every other heard with room, and easing ranks the
     // same way. A cordoned room takes no session, so beside one alone
