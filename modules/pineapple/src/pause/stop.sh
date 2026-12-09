@@ -366,9 +366,13 @@ resume)
 	# starts the stop never refused, though it reached another: only a
 	# stop made before each noted its realms says nothing of which it
 	# refused, and is let go whole. A refused resume writes no mark and
-	# is asked again.
-	if [ -e "$resumed" ] || [ -e "$kept" ] ||
-		{ [ -e "$noted" ] && [ ! -e "$stopped" ]; }; then
+	# is asked again. Starts the stop itself refused are let go whatever
+	# says they were refused before it: a stop run here twice, as one
+	# whose plan named this machine twice was, found on its second run
+	# the starts its first had refused, and a script before this one
+	# kept those as refused before the stop.
+	if [ -e "$resumed" ] ||
+		{ [ ! -e "$stopped" ] && { [ -e "$kept" ] || [ -e "$noted" ]; }; }; then
 		: >"$resumed"
 		sweep
 		exit 0
@@ -386,11 +390,17 @@ resume)
 	# Starts refused before the stop are kept so through its resume. A
 	# list's own complaint is dropped, since its failing is read as a
 	# list that doesn't say, and starts that aren't said refused are
-	# asked refused, which is harmless twice.
+	# asked refused, which is harmless twice. Where this stop's own mark
+	# is there it ran here before, and the starts it finds refused are
+	# the ones it refused then: nothing is kept, and it ends well as it
+	# is.
 	found
 	l=$("$m" starts list "$@" 2>/dev/null) || l=
 	says true "$l"
 	if [ "$said" = yes ]; then
+		if [ -e "$stopped" ]; then
+			exit 0
+		fi
 		: >"$kept"
 		exit 0
 	fi
