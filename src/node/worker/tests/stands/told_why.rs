@@ -88,7 +88,7 @@ async fn a_lead_told_alone_on_a_short_reading_is_told_that_it_is_alone() {
     assert!(
         said[0].1.contains(
             "so it did not check that a session answers to that orchestrator, whom alone \
-             this is told: the book of starts names nobody else for its hold."
+             this is told: the book of starts names no other cell to tell for its hold."
         ),
         "and the notice says so: {}",
         said[0].1
@@ -236,6 +236,32 @@ async fn a_lead_a_read_session_answers_to_on_a_short_reading_is_told_as_unchecke
             .1
             .contains("so it did not check that a session answers to that orchestrator"),
         "it says what it left undone: {}",
+        said[0].1
+    );
+}
+
+// The log's line of a lead told alone was mended to say the book
+// names no other cell to tell; the notice that lead reads still
+// said the book names nobody else, where it names the seat itself
+// (council 000061). The notice says what the log says.
+#[tokio::test(start_paused = true)]
+async fn a_lead_told_alone_where_the_book_names_the_seat_itself_reads_so_in_its_notice() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    started_alone(&shared, "3WRKR5");
+    short(&shared, &holdings);
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
+    assert_eq!(to, ["peer.lead01"], "the lead it named, alone");
+    assert!(
+        said[0].1.contains(
+            "whom alone this is told: the book of starts names no other cell to tell for \
+             its hold."
+        ),
+        "the notice says the book names no other cell to tell: {}",
         said[0].1
     );
 }
