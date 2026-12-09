@@ -141,7 +141,8 @@ Provider {
                 [said, name, note, side, record.state, record.since, record.every,
                     record.pid, record.machine, record.wanted, record.silent,
                     record.counts?.addressed],
-                () => provider.made(record, place, { name, note, side }));
+                () => provider.made(record, place, { name, note, side,
+                    sought: Listed.soughtBy(record, place) }));
         });
         provider.keptOnly(provider.rowsKept);
         return rows;
@@ -185,7 +186,7 @@ Provider {
         let also = null;
         Object.defineProperty(row, "also", {
             enumerable: true,
-            get: () => also ?? (also = Fuzzy.kept(`${row.note} ${row.side}`))
+            get: () => also ?? (also = Fuzzy.kept(said.sought))
         });
         return row;
     }
@@ -200,7 +201,8 @@ Provider {
         }));
     }
 
-    // Found by its name, or by its note and side (NameOrWords.js).
+    // Found by its name, or by how it stands (NameOrWords.js, ReceptorRows.js's
+    // soughtBy).
     function search(typed) {
         return NameOrWords.found(all, typed);
     }
