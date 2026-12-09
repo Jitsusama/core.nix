@@ -89,9 +89,10 @@ impl<Out: Write> Window<Out> {
     }
 
     /// The buffer on the chosen row of the list of buffers, where
-    /// that's the list floating.
+    /// that's the list floating: once none floats, what a finder
+    /// held is forgotten (`settled`), its list and rows with it.
     fn chosen_buffer(&self) -> Option<String> {
-        let floats = self.sought().is_some() && self.finding.lists == Lists::Buffers;
+        let floats = self.finding.lists == Lists::Buffers;
         let chosen = self.finding.found.get(self.finding.choice.at());
         let cell = chosen.filter(|_| floats)?.cell()?;
         Some(cell.address.clone())

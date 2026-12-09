@@ -59,10 +59,8 @@ pub struct Buffers {
 /// address is passed over.
 fn read(file: &Path) -> Vec<String> {
     let mut kept = String::new();
-    let read = File::open(file).and_then(|file| file.take(LONGEST).read_to_string(&mut kept));
-    if read.is_err() {
-        return Vec::new();
-    }
+    // What can't be read, or isn't text, leaves nothing read.
+    let _ = File::open(file).and_then(|file| file.take(LONGEST).read_to_string(&mut kept));
     let word = |line: &&str| {
         let blank = |c: char| c.is_whitespace() || c.is_control();
         !line.is_empty() && line.len() <= ADDRESS && !line.contains(blank)
