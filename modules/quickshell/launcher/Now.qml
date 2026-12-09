@@ -1564,12 +1564,19 @@ Provider {
     // back on his list said unanswered and was never said again, and one taken came back
     // until its session lowered it (#9078's round). One that doesn't go is said again as
     // its sessions are next heard, a few times at most (LookWants.js's AWAY_TRIES), and is
-    // then his to read again.
+    // then his to read again. One whose want came to ask him something under the same id
+    // is let go, so it's on his list as the ask it is: held, it was neither sent, let go
+    // nor listed until the shell next started (#9099's round).
     property var looksSeenAway: ({})
     onWantLooksHeardChanged: looksSeenBack()
     function looksSeenBack() {
         for (const id of LookWants.saidBack(wantLooksHeard, looksSeenAway, lookAnswers))
             looksSeenAway = LookWants.readAway(looksSeenAway, id, null);
+        for (const id of LookWants.askedBack(wantLooksHeard, looksSeenAway)) {
+            looksSeenAway = LookWants.readAway(looksSeenAway, id, null);
+            console.info(`Now: look ${Presented.quoted(id)}, read while its session's machine `
+                + "was out of reach, asks him something now: it's on his list again");
+        }
         for (const one of LookWants.dueBack(wantLooksHeard, looksSeenAway, lookAnswers)) {
             const kept = looksSeenAway[one.id];
             if (kept.tries >= LookWants.AWAY_TRIES) {
@@ -1585,6 +1592,22 @@ Provider {
             lookSent(one, { value: kept.value, label: kept.label }, true);
         }
     }
+    // One whose send back didn't go is said again a while on too, whether or not its
+    // sessions are heard anew: on a quiet realm nothing changed what's heard, so it stayed
+    // off his list and unsaid with no bound in time (#9099's round). It runs only while
+    // one is due, so three tries end it within a minute.
+    Timer {
+        id: seenBackAgain
+
+        interval: 20000
+        repeat: true
+        running: LookWants.dueBack(provider.wantLooksHeard, provider.looksSeenAway,
+            provider.lookAnswers).length > 0
+        onTriggered: provider.looksSeenBack()
+    }
+
+    // Whether a look read away is owed another try, for a case to see the timer armed.
+    readonly property bool looksBackOwed: seenBackAgain.running
     // Sends `choice` as the answer to look `one`: answerLook's, once it's his own Return's
     // and its session can be reached, then or since. `later` is one sent since, at no Return
     // of his, so a refusal of it is said to the journal alone, never on his foot.

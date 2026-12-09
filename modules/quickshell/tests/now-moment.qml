@@ -1860,6 +1860,38 @@ ShellRoot {
                 && JSON.stringify(now.looksSeenAway) === "{}"
                 && now.looks.waiting.some(one => one.id === choosing.id),
             JSON.stringify([choosing?.id ?? null, sends(fromChoosing), now.looksSeenAway]));
+        // The row says it only shows; the want, under the same id, came to offer a choice.
+        fresh();
+        Sessions.shownBeyondReach = [away(room("ROOMC1", "Room C"))];
+        const showedOnly = reads()[0];
+        Sessions.shownBeyondReach = [away(several)];
+        now.answerLook(showedOnly, seen);
+        expect("and one whose row only showed, come to offer a choice since, keeps none",
+            showedOnly.shows === true && JSON.stringify(now.looksSeenAway) === "{}",
+            JSON.stringify([showedOnly.shows, now.looksSeenAway]));
+
+        const asked = readAway();
+        const fromAsked = agents.answered.length;
+        Sessions.wanting = [several];
+        expect("one held whose want came to ask is sent nothing and is on his list again",
+            sends(fromAsked).length === 0 && JSON.stringify(now.looksSeenAway) === "{}"
+                && now.looks.waiting.some(one => one.id === asked.id),
+            JSON.stringify([sends(fromAsked), now.looksSeenAway,
+                now.looks.waiting.map(one => one.id)]));
+
+        const quiet = readAway();
+        agents.puts = false;
+        const fromQuiet = agents.answered.length;
+        Sessions.wanting = [room("ROOMC1", "Room C")];
+        const owed = [sends(fromQuiet).length, now.looksBackOwed,
+            now.lookAnswers[quiet.id]?.failed ?? null];
+        agents.puts = true;
+        now.looksSeenBack();
+        expect("one whose send back failed is owed another try with nothing heard anew, and"
+            + " owed none once it went",
+            JSON.stringify(owed) === '[1,true,"untaken"]' && sends(fromQuiet).length === 2
+                && now.looksBackOwed === false,
+            JSON.stringify([owed, sends(fromQuiet), now.looksBackOwed]));
 
         const failing = readAway();
         agents.puts = false;
@@ -1893,11 +1925,12 @@ ShellRoot {
 
         const refused = readAway();
         agents.refuses = "a walk is running";
-        const saidBefore = theLauncher.said.length;
+        const saidBefore = JSON.stringify(theLauncher.said);
         const fromRefused = agents.answered.length;
         Sessions.wanting = [room("ROOMC1", "Room C")];
         const refusedOnce = [sends(fromRefused).length, tries(),
-            theLauncher.said.length - saidBefore, refused.id in now.lookAnswers];
+            JSON.stringify(theLauncher.said) === saidBefore ? 0 : 1,
+            refused.id in now.lookAnswers];
         agents.refuses = "";
         Sessions.wanting = [room("ROOMC1", "Room C, Again")];
         expect("one refused before it went, at no Return of his, says nothing on his foot and"

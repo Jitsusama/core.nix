@@ -228,6 +228,15 @@ function saidBack(found, held, answers) {
         .filter(id => answers[id]?.taken === true && !heard.includes(id));
 }
 
+// The ids `held` names whose look `found` hears as one that no longer only shows him
+// something: its session's want came to ask under the same id, so "seen" isn't its answer
+// and it's his to answer, on his list.
+function askedBack(found, held) {
+    return found.waiting.concat(found.reading)
+        .filter(one => held[one.id] !== undefined && one.shows !== true)
+        .map(one => one.id);
+}
+
 // `found`, as looks gives them, less those `held` names (readAway): read while their machine
 // was away, they're on his list no longer, though their sessions' wants are looks still.
 function unseen(found, held) {
