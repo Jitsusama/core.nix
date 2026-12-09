@@ -138,7 +138,10 @@ fn mark_unwritten(why: &str) -> String {
 /// whoever asked couldn't list it: the stop may stand, and a pause
 /// marked undone is held by no look again. That is one more step this
 /// machine couldn't take, so the look that reads the record holds
-/// again where it stands, and finishes the undo where it is resumed.
+/// again where it stands, and finishes the undo where it is resumed:
+/// no machine the stop reached is asked to resume a record that
+/// stands, which it would keep as it stands while it let agents'
+/// starts go, and each is kept to be asked once it reads as resumed.
 fn steps(
     plan: &Plan,
     state: &Path,
@@ -179,26 +182,36 @@ fn steps(
         .as_ref()
         .ok()
         .and_then(|text| serde_json::from_str::<Value>(text).ok());
+    // Standing as a listing would take it: by the id it gives, or
+    // else its file's name, which is this stop's.
+    let stands = said.as_ref().is_some_and(|said| {
+        !resume::ended(said) && said["id"].as_str().is_none_or(|one| one == id)
+    });
     match &read {
         Err(why) if !resume::reads_as_none(why) => failed.push(couldnt(
             "read its stop's record, which holds again if it reads as standing",
             &why.to_string(),
         )),
-        _ if said.as_ref().is_some_and(|said| !resume::ended(said)) => failed.push(
+        _ if stands => failed.push(
             "its stop's record wasn't listed and reads as standing, so it holds again \
              once listed"
                 .to_owned(),
         ),
         _ => {}
     }
+    let unasked = if stands {
+        "its stop's record here reads as standing"
+    } else {
+        "its stop's record here can't be read"
+    };
     let mut took = vec![here(host, failed)];
     let mut machines_left = Vec::new();
     for machine in &machines {
         let one = match &said {
-            Some(said) => reach::elsewhere(plan, runs, machine, said, "resume"),
-            None => Took {
+            Some(said) if !stands => reach::elsewhere(plan, runs, machine, said, "resume"),
+            _ => Took {
                 machine: machine.machine.clone(),
-                failed: vec!["its stop's record here can't be read".to_owned()],
+                failed: vec![unasked.to_owned()],
                 recorded: false,
                 reached: true,
                 realm: machine.realm.clone(),

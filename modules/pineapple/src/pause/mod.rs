@@ -62,11 +62,14 @@ const RETRY_MS: u64 = 60_000;
 
 /// What the daemon minds from one look to the next of stops whose
 /// records can't be written: when each standing stop's starts were
-/// last asked, and what each resumed stop's undo left.
+/// last asked, and what each resumed stop's undo left; and each stop
+/// whose own record a look told as unread and none since has read, by
+/// its id.
 #[derive(Default)]
 struct Minding {
     starts: standing::Minded,
     undone: undoing::Unmarked,
+    unread: Vec<String>,
 }
 
 /// What a machine pauses for a stop on everything, as its config names it.
@@ -179,9 +182,12 @@ pub struct Tended {
     /// read, by its id: it may stand, so it counts among the last
     /// look's stops, and is taken for standing in nothing else.
     pub unread: Vec<String>,
-    /// Whether the look's read of the stops left a record, or their
-    /// folder's listing, unread, whichever stop's it is: no end of a
-    /// record told unread is said at such a look.
+    /// Whether the look's read of the stops left unread the record
+    /// of a stop in `unread`, or of one a look before had there where
+    /// whoever tends minds that from look to look, its listing not
+    /// reaching it among them: no end of a record told unread is said
+    /// at such a look. Another record unread there, as an undone
+    /// stop's, of which nothing is told, holds no end back.
     pub left_unread: bool,
     /// How each machine took each resume, by its stop's id.
     pub took: Vec<(String, Vec<Took>)>,
@@ -266,10 +272,7 @@ fn tend_minding(
     };
     let (stops, unread) = resume::read(&state.join("stops"));
     let standing: Vec<String> = stops.into_iter().map(|stop| stop.id).collect();
-    let mut tended = Tended {
-        left_unread: unread.any(),
-        ..Tended::default()
-    };
+    let mut tended = Tended::default();
     let mut starts = standing::Gathered::default();
     let mut records: Vec<Value> = pauses(state).into_iter().map(|one| one.1).collect();
     // What the look couldn't read of a record's stop. One that was
@@ -353,6 +356,13 @@ fn tend_minding(
     }
     let Tended { froze, missed, .. } = &mut tended;
     missed.retain(|unit| !froze.contains(unit));
+    for id in &tended.unread {
+        if !minded.unread.contains(id) {
+            minded.unread.push(id.clone());
+        }
+    }
+    minded.unread.retain(|id| unread.of(&file_of(id)).is_some());
+    tended.left_unread = !minded.unread.is_empty();
     Ok(tended)
 }
 

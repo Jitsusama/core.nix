@@ -118,12 +118,6 @@ impl Unread {
         own.map(|(_, why)| Missed::Record(why))
             .or_else(|| folder().map(Missed::Folder))
     }
-
-    /// Whether anything went unread, a record or the folder's listing.
-    #[must_use]
-    pub fn any(&self) -> bool {
-        self.folder.is_some() || !self.records.is_empty()
-    }
 }
 
 /// Whether `why`, which a record's read gave, says what is there is no

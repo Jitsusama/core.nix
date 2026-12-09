@@ -95,4 +95,13 @@ fn a_stops_record_unread_is_told_on_one_line_whatever_its_stop_is_called() {
         "a stop's name, as its record here gives it, writes no journal line of its \
          own in what is told of it: {unread:?}"
     );
+    let long = crate::pause::standing::unread(
+        &"stop-all-1".repeat(500),
+        crate::resume::Missed::Record(&why),
+    );
+    assert!(
+        long.why.chars().count() < 2_000,
+        "and a name however long is cut where it is named and where its file is: {}",
+        long.why.chars().count()
+    );
 }

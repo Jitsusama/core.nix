@@ -558,8 +558,8 @@ const UNREAD: &str = "stop's record";
 ///
 /// [`settle`]: super::settle
 pub(super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
-    let kept = format!("stops/{}.json in pineapple's state folder", file_of(id));
-    let id = one_line(id, " ");
+    let (id, kept) = (one_line(id, " "), one_line(&file_of(id), "-"));
+    let kept = format!("stops/{kept}.json in pineapple's state folder");
     let told = match missed {
         Missed::Record(why) => couldnt(
             &format!("read the record of the stop {id}, {kept}"),
