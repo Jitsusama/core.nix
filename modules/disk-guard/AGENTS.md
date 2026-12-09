@@ -1191,12 +1191,42 @@ or launchd, and [`home.nix`][2] the account's.
   charged and not saving power, no writers' hold stands and no disk is
   nearly full, since it keeps its runs on one, a few bytes a run. Under
   way, it stands down as a writers' hold begins or the hours end,
-  through the tally too, and goes on from the subvolumes it finished. It
+  through the tally too, and goes on from the subvolumes it finished.
+  A count also watches the kernel's own word that the disk is under a
+  balance or another operation that moves its blocks
+  (`exclusive_operation`; a paused balance moves nothing), since a run
+  read where it was and again where it went would be counted twice. It
+  looks before it begins, as it reads and tallies, and once more as it
+  ends. Its looks as it goes are no more than five a second and only
+  as frequent as its own asks whether to stop, so a move that begins
+  and ends between two of them is found by what it leaves: every
+  relocation makes a file in one tree of the disk before it moves a
+  run, and the count takes that tree's stamp first and compares it
+  last. An operation seen at any look, or a stamp that changed, ends
+  the count failed, with nothing tallied or kept but the subvolumes it
+  finished, and each of those is read again if what moved was its,
+  since a relocation restamps the subvolume; the VM test holds a real
+  kernel to both. The kernel's own reclaim of nearly empty chunks
+  (`modules/btrfs`) takes the same word as a balance, at any hour, so
+  on a disk freed and filled all night a count may be stood down each
+  time it begins: nothing wrong is kept, and the account says how old
+  it is. The guard begins no count while a root's disk is being moved
+  nor until five minutes after it last saw it so, since a night's
+  balance is a dozen short ones (`src/moving.rs`). It asks only while
+  a count is otherwise due, so the first count after a hold, the start
+  of its hours or a start of the guard may begin straight after a
+  move and be stood down by its own watch; it says the wait as it
+  begins and each hour it goes on. An operation on one disk holds back
+  the count of every disk. A root that is a link names no disk, so a
+  disk no other root is on isn't counted by night, which the guard
+  says once. A balance of the metadata gives every subvolume a new
+  stamp, so the count after it reads them all once. It
   journals a `walk` line for step `account` with what it read, cut short
   where it stood down or failed; one that failed is tried again the
   next night. `sudo disk-guard account --count` counts at once: a count
   holds its disk's `lock`, so one asked for while another runs ends 75,
-  and a disk that isn't Btrfs ends 69 with nothing made. The result is
+  as does one the disk is moved before or under, and a disk that
+  isn't Btrfs ends 69 with nothing made. The result is
   `account.json` in the machine's state folder, kept through a start of
   the guard and read by any account, as its status file is: it names
   every class and every thing straight in an `each` root with its bytes,
@@ -1511,6 +1541,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/accounting.rs`       | a disk's own lines and what holds its data, by class      |
 | `src/counting.rs`         | a Btrfs disk counted from its trees, unchanged ones unread |
 | `src/places.rs`           | the class and item a file's runs are counted in          |
+| `src/moving.rs`           | whether a balance moves a disk, and a count's watch of it |
 | `src/runs.rs`             | files of runs, and the tally that counts each run once   |
 | `src/tree_search.rs`      | what a Btrfs tree search's items say, and the searches   |
 | `src/activity.rs`, `locks.rs` | whether something is in use                          |

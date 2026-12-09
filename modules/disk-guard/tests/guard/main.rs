@@ -19,6 +19,8 @@ mod config;
 mod coredumps;
 mod counting;
 #[cfg(target_os = "linux")]
+mod counting_by_night;
+#[cfg(target_os = "linux")]
 mod daemon;
 mod dead;
 mod decide;
@@ -56,6 +58,7 @@ mod macos;
 #[cfg(target_os = "linux")]
 mod marks;
 mod memorystatus;
+mod moving;
 mod nix_builds;
 #[cfg(target_os = "linux")]
 mod nix_database;

@@ -228,6 +228,75 @@ def test_a_disk_that_isnt_btrfs_is_refused_before_anything_is_kept_for_it(
     assert laid_out.succeed("ls /var/lib/disk-guard/account | wc -l").strip() == "1"
 
 
+def moves_stamp(machine: BaseMachine) -> str:
+    """Give the stamp, as the disk keeps it, of the tree its runs are moved through."""
+    machine.succeed("btrfs filesystem sync /home")
+    disk = "$(findmnt -no SOURCE /home | cut -d[ -f1)"
+    roots = machine.succeed(f"btrfs inspect-internal dump-tree -t root {disk}").splitlines()
+    at = next(n for n, line in enumerate(roots) if "(DATA_RELOC_TREE ROOT_ITEM" in line)
+    return roots[at + 1].strip()
+
+
+def shares_as_laid(said: dict[str, Any]) -> None:
+    """Hold an account to the run the two work trees share, counted once where it lies."""
+    assert item(said, "work trees", "a") == (0, 8 * MIB), said
+    assert item(said, "work trees", "b") == (4 * MIB, 8 * MIB), said
+    assert said["shared_between_classes_bytes"] == 0, said
+    assert said["uncounted_bytes"] < 2 * MIB, said
+
+
+def test_a_count_after_a_balance_reads_each_subvolume_again_and_counts_each_run_once(
+    laid_out: BaseMachine,
+) -> None:
+    """A balance restamps what it moves, so runs kept from before one are never counted."""
+    shares_as_laid(counted(laid_out))
+    before = moves_stamp(laid_out)
+    laid_out.succeed("btrfs balance start --full-balance /home")
+    # What a count takes first and compares last: another once the disk was moved.
+    assert moves_stamp(laid_out) != before, before
+    shares_as_laid(counted(laid_out))
+    assert last_count(laid_out)["read"] == SUBVOLUMES, last_count(laid_out)
+
+
+def test_no_count_is_kept_while_a_balance_moves_the_disk_by_hand_or_by_night(
+    laid_out: BaseMachine,
+) -> None:
+    """A count beside a balance is told to try again or waits, keeps nothing, and counts after."""
+    counted(laid_out)
+    # One balance after another, since a small disk's is over in a moment, and a loop that
+    # ends fails, so it reads as one that died. A unit's own path names no program, so each
+    # is named whole.
+    balance = "$(command -v btrfs) balance start --full-balance /home"
+    balancing = f'$(command -v sh) -c "while {balance}; do :; done; exit 1"'
+    laid_out.succeed(f"systemd-run --unit=moves-the-disk {balancing}")
+    # Asked with each wait: a wait beside a loop that died proves nothing.
+    moved = "systemctl is-active moves-the-disk.service"
+    try:
+        # The driver's shell ends at a command that fails, so how the count ended is kept. A
+        # count that fell whole between two balances is asked again.
+        count = f"{GUARD} account --count /home > /run/refused 2>&1"
+        ended = f"ended=0; {count} || ended=$?; test $ended -eq {TRY_AGAIN}"
+        asked = f"{moved} && touch /run/asked && {{ {ended}; }}"
+        refused = f"{asked} && test ! {KEPT} -nt /run/asked"
+        laid_out.wait_until_succeeds(refused, timeout=SOON)
+        said = laid_out.succeed("cat /run/refused")
+        assert "moves what a count reads" in said, said
+        # The guard's own count, due at once with no account kept, outlasts the moment between
+        # two balances: it waits, or stands down as it is moved. The runs it kept stay, read
+        # at their places from before these balances.
+        laid_out.succeed(f"rm {KEPT}")
+        laid_out.succeed("systemctl restart disk-guard.service")
+        waits = "waits for the balance|stands down, to begin again once the disk is still"
+        said_so = f"{moved} && journalctl -u disk-guard.service --grep '{waits}'"
+        laid_out.wait_until_succeeds(said_so, timeout=SOON)
+        laid_out.succeed(f"test ! -e {KEPT}")
+        laid_out.succeed(moved)
+    finally:
+        # A loop that died is stopped already, which is the first failure's to say.
+        laid_out.execute("systemctl stop moves-the-disk.service")
+    shares_as_laid(counted(laid_out))
+
+
 def test_the_accounts_guard_keeps_the_days_most_swap_in_use(laid_out: BaseMachine) -> None:
     """The account's guard keeps the day's most swap in use, which its account then says."""
     laid_out.wait_for_unit("disk-guard.service", "joel")

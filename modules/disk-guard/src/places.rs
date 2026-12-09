@@ -43,6 +43,10 @@ pub enum Entry<'a> {
 pub trait Trees {
     /// Every subvolume that stands.
     fn subvolumes(&self) -> io::Result<Vec<Subvolume>>;
+    /// The stamp of the tree the kernel moves the disk's runs through
+    /// (`crate::tree_search::MOVES`): another once a balance or the like
+    /// has begun to move a block of the disk, however briefly.
+    fn moves(&self) -> io::Result<(u64, u64)>;
     /// The folder `inode` lies in, in the subvolume `tree`, and its name
     /// there, or none where it has no name left.
     fn folder_of(&self, tree: u64, inode: u64) -> io::Result<Option<(u64, OsString)>>;
