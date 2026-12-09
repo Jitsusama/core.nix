@@ -6,8 +6,8 @@ use std::fs::TryLockError;
 use std::time::Duration;
 
 /// What a holder waited out in 20 ms is said to have been.
-const KEPT: &str = "another still holds it after 20ms, and a folder asked for here in the \
-                    next minute is waited for no longer than 50ms";
+const KEPT: &str = "another still holds it after 20ms, and for the next minute, or until one \
+                    is taken, a folder asked for here is waited for no longer than 50ms";
 
 /// Whether `folder` is held now, as another open of it finds it.
 fn held_now(folder: &Path) -> bool {
@@ -51,21 +51,27 @@ fn a_folder_still_held_once_its_wait_is_up_is_gone_on_without_which_is_said_once
     let wait = Duration::from_millis(20);
     let (gone_on, said, _) = placing(None, || hold::within(&folder, wait));
     let names = unheld(&folder, KEPT);
-    let asked = hold::tests::found_held();
+    let (asked, again) = (hold::tests::found_held(), hold::tests::asked_held());
     assert!(
         !gone_on.holds() && said == [names.clone()],
         "what waited out a holder that kept the folder goes on without the hold, \
          and says so: {gone_on:?} {said:?}"
     );
     // The next asks on this thread, as for a resume's later records.
-    let (again, said, _) = placing(None, || [alone(&folder), alone(&folder)]);
+    let (unheld, said, _) = placing(None, || [alone(&folder), alone(&folder)]);
+    let again = hold::tests::asked_held() - again;
     assert!(
-        again.iter().all(|one| !one.holds())
+        unheld.iter().all(|one| !one.holds())
             && said.is_empty()
             && hold::tests::found_held() == asked + 2
             && held_now(&folder),
-        "a thread that waited a holder out asks for each record after, waits the \
-         less for it and says no more: {again:?} {said:?}"
+        "a thread that waited a holder out asks for each record after and says no \
+         more: {unheld:?} {said:?}"
+    );
+    assert!(
+        (4..=2 * hold::tests::brief_asks()).contains(&again),
+        "and it waits the less for each: it asks again through no more than its \
+         brief wait, where the whole would have it ask a thousand times: {again}"
     );
     drop(other);
     assert!(

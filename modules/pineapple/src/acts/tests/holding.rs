@@ -52,15 +52,17 @@ fn a_press_a_widening_and_a_resume_each_wait_while_another_holds_the_folder() {
         let (found, waits) = std::sync::mpsc::channel();
         let (state, asked) = (dir.clone(), said.clone());
         let acting = std::thread::spawn(move || {
+            // Let go on the press's own thread before it asks again,
+            // so a folder held at its syncs is held by the press.
             placed::waiting(move || {
                 let _ = found.send(());
+                drop(held);
             });
             placed::held(|| press(&state, &asked, 20, &Words::default()))
         });
         // Ends only once the press finds the folder held, or ends
         // never having asked for it, which is no wait.
         let waited = waits.recv();
-        drop(held);
         let (pressed, kept) = acting.join().expect("the press ends");
         assert!(
             waited.is_ok() && pressed.is_ok() && kept == [true, true],
@@ -146,15 +148,17 @@ fn a_resume_of_several_that_waited_a_holder_out_resumes_each_waiting_for_none() 
     }
     // Another holds the folder throughout, as one stopped at its sync.
     let other = placed::alone(&stops).sure();
-    let (resumed, found) = placed::spent(|| resume::resume(&stops, "all", 30, BY));
+    let (resumed, found, asks) = placed::spent(|| resume::resume(&stops, "all", 30, BY));
     let ended = ["s1", "s2", "s3"].map(|id| record_of(&dir, id)["resumed"]["at"] == 30);
     assert!(
         resumed.is_ok_and(|resumed| resumed.ended == ["s1", "s2", "s3"])
             && ended == [true; 3]
-            && found == 3,
+            && found == 3
+            && asks <= 3 * placed::brief_asks(),
         "a resume of three, its thread having waited out a holder that never lets \
-         go, asks for the folder for each record, waits it out for none, and \
-         resumes each unheld: {ended:?} {found}"
+         go, asks for the folder for each record, waits it out for none, asking \
+         again through no more than its brief wait, and resumes each unheld: \
+         {ended:?} {found} {asks}"
     );
     drop(other);
 }

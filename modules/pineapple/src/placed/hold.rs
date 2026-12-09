@@ -93,18 +93,21 @@ impl Hold {
 ///
 /// A stop comes before its record's lasting, so the folder is never
 /// what refuses a press, a widening or a resume. One still held once
-/// [`WAIT`] is up is waited for no longer, as a holder stopped at
-/// its sync, or anything of his login that holds the folder, may not
-/// let go; and one that can't be opened or asked for, as on a disk
+/// [`WAIT`] is up, asked for a last time then, is waited for no
+/// longer, as a holder stopped at its sync, or anything of his login
+/// that holds the folder, may not let go; and one that can't be
+/// opened or asked for, as on a disk
 /// that holds nothing so, isn't held at all. What asked goes on with
 /// it unheld, which is said as a warning, and what it then places
 /// may be a copy read before another placed its own. A thread that
 /// waited one out waits no longer than [`BRIEF`] for each folder it
 /// asks for in the minute after, and goes on unheld, saying no more,
 /// where that isn't enough, so a resume of many stops, or a reader's
-/// round, waits out a holder once and not for each record. Taking a
-/// folder ends that minute, as what was waited out has let go. The
-/// minute is the thread's, which in the daemon is a connection's,
+/// round, waits out a holder that keeps the folder once and not for
+/// each record. Taking a folder ends that minute, as what was waited
+/// out has let go: one that lets go now and then may so be waited
+/// out in full, and said, once for each time the folder was taken
+/// between. The minute is the thread's, which in the daemon is a connection's,
 /// the launcher's for as long as it is open: a press there within
 /// the minute, behind another writer's syncs longer than that brief
 /// wait, goes on unheld with only the earlier warning said.
@@ -133,6 +136,9 @@ pub(super) fn within(folder: &Path, wait: Duration) -> Hold {
     #[cfg(test)]
     let mut first = true;
     loop {
+        // Asked once more as its wait is up, so one let go while this
+        // slept, or was kept from running, is taken however late.
+        let last = began.elapsed() >= wait;
         match held.try_lock() {
             Ok(()) => {
                 RAN_OUT.set(None);
@@ -148,15 +154,16 @@ pub(super) fn within(folder: &Path, wait: Duration) -> Hold {
             tests::waited(first);
             first = false;
         }
-        if began.elapsed() >= wait {
+        if last {
             if spent {
                 // Said when its wait ran out, within the minute.
                 return Hold(None);
             }
             RAN_OUT.set(Some(Instant::now()));
             return unheld(&format!(
-                "another still holds it after {wait:?}, and a folder asked for here in \
-                 the next minute is waited for no longer than {BRIEF:?}"
+                "another still holds it after {wait:?}, and for the next minute, or \
+                 until one is taken, a folder asked for here is waited for no longer \
+                 than {BRIEF:?}"
             ));
         }
         std::thread::sleep(AGAIN);
@@ -178,6 +185,22 @@ pub(crate) mod tests {
         static HELD: RefCell<Option<Vec<bool>>> = const { RefCell::new(None) };
         /// How often a folder asked for on this thread was found held.
         static FOUND: Cell<usize> = const { Cell::new(0) };
+        /// How often a folder was asked for on this thread and found
+        /// held, each time one ask asked again counted.
+        static ASKED: Cell<usize> = const { Cell::new(0) };
+    }
+
+    /// How often a folder was asked for on this thread and found held
+    /// by another, counting each time one that waited asked again.
+    pub(in crate::placed) fn asked_held() -> usize {
+        ASKED.get()
+    }
+
+    /// The most a thread that waited a folder out asks for one kept
+    /// from it: at each [`AGAIN`] of its [`BRIEF`] wait, and once more
+    /// as that is up. A slow machine asks less often, never more.
+    pub(crate) fn brief_asks() -> usize {
+        usize::try_from(BRIEF.as_millis() / AGAIN.as_millis()).map_or(usize::MAX, |asks| asks + 1)
     }
 
     /// How many asks for a folder on this thread found it held by
@@ -210,18 +233,20 @@ pub(crate) mod tests {
     /// and counts the ask that `first` found it so.
     pub(super) fn waited(first: bool) {
         FOUND.set(FOUND.get() + usize::from(first));
+        ASKED.set(ASKED.get() + 1);
         if let Some(then) = WAITING.take() {
             then();
         }
     }
 
     /// What `act` answers on this thread as one that has just waited
-    /// a folder out, and how often it found a folder held by another.
-    pub(crate) fn spent<T>(act: impl FnOnce() -> T) -> (T, usize) {
+    /// a folder out, how many of its asks found a folder held by
+    /// another, and how often it asked in all of them.
+    pub(crate) fn spent<T>(act: impl FnOnce() -> T) -> (T, usize, usize) {
         RAN_OUT.set(Some(Instant::now()));
-        let before = FOUND.get();
+        let before = (FOUND.get(), ASKED.get());
         let answered = act();
-        (answered, FOUND.get() - before)
+        (answered, FOUND.get() - before.0, ASKED.get() - before.1)
     }
 
     /// Notes whether `folder` is held as a sync in it is asked, where
