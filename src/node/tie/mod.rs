@@ -38,6 +38,7 @@ use serde_json::{Map, Value};
 
 use super::millis_at;
 use crate::daemon;
+use crate::forage;
 use crate::group::Group;
 use crate::record::{Intent, Message, Session};
 
@@ -164,6 +165,9 @@ pub(super) fn faded(since: i64) -> f64 {
 
 /// The cell each of `sessions`' addresses names, uppercase, by the
 /// address: a session going by several is one cell, named by its own.
+/// A name a presence lists that is no address ([`forage::is_address`])
+/// names no cell: a presence lists what it likes, and one listing a
+/// receptor's name would have that receptor's talk told as its own.
 pub fn aliases<'a>(sessions: impl IntoIterator<Item = &'a Session>) -> HashMap<String, String> {
     let mut aliases = HashMap::new();
     for session in sessions {
@@ -172,7 +176,8 @@ pub fn aliases<'a>(sessions: impl IntoIterator<Item = &'a Session>) -> HashMap<S
             .as_array()
             .into_iter()
             .flatten()
-            .filter_map(Value::as_str);
+            .filter_map(Value::as_str)
+            .filter(|alias| forage::is_address(alias));
         for alias in others {
             aliases.insert(alias.to_ascii_uppercase(), address.clone());
         }
