@@ -1746,6 +1746,37 @@ mod tests {
             .collect()
     }
 
+    // Joel's home, 9 December 2026 (the key read at main's 888th):
+    // Ctrl+D at a window that stayed on a terminal a killed join left
+    // read by the character closed nothing, being a byte that said
+    // nothing. It is the person's own close, as at a terminal read by
+    // the line.
+    #[test]
+    fn ctrl_d_read_as_a_byte_is_the_persons_own_close() {
+        assert_eq!(heard_of(b"\x04"), [Some(Key::Ended)]);
+        assert_eq!(
+            heard_of(b"\x1b[99\x04").last(),
+            Some(&Some(Key::Ended)),
+            "as it is where it cuts a spelling short"
+        );
+    }
+
+    #[test]
+    fn ctrl_d_spelt_out_is_the_persons_own_close_as_ctrl_c_spelt_out_is() {
+        for spelt in [
+            &b"\x1b[100;5u"[..],
+            b"\x1b[100;5:1u",
+            b"\x1b[100;69u",
+            b"\x1b[27;5;100~",
+        ] {
+            let said = heard_of(spelt);
+            let (last, before) = said.split_last().expect("what it said");
+            let spelt = String::from_utf8_lossy(spelt);
+            assert_eq!(*last, Some(Key::Ended), "{spelt:?} is Ctrl+D pressed");
+            assert!(before.iter().all(Option::is_none), "{spelt:?} says it once");
+        }
+    }
+
     #[test]
     fn ctrl_d_let_go_or_with_another_key_held_closes_nothing() {
         for spelt in [

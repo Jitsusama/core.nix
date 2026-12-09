@@ -1263,3 +1263,68 @@ fn ctrl_d_at_a_window_that_stays_on_a_terminal_read_by_the_line_closes_it_as_ctr
     );
     assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
 }
+
+// Joel's home, 9 December 2026 (the key read at main's 888th): a join
+// whose SSH was killed leaves the terminal handing keys on as they
+// are typed, and Ctrl+D pressed at the window that stayed there said
+// nothing and closed nothing for twenty seconds, where the same key
+// at a terminal read by the line closes it. A window whose join was
+// killed is the one a person is left looking at, and Ctrl+D there is
+// their own close as Ctrl+C is.
+#[test]
+fn ctrl_d_handed_on_as_a_key_closes_a_window_that_stays_as_ctrl_c_does() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "stty -isig -icanon -echo\nexit 7");
+    let node = dir.path().join("work.sock");
+    node_listing_harbour_work(&node);
+
+    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
+
+    assert!(
+        window.says("Ctrl+C closes this window."),
+        "the window stays: {:?}",
+        window.said
+    );
+    assert!(
+        window.hands_ctrl_c_on_as_a_key(),
+        "the join left the terminal handing keys on as they are typed"
+    );
+    window.press("\u{4}");
+
+    assert_eq!(
+        window.ends(),
+        Some(130),
+        "the person's own close, whatever the join ended with: {:?}",
+        window.said
+    );
+    assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
+}
+
+// The same where the join left the terminal spelling each key out:
+// Ctrl+D then comes as no single byte, by either way of spelling.
+#[test]
+fn ctrl_d_spelt_out_by_either_keyboard_protocol_closes_a_window_that_stays() {
+    for spelt in ["\u{1b}[100;5u", "\u{1b}[27;5;100~"] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        stand_ins_ending(dir.path(), 1, "stty -isig -icanon -echo\nexit 7");
+        let node = dir.path().join("work.sock");
+        node_listing_harbour_work(&node);
+
+        let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
+
+        assert!(
+            window.says("Ctrl+C closes this window."),
+            "the window stays: {:?}",
+            window.said
+        );
+        window.press(spelt);
+
+        assert_eq!(
+            window.ends(),
+            Some(130),
+            "the person's own close at {spelt:?}: {:?}",
+            window.said
+        );
+        assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
+    }
+}
