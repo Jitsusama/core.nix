@@ -6616,12 +6616,21 @@ impl<S: Store> End<S> {
     /// can't be made whole ends the link as a line unread does, since
     /// the two ends no longer agree on its session: the redial begins
     /// afresh and sends every presence whole, rather than leave that
-    /// one as it last stood here.
+    /// one as it last stood here. One the machine that keeps copies
+    /// may not say at all is let go ahead of any of it, unanswered
+    /// ([`Self::lets_go_of_copies`]): no body of a presence it says
+    /// is kept, no patch it says is made whole or ends the link,
+    /// and nothing it says of a session is weighed. It still counts
+    /// as heard, so the link isn't ended as silent.
     async fn hear(
         &mut self,
         frame: Frame,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
+        if self.lets_go_of_copies(&frame) {
+            self.hearing.heard = now();
+            return Ok(());
+        }
         match self.heard_bodies.whole(frame) {
             Ok(frame) => self.take(frame, writing).await,
             Err(why) => Err(io::Error::new(
@@ -6698,18 +6707,12 @@ impl<S: Store> End<S> {
     /// end says (council 000195, F1, F12, F21). Which frame is
     /// judged next is settled before this, by the word as said
     /// ([`Homed::unheard`]): so such a take may be judged ahead of
-    /// facts said just before it, which only has more refused. One
-    /// the machine that keeps copies may not say at all is let go
-    /// ahead of any of it, unanswered
-    /// ([`Self::lets_go_of_copies`]).
+    /// facts said just before it, which only has more refused.
     async fn take_as_judged(
         &mut self,
         frame: Frame,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        if self.lets_go_of_copies(&frame) {
-            return Ok(());
-        }
         let said = self.homed.made;
         if matches!(frame, Frame::Take { .. }) {
             self.unread.now = self.unread_at_a_take();
@@ -6735,6 +6738,22 @@ impl<S: Store> End<S> {
             self.let_go.heard(&self.other, tally::kind(frame));
         }
         let_go
+    }
+
+    /// Why the other end is asked nothing, where it is the machine
+    /// that keeps copies: no ask crosses its link ([`copies`]), so
+    /// one framed for it would be held back at the writer and its
+    /// asker left to wait for an answer that can't come. The asker
+    /// is answered here instead, in these words.
+    fn asks_nothing_of_copies(&self) -> Option<String> {
+        self.homed.keeps_copies().then(|| {
+            format!(
+                "{} is the machine that keeps copies of the quests this machine shares, and \
+                 is asked nothing: its link carries each end's hello, what each says of its \
+                 machine and what each says of a quest, and no more",
+                self.other
+            )
+        })
     }
 
     /// Takes `frame` as this end weighs the other: a worker's is
@@ -8138,7 +8157,8 @@ impl<S: Store> End<S> {
             self.too_old(&ask.asked, why, ask.answer);
             return Ok(());
         }
-        if let Some(why) = self.frames_no_bare_word(&ask.asked) {
+        let unframed = self.frames_no_bare_word(&ask.asked);
+        if let Some(why) = unframed.or_else(|| self.asks_nothing_of_copies()) {
             // The asker may have given up; then nobody hears it.
             let _ = ask.answer.send(Err(why));
             return Ok(());
@@ -12742,9 +12762,22 @@ impl<S: Store> End<S> {
         self.send_presence(writing).await
     }
 
+    /// `ids` where a line may cross this link, and none where the
+    /// other end is the machine that keeps copies ([`copies`]): the
+    /// writer would hold each back, so none is judged for it, noted
+    /// as sent there or held back under its name, and the node's
+    /// word that a line reached nobody stands.
+    fn lines_that_cross(&self, ids: Vec<String>) -> Vec<String> {
+        if self.homed.keeps_copies() {
+            return Vec::new();
+        }
+        ids
+    }
+
     /// Sends the messages among `ids` the other end doesn't hold yet,
     /// except those that stay on this machine and, when `judged`, those
-    /// it can't use, which are held back until it can.
+    /// it can't use, which are held back until it can. None goes to
+    /// the machine that keeps copies ([`Self::lines_that_cross`]).
     async fn send_messages(
         &mut self,
         ids: Vec<String>,
@@ -12756,7 +12789,7 @@ impl<S: Store> End<S> {
         let mut answered = None;
         // What is held moves the record as it moves, so a send that fails
         // after it still leaves it to be kept as the link ends.
-        for id in ids {
+        for id in self.lines_that_cross(ids) {
             if self.held_back.aged.contains(&id) {
                 continue;
             }
@@ -13737,10 +13770,17 @@ impl<S: Store> End<S> {
 
     /// Sends what changed in this machine's living sessions since last
     /// sent, each to a worker only as far as it reads it ([`interest`]).
+    /// The machine that keeps copies is told of none ([`copies`]), so
+    /// none is read for it or kept as sent it: what this end says of
+    /// its machine goes by what was sent, and says nothing of a
+    /// session there.
     async fn send_presence(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
+        if self.homed.keeps_copies() {
+            return Ok(());
+        }
         let (reading, mut living, carried) = self.read_living(Store::carried_leases).await?;
         self.relink(&reading, writing).await?;
         // A room beside this one is told as a worker is: whole only
