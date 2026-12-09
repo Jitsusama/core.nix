@@ -538,6 +538,8 @@ mod tests {
             "word-end" => went(Motion::WordEnd),
             "line-start" => went(Motion::LineStart),
             "line-end" => went(Motion::LineEnd),
+            "paragraph-on" => went(Motion::ParagraphOn),
+            "paragraph-back" => went(Motion::ParagraphBack),
             "scroll-down" => scrolled(Move::Lines(-1)),
             "scroll-up" => scrolled(Move::Lines(1)),
             "half-down" => scrolled(Move::Half { back: false }),

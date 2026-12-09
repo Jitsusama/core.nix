@@ -1,5 +1,6 @@
 //! Vim's words on a cell's screen: where `w`, `b` and `e` take a
-//! cursor, and `W`, `B` and `E`.
+//! cursor, and `W`, `B` and `E`; and its paragraphs, which the empty
+//! line its words stop at ends: where `}` and `{` take one.
 //!
 //! The screen's own word keys part words at a list of letters, each a
 //! word by itself, so `==` is two and `->` is two; Vim's part them by
@@ -192,6 +193,30 @@ pub fn end<T>(screen: &Term<T>, from: Point, word: Word) -> Point {
         point = next;
     }
     point
+}
+
+/// The line Vim's `}` takes a cursor to from one, or its `{` when
+/// `back`: over the lines that hold nothing where it stands, and over
+/// those that hold something to the next that holds nothing. With no
+/// such line left it is the screen's last line, or its first, where
+/// `ends` allows one, and none where it doesn't: asked more paragraphs
+/// than there are, Vim's cursor stays where it is.
+pub fn paragraph<T>(screen: &Term<T>, from: Line, back: bool, ends: bool) -> Option<Line> {
+    let empty = |line: Line| empty_line(screen, Point::new(line, Column(0)));
+    let end = if back {
+        screen.topmost_line()
+    } else {
+        screen.bottommost_line()
+    };
+    let (mut line, mut held) = (from, !empty(from));
+    while line != end {
+        line = if back { line - 1 } else { line + 1 };
+        if held && empty(line) {
+            return Some(line);
+        }
+        held = held || !empty(line);
+    }
+    ends.then_some(end)
 }
 
 #[cfg(test)]
