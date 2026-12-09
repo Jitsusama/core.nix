@@ -593,23 +593,76 @@ PATH="${work}/failing-git:${PATH}" expect "ends 4" "${recrack_tip}" \
   "nor one that fails saying what commit a taking back names"
 # What git said as it failed is heard above the gate's answer,
 # though the gate keeps git's words of a name that is no commit to
-# itself; and a git that fails so the once and answers when asked
-# again is judged by its first answer.
+# itself: once, and above the gate's own words, which point there.
 PATH="${work}/failing-git:${PATH}" expect "ends 4" "${recrack_tip}" \
   "fatal: the objects can't be read" \
   "and what git said as it failed is heard above the gate's answer"
-rm -f "${work}/failed-once"
+PATH="${work}/failing-git:${PATH}" ask "${recrack_tip}"
+above=${said%%merge-gate: git couldn\'t say what commit*}
+if [[ ${above} == "${said}" || ${above} != *"fatal: the objects can't be read"* ||
+  ${said} == *"fatal:"*"fatal:"* ]]; then
+  echo "FAIL what git said as it failed isn't said once, above the gate's" \
+    "words of it: it ends ${code}, saying: ${said}" >&2
+  failed=1
+fi
+# A git that fails so the once and would answer if asked again is
+# judged by its first answer and asked no second time: the words
+# heard above are those of the ask that failed.
+rm -f "${work}/asked"
 cat > "${work}/failing-git/git" << EOF_GIT
 #!${BASH}
-if [[ " \$* " == *" rev-parse --verify --quiet ${cracked}^{commit} "* && ! -e "${work}/failed-once" ]]; then
-  : > "${work}/failed-once"
-  exit 128
+if [[ " \$* " == *" rev-parse --verify --quiet ${cracked}^{commit} "* ]]; then
+  echo asked >> "${work}/asked"
+  if [[ \$(wc -l < "${work}/asked") -eq 1 ]]; then
+    echo "fatal: the objects can't be read this once" >&2
+    exit 128
+  fi
 fi
 exec "${real_git}" "\$@"
 EOF_GIT
 PATH="${work}/failing-git:${PATH}" expect "ends 4" "${recrack_tip}" \
   "git couldn't say what commit ${cracked:0:12} names, which" \
   "nor one that fails so the once and answers when asked again"
+asked=$(wc -l < "${work}/asked")
+if ((asked != 1)); then
+  echo "FAIL a git that failed saying what commit a name is was asked" \
+    "${asked} times, not once" >&2
+  failed=1
+fi
+rm -f "${work}/asked"
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${recrack_tip}" \
+  "fatal: the objects can't be read this once" \
+  "and the words above it are those of the ask that failed"
+# A git that warns before it names the commit is read by the name
+# it gives, its warning kept from above the gate's answer as before.
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
+if [[ " \$* " == *" rev-parse --verify --quiet ${cracked}^{commit} "* ]]; then
+  echo "warning: refname '${cracked}' is ambiguous." >&2
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+PATH="${work}/failing-git:${PATH}" expect refuses "${recrack_tip}" "${owed}, ${recrack:0:12}" \
+  "a git that warns before it names a commit is read by the name it gives"
+PATH="${work}/failing-git:${PATH}" ask "${recrack_tip}"
+if [[ ${said} == *"warning:"* ]]; then
+  echo "FAIL what git warned of as it named a commit is said beside the" \
+    "gate's answer: ${said}" >&2
+  failed=1
+fi
+# A git that ends well and names no commit has said nothing the
+# gate can judge by.
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
+if [[ " \$* " == *" rev-parse --verify --quiet ${cracked}^{commit} "* ]]; then
+  echo "no name at all"
+  exit 0
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${recrack_tip}" \
+  "git named no commit by ${cracked:0:12}, which" \
+  "nor one that ends well and names no commit"
 cat > "${work}/failing-git/git" << EOF_GIT
 #!${BASH}
 if [[ " \$* " == *" merge-base --is-ancestor ${cracked} ${both} "* ]]; then
