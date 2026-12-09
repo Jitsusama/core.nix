@@ -387,7 +387,7 @@ QtObject {
         // clears its word as each key comes, and says a move once it's read.
         check("a move said of the clock's own key is its",
             Held.movedSaid(false, 4, 4, true), true);
-        check("a Shift after j, clearing the prompt's word, leaves j's move",
+        check("a letter typed after j, clearing the prompt's word, leaves j's move",
             Held.movedSaid(true, 4, 5, false), true);
         check("a move said of another key isn't the clock's key's",
             Held.movedSaid(false, 4, 5, true), false);
@@ -405,15 +405,16 @@ QtObject {
             };
             const count = name => {
                 at.keys += 1;
-                // Shift alone acts on nothing (KeyActs.acts, held in
+                // A letter typed acts on nothing (KeyActs.acts, held in
                 // query-keys.qml), so it leaves the clock where it was.
-                if (name !== "Shift") {
+                if (name !== "a") {
                     at.heard = at.keys;
                     at.word = Held.movedSaid(false, at.keys, at.keys, at.moved);
                 }
             };
-            // j moves; x, a key that acts, and Shift alone don't.
-            writes.forEach(one => {
+            // j moves; x, a key that acts, and a, a letter typed, don't. Shift
+            // alone ends before any of it (modalKey): no word, no count.
+            writes.filter(one => one !== "Shift").forEach(one => {
                 say(false);
                 if (one === "repeat") {
                     say(true);
@@ -425,11 +426,13 @@ QtObject {
             });
             return at.word;
         };
-        check("in the prompt's order, j moves, and a Shift after it or j's repeat keep that",
-            [replay(["j"]), replay(["j", "Shift"]), replay(["j", "repeat"])].join(" "),
-            "true true true");
+        check("in the prompt's order, j moves, and a letter or a Shift after it or j's"
+            + " repeat keep that",
+            [replay(["j"]), replay(["j", "a"]), replay(["j", "Shift"]),
+                replay(["j", "repeat"])].join(" "),
+            "true true true true");
         check("in the prompt's order, x doesn't move, nor does j's move outlast an x",
-            [replay(["x"]), replay(["j", "x"]), replay(["j", "Shift", "x"])].join(" "),
+            [replay(["x"]), replay(["j", "x"]), replay(["j", "a", "x"])].join(" "),
             "false false false");
 
         // Held.changeDoes, as refreshed and reanswer ask it of each change
@@ -522,6 +525,10 @@ QtObject {
         // A guess made before the field's first key is 0, a count still.
         check("a landing guessed before any key holds the first",
             said(press(Object.assign({}, left, { keys: 0 }), 1, 1000)), "true 1@1000");
+        // Any key between, é and Delete among those with no name, may move
+        // the rows, so Joel's Return is on the row it chose. Shift or Ctrl
+        // alone is no key taken (Prompt.qml's modalKey), so the Return
+        // after one is the first still.
         check("a Return after another key first acts, as Joel moved or typed since",
             said(press(left, 7, 1000)), "false -1@0");
         check("a Return with nothing guessed acts", said(press(none, 0, 1000)), "false -1@0");
@@ -546,11 +553,6 @@ QtObject {
         check("after a leave that threw, Return holds until another key, however late",
             [said(broken), said(again), said(press(again.next, 9, 40100))].join(", "),
             "true 6@15000, true 7@40000, false -1@0");
-        // Any key between, é and Delete among those with no name, may move
-        // the rows, so Joel's Return is on the row it chose. Shift or Ctrl
-        // alone is no key taken (Prompt.qml's modalKey), so the Return
-        // after one is the first still.
-        check("any other key between lets it act", said(press(left, 7, 1000)), "false -1@0");
     }
 
     // Where a step that offers nothing now leaves to, as `nothing` and

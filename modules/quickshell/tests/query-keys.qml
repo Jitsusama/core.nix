@@ -383,7 +383,7 @@ QtObject {
         holds("and any other key lets it go, y, n and Escape among them",
             ["y", "n", "Escape", "Ctrl+c", "-", "j", "d"].map(key => Confirm.answer(ask, key,
                 1400, 300)), ["no", "no", "no", "no", "no", "no", "no"]);
-        holds("and no key at all, as a modifier alone, is let by",
+        holds("and a key with no name, as é, is let by",
             Confirm.answer(ask, "", 1400, 300), "early");
         holds("and a Return given no time, or not a number, is let by, never a yes",
             [undefined, NaN, null, "1400", Infinity].map(now => Confirm.answer(ask, "Return",
@@ -405,7 +405,7 @@ QtObject {
         holds("as is a Return to an ask put at a time no clock gives, or with a guard of none",
             untimable.map(one => Confirm.answer(one, "Return", 1400, 300))
                 .concat([Confirm.answer(ask, "Return", 1400, NaN)]), ["early", "early", "early"]);
-        holds("and a modifier alone lets no such ask go",
+        holds("and a key with no name lets no such ask go",
             [Confirm.answer(timeless, "", 1400, 300), Confirm.answer(ask, "", 1400, NaN)],
             ["early", "early"]);
         // Return before its ask was early before the rule too, as its gap is
@@ -437,8 +437,8 @@ QtObject {
                 // has it, never timed before its ask.
                 null]);
         // Of an ask that can't be timed as of one that can, so neither reason
-        // is said of a key that answered or of a modifier alone.
-        holds("never of a key early in its guard, a modifier alone, or one that answers",
+        // is said of a key that answered or of one with no name.
+        holds("never of a key early in its guard, one with no name, or one that answers",
             [Confirm.letBy(ask, "Return", 1100, 300), Confirm.letBy(ask, "", 999, 300),
                 Confirm.letBy(ask, "Escape", 999, 300), Confirm.letBy(ask, "Return", 1400,
                     300), Confirm.letBy(timeless, "Escape", 1400, 300),
@@ -1993,7 +1993,7 @@ QtObject {
             read = Keys.read(standing, key, mode, line.words ?? false);
             standing = read.standing;
         }
-        return KeyActs.acts(read, Object.assign({ alone: false, registering: false,
+        return KeyActs.acts(read, Object.assign({ registering: false,
             answering: false, answerTaken: true, repeated: false, operated: false, commands: false,
             drawerHere: false, intoHere: () => true, upHere: true, reselectHere: true, mode,
             fillLeaves: () => false, text: "slack" }, line));
@@ -2104,8 +2104,6 @@ QtObject {
             ["a key before an ask takes answers", ["y"], "normal",
                 { answering: true, answerTaken: false }],
             ["or j", ["j"], "normal", { answering: true, answerTaken: false }],
-            ["a modifier alone, as the line asks", ["y"], "normal",
-                { alone: true, answering: true }],
             ["Return naming a register after Ctrl+R", ["Return"], "insert",
                 { registering: true }],
             // Where two guards disagree, the one first in acts' order

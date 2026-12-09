@@ -110,9 +110,8 @@ function moves(act, line) {
 }
 
 // Whether a key acted, given what QueryKeys.read made of it (`read`) and
-// how the line stood as it came (`line`): a modifier pressed `alone`, as
-// the Shift before a capital, acts on nothing, nor does Ctrl+R's wait for
-// a register, or its letter, which types (`registering`), nor the operator
+// how the line stood as it came (`line`): Ctrl+R's wait for a register
+// acts on nothing, nor its letter, which types (`registering`), nor the operator
 // pressed again after visual's, which is swallowed (`operated`). A key
 // while an ask stands (`answering`) acts where the ask takes it as its
 // answer (`answerTaken`, Confirm.takes), never as it repeats, even
@@ -132,7 +131,9 @@ function acts(read, line) {
     // In the order Prompt.qml's modalKey hands a key on: a register's key,
     // then the ask, which never takes a held key's repeat (`repeated`),
     // then visual's operator.
-    if (line.alone || line.registering) {
+    // A modifier pressed alone never comes here: the line ends it before
+    // it reads what a key does.
+    if (line.registering) {
         return false;
     }
     if (line.answering) {
