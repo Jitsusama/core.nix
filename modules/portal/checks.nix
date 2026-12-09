@@ -115,7 +115,8 @@ onLinux {
   # turns the pointer's wheel over it: the window is titled by the cell
   # that needs him, the wheel scrolls its lines, Shift+Escape gives Normal, a
   # search, V and y put the line searched for on the desktop's clipboard,
-  # and :q closes the window; then, opened again with no cell named and
+  # a finder's row says how long ago its cell took a turn, Page Up
+  # reaches a cell as kitty spells it, and :q closes the window; then, opened again with no cell named and
   # none needing him, it is on the cell he left, no finder over it
   # (tests/portal-in-kitty-on-niri.py). The
   # screen after each step is its output, a picture each at the scale of

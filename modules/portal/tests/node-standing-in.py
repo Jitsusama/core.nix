@@ -12,9 +12,10 @@ key, which is told a few seconds on that what the session does now has moved,
 so a finder left open is seen to follow it. The cells are made up, one needing
 Joel, for two and a half hours by whatever clock the check runs on, and some
 stuck, so a portal given no name has the one cell to open, its line has counts
-to say and its finder a wait. Every cell says it last took a turn at the one
-instant, so a cell is one that changed only where a window saw it before
-that, and the session of the one nobody has opened since spring has ended,
+to say and its finder a wait. Each cell says it last took a turn so long
+before this started, no two alike, so the finder has an order to lay them in
+and each row how long ago to say; a cell is one that changed where a window
+saw it before its turn, and the session of the one nobody has opened since spring has ended,
 so it has nothing to join. Once a file is there beside SOCKET, named as
 it is but ending .answered, Joel has answered that cell and none needs him,
 so a portal given no name has only where he was to go by. It serves until
@@ -71,10 +72,25 @@ SAID = [
     ("KEYS02", "Cut the keys again", 40, ["failed"], "the turn ended with no answer"),
     ("MIRROR", "Run it in the sandbox", 180, ["taken_up", "answered"], ""),
 ]
-# When every cell last took a turn: the same instant, so those that don't
-# need Joel are listed by name, and a cell a window showed before it has
-# changed.
-TURNED = "2026-12-08T10:00:00Z"
+# How many minutes before this node started each cell last took a turn: no
+# two alike, and in no order their names or their standings would give, so
+# the finder lists those that don't need Joel by their turns, the newest
+# first, each row saying how long ago. Those told in hours and days are
+# midway between two of the words a row says them in, so their rows read
+# the same for as long as a check runs, "1 h", "5 h", "1 d", "9 d"; the
+# three told in minutes count up as it runs. Every one is after what the
+# check says a window showed, so a cell one showed has changed.
+TURNS = {
+    "GATE01": 3,
+    "ROOMS1": 12,
+    "KEYS02": 45,
+    "LAUNCH": 90,
+    "MIRROR": 151,
+    "DRAWER": 330,
+    "STEWRD": 26 * 60,
+    "OLDONE": 9 * 24 * 60 + 720,
+}
+STARTED = dt.datetime.now(dt.UTC)
 # What the cell that needs Joel asks him, in a line, as its record says it
 # for as long as it needs him.
 ASKS = "Which room does it run in?"
@@ -100,9 +116,9 @@ DOING = {
     "KEYS02": "Cutting the keys again",
 }
 # What two cells murmured in their quests' webs, the newest first: the cell,
-# its words and how many minutes before every cell's last turn, one cell
+# its words and how many minutes before one instant, one cell
 # twice, which is more than a search lists of a cell with nothing typed, and
-# the other in a word it says it does now. Then that turn in seconds, as a
+# the other in a word it says it does now. Then that instant in seconds, as a
 # murmur's key and record say when: a murmur's key is the same each time it
 # is listed.
 MURMURS = [
@@ -124,6 +140,12 @@ DID = (
 )
 
 
+def turned(address: str) -> str:
+    """Give the instant a cell last took a turn, as the node's record of it says one."""
+    at = STARTED - dt.timedelta(minutes=TURNS[address])
+    return at.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def cells(*, needing: bool) -> list[dict[str, object]]:
     """Give each cell's record, as the node's watch of its cells does.
 
@@ -140,7 +162,7 @@ def cells(*, needing: bool) -> list[dict[str, object]]:
             "standing": standing if needing or standing != NEEDS else "moving",
             "asks": ASKS if needing and standing == NEEDS else "",
             "quest": quest,
-            "usage": {"last_turn": TURNED},
+            "usage": {"last_turn": turned(address)},
         }
         for address, name, standing, quest in CELLS
     ]

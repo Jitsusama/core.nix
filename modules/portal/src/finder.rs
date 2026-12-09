@@ -391,7 +391,8 @@ pub fn waited<'a>(
                     .and_then(|since| cells::waited(since, now))
                     .or_else(|| unread.then(|| UNREAD.to_owned()))
             } else {
-                None
+                let turned = order.turns.get(&cell.address);
+                turned.and_then(|turned| cells::waited(turned, now))
             };
             Some((cell.address.clone(), said?))
         })
