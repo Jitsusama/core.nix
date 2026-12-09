@@ -701,6 +701,7 @@
         "answerWalked": "what {name} asks is answered only from your own Return in the launcher",
         "answeredAlready": "you answered this already, and {name} takes only your first answer",
         "answerMoved": "{name} asks something else now, so your answer to what it asked wasn't sent",
+        "answerMovedWhy": "it asked something else by then",
         "asks": "{name} asks you",
         "choices": "{choices}, or your own words",
         "only": "{choices}",

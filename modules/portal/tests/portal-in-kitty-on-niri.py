@@ -55,7 +55,12 @@ by its deadline:
   after / and a word only the log of one cell's session holds, written
   here as pi writes its own, that cell is listed with what he typed to it
   and what its model wrote back, a row each, and nothing a tool printed
-  or the model thought, which takes the portal reading that log;
+  or the model thought, which takes the portal reading that log; after /
+  and a word only a cell with no log here wrote, that cell is listed with
+  the newest line its model wrote, the one he typed and a row that counts
+  the older lines that hold the word, which takes the portal asking the
+  node a recall of it and the stand-in node answering as a reader on that
+  cell's machine would;
   out in the list of every cell, after the name of one, Escape and d
   twice the line asks whether to close it, Escape keeps it, and d twice
   and Return close it: the line says it is closing, and once the stand-in
@@ -283,6 +288,17 @@ PRINTED = "bench: stutter 0 of 1000 frames"
 TYPED = f"you typed {ASKED_IT}"
 WRITTEN = f"wrote     {ANSWERED[1]}"
 TRIO = " 3 of 42"
+# A word only a cell with no log on this machine wrote, whose lines the
+# stand-in node answers a recall with as a reader on that cell's machine
+# would; the rows of the newest line its model wrote and the one he typed,
+# the row that counts the oldest with the two older the node says hold the
+# word, and how the title counts those three, their cell and what the node
+# answered among the rows held.
+FAR_WORD = "knock"
+FAR_WRITTEN = "wrote     It answered on the second knock."
+FAR_TYPED = "you typed Knock twice on the far room"
+FAR_OLDER = f"wrote     \u2026 and 3 older lines hold {FAR_WORD}"
+FAR_ROWS = " 4 of 45"
 # A word of the name of the one cell closed, which no later step stands on;
 # what its row ends in; and how the line asks of it and says it is closing.
 CLOSED = "Launcher"
@@ -922,6 +938,7 @@ def out_and_in(desk: Desk, pictures: Path) -> None:
     to_the_receptors(desk, pictures)
     to_what_he_said(desk, pictures)
     across_what_cells_say(desk, pictures)
+    across_what_a_far_cell_wrote(desk, pictures)
     a_cell_closed(desk, pictures)
     two_closes_taken_back(desk, pictures)
     a_close_asked_again(desk, pictures)
@@ -1023,6 +1040,22 @@ def across_what_cells_say(desk: Desk, pictures: Path) -> None:
         "a word only a cell's log holds hadn't found what he typed and its model wrote, under it",
     )
     shot(pictures, "17c1-slash-a-word-it-wrote")
+    press("-k", "Escape")
+
+
+def across_what_a_far_cell_wrote(desk: Desk, pictures: Path) -> None:
+    """Look a word up that only a cell with no log on this machine wrote, asked of the node."""
+    held, shows = desk.held, desk.shows
+    press(f"/{FAR_WORD}")
+    held(
+        lambda: shows(FAR_WRITTEN) and shows(FAR_TYPED),
+        "a word a cell with no log here wrote hadn't found its lines, asked of the node",
+    )
+    held(
+        lambda: shows(FAR_OLDER) and shows(FAR_ROWS),
+        "the older lines the node counted weren't one row, the oldest line among them",
+    )
+    shot(pictures, "17c2-slash-a-word-a-far-cell-wrote")
     press("-k", "Escape")
 
 

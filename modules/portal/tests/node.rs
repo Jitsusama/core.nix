@@ -631,6 +631,88 @@ fn a_cell_is_closed_by_its_person_s_steer_and_a_refusal_is_said_in_the_node_s_wo
 }
 
 #[test]
+fn a_recall_is_asked_as_the_node_takes_one_and_a_node_without_the_word_is_told_apart() {
+    use portal::node::Unrecalled;
+    let (_folder, node, told) = answering(
+        |asked| json!({"id": asked["id"], "recalled": [], "unread": [asked["sessions"][0]["id"]]}),
+    );
+    let sessions = [json!({"id": "s1", "all": ["keys"], "any": []})];
+    let answer = node::recall(&node, &sessions, 20, 5000).expect("the node answers");
+    assert_eq!(
+        heard(&told, "the recall"),
+        json!({"id": 2, "ask": "recall", "sessions": sessions, "most": 20, "within": 5000}),
+        "the ask isn't what a node takes for a recall"
+    );
+    assert_eq!(answer["unread"], json!(["s1"]), "the node's answer whole");
+    // A node from before the word is told from one that refused
+    // this ask, and from one that isn't there.
+    let (_folder, node, _told) =
+        answering(|asked| daemon_serve::asks::error(&asked["id"], "unknown-ask", "no such ask"));
+    let unknown = node::recall(&node, &sessions, 20, 5000);
+    assert_eq!(unknown, Err(Unrecalled::Unknown), "a node before the word");
+    let (_folder, node, _told) =
+        answering(|asked| daemon_serve::asks::error(&asked["id"], "refused", "not his login"));
+    let refused = node::recall(&node, &sessions, 20, 5000);
+    assert_eq!(refused, Err(Unrecalled::Unsaid), "a node that refused");
+    let folder = Folder::new();
+    let nowhere = Node {
+        socket: folder.0.join("node.sock"),
+        realm: None,
+    };
+    let silent = node::recall(&nowhere, &sessions, 20, 5000);
+    assert_eq!(silent, Err(Unrecalled::Unsaid), "nothing listens there");
+}
+
+#[test]
+fn what_s_typed_is_asked_of_the_node_on_a_thread_and_its_answer_told_with_the_ask() {
+    use portal::far::{Ask, Far, Told};
+    let (_folder, node, told) = answering(|asked| {
+        let line = json!({"entry": "e1", "nth": 2, "who": "model", "text": "The keys are cut."});
+        let id = &asked["sessions"][0]["id"];
+        json!({"id": asked["id"], "recalled": [{"id": id, "lines": [line], "older": 0}]})
+    });
+    let reach = Reach { node, socket: None };
+    let (tell, answers) = mpsc::channel();
+    let asks = reach::recalling_afar(reach, move |answered| {
+        let _ = tell.send(answered);
+    });
+    let mirror = cells::at(&held_of("MIRROR"), "MIRROR").expect("it's held");
+    let unlogged = [mirror.session.clone()];
+    let ask = |typed: &str| {
+        Ask::of(std::slice::from_ref(&mirror), &unlogged, typed, |_| {
+            String::new()
+        })
+        .expect("a session to ask of")
+    };
+    // Typed a letter at a time, it is asked once, for the last.
+    for typed in ["k", "ke", "keys"] {
+        asks.send(ask(typed)).expect("the thread listens");
+    }
+    let recall = heard(&told, "the recall");
+    assert_eq!(recall["ask"], "recall", "what the node was asked");
+    let sought = json!([{"id": mirror.session, "all": ["keys"], "any": []}]);
+    assert_eq!(recall["sessions"], sought, "the words he stopped at");
+    assert_eq!(recall["most"], 20, "as many lines as a cell lists");
+    assert_eq!(recall["within"], 5000, "how long its reader is given");
+    let reach::Answered::Far(asked, answer) = heard(&answers, "its answer") else {
+        panic!("a recall was answered with something else");
+    };
+    assert_eq!(asked, ask("keys"), "the answer names what was asked");
+    let mut far = Far::default();
+    far.told(asked, answer.clone());
+    let here = portal::wrote::Written::new();
+    let read = far.beside(here, std::slice::from_ref(&mirror), "keys");
+    let wrote = &read[&mirror.session];
+    assert_eq!(wrote[0].words, "The keys are cut.", "the line it found");
+    assert_eq!(wrote[0].at, "e1 2", "by its entry and which line of it");
+    assert_ne!(answer, Told::Unknown, "the node knows the word");
+    assert!(
+        told.recv_timeout(Duration::from_millis(300)).is_err(),
+        "a letter typed on the way was asked of the node too"
+    );
+}
+
+#[test]
 fn a_cell_s_session_is_read_just_before_it_is_closed_and_no_read_stops_the_close() {
     // What brings a closed cell back is in its session's record,
     // which the node may hold no more once the session has ended.

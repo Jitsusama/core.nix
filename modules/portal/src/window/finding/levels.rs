@@ -47,8 +47,16 @@ fn holding(
 
 impl<Out: Write> Window<Out> {
     /// Finds again over what's typed and what the node now holds, in
-    /// the order the list was last laid in.
+    /// the order the list was last laid in, and has the node asked
+    /// what the cells with no log on this machine wrote that holds
+    /// what's typed, which is found as it answers.
     pub(super) fn find(&mut self) {
+        self.lay();
+        self.recalls_afar();
+    }
+
+    /// Lays the list over what's typed and what is held now.
+    fn lay(&mut self) {
         // Another window of the realm's may have shown a cell since
         // the list was last found, and what it wrote is a small file.
         self.seen.read();
@@ -56,7 +64,8 @@ impl<Out: Write> Window<Out> {
             return;
         };
         let all = cells::sessions(&self.held);
-        let read = wrote::alone(&self.wrote, &all);
+        let here = wrote::alone(&self.wrote, &all);
+        let read = self.far.beside(here, &all, typed);
         let needs = |cell: &Cell| cell.standing == Standing::NeedsYou;
         // The cell shown is never one: each turn it takes is seen as
         // the node says it.

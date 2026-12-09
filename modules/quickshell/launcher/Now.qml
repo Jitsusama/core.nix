@@ -1146,6 +1146,23 @@ Provider {
     // that changed is parsed again.
     readonly property var looksSplit: Looks.looks(Object.keys(lookTexts)
         .map(file => ({ file: file, text: lookTexts[file] })), looksParsed, looksHour * 3600000)
+    // An answer kept for another showing of a file's look than the one it now names is let
+    // go (LookWants.js's shownAgain), so the look shown again is his to read and answer:
+    // kept, it stood in History as answered, though its session had refused the answer.
+    onLooksSplitChanged: looksShownAgain()
+    function looksShownAgain() {
+        const again = LookWants.shownAgain(looksSplit.waiting.concat(looksSplit.reading),
+            lookAnswers);
+        if (again.length === 0)
+            return;
+        const left = Object.assign({}, lookAnswers);
+        for (const id of again) {
+            delete left[id];
+            console.info(`Now: look ${Presented.quoted(id)} was shown again since he answered `
+                + "it, so that answer is let go: it's on his list as it now reads");
+        }
+        lookAnswers = left;
+    }
     // Those read, and those sessions raised as their wants (wantLooks), each
     // one Joel's answer has handled in History (Looks.js's taken), so it
     // leaves To Look At once the node takes the answer.
@@ -1669,8 +1686,12 @@ Provider {
         const sent = answersSent;
         const at = Date.now();
         // What it said as he answered it, kept with the answer (looksReworded); a file's
-        // look, settled by its file, keeps none.
+        // look, settled by its file, keeps none, and keeps which showing it was instead,
+        // where its record counts them (looksShownAgain).
         const says = one.want !== undefined ? LookWants.saysOf(one) : undefined;
+        const shown = one.want !== undefined ? null : LookWants.shownAt(one);
+        const keeping = fields => Object.assign({ label: choice.label, at: at, sent: sent,
+            says: says }, shown === null ? {} : { raised: shown }, fields);
         // One a session raised as its want goes back through that want (wantAnswered).
         const told = one.want !== undefined ? Object.assign({ steer: null }, one.want)
             : Looks.answer(one, choice, lookCell(one), at);
@@ -1678,8 +1699,8 @@ Provider {
             console.warn(`Now: nobody to tell the answer to look ${Presented.quoted(one.id)}:`
                 + ` address ${Presented.quoted(one.address ?? null)},`
                 + ` quest ${Presented.quoted(one.quest ?? null)}`);
-            lookAnswers = Object.assign({}, lookAnswers, { [one.id]: { label: choice.label,
-                at: at, sent: sent, failed: "nobody", says: says } });
+            lookAnswers = Object.assign({}, lookAnswers,
+                { [one.id]: keeping({ failed: "nobody" }) });
             return;
         }
         // A row held still on screen (Steady.js) can offer a want-look's choices after its
@@ -1687,18 +1708,25 @@ Provider {
         // file's look is settled by its file, which Looks.answer reads, so it isn't asked.
         // One read away is off his list while it's held, so it's asked of those heard. One
         // listed under its id that reads otherwise is another look of its session's, which
-        // an answer to this one would answer where it offers the same choice.
+        // an answer to this one would answer where it offers the same choice. A file's
+        // look shown again since the row was drawn is another showing, which its session
+        // would refuse the answer for. Each is said on his foot where the press was his,
+        // since a Return that did nothing and said nothing read as one unheard.
         const listed = looksSeenAway[one.id] === undefined ? looks : wantLooksHeard;
         const now = listed.waiting.concat(listed.reading).find(each => each.id === one.id);
-        if (one.want !== undefined && (now === undefined || LookWants.saysOf(now) !== says)) {
+        const gone = one.want !== undefined && now === undefined;
+        const again = now !== undefined && (one.want !== undefined
+            ? LookWants.saysOf(now) !== says : LookWants.shownAt(now) !== shown);
+        if (gone || again) {
             console.info(`Now: look ${Presented.quoted(one.id)} was `
-                + `${now === undefined ? "taken back" : "replaced by another"}, so it wasn't`
-                + ` answered`);
+                + `${gone ? "taken back" : "shown again as another"}, so it wasn't answered`);
+            if (later !== true)
+                provider.launcher?.say([[waitingSaid(gone ? "takenBack" : "shownAgain", {}),
+                    ""]], true);
             return;
         }
         const before = lookAnswers[one.id];
-        lookAnswers = Object.assign({}, lookAnswers,
-            { [one.id]: { label: choice.label, at: at, sent: sent, says: says } });
+        lookAnswers = Object.assign({}, lookAnswers, { [one.id]: keeping({}) });
         const heard = (put, answer, reached, refused) => {
             const left = Object.assign({}, provider.lookAnswers);
             if (left[one.id]?.sent !== sent)
@@ -1739,8 +1767,7 @@ Provider {
             // escaped too, since a reader may split on any of them.
             console.warn(`Now: the answer to look ${Presented.quoted(one.id)} for`
                 + ` ${Presented.quoted(told.address)} was ${words[failed]}`);
-            left[one.id] = { label: choice.label, at: Date.now(), sent: sent, failed: failed,
-                says: says };
+            left[one.id] = keeping({ at: Date.now(), failed: failed });
             provider.lookAnswers = left;
         };
         if (told.steer === null)
