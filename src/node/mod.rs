@@ -29816,6 +29816,8 @@ mod tests {
     mod starter_said;
     // And a quest's own trees arriving where all the sessions are held.
     mod trees_laid;
+    // And those trees waiting for a link that dropped.
+    mod trees_waited;
     // And that none ever joined a carried session, said and kept.
     mod none_joined;
     // And a line that reached nobody.
