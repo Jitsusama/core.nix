@@ -354,7 +354,8 @@ fn in_realm(what: &str, realm: Option<&str>) -> String {
 }
 
 /// Lets agents start again in each of `realms`, as [`refuse_starts`] named
-/// them, and answers those it couldn't.
+/// them, and answers those it couldn't, each with why in `failed`: a
+/// realm left with nothing said of it would read as let go.
 pub fn resume_starts(
     plan: &Plan,
     runs: &mut dyn Runs,
@@ -362,6 +363,12 @@ pub fn resume_starts(
     failed: &mut Vec<String>,
 ) -> Vec<String> {
     let Some(mycelium) = &plan.mycelium else {
+        // Refused through a mycelium the plan named at the stop and
+        // names no longer: nothing here can let them go.
+        failed.extend(realms.iter().map(|realm| {
+            let what = in_realm("let agents start", asked_in(realm));
+            couldnt(&what, "this machine names no mycelium to ask")
+        }));
         return realms.to_vec();
     };
     realms

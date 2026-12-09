@@ -332,6 +332,60 @@ fn a_refusal_of_agents_starts_that_ends_well_is_still_told() {
 }
 
 #[test]
+fn a_resume_under_a_plan_naming_no_mycelium_leaves_starts_refused_and_says_so() {
+    let state = scratch("starts-no-mycelium");
+    // No machine is named and none is listed, so only the starts here
+    // are left for the resume to let go.
+    let mut here = Machine {
+        refusing: Some("mycelium sessions"),
+        ..machine()
+    };
+    let alone = Plan {
+        machines: Vec::new(),
+        ..plan()
+    };
+    pause::stop(&alone, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    here.refusing = None;
+    let record = state.join("paused/stop-all-1.json");
+    let paused = json(&record);
+    assert!(
+        paused["machines"] == serde_json::json!([]) && paused["starts"] == serde_json::json!([""]),
+        "the stop asks no other machine and refuses agents' starts: {paused}"
+    );
+    resumed(&state, 2);
+    // The plan read at the resume names no mycelium, as one changed
+    // since the stop.
+    let bare = Plan {
+        mycelium: None,
+        ..alone.clone()
+    };
+    let took = pause::settle(&bare, &state, "here", 2, &mut here).expect("settles");
+    let line = pause::said("resuming", &took, None);
+    let paused = json(&record);
+    assert!(
+        line.contains("couldn't let agents start: this machine names no mycelium to ask")
+            && paused["undone"].is_null()
+            && paused["starts"] == serde_json::json!([""]),
+        "starts no mycelium is named to let go are told as left, and the pause isn't \
+         taken for undone: {line}; {paused}"
+    );
+    assert_eq!(
+        pause::left(&state),
+        vec!["agents' starts refused".to_owned()],
+        "so Joel is told what is left"
+    );
+    let _held = FORKS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    pause::tend(&alone, &state, "here", 2 + 60_000, &mut here).expect("tends");
+    assert!(
+        pause::left(&state).is_empty() && !json(&record)["undone"].is_null(),
+        "and a look under a plan that names one lets them go"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn a_resume_mycelium_refuses_in_words_is_tried_again_alone() {
     let state = scratch("starts-stuck");
     let mut here = machine();
