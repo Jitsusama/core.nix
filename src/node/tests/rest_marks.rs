@@ -406,3 +406,109 @@ fn a_machine_that_said_nothing_of_itself_here_counts_as_marked() {
         "nothing reads of it"
     );
 }
+
+// Council 000032 (F19): only a way that heard a rest was counted
+// as kept, and where the rest can't be marked the way that takes it
+// dials again before the other hears of it. That way going then
+// forgot the hour in which no rest is asked, though the other kept
+// the machine linked, and its standing link was cut again at the
+// next look. Each way is the one let go in turn, since either may
+// be the one that took the rest.
+#[tokio::test(start_paused = true)]
+async fn a_way_gone_leaves_the_hour_standing_while_another_way_is_kept() {
+    for gone in [0, 1] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (two, refusals) = Ways::over(dir.path(), &["the first", "another"]);
+        let mut two = two.kept(dir.path(), &refusals);
+        let minute = Duration::from_secs(60);
+        two.dialled_within(minute * 10).await;
+
+        two.near.fail_claims(true);
+        assert!(two.at_rest.ask("wren", WHY), "its rest is asked");
+        two.dialled_within(minute).await;
+        assert!(!two.at_rest.rests("wren"), "and taken back");
+        let gone = two.keeping.remove(gone);
+        gone.abort();
+        assert!(gone.await.is_err(), "one way is kept no longer");
+        assert!(
+            !two.at_rest.ask("wren", WHY),
+            "no rest is asked of it still: the other way links it"
+        );
+    }
+}
+
+// Council 000032 (F2, F7, F13, F18, F20): a way let go while its
+// machine rests ends the rest, and the other way dials at once. No
+// line said that dial, where each dial is one line saying why, and
+// nothing held that what names the machine meanwhile waits.
+#[tokio::test(start_paused = true)]
+async fn a_way_gone_while_its_machine_rests_has_the_other_ways_dial_said_and_awaited() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (two, refusals) = Ways::over(dir.path(), &["the first", "another"]);
+    let mut two = two.kept(dir.path(), &refusals);
+    let minute = Duration::from_secs(60);
+    two.dialled_within(minute * 10).await;
+    assert!(two.at_rest.ask("wren", WHY), "its rest is asked");
+    two.dialled_within(minute).await;
+    assert!(two.at_rest.rests("wren"), "it rests");
+
+    let gone = two.keeping.remove(0);
+    gone.abort();
+    assert!(gone.await.is_err(), "the first way is kept no longer");
+    assert!(!two.at_rest.rests("wren"), "it rests no longer");
+    assert!(
+        two.at_rest.awaited("wren"),
+        "what names it waits for the link the other way brings"
+    );
+    let line = "wren's link, let rest, is dialled again: a way to it is kept no longer, and \
+                another brings its link";
+    let said = crate::lines::said();
+    assert!(said.iter().any(|one| one == line), "said so: {said:?}");
+}
+
+// Council 000032 (F3, F9, F12, F17): the mark writes a machine's own
+// record alone, so where a second record of its name reads ready
+// the rest can't be marked for as long as that record stands, and
+// no line said why: the link was cut each hour with nothing naming
+// the cause.
+#[test]
+fn a_machine_a_second_record_reads_ready_of_says_why_it_cant_be_marked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let claims = dir.path().join("claims");
+    let store = store::folders::Folders::open(dir.path(), &claims).expect("a folder store");
+    store.put_machine(&wren_ready()).expect("its word is kept");
+    fs::copy(claims.join("wren.machine"), claims.join("a.machine")).expect("a second record");
+    assert_eq!(rest_marked(&store, "wren", 7000), UNMARKED);
+    let line = "wren is said by 2 records here, and one reads ready still: its rest can't be \
+                marked while a record under its name stands beside its own";
+    let said = crate::lines::said();
+    assert!(said.iter().any(|one| one == line), "said so: {said:?}");
+}
+
+// Council 000032 (F1, F8): a lone way's own count must be let go
+// before its rest is forgotten, or the dial and the hour stand for
+// a machine no way is left to bring. Nothing held that order.
+#[tokio::test(start_paused = true)]
+async fn a_lone_way_gone_leaves_neither_the_hour_nor_a_dial_awaited() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (one, refusals) = Ways::over(dir.path(), &["the way"]);
+    let mut one = one.kept(dir.path(), &refusals);
+    let minute = Duration::from_secs(60);
+    assert_eq!(one.dialled_within(minute).await, ["the way"]);
+
+    one.near.fail_claims(true);
+    assert!(one.at_rest.ask("wren", WHY), "its rest is asked");
+    tokio::task::yield_now().await;
+    assert!(one.at_rest.awaited("wren"), "taken back, its dial awaited");
+    let gone = one.keeping.remove(0);
+    gone.abort();
+    assert!(gone.await.is_err(), "the way is kept no longer");
+    assert!(
+        !one.at_rest.awaited("wren"),
+        "nothing waits for a link no way brings"
+    );
+    assert!(
+        one.at_rest.ask("wren", WHY),
+        "and one made again under the name rests as any"
+    );
+}

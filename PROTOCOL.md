@@ -9811,8 +9811,9 @@ again, said in one line, and no rest is asked of that machine for an
 hour, said in one more. A machine is marked where no record of its
 name reads ready after, or it said nothing of itself there; a
 record that can't be read is no mark, and a way whose claim fails
-takes back no rest a record read shows another way marked. The node
-names it in no
+takes back no rest of a machine whose records read unready already.
+Where several records are of its name and one reads ready still, its
+rest can't be marked, and the log says so. The node names it in no
 `stands` it says, and keeps what a room tells of a session on it, as
 of a machine it links no longer. A machine at rest is dialled again,
 one line in the log saying why: before anything is asked of it over
@@ -9839,7 +9840,8 @@ streams once it is answered hold no rest off. A rest goes with the way
 that waited on it, so a machine the node made and let go while it
 rested rests no more, and one made again under its name is linked as
 any; where two ways reach one machine and one is kept no longer, the
-other dials at once and what names the machine waits for the link
+other dials at once, said in the dial's one line, and what names the
+machine waits for the link
 it brings; where no way is left, what names it waits no longer for
 a link dialled out of its rest, and the hour in which no rest is
 asked of it is over. A start that waits for a machine at
