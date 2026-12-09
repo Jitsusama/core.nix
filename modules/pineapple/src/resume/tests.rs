@@ -136,6 +136,32 @@ fn a_resume_only_ends_the_stops_its_caller_picks() {
 }
 
 #[test]
+fn a_scoped_resume_leaves_a_stop_widened_past_its_scope_since_it_was_listed() {
+    let scope = "pr:example/shop#12";
+    let dir = folder("widened-since", &[stop("narrow", &[scope])]);
+    let widened = std::cell::Cell::new(false);
+    let resumed = resume_only(&dir, scope, 1, "joel", |record| {
+        // Joel's press widens it once it is listed, before it is read
+        // again with the folder held.
+        if !widened.replace(true) {
+            let mut wide = record.clone();
+            wide["reaches"] = json!(["everything"]);
+            fs::write(dir.join("0.json"), wide.to_string()).expect("widened");
+        }
+        true
+    })
+    .expect("resumes");
+    let left: Vec<String> = standing(&dir).into_iter().map(|stop| stop.id).collect();
+    assert!(
+        resumed.is_empty() && left == ["narrow"],
+        "a stop widened to everything since it was listed is one the scope no longer \
+         names, so it stands: resumed {resumed:?}, standing {left:?}"
+    );
+    let all = resume_only(&dir, "all", 2, "joel", |_| true).expect("resumes");
+    assert_eq!(all, ["narrow"], "and a resume of everything ends it");
+}
+
+#[test]
 fn joels_resume_said_before_his_press_leaves_the_stop_he_pressed_standing() {
     // A saying of ten seconds before the resume, which Joel pressed to
     // a stop at `pressed`, in milliseconds since the epoch, live as his

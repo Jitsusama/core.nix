@@ -340,6 +340,19 @@ fn only_a_record_the_machine_says_is_gone_has_its_copies_taken_away() {
         [true, true, false],
         "and only the gone one's note is forgotten"
     );
+    // No stops' folder at all: the machine says of each name that
+    // nothing is there.
+    fs::remove_file(&stops).expect("the file goes");
+    let absent = carry(&mut carrier, &state, 30, &mut here);
+    assert_eq!(
+        absent,
+        vec![
+            gave(torn, "mac", Gift::Removal),
+            gave(unread, "mac", Gift::Removal)
+        ],
+        "with no stops' folder at all each record is gone, so each copy still noted is \
+         taken away"
+    );
     let _ = fs::remove_dir_all(&state);
 }
 

@@ -177,40 +177,43 @@ does = "Right a square"
 act = "right"
 group = "moving"
 
+# The six that go by words are a group of their own inside Moving: the
+# launcher lists no more than thirteen rows at a level, and with the two
+# that go by paragraphs Moving's own would be fourteen.
 [[key]]
 chord = "w"
 does = "To the next word's start"
 act = "word-on"
-group = "moving"
+group = "moving/words"
 
 [[key]]
 chord = "b"
 does = "Back to a word's start"
 act = "word-back"
-group = "moving"
+group = "moving/words"
 
 [[key]]
 chord = "e"
 does = "To a word's end"
 act = "word-end"
-group = "moving"
+group = "moving/words"
 
 # Vim's bigger words, each whatever stands between two blanks, which the
 # key language has no act for.
 [[key]]
 chord = "W"
 does = "To the next start after a blank"
-group = "moving"
+group = "moving/words"
 
 [[key]]
 chord = "B"
 does = "Back to a start after a blank"
-group = "moving"
+group = "moving/words"
 
 [[key]]
 chord = "E"
 does = "To an end before a blank"
-group = "moving"
+group = "moving/words"
 
 [[key]]
 chord = "0"
@@ -222,6 +225,43 @@ group = "moving"
 chord = "$"
 does = "To the line's end"
 act = "line-end"
+group = "moving"
+
+# By paragraphs, as his editor's } and { go: to the next line that holds
+# nothing or the one before, over a closed fold the cursor is on, and to
+# the last line's end or the first line's start where no such line is left.
+[[key]]
+chord = "}"
+does = "To the next line that holds nothing"
+act = "paragraph-on"
+group = "moving"
+
+[[key]]
+chord = "{"
+does = "To the line that holds nothing before"
+act = "paragraph-back"
+group = "moving"
+
+# To a row of the view, which stays where it is, as his editor's H, M
+# and L go: with its margin of four lines the first stops four rows
+# under the view's first and the last four over its last, but at an end
+# of the screen, and a count names a row from the first or the last.
+[[key]]
+chord = "H"
+does = "To the view's first row"
+act = "view-top"
+group = "moving"
+
+[[key]]
+chord = "M"
+does = "To the view's middle row"
+act = "view-middle"
+group = "moving"
+
+[[key]]
+chord = "L"
+does = "To the view's last row"
+act = "view-bottom"
 group = "moving"
 
 # The keys Vim scrolls a window by take the cursor with them, over what
@@ -447,6 +487,13 @@ group = "selecting"
 chord = "V"
 does = "Select whole lines, from the cursor's"
 act = "select-lines"
+group = "selecting"
+
+[[key]]
+chord = "o"
+does = "To the selection's other end"
+when = "while selecting"
+act = "other-end"
 group = "selecting"
 
 [[key]]
