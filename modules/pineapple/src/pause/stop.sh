@@ -43,12 +43,16 @@ nl='
 # the mark isn't its resume's, is told nothing stopped here. The mark of
 # a resume with nothing to undo is left as it can be: one that can't be
 # written fails no resume, and none is synced, so a power loss may take
-# it. Two things are left open. A stop already asking when its resume
+# it. Three things are left open. A stop already asking when its resume
 # runs, its asker gone at its limit, still ends with its starts refused
 # under a record resumed, as before: letting them go here could undo a
-# hold placed since. And a resume that runs between a stop's look for
-# the mark and its record's write, a few lines on, leaves the record
-# standing. A stop notes that it names its realms before its record
+# hold placed since. A resume that runs between a stop's look for the
+# mark and its record's write, a few lines on, leaves the record
+# standing with the resume's mark beside it, which a resume typed here
+# reads as that stop's starts let go. And the mark is only where a
+# resume ran: one whose asker heard nothing of it beginning, after a
+# stop it heard nothing of either, isn't sent again, so that stop come
+# late lands as before. A stop notes that it names its realms before its record
 # lands, so no stop cut off between them reads as one made before stops
 # noted theirs.
 case ${act:?} in

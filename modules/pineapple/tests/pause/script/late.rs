@@ -109,6 +109,48 @@ fn a_stop_run_again_after_its_resume_leaves_the_record_resumed_and_starts_open()
 }
 
 #[test]
+fn a_realms_resume_that_found_nothing_to_let_go_has_its_late_stop_do_nothing() {
+    // A machine in two realms is sent a stop for each. Neither came.
+    let home = scratch("script-late-realm");
+    let (said, resumed) = said_and_resumed();
+    let unlanded = script_in(&home, &resumed, "resume", Some("work"), false, 0);
+    let marks: Vec<String> = fs::read_dir(stops(&home))
+        .expect("the stops' folder")
+        .filter_map(|entry| Some(entry.ok()?.file_name().to_string_lossy().into_owned()))
+        .collect();
+    let late = script_in(&home, &said, "stop", Some("work"), false, 0);
+    assert_eq!(
+        (came_to(&unlanded), marks, came_to(&late)),
+        (
+            ("", Some(0), None),
+            vec!["stop-all-1.resumed-work".to_owned()],
+            ("", Some(70), Some(LATE)),
+        ),
+        "a realm's resume that finds no record leaves that realm's mark, and its \
+         stop come after does nothing"
+    );
+    // The other realm's stop lands, so its resume finds a record and
+    // nothing of its own to let go, as its starts were never refused.
+    let home = scratch("script-late-other-realm");
+    let lands = script_in(&home, &said, "stop", Some("work"), false, 0);
+    let nothing = script_in(&home, &resumed, "resume", Some("home"), false, 0);
+    let late = script_in(&home, &said, "stop", Some("home"), false, 0);
+    assert_eq!(
+        (came_to(&lands).1, came_to(&nothing), came_to(&late)),
+        (Some(0), ("", Some(0), None), ("", Some(70), Some(LATE))),
+        "a realm's resume that finds the record another realm's stop wrote, and \
+         no start its own refused, leaves its mark all the same, so its stop come \
+         after does nothing"
+    );
+    assert_eq!(
+        kept(&stops(&home).join("stop-all-1.json")),
+        resumed,
+        "and the record stays as that resume left it"
+    );
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
 fn a_resume_with_nothing_to_undo_ends_well_though_its_mark_cant_be_written() {
     let home = scratch("script-late-unmarked");
     let (_, resumed) = said_and_resumed();
