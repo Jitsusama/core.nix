@@ -37696,6 +37696,120 @@ esac
         }
     }
 
+    /// Keeps in `skiff`'s record of carries a line as
+    /// [`keeps_harbours_carry`] keeps of HARBOR's carry to tern, asked
+    /// by HARBOR just now, each field of `over` said as it gives it.
+    fn keeps_harbours_carry_saying(skiff: &Shared<Memory>, over: &[(&str, &str)]) {
+        let mut carry = json!({"at": jiff::Timestamp::now().to_string(), "by": "HARBOR",
+                               "session": "s-harbour", "address": "HARBOR",
+                               "quest": HARBOURS_QUEST, "from": "skiff", "to": "tern",
+                               "why": "skiff is short of memory", "fence": "fence"});
+        for (field, said) in over {
+            carry[*field] = json!(said);
+        }
+        ordered::keep(&skiff.carries, &carry).expect("the carry is kept");
+    }
+
+    // What our council (000210) found no test held: a kept line
+    // places an arrival only where it names an address, never the
+    // person or nobody known, and only where it is that very carry:
+    // of that session, in that quest, for that reason, and the
+    // session's newest.
+    #[tokio::test]
+    async fn an_arrival_is_placed_by_no_line_of_another_carry_or_of_no_address() {
+        let agent = By::Agent(crate::declared::Kind::Fence);
+        let cases = [
+            ("person", ("address", "person"), "names the person"),
+            ("HARBOR", ("address", "unknown"), "names nobody known"),
+            ("HARBOR", ("address", ""), "names no address"),
+            ("HARBOR", ("session", "s-other"), "is another session's"),
+            (
+                "HARBOR",
+                ("quest", "QEST-20261115-OTHER"),
+                "is another quest's",
+            ),
+            ("HARBOR", ("why", "another reason"), "gives another reason"),
+        ];
+        for (booked, over, what) in cases {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (shared, _tern) = carrying_to_tern(dir.path(), Some(booked)).await;
+            let _stops = Stops(shared.stopped.clone());
+            keeps_harbours_carry_saying(&shared, &[over]);
+            let answer =
+                harbours_arrival_answered(&shared, agent, Some("HARBOR"), "s-harbour").await;
+            assert!(
+                answer.starts_with("refused: nowhere: ")
+                    && relayed_to(dir.path(), "tern").is_empty(),
+                "its line {what}, so tern takes no start of the session: {answer}"
+            );
+        }
+        for arriving in ["s-harbour", HARBOURS_QUEST] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
+            let _stops = Stops(shared.stopped.clone());
+            let earlier = jiff::SignedDuration::from_mins(10);
+            keeps_harbours_carry(&shared, "HARBOR", "tern", earlier);
+            keeps_harbours_carry(&shared, "HARBOR", "osprey", jiff::SignedDuration::ZERO);
+            let answer = harbours_arrival_answered(&shared, agent, Some("HARBOR"), arriving).await;
+            assert!(
+                answer.starts_with("refused: nowhere: ")
+                    && relayed_to(dir.path(), "tern").is_empty(),
+                "a newer carry of the session went elsewhere, so tern takes no start of \
+                 {arriving}: {answer}"
+            );
+        }
+    }
+
+    // The window, from inside: a carry the node carries on waits up
+    // to an hour for its session to leave before it asks the start,
+    // so a line an hour and a half old still places its arrival.
+    #[tokio::test]
+    async fn an_arrival_is_placed_by_its_line_past_the_hour_its_carry_may_wait() {
+        let agent = By::Agent(crate::declared::Kind::Fence);
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
+        let _stops = Stops(shared.stopped.clone());
+        keeps_harbours_carry(
+            &shared,
+            "HARBOR",
+            "tern",
+            jiff::SignedDuration::from_mins(90),
+        );
+        let answer = harbours_arrival_answered(&shared, agent, Some("HARBOR"), "s-harbour").await;
+        assert!(
+            answer.starts_with("Started(") && relayed_to(dir.path(), "tern").len() == 1,
+            "its start is asked of tern: {answer}"
+        );
+    }
+
+    // Our reader of the node's answers: a kept line's starter is said
+    // of the session that arrives and never of the quest's own trees,
+    // which no session is, though their arrival is placed by the
+    // same line.
+    #[tokio::test]
+    async fn the_quests_own_trees_arrive_naming_no_starter_their_sessions_line_kept() {
+        let agent = By::Agent(crate::declared::Kind::Fence);
+        let mut said = Vec::new();
+        for arriving in ["s-harbour", HARBOURS_QUEST] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
+            let _stops = Stops(shared.stopped.clone());
+            keeps_harbours_carry_saying(&shared, &[("starter", "OSPREY")]);
+            let answer = harbours_arrival_answered(&shared, agent, Some("HARBOR"), arriving).await;
+            let relayed = relayed_to(dir.path(), "tern");
+            assert!(
+                answer.starts_with("Started(") && relayed.len() == 1,
+                "{arriving}'s start is asked of tern: {answer}"
+            );
+            said.push(relayed[0]["Relayed"]["start"].get("starter").cloned());
+        }
+        assert_eq!(
+            said,
+            [Some(json!({"cell": "OSPREY"})), None],
+            "the session's start says the starter its line kept, the trees' none"
+        );
+    }
+
     // The probe the node owner set for the look (9 December 2026): a
     // room a make of this node booked for another asker, one that
     // stays and says it takes carries, was chosen by the look each
