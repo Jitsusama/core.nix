@@ -13,9 +13,16 @@ use crate::github::Token;
 /// gh's own and the token comes back on its output, never in arguments.
 pub const ASKED: [&str; 4] = ["auth", "token", "--hostname", "github.com"];
 
-/// The command asking `gh` for its token.
+/// The words gh hands a token from in place of its own sign-in, for
+/// github.com, so a token left in the environment would answer for it.
+pub const STANDS_IN: [&str; 2] = ["GH_TOKEN", "GITHUB_TOKEN"];
+
+/// The command asking `gh` for its token, from its own sign-in alone.
 pub fn command(gh: &OsStr) -> Command {
     let mut command = Command::new(gh);
+    for word in STANDS_IN {
+        command.env_remove(word);
+    }
     command
         .args(ASKED)
         .stdin(Stdio::null())
@@ -68,6 +75,21 @@ pub(crate) mod tests {
         let command = command(OsStr::new("gh"));
         let asked: Vec<&OsStr> = command.get_args().collect();
         assert_eq!(asked, ASKED.map(OsStr::new), "gh was asked in other words");
+    }
+
+    #[test]
+    fn gh_is_asked_with_no_token_standing_in_for_its_sign_in() {
+        let command = command(OsStr::new("gh"));
+        let removed: Vec<&OsStr> = command
+            .get_envs()
+            .filter(|(_, value)| value.is_none())
+            .map(|(word, _)| word)
+            .collect();
+        assert_eq!(
+            removed,
+            STANDS_IN.map(OsStr::new),
+            "a token word would reach gh"
+        );
     }
 
     #[test]
