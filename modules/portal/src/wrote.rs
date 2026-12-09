@@ -13,8 +13,10 @@
 //! A log is found by the session its name ends in, `<time>_<id>.jsonl`
 //! in pi's sessions folder or in a folder of it, and never by a path
 //! the node or a log names: one a log rolled over from is looked up
-//! among the same files by its name alone. A cell that runs on another
-//! machine has no log here, and says nothing through this.
+//! among the same files by its name alone, and each is opened only as
+//! a plain file, no link followed. A cell that runs on another
+//! machine has no log here, and says nothing through this; nor does
+//! one whose session another cell names too.
 //!
 //! Long because what is read of a log is tested here beside it, a
 //! folder of logs written for each test as pi writes its own.
@@ -22,6 +24,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Seek, SeekFrom};
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -165,16 +168,30 @@ fn logs(folder: &Path, deeper: bool, by: &mut HashMap<String, PathBuf>) {
     }
 }
 
+/// A log opened to read, only where it is a plain file still: one
+/// changed for a link since it was listed isn't followed, and a pipe
+/// put in its place is neither waited on nor read.
+fn opened(path: &Path) -> io::Result<File> {
+    let log = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)?;
+    if log.metadata()?.is_file() {
+        return Ok(log);
+    }
+    Err(io::Error::new(io::ErrorKind::InvalidData, "no plain file"))
+}
+
 /// Gives `heard` each whole line a log holds past `from`, and says
 /// where it read to: a line still being written is left for the next
 /// read.
 ///
 /// # Errors
 ///
-/// The log couldn't be read, or is shorter than `from`, which a log
-/// only added to never is.
+/// The log couldn't be read, is no plain file, or is shorter than
+/// `from`, which a log only added to never is.
 fn read(path: &Path, from: u64, mut heard: impl FnMut(&str)) -> io::Result<u64> {
-    let mut log = File::open(path)?;
+    let mut log = opened(path)?;
     if log.metadata()?.len() < from {
         return Err(io::Error::new(io::ErrorKind::InvalidData, "a shorter log"));
     }
@@ -378,6 +395,25 @@ impl Logs {
         read.map(|(session, read)| (session.clone(), Arc::clone(&read.wrote)))
             .collect()
     }
+}
+
+/// The sessions whose logs are read for `cells`, by id: each that one
+/// cell alone names. A session says its own id to the node, so two
+/// cells may name one, and what it wrote is then drawn under neither
+/// rather than under a cell it wasn't typed to.
+pub fn sessions(cells: &[Cell]) -> Vec<String> {
+    let named = |id: &str| cells.iter().filter(|cell| cell.session == id).count();
+    let ids = cells.iter().map(|cell| &cell.session);
+    let alone = ids.filter(|id| !id.is_empty() && named(id) == 1);
+    alone.cloned().collect()
+}
+
+/// What was read of the sessions one cell alone among `cells` names,
+/// which is all that's a row: the cells change between one read of
+/// the logs and the next.
+pub fn alone(written: &Written, cells: &[Cell]) -> Written {
+    let read = |id: String| written.get(&id).map(|wrote| (id, Arc::clone(wrote)));
+    sessions(cells).into_iter().filter_map(read).collect()
 }
 
 /// How many rows a word could find among what `cell` wrote: each line
@@ -726,6 +762,60 @@ mod tests {
         assert_eq!(of(&read, "s2"), ["you typed: Two"]);
         let nowhere = told(&mut Logs::of(None), &["s1"]);
         assert_eq!(nowhere, (1, Written::new()), "no folder is no log");
+    }
+
+    #[test]
+    fn a_log_changed_for_a_link_or_a_pipe_since_it_was_listed_is_not_read() {
+        use std::process::Command;
+        use std::sync::mpsc;
+        use std::thread;
+        use std::time::Duration;
+        let folder = Folder::of("changed");
+        let log = folder.log(
+            "2026-12-09T10-00-00-000Z_s1.jsonl",
+            None,
+            &[typed("e1", "One")],
+        );
+        let (linked, pipe) = (folder.0.join("linked"), folder.0.join("pipe"));
+        std::os::unix::fs::symlink(&log, &linked).expect("a link is made");
+        let made = Command::new("mkfifo").arg(&pipe).status();
+        assert!(made.is_ok_and(|made| made.success()), "a pipe is made");
+        // On a thread, so a pipe nobody writes that was waited on
+        // fails this in time and holds no test after it.
+        let (say, said) = mpsc::channel();
+        thread::spawn(move || {
+            let read = |path: &Path| {
+                let mut lines = 0;
+                let to = read(path, 0, |_| lines += 1);
+                (to.is_ok(), lines)
+            };
+            let _ = say.send([read(&log), read(&linked), read(&pipe)]);
+        });
+        let read = said.recv_timeout(Duration::from_secs(10));
+        let read = read.expect("a pipe nobody writes was waited on");
+        assert_eq!(read[0], (true, 2), "a plain log is read, both its lines");
+        assert_eq!(read[1], (false, 0), "a link to a log was followed");
+        assert_eq!(read[2], (false, 0), "a pipe was read as a log");
+    }
+
+    #[test]
+    fn a_session_two_cells_name_or_none_names_has_no_log_read() {
+        let cells = [
+            cell("ROOMS1", "Rooms", "s1"),
+            cell("KEYS02", "Keys", "s2"),
+            cell("GATE01", "Gate", "s1"),
+            cell("OLDONE", "Old", ""),
+        ];
+        assert_eq!(sessions(&cells), ["s2"], "the sessions read");
+        // What was read while one cell named it is no row once two do.
+        let folder = Folder::of("alone");
+        for session in ["s1", "s2"] {
+            let named = format!("2026-12-09T10-00-00-000Z_{session}.jsonl");
+            folder.log(&named, None, &[typed("e1", "One")]);
+        }
+        let read = alone(&folder.read(&["s1", "s2"]), &cells);
+        let kept: Vec<&str> = read.keys().map(String::as_str).collect();
+        assert_eq!(kept, ["s2"], "the sessions that are rows");
     }
 
     #[test]

@@ -32,6 +32,7 @@ impl<Out: Write> Window<Out> {
             return;
         };
         let all = cells::sessions(&self.held);
+        let read = wrote::alone(&self.wrote, &all);
         let needs = |cell: &Cell| cell.standing == Standing::NeedsYou;
         // The cell shown is never one: each turn it takes is seen as
         // the node says it.
@@ -84,7 +85,7 @@ impl<Out: Write> Window<Out> {
                 let kept = (!typed.trim().is_empty()).then(every).flatten();
                 let under = |cell: &Cell| {
                     let kept = kept.as_ref();
-                    1 + kept.map_or(0, |kept| wrote::under(cell, kept, &self.wrote))
+                    1 + kept.map_or(0, |kept| wrote::under(cell, kept, &read))
                 };
                 all.iter().filter(|cell| works(cell)).map(under).sum()
             }
@@ -95,9 +96,7 @@ impl<Out: Write> Window<Out> {
             // did and what it wrote among them, which nothing typed
             // doesn't list: a word then never finds more than the
             // list is said to hold.
-            Lists::Search => {
-                every().map_or(0, |kept| wrote::could(&ordered(""), &kept, &self.wrote))
-            }
+            Lists::Search => every().map_or(0, |kept| wrote::could(&ordered(""), &kept, &read)),
             Lists::All => Lists::WITHIN.len(),
         };
         let cells = || ordered(typed).into_iter();
@@ -175,7 +174,8 @@ impl<Out: Write> Window<Out> {
             return Vec::new();
         };
         let kept = lines::answering(kept, typed, quested);
-        wrote::beside(order, kept, &self.wrote, typed, quested)
+        let read = wrote::alone(&self.wrote, order);
+        wrote::beside(order, kept, &read, typed, quested)
     }
 
     /// Goes out a level from the finder's list, as `-` goes up to the

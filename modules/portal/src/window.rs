@@ -2478,6 +2478,17 @@ mod tests {
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         let titled = opened.starting("Search  ");
         assert!(titled.ends_with("  5 of 8"), "nothing typed: {titled}");
+        // A session two cells name is read for neither, and what was
+        // read of it while one did is no row meanwhile.
+        node_says(&mut opened, &[json!({"key": "cell:GATE01", "id": "s2"})]);
+        assert_eq!(opened.recalls(), [""], "two cells name one session");
+        let titled = opened.starting("Search  ");
+        // The node listed what that cell says by the session it named.
+        assert!(titled.ends_with("  4 of 4"), "what neither wrote: {titled}");
+        node_says(&mut opened, &[json!({"key": "cell:GATE01", "id": "s1"})]);
+        assert_eq!(opened.recalls(), ["s1 s2"], "each names its own again");
+        let titled = opened.starting("Search  ");
+        assert!(titled.ends_with("  5 of 8"), "what one wrote: {titled}");
         // A word typed finds the lines that hold it under their cell,
         // the newest first, after what the cell says.
         opened.type_in("/KEYS");

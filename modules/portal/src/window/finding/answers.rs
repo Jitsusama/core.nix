@@ -20,7 +20,7 @@ use super::{NAMED, SHORT};
 use crate::cells;
 use crate::finder::Lists;
 use crate::reach::{Answered, Asked};
-use crate::wrote::Written;
+use crate::wrote::{self, Written};
 
 impl<Out: Write> Window<Out> {
     /// Takes the node's answer about one cell. How a cell is joined is
@@ -97,10 +97,8 @@ impl<Out: Write> Window<Out> {
             let _ = self.gathers.send(Asked::Lines);
             // What the cells wrote is searched beside what they say,
             // and read as often: each log from where it was left.
-            let sessions = cells::sessions(&self.held).into_iter();
-            let _ = self
-                .recalls
-                .send(sessions.map(|cell| cell.session).collect());
+            let sessions = wrote::sessions(&cells::sessions(&self.held));
+            let _ = self.recalls.send(sessions);
         }
     }
 
