@@ -61,9 +61,10 @@ each for what it keeps:
   One holding more of a terminal's control codes than a word in a colour takes, or showing
   as nothing for longer than a line is gone through, is withheld and counted as one shaped
   like a secret is, and says which of the three it was: what reads as such a code may be
-  words, or a space, to what shows it, and a line is weighed in each such reading, and once
-  more with a space where anything was taken out of it. A heading of as many codes is left
-  blank and says nothing, as one shaped like a secret does.
+  words, or a space, to what shows it, and a line is weighed in each such reading, and
+  again with a space where what shows as nothing stood, where each code alone did, and
+  where anything taken out of it did. A heading of as many codes is left blank and says
+  nothing, as one shaped like a secret does.
 - A quest with more open lines than a part holds lists those that fit and counts the rest.
 
 The words it lists are whatever a session wrote in a plan. A reader shows and counts them, and
@@ -585,10 +586,10 @@ def weighed(words: str, most: int) -> tuple[str, str]:
     weighed in every reading, each code gone or kept, and withheld if any holds a secret:
     one order may take a secret's first letter with it where another hides the rest, and a
     form's feed may join a secret to the word before it. So may anything taken out, a mark
-    that shows as nothing or a code, so what goes out is weighed twice more: with a space
-    where each run of such marks stood, and with one where each run of either did. Each
-    reading is weighed by shape, as any words are, so a token that an order's own last mark
-    stands against is none in it, as is one typed against the word before it.
+    that shows as nothing or a code, so what goes out is weighed again in each way that
+    `parted` sets it apart. Each reading is weighed by shape, as any words are, so a token
+    that an order's own last mark stands against is none in it, as is one typed against the
+    word before it.
     """
     parts, why = in_parts(words, most)
     if why:
@@ -596,11 +597,22 @@ def weighed(words: str, most: int) -> tuple[str, str]:
     each = map("".join, itertools.product(*parts))
     first = next(each)
     plain = first.translate(UNTAKEN)
-    parted = {GAPS.sub(" ", first.replace(GONE, "")), TAKEN.sub(" ", first)} - {plain}
     rest = (reading.translate(UNTAKEN) for reading in each)
-    if secret(plain) or any(map(secret, parted)) or any(map(secret, rest)):
+    if secret(plain) or any(map(secret, parted(first) - {plain})) or any(map(secret, rest)):
         return "", WITHHELD
     return plain, ""
+
+
+def parted(first: str) -> set[str]:
+    """Give what goes out with a space where something taken out of it may have stood for one.
+
+    Three ways: where each run of marks that show as nothing stood, the codes gone; where
+    one code stood, each in its turn, all else gone, so a token that one code joins to a word
+    is whole though a mark or another code splits it; and where each run of either stood.
+    """
+    runs = first.replace(GAP, "").split(GONE)
+    alone = {f"{''.join(runs[:at])} {''.join(runs[at:])}" for at in range(1, len(runs))}
+    return alone | {GAPS.sub(" ", first.replace(GONE, "")), TAKEN.sub(" ", first)}
 
 
 def shown(words: str, most: int) -> tuple[str, str]:

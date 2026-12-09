@@ -325,6 +325,10 @@ in
       cp ${waiting} WaitingOnYou.qml
       cp ${report} Report.qml
       cp ${../tests/sessions.qml} shell.qml
+      # Laid out beside the first shell, before the lint, which reads the
+      # folder once: copied over shell.qml after it, no linter read it (a
+      # council, 2026-12-09).
+      cp ${../tests/sessions-kept.qml} sessions-kept.qml
       cp ${niri} Niri.qml
       cp ${options} Options.qml
       cp ${quiet} Quiet.qml
@@ -337,10 +341,9 @@ in
       ${shellFolderLint}
       timeout 60 ${qs} -p shell.qml 2>&1 | tee said.log
       ${lib.getExe pkgs.bash} ${../tests/sessions-heard.sh} said.log
-      cp -f ${../tests/sessions-kept.qml} shell.qml
-      KEPT=put timeout 30 ${qs} -p shell.qml 2>&1 | tee put.log
+      KEPT=put timeout 30 ${qs} -p sessions-kept.qml 2>&1 | tee put.log
       [ "$(grep -c 'dropped operation' put.log)" = 0 ]
-      KEPT=read timeout 30 ${qs} -p shell.qml
+      KEPT=read timeout 30 ${qs} -p sessions-kept.qml
       touch $out
     '';
 

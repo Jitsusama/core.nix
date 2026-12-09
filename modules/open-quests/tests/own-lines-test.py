@@ -315,6 +315,10 @@ def a_secret_joined_or_parted_by_what_shows_as_nothing_is_withheld(said: Said) -
     # but a carriage's return, which what was said holds a space for: the quests' cases
     # hold that one.
     parting = "\x0b\x0c\x1c\x1d\x1e\x1f\x85"
+    # What may split a token and show as nothing: an unseen mark, such a mark, an order.
+    within = ("\u200b", "\x0c", "\x1b[1m")
+    # A key that is one only where a word neither runs into it nor out of it.
+    key = "AK" + "IA" + "1234567890ABCDEF"
     said.quest(WORKED)
     said.day(
         DAY,
@@ -326,6 +330,12 @@ def a_secret_joined_or_parted_by_what_shows_as_nothing_is_withheld(said: Said) -
         line(f"run it\x1b[0m{token}"),
         # And a mark may part words where an order between two halves of a token is gone.
         line(f"run it\u200b{token[:9]}\x1b[0m{token[9:]}"),
+        # Or an order may, alone, where whatever else splits the token is gone.
+        *(line(f"run it\x1b[0m{token[:9]}{split}{token[9:]}") for split in within),
+        # The second order of a line as the first is, where the word before is in a colour.
+        line(f"\x1b[1mrun it\x1b[0m{token[:9]}\u200b{token[9:]}"),
+        # And a mark and an order both, where each sets a word apart from one key's end.
+        line(f"run it\u200b{key}\x1b[0mnow"),
         # Each parting mark is read both ways by itself: here a space, where another mark
         # that shows as nothing splits the token and must be read as gone.
         *(line(f"run it{mark}{token[:9]}\u200b{token[9:]}") for mark in parting),
@@ -336,12 +346,13 @@ def a_secret_joined_or_parted_by_what_shows_as_nothing_is_withheld(said: Said) -
         line("\x1b]" + "\x0c" * 250 + "\x07"),
         # What shows as nothing between two words goes out as nothing, as it shows, the
         # mark a gap is kept as among them.
-        line("two\u200bwords\x00here"),
+        line("two\u200bwords\x00here\x01too"),
     )
     assert said.run().returncode == 0
     *secrets, fed_often, joined = said.lines()
-    joined_by = ("a mark", "a bell", "an order", "a mark, an order gone")
-    assert len(secrets) == len(joined_by) + len(parting) + len(("one of each",))
+    joined_by = ("a mark", "a bell", "an order", "a mark, an order gone", "a second order", "both")
+    counted = len(joined_by) + len(within) + len(parting) + len(("one of each",))
+    assert len(secrets) == counted
     for one in secrets:
         assert (one.get("withheld"), one.get("text")) == (
             "it holds something shaped like a secret",
@@ -349,7 +360,7 @@ def a_secret_joined_or_parted_by_what_shows_as_nothing_is_withheld(said: Said) -
         ), one
     ordered = "it holds more of a terminal's control codes than the 2 a line is weighed with"
     assert (fed_often.get("withheld"), fed_often.get("text")) == (ordered, None)
-    assert joined["text"] == "twowordshere"
+    assert joined["text"] == "twowordsheretoo"
     assert said.written().count(token[1:8].encode()) == 0, "part of a token was written"
 
 

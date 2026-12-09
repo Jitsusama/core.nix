@@ -227,20 +227,22 @@
   # (Joel, 2026-11-12 16:00, through QCXZEB's e23364f8), as
   # modules/quickshell/tests/drafts.qml holds launcher/Drafts.js to it in Qt's
   # own engine, and two shells over one state folder hold Drafts.qml to
-  # writing words sent while a write goes (tests/drafts-kept.qml).
+  # writing words sent while a write goes (tests/drafts-kept.qml). That case
+  # is laid out before the lint, which reads the folder once: copied in after
+  # it, no linter read it (a council, 2026-12-09).
   a-talks-words-outlive-the-shell =
     let
       qt = pkgs.qt6.qtdeclarative;
     in
     pkgs.runCommandLocal "a-talks-words-outlive-the-shell" { } ''
       cp ${../tests/drafts.qml} drafts.qml
+      cp ${../tests/drafts-kept.qml} shell.qml
       cp ${../../../tests/lib/Expect.js} Expect.js
       ${copied [ "Drafts.qml" ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml drafts.qml
-      cp ${../tests/drafts-kept.qml} shell.qml
       ${lib.getExe pkgs.bash} ${../tests/kept-twice.sh} ${qs}
       touch $out
     '';

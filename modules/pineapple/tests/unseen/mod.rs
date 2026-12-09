@@ -1,6 +1,7 @@
 //! What Joel is told of a stop whose record couldn't be read where no
 //! resume's line says it, run as the command: after the stops it
-//! lists, and by a resume that found no stop its scope names.
+//! lists, and by a resume that found no stop its scope names; and of
+//! what a stop paused here that couldn't be read, by such a resume.
 //!
 //! Run from an agent's shell the resume's case checks only that it is
 //! refused, and says so.
@@ -114,6 +115,37 @@ fn the_answer_for_a_program_is_the_same_beside_a_record_unread() {
         ),
         "a program is answered the stops read and nothing else, as before: a word \
          for one unread would be a wire word, which this doesn't add: {said:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_resume_that_finds_no_stop_names_first_the_pause_nothing_undoes() {
+    let state = scratch("unseen-unpaused");
+    none_read(&state);
+    let paused = state.join("pineapple/paused");
+    fs::create_dir_all(&paused).expect("the pauses' folder");
+    fs::write(paused.join("stop-all-1.json"), "{}").expect("a record naming no stop");
+    let case = "the resume that finds only a pause unread";
+    let under_pi = std::env::var_os("PI_SESSION_ID").is_some() || in_agents_cgroup(case);
+    let said = pineapple(&state, &["resume", "all"], false);
+    // However the kit wraps what failed and why, its words stay in order.
+    let unspaced = |words: &str| words.split_whitespace().collect::<String>();
+    let why = unspaced(&String::from_utf8_lossy(&said.stderr));
+    let expected = unspaced(&format!(
+        "no stop standing is named by all what a stop paused here couldn't be read \
+         ({}: it names no stop), so what it froze, stopped or refused here may stay so \
+         until it reads; the resume is still kept, so",
+        paused.join("stop-all-1.json").display()
+    ));
+    assert!(
+        (under_pi && said.status.code() == Some(77))
+            || (said.status.code() == Some(66)
+                && why.contains(&expected)
+                && why.ends_with("trypineapplestops")),
+        "out of pi's reach a resume that ended and undid nothing says first what a \
+         stop paused here that couldn't be read, by its path and why, which nothing \
+         undoes and the list doesn't name; under pi it is refused: {said:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }

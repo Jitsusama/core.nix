@@ -20,19 +20,22 @@ mod owed;
 /// What is said once each stop's own record reads.
 const READ_AGAIN: &str = "no stop's own record is left unread";
 
+/// What is said once each record of what a stop paused reads.
+const PAUSE_READ: &str = "no record of what a stop paused here is left unread";
+
 /// Where the record of the stop each case says is kept, under its state.
 const RECORD: &str = "stops/stop-all-1.json";
 
 /// A record, or its folder, shut to reading until this is dropped,
 /// which gives it its mode back, so a case that panics leaves nothing
 /// a later run can't clear away.
-struct Shut(PathBuf, u32);
+pub(super) struct Shut(PathBuf, u32);
 
 impl Shut {
     /// Shuts what is at `path` under `state`, a record to everything
     /// and a folder to listing; none where it reads all the same, as
     /// for root, so a case has nothing to show, and says so.
-    fn of(state: &Path, path: &str) -> Option<Shut> {
+    pub(super) fn of(state: &Path, path: &str) -> Option<Shut> {
         let at = state.join(path);
         let was = fs::metadata(&at)
             .expect("what is shut")
@@ -512,18 +515,26 @@ fn a_record_left_unread_isnt_said_to_read_by_a_look_that_cant_read_its_pause_eit
         "the record unread is told: {warned:?}"
     );
     let pause_too = Swapped::of(&state, "paused/stop-all-1.json");
-    assert_eq!(
-        minded(&mut tending, &state, 4, &mut here),
-        Vec::<String>::new(),
-        "a look that can't read what the stop paused either comes to no stop at all, \
-         and doesn't say the stop's record reads: its read of the stops left it unread"
+    let neither = minded(&mut tending, &state, 4, &mut here);
+    assert!(
+        neither.len() == 1 && neither[0].starts_with("<4>couldn't read what a stop paused here ("),
+        "a look that can't read what the stop paused either comes to no stop at all: \
+         it says that record went unread, and doesn't say the stop's record reads, \
+         since its read of the stops left it unread: {neither:?}"
     );
     drop(pause_too);
+    let paused = minded(&mut tending, &state, 5, &mut here);
+    assert_eq!(
+        paused,
+        [PAUSE_READ],
+        "the look that reads what the stop paused says so, though the stop's own \
+         record is unread still, which it says no more than once in the hour"
+    );
     drop(swapped);
     let read = minded(&mut tending, &state, 6, &mut here);
     assert!(
-        read.iter().any(|line| line == READ_AGAIN),
-        "the look that reads both says so: {read:?}"
+        read.iter().any(|line| line == READ_AGAIN) && !read.iter().any(|line| line == PAUSE_READ),
+        "and the look that reads the stop's record says so of it alone: {read:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }
