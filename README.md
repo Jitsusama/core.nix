@@ -448,3 +448,12 @@ numbers and marks and gone between by `[b`, and `:Ex` browses
 every cell without making one a buffer. From the kept check as
 it stands at that commit, run once. Its own README has the
 table, the keys and what the run doesn't show.
+
+## buffers-2
+
+Core's branch `jitsusama/portal-buffers-kept` at b071f02d8a56:
+`dd` over the list `:ls` floats takes a buffer off it with
+nothing asked, and a second window of the realm lists the
+buffer the window before kept, numbered anew from one. From the
+kept check as it stands at that commit, run once. Its own README
+has the table, the keys and what the run doesn't show.
