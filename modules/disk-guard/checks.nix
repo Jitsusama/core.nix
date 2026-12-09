@@ -203,6 +203,30 @@
         && whole "cargo's builds" [ workstation.config.jitsusama.cargo.builds.image ]
       );
 
+  # The two ways the guide gives a machine out of core's classes: all of
+  # them forced to none, which turns its nightly count off, and one set
+  # to null, which the guard then never reads. Each is read from the
+  # config as the guard is given it.
+  disk-account-is-turned-off-as-the-guide-says =
+    let
+      # The text names store paths, which reading it as JSON refuses.
+      given =
+        machine: builtins.unsafeDiscardStringContext machine.config.jitsusama.disk-guard.configFile.text;
+      classes =
+        account:
+        (builtins.fromJSON (
+          given (bareNixos [
+            self.nixosModules.workstation
+            { jitsusama.disk-guard.settings.account = account; }
+          ])
+        )).account.classes;
+      off = classes { classes = lib.mkForce { }; };
+      less = classes { classes.caches = null; };
+    in
+    holds "disk-account-is-turned-off-as-the-guide-says"
+      "Forcing a machine's account classes to none no longer leaves it none to count, or a class set to null is still given to the guard."
+      (off == { } && !(less ? caches) && less ? sources);
+
   # The guard reads each realm's ledgers where that realm's node keeps
   # them: the home realm's in mycelium's own state, a further realm's in
   # the state its node is started with. A ledger read elsewhere reads as a

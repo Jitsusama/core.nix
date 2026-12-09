@@ -139,15 +139,12 @@ in
         };
         # One file on the system's disk, which stood first among what
         # nothing named.
-        "cargo's builds" = lib.mkDefault (
-          if cargoImage == null then
-            null
-          else
-            {
-              roots = [ cargoImage ];
-              made_by = "cargo, on the filesystem the machine gives its builds";
-              for = "every workspace's intermediates, which the guard clears by use";
-            }
+        "cargo's builds" = lib.mkIf (cargoImage != null) (
+          lib.mkDefault {
+            roots = [ cargoImage ];
+            made_by = "cargo, on the filesystem the machine gives its builds";
+            for = "every workspace's intermediates, which the guard clears by use";
+          }
         );
         "accounts' containers" = lib.mkDefault {
           roots = inHomes [ ".local/share/containers" ];
