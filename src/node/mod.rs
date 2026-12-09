@@ -380,7 +380,9 @@ const _: () = assert!(
 );
 
 /// How long after a carry was kept its arrival is placed as the
-/// address its line names ([`Shared::admits_arriving`]): a carry the
+/// address its line names ([`Shared::admits_arriving`]) and booked
+/// with the starter that line names or none
+/// ([`Shared::started_what_it_carries`]): a carry the
 /// node carries on asks its start only once its session has left,
 /// which it waits [`CARRIED_ON_WITHIN`] for, and its quest is shared,
 /// so that long again.
@@ -20717,7 +20719,8 @@ impl<S: Store> Shared<S> {
     /// by one judged `by`, that is the arrival of that carry. The
     /// carry is from here, to the one machine the start needs, in the
     /// arrival's quest, kept within the last
-    /// [`crate::carry::ORDERED_ARRIVES_WITHIN`] and never dated ahead
+    /// [`ARRIVES_PLACED_WITHIN`], the longest a carry's line
+    /// places its arrival, and never dated ahead
     /// of now; an ordered carry's where the start is word for word
     /// its arrival (`carry::ordered_arrival`), by the one its command
     /// names and for the reason it gives, whoever asks it; else the
@@ -20746,7 +20749,7 @@ impl<S: Store> Shared<S> {
             None if by == By::Person => ("person", None),
             None => return None,
         };
-        let within = crate::carry::ORDERED_ARRIVES_WITHIN;
+        let within = ARRIVES_PLACED_WITHIN;
         let kept = self.carries_arriving(&arrives, asked_by, to, within);
         let starter = kept.first()?.said("starter");
         let starter = (!starter.is_empty()).then(|| starter.to_owned());

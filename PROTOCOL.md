@@ -22190,7 +22190,8 @@ toward, until a word on the wire says the session left with none.
 The arrival is the person's carry's where the
 person asks it, and an ordered carry's where its command is word
 for word what that carry gives its session, whoever asks it; the
-carry is the newest the node kept of the session, within the hour.
+carry is the newest the node kept of the session, within two
+hours, the longest a carry's line places its arrival.
 The node says that cell on the arrival it relays (a start's
 `starter`), and the node that takes the arrival names it in its own
 book where it keeps that word, so that book says it the starter of

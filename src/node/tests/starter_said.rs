@@ -680,3 +680,44 @@ async fn an_ordered_carrys_arrival_names_no_starter_where_its_line_kept_none() {
         "its end is refused here and sent nowhere: {refused}"
     );
 }
+
+// Our round on the change before this one (000011), and the keepers
+// of a failed carry and of the mover before it: the arrival's starter
+// was read off a line kept within the hour, where a carry the node
+// carries on may wait an hour for its session to leave before it
+// asks its arrival, and placement reads the line for two. An arrival
+// asked in the second hour named the cell that asked it and lost the
+// starter its line kept.
+#[tokio::test]
+async fn an_arrival_asked_in_its_carrys_second_hour_reads_its_line_all_the_same() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let mut skiff = skiff_asking_tern(dir.path(), &store, &[]).await;
+    let _relayed = tern_keeping_what_it_is_asked(dir.path());
+    skiff.carries = dir.path().join("carries.jsonl");
+    // Two carries this node kept to tern by WCJQSG's order, each of a
+    // session its book said OSPREY started: one ninety minutes ago,
+    // one past the two hours an arrival is placed by.
+    let ago = jiff::SignedDuration::from_mins;
+    let mut ferrys = carry_line(QUEST, "s-ferry", "tern", ("WCJQSG", WHY), ago(90));
+    let mut gulls = carry_line(QUEST, "s-gull", "tern", ("WCJQSG", WHY), ago(150));
+    (ferrys["starter"], gulls["starter"]) = (json!("OSPREY"), json!("OSPREY"));
+    fs::write(&skiff.carries, format!("{ferrys}\n{gulls}\n")).expect("its carries are kept");
+    let mut left = Vec::new();
+    for session in ["s-ferry", "s-gull"] {
+        let by = By::Agent(crate::declared::Kind::None);
+        let by = (by, Some("s-asker".to_owned()));
+        let start = ordered_start(QUEST, session, ("skiff", "tern"), WHY);
+        let asked = skiff.counted(by, start, 0, Whither::Placed, None).await;
+        assert!(
+            asked.is_ok(),
+            "tern's node answers {session} as started: {asked:?}"
+        );
+        left.push(booked_last(dir.path())["left_started_by"].clone());
+    }
+    assert_eq!(
+        left,
+        [json!("OSPREY"), Value::Null],
+        "a line is read for the two hours an arrival is placed by, and no longer"
+    );
+}
