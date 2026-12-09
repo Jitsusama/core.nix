@@ -132,10 +132,13 @@ fn a_press_that_waited_leaves_a_live_stop_put_under_its_saying_while_it_did() {
     let pressed = press(&dir, &ask("stop", JOKE), 21, &Words::default());
     let made = record_of(&dir, SAYING);
     assert!(
-        pressed.is_ok() && made["resumed"].is_null() && made["stopped_by"].is_null(),
+        pressed.is_ok()
+            && made["resumed"].is_null()
+            && made["stopped_by"].is_null()
+            && (&made["heard_at"], &made["pressed"]) == (&json!(5), &json!({"at": 21, "by": BY})),
         "a press that waited reads what is kept under its saying once it holds the \
-         folder, so a live stop put there while it waited is left as it stands: \
-         {pressed:?} {made}"
+         folder, so a live stop put there while it waited is left as it stands, \
+         marked as pressed when the press was: {pressed:?} {made}"
     );
 }
 

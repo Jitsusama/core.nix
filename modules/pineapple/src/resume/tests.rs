@@ -174,6 +174,98 @@ fn joels_resume_said_before_his_press_leaves_the_stop_he_pressed_standing() {
 }
 
 #[test]
+fn joels_resume_ends_a_stop_only_where_it_was_said_pressed_and_widened_before_it() {
+    // Each a live stop said ten seconds before the resume and heard a
+    // second on, with what `with` names set over that. The resume is
+    // said 1,700,000,050 seconds in, so a time of this machine's is
+    // far enough before it at 1,700,000,045,000 ms and no later.
+    let made = |(id, with): &(&str, Value)| {
+        let mut one = stop(id, &["everything"]);
+        one["shadow"] = json!(false);
+        one["said_at"] = json!("1700000040.000000");
+        one["heard_at"] = json!(1_700_000_041_000_u64);
+        for (field, value) in with.as_object().into_iter().flatten() {
+            one[field.as_str()] = value.clone();
+        }
+        one
+    };
+    let (edge, within) = (1_700_000_045_000_u64, 1_700_000_045_001_u64);
+    let cases = [
+        ("a-said", json!({})),
+        (
+            "b-widened-before",
+            json!({"widened": {"at": edge, "by": "joel"}}),
+        ),
+        (
+            "c-widened-within",
+            json!({"widened": {"at": within, "by": "joel"}}),
+        ),
+        ("d-widened-untimed", json!({"widened": true})),
+        (
+            "e-pressed-before",
+            json!({"pressed": {"at": edge, "by": "joel"}}),
+        ),
+        (
+            "f-pressed-within",
+            json!({"pressed": {"at": within, "by": "joel"}}),
+        ),
+        ("g-pressed-untimed", json!({"pressed": {"by": "joel"}})),
+        ("h-heard-before", json!({"said_at": null, "heard_at": edge})),
+        (
+            "i-heard-within",
+            json!({"said_at": null, "heard_at": within}),
+        ),
+        (
+            "j-stopped-before",
+            json!({"stopped_by": "joel", "heard_at": edge}),
+        ),
+        (
+            "k-stopped-within",
+            json!({"stopped_by": "joel", "heard_at": within}),
+        ),
+        ("l-said-at-it", json!({"said_at": "1700000050.000000"})),
+        ("m-said-after", json!({"said_at": "1700000050.000001"})),
+        ("n-heard-after", json!({"heard_at": 1_700_000_060_000_u64})),
+    ];
+    let dir = folder("as-joel-each", &cases.iter().map(made).collect::<Vec<_>>());
+    let mut ended = as_joel(&dir, "all", 1, 1_700_000_050_000_000, false).expect("resumes");
+    let mut left: Vec<String> = standing(&dir).into_iter().map(|stop| stop.id).collect();
+    // Each in its name's order, whatever order the folder gave them in.
+    ended.sort();
+    left.sort();
+    assert_eq!(
+        ended,
+        [
+            "a-said",
+            "b-widened-before",
+            "e-pressed-before",
+            "h-heard-before",
+            "j-stopped-before",
+            "l-said-at-it",
+            "n-heard-after"
+        ],
+        "a stop is ended where it was said by the resume on the platform's clock, \
+         though it was heard after, and where each time this machine wrote that is \
+         weighed, heard for want of a saying's time, pressed or widened, is five \
+         seconds or more before the resume"
+    );
+    assert_eq!(
+        left,
+        [
+            "c-widened-within",
+            "d-widened-untimed",
+            "f-pressed-within",
+            "g-pressed-untimed",
+            "i-heard-within",
+            "k-stopped-within",
+            "m-said-after"
+        ],
+        "one said after it stands, as does one heard, pressed or widened a \
+         millisecond inside those five seconds, or marked with no time that reads"
+    );
+}
+
+#[test]
 fn joels_resume_ends_only_stops_said_before_it_and_known_to_be() {
     let said = |id: &str, at: &str| {
         let mut one = stop(id, &["everything"]);
