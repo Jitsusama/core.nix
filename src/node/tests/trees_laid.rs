@@ -183,6 +183,32 @@ async fn trees_relayed(
     relayed_as(link, dir, (MAKER, true, true), trees_of(fenced, quest)).await
 }
 
+// The order of the work (9 December 2026), the room's half of what
+// the trees' pass loosened: a room can't see the carry its trees are
+// of, so the end of a proved link could stack such arrivals on it
+// past its count, bounded by its load alone. A room starts outside
+// its count the trees of no quest whose trees' arrival runs there
+// already: a second is weighed as any start, so refused a room
+// holding all it may, while another quest's still begins.
+#[tokio::test]
+async fn a_room_where_a_quests_trees_arrival_runs_weighs_a_second_as_any_start() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_room_filled_holding(dir.path());
+    runs_the_trees_of(&link, "hharbor", QUEST);
+    let refused = trees_relayed(&link, dir.path(), &fenced, QUEST)
+        .await
+        .expect_err("a second arrival of the quest's trees is weighed as any start");
+    assert!(
+        refused.contains(FULL),
+        "in the full room's words: {refused}"
+    );
+    let began = trees_relayed(&link, dir.path(), &fenced, "QEST-20261107-WHARF1").await;
+    assert!(
+        began.is_ok(),
+        "another quest's trees begin there still: {began:?}"
+    );
+}
+
 /// Other quests whose trees a room of these tests holds.
 const OTHERS: [&str; 4] = [
     "QEST-20261107-WHARF1",
@@ -190,6 +216,25 @@ const OTHERS: [&str; 4] = [
     "QEST-20261107-WHARF3",
     "QEST-20261107-WHARF4",
 ];
+
+// The same order: and it starts outside its count no more than four
+// trees' arrivals at once, whatever quests they are of. With four
+// running, one more is weighed as any start.
+#[tokio::test]
+async fn a_room_where_four_trees_arrivals_run_weighs_one_more_as_any_start() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_room_filled_holding(dir.path());
+    for (at, quest) in OTHERS.iter().enumerate() {
+        runs_the_trees_of(&link, &format!("hwharf{at}"), quest);
+    }
+    let refused = trees_relayed(&link, dir.path(), &fenced, QUEST)
+        .await
+        .expect_err("a fifth trees' arrival is weighed as any start");
+    assert!(
+        refused.contains(FULL),
+        "in the full room's words: {refused}"
+    );
+}
 
 // The same order, its other side: with three running, a fourth
 // quest's trees still begin in a room holding all it may.
@@ -250,6 +295,38 @@ async fn begins_slowly(
     first
 }
 
+// The same order: a hold's record stands only once its holder
+// answered, so arrivals asked together would each read the others
+// as not running. The room counts each it is beginning among the
+// four, from when it weighed it until its start answered: with
+// three running and a fourth beginning, a fifth is weighed as any
+// start, and begins once the fourth's start answered and no hold of
+// it runs.
+#[tokio::test]
+async fn a_room_counts_the_trees_arrival_it_is_beginning_among_the_four() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, fenced) = a_room_filled_holding(dir.path());
+    for (at, quest) in OTHERS[..3].iter().enumerate() {
+        runs_the_trees_of(&link, &format!("hwharf{at}"), quest);
+    }
+    let fourth = begins_slowly(&mut link, dir.path(), &fenced, QUEST).await;
+    let refused = trees_relayed(&link, dir.path(), &fenced, OTHERS[3])
+        .await
+        .expect_err("a fifth asked as the fourth begins is weighed as any start");
+    assert!(
+        refused.contains(FULL),
+        "in the full room's words: {refused}"
+    );
+    fs::write(dir.path().join("go"), b"").expect("the holder is told to answer");
+    assert!(fourth.await.expect("it ends"), "the fourth began");
+    let began = trees_relayed(&link, dir.path(), &fenced, OTHERS[3]).await;
+    assert!(
+        began.is_ok(),
+        "with the fourth's start answered and no hold of it running, another's trees \
+         begin: {began:?}"
+    );
+}
+
 // The same order, what stood before it: a second arrival of one
 // quest's trees asked while the first is beginning never reaches
 // the count. Its session's word is held across the first's start,
@@ -269,6 +346,26 @@ async fn a_second_arrival_of_a_quests_trees_is_refused_as_the_first_begins() {
     );
     fs::write(dir.path().join("go"), b"").expect("the holder is told to answer");
     assert!(first.await.expect("it ends"), "the first began");
+}
+
+// What our council (000222) found: the trees' pass asked only that
+// a start's words be shaped as a quest's own trees' arrival, so one
+// naming nothing a quest goes by, an empty word or one opening with
+// a dash among them, was laid past the count too. Trees that name no
+// quest's id are weighed as any start.
+#[tokio::test]
+async fn a_room_weighs_trees_that_name_no_quests_id_as_any_start() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_room_filled_holding(dir.path());
+    for named in ["", "--help", "QEST-HARBOR", "QEST-20261107-harbor"] {
+        let refused = trees_relayed(&link, dir.path(), &fenced, named)
+            .await
+            .expect_err("trees naming no quest's id are weighed as any start");
+        assert!(
+            refused.contains(FULL),
+            "trees naming {named:?} are refused in the full room's words: {refused}"
+        );
+    }
 }
 
 /// Skiff carrying HARBOR's session to tern, a room booked for HARBOR
