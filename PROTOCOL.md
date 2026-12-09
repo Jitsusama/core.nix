@@ -12758,13 +12758,18 @@ such trees to the machine that relayed them and to no carry; the
 node they leave holds them to a line of its record of carries,
 which fences habit as is said of that record below. A machine that
 holds them to no carry bounds them itself: it starts outside its
-count the trees of no quest whose trees' arrival runs or begins
-there already, and none while four trees' arrivals run or begin
-there. Those running are every hold whose record keeps the words
-of such an arrival, whoever asked it and however it was weighed,
-so fewer than four may be started outside the count. One past
-either is weighed as any start is, and the machine's log says so
-and why. Trees
+count the trees of no quest whose trees' arrival runs there, or
+begins there outside its count, already, and none while four
+trees' arrivals run there or begin there so. Those running are
+every hold whose record keeps the words of such an arrival,
+whoever asked it and however it was weighed, so fewer than four
+may be started outside the count. One past either is weighed as
+any start is, and the machine's log says so and why, once an hour
+for each quest and cause. A second arrival of one quest's trees
+asked while the first begins most often comes to no such
+weighing: under the name a carry gives that start it is answered
+as the first is, and under none it is refused as a session being
+reopened is. Trees
 neither node can
 hold so, and trees whose words name no quest's id, are weighed as
 any start is; and so, at the node

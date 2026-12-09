@@ -24281,11 +24281,13 @@ impl<S: Store> Shared<S> {
     /// ([`laying::Laying::begins`]), and it is weighed as any start
     /// is. Those running are read off this machine's holds, each by
     /// the words its record keeps, whoever relayed it and however it
-    /// was weighed. The log says each arrival, relayed by `from`,
+    /// was weighed. The log says an arrival, relayed by `from`,
     /// that is weighed so, with the hold that runs its quest's trees
     /// or how many run: its asker is told only what any start
     /// refused is, so nothing else tells a carry that failed for the
-    /// bound from one that met a full machine.
+    /// bound from one that met a full machine. It says so once an
+    /// hour for each quest and cause ([`laying::says`]), since the
+    /// machine relaying chooses how often it asks.
     fn begins_laying(&self, from: &str, asked: &Start) -> Option<laying::Begins> {
         let quest = crate::carry::lays(&asked.command)?.quest;
         let held = hold::held(&self.held);
@@ -24298,24 +24300,28 @@ impl<S: Store> Shared<S> {
             Ok(begins) => return Some(begins),
             Err(kept) => kept,
         };
+        // Nothing begins either way: an arrival kept inside the
+        // count within the hour of the last said so is not said.
+        let unsaid = laying::says(&self.held, quest, kept)?;
         let why = match kept {
             laying::Kept::Running => {
                 let holds = running.iter().find(|(_, one)| *one == quest);
                 format!(
-                    "hold {} runs an arrival of its trees already",
-                    holds.map_or("", |(id, _)| *id).escape_debug()
+                    "hold {:?} runs an arrival of its trees already",
+                    holds.map_or("", |(id, _)| *id)
                 )
             }
             laying::Kept::Beginning => "an arrival of its trees is beginning here".to_owned(),
             laying::Kept::Most => format!(
-                "{} trees' arrivals run here, and with those beginning that is the {} \
-                 this machine holds as it starts another outside its count",
+                "{} trees' arrivals run here, and with those this machine is beginning \
+                 outside its count that makes {most} or more, from which on it starts none so",
                 running.len(),
-                laying::AT_ONCE
+                most = laying::AT_ONCE
             ),
         };
         said!(
-            "the trees of {quest} that {} relayed are weighed as any start: {why}",
+            "the trees of {quest} that {} relayed are weighed as any start: {why}; said once \
+             an hour for each quest and cause, {unsaid} more unsaid since the last",
             from.escape_debug()
         );
         None
