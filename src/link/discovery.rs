@@ -623,6 +623,19 @@ pub(crate) fn read_within(file: &Path, most: u64) -> Result<String, Untaken> {
     read_as(file, most, rustix::process::getuid().as_raw())
 }
 
+/// What the file at `file` says, as [`read_within`] reads it, with why
+/// it isn't taken said in words: the door for the command, which holds
+/// a file of keys it is told of to what a links file is held to.
+///
+/// # Errors
+///
+/// When it isn't a plain file, a user other than this one or root owns
+/// it, its group or anyone may write it, it holds more than `most`
+/// bytes or it can't be read.
+pub fn taken_within(file: &Path, most: u64) -> Result<String, String> {
+    read_within(file, most).map_err(|why| why.to_string())
+}
+
 /// What the file at `file` says to the user `me`, as [`read_within`]
 /// reads it for this one: whose the file is is asked of the file
 /// opened, and judged against `me`.

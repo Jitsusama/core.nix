@@ -190,6 +190,14 @@ reader.
   bar they are held to, with the counting allocator and thread time
   (`counting.rs`) that `ties.rs`, `forages.rs`, `murmurs.rs` and
   `hubs.rs` share
+- `pinned.rs`: a node told which of its `--ssh` destinations is the
+  machine that keeps copies of the quests it shares dialling that one
+  with what holds it to the file of keys the word names, before any
+  option it was given, and every other as it always did, a file of
+  SSH links naming the same destination dialling it no second time;
+  and one whose word names none of its destinations, a file it
+  doesn't take or that names no key, or a file SSH would read as more
+  than a name, not starting, dialling nothing and saying why
 - `rejoined.rs`: a window's join of a session on another machine, run
   again each time SSH drops after saying it reconnects, ending as the
   join there ends, once the node says the session has, or on Ctrl+C
