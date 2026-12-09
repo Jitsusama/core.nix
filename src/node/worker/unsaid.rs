@@ -654,7 +654,7 @@ fn says<S: Store>(shared: &Shared<S>, cell: &str, text: &str, of: &str, twice: b
 mod tests {
     use std::collections::BTreeSet;
 
-    use super::Finding;
+    use super::{Finding, Paces};
 
     /// A finding written at a set time, long before it is told.
     fn written() -> Finding {
@@ -665,6 +665,22 @@ mod tests {
             of: String::new(),
             at: "2026-12-08T10:15:30Z".parse().expect("a time"),
         }
+    }
+
+    // What the store refused of a finding made a pace anew for a
+    // hold that kept none, which would hold that hold's next finding
+    // back as one told again never does (council 000067, F4). No
+    // telling reaches that today: a finding is told inside a pace.
+    #[test]
+    fn what_is_owed_of_a_hold_that_keeps_no_pace_starts_none() {
+        let mut paces = Paces::default();
+
+        paces.owe("5e551011.wake", written());
+
+        assert!(
+            paces.free("5e551011.wake") && paces.holds.is_empty(),
+            "its next finding is told at once"
+        );
     }
 
     // A finding told again says when it was written, which the test
