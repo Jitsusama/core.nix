@@ -245,7 +245,11 @@ pub fn after(state: &Path) -> (Option<String>, Beside) {
 /// whose ask the node then failed, which errs toward saying held.
 /// Where the folder can't be listed, or a name in it can't be read,
 /// no mark is seen there and nothing is said refused by it, as a
-/// record that can't be read isn't seen.
+/// record that can't be read isn't seen. A mark names its realm as a
+/// file's name does (`file_of`), so a name that holds anything
+/// else after the dash is no mark; nor is one that ends as a record
+/// does, or as one being written, which another stop's record may
+/// be. A realm whose own name ends so is the one left unseen.
 #[must_use]
 pub fn refused_here(stops: &Path, resumed: &[String]) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(stops)
@@ -254,17 +258,22 @@ pub fn refused_here(stops: &Path, resumed: &[String]) -> Vec<String> {
         .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
         .collect();
     names.sort();
+    names.retain(|name| {
+        let end = Path::new(name).extension();
+        !end.is_some_and(|end| end == "json" || end == "new")
+    });
     let mut refused = Vec::new();
     for id in resumed {
         let file = file_of(id);
         let stopped = format!("{file}.stopped");
         for mark in names.iter().filter_map(|name| name.strip_prefix(&stopped)) {
-            // A realm's mark is a dash and its name; mycelium's own is
-            // bare. Anything else is no mark of this stop's.
+            // A realm's mark is a dash and its name as a file's;
+            // mycelium's own is bare. Anything else is no mark of
+            // this stop's.
             let realm = match mark.strip_prefix('-') {
-                Some(realm) => Some(realm),
+                Some(realm) if file_of(realm) == realm => Some(realm),
                 None if mark.is_empty() => None,
-                None => continue,
+                _ => continue,
             };
             if names.contains(&format!("{file}.resumed{mark}")) {
                 continue;

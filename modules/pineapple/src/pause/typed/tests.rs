@@ -654,6 +654,10 @@ fn the_starts_a_given_stop_refused_here_are_read_from_its_marks() {
         "stop-all-1.resumed-work",
         "stop-all-1.starts-kept-lab",
         "stop-all-1.stoppedness",
+        "stop-all-1.stopped-lab.json",
+        "stop-all-1.stopped-lab.new",
+        "stop-all-1.stopped-home lab",
+        "stop-all-1.stopped-home_lab",
         "stop-all-10.stopped",
         "stop-all-2.stopped",
         "stop-all-2.resumed",
@@ -666,7 +670,8 @@ fn the_starts_a_given_stop_refused_here_are_read_from_its_marks() {
         ["stop-all-1", "stop-all-1 (in home)"],
         "a stop is named for each realm its script refused starts in and no resume \
          has let go: not one let go since, one whose starts were refused before it, \
-         another stop's, or one with no marks"
+         another stop's, or one with no marks; nor is a name a mark that ends as a \
+         record does or holds what no realm's name as a file's does"
     );
     assert!(
         refused_here(&stops.join("none"), &resumed).is_empty(),

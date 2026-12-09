@@ -394,6 +394,30 @@ fn the_marks_the_script_leaves_are_the_ones_a_typed_resume_reads_for_starts_refu
 }
 
 #[test]
+fn a_typed_resume_reads_a_realm_by_its_marks_name_and_none_for_starts_refused_before() {
+    let home = scratch("script-marks-named");
+    let said = pause::record("stop-all-1", "here", 1);
+    let stops = home.join(".local/state/pineapple/stops");
+    let ids = ["stop-all-1".to_owned()];
+    let refused = || pause::typed::refused_here(&stops, &ids);
+    // Starts Joel had refused before the stop, which leaves them so.
+    script_in(&home, &said, "stop", Some("lab"), true, 0);
+    let kept = refused();
+    // A realm whose name isn't a file's as it stands.
+    script_in(&home, &said, "stop", Some("home lab"), false, 0);
+    let named = refused();
+    script_in(&home, &said, "resume", Some("home lab"), false, 0);
+    assert!(
+        kept.is_empty() && named == ["stop-all-1 (in home-lab)"] && refused().is_empty(),
+        "starts a stop found refused before it aren't read as refused by it, and a \
+         realm the script marks under its name as a file's is read by that name, until \
+         its resume there lets it go: {kept:?} {named:?} {:?}",
+        refused()
+    );
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
 fn the_script_lets_go_whole_a_stop_made_before_stops_noted_their_realms() {
     let home = scratch("script-realms-older");
     let said = pause::record("stop-all-1", "here", 1);
