@@ -412,6 +412,53 @@ fn mycelium_in(home: &Path, args: &[&str]) -> std::process::Output {
         .expect("mycelium runs")
 }
 
+// How a hold ended is read whatever else its file says: a word this
+// build knows nothing of, or knows as another shape, costs a reader
+// how the program ended no more than that word. Round
+// council-20261209T080128501-000094: an outcome was to gain what its
+// record last counted, read as none where it is no count, and nothing
+// held a count of any odd shape to costing the outcome that alone.
+#[test]
+fn how_a_hold_ended_is_read_whatever_it_says_was_counted() {
+    let home = short_home();
+    let held = home.path().join("r/mycelium/harbour.held");
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&held)
+        .expect("its folder of holds is made");
+    let deep = format!("{}{}", "[".repeat(300), "]".repeat(300));
+    let odd = [
+        r#""three""#,
+        "null",
+        "7",
+        "1e999",
+        "{}",
+        r#"{"joined": -1}"#,
+        r#"{"joined": 1e999}"#,
+        r#"{"joined": 0, "unjoined_since": 5}"#,
+        r#"{"joined": 0, "unjoined_since": "a while"}"#,
+        r#"{"joined": 2, "unjoined_since": "a while", "more": [1]}"#,
+        deep.as_str(),
+    ];
+    for (at, counted) in odd.iter().enumerate() {
+        let id = format!("odd{at}");
+        let said = format!(
+            r#"{{"id": "{id}", "command": ["sh"], "since": "2026-12-09T08:00:00Z",
+                "at": "2026-12-09T08:00:01Z", "code": 3, "tail": ["its last"],
+                "counted": {counted}}}"#
+        );
+        fs::write(held.join(format!("{id}.ended")), said).expect("one written by hand");
+        let asked = mycelium_in(home.path(), &["holds", &id]);
+        let answered = String::from_utf8_lossy(&asked.stderr);
+        assert!(
+            answered.contains("it exited 3 at 2026-12-09T08:00:01Z")
+                && answered.contains("its last"),
+            "how {id} ended is said whatever it counted as {counted}: {answered}"
+        );
+    }
+}
+
 // WCJQSG afd44ca0: since #777 every start waited three seconds on its
 // program before it answered its id, so each session started into a
 // hold, and each one moving into its host, came up three seconds late.
