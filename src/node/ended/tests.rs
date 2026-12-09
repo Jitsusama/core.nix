@@ -556,3 +556,32 @@ fn a_carry_that_failed_before_any_start_was_asked_is_away_no_longer() {
          here to reopen; one that failed later, or at no step said, may run there"
     );
 }
+
+// Our round on the follow-up to the mend
+// (council-20261209T012833514-000036, F8): what is kept of a session
+// seen running is let go once it neither runs here nor is named, so
+// what a node keeps is bounded by what runs and what is named.
+#[test]
+fn the_time_a_session_was_seen_running_is_let_go_once_nothing_names_it() {
+    let at = |minutes: i64| {
+        jiff::Timestamp::from_millisecond(NOW + minutes * 60_000).expect("a time in this age")
+    };
+    let ran = Ran::default();
+    ran.saw(["0e91", "0e92", "0e93"].into_iter(), at(0));
+    ran.look(["0e91"].into_iter(), &HashSet::from(["0e92"]), at(1));
+    assert_eq!(
+        ran.spoke("0e91"),
+        Some(at(1)),
+        "one that runs is seen so again"
+    );
+    assert_eq!(
+        ran.spoke("0e92"),
+        Some(at(0)),
+        "one named keeps when it last ran"
+    );
+    assert_eq!(
+        ran.spoke("0e93"),
+        None,
+        "one that neither runs nor is named is let go"
+    );
+}
