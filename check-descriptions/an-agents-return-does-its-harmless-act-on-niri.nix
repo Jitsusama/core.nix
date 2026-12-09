@@ -17,6 +17,8 @@
   drawn, each share in a frame of its own or on the fallback's timer by what the shell says,
   the run asked as a kept opening's whose frame is drawn already, and the word typed after
   them making no row; and an opening at home says its wrapping ended though it owed no row;
+  and the first opening at home after the shell restarts owes none of the top level's rows,
+  the shell having made them as it started and said how many;
   and with the quiet after a key held open, from the shell's own of any key that it began
   with and is set back to, an opening with no key heard since wraps a
   session come while shut and gives no turn away, where one after an arrow the launcher
