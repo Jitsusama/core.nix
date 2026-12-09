@@ -73,7 +73,10 @@ pub fn recorded(took: &[Took]) -> Vec<&str> {
 /// what that step waits on ([`undoing::until`]), since no look undoes
 /// before. A step beside such a one is said tried by no look meanwhile:
 /// a look undoes nothing while any stop not yet undone stands or went
-/// unread. One stop's undo has every machine wait so or none, so that
+/// unread. Where neither holds a machine's steps back, those its plan
+/// leaves for want of a mycelium are said to wait on a plan that
+/// names one ([`undoing::waits`]), which no try each minute mends.
+/// One stop's undo has every machine wait so or none, so that
 /// is said only of several stops' undos given as one, as a resume
 /// Joel typed gives them, and of another stop's step than the one
 /// whose record it is. The machines nothing
@@ -149,11 +152,8 @@ pub(super) fn said_held(act: &str, took: &[Took], sessions: Option<usize>, held:
             Some(realm) => format!("{machine} in {}", one_line(realm, " ")),
             None => machine,
         };
-        let waits = one.failed.iter().find_map(|step| undoing::until(step));
-        let so = if let Some(until) = waits.filter(|_| act == "resuming") {
-            until
-        } else if held && act == "resuming" {
-            undoing::HELD_BACK
+        let so = if act == "resuming" {
+            undoing::waits(&one.failed, held).unwrap_or(after)
         } else if one.recorded || act != "stopping" {
             after
         } else if !one.reached {

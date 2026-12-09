@@ -225,10 +225,15 @@ pub fn reaches(record: &Value) -> Vec<&str> {
 /// such as `pr:owner/name#12` or `quest:ID`, letter case aside.
 #[must_use]
 pub fn names(stop: &Standing, scope: &str) -> bool {
+    named(&stop.id, &stop.record, scope)
+}
+
+/// As [`names`], of the stop `id` as `record` reads now.
+fn named(id: &str, record: &Value, scope: &str) -> bool {
     let scope = scope.trim();
     scope.eq_ignore_ascii_case("all")
-        || stop.id == scope
-        || reaches(&stop.record)
+        || id == scope
+        || reaches(record)
             .iter()
             .any(|reach| reach.eq_ignore_ascii_case(scope))
 }
@@ -399,11 +404,14 @@ fn resume_among(
     {
         // Read again with the folder held (src/placed/hold.rs), and left
         // where it isn't the stop listed, as one pressed since, or isn't
-        // one picked as it reads now.
+        // one picked as it reads now, or is one the scope no longer
+        // names: Joel's press may have widened it to everything since
+        // it was listed, which a scope narrower than that doesn't end.
         let _alone = crate::placed::alone(folder);
+        let same = |now: &Value| !ended(now) && now["heard_at"] == stop.record["heard_at"];
         let there = crate::placed::there(&stop.file).map_err(|error| after(error, &resumed))?;
-        let Some(mut record) = there
-            .filter(|now| !ended(now) && now["heard_at"] == stop.record["heard_at"] && keep(now))
+        let Some(mut record) =
+            there.filter(|now| same(now) && keep(now) && named(&stop.id, now, scope))
         else {
             continue;
         };

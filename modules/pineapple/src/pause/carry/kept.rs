@@ -59,8 +59,10 @@ pub(super) fn gone(state: &Path) -> Vec<String> {
 /// copies other machines were given stand on (src/placed.rs) until
 /// it is kept again and resumed, or taken away here. And where the
 /// machine can't say, the stops' folder being one it can't search or
-/// no folder at all, nothing is known to be gone and every copy is
-/// left: a look that couldn't see the stops ends none of them.
+/// a file in its place, nothing is known to be gone and every copy
+/// is left: a look that couldn't see the stops ends none of them.
+/// With no stops' folder there at all the machine does say, of each
+/// name, that nothing is there, so each is gone.
 pub(super) fn kept_no_longer(stops: &Path, name: &str) -> bool {
     let record = stops.join(format!("{name}.json"));
     matches!(record.try_exists(), Ok(false))

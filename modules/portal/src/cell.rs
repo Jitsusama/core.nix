@@ -376,7 +376,9 @@ impl Joined {
 
     /// Moves the window's own cursor `times` over, as Vim's key for
     /// the motion moves one, the view following it; it stops at an end
-    /// of what the screen holds, however many were asked. Nothing that
+    /// of what the screen holds, however many were asked, but by
+    /// paragraphs, where Vim's stays put asked more than there are
+    /// (`paragraph`). Nothing that
     /// shows moves while the keys are the cell's, since the screen has
     /// this cursor only while they're the window's.
     pub fn go(&self, motion: Motion, times: u32) {
@@ -400,23 +402,32 @@ impl Joined {
         self.wanted.store(wanted, Ordering::Relaxed);
         let back = screen.grid().display_offset();
         // Along its line the cursor goes into a closed fold, which
-        // opens it, as Vim's does.
-        if !upright {
+        // opens it, as Vim's does; a paragraph on or back goes over
+        // the one it's on, and opens the one it ends in.
+        let blocks = matches!(motion, Motion::ParagraphOn | Motion::ParagraphBack);
+        if !upright && !blocks {
             self.opens_over(&screen);
         }
         // The screen's parts are read once for however many lines are
         // asked, since reading them is reading every line it keeps.
-        let folded = upright && self.folds().any();
+        let folded = (upright || blocks) && self.folds().any();
         let parts = folded.then(|| outline::spans(&screen));
-        for _ in 0..times {
+        let began = screen.vi_mode_cursor.point;
+        for nth in 0..times {
             let was = screen.vi_mode_cursor.point;
             // A closed fold is one line to go up or down from.
             let closed = parts.as_deref();
-            if let Some((first, last)) = closed.and_then(|parts| self.closed_over(&screen, parts)) {
-                let end = if motion == Motion::Up { first } else { last };
-                screen.vi_mode_cursor.point.line = end;
+            let over = closed.and_then(|parts| self.closed_over(&screen, parts));
+            if let Some((first, last)) = over {
+                let up = matches!(motion, Motion::Up | Motion::ParagraphBack);
+                screen.vi_mode_cursor.point.line = if up { first } else { last };
             }
-            step(&mut screen, motion);
+            if !blocks {
+                step(&mut screen, motion);
+            } else if !paragraph(&mut screen, motion, nth + 1 == times) {
+                screen.vi_mode_cursor.point = began;
+                break;
+            }
             if screen.vi_mode_cursor.point == was {
                 break;
             }
@@ -856,10 +867,11 @@ impl Joined {
     /// whole one it's left his margin from the edge reading goes on
     /// from; by lines the view alone moves, until the cursor is
     /// within the margin of an edge. Through all of those it keeps
-    /// its column. To an end it goes to that end's line: to the
-    /// last, a window that shows it already stays where it is, as
-    /// his editor's does, with whatever rows of nothing a key left
-    /// under it.
+    /// its column, and so it does to a row of the view, which H, M
+    /// and L take it to with the view left alone (`view::onto`). To
+    /// an end it goes to that end's line: to the last, a window that
+    /// shows it already stays where it is, as his editor's does,
+    /// with whatever rows of nothing a key left under it.
     pub fn scroll(&self, by: Move) {
         let mut screen = self.screen.lock();
         let owed = self.hold(&mut screen, Instant::now());
@@ -901,6 +913,7 @@ impl Joined {
                 rest(&mut screen);
             }
             Move::Put(at) => view::put(&mut screen, &hidden, bare, at),
+            Move::Onto(at, count) => view::onto(&mut screen, &hidden, bare, at, count),
         }
         // On the line it was on the cursor is left where it is, even
         // past the line's last letter, where the cell's own may be.
@@ -1339,8 +1352,29 @@ fn step(screen: &mut Term<Listener>, motion: Motion) {
         // The screen's own key to a line's end goes on to its last
         // square once there, which Vim's never does.
         Motion::LineEnd => line_end(screen),
+        // Gone by `paragraph`, which is told whether an end will do.
+        Motion::ParagraphOn | Motion::ParagraphBack => return,
     };
     screen.vi_mode_cursor.point = moved;
+}
+
+/// Moves the window's own cursor a paragraph on or back, as Vim's `}`
+/// and `{` move one (`words::paragraph`), and says whether there was
+/// one to go by: to the first square of a line that holds nothing or
+/// of the first line, and on from the last paragraph to the last
+/// line's last letter. `ends` says an end of the screen's lines is
+/// somewhere to go: it is for the last paragraph asked alone.
+fn paragraph(screen: &mut Term<Listener>, motion: Motion, ends: bool) -> bool {
+    let back = motion == Motion::ParagraphBack;
+    let from = screen.vi_mode_cursor.point.line;
+    let Some(line) = words::paragraph(screen, from, back, ends) else {
+        return false;
+    };
+    screen.vi_mode_cursor.point = Point::new(line, Column(0));
+    if !back && line == screen.bottommost_line() {
+        screen.vi_mode_cursor.point = line_end(screen);
+    }
+    true
 }
 
 /// Where Vim's `$` takes the window's own cursor: the last square that
@@ -1756,6 +1790,80 @@ mod tests {
     }
 
     #[test]
+    fn the_paragraph_keys_go_to_the_lines_that_hold_nothing_as_vim_s_do() {
+        let script = "printf 'one\\ntwo\\n\\nfour\\n\\nsix end'; sleep 30";
+        let (joined, _, _) = shown(script, "six end");
+        joined.stand(true);
+        let goes = [
+            // Back, to the line that holds nothing before, and from
+            // the first paragraph to the first line's start.
+            (Motion::ParagraphBack, 1, (0, 4)),
+            (Motion::ParagraphBack, 1, (0, 2)),
+            (Motion::ParagraphBack, 1, (0, 0)),
+            (Motion::ParagraphBack, 1, (0, 0)),
+            // On, to the next that holds nothing, and from the last
+            // paragraph to the last line's last letter.
+            (Motion::ParagraphOn, 1, (0, 2)),
+            (Motion::ParagraphOn, 1, (0, 4)),
+            (Motion::ParagraphOn, 1, (6, 5)),
+            (Motion::ParagraphOn, 1, (6, 5)),
+            // A count is so many paragraphs, an end the last of them.
+            (Motion::ParagraphBack, 2, (0, 2)),
+            (Motion::ParagraphOn, 2, (6, 5)),
+            (Motion::ParagraphBack, 3, (0, 0)),
+            // Asked more than there are, Vim's cursor stays where it
+            // is, and so does this.
+            (Motion::ParagraphOn, 2, (0, 4)),
+            (Motion::ParagraphBack, 3, (0, 4)),
+            (Motion::ParagraphBack, 2, (0, 0)),
+            (Motion::ParagraphOn, 4, (0, 0)),
+            (Motion::ParagraphOn, 3, (6, 5)),
+            (Motion::ParagraphBack, 9, (6, 5)),
+        ];
+        for (nth, (motion, times, wanted)) in goes.into_iter().enumerate() {
+            joined.go(motion, times);
+            assert_eq!(
+                stood(&joined).0,
+                wanted,
+                "step {nth}, {motion:?} {times} times, went elsewhere"
+            );
+        }
+    }
+
+    #[test]
+    fn lines_that_hold_nothing_one_under_another_end_one_paragraph() {
+        let (joined, _, _) = shown("printf 'a\\n\\n\\nb c'; sleep 30", "b c");
+        joined.stand(true);
+        let goes = [
+            (Motion::ParagraphBack, 1, (0, 2)),
+            // From a line that holds nothing, those like it beside it
+            // are gone over to the paragraph beyond and its end.
+            (Motion::ParagraphBack, 1, (0, 0)),
+            (Motion::ParagraphOn, 1, (0, 1)),
+            (Motion::ParagraphOn, 1, (0, 4)),
+            // The rows under the last letter hold nothing: the last
+            // is the screen's last line, which ends where it starts.
+            (Motion::ParagraphOn, 1, (0, 5)),
+            (Motion::ParagraphBack, 1, (0, 2)),
+        ];
+        for (nth, (motion, times, wanted)) in goes.into_iter().enumerate() {
+            joined.go(motion, times);
+            assert_eq!(
+                stood(&joined).0,
+                wanted,
+                "step {nth}, {motion:?} {times} times, went elsewhere"
+            );
+        }
+        // The column a run of j and k wanted is forgotten at one.
+        joined.go(Motion::Down, 1);
+        joined.go(Motion::LineEnd, 1);
+        joined.go(Motion::Up, 1);
+        joined.go(Motion::ParagraphOn, 1);
+        joined.go(Motion::Up, 1);
+        assert_eq!(stood(&joined).0, (0, 3), "a column outlived a paragraph");
+    }
+
+    #[test]
     fn the_word_keys_stop_where_vim_s_stop_and_the_big_ones_at_blanks_alone() {
         let (joined, _, _) = shown("printf 'a == b.c->d  e_1'; sleep 30", "e_1");
         joined.stand(true);
@@ -1949,6 +2057,46 @@ mod tests {
             (at, says.as_str(), joined.back()),
             ((3, 5), "line 31", 24),
             "thirty k left the line or the view elsewhere"
+        );
+    }
+
+    #[test]
+    fn capital_h_m_and_l_go_to_rows_of_the_view_in_the_cursor_s_column_and_select_on() {
+        // Sixty-one rows on a screen of twelve, shown from line 26.
+        let script = "i=1; while [ $i -le 60 ]; do echo line $i; i=$((i+1)); done; \
+                      printf end; sleep 30";
+        let (joined, _, _) = shown_in(script, "end", TALL);
+        joined.stand(true);
+        joined.go(Motion::Up, 30);
+        let after = |what: &str, at: (u16, u16), line: &str| {
+            let ((stands, says), back) = (stood(&joined), joined.back());
+            assert_eq!(
+                (stands, says.as_str(), back),
+                (at, line, 24),
+                "after {what}"
+            );
+        };
+        after("thirty k", (3, 5), "line 31");
+        // His margin of four rows is kept from the view's first row
+        // and its last, the view stays, and the cursor keeps its
+        // column, as his editor's does with `startofline` off.
+        joined.scroll(Move::Onto(Put::Top, 1));
+        after("H", (3, 4), "line 30");
+        joined.scroll(Move::Onto(Put::Bottom, 1));
+        after("L", (3, 7), "line 33");
+        joined.scroll(Move::Onto(Put::Top, 6));
+        after("6H", (3, 5), "line 31");
+        joined.scroll(Move::Onto(Put::Bottom, 6));
+        after("6L", (3, 6), "line 32");
+        // While he selects, the selection goes to the row with it.
+        joined.select(Span::Lines);
+        joined.scroll(Move::Onto(Put::Middle, 1));
+        after("M", (3, 5), "line 31");
+        let (text, picked) = joined.yanked().expect("a selection to yank");
+        assert_eq!(
+            (text.as_str(), picked),
+            ("line 31\nline 32\n", Picked::Lines(2)),
+            "M took no selection with it"
         );
     }
 
@@ -3984,6 +4132,37 @@ mod tests {
         }
         assert_eq!(read(&joined), open, "closed twice, turned about twice");
         assert_eq!(stood(&joined), ((0, 3), "and this".into()), "where he was");
+    }
+
+    #[test]
+    fn a_paragraph_key_goes_over_the_closed_fold_it_s_on_and_opens_one_it_ends_in() {
+        let joined = on_the_first_run_closed();
+        // The run holds a line with nothing on it, which is no stop
+        // while the run is closed and the cursor on it: Vim's } goes
+        // over a closed fold whole. Nothing under it is empty, so it
+        // ends on the last line's last letter.
+        joined.go(Motion::ParagraphOn, 1);
+        assert_eq!(read(&joined), ["one", CLOSED, "two", "$ last", "", ""]);
+        assert_eq!(stood(&joined), ((5, 3), "$ last".into()));
+        // And { from on it goes over it to the first line.
+        joined.go(Motion::Up, 1);
+        assert_eq!(stood(&joined).1, "two");
+        joined.go(Motion::Up, 1);
+        assert_eq!(stood(&joined).1, CLOSED);
+        joined.go(Motion::ParagraphBack, 1);
+        assert_eq!(stood(&joined), ((0, 0), "one".into()));
+        assert_eq!(read(&joined)[1], CLOSED, "gone over, the fold opened");
+        // From under it, the line that holds nothing is in the fold:
+        // the cursor goes there and the fold opens, as Vim's does.
+        joined.go(Motion::Down, 2);
+        assert_eq!(stood(&joined).1, "two");
+        joined.go(Motion::ParagraphBack, 1);
+        assert_eq!(stood(&joined), ((0, 2), String::new()));
+        assert_eq!(
+            read(&joined)[4..],
+            ["two", "$ last"],
+            "the fold stayed closed"
+        );
     }
 
     #[test]

@@ -59,22 +59,36 @@ const BETWEEN = /\s+/u;
 // What rounds a word's end.
 const ENDS = /[^a-z0-9]+$/u;
 
+// How many words may follow the thing a line starts and still be only how it
+// begins, as "now" and "for this": a third makes it a task.
+const AFTER = 2;
+
+// Whether a word as typed ends with `mark` among what rounds it.
+function endsBy(typed, mark) {
+    const end = String(typed ?? "").match(ENDS) ?? [""];
+    return end[0].includes(mark);
+}
+
 // Whether a word as typed ends by asking, whatever else rounds it: "cell?",
 // "cell?!" and a mark standing alone.
 function asking(typed) {
-    const end = String(typed ?? "").match(ENDS) ?? [""];
-    return end[0].includes("?");
+    return endsBy(typed, "?");
 }
 
 // Whether a line whose thing to start is its word `at` asks rather than tells:
 // the thing asks, a mark alone follows it ("start a cell ?"), or the whole line is
-// only how it begins and ends by asking ("start a cell now?"). A longer line that
-// asks further on is a start whose task is a question ("start a cell: is the gate
-// red?").
+// only how it begins and ends by asking ("start a cell now?"). A line that goes
+// on past that and asks further on is a start whose task is a question, and so
+// is any that sets its task off by a colon ("start a cell: is the gate red?").
+// How it begins is told by the words after the thing, never by the line's
+// length: held to six words in all, "please spin up a cloud cell now?" started
+// a paid cell and "start a cell: gate red?" went to the void (a council,
+// 2026-12-09).
 function asks(typed, at) {
     const next = String(typed[at + 1] ?? "");
     return asking(typed[at]) || (next !== "" && next.replace(ROUND, "") === "" && asking(next))
-        || (typed.length <= WITHIN && asking(typed[typed.length - 1]));
+        || (!endsBy(typed[at], ":") && typed.length - 1 - at <= AFTER
+            && asking(typed[typed.length - 1]));
 }
 
 // Whether `text` begins a start: its first word, or its second after a polite
@@ -133,25 +147,55 @@ function placeOf(session, made, wheres) {
     return "";
 }
 
-// The place Agents is asked to start at: the one the foot `named` as he pressed
-// Return, else the one worked out `now` that the places are heard. Worked out
-// again when asked, up to its patience later, a start could begin somewhere the
-// foot never named (a council, 2026-12-09).
-function placeAsked(named, now) {
-    const said = String(named ?? "");
-    return said !== "" ? said : String(now ?? "");
+// What the foot goes by over a line that begins a start: the `place` placeOf
+// gave, whether it's said `over` a session, and how the places stand, of how
+// many Agents holds (`places`), whether they're being asked for (`asking`) or
+// were since the launcher opened (`asked`), and why the last ask listed none
+// (`unlisted`, which counts only while none is held, the last list staying
+// through an ask that fails). They are `coming` while asked for or never yet
+// asked, and `none` once an ask is answered with no place: read as coming for
+// good, the foot said a cell starts where nothing would (a council,
+// 2026-12-09).
+function aheadOf(place, over, { places, asking: stillAsked, asked, unlisted }) {
+    const listed = places > 0;
+    const why = listed ? "" : String(unlisted ?? "");
+    const unheard = !listed && why === "";
+    const coming = stillAsked === true || (unheard && asked !== true);
+    return { place: String(place ?? ""), over: over === true, listed, coming,
+        none: unheard && !coming, unlisted: why };
+}
+
+// The place Agents is asked to start at, and what says so (`by`), null while
+// the start still waits: the one the foot named as he pressed Return (`kept`,
+// aheadOf's as it stood then, null where the foot said nothing), asked once
+// the cloud's `offers` are heard; where the foot said nothing would start,
+// none, at once, so a Return the foot answered ahead never starts a cell
+// somewhere it didn't name; and where it said the places were coming, the one
+// worked out `now` (aheadOf's again) once those `places` are heard too. Its
+// patience run out, it's asked `anyway`. Worked out again at every ask, a
+// start began somewhere the foot never named (a council, 2026-12-09).
+function askedAt(kept, { offers, places, anyway }, now) {
+    const named = String(kept?.place ?? "");
+    if (named !== "") {
+        return offers || anyway ? { place: named, by: kept } : null;
+    }
+    if (kept !== null && kept !== undefined && kept.coming !== true) {
+        return { place: "", by: kept };
+    }
+    return (offers && places) || anyway ? { place: String(now?.place ?? ""), by: now } : null;
 }
 
 // What the foot says over a line that begins a start, ahead of his Return, in
 // `words` (the line's own): that Return starts it and in which `place`, the
 // name placeOf gave, since the place is worked out and none of it typed; with
 // none, that it starts while the places are `coming`, asked or never yet heard;
-// else that nothing would, and whether for want of the places' list, of a
-// session to say it over (the places `listed`), or, said `over` one, of a
-// listed place that session works in: told to say it over a session's window
-// while he was over one, he had nothing left to try (Joel's first start,
-// 2026-12-09, over a hosted session, whose folder is his home).
-function saidAhead(place, { coming, listed, over }, words) {
+// else that nothing would, and whether for want of the places' list, of any
+// place in it (`none`), of a session to say it over (the places `listed`), or,
+// said `over` one, of a listed place that session works in: told to say it
+// over a session's window while he was over one, he had nothing left to try
+// (Joel's first start, 2026-12-09, over a hosted session, whose folder is his
+// home).
+function saidAhead(place, { coming, listed, over, none }, words) {
     if (place !== "") {
         return String(words?.startsIn ?? "").replace("{place}", () => place);
     }
@@ -159,18 +203,27 @@ function saidAhead(place, { coming, listed, over }, words) {
         return String(words?.starts ?? "");
     }
     if (!listed) {
-        return String(words?.startsUnlisted ?? "");
+        return String((none ? words?.startsNone : words?.startsUnlisted) ?? "");
     }
     return String((over ? words?.startsUnread : words?.startsNowhere) ?? "");
 }
 
 // Why a start with no place to begin at didn't start, as the void is told it,
 // in `words`: Agents' own why where the places weren't listed (`unlisted`),
-// else, said `over` a session, that it works in no place listed, else that it
-// was said over none.
-function whyNowhere({ over, unlisted }, words) {
+// that none is listed where the node answered with `none`, that they weren't
+// heard in time where they were still `coming` as its patience ran out (said
+// over a session, it blamed a session weighed against no list: a council,
+// 2026-12-09), else, said `over` a session, that it works in no place listed,
+// else that it was said over none.
+function whyNowhere({ over, unlisted, none, coming }, words) {
     if (String(unlisted ?? "") !== "") {
         return String(words?.startUnlisted ?? "").replace("{why}", () => String(unlisted));
+    }
+    if (none) {
+        return String(words?.startNone ?? "");
+    }
+    if (coming) {
+        return String(words?.startUnheard ?? "");
     }
     return String((over ? words?.startUnread : words?.startUnplaced) ?? "");
 }
@@ -185,7 +238,7 @@ const ADDRESS = /^[A-Z0-9]{1,12}$/u;
 // next line character, both control characters, and Unicode's line and
 // paragraph separators, which nothing here ends a line at though a reader of
 // the words may.
-const PARTING = /[\t\u0085\u2028\u2029]/gu;
+const PARTING = /[\t\v\f\r\u0085\u2028\u2029]/gu;
 
 // One line of a seed as the words seen in it: what parts its words a space,
 // then its format, blank and control characters left out, as a link's offered
@@ -208,17 +261,21 @@ function seedRows(rows) {
 }
 
 // Whether what Agents says on the line's key (`how`, its sproutStood) is of the
-// start the line asked, `held` the hold that one started under, "" until it
-// has. Every start typed here is asked on the one key, so one that ended
+// start the line asked, `held` the hold that one started under and `machine`
+// the machine holding it, each "" until it has. Every start typed here is asked on the one key, so one that ended
 // unanswered and came up late was told as the next line's: its address, under
 // words it wasn't started by, and the next one's own end then told to nobody
 // (a council, 2026-12-09). A session come up, or lost, names the hold it
-// started under and is the line's only by that hold; how the ask itself ended
-// is the line's while it holds none yet, since Agents asks one at a time.
-function mine(how, held) {
+// started under and is the line's only by that hold, on the `machine` it was
+// held on wherever both name one, as Agents tells its starts apart, since two
+// machines may each give a hold the same name; how the ask itself ended is the
+// line's while it holds none yet, since Agents asks one at a time.
+function mine(how, { held, machine }) {
     const under = String(how?.held ?? "");
     const later = how?.up === true || (how?.started !== true && under !== "");
-    return later ? held !== "" && under === held : held === "";
+    const on = String(how?.machine ?? "");
+    const there = on === "" || machine === "" || on === machine;
+    return later ? held !== "" && under === held && there : held === "";
 }
 
 // How the start stands once Agents says `how` of it (its sproutStood), in

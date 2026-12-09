@@ -437,6 +437,7 @@
         "offList": "it isn't on your list any more, so nothing was sent",
         "answeredAlready": "it was answered already, so nothing was sent",
         "answerOnItsWay": "your answer to it is still on its way, so nothing more was sent",
+        "answerUnheard": "nothing has come of your answer to it yet, so nothing more was sent",
         "asksYou": "asks you",
         "outOfReach": "out of reach",
         "followsUnsaid": "it doesn't say what follows",

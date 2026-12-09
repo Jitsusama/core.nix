@@ -299,13 +299,15 @@ fn paused(
         return refused.answer();
     }
     let mut runs = pause::System { limit: STEP };
-    pause_all(state, said, plan, host, now_ms(), &mut runs)
+    let tell = &mut |line| eprintln!("{line}");
+    pause_all(state, said, plan, host, now_ms(), &mut runs, tell)
 }
 
 /// What Pause All Agents is answered once it is known to be Joel's, at
 /// `at`: the stop's line, or why none was made, which the journal is
-/// told too. A stop that failed is told first as [`pause::unwritten`]
-/// reads it, since one whose own record was kept stands all the same.
+/// told too, through `tell`. A stop that failed is told first as
+/// [`pause::unwritten`] reads it, since one whose own record was kept
+/// stands all the same.
 fn pause_all(
     state: &Path,
     said: &Value,
@@ -313,9 +315,10 @@ fn pause_all(
     host: &str,
     at: u64,
     runs: &mut dyn Runs,
+    tell: &mut dyn FnMut(String),
 ) -> Value {
-    let refuse = |code: &'static str, message: String| {
-        eprintln!("<4>refused pause: {message}");
+    let mut refuse = |code: &'static str, message: String| {
+        tell(format!("<4>refused pause: {message}"));
         Refused { code, message }.answer()
     };
     if said["scope"] != "all" {
@@ -335,7 +338,7 @@ fn pause_all(
         Ok(took) => {
             let sessions = pause::sessions(plan, &pause::recorded(&took), runs);
             let line = pause::said("stopping", &took, sessions);
-            eprintln!("Joel paused all agents: {line}");
+            tell(paused_all(&took, &line));
             json!({"said": line})
         }
         Err(error) => refuse(
@@ -739,6 +742,18 @@ fn dm(row: &Value) -> String {
 #[path = "../tests/shell_written/mod.rs"]
 mod shell_written;
 
+/// What the journal says of a stop on everything Joel pressed, which
+/// said `line`: a warning where a step of it failed, as each other
+/// line of something not done is.
+fn paused_all(took: &[pause::Took], line: &str) -> String {
+    let mark = if took.iter().all(|one| one.failed.is_empty()) {
+        ""
+    } else {
+        "<4>"
+    };
+    format!("{mark}Joel paused all agents: {line}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -780,6 +795,77 @@ mod tests {
     }
 
     #[test]
+    fn a_stop_on_everything_with_a_step_failed_is_journalled_as_a_warning() {
+        let took = |failed: &[&str]| pause::Took {
+            machine: "here".to_owned(),
+            failed: failed.iter().map(|&step| step.to_owned()).collect(),
+            recorded: true,
+            reached: true,
+            realm: None,
+            stop: "stop-all-1".to_owned(),
+        };
+        let whole = [took(&[]), took(&[])];
+        let part = [took(&[]), took(&["couldn't freeze work"])];
+        assert_eq!(
+            [&whole, &part].map(|took| paused_all(took, "stopping 2 sessions")),
+            [
+                "Joel paused all agents: stopping 2 sessions",
+                "<4>Joel paused all agents: stopping 2 sessions"
+            ],
+            "a stop that took every step is said plainly, and one any machine left a step \
+             of is marked a warning, so the journal's priority shows it"
+        );
+    }
+
+    /// A machine that can do nothing it is asked.
+    struct Failing;
+
+    impl Runs for Failing {
+        fn run(&mut self, _: &Path, _: &[String]) -> Result<String, String> {
+            Err("it can't".to_owned())
+        }
+    }
+
+    #[test]
+    fn pause_all_journals_the_line_it_answers_marked_where_its_own_stop_left_a_step() {
+        let root = std::env::temp_dir().join(format!("pineapple-all-told-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let plan = names_systemd_alone();
+        let pressed = |state: &str, runs: &mut dyn Runs| {
+            let mut told = Vec::new();
+            let tell = &mut |line| told.push(line);
+            let said = json!({"scope": "all"});
+            let answer = pause_all(&root.join(state), &said, Some(&plan), "here", 7, runs, tell);
+            (answer["said"].as_str().map(str::to_owned), told)
+        };
+        let (whole, part) = (pressed("whole", &mut Idle), pressed("part", &mut Failing));
+        let journalled = |mark: &str, said: &Option<String>| {
+            vec![format!(
+                "{mark}Joel paused all agents: {}",
+                said.as_deref().unwrap_or_default()
+            )]
+        };
+        assert!(
+            whole.0.is_some() && part.0.is_some() && whole.0 != part.0,
+            "each press is answered its stop's line, and the two differ: {whole:?} {part:?}"
+        );
+        assert_eq!(
+            (whole.1, part.1),
+            (journalled("", &whole.0), journalled("<4>", &part.0)),
+            "the journal is told the line the press was answered, of the stop that press \
+             made: plainly where it took every step, as a warning where it left one"
+        );
+        let refused = pressed("whole", &mut Idle);
+        assert!(
+            refused.0.is_none()
+                && refused.1.len() == 1
+                && refused.1[0].starts_with("<4>refused pause: a stop on everything already"),
+            "and a press refused is told there as a warning too: {refused:?}"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn a_look_takes_the_time_the_tending_the_machine_and_the_journal_it_is_given() {
         const HOUR: u64 = 3_600_000;
         let root = std::env::temp_dir().join(format!("pineapple-look-{}", std::process::id()));
@@ -805,7 +891,15 @@ mod tests {
         );
         fs::remove_file(root.join("paused")).expect("the file in the way goes");
         let said = json!({"scope": "all"});
-        let made = pause_all(&root, &said, Some(&plan), "here", 8 + HOUR, &mut Idle);
+        let made = pause_all(
+            &root,
+            &said,
+            Some(&plan),
+            "here",
+            8 + HOUR,
+            &mut Idle,
+            &mut |_| (),
+        );
         assert!(made["error"].is_null(), "a stop is made: {made}");
         // Taking it waits until the stop's hold is gone, with any copy of it a child
         // that another case forked keeps until it runs its program. It is let go below
@@ -858,6 +952,7 @@ mod tests {
                 "here",
                 at,
                 &mut Idle,
+                &mut |_| (),
             );
             let error = &answer["error"];
             let message = error["message"].as_str().unwrap_or_default().to_owned();
