@@ -2,7 +2,9 @@
   the portal, opened in the account's kitty with its own configuration on the account's niri
   against a node and a cell standing in, titles its window by the cell that needs Joel, scrolls
   that cell's lines back at the pointer's wheel turned back over it, the keys taken to Normal to
-  read them by, and on to its newest line at the wheel turned as far on, goes
+  read them by, and on to its newest line at the wheel turned as far on, puts Normal's
+  cursor on the line clicked on so that V and y yank that line and after a click lower a line
+  under it, goes
   to Normal at Shift+Escape sent with Shift held, puts the line searched for on the desktop's
   clipboard after a search, V and y, says on the finder's row of a cell how long ago that cell
   took a turn, follows in its finder's preview what the chosen cell does
@@ -21,7 +23,9 @@
   cut at the list's width is said whole beside it once it is chosen, and a word only the log
   of one cell's session holds, written as pi writes its own, keeps that cell with what he
   typed to it and what its model wrote back, a row each, and nothing a tool printed or the
-  model thought, asks at d twice
+  model thought, and a word only a cell with no log on this machine wrote keeps that cell
+  with the lines a stand-in node answers a recall with, as a reader on that cell's machine
+  would, and a row that counts the older ones, asks at d twice
   over a cell's row whether to close it, keeps it at Escape, and at d twice and Return
   says it is closing, its row going and the line saying it closed with no key pressed
   once the node says it ended, and at u hands that cell's session, its folder, the fence it

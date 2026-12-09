@@ -35,12 +35,21 @@ const written = ["constructor", "toString", "__proto__"];
 const members = written.concat(Object.getOwnPropertyNames(Object.prototype)
     .filter(name => !written.includes(name)));
 
-// The tables a zone is read from: the one zones.py's lines make, the empty one
-// made of no lines, and one made plain, as each shell's empty table once was,
-// holding Tokyo's zone as its own.
+// A table made plain, as each shell's empty table once was, holding Tokyo's
+// zone as its own.
+function plainOf(zones) {
+    return { zones: { "Asia/Tokyo": zones.zones["Asia/Tokyo"] }, named: {} };
+}
+
+// The tables Zones.js makes: the one zones.py's lines make and the empty one
+// made of no lines, which both shells start from.
+function madeOf(zones) {
+    return [["zones.py's", zones], ["the empty", Zones.prepare("")]];
+}
+
+// The tables a zone is read from: those made, and the plain one.
 function tablesOf(zones) {
-    return [["zones.py's", zones], ["the empty", Zones.prepare("")],
-        ["a plain", { zones: { "Asia/Tokyo": zones.zones["Asia/Tokyo"] }, named: {} }]];
+    return madeOf(zones).concat([["a plain", plainOf(zones)]]);
 }
 
 // A word naming a member every object has is no zone, whatever table it's read
@@ -49,9 +58,13 @@ function tablesOf(zones) {
 // itself and telling its time threw. A zone a table holds as its own is found,
 // a plain one's too. The names are held to have no such member either, which
 // what's typed is read by; typed, such a word was a place to look up whatever
-// the table, so no answer tells that apart. And the made table's zones are
-// held to have none, read bare as the cases here and Zones.js's own comment
-// have them: the guard in the read took that making's only case with it.
+// the table, so no answer tells that apart. And each made table's zones and
+// names are held to have none, read bare as the cases here and Zones.js's own
+// comment have them: the guard in the read took that making's only case with
+// it, and the empty one, which both shells start from, was asked by none (a
+// council, 2026-12-09). The engine's own list is held to give more than the
+// three written, since with none added every case here asked those three
+// alone and passed.
 function memberNames(failures, zones) {
     const quoted = Common.quoted;
     const tokyo = zones.zones["Asia/Tokyo"];
@@ -65,28 +78,26 @@ function memberNames(failures, zones) {
     if (Zones.zoneOf(zones, "Asia/Tokyo") !== tokyo || tokyo?.id !== "Asia/Tokyo") {
         failures.push(`Tokyo's zone read as ${quoted(Zones.zoneOf(zones, "Asia/Tokyo"))}`);
     }
-    if (Zones.zoneOf(tables[2][1], "Asia/Tokyo") !== tokyo) {
+    if (Zones.zoneOf(plainOf(zones), "Asia/Tokyo") !== tokyo) {
         failures.push("a plain table's own zone wasn't found");
     }
-    const named = members.filter(word => zones.named[word] !== undefined);
-    if (named.length > 0) {
-        failures.push(`the names held ${quoted(named)}`);
+    for (const [which, table] of madeOf(zones)) {
+        const bare = members.filter(word => table.zones[word] !== undefined
+            || table.named[word] !== undefined);
+        if (bare.length > 0) {
+            failures.push(`${which} table's zones or names, read bare, held ${quoted(bare)}`);
+        }
     }
-    const bare = members.filter(word => zones.zones[word] !== undefined);
-    if (bare.length > 0) {
-        failures.push(`the made table's zones, read bare, held ${quoted(bare)}`);
+    if (members.length <= written.length) {
+        failures.push(`the engine listed no member beyond ${quoted(written)}`);
     }
-    return 4 + tables.length;
+    return 5 + tables.length;
 }
 
-// With no zone known here, the machine's record naming none or naming a member
-// every object has, the time is told by the machine's own offset: five hours
-// behind UTC it's 07:00 at noon there, the same day, no time apart, and no zone
-// named. A read giving Object for such a name threw telling it, which is said
-// as this case's failure, the cases after it still asked. Asked of each table,
-// the plain one among them: over the made one alone the answer's own read of
-// the machine's zone, put back bare, passed, a table with no prototype giving
-// none for such a name whatever reads it (a council, 2026-12-09).
+// The time here as "time" tells it over `table`, the machine's record naming
+// `here` as its zone and its offset five hours behind UTC: the headline and
+// each row's part and text. A throw is said with where it threw, as the
+// case's failure, so the cases after it are still asked.
 function toldHere(table, here) {
     const quoted = Common.quoted;
     const at = Common.at;
@@ -94,10 +105,17 @@ function toldHere(table, here) {
         const got = Zones.answer("time", table, at("2026-01-15T12:00"), here, -300);
         return quoted([got?.headline].concat(got?.rows?.map(row => [row.part, row.text])));
     } catch (error) {
-        return `a throw, ${error}`;
+        return `a throw, ${Common.thrownAs(error)}`;
     }
 }
 
+// With no zone known here, the machine's record naming none or naming a member
+// every object has, the time is told by the machine's own offset: five hours
+// behind UTC it's 07:00 at noon there, the same day, no time apart, and no zone
+// named. A read giving Object for such a name threw telling it. Asked of each
+// table, the plain one among them: over the made one alone the answer's own
+// read of the machine's zone, put back bare, passed, a table with no prototype
+// giving none for such a name whatever reads it (a council, 2026-12-09).
 function noZoneHere(failures, zones) {
     const quoted = Common.quoted;
     const wanted = quoted(["07:00", ["day", "Thursday 15 January"], ["apart", "the same time"]]);
@@ -113,6 +131,21 @@ function noZoneHere(failures, zones) {
         }
     }
     return heres.length * tables.length;
+}
+
+// And a zone the table holds as its own is found for the machine's record, a
+// plain table's too: Tokyo's time and zone are told the same over the plain
+// table as over the made one. The cases above ask a plain table only for what
+// it mustn't find, so an answer's read that found nothing in one passed them
+// all (a council, 2026-12-09).
+function zoneHere(failures, zones) {
+    const wanted = toldHere(zones, "Asia/Tokyo");
+    const told = toldHere(plainOf(zones), "Asia/Tokyo");
+    if (told !== wanted || !wanted.startsWith('["21:00",') || !wanted.includes("Asia/Tokyo")) {
+        failures.push(`"time" with the machine's zone Tokyo gave ${told} over a plain table`
+            + ` and ${wanted} over zones.py's`);
+    }
+    return 1;
 }
 
 // An id that is no string names no zone, whatever table it's read from: a
@@ -239,7 +272,8 @@ function run(failures, fromRoot) {
         failures.push(`Toronto next changed at ${quoted(change)}`);
     }
     return asked + twoChanges(failures, zones) + memberNames(failures, zones)
-        + noZoneHere(failures, zones) + oddIds(failures, zones) + unreadLists(failures, zones);
+        + noZoneHere(failures, zones) + zoneHere(failures, zones) + oddIds(failures, zones)
+        + unreadLists(failures, zones);
 }
 
 // A zone's next two changes as its drawer says them, at fixed moments so

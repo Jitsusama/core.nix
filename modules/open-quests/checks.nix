@@ -78,10 +78,11 @@ onLinux {
   # nothing of it written, one said to no quest, to one kept home or to
   # one ended or not listed; withholds words shaped like a secret, one
   # that straddles the cut, hides behind what shows as nothing, is
-  # joined to a word by it, stands against one of a terminal's control
-  # codes or is one in any reading of its codes among them, and words
-  # of more such codes than a word in a colour takes or showing as
-  # nothing for longer than is gone through, each saying which;
+  # joined to a word by it or by one of a terminal's control codes,
+  # stands against such a code or is one in any reading of its codes
+  # among them, and words of more such codes than a word in a colour
+  # takes or showing as nothing for longer than is gone through, each
+  # saying which;
   # counts what is no record of the harness's, by any field's shape, and
   # sends nothing of it; sends half a pair of marks as what can't be
   # read and a byte that is no text as that; sends a

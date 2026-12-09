@@ -656,6 +656,8 @@ def what_no_page_shows_is_left_out_or_withheld_with_why(kept: Kept) -> None:
     lines += [f"- [ ] 11. {'\u200b' * 70_000}after"]
     kept.quest(OPEN, readme(OPEN, "Tit\u202ele\x1b[31m", *lines))
     kept.quest(HOME, readme(HOME, "\x1b[1mA\x1b[0m \x1b[4mtitle", "- [ ] 1. Open"))
+    # A title that shows as nothing for longer than is gone through is withheld as a line is.
+    kept.quest(ENDED, readme(ENDED, f"{'\u200b' * 70_000}Far", "- [ ] 1. Open"))
     assert kept.run().returncode == 0
     quest = kept.listed()[OPEN]
     assert quest["title"] == "Title"
@@ -664,7 +666,7 @@ def what_no_page_shows_is_left_out_or_withheld_with_why(kept: Kept) -> None:
     assert [item["heading"] for item in under] == ["Bold", "", "Turned", "Turned", "Turned"]
     assert ninth["text"] == "9. Under a line that ends twice"
     # Each line and title withheld is counted, whatever it was withheld for.
-    held = ("behind", "coloured", "eaten", "sixth", "tenth", "eleventh", "a title")
+    held = ("behind", "coloured", "eaten", "sixth", "tenth", "eleventh", "a title", "another")
     assert kept.index()["withheld"] == len(held)
     assert (first["text"], fourth["text"]) == ("1. A line", "4. Bold words")
     too_far = "it shows as nothing for longer than a line is gone through"
@@ -676,6 +678,8 @@ def what_no_page_shows_is_left_out_or_withheld_with_why(kept: Kept) -> None:
     assert (sixth.get("text"), sixth["withheld"]) == (None, ordered)
     titled = kept.listed()[HOME]
     assert (titled["title"], titled.get("title_withheld")) == ("", ordered)
+    far = kept.listed()[ENDED]
+    assert (far["title"], far.get("title_withheld")) == ("", too_far)
     written = b"".join(path.read_bytes() for path in kept.into.iterdir())
     assert written.count(token[1:10].encode()) == 0, "part of a token went out"
 

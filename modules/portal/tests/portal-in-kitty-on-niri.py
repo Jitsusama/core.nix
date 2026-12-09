@@ -16,6 +16,10 @@ by its deadline:
   line says Normal and the cell's newest line is scrolled away, and after
   it turns as far on that line is shown again, which takes the portal
   asking kitty for the mouse and kitty telling it of the wheel;
+- after wlrctl clicks on one of the lines the cell numbered, V and y put
+  that numbered line on the clipboard, and after a click a few rows lower
+  they put there a line the cell numbered higher, which takes kitty telling
+  the portal of a button and the portal putting Normal's cursor under it;
 - after Shift+Escape the portal's line says Normal, which takes kitty
   sending the chord as the portal reads it;
 - after a search, V and y the desktop's clipboard holds the line searched
@@ -51,7 +55,12 @@ by its deadline:
   after / and a word only the log of one cell's session holds, written
   here as pi writes its own, that cell is listed with what he typed to it
   and what its model wrote back, a row each, and nothing a tool printed
-  or the model thought, which takes the portal reading that log;
+  or the model thought, which takes the portal reading that log; after /
+  and a word only a cell with no log here wrote, that cell is listed with
+  the newest line its model wrote, the one he typed and a row that counts
+  the older lines that hold the word, which takes the portal asking the
+  node a recall of it and the stand-in node answering as a reader on that
+  cell's machine would;
   out in the list of every cell, after the name of one, Escape and d
   twice the line asks whether to close it, Escape keeps it, and d twice
   and Return close it: the line says it is closing, and once the stand-in
@@ -121,6 +130,7 @@ opening to its close, each step standing on the screen the last one left.
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -278,6 +288,17 @@ PRINTED = "bench: stutter 0 of 1000 frames"
 TYPED = f"you typed {ASKED_IT}"
 WRITTEN = f"wrote     {ANSWERED[1]}"
 TRIO = " 3 of 42"
+# A word only a cell with no log on this machine wrote, whose lines the
+# stand-in node answers a recall with as a reader on that cell's machine
+# would; the rows of the newest line its model wrote and the one he typed,
+# the row that counts the oldest with the two older the node says hold the
+# word, and how the title counts those three, their cell and what the node
+# answered among the rows held.
+FAR_WORD = "knock"
+FAR_WRITTEN = "wrote     It answered on the second knock."
+FAR_TYPED = "you typed Knock twice on the far room"
+FAR_OLDER = f"wrote     \u2026 and 3 older lines hold {FAR_WORD}"
+FAR_ROWS = " 4 of 45"
 # A word of the name of the one cell closed, which no later step stands on;
 # what its row ends in; and how the line asks of it and says it is closing.
 CLOSED = "Launcher"
@@ -362,6 +383,14 @@ CTRL_E = ("-M", "ctrl", "e", "-m", "ctrl")
 # a few of kitty's rows.
 OVER = ("400", "300")
 TURN = "60"
+# Further than the screen is wide or high, which takes the pointer to its
+# corner from wherever it was, and how far under a first click a second is:
+# a few of kitty's rows too.
+CORNER = ("-5000", "-5000")
+LOWER = "72"
+# A line the cell numbered, as V and y take it: its number, and the same
+# number where the line ends.
+NUMBERED = re.compile(r"(\d+)  the gate reads the room and says what it found, line \1")
 # The cell's last line, as the window shows it.
 NEWEST = "~/src/core.nix  opus  41%  38 cents"
 # The lines his editor keeps over and under its cursor, as the view does.
@@ -595,8 +624,37 @@ def by_the_wheel(desk: Desk, pictures: Path) -> None:
     pointer("scroll", TURN, "0")
     held(lambda: shows(NEWEST), "the wheel turned on hadn't scrolled to the newest line again")
     shot(pictures, "1b-the-wheel-turned-on")
+    by_a_click(desk, pictures)
     press("i")
     held(lambda: opens(CELL), "i hadn't given the cell its keys back")
+
+
+def clicked_on() -> int:
+    """Give the number of the cell's line on the clipboard, or 0 where none it numbered is."""
+    numbered = NUMBERED.fullmatch(clipboard().strip())
+    return int(numbered.group(1)) if numbered else 0
+
+
+def by_a_click(desk: Desk, pictures: Path) -> None:
+    """Click on a line the cell numbered and on one lower, and yank the line under each."""
+    held, opens = desk.held, desk.opens
+    pointer("move", *CORNER)
+    pointer("move", *OVER)
+    pointer("click")
+    press("V")
+    held(lambda: opens(LINES), "V hadn't selected the line clicked on")
+    shot(pictures, "1c-a-click-capital-v")
+    press("y")
+    held(lambda: clicked_on() > 0, "the line clicked on, one the cell numbered, wasn't yanked")
+    first = clicked_on()
+    pointer("move", "0", LOWER)
+    pointer("click")
+    press("V")
+    held(lambda: opens(LINES), "V hadn't selected the line of the click lower down")
+    shot(pictures, "1d-a-click-lower-capital-v")
+    press("y")
+    held(lambda: clicked_on() > first, f"a click lower than line {first}'s hadn't gone under it")
+    held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
 
 
 def through_the_keys(desk: Desk, pictures: Path) -> None:
@@ -880,6 +938,7 @@ def out_and_in(desk: Desk, pictures: Path) -> None:
     to_the_receptors(desk, pictures)
     to_what_he_said(desk, pictures)
     across_what_cells_say(desk, pictures)
+    across_what_a_far_cell_wrote(desk, pictures)
     a_cell_closed(desk, pictures)
     two_closes_taken_back(desk, pictures)
     a_close_asked_again(desk, pictures)
@@ -981,6 +1040,22 @@ def across_what_cells_say(desk: Desk, pictures: Path) -> None:
         "a word only a cell's log holds hadn't found what he typed and its model wrote, under it",
     )
     shot(pictures, "17c1-slash-a-word-it-wrote")
+    press("-k", "Escape")
+
+
+def across_what_a_far_cell_wrote(desk: Desk, pictures: Path) -> None:
+    """Look a word up that only a cell with no log on this machine wrote, asked of the node."""
+    held, shows = desk.held, desk.shows
+    press(f"/{FAR_WORD}")
+    held(
+        lambda: shows(FAR_WRITTEN) and shows(FAR_TYPED),
+        "a word a cell with no log here wrote hadn't found its lines, asked of the node",
+    )
+    held(
+        lambda: shows(FAR_OLDER) and shows(FAR_ROWS),
+        "the older lines the node counted weren't one row, the oldest line among them",
+    )
+    shot(pictures, "17c2-slash-a-word-a-far-cell-wrote")
     press("-k", "Escape")
 
 
