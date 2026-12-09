@@ -15,8 +15,21 @@
 
 const BETWEEN = " \u00b7 ";
 const MINUTE = 60;
-// The ways one stands, the ones that want a look first.
+// The ways one stands, as the node says them.
 const STATES = ["failing", "off", "reading", "quiet"];
+// The shell's own word for one whose node isn't answering, so what its row
+// says is its last, and for one standing a way this doesn't know.
+const SILENT = "silent";
+const OTHER = "other";
+// The ways one is listed and counted, the ones that want a look first.
+const WAYS = [SILENT, "failing", "off", "reading", "quiet", OTHER];
+
+// A word a node said, and "" for anything else it put where a word belongs:
+// a record is another program's, so a number or an object there is no word,
+// rather than one to make into text, which an object may refuse.
+function word(value) {
+    return typeof value === "string" ? value : "";
+}
 
 // The words Receptors says, filled in: `said` is the vocabulary's own,
 // words.json's receptors.said.
@@ -31,13 +44,29 @@ function filled(said, key, fills) {
 // How it stands, as the node says it: one of STATES, or "" for a word
 // this doesn't know, which is said as it came rather than as another.
 function stateOf(record) {
-    const state = String(record?.state ?? "");
+    const state = word(record?.state);
     return STATES.includes(state) ? state : "";
 }
 
-// Whether it's reading its source at all: failing or off, it isn't.
+// Whether its node isn't answering, as Receptors.qml marks a record of a
+// realm whose node went silent: held as it last stood, and said so.
+function silent(record) {
+    return record?.silent === true;
+}
+
+// The way it's listed and counted: silent where its node is, else the
+// node's word for it, else other for a word this doesn't know.
+function way(record) {
+    if (silent(record)) {
+        return SILENT;
+    }
+    return stateOf(record) === "" ? OTHER : stateOf(record);
+}
+
+// Whether it's reading its source at all, as far as is known: failing or
+// off it isn't, and with its node silent nobody can say.
 function stands(record) {
-    const state = stateOf(record);
+    const state = way(record);
     return state === "reading" || state === "quiet";
 }
 
@@ -46,7 +75,7 @@ function stands(record) {
 // source's own word with a capital, so one a table of senses names still
 // reads as a name.
 function named(record, name) {
-    const source = String(record?.source ?? "");
+    const source = word(record?.source);
     const part = `source:${source}`;
     const known = String(name(part) ?? "");
     return known === "" || known.endsWith(part)
@@ -62,25 +91,22 @@ function count(value) {
 // The key of a receptor's row: its realm, source and machine, since two
 // realms may each read the same source.
 function rowKey(record) {
-    return `receptors:${record.realm ?? ""}/${record.source ?? ""}@${record.machine ?? ""}`;
+    return `receptors:${word(record.realm)}/${word(record.source)}@${word(record.machine)}`;
 }
 
 // Whether a record is a receptor's at all: it names its source.
 function sourced(record) {
-    return String(record?.source ?? "") !== "";
+    return word(record?.source) !== "";
 }
 
-// The receptors in the order they're listed: those failing, then those
-// off, then those reading, then those quiet, each by name and then by
-// realm, named as `name` names a part. One whose state this doesn't know
-// comes last.
+// The receptors in the order they're listed: those whose node isn't
+// answering, then those failing, then those off, then those reading, then
+// those quiet, each by name and then by realm, named as `name` names a
+// part. One whose state this doesn't know comes last.
 function ordered(records, name) {
-    const rank = record => {
-        const at = STATES.indexOf(stateOf(record));
-        return at < 0 ? STATES.length : at;
-    };
+    const rank = record => WAYS.indexOf(way(record));
     const ranked = records.filter(sourced).map(record => ({ record, rank: rank(record),
-        name: named(record, name).toLowerCase(), realm: String(record.realm ?? "") }));
+        name: named(record, name).toLowerCase(), realm: word(record.realm) }));
     ranked.sort((one, other) => one.rank - other.rank
         || (one.name < other.name ? -1 : Number(one.name > other.name))
         || (one.realm < other.realm ? -1 : Number(one.realm > other.realm)));
@@ -91,7 +117,7 @@ function ordered(records, name) {
 // before it where that isn't today, "yesterday 23:40"; nothing where the
 // node says none.
 function when(at, place) {
-    const time = Date.parse(String(at ?? ""));
+    const time = Date.parse(word(at));
     if (Number.isNaN(time)) {
         return "";
     }
@@ -110,7 +136,7 @@ function note(record, place) {
     const today = count(counts.today);
     const addressed = count(counts.addressed);
     return [
-        place.realms > 1 ? String(record.realm ?? "") : "",
+        place.realms > 1 ? word(record.realm) : "",
         hour === null ? "" : filled(said, "hour", { count: hour }),
         today === null ? "" : filled(said, "today", { count: today }),
         addressed === null || addressed === 0 ? ""
@@ -118,16 +144,26 @@ function note(record, place) {
     ].filter(part => part !== "").join(BETWEEN);
 }
 
-// A row's side, how it stands: the node's word for it, then when it last
-// read its source, said as the last time where it's failing or off.
+// How it stands in words: that its node isn't answering, else the node's
+// word for it as the vocabulary says it, else the node's own word for a
+// state this doesn't know.
+function stood(record, said) {
+    if (silent(record)) {
+        return filled(said, SILENT);
+    }
+    const state = stateOf(record);
+    return state === "" ? word(record.state) : filled(said, state);
+}
+
+// A row's side, how it stands: the word for it, then when it last read its
+// source, said as the last time where it's failing or off or its node
+// isn't answering.
 function side(record, place) {
     const { said } = place;
-    const state = stateOf(record);
     const read = when(record.read_at, place);
-    const word = state === "" ? String(record.state ?? "") : filled(said, state);
     const timed = read === "" ? "" : filled(said, stands(record) ? "asOf" : "lastRead",
         { time: read });
-    return [word, timed].filter(part => part !== "").join(BETWEEN);
+    return [stood(record, said), timed].filter(part => part !== "").join(BETWEEN);
 }
 
 // How often it reads its source: "every 60 s", or in minutes where they're
@@ -157,9 +193,8 @@ function drawer(record, place) {
     const { said } = place;
     const part = place.named;
     const counts = record.counts ?? {};
-    const state = stateOf(record);
     const facts = [
-        fact(part("state"), state === "" ? String(record.state ?? "") : filled(said, state)),
+        fact(part("state"), stood(record, said)),
         fact(part("read"), when(record.read_at, place)),
         fact(part("every"), every(record.every, said)),
         fact(part("hour"), count(counts.hour)),
@@ -167,21 +202,23 @@ function drawer(record, place) {
         fact(part("addressed"), count(counts.addressed)),
         fact(part("wanted"), count(record.wanted)),
         fact(part("since"), when(record.since, place)),
-        fact(part("machine"), record.machine ?? ""),
+        fact(part("machine"), word(record.machine)),
         fact(part("process"), count(record.pid))
     ];
     return {
-        eyebrow: filled(said, "on", { realm: record.realm ?? "" }),
+        eyebrow: filled(said, "on", { realm: word(record.realm) }),
         title: named(record, part),
         facts: facts.filter(one => one !== null)
     };
 }
 
 // How many stand each way, those that want a look first: "1 failing, 5
-// reading, 1 quiet"; "" with none listed.
+// reading, 1 quiet"; "" with none listed. Every one listed is counted, one
+// standing a way this doesn't know among the others, so the count never
+// says fewer than the rows under it.
 function counted(records, said) {
-    return STATES.map(state => {
-        const many = records.filter(record => sourced(record) && stateOf(record) === state)
+    return WAYS.map(state => {
+        const many = records.filter(record => sourced(record) && way(record) === state)
             .length;
         return many === 0 ? "" : filled(said, `count:${state}`, { count: many });
     }).filter(part => part !== "").join(", ");

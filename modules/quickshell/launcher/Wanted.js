@@ -222,6 +222,30 @@ function keptRefused(place) {
     return "";
 }
 
+// A place as it was kept over what's under the launcher now (`under`,
+// Launcher.qml's keptUnder): the one kept over that (`over`, each by what
+// was under it), else the one kept `last`, which keptRefused refuses
+// where it was kept over another. Kept once by its chord's name, a place
+// whose rows follow the window under it held the last window's alone:
+// Shortcuts over a terminal, then a browser, then the terminal again
+// opened whole each time. Read by its own keys, since what a source says
+// is under it could name a member every object has.
+function keptOver(last, over, under) {
+    return Object.keys(over ?? {}).includes(under) ? over[under] : last;
+}
+
+// The places kept over each window (`over`) with one more (`entry`, kept
+// over `under`), the newest last and only the `most` newest, since each
+// holds its rows.
+function keptOverWith(over, under, entry, most) {
+    const rest = Object.entries(over ?? {}).filter(([name]) => name !== under);
+    const next = {};
+    for (const [name, one] of rest.concat([[under, entry]]).slice(-most)) {
+        next[name] = one;
+    }
+    return next;
+}
+
 // How a chord into a kept place lists it as it's drawn (Launcher.qml's
 // intoKept), or "" to open it whole: "source" by its source as it stands,
 // for one whose source lists it so (`listed`, Windows'); "asItStands" for

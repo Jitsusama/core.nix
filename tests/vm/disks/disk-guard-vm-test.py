@@ -453,6 +453,18 @@ def test_the_machines_guard_says_what_an_accounts_files_take_on_the_disk(account
         account.run("rm -rf ~/footprint ~/to-etc")
 
 
+def test_an_account_says_a_btrfs_disks_own_lines_which_sum_to_it(account: Account) -> None:
+    """An account says a mounted Btrfs disk's own lines, which sum to the disk."""
+    said = json.loads(account.run(f"{GUARD} account --json /home"))
+    pool = said["btrfs"]
+    assert pool["devices_bytes"] == 4 << 30, said
+    assert sum(line["bytes"] for line in said["lines"]) == pool["devices_bytes"], said
+    assert 0 < pool["metadata"]["stored_bytes"] < pool["metadata"]["chunks_bytes"], said
+    assert said["free_bytes"] <= pool["data"]["empty_bytes"] + pool["unallocated_bytes"], said
+    words = account.run(f"{GUARD} account /home")
+    assert "only a balance hands those chunks back" in words, words
+
+
 def test_once_filling_an_idle_target_goes_and_a_fresh_one_and_a_cache_stay(
     on_test_bands: Account, filling: Callable[[float], None]
 ) -> None:

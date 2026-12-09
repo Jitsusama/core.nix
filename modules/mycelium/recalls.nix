@@ -23,6 +23,27 @@ let
     mycelium ? outPath
     && builtins.pathExists main
     && lib.any (line: builtins.match item line != null) (lib.splitString "\n" (builtins.readFile main));
+  # Where a path the reader's words name is one no session can write:
+  # the store, and the system a switch built, which is a link into it.
+  kept = [
+    "${builtins.storeDir}/"
+    "/run/current-system/"
+  ];
+  # Whether a path lies outside both, or climbs out of where it opens.
+  strays =
+    path:
+    lib.hasPrefix "/" path
+    && (
+      lib.hasInfix "/../" path
+      || lib.hasSuffix "/.." path
+      || !lib.any (root: lib.hasPrefix root path) kept
+    );
+  # The words that name such a path, whole or after an `=`, as an
+  # option's value is said.
+  loose = lib.filter (word: lib.any strays (lib.splitString "=" word)) (
+    if recallsWith == null then [ ] else recallsWith
+  );
+  told = cfg.realm != null && recallsWith != null;
 in
 {
   options.recallsWith = lib.mkOption {
@@ -31,11 +52,13 @@ in
     # reads the same in a unit as it does here.
     type = lib.types.nullOr (lib.types.nonEmptyListOf (lib.types.strMatching "[A-Za-z0-9@_+=:,./-]+"));
     default = null;
-    example = [
-      "/run/current-system/sw/bin/node"
-      "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON"
-      "/home/tern/harness/scripts/pi-recall.ts"
-    ];
+    example = lib.literalExpression ''
+      [
+        "''${pkgs.nodejs}/bin/node"
+        "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON"
+        "''${harness}/scripts/pi-recall.ts"
+      ]
+    '';
     description = ''
       The command the home realm's node runs for each search of what the
       sessions on this machine wrote, as its words, the program first and
@@ -50,6 +73,11 @@ in
       It needs a mycelium that knows the flag, as core's lock does: where
       the source the node is built from names no such flag the node isn't
       told and the switch warns, rather than the node ending as it starts.
+      Name each path by its store path, the harness package's own reader
+      and never a checkout: the node runs the reader outside any session's
+      fence, so a reader in a folder a fenced command can write is one that
+      command can rewrite and have the node run. The switch warns of each
+      word that names a path outside the store and /run/current-system.
       On Linux, where no switch restarts the node, it takes hold at the
       node's next start (systemctl --user restart mycelium).
     '';
@@ -73,12 +101,23 @@ in
   # A warning rather than a refusal, as eases.nix's are, and the node not
   # told, since one that doesn't know the flag would end as it starts
   # where one not told only answers as it did. Only where a home realm
-  # runs a node, since elsewhere no node is told anything.
-  warnings = lib.optional (cfg.realm != null && recallsWith != null && !readsIt) (
-    "jitsusama.mycelium.recallsWith is set, but the mycelium the node is built from ("
-    + (mycelium.rev or mycelium.dirtyRev or "a source with no revision")
-    + ") has no line of code in src/main.rs matching ${item}, so its node may not know "
-    + "--recalls-with. The node is not told the reader, and answers each session it is "
-    + "asked of as unread. Take a mycelium that reads the flag, or unset the option."
-  );
+  # runs a node, since elsewhere no node is told anything. A reader out
+  # of the store is warned of and never refused, so that one run from a
+  # checkout while it is written still works.
+  warnings =
+    lib.optional (told && !readsIt) (
+      "jitsusama.mycelium.recallsWith is set, but the mycelium the node is built from ("
+      + (mycelium.rev or mycelium.dirtyRev or "a source with no revision")
+      + ") has no line of code in src/main.rs matching ${item}, so its node may not know "
+      + "--recalls-with. The node is not told the reader, and answers each session it is "
+      + "asked of as unread. Take a mycelium that reads the flag, or unset the option."
+    )
+    ++ lib.optional (told && loose != [ ]) (
+      "jitsusama.mycelium.recallsWith names "
+      + lib.concatStringsSep ", " loose
+      + ", outside ${builtins.storeDir} and /run/current-system. The node runs the reader "
+      + "outside any session's fence, so a file a fenced command can write there is one "
+      + "that command can have the node run. Name each path by its store path, as the "
+      + "harness package's own reader is."
+    );
 }
