@@ -16,12 +16,13 @@
 //! A row stays until it's acted on, its stop resumed, or its alert a
 //! week old; an alert acted on comes back only for a saying heard
 //! since, as one is that a weighing since found an alert where the
-//! one before it didn't, or first wrote live.
+//! one before it didn't, or that was first written live; what was
+//! written live is weighed apart from what was in shadow
+//! (src/tell/said.rs).
 //! Each row says whether it's in shadow, which the server never serves
-//! and only writes down (src/serve.rs): an alert's row is made of what
-//! was written live, and of what was in shadow only where no live
-//! saying is left to show: none was written, or each is answered, a
-//! week old, or no longer found an alert.
+//! and only writes down (src/serve.rs): an alert's row is made of its
+//! sayings written live, and of those in shadow only where no live
+//! one is left to show, as where each is answered or a week old.
 //!
 //! Resume and Approve are served costly, so the launcher asks once
 //! before either: each undoes someone's safe word, which Joel counts as

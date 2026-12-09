@@ -218,24 +218,35 @@ fn a_line_in_shadow_takes_nothing_from_a_live_row_and_adds_nothing_to_it() {
     // What a reader in shadow may write after them: the round weighed
     // again, each of its lines or the latest alone; the latest with
     // other words, or found nothing; a message that was nothing found
-    // a joke; and a joke said since.
-    let after: [&[Value]; 6] = [
-        &[shadowed("slack:C1:2.0", 38), shadowed("slack:C1:3.0", 39)],
-        &[shadowed("slack:C1:3.0", 39)],
-        &[with(
-            shadowed("slack:C1:3.0", 39),
-            "text",
-            json!("pineapple, said another way"),
-        )],
-        &[with(
-            shadowed("slack:C1:3.0", 39),
-            "verdict",
-            json!("nothing"),
-        )],
-        &[shadowed("slack:C1:1.5", 38)],
-        &[shadowed("slack:C1:4.0", 39)],
+    // a joke; and a joke said since. With each, how many sayings the
+    // row in shadow counts once he dismissed the live one, none where
+    // there is no such row.
+    let after: [(&[Value], Option<u64>); 6] = [
+        (
+            &[shadowed("slack:C1:2.0", 38), shadowed("slack:C1:3.0", 39)],
+            Some(2),
+        ),
+        (&[shadowed("slack:C1:3.0", 39)], Some(1)),
+        (
+            &[with(
+                shadowed("slack:C1:3.0", 39),
+                "text",
+                json!("pineapple, said another way"),
+            )],
+            Some(1),
+        ),
+        (
+            &[with(
+                shadowed("slack:C1:3.0", 39),
+                "verdict",
+                json!("nothing"),
+            )],
+            None,
+        ),
+        (&[shadowed("slack:C1:1.5", 38)], Some(1)),
+        (&[shadowed("slack:C1:4.0", 39)], Some(1)),
     ];
-    for written in after {
+    for (written, in_shadow) in after {
         kept.decisions = [live.as_slice(), written].concat();
         kept.acted.clear();
         let now = rows(&kept, 40, &words());
@@ -247,10 +258,13 @@ fn a_line_in_shadow_takes_nothing_from_a_live_row_and_adds_nothing_to_it() {
         kept.acted
             .push(json!({"at": 35, "act": "dismiss", "key": served[0]["key"]}));
         let left = rows(&kept, 40, &words());
+        let counts: Vec<Option<u64>> = left.iter().map(|row| row["count"].as_u64()).collect();
         assert!(
-            left.iter().all(|row| row["shadow"] == true),
+            left.iter().all(|row| row["shadow"] == true)
+                && counts == in_shadow.map(Some).into_iter().collect::<Vec<_>>(),
             "and once he dismissed it, nothing written in shadow since brings a live \
-             row back: {left:?} {written:?}"
+             row back: the alerts in shadow heard since are a row in shadow, where \
+             there are any: {left:?} {written:?}"
         );
     }
 
@@ -344,24 +358,42 @@ fn a_saying_gone_live_is_heard_when_it_did() {
          after: {gone:?}"
     );
     // The reader back in shadow, and live again: live once, it is no
-    // later for the lines in shadow between, one of which found
-    // nothing in it.
+    // later for the line in shadow between.
     kept.decisions.push(shadowed(47));
-    kept.decisions
-        .push(with(shadowed(48), "verdict", json!("nothing")));
     kept.decisions
         .push(line("slack:C1:2.0", thread, "waved:joke", 49));
     let gone = rows(&kept, 50, &words());
     assert!(
         gone.is_empty(),
-        "nor does a line in shadow between two live ones, whatever it found, make \
-         the later a first live line or a new finding, to bring back what he \
-         dismissed: {gone:?}"
+        "nor does a line in shadow between two live ones make the later a first \
+         live line, to bring back what he dismissed: {gone:?}"
     );
+    // Nor for one in shadow that found nothing in it.
+    kept.decisions
+        .push(with(shadowed(50), "verdict", json!("nothing")));
+    kept.decisions
+        .push(line("slack:C1:2.0", thread, "waved:joke", 51));
+    let gone = rows(&kept, 52, &words());
+    assert!(
+        gone.is_empty(),
+        "nor does a line in shadow that found nothing in it make the live line \
+         after a new finding: {gone:?}"
+    );
+}
 
+#[test]
+fn a_saying_long_in_shadow_is_offered_its_week_from_when_it_went_live() {
+    let thread = "slack:C1:0.5";
+    let shadowed = |at| {
+        with(
+            line("slack:C1:2.0", thread, "waved:joke", at),
+            "shadow",
+            json!(true),
+        )
+    };
     // In shadow for more than a week, then live: offered from then.
     let late = 38 + OFFERED_FOR;
-    kept = Kept {
+    let mut kept = Kept {
         decisions: vec![
             shadowed(20),
             line("slack:C1:2.0", thread, "waved:joke", late),
