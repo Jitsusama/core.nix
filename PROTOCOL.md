@@ -23411,8 +23411,11 @@ name of its own and then named there, the one writer of when a
 terminal left; it then removes the hold's older marks that say a
 time. A wait that ends with no time written is tried again at
 the folder's next change and never before, a mark past the 256 is
-waited on as another wait ends, and at each change every mark of a
-hold that lies there no more is removed. A mark let go while no
+waited on as another wait ends and, at each change of the folder
+until then, asked without waiting whether its join has gone, so 256
+locks held for good bound the waits and never which join's end is
+said; and at each change every mark of a hold that lies there no more
+is removed. A mark let go while no
 node watched is stamped as the next starts to, later than its join
 left.
 A join by a build from before the marks makes none, so its hold says

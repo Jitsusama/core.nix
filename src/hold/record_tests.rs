@@ -159,6 +159,12 @@ fn made(path: &Path) -> jiff::Timestamp {
     jiff::Timestamp::try_from(written.expect("it is there")).expect("a time")
 }
 
+/// The time the mark at `path` says its join left, where the node
+/// has written one in it.
+fn time_in(path: &Path) -> Option<jiff::Timestamp> {
+    fs::read_to_string(path).ok()?.trim().parse().ok()
+}
+
 /// How many terminals `held` says are joined to the hold `id` in
 /// `dir`, and since when none is.
 fn counts(dir: &Path, id: &str) -> (Option<u32>, Option<String>) {
@@ -499,24 +505,33 @@ async fn a_wait_that_could_not_say_its_time_hides_no_loss_and_is_tried_again() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let dir = dir.path();
     holds(dir, "ab12", 0);
-    let (_watcher, _told) = super::watch(dir).expect("it is watched");
+    // Told of each change by hand, as the watch of the folder tells
+    // it, so what is heard here is this test's own and a wait's end
+    // (council 000098: with a watch's own tellings among them the
+    // folder could be opened before the first wait had failed, and
+    // the time then written by a wait that was never tried again).
+    let (tell, mut told) = super::joins::telling(dir);
     let (live, live_at) = joins(dir, "ab12", "n1");
-    counts_once(dir, "ab12", |said| *said == (Some(1), None));
+    tell.heard(true);
     let began = made(&live_at);
     // Nothing can be written there now, so no time can be said.
     fs::set_permissions(dir, fs::Permissions::from_mode(0o500)).expect("it is shut");
     drop(live);
     let lost = counts_once(dir, "ab12", |said| said.0 == Some(0));
+    // The change told above, then the wait's own end.
+    for heard in ["the change", "the wait that failed"] {
+        let told = tokio::time::timeout(Duration::from_secs(10), told.recv()).await;
+        assert_eq!(told, Ok(Some(())), "{heard} is told of");
+    }
     fs::set_permissions(dir, fs::Permissions::from_mode(0o700)).expect("it is opened");
     assert_eq!(
-        lost,
-        (Some(0), Some(began.to_string())),
+        (lost, time_in(&live_at)),
+        ((Some(0), Some(began.to_string())), None),
         "lost, since its join began, though nothing could say when it left"
     );
     // Each change in the folder has what waits look again.
-    let record = fs::read(dir.join("ab12.json")).expect("its record");
+    tell.heard(true);
     let exact = counts_once(dir, "ab12", |said| {
-        fs::write(dir.join("ab12.json"), &record).expect("a change");
         said.1.as_deref().and_then(|at| at.parse().ok()) > Some(began)
     });
     assert_eq!(
@@ -524,4 +539,106 @@ async fn a_wait_that_could_not_say_its_time_hides_no_loss_and_is_tried_again() {
         Some(0),
         "and the time comes when it can: {exact:?}"
     );
+}
+
+/// As many marks of the hold `id` in `dir`, each locked as a living
+/// join's, as one watch waits on at a time (PROTOCOL.md: 256).
+fn joins_filling_every_wait(dir: &Path, id: &str) -> Vec<(fs::File, PathBuf)> {
+    (0..256)
+        .map(|nth| joins(dir, id, &format!("k{nth}")))
+        .collect()
+}
+
+/// Waits until the mark at `path` says a time, answering it, and
+/// failing past ten seconds; `changes` runs before each look.
+fn said_in(path: &Path, changes: impl Fn()) -> jiff::Timestamp {
+    let asked = Instant::now();
+    loop {
+        changes();
+        if let Some(at) = time_in(path) {
+            return at;
+        }
+        assert!(
+            asked.elapsed() < Duration::from_secs(10),
+            "no time was ever said in {}",
+            path.display()
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+// Council 000098: nothing held the bound on waits, nor that a mark
+// past it is waited on "as a wait ahead of it ends": with the hand
+// that gives a freed place on taken out, every test stayed green and
+// such a join's end was said only at some later change of the folder.
+#[test]
+fn a_mark_past_the_most_waited_on_is_waited_on_as_another_wait_ends() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = dir.path();
+    holds(dir, "ab12", 0);
+    let (tell, _told) = super::joins::telling(dir);
+    let mut kept = joins_filling_every_wait(dir, "ab12");
+    tell.waits();
+    // Seen at a change, with every wait taken: it has no place.
+    let (last, last_at) = joins(dir, "ab12", "z1");
+    tell.heard(true);
+    let (first, first_at) = kept.swap_remove(0);
+    drop(first);
+    said_in(&first_at, || ());
+    // Nothing tells of a change from here on: only the place the
+    // first wait gave as it ended waits on this one.
+    let left = jiff::Timestamp::now();
+    drop(last);
+    let said = said_in(&last_at, || ());
+    assert!(said >= left, "said as it was let go: {said} after {left}");
+    assert_eq!(counts(dir, "ab12").0, Some(255), "the rest still joined");
+}
+
+// Council 000098: nothing tested that a time left half written by a
+// node that died writing it is removed as the next begins to watch,
+// nor that a mark a join is still making, dotted too, is left alone.
+#[test]
+fn a_time_left_half_written_goes_as_a_watch_begins_and_a_mark_being_made_stays() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = dir.path();
+    holds(dir, "ab12", 0);
+    let half = dir.join(".ab12.n1.join.x9.left");
+    fs::write(&half, "2026-12-09T01").expect("half a time");
+    let making = dir.join(".ab12.n2.join");
+    fs::write(&making, "").expect("a mark not yet named");
+    let _telling = super::joins::telling(dir);
+    assert!(!half.exists(), "the half-written time is removed");
+    assert!(making.exists(), "a mark being made is no half-written time");
+    assert_eq!(counts(dir, "ab12"), (None, None), "and neither is a mark");
+}
+
+// A finding of 9 December 2026: the most that wait at a time turned
+// a flood into a starve. One process keeping that many marks locked
+// for good took every place, and the end of each honest join that
+// came after was then said by nothing, since a place frees only as a
+// held mark ends. A mark left without a place is asked at each change
+// of the folder, without waiting, whether its join has gone.
+#[test]
+fn a_mark_left_without_a_wait_is_said_at_the_folders_next_change() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = dir.path();
+    holds(dir, "ab12", 0);
+    let (tell, _told) = super::joins::telling(dir);
+    let _kept = joins_filling_every_wait(dir, "ab12");
+    tell.waits();
+    let (last, last_at) = joins(dir, "ab12", "z1");
+    tell.heard(true);
+    assert_eq!(
+        (counts(dir, "ab12").0, time_in(&last_at)),
+        (Some(257), None),
+        "while its join lives nothing is said in it"
+    );
+    let left = jiff::Timestamp::now();
+    drop(last);
+    // A lock is given once no copy of its open file is left, which
+    // a child another test starts holds for an instant, so the
+    // change is told until the time is there.
+    let said = said_in(&last_at, || tell.heard(true));
+    assert!(said >= left, "said once it was let go: {said} after {left}");
+    assert_eq!(counts(dir, "ab12").0, Some(256), "the rest still joined");
 }

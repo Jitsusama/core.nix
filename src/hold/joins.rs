@@ -40,8 +40,9 @@ pub(super) const MARK: &str = "join";
 const WRITING: &str = "left";
 
 /// The most marks one watch waits on at a time, a thread and an open
-/// file each. A mark past it is counted all the same, and waited on
-/// as a wait ahead of it ends.
+/// file each. A mark past it is counted all the same, waited on as a
+/// wait ahead of it ends, and asked at each change of the folder,
+/// without waiting, whether its join has gone ([`gone`]).
 const WAITS_MOST: usize = 256;
 
 /// Marks the hold whose holder serves `socket` as joined by this
@@ -266,7 +267,12 @@ impl Tell {
     /// wait failed is waited on only where it is taken up `again`,
     /// which no wait's end does, or two that fail at once would
     /// start each other without end (KP0L6A on #2037). A thread that
-    /// can't be started leaves its mark to the next call.
+    /// can't be started leaves its mark to the next call. A mark
+    /// left without a place is asked once, where the folder changed,
+    /// whether its join has gone, and where its time is said then
+    /// it is waited on no more: so the most bounds the threads and
+    /// never which join's end is said, though as many locks held
+    /// for good fill every place (HBZALA, 9 December 2026).
     fn takes_up(&self, again: bool) {
         // Read once the lock is had, so of two that look at once
         // neither forgets a wait by what the other read before it.
@@ -288,9 +294,16 @@ impl Tell {
         waited.retain(|path| marks.iter().any(|(_, mark)| mark == path));
         failed.retain(|path| waited.contains(path));
         for (id, path) in marks {
-            if self.waiting.load(Ordering::Acquire) >= WAITS_MOST || !waited.insert(path.clone()) {
+            if waited.contains(&path) {
                 continue;
             }
+            if self.waiting.load(Ordering::Acquire) >= WAITS_MOST {
+                if again && gone(&self.dir, &id, &path) {
+                    waited.insert(path);
+                }
+                continue;
+            }
+            waited.insert(path.clone());
             self.waiting.fetch_add(1, Ordering::AcqRel);
             let (tell, at) = (self.clone(), path.clone());
             let waiting = std::thread::Builder::new()
@@ -323,19 +336,13 @@ impl Tell {
 }
 
 /// Waits until the join that keeps the mark at `path`, of the hold
-/// `id` in `dir`, has gone, then says the time in it where it says
-/// none, and answers whether nothing is left to wait for: the mark
-/// says a time, or is gone. A mark of a hold that lies there no more
-/// is removed instead, and so is each older mark of this hold that
-/// says a time, which the newer time says all of: one let go that
-/// says none yet is left to its own wait, whose time may come to be
-/// the later of the two.
+/// `id` in `dir`, has gone, then says so in it ([`says`]), and
+/// answers whether nothing is left to wait for: the mark says a
+/// time, or is gone.
 ///
 /// The lock asked for is one any number hold together, so a reader
 /// never finds a mark locked by what waits on it and takes it for
-/// joined. The time is written whole under a name of its own and
-/// then named in the mark's place, so two that wait on one mark each
-/// leave a time and never the halves of two.
+/// joined.
 fn ended(dir: &Path, id: &str, path: &Path) -> bool {
     let mark = match super::open_small(path) {
         Ok(mark) => mark,
@@ -353,6 +360,35 @@ fn ended(dir: &Path, id: &str, path: &Path) -> bool {
             Err(_) => return false,
         }
     }
+    says(dir, id, path, mark)
+}
+
+/// Whether the join that keeps the mark at `path`, of the hold `id`
+/// in `dir`, has gone and its mark says when: asked without waiting,
+/// of a mark no wait has a place for. One whose join lives, or that
+/// can't be read or written, is asked again at the folder's next
+/// change.
+fn gone(dir: &Path, id: &str, path: &Path) -> bool {
+    let Ok(mark) = super::open_small(path) else {
+        return false;
+    };
+    mark.metadata().is_ok_and(|looked| looked.is_file())
+        && flock(&mark, FlockOperation::NonBlockingLockShared).is_ok()
+        && says(dir, id, path, mark)
+}
+
+/// Says the time in `mark`, the one at `path` of the hold `id` in
+/// `dir` whose join has gone, where it says none, and answers
+/// whether it says one now or is gone. A mark of a hold that lies
+/// there no more is removed instead, and so is each older mark of
+/// this hold that says a time, which the newer time says all of: one
+/// let go that says none yet is left to its own wait, whose time may
+/// come to be the later of the two.
+///
+/// The time is written whole under a name of its own and then named
+/// in the mark's place, so two that wait on one mark each leave a
+/// time and never the halves of two.
+fn says(dir: &Path, id: &str, path: &Path, mark: fs::File) -> bool {
     if matches!(super::lies(dir, id), Ok(false)) {
         let _ = fs::remove_file(path);
         return true;
