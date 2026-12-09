@@ -33,6 +33,9 @@ helpers:
   presence that reads as no session's answers no lead, a notice
   names a lead passed over for the book and says a lead told alone
   is alone, and the log says a short reading told both.
+- `refused.rs`: what the store refused of that telling: a finding
+  it refuses for a cell is told that cell once more as its hold's
+  pace ends, whichever other cell it took it for.
 - `raced.rs`: what that node owes a seat where a judgement of the
   sessions meets a look at what is owed, where a line its store
   held as it started meets a seat that ran across the start or a

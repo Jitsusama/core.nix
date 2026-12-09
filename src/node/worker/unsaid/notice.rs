@@ -1,0 +1,212 @@
+//! The words of a notice of a seat nothing said again: who the cells
+//! told are, what became of the seat, and what is said of a cell its
+//! own connection answered to. Whom and when are its parent's.
+
+use std::collections::BTreeSet;
+use std::fmt::Write as _;
+
+use super::super::holding::Holding;
+use super::{Became, Closed, address};
+use crate::forage;
+use crate::node::ended::lost::plain_id;
+use crate::node::stood;
+use crate::record::Session;
+
+/// The most characters of a session's title a notice repeats.
+pub(super) const TITLE_MOST: usize = 80;
+
+/// Who the cells told of a seat are ([`super::Present::led_by`]).
+pub(super) enum By {
+    /// The orchestrator its last presence named, which another
+    /// session answers to, beside those the book of starts names
+    /// for its hold, `book` where it names any.
+    Lead { book: bool },
+    /// That orchestrator and those the book of starts names for its
+    /// hold, `book` where it names any: the reading came up short,
+    /// so who answers to the first is not known.
+    Both { book: bool },
+    /// Those the book names, or nobody where it names none;
+    /// `unanswered` where its presence named an orchestrator that no
+    /// other session this node reads of answers to.
+    Book { unanswered: bool },
+}
+
+impl By {
+    /// Why nobody is told of a seat whose presence last read as
+    /// `last`, as the log says it. What it named is known only of a
+    /// presence that reads as a session's.
+    pub(super) fn nobody(&self, last: Option<&Session>) -> String {
+        let lead = last.map(|last| last.orchestrated_by.as_deref());
+        let unanswered = matches!(self, Self::Book { unanswered: true });
+        let known = match lead {
+            Some(Some(lead)) if !forage::is_address(lead) => {
+                "its last presence names an orchestrator that reads as no address and the book"
+            }
+            Some(_) if unanswered => {
+                "its last presence names an orchestrator no other session this node reads of \
+                 answers to and the book"
+            }
+            Some(_) => "its last presence names no orchestrator but itself and the book",
+            None => "this node can't read its last presence and the book names",
+        };
+        format!("{known} no starter or owner of its hold")
+    }
+}
+
+/// A seat that stood, as a notice says it.
+pub(super) struct Seat<'a> {
+    pub(super) session: &'a str,
+    pub(super) machine: &'a str,
+    pub(super) held: &'a str,
+    /// What its presence last said, where the store still reads one.
+    pub(super) last: Option<&'a Session>,
+    /// Who the cells told are.
+    pub(super) by: &'a By,
+    pub(super) closed: Closed,
+}
+
+impl Seat<'_> {
+    /// What a cell is told became of it.
+    pub(super) fn told(&self, became: &Became) -> String {
+        let machine = forage::one_line(self.machine);
+        let held = stood::repeated(self.held);
+        let what = match became {
+            Became::Unsaid => format!(
+                "nothing in its hold has said itself as it since, though the hold has run a \
+                 program for the last {} min, which may sit at a prompt nobody answers",
+                self.closed.minutes()
+            ),
+            Became::Another(other) => format!(
+                "another session, {}, has presented in its hold since, so this node holds it \
+                 as ended",
+                Some(*other)
+                    .filter(|other| plain_id(other))
+                    .unwrap_or("whose id is no plain word")
+            ),
+            Became::Parked => "its hold has parked with no word from it of a park, which a \
+                               holder does to a program that quits unasked too often and \
+                               this node can't tell from another park, so this node holds it \
+                               as ended; a key in its window starts its hold's program again"
+                .to_owned(),
+        };
+        let address = self.last.map(|last| last.address.as_str());
+        let mut text = format!(
+            "{} on {machine}, held {}, {}: the program that said it hung up at {}, and {what}",
+            (address.filter(|address| forage::is_address(address))).unwrap_or("A session"),
+            held.unwrap_or(stood::NO_ID),
+            self.titled(),
+            self.closed.at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        );
+        if plain_id(self.session) {
+            text.push_str("; its session is ");
+            text.push_str(self.session);
+        } else {
+            text.push_str("; its session's id is no plain word, so it isn't repeated");
+        }
+        text.push_str(
+            ".\nThis node woke no program, started none and ended none by it, and says this \
+             once.",
+        );
+        let lead = (self.last)
+            .and_then(|last| last.orchestrated_by.as_deref())
+            .and_then(super::address)
+            .unwrap_or_default();
+        let book = "the starter and owner the book of starts names for its hold";
+        // Writing to a string can't fail.
+        let _ = match (self.last.is_some(), self.by) {
+            (true, By::Lead { book: false }) => write!(
+                text,
+                " The address and title are the session's own words, and so is the \
+                 orchestrator it named, whom this is told."
+            ),
+            (true, By::Lead { book: true }) => write!(
+                text,
+                " The address and title are the session's own words, and so is the \
+                 orchestrator it named, {lead}. This is told to that orchestrator and, \
+                 since the book of starts is this node's own record, to the starter and \
+                 owner it names for its hold."
+            ),
+            (true, By::Both { book: true }) => write!(
+                text,
+                " The address and title are the session's own words, and so is the \
+                 orchestrator it named, {lead}. This node could not read every presence, so \
+                 this is told to that orchestrator and to {book}."
+            ),
+            (true, By::Both { book: false }) => write!(
+                text,
+                " The address and title are the session's own words, and so is the \
+                 orchestrator it named, {lead}. This node could not read every presence, so \
+                 it did not check that a session answers to that orchestrator, whom alone \
+                 this is told: the book of starts names no other cell to tell for its hold."
+            ),
+            (true, By::Book { unanswered: true }) => write!(
+                text,
+                " The address and title are the session's own words. It named an \
+                 orchestrator, {lead}, that no other session this node reads of answers \
+                 to, so this is told to {book}."
+            ),
+            (true, _) => write!(
+                text,
+                " The address and title are the session's own words; this is told to {book}."
+            ),
+            (false, _) => write!(text, " This is told to {book}."),
+        };
+        if let Some(held) = held {
+            let _ = write!(
+                text,
+                " `mycelium attach {held}` on {machine} shows what its hold holds."
+            );
+        }
+        text
+    }
+
+    /// Its title as its presence last said it: no more than
+    /// [`TITLE_MOST`] characters of it, on one line, its quotes and
+    /// backticks turned so it closes no quote and opens no code, and
+    /// that it is cut said outside its quotes, in the node's words.
+    /// None where the store reads no presence of it, or one that
+    /// reads as no session's.
+    fn titled(&self) -> String {
+        let Some(last) = self.last else {
+            return "whose last presence this node can't read".to_owned();
+        };
+        let title = forage::one_line(last.title.as_deref().unwrap_or("untitled"));
+        let bounded: String = title.chars().take(TITLE_MOST).collect();
+        let cut = if bounded.len() < title.len() {
+            format!(" (its first {TITLE_MOST} characters)")
+        } else {
+            String::new()
+        };
+        format!("titled \"{}\"{cut}", bounded.replace(['"', '`'], "'"))
+    }
+}
+
+/// What a notice told to `cells` says of each that `seat`'s own
+/// connection answered to, by the presence it said last or by the
+/// first address it took, which the log says too: such a cell may
+/// be read by that session started again, which must not take the
+/// notice for another cell's. That it answered there is the
+/// session's word, so the notice says so and reads true for any
+/// other reader too, who is not told it is about itself. Nothing
+/// where there is none.
+pub(super) fn itself(seat: &Holding, cells: &BTreeSet<String>, of: &str) -> String {
+    let names: BTreeSet<String> = (seat.names.iter())
+        .chain(seat.first.iter())
+        .filter_map(|name| address(name))
+        .collect();
+    let own: Vec<&str> = (cells.intersection(&names).map(String::as_str)).collect();
+    if own.is_empty() {
+        return String::new();
+    }
+    let own = own.join(", ");
+    said!(
+        "of the cells to be told that {of}, its own connection answered to {own}, by the \
+         session's word"
+    );
+    format!(
+        " By the session's own word its connection answered to {own}. A reader at such an \
+         address that was that session, or is its cell started again, reads here of its \
+         own earlier connection, not of another cell; any other reader there reads of a \
+         session that answered to its address."
+    )
+}
