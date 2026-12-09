@@ -8063,7 +8063,9 @@ session only where its carry's line keeps `start-unsent` among
 `carryFailedSteps`: the steps the session's presence said its
 harness believes, which the node keeps on the line as it judges the
 carry, while the session runs, since a hosted session's presence is
-forgotten as it closes.
+forgotten as it closes. It keeps of them only the steps it writes
+such a word at, each once, and nothing where the presence says no
+list, so a session puts nothing else in the node's record by it.
 Where it doesn't, the word stays for a harness that knows it,
 nothing is started, and whoever ordered the carry, the quest's
 orchestrator and the session's starter are told that nothing
@@ -8072,6 +8074,7 @@ started where it went, that it doesn't run again here, and why.
 A failed step's own words, and why a session doesn't run again, end
 in a full stop as a finding says them: where they end in none, one
 is added, so what the node says after them is a sentence of its own.
+A stop inside a quote or a bracket they close with counts as theirs.
 
 A session told to carry whose done file in the handover says a time
 before the carry began, as one a failed carry left, is waited on as

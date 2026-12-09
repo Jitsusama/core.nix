@@ -737,13 +737,17 @@ pub fn step_said(step: &str) -> &str {
 /// sentence of its own. Until 9 December 2026 words that ended in
 /// none, as a failed pi-carry's end in a path, ran into the next
 /// («it failed Nothing was started on tern», a lead's row of that
-/// day), and words that ended in one were given a second.
+/// day), and words that ended in one were given a second. The stop
+/// is looked for before any quote or bracket the words close with,
+/// so «tern said "no room."» gains none after it (a keeper's row of
+/// that day).
 fn said_whole(said: &str) -> String {
     let mut said = through::escaped_and_cut_between(said, FAILED_SAID);
     if said.trim().is_empty() {
         return "it said nothing of why.".to_owned();
     }
-    if !said.ends_with(['.', '!', '?']) {
+    let closes = ['"', '\'', ')', ']', '»', '\u{201d}', '\u{2019}'];
+    if !said.trim_end_matches(closes).ends_with(['.', '!', '?']) {
         said.push('.');
     }
     said
