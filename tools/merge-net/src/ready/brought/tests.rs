@@ -72,13 +72,20 @@ pub(in crate::ready::brought) fn ignore(repo: &Path, files: &str) {
 
 /// What `bring` did in `repo` for `commit` behind `main`, where a
 /// run is `going` or not and the asker `leaves` its tree or not,
-/// with each head it started a run at.
+/// for an asker that asked for main to be taken in, with each head
+/// it started a run at.
 pub(in crate::ready::brought) fn brought(
     repo: &Path,
     commit: &str,
     main: &str,
     set: [bool; 2],
 ) -> (Brought, Vec<String>) {
+    asked_of(repo, commit, main, [set[0], set[1], true])
+}
+
+/// As `brought`, for an asker that asked for main to be taken in or
+/// not, the last of `set`.
+fn asked_of(repo: &Path, commit: &str, main: &str, set: [bool; 3]) -> (Brought, Vec<String>) {
     let ran = RefCell::new(Vec::new());
     let asked = Asked {
         folder: repo,
@@ -86,6 +93,7 @@ pub(in crate::ready::brought) fn brought(
         main,
         going: set[0],
         leaves: set[1],
+        takes: set[2],
     };
     let did = bring(&asked, &|head| {
         ran.borrow_mut().push(head.to_owned());
@@ -246,6 +254,7 @@ fn a_head_that_isnt_the_merge_starts_no_run_and_is_all_that_is_said() {
         main: &main,
         going: false,
         leaves: false,
+        takes: true,
     };
     let ran = RefCell::new(0);
     let run = |_: &str| {
@@ -458,6 +467,61 @@ fn a_tree_that_isnt_readys_to_move_is_left_as_it_is_and_no_run_started() {
         [head.clone(), head, main, "0".to_owned()],
         "a tree left as it is was moved off its head, a branch of it was moved, or a \
          merge was made in it"
+    );
+}
+
+#[test]
+fn a_tree_whose_asker_didnt_ask_is_left_once_nothing_else_would_leave_it() {
+    let (repo, head, main) = tree("brought-unasked", "ours", "theirs");
+    let plain = |set: [bool; 2]| asked_of(&repo, &head, &main, [set[0], set[1], false]);
+    // One a run goes in is told that, and a program's clone nothing.
+    let mut came = vec![plain([false, false]), plain([true, false])];
+    came.push(plain([false, true]));
+    git_in(&repo, &["switch", "-qc", "lock-follows/nixpkgs-0a1b2c3d"]);
+    came.push(plain([false, false]));
+    git_in(&repo, &["switch", "-q", "head"]);
+    // A file a merge would write over is said as to an asker that asked.
+    write(&repo, "theirs", "nobody's\n");
+    ignore(&repo, "theirs\n");
+    let stuck = [
+        plain([false, false]),
+        brought(&repo, &head, &main, [false, false]),
+    ];
+    let stands = [
+        git_in(&repo, &["rev-parse", "HEAD"]),
+        git_in(&repo, &["rev-list", "--all", "--merges", "--count"]),
+    ];
+    let _ = fs::remove_dir_all(&repo);
+    let told: Vec<Option<String>> = came
+        .iter()
+        .map(|(did, _)| match did {
+            Brought::Left(why) => why.clone(),
+            other => Some(format!("{other:?}")),
+        })
+        .collect();
+    assert_eq!(
+        (&told[0], &told[2], &told[3]),
+        (&Some(unasked::unasked("head")), &None, &None),
+        "a tree its asker didn't ask to have moved wasn't told how to ask, or a \
+         program's own clone was told something"
+    );
+    assert!(
+        told[1]
+            .as_deref()
+            .is_some_and(|why| why.contains("a run goes in this tree")),
+        "a tree left for a cause of its own was told to ask again first: {:?}",
+        told[1]
+    );
+    assert!(
+        matches!(&stuck[0].0, Brought::Stuck(_)) && stuck[0] == stuck[1],
+        "a file in the merge's way wasn't said to an asker that didn't ask as to one \
+         that did: {stuck:?}"
+    );
+    assert_eq!(
+        (stands, came.iter().all(|(_, ran)| ran.is_empty())),
+        ([head, "0".to_owned()], true),
+        "a tree whose asker didn't ask was moved, had a merge made in it, or had a \
+         run started"
     );
 }
 
