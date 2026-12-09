@@ -242,22 +242,68 @@ const UNTIL_LISTED: &str = ", and no look tries again until the stops' folder li
 const UNTIL_LISTED_RESUMED: &str =
     ", and no look tries again until the stops' folder lists and that record reads as resumed";
 
-/// Why starts a stop refused aren't let go under a plan that names
-/// no mycelium, or names one that isn't there, which reads as none.
-pub(super) const NO_MYCELIUM: &str = "this machine names no mycelium to ask";
+/// The step of starts a stop refused that aren't let go under a
+/// plan that names no mycelium, or names one that isn't there, which
+/// reads as none; their realm is said after it where one is named.
+/// No step another's words fill opens so: a step that says what a
+/// node or a machine answered opens with what couldn't be done.
+pub(super) const NO_MYCELIUM: &str = "this machine names no mycelium to let agents start";
 
-/// What starts left so wait on. Each try reads the plan it was given:
-/// a resume typed here reads the plan anew, and the daemon reads it
-/// once, as it starts, so none of its looks lets them go before then.
-const UNTIL_NAMED: &str = ", and no try lets them go until the plan it reads names one that \
-     is there: a resume typed here reads the plan anew, the daemon only as it starts";
+/// The step of a machine the stop reached that such a plan leaves
+/// unasked, whole.
+pub(super) const NO_MYCELIUM_THERE: &str = "this machine names no mycelium to reach it";
 
-/// What `step` waits on where it says starts couldn't be let go for
-/// want of a mycelium ([`NO_MYCELIUM`]), and none for any other.
-/// Nothing of the stop's record is in doubt, so it holds no other
-/// undo back ([`may_stand`]).
-pub(super) fn until_named(step: &str) -> Option<&'static str> {
-    step.ends_with(NO_MYCELIUM).then_some(UNTIL_NAMED)
+/// `opening`, and after it what a step left for want of a mycelium
+/// waits on. Each try reads the plan it was given: a resume typed
+/// here reads the plan anew, and the daemon reads it once, as it
+/// starts, so none of its looks finds one before then.
+macro_rules! until_named {
+    ($opening:literal) => {
+        concat!(
+            $opening,
+            " until the plan it reads names one that is there: a resume typed here reads \
+             the plan anew, the daemon only as it starts"
+        )
+    };
+}
+
+/// What a machine's steps wait on where each is left for want of a
+/// mycelium.
+const UNTIL_NAMED: &str = until_named!(", and no try finds one");
+
+/// As [`UNTIL_NAMED`], where a step beside them is left for another
+/// cause, which a try each minute may yet mend.
+const BESIDE_NAMED: &str = until_named!(", tried again each minute, and no try finds a mycelium");
+
+/// Whether `step` is one this machine's plan leaves for want of a
+/// mycelium: agents' starts ([`NO_MYCELIUM`]) or a machine the stop
+/// reached ([`NO_MYCELIUM_THERE`]).
+fn unnamed(step: &str) -> bool {
+    let starts = step
+        .strip_prefix(NO_MYCELIUM)
+        .is_some_and(|realm| realm.is_empty() || realm.starts_with(" in "));
+    starts || step == NO_MYCELIUM_THERE
+}
+
+/// What a machine's steps `failed`, which a resume couldn't take,
+/// wait on, said once after them all, and none where each is tried
+/// again as any step is. A stop's record that may stand comes first
+/// ([`until`]), since no look tries a step before it reads; then
+/// another's, where `held` says one holds every undo back; and only
+/// then the want of a mycelium, which holds no undo back
+/// ([`may_stand`]) and is said of the steps it leaves alone.
+pub(super) fn waits(failed: &[String], held: bool) -> Option<&'static str> {
+    if let Some(until) = failed.iter().find_map(|step| until(step)) {
+        return Some(until);
+    }
+    if held {
+        return Some(HELD_BACK);
+    }
+    match failed.iter().filter(|step| unnamed(step)).count() {
+        0 => None,
+        all if all == failed.len() => Some(UNTIL_NAMED),
+        _ => Some(BESIDE_NAMED),
+    }
 }
 
 /// What `step`, one an undo is told it couldn't take, waits on where

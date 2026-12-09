@@ -368,10 +368,8 @@ pub fn resume_starts(
     let Some(mycelium) = &plan.mycelium else {
         // Refused through a mycelium the plan named at the stop and
         // names no longer: nothing here can let them go.
-        failed.extend(realms.iter().map(|realm| {
-            let what = in_realm("let agents start", asked_in(realm));
-            couldnt(&what, super::undoing::NO_MYCELIUM)
-        }));
+        let unnamed = |realm: &String| in_realm(super::undoing::NO_MYCELIUM, asked_in(realm));
+        failed.extend(realms.iter().map(unnamed));
         return realms.to_vec();
     };
     realms
@@ -644,7 +642,7 @@ pub fn elsewhere(
     let Some(mycelium) = &plan.mycelium else {
         return Took {
             machine: at.machine.clone(),
-            failed: vec!["this machine names no mycelium to reach it".to_owned()],
+            failed: vec![super::undoing::NO_MYCELIUM_THERE.to_owned()],
             recorded: false,
             reached: false,
             realm: at.realm.clone(),

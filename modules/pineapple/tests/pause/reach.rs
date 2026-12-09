@@ -17,6 +17,7 @@ use super::{
 
 mod kept;
 mod sent;
+mod unnamed;
 
 /// Stops `stop-all-1` with the Mac answering as `mac` sets up, resumes
 /// it with the Mac answering the same, and answers what the stop and the
@@ -364,9 +365,9 @@ fn a_resume_under_a_plan_naming_no_mycelium_leaves_starts_refused_and_says_so() 
     let paused = json(&record);
     assert!(
         line.ends_with(
-            "; here couldn't let agents start: this machine names no mycelium to ask, and \
-             no try lets them go until the plan it reads names one that is there: a resume \
-             typed here reads the plan anew, the daemon only as it starts"
+            "; here this machine names no mycelium to let agents start, and no try finds \
+             one until the plan it reads names one that is there: a resume typed here \
+             reads the plan anew, the daemon only as it starts"
         ) && paused["undone"].is_null()
             && paused["starts"] == serde_json::json!([""]),
         "starts no mycelium is named to let go are told as left, with what a try waits \
@@ -403,7 +404,7 @@ fn a_realm_a_pause_names_is_said_on_the_one_line_of_the_start_it_leaves_refused(
     let took = pause::settle(&bare, &state, "here", 2, &mut here).expect("settles");
     let line = pause::said("resuming", &took, None);
     assert!(
-        line.contains("couldn't let agents start in work <2>over: this machine names no")
+        line.contains("this machine names no mycelium to let agents start in work <2>over, ")
             && !line.contains('\n'),
         "a realm's name comes from the pause's record, so what breaks a line in it is \
          told as a blank, and it starts no journal line of its own at a priority of \
