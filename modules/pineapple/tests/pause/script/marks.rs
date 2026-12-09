@@ -20,6 +20,7 @@ fn a_realm_named_by_nothing_is_marked_by_a_dash_alone_and_let_go_by_its_own_resu
     // A resume with no realm given: the stop refused nothing under
     // the bare mark, so it asks nothing and leaves that mark's resume.
     let bare = script_run(&home, &said, "resume", false);
+    let resumed = stops.join("stop-all-1.resumed").exists();
     let still = refused();
     let resume = script_in(&home, &said, "resume", Some(""), false, 0);
     assert!(
@@ -27,16 +28,21 @@ fn a_realm_named_by_nothing_is_marked_by_a_dash_alone_and_let_go_by_its_own_resu
             && marked
             && stopped == ["stop-all-1"]
             && bare.is_empty()
+            && resumed
             && still == ["stop-all-1"]
             && resume.asked == "starts resume\n"
+            && (stop.ended, resume.ended) == (Some(0), Some(0))
             && refused().is_empty(),
         "a stop for a realm named by nothing asks mycelium's own starts and marks \
-         them under a dash alone, which a typed resume reads as the stop's own, \
-         once; the bare mark's resume doesn't let it go, and its own does: {:?} \
-         {marked} {stopped:?} {bare:?} {still:?} {:?} {:?}",
+         them under a dash alone, which a typed resume reads as the stop's own; \
+         the bare mark's resume, its mark left, doesn't let it go, and its own \
+         does, each run ending well: {:?} {marked} {stopped:?} {bare:?} {resumed} \
+         {still:?} {:?} {:?} {:?} {:?}",
         stop.asked,
         resume.asked,
-        refused()
+        refused(),
+        stop.told(),
+        resume.told()
     );
     let _ = fs::remove_dir_all(&home);
 }
