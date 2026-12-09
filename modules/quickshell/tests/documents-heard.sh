@@ -3,7 +3,9 @@
 # engine reads console lines: a connection going with asks in flight says so, a line that
 # isn't JSON is said once a connection, a search lost again once asked again says it waits
 # for the next key each time, and an ask made again past its bound says so each time, by how
-# long ago it was made, never a time before now.
+# long ago it was made, never a time before now, the search's and the one for words typed
+# inside a row each in its own words, and the answer to such words typed inside a row says
+# they were asked again.
 set -euo pipefail
 said=$1
 
@@ -30,3 +32,7 @@ heard "a search lost twice" 3 \
   "search went unanswered again once asked again, left for the next key"
 heard "an ask made again past its bound" 5 \
   "search went unanswered, asked [0-9]+ ms ago, and is asked again"
+heard "an ask for words typed inside a row made again past its bound" 2 \
+  " typed in .* went unanswered, asked [0-9]+ ms ago, and is asked again"
+heard "an answer to words typed inside a row that were asked again past their bound" 1 \
+  " typed in .* ms after its key, asked again past its bound"
