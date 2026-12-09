@@ -11,7 +11,8 @@
 //! room its helpers share.
 
 use super::super::worker::tests::presence;
-use super::carries_itself::{listed, skiff_room};
+use super::carried_beside::{as_its_links_end, tells_its_seat};
+use super::carries_itself::{listed, skiff_room, skiff_seated};
 use super::carry_failed::{carried_on, carry_fails};
 use super::far::{skiff_asking_tern, tern_keeping_what_it_is_asked};
 use super::makers::{BESIDE, Keeps, MAKER, a_room, declaring_none, relayed_as};
@@ -1366,4 +1367,97 @@ async fn a_carrys_line_keeps_the_starter_of_the_hold_its_sessions_process_runs_i
             "{case}: the log says once which hold the line went by: {said:?}"
         );
     }
+}
+
+// The owner seat's order of 9 December 2026 (d23b84ab): a room's node
+// carries on the person's carry of its seat to the room beside, and
+// the first run of one reads one thing where the seat lands: the
+// starter its arrival is booked by. What a room books of a starter
+// said to it, and what a node says of one its line kept, each had a
+// test on a line the test wrote; none read the line a room's node
+// itself keeps of that carry. No room stood here both seats a session
+// and is linked to tern, so the line skiff's node kept is laid before
+// a skiff that is linked, which is asked the arrival as a node that
+// carries on asks it: by its own ask, vouched as the person's, under
+// the name a carry gives it. The arrival is built here as a carry
+// builds the person's, naming nobody; no carry is run to its start.
+#[tokio::test]
+async fn the_persons_carry_of_a_rooms_seat_says_the_starter_the_rooms_book_names() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let seat = listed(&room, "01b2");
+    assert_eq!(
+        seat.held.as_deref(),
+        Some("5e551011"),
+        "its node sees its seat run in the hold it started: {:?}",
+        seat.presence
+    );
+    // The room's book names KESTRL as starting that hold.
+    let mut asked = as_its_links_end(dir.path(), &room);
+    asked.starts = two_booked(&dir.path().join("work.sock"));
+    let told = tells_its_seat(&asked, "tern").await;
+    // Stopped, so the carry it carries on goes no further: what it
+    // then keeps of failing is a later line of the file.
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(
+        matches!(
+            &told,
+            Answer::Ok(Response::Steered {
+                carries_on: true,
+                ..
+            })
+        ),
+        "its seat is told, and its node carries the carry on: {told:?}"
+    );
+    let kept = fs::read_to_string(dir.path().join("carries.jsonl")).expect("the carry is kept");
+    let first = kept.lines().next().expect("the carry's own line");
+    let line: Value = serde_json::from_str(first).expect("a JSON line");
+    assert_eq!(
+        (&line["by"], &line["session"], line.get("starter")),
+        (&json!("person"), &json!("01b2"), Some(&json!("KESTRL"))),
+        "kept as the person's, naming the cell its book says started its seat's hold: {line}"
+    );
+    // A skiff linked to tern keeps that line, alone in a file of its
+    // own, and asks as a node that carries on does: with no client,
+    // vouched as the person's.
+    let far = tempfile::tempdir().expect("a temporary folder");
+    let mut linked = skiff_asking_tern(far.path(), &Memory::default(), &[]).await;
+    let relayed = tern_keeping_what_it_is_asked(far.path());
+    linked.carries = far.path().join("carries.jsonl");
+    fs::write(&linked.carries, format!("{line}\n")).expect("the room's line is laid");
+    (linked.client, linked.client_started) = (None, None);
+    linked.vouched = Some(Arc::new(Vouched {
+        by: By::Person,
+        charged: None,
+        unfenced: None,
+        sprouted_from: None,
+    }));
+    let one = crate::carry::Done {
+        session: "01b2".to_owned(),
+        started_before: None,
+    };
+    let arrival = crate::carry::arriving(seated::QUEST, "skiff", "tern", &one, None);
+    let asked = answered(&linked, Ok(Request::Start(arrival))).await;
+    let Answer::Ok(Response::Started(began)) = &asked else {
+        panic!("tern's node answers it as started: {asked:?}");
+    };
+    let relayed = relayed.lock().expect("no test panicked holding it").clone();
+    let starters: Vec<Option<&Value>> = relayed.iter().map(|one| one.get("starter")).collect();
+    assert_eq!(
+        starters,
+        [Some(&json!({"cell": "KESTRL"}))],
+        "tern's node is told the starter the room's line kept: {relayed:?}"
+    );
+    let booked = linked.starts.starters();
+    assert_eq!(
+        (
+            booked.of("tern", &began.held),
+            &booked_last(far.path())["left_started_by"]
+        ),
+        (Some("KESTRL"), &json!("KESTRL")),
+        "and skiff's own book names that cell of the hold on tern, on a line that says \
+         its session left with it"
+    );
 }

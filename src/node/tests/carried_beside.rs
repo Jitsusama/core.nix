@@ -22,7 +22,7 @@ fn persons_carry(to: &str) -> Value {
 /// in its login session. A node on a machine where a person may work
 /// tells such an end as the person's own login, and every room's
 /// node is started so.
-fn as_its_links_end(dir: &Path, room: &Shared<Memory>) -> Shared<Memory> {
+pub(super) fn as_its_links_end(dir: &Path, room: &Shared<Memory>) -> Shared<Memory> {
     let procs = dir.join("proc");
     let own = procs.join(std::process::id().to_string());
     let sshd = procs.join(P7100.to_string());
@@ -45,7 +45,7 @@ fn as_its_links_end(dir: &Path, room: &Shared<Memory>) -> Shared<Memory> {
 
 /// What `asked` answers the person's carry of skiff's seat to `to`,
 /// marked as a link's end marks one its key proved.
-async fn tells_its_seat(asked: &Shared<Memory>, to: &str) -> Answer {
+pub(super) async fn tells_its_seat(asked: &Shared<Memory>, to: &str) -> Answer {
     let steer = Request::Steer {
         address: "7wrkr1".to_owned(),
         steer: persons_carry(to),
