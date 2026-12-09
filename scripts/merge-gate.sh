@@ -165,9 +165,12 @@ trap '
 # alone writes a pass, in its folder where the machine runs a keeper,
 # else in the account's own. Where MERGE_GATE_PASSED names a folder,
 # one named as nothing being none, that folder is read in place of
-# either, for all this gate asks and for whether a Mac built it, and
-# each yes names the folder it read: by this gate's tests, and for a
-# pass carried home from the room whose keeper wrote it, that file
+# either, for all this gate asks and for whether a Mac built it. Each
+# yes names the folder it read, as does what `--owes` answers, the
+# name said on one line (`%q`), and a folder named is said to be
+# named ahead of whatever the gate goes on to say. One is named by
+# this gate's tests, and for a pass carried home from the room whose
+# keeper wrote it, that file
 # brought unchanged, its time kept (`cp -p`, since the pass of a tip
 # made again is dated by its file), to a folder of the merging
 # account's own. That only the keeper's word is read there rests on
@@ -315,6 +318,7 @@ if ((asks)); then
 fi
 
 passed=${MERGE_GATE_PASSED:-}
+told=${passed}
 if [[ -z ${passed} ]]; then
   if [[ -e /etc/systemd/system/nix-offload-keep.socket ]]; then
     passed=/var/lib/nix-offload-passed
@@ -325,6 +329,17 @@ fi
 # Named from where the gate was run, before it moves to the checkout's top.
 if [[ ${passed} != /* ]]; then
   passed=${PWD}/${passed}
+fi
+# The folder as the gate says it: on one line, a space or a line's end
+# in its name marked, so no part of a name passes for the gate's words.
+printf -v kept_in '%q' "${passed}"
+# A folder named is said to be named, whatever the gate goes on to say:
+# one left named from an earlier carry is read as any other, and a
+# refusal it brings is mended by no build.
+if [[ -n ${told} ]]; then
+  echo "merge-gate: MERGE_GATE_PASSED names ${kept_in}, so every pass is read" \
+    "there and none from this machine's own folder. Unset it where no pass" \
+    "was carried." >&2
 fi
 
 # From the checkout's top, since git reads a path given to it, and checks
@@ -415,14 +430,14 @@ if ((after_landing)); then
   fi
   lacking "${checks[@]}" "${after[@]}"
   if ((${#missing[@]} > 0)); then
-    echo "merge-gate: nothing kept in ${passed} says these passed at ${sha:0:12}:" \
+    echo "merge-gate: nothing kept in ${kept_in} says these passed at ${sha:0:12}:" \
       "${missing[*]}. Build them at that commit, as nix-offload there" \
       "github:Jitsusama/mycelium/${sha} ${missing[*]}" >&2
     end_as 1
   fi
   said="merge-gate: ${sha:0:12} is on main's line, and it, with all it held,"
   said+=" passed every Linux check, those left for main among them, by what"
-  said+=" ${passed} keeps, so a lock or a"
+  said+=" ${kept_in} keeps, so a lock or a"
   if ((mac)); then
     echo "${said} node may take it, and a Mac built it."
   else
@@ -1488,7 +1503,7 @@ way_back() {
       said+=" again without the tests"
     elif [[ ${unstood} == unrun ]]; then
       said+=" as main came to hold it at ${at_which:0:12}, and nothing kept"
-      said+=" in ${passed} says the tests passed on exactly that, at a"
+      said+=" in ${kept_in} says the tests passed on exactly that, at a"
       said+=" commit of main's line that holds it so or at a head one of"
       said+=" them laid that holds the same, since green, at ${green:0:12}"
     else
@@ -1615,7 +1630,7 @@ say_untested() {
     how+=" to build them at: make the train again, whose tip is such a line,"
     how+=" and the gate asked of it names each."
   fi
-  echo "merge-gate: ${sha:0:12} changes ${brought}, and nothing kept in ${passed}" \
+  echo "merge-gate: ${sha:0:12} changes ${brought}, and nothing kept in ${kept_in}" \
     "says checks.${system}.${suite} passed at the head that brings it, ${each}:" \
     "a change there waits for the tests in a debug build, which ${why}." \
     "${how}" >&2
@@ -1673,7 +1688,7 @@ fi
 # the words `holds main`, which open every yes to a merge, are never
 # said of a tip asked of so.
 if ((owes)); then
-  echo "merge-gate: ${sha:0:12} owes no tests the keeper lacks, read against" \
+  echo "merge-gate: ${sha:0:12} owes no tests ${kept_in} lacks, read against" \
     "main at ${main:0:12}: it changes nothing under ${suites_for[*]} there, or" \
     "the tests are kept as passed wherever it does. That is no yes to a" \
     "merge: no count and no check was read, and it is asked of whole as" \
@@ -1728,7 +1743,7 @@ if [[ -n ${passed_at} ]]; then
     build+=" checks.${system}.${check}"
   done
   if ((${#missing[@]} > 0)); then
-    echo "merge-gate: nothing kept in ${passed} says these passed at ${passed_at:0:12}:" \
+    echo "merge-gate: nothing kept in ${kept_in} says these passed at ${passed_at:0:12}:" \
       "${missing[*]}. Build the checks a merge waits for at the tip made again, as" \
       "nix-offload there github:Jitsusama/mycelium/${sha}${build}" >&2
     end_as 3
@@ -1781,7 +1796,7 @@ fi
 # any rise is judged, since judging one builds from the head's flake.
 lacking "${checks[@]}"
 if ((${#missing[@]} > 0)); then
-  echo "merge-gate: nothing kept in ${passed} says these passed at ${sha:0:12}:" \
+  echo "merge-gate: nothing kept in ${kept_in} says these passed at ${sha:0:12}:" \
     "${missing[*]}. Build them at that commit, as nix-offload there" \
     "github:Jitsusama/mycelium/${sha} ${missing[*]}" >&2
   end_as 1
@@ -1983,7 +1998,7 @@ if [[ -n ${passed_at} ]]; then
   echo "merge-gate: ${sha:0:12} holds main and is ${passed_at:0:12} made again there:" \
     "the same ${heads} head${plural} in the same order, each merge the tree git" \
     "itself makes, and every check a merge waits for passed at ${passed_at:0:12}, by" \
-    "what ${passed} kept ${age} seconds ago. None was built at ${sha:0:12}." \
+    "what ${kept_in} kept ${age} seconds ago. None was built at ${sha:0:12}." \
     "No Mac built it: say so in the Validation, and build" \
     "checks.aarch64-darwin.mycelium before a Mac takes it."
   kept=${own}
@@ -1996,10 +2011,10 @@ if [[ -n ${passed_at} ]]; then
 fi
 if ((mac)); then
   echo "merge-gate: ${sha:0:12} holds main, every check a merge waits for" \
-    "passed there, by what ${passed} keeps, and a Mac built it."
+    "passed there, by what ${kept_in} keeps, and a Mac built it."
 else
   echo "merge-gate: ${sha:0:12} holds main and every check a merge waits for" \
-    "passed there, by what ${passed} keeps. No Mac built it: say so in" \
+    "passed there, by what ${kept_in} keeps. No Mac built it: say so in" \
     "the Validation, and build" \
     "checks.aarch64-darwin.mycelium before a Mac takes it."
 fi
