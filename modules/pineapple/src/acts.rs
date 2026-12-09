@@ -24,12 +24,18 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
-use crate::pause::typed::{first_unread, record_unread, unseen};
+use crate::pause::typed::{record_unread, unseen};
 use crate::placed::{self, Unsynced};
 use crate::record;
 use crate::resume;
 use crate::tell;
 use crate::vocabulary::Words;
+
+mod resumes;
+
+#[cfg(test)]
+use resumes::ended;
+use resumes::{approve, resume_row};
 
 /// The asks a press makes.
 pub const VERBS: [&str; 5] = ["resume", "widen", "stop", "approve", "dismiss"];
@@ -294,60 +300,6 @@ fn was(there: &Value) -> Value {
     })
 }
 
-/// Resumes what a resume asked for reaches: each reach its row names, and
-/// every stop where that's everything. Each reach reads the stops anew,
-/// and what those reads left unread is said once for them all, of the
-/// first that left something ([`ended`]).
-fn approve(stops: &Path, row: &Value, now: u64) -> io::Result<Vec<String>> {
-    let mut resumed = Vec::new();
-    let mut told = false;
-    for reach in row["reaches"].as_array().into_iter().flatten() {
-        let scope = match reach.as_str().unwrap_or_default() {
-            "everything" => "all",
-            reach => reach,
-        };
-        resumed.extend(ended(
-            stops,
-            resume::resume(stops, scope, now, BY)?,
-            &mut told,
-        ));
-    }
-    Ok(resumed)
-}
-
-/// Resumes the stop `id` of the row `key`, and answers what it ended.
-/// Its row was made of a record that read; where this read of the
-/// stops ends none and leaves that record unread the stop may stand,
-/// so the press is refused as a widen's is ([`widen`]): it isn't
-/// answered as done, which would be kept as acted on.
-fn resume_row(stops: &Path, key: &str, id: &str, now: u64) -> Result<Value, Refused> {
-    let failed = |error: io::Error| Refused::new("failed", error.to_string());
-    let resumed = resume::resume(stops, id, now, BY).map_err(failed)?;
-    let unread = resumed.ended.is_empty().then_some(&resumed.unread);
-    match unread.and_then(|unread| unread_stop(stops, unread, "resumes", key, id)) {
-        Some(refused) => Err(refused),
-        None => Ok(json!({"resumed": ended(stops, resumed, &mut false)})),
-    }
-}
-
-/// The stops a press resumed, its journal saying when the resume couldn't
-/// be kept for a stop heard late, and what of `stops` its read left
-/// unread first, by its path with why: a stop there that couldn't be
-/// read is resumed by no press, and may stand whatever the press
-/// answers. That is said where `told` isn't yet so, which it then is,
-/// so a press that reads the stops for each of its reaches says it
-/// once.
-fn ended(stops: &Path, resumed: resume::Resumed, told: &mut bool) -> Vec<String> {
-    if let Some(why) = &resumed.unkept {
-        journalled(&format!("<3>{why}"));
-    }
-    if let Some(what) = first_unread(stops, &resumed.unread).filter(|_| !*told) {
-        journalled(&may_stand(&what, "resumes"));
-        *told = true;
-    }
-    resumed.ended
-}
-
 /// Makes the stop `id` reach everything, keeping what it reached before
 /// and when it was widened, written whole, synced and renamed into
 /// place, so a power loss leaves the stop as it was or widened, and
@@ -357,10 +309,11 @@ fn ended(stops: &Path, resumed: resume::Resumed, told: &mut bool) -> Vec<String>
 /// the stops standing its record is read again with the folder held,
 /// and the folder kept so to its place (src/placed/hold.rs), so it
 /// widens the stop as it stands then, not one resumed since. Its
-/// row, `key`, was made of a record that read; where this read of
+/// row, `key`, was made of a record that read; where this listing of
 /// the stops leaves that record unread the stop may stand, so the
 /// press is refused as one on a row unread is ([`gone`]), and isn't
-/// told that the stop no longer stands.
+/// told that the stop no longer stands. One that listed and can't be
+/// read once the folder is held fails the press with why.
 fn widen(stops: &Path, key: &str, id: &str, now: u64) -> Result<(), Refused> {
     let failed = |error: io::Error| Refused::new("failed", error.to_string());
     let gone = || Refused::new("failed", "that stop no longer stands");
