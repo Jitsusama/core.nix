@@ -9865,8 +9865,8 @@ record that can't be read is no mark, and a way whose claim fails
 takes back no rest of a machine whose records read unready already.
 Where several records are of its name and one reads ready still, its
 rest can't be marked, and the log says so as the mark is tried: a
-claim that fails is said in its own line and no record with it.
-The node names it in no
+claim or a write that fails is said in its own line and no record
+with it. The node names it in no
 `stands` it says, and keeps what a room tells of a session on it, as
 of a machine it links no longer. A machine at rest is dialled again,
 one line in the log saying why: before anything is asked of it over

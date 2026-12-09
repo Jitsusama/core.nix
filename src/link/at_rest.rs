@@ -354,7 +354,9 @@ impl AtRest {
     /// stands, and where the machine rested one is noted: what names
     /// it waits for the link that way brings, and that way says the
     /// dial in its one line as it goes to make it
-    /// ([`Self::brings`]).
+    /// ([`Self::brings`]). A way of the node forgets through its
+    /// own count ([`Counted::forgets`]), asked of every way but
+    /// itself.
     pub fn forget(&self, machine: &str) -> bool {
         self.forgotten(machine, None)
     }
@@ -382,8 +384,13 @@ impl AtRest {
     fn forgotten(&self, machine: &str, but: Option<u64>) -> bool {
         // Each way is asked with the record let go: what names its
         // machine is a dial's own code, which may take what a caller
-        // of this holds (council 000033: F4, F12, F15, F19). Nothing
-        // else runs between the two holds: neither waits.
+        // of this holds (council 000033: F4, F12, F15, F19). The
+        // ways change on the node's one thread alone, so those
+        // copied out are those kept still at the second hold; a
+        // rest asked or a dial made between the two, as the look
+        // that rests links does from a thread of its own, takes
+        // nothing of the ways and ends as one made before or after
+        // (council 000034: F23).
         let others: Vec<Reaches> = (self.of().ways.iter())
             .filter(|(way, _)| Some(**way) != but)
             .map(|(_, reaches)| reaches.clone())
@@ -632,5 +639,97 @@ mod tests {
         assert!(!at_rest.forget("wren"), "it rests no longer");
         assert!(at_rest.awaited("wren"), "the way names it now");
         assert!(!at_rest.ask("wren", "said again"), "so its hour stands");
+    }
+
+    /// How often this test's thread said the dial another way
+    /// brings.
+    fn brought_said() -> usize {
+        (crate::lines::said().iter())
+            .filter(|one| one.ends_with("and another brings its link"))
+            .count()
+    }
+
+    // Council 000034 (F3, F10): that the dial another way brings is
+    // said once, and only of a rest a way forgot, was held by no
+    // test: said at every wake out of a rest, or by each way that
+    // woke, every test stayed green.
+    #[tokio::test(start_paused = true)]
+    async fn the_dial_another_way_brings_is_said_once_and_of_no_other_dial() {
+        let at_rest = AtRest::default();
+        let gone = at_rest.kept(named("wren"));
+        let _second = at_rest.kept(named("wren"));
+        let _third = at_rest.kept(named("wren"));
+        assert!(at_rest.ask("wren", "nothing is on it"));
+        at_rest.taken("wren", 7).expect("the first takes it");
+        assert!(at_rest.dial("wren", "a start names it"), "it rested");
+        at_rest.brings("wren");
+        assert_eq!(
+            brought_said(),
+            0,
+            "a dial made for a start has its own line"
+        );
+
+        assert!(at_rest.ask("wren", "nothing is on it"));
+        at_rest.taken("wren", 9).expect("it rests again");
+        assert!(gone.forgets("wren"), "it rested");
+        at_rest.brings("wren");
+        at_rest.brings("wren");
+        assert_eq!(brought_said(), 1, "said by the way that wakes first alone");
+    }
+
+    // Council 000034 (F3, F10): a dial left unsaid goes with the
+    // last way to its machine, and with the next rest of it, whose
+    // own dial has its own line.
+    #[tokio::test(start_paused = true)]
+    async fn a_dial_left_unsaid_goes_with_the_last_way_and_with_the_next_rest() {
+        let at_rest = AtRest::default();
+        let first = at_rest.kept(named("wren"));
+        let second = at_rest.kept(named("wren"));
+        assert!(at_rest.ask("wren", "nothing is on it"));
+        at_rest.taken("wren", 7).expect("the first takes it");
+        assert!(first.forgets("wren"), "it rested");
+        drop(first);
+        assert!(!second.forgets("wren"), "it rests no longer");
+        at_rest.brings("wren");
+        assert_eq!(brought_said(), 0, "no way is left to dial");
+
+        let _third = at_rest.kept(named("wren"));
+        assert!(at_rest.ask("wren", "nothing is on it"));
+        at_rest.taken("wren", 9).expect("it rests again");
+        assert!(second.forgets("wren"), "it rested");
+        assert!(at_rest.ask("wren", "nothing is on it"));
+        at_rest
+            .taken("wren", 11)
+            .expect("and again, before any way woke");
+        assert!(at_rest.dial("wren", "a start names it"), "it rested");
+        at_rest.brings("wren");
+        assert_eq!(
+            brought_said(),
+            0,
+            "the dial of an earlier rest is none of this"
+        );
+    }
+
+    // Council 000034 (F5, F15): the pins above forget asking of
+    // every way, where a way of the node forgets through its own
+    // count, asked of every way but itself.
+    #[tokio::test(start_paused = true)]
+    async fn a_way_forgetting_counts_every_way_but_itself() {
+        let at_rest = AtRest::default();
+        let kept = at_rest.kept(named("wren"));
+        wren_unmarked(&at_rest);
+        assert!(!kept.forgets("wren"), "it rests no longer");
+        assert!(!at_rest.awaited("wren"), "its own count brings no link");
+        assert!(
+            at_rest.ask("wren", "nothing is on it"),
+            "nor holds its hour"
+        );
+
+        let _other = at_rest.kept(named("wren"));
+        at_rest.taken("wren", 7).expect("the first takes it");
+        assert!(at_rest.unmarkable("wren"), "its rest is taken back");
+        assert!(!kept.forgets("wren"), "it rests no longer");
+        assert!(at_rest.awaited("wren"), "the other way brings its link");
+        assert!(!at_rest.ask("wren", "said again"), "and its hour stands");
     }
 }

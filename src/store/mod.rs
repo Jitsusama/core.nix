@@ -1361,6 +1361,22 @@ fn put_leaving(store: &impl Store, machine: &str, at: jiff::Timestamp) {
 /// drops says nothing of whether they still run, so they stay until a link
 /// to that machine comes back and says which do.
 pub fn out_of_reach(store: &impl Store, machine: &str, since: i64, seen: Option<i64>) {
+    let _unwritten = out_of_reach_unwritten(store, machine, since, seen);
+}
+
+/// As [`out_of_reach`], answering whether the machine's record was
+/// to be written and couldn't be, which is said. A reader of its
+/// records after can't tell that from a mark written onto a record
+/// unready already, which reads as it did too (council 000034: F1,
+/// F8, F17, F21).
+#[must_use]
+pub fn out_of_reach_unwritten(
+    store: &impl Store,
+    machine: &str,
+    since: i64,
+    seen: Option<i64>,
+) -> bool {
+    let mut unwritten = false;
     // What it said it is stays, as of when a link last carried it.
     // One said stopped stays so: a link dropping says nothing new of it.
     if let Some(mut said) = store.machines().into_iter().find(|one| one.name == machine)
@@ -1373,6 +1389,7 @@ pub fn out_of_reach(store: &impl Store, machine: &str, since: i64, seen: Option<
         said.stands.clear();
         if let Err(error) = store.put_machine(&said) {
             said!("couldn't mark {machine} out of reach: {error}");
+            unwritten = true;
         }
     }
     for presence in store.presences() {
@@ -1382,6 +1399,7 @@ pub fn out_of_reach(store: &impl Store, machine: &str, since: i64, seen: Option<
             said!("couldn't mark {} out of reach: {error}", presence.session);
         }
     }
+    unwritten
 }
 
 /// Puts `machine`'s record back as ready, where it reads out of reach, as
