@@ -1,0 +1,143 @@
+//! What the telling of a seat nothing said again left for its reader
+//! to guess: who answers an orchestrator a seat names, whom a notice
+//! is told beside its reader and why, and what the log says of a
+//! reading of the presences that came up short.
+
+use serde_json::json;
+
+use super::super::presence;
+use super::left_unsaid::{lists, started_alone};
+use super::says;
+use super::unsaid::{booked, later, told};
+use crate::node::Shared;
+use crate::node::worker::Holdings;
+use crate::store::memory::Memory;
+
+// An orchestrator a seat names is answered by a session. A presence
+// that reads as no session's and lists that name made it read as
+// answered, so it was told where nothing hears and the book was not
+// asked (council 000057). Such a presence answers no lead.
+#[tokio::test(start_paused = true)]
+async fn a_presence_that_reads_as_no_sessions_answers_no_lead() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    booked(&shared);
+    let mut other = presence("0b17", "LONE01");
+    other["at"] = json!(7);
+    shared.store.start_here("0b17", other, true);
+    lists(&shared, &holdings, &[], Some("LONE01"));
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
+    assert_eq!(to, ["peer.oar001", "peer.own001"], "by the book");
+}
+
+// A starter or owner told in place of a lead nobody answers to read
+// a notice that said nothing of that lead (council 000057). It
+// names the orchestrator and says why the book's cells are told.
+#[tokio::test(start_paused = true)]
+async fn one_told_in_place_of_a_lead_nobody_answers_to_is_told_which_and_why() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    booked(&shared);
+    lists(&shared, &holdings, &[], Some("LONE01"));
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    assert_eq!(said.len(), 2, "the starter and the owner: {said:?}");
+    assert!(
+        said[0].1.contains(
+            "It named an orchestrator, LONE01, that no other session this node reads of \
+             answers to, so this is told to the starter and owner the book of starts names \
+             for its hold."
+        ),
+        "the notice names the lead passed over: {}",
+        said[0].1
+    );
+}
+
+/// Has session 0b17 answer to LEAD01 by a presence the store then
+/// refuses to read, so the reading comes up short, and has the seat
+/// name LEAD01 and list it as its own.
+fn short(shared: &Shared<Memory>, holdings: &Holdings) {
+    shared
+        .store
+        .start_here("0b17", presence("0b17", "LEAD01"), true);
+    lists(shared, holdings, &["LEAD01"], Some("LEAD01"));
+    shared.store.refuse_presences(&["0b17"]);
+}
+
+// Where the reading is short and the book names nobody for its
+// hold, the lead alone is told, and the notice said the starter and
+// owner were told too (council 000057). It says the lead alone is
+// told, and that the node does not know a session answers to it.
+#[tokio::test(start_paused = true)]
+async fn a_lead_told_alone_on_a_short_reading_is_told_that_it_is_alone() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    short(&shared, &holdings);
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
+    assert_eq!(to, ["peer.lead01"], "the lead it named, alone");
+    assert!(
+        said[0].1.contains(
+            "so it does not know that a session answers to that orchestrator, whom alone \
+             this is told: the book of starts names nobody else for its hold."
+        ),
+        "and the notice says so: {}",
+        said[0].1
+    );
+}
+
+// One presence that stays unread keeps every reading short, and
+// nothing in the log said that a telling went to both for that
+// (council 000057). The log says it at each such telling.
+#[tokio::test(start_paused = true)]
+async fn a_telling_to_both_on_a_short_reading_is_said_in_the_log() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    booked(&shared);
+    short(&shared, &holdings);
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    assert_eq!(told(&shared).len(), 3, "the lead and the book's two");
+    assert_eq!(
+        says(
+            "this node could not read every presence, so the orchestrator named and the \
+             book's cells are both told that 05f6, which hung up in the hold 5e551011"
+        ),
+        1,
+        "the log says why both are told"
+    );
+}
+
+// The log's reason where the book names the seat alone and the
+// seat named a lead nobody answers to was reached by no test
+// (council 000057).
+#[tokio::test(start_paused = true)]
+async fn a_seat_the_book_names_alone_that_names_a_lead_nobody_answers_to_is_said_so() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    started_alone(&shared, "3WRKR5");
+    lists(&shared, &holdings, &[], Some("LONE01"));
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    assert!(said.is_empty(), "nobody is told: {said:?}");
+    assert_eq!(
+        says(
+            "its last presence names an orchestrator no other session this node reads of \
+             answers to and the book none but the seat itself as starter or owner of its hold"
+        ),
+        1,
+        "the log says what it named and that the book names the seat alone"
+    );
+}

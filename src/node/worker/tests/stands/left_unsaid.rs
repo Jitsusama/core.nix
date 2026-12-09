@@ -98,7 +98,7 @@ async fn an_unread_seat_the_book_names_as_its_own_starter_is_told_to_the_owner_a
 
 /// Has the book of `shared` say `starter` started what is held here
 /// as 5e551011, for no owner.
-fn started_alone(shared: &Shared<Memory>, starter: &str) {
+pub(super) fn started_alone(shared: &Shared<Memory>, starter: &str) {
     let at = jiff::Timestamp::now().as_millisecond();
     let line = json!({"at": at, "by": {"Agent": "fence"}, "started_by": starter});
     let asked: crate::node::starts::Kept = serde_json::from_value(line).expect("a start");
@@ -207,7 +207,12 @@ async fn a_seat_whose_presence_lists_no_address_is_said_as_unread_in_the_log() {
 /// its presence written again, past the node, as one listing each
 /// of `more` beside: a worker the node would not let present so,
 /// where another session is one of them.
-fn lists(shared: &Shared<Memory>, holdings: &Holdings, more: &[&str], lead: Option<&str>) {
+pub(super) fn lists(
+    shared: &Shared<Memory>,
+    holdings: &Holdings,
+    more: &[&str],
+    lead: Option<&str>,
+) {
     let seat = connects(shared, holdings, Some(500));
     let mut said = presence("05f6", "3WRKR5");
     if let Some(lead) = lead {
@@ -386,8 +391,8 @@ async fn a_seat_that_names_a_lead_no_session_answers_to_is_said_so_in_the_log() 
     assert!(said.is_empty(), "nobody is told: {said:?}");
     assert_eq!(
         says(
-            "its last presence names an orchestrator no other session answers to and the \
-             book no starter or owner of its hold"
+            "its last presence names an orchestrator no other session this node reads of \
+             answers to and the book no starter or owner of its hold"
         ),
         1,
         "and the log says so"
@@ -410,7 +415,10 @@ async fn a_lead_its_presence_alone_lists_is_said_as_one_no_other_session_answers
     let said = told(&shared);
     assert!(said.is_empty(), "nobody is told: {said:?}");
     assert_eq!(
-        says("its last presence names an orchestrator no other session answers to"),
+        says(
+            "its last presence names an orchestrator no other session this node reads of \
+             answers to"
+        ),
         1,
         "the log says what it named"
     );
@@ -450,8 +458,9 @@ async fn a_seat_that_lists_its_lead_is_told_of_to_lead_and_book_where_the_readin
     );
     assert!(
         said[0].1.contains(
-            "This node could not read every presence, so this is told to that orchestrator \
-             and to the starter and owner the book of starts names for its hold."
+            "and so is the orchestrator it named, LEAD01. This node could not read every \
+             presence, so this is told to that orchestrator and to the starter and owner \
+             the book of starts names for its hold."
         ),
         "and the notice says why both: {}",
         said[0].1
