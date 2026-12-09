@@ -22496,22 +22496,34 @@ process is asked whether it lives and nothing waits on a clock.
 Whatever lists what is held reads the marks of a hold whose record
 says no count, and of no other, a holder that counts being the one
 word: as many terminals joined as marks are locked, two joins of one
-session counting two; where none is locked and every mark says a
-time, `joined` 0 with the latest of them as `unjoined_since`; and no
-count still where it has no mark, or where a mark let go says no
-time yet. The node, which watches the folder, waits on each mark's
-lock and, given it, leaves in the place of a mark that says no time
-one that says it, written whole and then named there, the one writer
-of when a terminal left; it then removes the hold's older
-marks that say a time, and any mark of a hold that lies there no
-more. A mark let go while no node watched is stamped as the next
-starts to, later than its join left, so it still reads as a terminal
-lost. A join by a build from before the marks makes none, so its
-hold says no count until a later join of it does; a join of a
-session in a pi host makes none; and a join from another machine
-lives on the session's machine for as long as its login there does,
-so where the person's machine or network goes without a close the
-mark stays locked, and the hold counted, until that login ends.
+session counting two; where none is locked, `joined` 0 with, as
+`unjoined_since`, the latest time its marks tell, each the time the
+node wrote in it or, where it says none yet, the time the mark's own
+file was made, which is when its join began, since a lock given says
+the join has gone whether or not anything has yet said when, so no
+time that couldn't be written hides a loss; and no count still where
+it has no mark, or where one can't be read, being no plain file or
+one whose lock ends in an error, which is not known and never nobody
+there. The node, which watches the folder, waits on each mark's
+lock, on at most 256 at a time, and, given it, leaves in the place of
+a mark that says no time one that says it, written whole under a
+name of its own and then named there, the one writer of when a
+terminal left; it then removes the hold's older marks that say a
+time. A wait that ends with no time written is tried again at
+the folder's next change and never before, a mark past the 256 is
+waited on as another wait ends, and at each change every mark of a
+hold that lies there no more is removed. A mark let go while no
+node watched is stamped as the next starts to, later than its join
+left.
+A join by a build from before the marks makes none, so its hold says
+no count until a later join of it does, and where such a join is
+still joined beside a later one that marked and left, its hold reads
+as having lost a terminal while that one is joined: listed, never
+hidden. A join of a session in a pi host makes none; and a join from
+another machine lives on the session's machine for as long as its
+login there does, so where the person's machine or network goes
+without a close the mark stays locked, and the hold counted, until
+that login ends.
 `mycelium holds` lists every record whose
 holder still runs, and `mycelium holds <id>` prints one. A record is
 read only as a plain file of at most 8 MiB, opened without waiting

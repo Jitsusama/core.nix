@@ -556,15 +556,15 @@ pub fn watch(dir: &Path) -> io::Result<(notify::RecommendedWatcher, mpsc::Unboun
         .mode(0o700)
         .create(dir)?;
     let (tell, told) = joins::telling(dir);
+    let heard = tell.clone();
     let mut watcher = crate::watching::watcher(move |event: notify::Result<notify::Event>| {
-        if changes_a_record(&event) {
-            tell.heard();
-        }
+        heard.heard(changes_a_record(&event));
     })
     .map_err(io::Error::other)?;
     watcher
         .watch(dir, notify::RecursiveMode::NonRecursive)
         .map_err(io::Error::other)?;
+    tell.waits();
     Ok((watcher, told))
 }
 
