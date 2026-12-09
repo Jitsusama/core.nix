@@ -1,7 +1,7 @@
 //! What a look tells of a stop whose own record it couldn't read, and
 //! of what a stop paused that it couldn't.
 
-use super::super::words::plain;
+use super::super::words::closed;
 use super::super::{Unheld, Unpaused, couldnt, file_of, one_line};
 use super::{UNPAUSED, UNREAD};
 use crate::resume::Missed;
@@ -51,7 +51,8 @@ pub(in super::super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
 }
 
 /// What a look couldn't read of what stops paused here, `unread`, as
-/// what that look couldn't hold: the first is named and the rest
+/// what that look couldn't hold: the first is named, plain and closed
+/// as a resume's line says a path, and the rest
 /// counted, in one line however many they are, since each is a
 /// file's name and anything may be left in that folder. A record that
 /// will never read can be taken away, which a look finds and which
@@ -60,7 +61,7 @@ pub(in super::super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
 /// taking a file away brings no listing about. None where the folder
 /// listed and each read.
 pub(in super::super) fn unpaused(unread: &Unpaused) -> Option<Unheld> {
-    let first = plain(unread.first()?, " ");
+    let first = closed(unread.first()?);
     let records = unread.records.len();
     let why = if unread.folder.is_some() {
         let also = match records {

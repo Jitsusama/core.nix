@@ -6,9 +6,10 @@ use std::path::PathBuf;
 
 use serde_json::json;
 
-use super::{Beside, Took, Typed, after, first_unread, line, unfound, unseen};
+use super::{Beside, Took, Typed, after, first_unread, line};
 use crate::resume;
 
+mod closed;
 mod marks;
 mod unpaused;
 
@@ -437,7 +438,7 @@ fn a_typed_resumes_line_makes_plain_what_a_stop_names() {
     assert!(
         !moves(&said)
             && !moves(&stood)
-            && said.contains("; still mac agents carry on  not yet resumed, tried")
+            && said.contains("; still mac agents carry on not yet resumed, tried")
             && stood.contains("by stop-all-1 (in wo [2Krk ) aren't let go")
             && stood.contains("; slack [2K -C1-2.0 still stands, so"),
         "an id and what is left, the stop that stands and a realm a mark names, \
@@ -510,36 +511,6 @@ fn what_cant_be_read_beside_a_resume_is_a_stop_that_may_stand_unseen() {
          what stops paused, which lists no more than it"
     );
     let _ = fs::remove_dir_all(&state);
-}
-
-#[test]
-fn what_went_unread_is_said_plain_as_a_stop_that_may_stand() {
-    assert_eq!(
-        unseen("/state/stops/a\u{1b}[2K\nb.json: Is a directory\r\u{202e}(os error 21)"),
-        "a stop that couldn't be read here may stand \
-         (/state/stops/a [2K b.json: Is a directory (os error 21))",
-        "a path and why it couldn't be read are said whole on one line, with nothing \
-         in them that moves a terminal or turns the line around"
-    );
-    let long = format!("/state/stops/{}.json: Is a directory", "a".repeat(500));
-    assert_eq!(
-        unseen(&long),
-        format!("a stop that couldn't be read here may stand ({long})"),
-        "and whole however long the path is, so the record can be found by it"
-    );
-    assert_eq!(
-        (
-            unfound(Some("a.json: torn"), "the resume is kept".to_owned()),
-            unfound(None, "the resume is kept".to_owned()),
-        ),
-        (
-            "a stop that couldn't be read here may stand (a.json: torn); the resume is kept"
-                .to_owned(),
-            "the resume is kept".to_owned(),
-        ),
-        "a resume that found no stop says it first, before what it says of the resume \
-         kept, and where nothing went unread says only that"
-    );
 }
 
 #[test]
