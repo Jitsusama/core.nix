@@ -355,11 +355,32 @@ impl Arrivals {
     /// cell it brought, its own address kept among its presence's, so
     /// the networks name it as before it was carried.
     pub(super) fn named(&self, sessions: &mut [Session]) {
+        self.named_where(sessions, |_, _| true);
+    }
+
+    /// `sessions` as [`Self::named`] names them, each only where `who`,
+    /// as the node folds names, tells its address as its cell: one the
+    /// node keeps from its cell ([`Self::pin`]) is heard under its
+    /// address, so it is seated by that, and not by a name no talk of
+    /// its is told under.
+    pub(super) fn heard_as(&self, sessions: &mut [Session], who: &HashMap<String, String>) {
+        self.named_where(sessions, |session, cell| {
+            who.get(&session.address.to_ascii_uppercase())
+                .is_some_and(|named| named.eq_ignore_ascii_case(cell))
+        });
+    }
+
+    /// `sessions` as [`Self::named`] names them, each only where
+    /// `names` says of it and the cell it arrived with.
+    fn named_where(&self, sessions: &mut [Session], names: impl Fn(&Session, &str) -> bool) {
         let cells = self.stood();
         for session in sessions {
             let Some(cell) = cells.of(session) else {
                 continue;
             };
+            if !names(session, cell) {
+                continue;
+            }
             if session.address.eq_ignore_ascii_case(cell) {
                 continue;
             }
@@ -405,11 +426,12 @@ impl Arrivals {
     /// that is an address goes by its id ([`crate::mesh::session`]),
     /// which is no name a cell's ties are told by. The address is
     /// given to the cell whoever else `aliases` gave it to, so the
-    /// node passes no session whose address a holder keeps, here or
-    /// elsewhere, where the session holds no subject itself: this
-    /// machine's own address is laid first, yet among a subject's
-    /// fits that address is the holder's, and its talk is counted by
-    /// it. Such a session's cell still names itself ([`Self::pin`]).
+    /// node passes no session whose address another holder here goes
+    /// by, whatever it holds, nor, holding no subject, one whose
+    /// address a holder elsewhere goes by: among a subject's fits that
+    /// address is the holder's, and its talk is counted by it. Such a
+    /// session's cell still names itself ([`Self::pin`]), and it is
+    /// seated by its address ([`Self::heard_as`]).
     pub(super) fn alias<'a>(
         &self,
         sessions: impl IntoIterator<Item = &'a Session>,
@@ -1338,6 +1360,13 @@ mod tests {
             aliases,
             HashMap::new(),
             "a receptor's name pins no cell a session brought"
+        );
+        sessions[0].address = "stand1".to_owned();
+        arrivals.pin(&sessions, &mut aliases);
+        assert_eq!(
+            aliases,
+            HashMap::from([("HARBOR".to_owned(), "HARBOR".to_owned())]),
+            "a session at an address pins its cell to itself"
         );
     }
 

@@ -11574,11 +11574,12 @@ impl<S: Store> Shared<S> {
     /// the ties of talk alone, so what a receptor fed is no cell's talk.
     fn hub_records(&self) -> BTreeMap<String, daemon::Record> {
         let now = jiff::Timestamp::now().as_millisecond();
-        let fold = self.ties_named(&self.who(), now);
+        let who = self.who();
+        let fold = self.ties_named(&who, now);
         let mut sessions = self.lock().state.sessions();
         // A session that arrived stands as its cell, whose name its talk
-        // is heard under.
-        self.arrivals.named(&mut sessions);
+        // is heard under, where the fold tells its address as the cell.
+        self.arrivals.heard_as(&mut sessions, &who);
         // One holder for a name, this machine's own first: a fit is
         // an address alone, so a session another machine says at a
         // name a holder here lists would stand that name among the
@@ -11632,13 +11633,15 @@ impl<S: Store> Shared<S> {
     fn measure_said(&self) -> facts::Machine {
         let mut here = self.measure();
         let now = jiff::Timestamp::now().as_millisecond();
-        let fold = self.ties_named(&self.who(), now);
+        let who = self.who();
+        let fold = self.ties_named(&who, now);
         let mut own = self.lock().state.sessions();
         own.retain(|session| session.machine == self.machine);
         let reached: Vec<String> = own.iter().map(|session| session.address.clone()).collect();
         // A session that arrived stands as its cell, whose name its talk
-        // is heard under; another machine knows it by its own address.
-        self.arrivals.named(&mut own);
+        // is heard under where the fold tells its address as the cell;
+        // another machine knows it by its own address.
+        self.arrivals.heard_as(&mut own, &who);
         here.talked = hub::talked(reached.into_iter().zip(own).collect(), &fold.heard);
         here
     }
