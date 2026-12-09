@@ -10367,6 +10367,26 @@ out as it comes. The end hearing it bounds them: it keeps the first
 `_` and `@`, with the machine's record, and drops the rest, saying so
 once in its log for as long as the link stands.
 
+Its `stands` names the machines whose own link with it stands now,
+with a session or none, where `links` names those alone that tell it
+of a living session: each machine it keeps a record of whose link was
+let in with no drop marked since, and was marked standing, or let in,
+within the last five minutes, but the machine told, 256 at most, in
+the order of their names, left out when there are none. A link that
+stands is marked so each minute, as of when its other end was last
+heard, and one killed outright marks no drop, so its machine is named
+for five minutes more and then no longer. Only a link's end says it,
+and only to the end that made its machine, as its hello's `releases`
+is weighed (A Link): any other end is told none. It is read each
+time the end says its machine, once a minute and as its links move,
+and never said for a link's own move: a room whose links drop and
+return by turns says its machine no more often for it. It is the
+machine's own word of its own links, kept with its record, bounded as
+`links` is, the rest dropped and said so once in the log for as long
+as the link stands. The machine that made both may let its own link
+with a room named so rest; nothing else is read of that room by it:
+no session, no readiness and no machine's facts.
+
 `"Machines"` gives each other machine as its own end of a link last
 said it, about once a minute.
 
