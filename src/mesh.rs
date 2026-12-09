@@ -1209,6 +1209,43 @@ mod tests {
         }
     }
 
+    // A session with no name that is an address goes by its id, which
+    // is its presence's own word, held by the store to a file's name
+    // and so to an `@` too (HBZALA's row on #1934; our round 000058
+    // F4, F17): one that said a source's name as its id went by it.
+    #[test]
+    fn a_session_goes_by_no_id_that_reads_as_a_sources_name() {
+        let kept = |addresses: &[&str], elsewhere: Option<&str>| Presence {
+            session: "slack@skiff".to_owned(),
+            body: json!({
+                "session": "slack@skiff", "addresses": addresses, "groups": [],
+                "state": "idle", "at": "2026-12-09T03:00:00Z",
+            })
+            .into(),
+            elsewhere: elsewhere.map(str::to_owned),
+            lives: true,
+            unreachable_since: None,
+        };
+        let read = |presence: &Presence| session(presence, "skiff").map(|session| session.address);
+        for machine in [None, Some("kestrel")] {
+            assert_eq!(
+                read(&kept(&["no address"], machine)),
+                None,
+                "an id no mesh writes names no session, on {machine:?}"
+            );
+            assert_eq!(
+                read(&kept(&["4UHC5Q"], machine)).as_deref(),
+                Some("4UHC5Q"),
+                "and one that lists an address goes by that, on {machine:?}"
+            );
+        }
+        assert_eq!(
+            read(&kept(&[], Some("kestrel"))),
+            None,
+            "nor does one elsewhere that lists no name"
+        );
+    }
+
     #[test]
     fn a_presence_reads_as_a_session_where_it_runs() {
         let presence = |lives, elsewhere: Option<&str>| Presence {

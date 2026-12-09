@@ -503,6 +503,45 @@ async fn a_machines_count_orders_no_cell_of_the_rooms_own_at_the_same_address() 
     .expect("the reader's run");
 }
 
+// A fit is an address and no more, and two sessions that went by one
+// were two holders (HBZALA's row on #1934; our round 000058 F1, F10,
+// F16, F20): a machine a room links that said a session at an address
+// one of the room's own cells holds, declaring the subject and never
+// heard, stood that name first among the fits, and twice.
+#[tokio::test]
+async fn a_far_session_stands_in_no_fits_under_an_address_a_cell_of_the_rooms_holds() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let hubbing = |session: &str, address: &str| {
+        let mut one = presence(session, address);
+        one["subjects"] = json!(["mycelium:hubs"]);
+        one
+    };
+    room.store
+        .start_here("01c3", hubbing("01c3", "EASES1"), true);
+    for (session, address) in [("0e11", "KELP01"), ("0e14", "eases1")] {
+        room.store
+            .start_elsewhere(session, "kestrel", hubbing(session, address));
+    }
+    room.read_sessions();
+    asks(&room, "EASES1", "@OTHER1");
+    asks(&room, "EASES1", "@OTHER1");
+    kestrel_says(&room, &json!({"KELP01": 1.5, "EASES1": 0.0}));
+    let lists = client_of(&room);
+    tokio::task::spawn_blocking(move || {
+        let mut lists = lists;
+        lists.ask(&json!({"id": 1, "ask": "hello"}));
+        let hubs = lists.ask(&json!({"id": 2, "ask": "list", "kind": "hub"}));
+        assert_eq!(
+            hubs["records"][0]["fits"],
+            json!(["KELP01", "EASES1"]),
+            "one holder for the address, the room's own cell by its own count: {hubs}"
+        );
+    })
+    .await
+    .expect("the reader's run");
+}
+
 // What a machine says its cells talked orders this node's hubs and is
 // served to nobody: a hold that reads the machines here reads no count.
 #[tokio::test]
