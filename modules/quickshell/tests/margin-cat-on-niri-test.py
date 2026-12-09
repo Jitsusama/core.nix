@@ -1072,8 +1072,13 @@ def stretching(said: str) -> bool:
 def test_the_cat_stretches_as_the_screen_unlocks(shell: Shell) -> None:
     """As the lock lets the screens go it stretches for a moment, in one pose, then sits.
 
-    The lock's word is written as Lock.qml writes it, so no lock covers the nested screen, and
-    a shell that starts unlocked never stretches, since nothing was let go.
+    The lock's word is written where Lock.qml writes it, so no lock covers the nested screen,
+    and a shell that starts unlocked never stretches, since nothing was let go. Lock.qml swaps
+    the file whole, as Quickshell's FileView writes unless told otherwise, and the unlock here
+    is swapped in so too. The lock is written in place and the file emptied after it, as a
+    reader finds one written in place between its emptying and its writing, which this case
+    once did by its own writes: the cat holds the lock through that read, and stretches all
+    the same.
     """
     since = shell.mark()
     sits_over(shell, shell.opened("a column to stretch over"), since)
@@ -1084,20 +1089,53 @@ def test_the_cat_stretches_as_the_screen_unlocks(shell: Shell) -> None:
         f"the cat stretched with nothing unlocked: {started}"
     )
     # The cat hears the lock's word by watching its file, a moment after it's written, and is
-    # held still once it has; anything else holding it still now would hide that.
+    # held still once it has. It's asked what it holds of the lock and what the file last read,
+    # never its level alone: that's still for other causes too, and says nothing of which
+    # words the cat read.
     level = f"qs -p {shell.folder} ipc call cat level"
+    lock = f"qs -p {shell.folder} ipc call cat lockHeld"
+
+    def held() -> dict[str, str | None]:
+        answer = shell.as_account(lock).strip()
+        words: dict[str, str | None] = json.loads(answer) if answer else {}
+        return words
+
+    def swapped(word: str) -> None:
+        # Whole, as Lock.qml's FileView writes it: a reader finds the old word or the new.
+        whole = marker.with_name(f"{marker.name}.new")
+        whole.write_text(word)
+        whole.replace(marker)
+
+    # A shell that doesn't report says nothing of its lock, and the waits below would read that
+    # as a lock never heard. Still before the lock, the level after it would say nothing of it.
+    assert held(), "the shell says nothing of its lock: does it report (Options.reports)?"
     before = shell.as_account(level).strip()
     assert before not in {"", "still"}, f"the cat was {before or 'unsaid'} before the lock"
     marker.write_text("locked\n")
     # The shell lasts the whole module, so a lock left written would hold every later cat still.
     try:
         deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
-        while shell.as_account(level).strip() != "still":
+        while held().get("said") != "locked":
             assert time.monotonic() < deadline, f"the cat never heard the lock:\n{shell.tail()}"
             time.sleep(POLL)
+        stilled = shell.as_account(level).strip()
+        assert stilled == "still", f"the cat was {stilled or 'unsaid'} with the lock heard"
+        # Emptied, and read so: what was read till now was the lock's word, so an empty read
+        # is of this emptying. The cat forgot the lock at such a read, and the unlock written
+        # after it stretched nothing.
+        marker.write_text("")
+        deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
+        while (emptied := held()).get("read") != "":
+            assert time.monotonic() < deadline, (
+                f"the cat never read the lock's file emptied: {emptied}\n{shell.tail()}"
+            )
+            time.sleep(POLL)
+        assert emptied.get("said") == "locked", (
+            f"the cat let the lock go at a file read empty: {emptied}"
+        )
         since = shell.mark()
     finally:
-        marker.write_text("unlocked\n")
+        swapped("unlocked\n")
     stretched = False
 
     def sat_after_stretching(said: str) -> bool:
@@ -1109,7 +1147,12 @@ def test_the_cat_stretches_as_the_screen_unlocks(shell: Shell) -> None:
         at = placed(said)
         return stretched and at is not None and at.get("walk") is None
 
-    heard(shell, sat_after_stretching, since)
+    try:
+        heard(shell, sat_after_stretching, since)
+    except AssertionError as never:
+        # Which words the cat read, which a red of this wait couldn't say before.
+        failed = f"{never}\nof the lock, the cat holds: {held()}"
+        raise AssertionError(failed) from None
 
 
 def test_the_cat_goes_in_fullscreen(shell: Shell) -> None:

@@ -124,11 +124,12 @@ Scope {
 
         // Asks that the next play be `play`, as a test watching it asks:
         // the scene waiting is drawn again with it, its rest left running.
-        // Only a shell that reports, as a test's does, takes it or says its
-        // level. Elsewhere the cat neither lets another program steer it
-        // nor tells one how long he's been away, though niri and his
-        // session may still say he's idle. Plays.ipcAsked and Plays.ipcLevel
-        // hold the gate, where a Qt case reaches it.
+        // Only a shell that reports, as a test's does, takes it, says its
+        // level or says what it holds of the lock. Elsewhere the cat neither
+        // lets another program steer it nor tells one how long he's been
+        // away or whether his screen is locked, though niri and his session
+        // may still say he's idle. Plays.ipcAsked, Plays.ipcLevel and
+        // Plays.ipcLock hold the gate, where a Qt case reaches it.
         function next(play: string): void {
             const ask = Plays.ipcAsked(Options.reports,
                 { asked: root.asked, refusedAt: root.refusedAt }, play);
@@ -149,6 +150,15 @@ Scope {
         // while still idle can come up before, and the key cut it short.
         function level(): string {
             return Plays.ipcLevel(Options.reports, root.lively);
+        }
+
+        // What it holds of the lock and what the lock's file last read, so a
+        // test waits on the word the cat read: its level is still for other
+        // causes too, and says nothing of a read that found the file empty.
+        // It asks and changes nothing: the screen is locked by the lock's own
+        // `lock lock`, never from here.
+        function lockHeld(): string {
+            return Plays.ipcLock(Options.reports, root.lockSaid, root.lockRead);
         }
 
         // Holds the keys' rest from running out, or lets it run from its
@@ -304,12 +314,19 @@ Scope {
         blockAllReads: true
     }
 
+    // What the lock's file last read, an empty read too, null until it's read.
+    property var lockRead: null
+
+    // Takes what the lock's file reads: a word is held, an empty read holds
+    // what was held (Plays.lockHeard), and an unlock after a lock stretches.
     function heardLock(word: string): void {
-        if (root.lockSaid === "locked" && word === "unlocked") {
+        const heard = Plays.lockHeard(root.lockSaid, word);
+        if (heard.stretches) {
             root.stretching = true;
             stretched.restart();
         }
-        root.lockSaid = word;
+        root.lockSaid = heard.said;
+        root.lockRead = word;
     }
 
     // The lock's own word, written as it takes and lets go of the screens
