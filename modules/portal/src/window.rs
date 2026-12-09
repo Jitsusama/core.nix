@@ -58,6 +58,7 @@ use crate::mouse;
 use crate::node::Heard;
 use crate::reach::{self, Answered, Asked, Reach};
 use crate::seen::Seen;
+use crate::shell::Back;
 use crate::theme::Theme;
 use crate::verbs;
 
@@ -231,6 +232,10 @@ pub struct Window<Out: Write> {
     /// Where the cells Joel said to close are sent to be closed, on a
     /// thread where nothing gives way: each one sent is closed.
     closing: Sender<Vec<Cell>>,
+    /// Where the cells he closed and said to bring back are sent,
+    /// each with what the desktop's shell reopens it by, on a thread
+    /// where nothing gives way either.
+    reopening: Sender<Vec<(Cell, Back)>>,
     /// What places the cells in the finder's list, as the node last said:
     /// the turns its cells took and the waits its sessions say.
     order: Order,
@@ -354,6 +359,10 @@ impl<Out: Write> Window<Out> {
         let closing = reach::closing(opens.reach, move |answered| {
             let _ = answers.send(Told::Reach(answered));
         });
+        let answers = tell.clone();
+        let reopening = reach::reopening(move |answered| {
+            let _ = answers.send(Told::Reach(answered));
+        });
         let order = Order::of(&opens.held, opens.waits.clone());
         let waiting = Waiting::opened(opens.waits.map(|_| cells::wants(&opens.held)));
         let mut window = Self {
@@ -379,6 +388,7 @@ impl<Out: Write> Window<Out> {
             reads,
             gathers,
             closing,
+            reopening,
             order,
             waiting,
             clock: cells::now,
@@ -448,6 +458,7 @@ impl<Out: Write> Window<Out> {
         }
         self.rows_kept();
         self.ends_kept();
+        self.shut_kept();
         self.stand();
         self.selection_kept();
         // Whatever came of the window by it: a copy made as a cell
@@ -550,6 +561,7 @@ impl<Out: Write> Window<Out> {
                         Does::Copy(count) => self.copies(count)?,
                         Does::End(count) => self.ends(count),
                         Does::Close => self.closes(),
+                        Does::Undo => self.undoes(),
                         Does::Leave => return Ok(Some(Ended::Left)),
                         Does::Choose(step) => self.choose(step),
                         Does::Open => self.open_chosen(),
@@ -1313,6 +1325,8 @@ mod tests {
         gathered: Receiver<Asked>,
         /// The cells it has the node's thread close, each time it does.
         closed: Receiver<Vec<Cell>>,
+        /// The cells it has the shell's thread bring back, likewise.
+        reopened: Receiver<Vec<(Cell, Back)>>,
     }
 
     fn held(standing: &str) -> Held {
@@ -1387,6 +1401,8 @@ mod tests {
         window.gathers = gathers;
         let (closing, closed) = mpsc::channel();
         window.closing = closing;
+        let (reopening, reopened) = mpsc::channel();
+        window.reopening = reopening;
         window.clock = || NOW;
         Opened {
             window,
@@ -1396,6 +1412,7 @@ mod tests {
             read,
             gathered,
             closed,
+            reopened,
         }
     }
 
@@ -1654,6 +1671,21 @@ mod tests {
                 addresses.join(" ")
             };
             self.closed.try_iter().map(named).collect()
+        }
+
+        /// What the window has had the shell reopen since this was
+        /// last read, each session by its id and folder, and its
+        /// fence where it ran under one, each time it did apart.
+        fn reopens(&self) -> Vec<String> {
+            let one = |(_, back): &(Cell, Back)| {
+                let fenced = back.fence.map(|fence| format!(" under {fence}"));
+                format!("{} {}{}", back.id, back.folder, fenced.unwrap_or_default())
+            };
+            let said = |shut: Vec<(Cell, Back)>| {
+                let backs = shut.iter().map(one);
+                backs.collect::<Vec<String>>().join(", ")
+            };
+            self.reopened.try_iter().map(said).collect()
         }
 
         /// How many times the window has asked the node for every
@@ -6750,7 +6782,7 @@ mod tests {
         // goes as the node says the cell has ended.
         let mirror = cells::at(&opened.window.held, "MIRROR").expect("it's held");
         let took = Answered::Closed {
-            asked: vec![(mirror, Ok(()))],
+            asked: vec![(mirror, Ok(None))],
             unasked: Vec::new(),
         };
         opened.window.hear(Told::Reach(took)).expect("it hears");
@@ -6795,9 +6827,9 @@ mod tests {
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
         assert_eq!(opened.closes(), ["MIRROR"]);
         opened.type_in("u");
-        let unbuilt = line_says(&opened);
+        let nothing = line_says(&opened);
         node_lets_go(&mut opened, "MIRROR");
-        assert_eq!(line_says(&opened), unbuilt, "the line's words were taken");
+        assert_eq!(line_says(&opened), nothing, "the line's words were taken");
     }
 
     #[test]
@@ -6956,19 +6988,340 @@ mod tests {
     }
 
     #[test]
-    fn a_row_that_is_no_cell_has_nothing_to_close_and_u_brings_nothing_back_yet() {
+    fn a_row_that_is_no_cell_has_nothing_to_close_and_u_has_nothing_to_bring_back() {
         let (mut opened, _) = over_three_cells_in(160);
         // A level out the rows are lists, which nothing closes.
         opened.type_in("-dd");
         assert_eq!(line_says(&opened), "no cell on this row to close");
         opened.type_in("2dd");
         assert_eq!(line_says(&opened), "no cell among these rows to close");
+        // Nothing was closed from this window, which u says in words
+        // no close that failed would be read in.
+        opened.type_in("u");
+        let said = line_says(&opened);
+        assert_eq!(said, "no cell closed here to bring back");
+        for failed in ["fail", "can't", "not closed", "nothing"] {
+            assert!(!said.contains(failed), "it reads as a failed close: {said}");
+        }
+        assert_eq!(opened.closes(), [""; 0], "something was closed");
+        assert_eq!(opened.reopens(), [""; 0], "something was reopened");
+    }
+
+    /// Closes the cells `keys` take in the finder's list, Return
+    /// answering, and hears the node say it handed each on, its
+    /// session then as `session` says it by its address: null for
+    /// one the node said nothing of.
+    fn closes_with(opened: &mut Opened, keys: &str, session: impl Fn(&str) -> Value) {
+        opened.type_in(keys);
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        let cells = opened.closed.try_iter().last().expect("cells are closed");
+        let asked = cells.into_iter().map(|cell| {
+            let session = Some(session(&cell.address)).filter(|said| !said.is_null());
+            (cell, Ok(session))
+        });
+        let took = Answered::Closed {
+            asked: asked.collect(),
+            unasked: Vec::new(),
+        };
+        opened.window.hear(Told::Reach(took)).expect("it hears");
+    }
+
+    /// A session here that works in a worktree named for `address`,
+    /// under no fence.
+    fn works_here(address: &str) -> Value {
+        let folder = format!("/home/joel/world/trees/{}", address.to_lowercase());
+        json!({"here": true, "presence": {"cwd": folder, "fence": "none"}})
+    }
+
+    /// That session as its record says it ran under `fence`.
+    fn fenced(address: &str, fence: &Value) -> Value {
+        let mut session = works_here(address);
+        session["presence"]["fence"] = fence.clone();
+        session
+    }
+
+    #[test]
+    fn a_cell_that_ran_under_a_fence_comes_back_under_it_and_one_that_names_none_doesn_t() {
+        let (mut opened, _) = over_three_cells_in(160);
+        closes_with(&mut opened, "dd", |address| {
+            fenced(address, &json!("strict"))
+        });
+        node_lets_go(&mut opened, "MIRROR");
+        opened.type_in("u");
+        assert_eq!(
+            opened.reopens(),
+            ["MIRROR /home/joel/world/trees/mirror under strict"]
+        );
+        // A record that says nothing of a fence might be a fenced
+        // cell's: it is brought back by nothing here.
+        closes_with(&mut opened, "dd", |address| fenced(address, &Value::Null));
+        node_lets_go(&mut opened, "GATE01");
         opened.type_in("u");
         assert_eq!(
             line_says(&opened),
-            "u can't bring a closed cell back yet \u{b7} the launcher's :reopen can"
+            "can't bring Gate on a Room back \u{b7} its record names no fence it can come back \
+             under"
         );
-        assert_eq!(opened.closes(), [""; 0], "something was closed");
+        assert_eq!(
+            opened.reopens(),
+            [""; 0],
+            "a cell that names no fence was handed to the shell"
+        );
+    }
+
+    #[test]
+    fn u_brings_back_the_cell_last_closed_once_it_has_ended_and_says_its_row_returns() {
+        let (mut opened, _) = over_three_cells_in(160);
+        closes_with(&mut opened, "dd", works_here);
+        // The node holds it still: it hasn't ended, so nothing is
+        // handed to the shell, and u asks again once it has.
+        opened.type_in("u");
+        assert_eq!(
+            line_says(&opened),
+            "The Mirror Builds hasn't ended yet \u{b7} u brings it back once it has"
+        );
+        assert_eq!(
+            opened.reopens(),
+            [""; 0],
+            "a cell still running was reopened"
+        );
+        node_lets_go(&mut opened, "MIRROR");
+        opened.type_in("u");
+        assert_eq!(opened.reopens(), ["MIRROR /home/joel/world/trees/mirror"]);
+        let bringing = "bringing The Mirror Builds back \u{b7} its row returns once it runs";
+        assert_eq!(line_says(&opened), bringing);
+        // The shell took it, which says nothing more.
+        let mirror = turned("MIRROR", "The Mirror Builds", "quiet", 11);
+        let back = Back {
+            id: "MIRROR".to_owned(),
+            folder: "/home/joel/world/trees/mirror".to_owned(),
+            fence: None,
+        };
+        let cell = Cell {
+            address: "MIRROR".to_owned(),
+            name: "The Mirror Builds".to_owned(),
+            session: "MIRROR".to_owned(),
+            standing: Standing::NeedsYou,
+            quest: String::new(),
+        };
+        let took = Answered::Reopened(vec![(cell, back)], Ok(()));
+        opened.window.hear(Told::Reach(took)).expect("it hears");
+        assert_eq!(line_says(&opened), bringing);
+        // Its row returns as the node holds it again, and the line,
+        // which said it was coming, says it is back.
+        node_says(&mut opened, &[mirror]);
+        let listed = opened.rows()[..23].join("\n");
+        assert!(
+            listed.contains("The Mirror Builds"),
+            "a cell brought back isn't listed: {listed}"
+        );
+        assert_eq!(line_says(&opened), "The Mirror Builds is back");
+        // It is closed no more, so u has nothing left to bring back.
+        opened.type_in("u");
+        assert_eq!(line_says(&opened), "no cell closed here to bring back");
+        assert_eq!(opened.reopens(), [""; 0], "a cell was reopened twice");
+    }
+
+    #[test]
+    fn u_takes_back_one_close_whole_and_u_again_the_close_before_it() {
+        let (mut opened, _) = over_three_cells_in(160);
+        let keys = turned("KEYS02", "Keys for Rooms", "quiet", 9);
+        node_says(&mut opened, &[keys]);
+        closes_with(&mut opened, "dd", works_here);
+        node_lets_go(&mut opened, "MIRROR");
+        // Two more at one count, one of them in a room.
+        let in_a_room = |address: &str| match address {
+            "KEYS02" => json!({"here": false, "machine": "kestrel"}),
+            here => works_here(here),
+        };
+        closes_with(&mut opened, "j2dd", in_a_room);
+        node_lets_go(&mut opened, "ROOMS1");
+        // One of the two hasn't ended: neither is brought back yet.
+        opened.type_in("u");
+        assert_eq!(
+            line_says(&opened),
+            "2 cells haven't all ended yet \u{b7} u brings them back once they have"
+        );
+        assert_eq!(
+            opened.reopens(),
+            [""; 0],
+            "one was reopened without the other"
+        );
+        node_lets_go(&mut opened, "KEYS02");
+        opened.type_in("u");
+        assert_eq!(opened.reopens(), ["ROOMS1 /home/joel/world/trees/rooms1"]);
+        assert_eq!(
+            line_says(&opened),
+            "bringing Rooms Link to Rooms back \u{b7} its row returns once it runs \u{b7} 1 can't \
+             come back"
+        );
+        // And u again brings back what the close before it took.
+        opened.type_in("u");
+        assert_eq!(opened.reopens(), ["MIRROR /home/joel/world/trees/mirror"]);
+        opened.type_in("u");
+        assert_eq!(line_says(&opened), "no cell closed here to bring back");
+    }
+
+    #[test]
+    fn a_cell_nothing_here_reopens_is_said_with_why_and_one_the_shell_refuses_is_kept() {
+        let (mut opened, _) = over_three_cells_in(160);
+        let in_a_room = |_: &str| json!({"here": false, "machine": "kestrel"});
+        closes_with(&mut opened, "dd", in_a_room);
+        node_lets_go(&mut opened, "MIRROR");
+        opened.type_in("u");
+        assert_eq!(
+            line_says(&opened),
+            "can't bring The Mirror Builds back \u{b7} it ran on kestrel, where nothing reopens \
+             one yet"
+        );
+        assert_eq!(
+            opened.reopens(),
+            [""; 0],
+            "a room's cell was handed to the shell"
+        );
+        // One the node closed while saying nothing of its session.
+        closes_with(&mut opened, "dd", |_| Value::Null);
+        node_lets_go(&mut opened, "GATE01");
+        opened.type_in("u");
+        assert_eq!(
+            line_says(&opened),
+            "can't bring Gate on a Room back \u{b7} the node never said its session"
+        );
+        // One the node refused to close was never closed, so u has
+        // nothing of it to bring back.
+        opened.type_in("dd");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        let rooms = opened.closed.try_iter().last().expect("it's closed");
+        let refused = Failure::new(Exit::Refused, "the node refused to close ROOMS1");
+        let unclosed = Answered::Closed {
+            asked: vec![(rooms[0].clone(), Err(refused))],
+            unasked: Vec::new(),
+        };
+        opened.window.hear(Told::Reach(unclosed)).expect("it hears");
+        opened.type_in("u");
+        assert_eq!(line_says(&opened), "no cell closed here to bring back");
+        // The shell refuses one: said in its words, and u asks again.
+        closes_with(&mut opened, "dd", works_here);
+        node_lets_go(&mut opened, "ROOMS1");
+        opened.type_in("u");
+        let handed = opened.reopened.try_iter().last().expect("it's handed over");
+        let refusal = Failure::new(Exit::Refused, "the shell didn't reopen it")
+            .because("it said: refused: no session with an id and a folder");
+        let refused = Answered::Reopened(handed, Err(refusal));
+        opened.window.hear(Told::Reach(refused)).expect("it hears");
+        let said = "can't bring Rooms Link to Rooms back \u{b7} it said: refused: no session with \
+            an id and a folder";
+        assert_eq!(line_says(&opened), said);
+        opened.type_in("u");
+        assert_eq!(opened.reopens(), ["ROOMS1 /home/joel/world/trees/rooms1"]);
+        // A shell that says no reason is said by what it didn't do.
+        let handed = vec![(rooms[0].clone(), handed_back())];
+        let bare = Failure::new(Exit::Unavailable, "the shell may not have reopened it");
+        let silent = Answered::Reopened(handed, Err(bare));
+        opened.window.hear(Told::Reach(silent)).expect("it hears");
+        assert_eq!(
+            line_says(&opened),
+            "can't bring Rooms Link to Rooms back \u{b7} the shell may not have reopened it"
+        );
+        // A shell too slow to answer that opened it all the same: the
+        // node holds it again by then, so nothing more is said of it
+        // and it is closed no more.
+        opened.type_in("u");
+        let runs = turned("ROOMS1", "Rooms Link to Rooms", "quiet", 10);
+        node_says(&mut opened, &[runs]);
+        let handed = vec![(rooms[0].clone(), handed_back())];
+        let late = Failure::new(Exit::Unavailable, "the shell may not have reopened it");
+        let slow = Answered::Reopened(handed, Err(late));
+        opened.window.hear(Told::Reach(slow)).expect("it hears");
+        assert_eq!(line_says(&opened), "Rooms Link to Rooms is back");
+        opened.type_in("u");
+        assert_eq!(line_says(&opened), "no cell closed here to bring back");
+    }
+
+    #[test]
+    fn cells_brought_back_together_are_back_once_each_runs_and_why_not_is_the_first_s() {
+        let (mut opened, _) = over_three_cells_in(160);
+        closes_with(&mut opened, "2dd", works_here);
+        node_lets_go(&mut opened, "MIRROR");
+        node_lets_go(&mut opened, "GATE01");
+        opened.type_in("u");
+        let bringing = "bringing 2 cells back \u{b7} their rows return once they run";
+        assert_eq!(line_says(&opened), bringing);
+        // One of the two runs again: the line waits for the other.
+        let mirror = turned("MIRROR", "The Mirror Builds", "quiet", 11);
+        node_says(&mut opened, &[mirror]);
+        assert_eq!(line_says(&opened), bringing);
+        let gate = turned("GATE01", "Gate on a Room", "quiet", 12);
+        node_says(&mut opened, &[gate]);
+        assert_eq!(line_says(&opened), "2 cells are back");
+        // Neither of two can come back, each for a reason of its own:
+        // the line names the first and says why of it.
+        let (mut opened, _) = over_three_cells_in(160);
+        let neither = |address: &str| match address {
+            "MIRROR" => json!({"here": false, "machine": "kestrel"}),
+            _ => Value::Null,
+        };
+        closes_with(&mut opened, "2dd", neither);
+        node_lets_go(&mut opened, "MIRROR");
+        node_lets_go(&mut opened, "GATE01");
+        opened.type_in("u");
+        assert_eq!(
+            line_says(&opened),
+            "can't bring 2 cells back \u{b7} The Mirror Builds \u{b7} it ran on kestrel, where \
+             nothing reopens one yet"
+        );
+    }
+
+    #[test]
+    fn a_close_is_taken_back_from_another_list_and_from_a_finder_floated_again() {
+        let (mut opened, _) = over_three_cells_in(160);
+        closes_with(&mut opened, "dd", works_here);
+        node_lets_go(&mut opened, "MIRROR");
+        // A level out, where the rows are lists, u takes it back.
+        opened.type_in("-u");
+        assert_eq!(opened.reopens(), ["MIRROR /home/joel/world/trees/mirror"]);
+        // A finder put away and floated again holds what was closed
+        // from the one before it: the closes are the window's.
+        let (mut opened, _) = over_three_cells_in(160);
+        closes_with(&mut opened, "dd", works_here);
+        node_lets_go(&mut opened, "MIRROR");
+        opened.type_in("ZZ");
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("u");
+        assert_eq!(opened.reopens(), ["MIRROR /home/joel/world/trees/mirror"]);
+    }
+
+    /// What brings the rooms' session back.
+    fn handed_back() -> Back {
+        Back {
+            id: "ROOMS1".to_owned(),
+            folder: "/home/joel/world/trees/rooms1".to_owned(),
+            fence: None,
+        }
+    }
+
+    #[test]
+    fn a_cell_that_came_back_another_way_is_closed_no_more_and_other_words_are_left() {
+        let (mut opened, _) = over_three_cells_in(160);
+        closes_with(&mut opened, "dd", works_here);
+        node_lets_go(&mut opened, "MIRROR");
+        // His launcher reopened it: the node holds it again.
+        let mirror = turned("MIRROR", "The Mirror Builds", "quiet", 11);
+        node_says(&mut opened, std::slice::from_ref(&mirror));
+        opened.type_in("u");
+        assert_eq!(line_says(&opened), "no cell closed here to bring back");
+        assert_eq!(opened.reopens(), [""; 0], "a cell that runs was reopened");
+        // Words that took the line while a cell was coming back are
+        // left as they are once it is back.
+        let (mut opened, _) = over_three_cells_in(160);
+        closes_with(&mut opened, "dd", works_here);
+        node_lets_go(&mut opened, "MIRROR");
+        opened.type_in("u");
+        assert_eq!(opened.reopens(), ["MIRROR /home/joel/world/trees/mirror"]);
+        opened.type_in("-dd");
+        node_says(&mut opened, &[mirror]);
+        assert_eq!(line_says(&opened), "no cell on this row to close");
     }
 
     #[test]

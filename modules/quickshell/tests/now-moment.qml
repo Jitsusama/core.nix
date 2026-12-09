@@ -935,6 +935,7 @@ ShellRoot {
             // let go unanswered here, its answer no case's to read. Its line is held to
             // when the refusing began, as the answer's is above.
             pastNotices.searchlessFrom = Date.now() - 42000;
+            const began = pastNotices.searchlessFrom;
             link.told({ id: "hello" });
             const greeted = !pastNotices.searchless;
             expect("a daemon's hello ends the minute, and the next search asks it",
@@ -943,6 +944,34 @@ ShellRoot {
                 JSON.stringify([greeted, pastNotices.answers.asking, link.asked - asksBefore]));
             delete link.awaited[`find-${link.asked}`];
             delete pastNotices.answers.asking.parqb;
+            // A hello has the daemon asked and ends no refusing, whoever is there saying
+            // it: the refusing stands from when it began till an answer comes, which
+            // says so in the journal though the daemon is held as refusing no longer.
+            // Ended at the hello, the journal told of a mending that hadn't happened (a
+            // council, 2026-12-09). The answer is one to words typed over, as above.
+            const stoodOn = pastNotices.searchlessFrom === began;
+            Object.assign(pastNotices.answers.asking, { parqc: 0, parqd: 0 });
+            pastNotices.answers.wanted = "parqc";
+            pastNotices.searchAnswered("parqd", { keys: [] });
+            delete pastNotices.answers.asking.parqc;
+            expect("a refusing stands through a hello, and is ended by the answer after it",
+                stoodOn && pastNotices.searchlessFrom === 0,
+                JSON.stringify([stoodOn, pastNotices.searchlessFrom]));
+            // Refusing still after a hello, it's said so again, by its two letters here,
+            // and the refusing goes on from when it began, till an answer ends it. Both
+            // are to words typed over, the ask for the words wanted let go after.
+            pastNotices.searchless = true;
+            pastNotices.searchlessFrom = began;
+            link.told({ id: "hello" });
+            Object.assign(pastNotices.answers.asking, { parqe: 0, parqf: 0, parqg: 0 });
+            pastNotices.answers.wanted = "parqg";
+            pastNotices.searchAnswered("parqe", { error: { code: "unknown-ask", message: "no" } });
+            const wentOn = pastNotices.searchless && pastNotices.searchlessFrom === began;
+            pastNotices.searchAnswered("parqf", { keys: [] });
+            delete pastNotices.answers.asking.parqg;
+            expect("a refusal after a hello goes on from when the refusing began",
+                wentOn && !pastNotices.searchless && pastNotices.searchlessFrom === 0,
+                JSON.stringify([wentOn, pastNotices.searchless, pastNotices.searchlessFrom]));
             // A key that starts waiting on an ask already out begins a wait no ending
             // has spoken for. Left as `told` stood, what the wanted words' earlier
             // ending said silenced that ask's own, come once typed back from it, so a
@@ -1995,6 +2024,41 @@ ShellRoot {
                 && stillHeld.length === 1 && stillHeld[0].includes("ROOMC1")
                 && reads().length === 0,
             JSON.stringify([bothOff, sends(fromBoth), bothHeld, stillHeld, reads().length]));
+
+        // A session's second look, raised over its first, is heard under the first's id.
+        fresh();
+        const second = room("ROOMC1", "Room C");
+        second.presence.wants.said = "Look: Read R6";
+        second.presence.wants.asked = "A room posted another.\nOpen: https://example.com/r6";
+        Sessions.wanting = [room("ROOMC1", "Room C")];
+        const first = reads()[0];
+        const fromFirst = agents.answered.length;
+        now.answerLook(first, seen);
+        const firstTaken = [sends(fromFirst).length, now.lookAnswers[first.id]?.taken === true];
+        Sessions.wanting = [second];
+        const next = reads()[0] ?? null;
+        const listedNext = [next?.id === first.id, next?.title ?? null,
+            first.id in now.lookAnswers];
+        // The first's row, held still on screen, answers nothing of the second.
+        now.answerLook(first, seen);
+        const staleSent = sends(fromFirst).length;
+        if (next !== null)
+            now.answerLook(next, seen);
+        expect("a second look its session raised under the first's id is his to read, his"
+            + " answer to the first let go, and is answered from its own row alone",
+            JSON.stringify([firstTaken, listedNext, staleSent, sends(fromFirst).length])
+                === '[[1,true],[true,"Read R6",false],1,2]',
+            JSON.stringify([firstTaken, listedNext, staleSent, sends(fromFirst),
+                now.lookAnswers]));
+        const heldFirst = readAway();
+        const fromHeld = agents.answered.length;
+        Sessions.wanting = [second];
+        expect("and one read while its machine was away, another raised under its id since,"
+            + " is sent nothing and is his to read as the look it now is",
+            sends(fromHeld).length === 0 && JSON.stringify(now.looksSeenAway) === "{}"
+                && reads().some(one => one.id === heldFirst.id && one.title === "Read R6"),
+            JSON.stringify([sends(fromHeld), now.looksSeenAway,
+                reads().map(one => one.title)]));
         fresh();
     }
 
@@ -3327,8 +3391,9 @@ ShellRoot {
                 && agents.answered.length === answeredAway && wantsRead().length === 0
                 && now.looks.waiting.every(one => one.want === undefined)
                 && !(awayLook.id in now.lookAnswers)
-                && JSON.stringify(now.looksSeenAway) === JSON.stringify({ [awayLook.id]:
-                    { value: "seen", label: "Just See", tries: 0 } }),
+                && JSON.stringify(Object.entries(now.looksSeenAway).map(([id, one]) =>
+                    [id, one.value, one.label, one.tries, typeof one.says]))
+                    === JSON.stringify([[awayLook.id, "seen", "Just See", 0, "string"]]),
             JSON.stringify([awaySide, walkedAway, openedAway, sentFrom(answeredAway),
                 wantsRead().length, now.lookAnswers, now.looksSeenAway]));
         // Its machine back and its want the same, its session is told it was seen, once.

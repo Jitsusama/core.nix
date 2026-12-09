@@ -10,6 +10,8 @@ pragma ComponentBehavior: Bound
 // the only ones its watch serves; typing finds an ended one too, asked of
 // the daemon, which sends its row with its answer, after the open ones
 // that match as well, and by its id, its summary and acts as an open one's;
+// a daemon held as one that can't search leaves the open ones matched
+// here, and is asked again by the listing a minute on;
 // Return opens pi on a quest in the folder its record says, autoloaded,
 // unless a session has it loaded, when it goes to that session's window;
 // the right arrow steps into its facts, its parent's title among them,
@@ -613,10 +615,45 @@ ShellRoot {
                         && root.dropped.length === droppedBefore + 1,
                     JSON.stringify([root.saidFound - foundBefore,
                         root.dropped.slice(droppedBefore)]));
-                root.droppedByThen = root.dropped.length;
-                root.acts(laptop, prompt);
+                root.refuserAskedAgain(laptop, prompt);
             } };
         } };
+    }
+
+    // A daemon that can't search leaves the open quests matched here, and is searched
+    // all the same, the rows deciding whether that asks it: inside the minute a refusal
+    // leaves it unasked nothing is, and past it the listing asks. Turned away by its
+    // refusal alone, it was asked again by nothing but a hello, however long ago it
+    // refused (a council, 2026-12-09). The daemon here is the real one and searches, so
+    // the rows are told it refused, as documents.qml holds one that does is taken. The
+    // search is ended first, as a closing ends it, so no answer held is listed instead.
+    function refuserAskedAgain(laptop, prompt) {
+        const rows = theQuests.served;
+        const open = found => found.length === 3 && found.every(row => row.unfinished);
+        rows.ended();
+        rows.searchless = true;
+        rows.searchlessAt = Date.now();
+        rows.searchlessFrom = Date.now() - 42000;
+        const askedFrom = rows.link.asked;
+        const here = theQuests.search("the").rows;
+        expect("a daemon that can't search leaves the open ones matched here, unasked",
+            open(here) && rows.link.asked === askedFrom && theQuests.heading !== "",
+            JSON.stringify([names(here), rows.link.asked - askedFrom, theQuests.heading]));
+        rows.searchlessAt = Date.now() - rows.searchlessFor - 1;
+        root.waiting = "a refusing daemon's answer a minute on";
+        root.pending = { words: "the", then: found => {
+            root.waiting = "the first cases";
+            expect("and its answer ends the refusing, the ended ones found again",
+                found.length === 4 && names(found).endsWith(", Tune the banner")
+                    && !rows.searchless && theQuests.heading === "",
+                JSON.stringify([names(found), rows.searchless, theQuests.heading]));
+            root.droppedByThen = root.dropped.length;
+            root.acts(laptop, prompt);
+        } };
+        const meanwhile = theQuests.search("the").rows;
+        expect("a minute on it's asked by the listing, the open ones matched here meanwhile",
+            open(meanwhile) && rows.link.asked === askedFrom + 1,
+            JSON.stringify([names(meanwhile), rows.link.asked - askedFrom]));
     }
 
     // How many answers Quests had said dropped once the cases above had read theirs.

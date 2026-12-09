@@ -681,8 +681,12 @@ Scope {
     property string reasked: ""
     property string lostTwice: ""
     // How many rows the last ask was made for (`most`), so words asked again at a hello with
-    // nothing lost are asked for as many. Kept in place, as `typedAsks` is.
-    readonly property var searchAsks: ({ most: 0 })
+    // nothing lost are asked for as many. Kept in place, as `typedAsks` is. With it, the
+    // words the last search left unasked, its daemon refusing and its rows drawn, for a
+    // hello to ask: a hello ended the unasked minute and nothing more, so a place's head
+    // said it was searched again over rows the place had matched by itself, till the next
+    // key (a council, 2026-12-09). Null once any search after it runs or the search ends.
+    readonly property var searchAsks: ({ most: 0, unasked: null })
 
     // Whether the daemon said it can't search, so a place that can matches
     // its rows itself, as it did before, said once in the journal. It's
@@ -693,8 +697,16 @@ Scope {
     property double searchlessAt: 0
     readonly property int searchlessFor: 60000
     // When the refusing began, a later refusal going on from it, so its end says how long
-    // it stood.
+    // it stood, or nought with none standing. It stands through a hello, till an answer
+    // comes: a hello is said by whoever is there, the same daemon come back as readily
+    // as a new one, so ended there the journal told of a mending that hadn't happened,
+    // and a daemon refusing since the morning was said to have first refused at its
+    // last hello (a council, 2026-12-09).
     property double searchlessFrom: 0
+    // How long the refusing has stood, in whole seconds, as the journal's lines say it.
+    function refusedFor() {
+        return Math.max(0, Math.round((Date.now() - searchlessFrom) / 1000));
+    }
 
     // Whether a refusal stamped `at` still leaves its daemon unasked, as it does for a minute.
     // A stamp ahead of the clock, as one is once the clock is set back, reads as the minute
@@ -706,17 +718,28 @@ Scope {
         return since >= 0 && since <= searchlessFor;
     }
 
-    // The daemon is taken as one that can search, since it answered a search or a daemon said
-    // hello: one put in a refusing daemon's place by a switch was left unasked for the rest
-    // of the old one's minute, and for good by Quests and Capture, which ask nothing while
-    // it's searchless. Said in the journal once, as the refusing was, with how long it
-    // stood, so its reader knows the refusing ended and when (the same council).
-    function searchesAgain(how) {
+    // A daemon said hello, so it's asked again: one put in a refusing daemon's place by a
+    // switch was left unasked for the rest of the old one's minute, and for good by Quests
+    // and Capture, which asked nothing while it was searchless. The journal says that it's
+    // asked, and no more: whether it can search is its answer's to say.
+    function askedAtHello() {
         if (!searchless)
             return;
         searchless = false;
-        const stood = Math.max(0, Math.round((Date.now() - searchlessFrom) / 1000));
-        console.warn(`launcher: ${place}'s daemon ${how}, ${stood} s after it first refused`);
+        console.warn(`launcher: ${place}'s daemon said hello and is asked again, `
+            + `${refusedFor()} s after it first refused`);
+    }
+    // The daemon answered a search, so the refusing has ended, whether or not a hello had
+    // it asked: said in the journal once, as the refusing was, with how long it stood, so
+    // its reader knows the refusing ended and when (the same council).
+    function searchesAgain() {
+        if (!searchless && searchlessFrom === 0)
+            return;
+        const stood = refusedFor();
+        searchless = false;
+        searchlessFrom = 0;
+        console.warn(`launcher: ${place}'s daemon answered a search, ${stood} s after it `
+            + "first refused");
     }
     // Said once an answer to `words` is held, for the place to show it.
     signal searched(string words)
@@ -759,6 +782,7 @@ Scope {
             reasked = "";
             lostTwice = "";
         }
+        searchAsks.unasked = null;
         if (found.words === words)
             return found;
         if (foundKept.has(words)) {
@@ -766,6 +790,8 @@ Scope {
             return found;
         }
         const asks = !searchless || !refusedLately(searchlessAt);
+        if (!asks && link && drawn)
+            searchAsks.unasked = { words, most };
         const given = onTheirWay.get(words);
         const stands = given === undefined ? "" : askStands(given);
         const still = asking === words;
@@ -820,10 +846,11 @@ Scope {
             ready.letFoundGo();
             // Before what was lost is asked again: held as refusing still, the daemon
             // would be left unasked of it.
-            ready.searchesAgain("said hello");
+            ready.askedAtHello();
             ready.typedAtHello();
-            // Words lost are the ones asked last, so they're asked before any found.
-            const was = ready.lost ?? stood;
+            // Words lost are the ones asked last, and words left unasked the ones searched
+            // last, so either is asked before any found, which may be older words' finding.
+            const was = ready.lost ?? ready.searchAsks.unasked ?? stood;
             if (was === null)
                 return;
             ready.lost = null;
@@ -862,6 +889,7 @@ Scope {
         lost = null;
         reasked = "";
         lostTwice = "";
+        searchAsks.unasked = null;
         searchesEnded += 1;
     }
 
@@ -933,7 +961,8 @@ Scope {
             if (!searchless) {
                 console.warn(`launcher: ${place}'s daemon can't search, asked again a `
                     + `minute on: ${ActsSaid.errorShown(answer.error, Options.reports)}`);
-                searchlessFrom = Date.now();
+                if (searchlessFrom === 0)
+                    searchlessFrom = Date.now();
             }
             searchless = true;
             searchlessAt = Date.now();
@@ -946,7 +975,7 @@ Scope {
             searched(words);
             return;
         }
-        searchesAgain("answered a search");
+        searchesAgain();
         const one = Found.foundOf(words, answer);
         if (!wanted) {
             // The answer to an ask made again, come once the first ask's was taken, is
