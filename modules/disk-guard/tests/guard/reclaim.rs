@@ -116,6 +116,32 @@ fn an_idle_target_is_emptied_but_for_its_benchmarks() {
     assert_eq!(script.heard, ["judge", "moved", "waiters", "judge"]);
 }
 
+/// A trash an earlier pass left in a target, as one whose hand-over the
+/// machine's guard refused that once, goes with the next pass: nothing
+/// else looks for it, and moving aside never takes it.
+#[test]
+fn a_trash_an_earlier_pass_left_in_a_target_goes_with_the_next() {
+    let root = tempfile::tempdir().unwrap();
+    let path = built(root.path());
+    let left = path.join(".disk-guard-trash-1-1");
+    fs::create_dir_all(left.join("debug")).unwrap();
+    fs::write(left.join("debug/old"), "left").unwrap();
+    let anchor = Dir::open(root.path()).unwrap();
+    let mut script = Script::default();
+    let candidate = candidate(&path, false);
+    let outcome = target(
+        &anchor,
+        root.path(),
+        &candidate,
+        None,
+        &mut script,
+        &mut || {},
+    );
+    assert_eq!(outcome, Outcome::Reclaimed);
+    assert_eq!(names(&path), ["criterion"]);
+    assert!(!script.heard.contains(&"hand"), "nothing was refused");
+}
+
 #[test]
 fn a_target_judged_busy_is_never_touched() {
     for judged in [Use::Busy(7), Use::Unknown(7)] {

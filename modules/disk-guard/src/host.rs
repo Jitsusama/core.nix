@@ -215,8 +215,16 @@ impl Looker for Scan {
     }
 
     fn hand(&mut self, folder: &Path) -> bool {
-        let voucher = self.voucher.as_ref();
-        voucher.is_some_and(|voucher| vouch::hand(&voucher.socket, folder).is_ok())
+        let Some(voucher) = self.voucher.as_ref() else {
+            return false;
+        };
+        // Said why, since the entry's failure names only the permission.
+        let handed = vouch::hand(&voucher.socket, folder);
+        if let Err(why) = &handed {
+            let folder = crate::quoted(folder);
+            say!("disk-guard: root left the trash in {folder}: {why}");
+        }
+        handed.is_ok()
     }
 }
 
