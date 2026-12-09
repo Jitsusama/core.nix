@@ -1287,6 +1287,16 @@
       "verb": "edit"
     },
     {
+      "id": "open-work:page",
+      "name": "Open Work",
+      "verb": "open",
+      "glyph": "document",
+      "words": ["unowned", "no owner", "dropped", "balls", "ledger", "record", "quests"],
+      "said": {
+        "note": "what's open, and what no cell is carrying"
+      }
+    },
+    {
       "id": "swayimg:screenshots",
       "by": "swayimg",
       "name": "Look Through the Screenshots",
