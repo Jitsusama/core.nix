@@ -3476,8 +3476,7 @@ impl<D: Dial> Drop for Forgets<D> {
 fn rest_marked(store: &impl Store, machine: &str, at: i64) -> &'static str {
     match store.claim(machine) {
         Ok(Some(_claim)) => {
-            let before = records_of(store, machine);
-            store::out_of_reach(store, machine, at, Some(at));
+            let unwritten = store::out_of_reach_unwritten(store, machine, at, Some(at));
             // A record that couldn't be written is said there and
             // reads ready still, which is all a reader goes by
             // (council 000023: F1, F8, F14, F18).
@@ -3491,11 +3490,14 @@ fn rest_marked(store: &impl Store, machine: &str, at: i64) -> &'static str {
             // else names the cause and a rest asked each hour cut
             // the link each hour with no line of why (council
             // 000032: F3, F12, F17). Not said of a write that
-            // failed, which reads as it did with its first record
-            // ready and is said by the store, nor where the claim
-            // failed, said below: each is why, and no record
-            // (VTE40Q's row 9fa1043a; council 000033: F3, F14).
-            let unwritten = read == before && before.first() == Some(&Readiness::Ready);
+            // failed, which the store says and answers, nor where
+            // the claim failed, said below: each is why, and no
+            // record (VTE40Q's row 9fa1043a; council 000033: F3,
+            // F14). That a write failed is the store's to answer:
+            // read from the records standing as they did, a mark
+            // written again onto a record unready already read as
+            // one that failed, and its line was lost each hour
+            // after the first (council 000034: F1, F8, F17, F21).
             if !unready && read.len() > 1 && !unwritten {
                 said!(
                     "{machine} is said by {} records here, and one reads ready still: its \

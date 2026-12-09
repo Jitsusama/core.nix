@@ -354,7 +354,9 @@ impl AtRest {
     /// stands, and where the machine rested one is noted: what names
     /// it waits for the link that way brings, and that way says the
     /// dial in its one line as it goes to make it
-    /// ([`Self::brings`]).
+    /// ([`Self::brings`]). A way of the node forgets through its
+    /// own count ([`Counted::forgets`]), asked of every way but
+    /// itself.
     pub fn forget(&self, machine: &str) -> bool {
         self.forgotten(machine, None)
     }
@@ -382,8 +384,13 @@ impl AtRest {
     fn forgotten(&self, machine: &str, but: Option<u64>) -> bool {
         // Each way is asked with the record let go: what names its
         // machine is a dial's own code, which may take what a caller
-        // of this holds (council 000033: F4, F12, F15, F19). Nothing
-        // else runs between the two holds: neither waits.
+        // of this holds (council 000033: F4, F12, F15, F19). The
+        // ways change on the node's one thread alone, so those
+        // copied out are those kept still at the second hold; a
+        // rest asked or a dial made between the two, as the look
+        // that rests links does from a thread of its own, takes
+        // nothing of the ways and ends as one made before or after
+        // (council 000034: F23).
         let others: Vec<Reaches> = (self.of().ways.iter())
             .filter(|(way, _)| Some(**way) != but)
             .map(|(_, reaches)| reaches.clone())
