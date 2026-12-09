@@ -46,7 +46,7 @@ tpm: modules/tpm/* modules/tpm-signing/* modules/ssh-tpm-agent/* modules/signing
 secure boot: modules/lanzaboote/* => vm-secure-boot-installs vm-boot-*
 install: modules/guide/* tests/vm/guide/* => vm-guide-* vm-secure-boot-installs
 greeter and lock: modules/greetd/* modules/swayidle/* modules/quickshell/Lock.qml tests/vm/boot/greeter* modules/quickshell/tests/sessions-behind-the-lock* => vm-greeter-signs-in vm-desktop-locks-and-asks
-desktop pace: modules/quickshell/* modules/chrome/*.qml modules/chrome/*.js modules/inkscape/*.qml modules/inkscape/*.js modules/neovim/*.qml modules/neovim/*.js modules/passwords/*.qml modules/passwords/*.js modules/people/*.qml modules/people/*.js modules/reader/*.qml modules/reader/*.js modules/slices/*.nix modules/nix-daemon/nixos.nix tests/desktop/desktop.nix tests/desktop/desktop_session.py tests/desktop/desktop-keeps-pace* tests/desktop/keeps_pace.py tests/desktop/stand-ins/keyboard.py tests/desktop/stand-ins/window-storm.py => vm-desktop-keeps-pace vm-desktop-keeps-pace-in-places
+desktop pace: modules/quickshell/* modules/chrome/*.qml modules/chrome/*.js modules/inkscape/*.qml modules/inkscape/*.js modules/neovim/*.qml modules/neovim/*.js modules/passwords/*.qml modules/passwords/*.js modules/people/*.qml modules/people/*.js modules/reader/*.qml modules/reader/*.js modules/slices/*.nix modules/nix-daemon/nixos.nix tests/desktop/desktop.nix tests/desktop/desktop_session.py tests/desktop/desktop-keeps-pace* tests/desktop/keeps_pace.py tests/desktop/stand-ins/keyboard.py tests/desktop/stand-ins/window-storm.py => vm-desktop-keeps-pace
 flake.lock: flake.lock => vm-*
 mycelium's lock: lock:mycelium => vm-desktop-moves-keep-their-window
 nix-offload: modules/nix-offload/* => vm-* there
