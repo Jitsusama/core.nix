@@ -1,0 +1,332 @@
+//! A disk's account: where its bytes are, by what the filesystem itself
+//! says of them rather than by adding files' sizes up.
+//!
+//! Adding sizes up counts a run of the disk once for every file that
+//! shares it, and counts nothing of what no file holds: on 9 December the
+//! sizes on one Btrfs disk came to about six times what it stored, and
+//! 56 GB of it was in metadata chunks cut when its folders were many and
+//! since half emptied, which no file's size shows and no delete gives
+//! back. So the account opens with the disk's own lines, which sum to its
+//! size: on Btrfs, what each kind of chunk stores, the room its chunks
+//! hold empty and what no chunk holds yet.
+//!
+//! Under them the stored data is divided by class, each class in the
+//! bytes that are its own (what deleting it gives back) and those it
+//! shares. What no class has counted is said as its own line, never left
+//! out, so the classes and it always sum to what's stored. Swap files are
+//! the one class counted so far: the kernel names each, and a swap file
+//! shares nothing.
+
+use serde_json::{Value, json};
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+/// One kind of chunk on a Btrfs filesystem (data, metadata or system), in
+/// bytes of the device, every copy its profile keeps counted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Chunks {
+    /// What the chunks cut for this kind take of the device.
+    pub cut: u64,
+    /// What's stored in them.
+    pub stored: u64,
+}
+
+impl Chunks {
+    /// The room these chunks hold that nothing is stored in: only what's
+    /// of their kind can fill it.
+    #[must_use]
+    pub fn empty(self) -> u64 {
+        self.cut.saturating_sub(self.stored)
+    }
+
+    fn json(self) -> Value {
+        json!({
+            "chunks_bytes": self.cut,
+            "stored_bytes": self.stored,
+            "empty_bytes": self.empty(),
+        })
+    }
+}
+
+/// A Btrfs filesystem's own lines.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pool {
+    /// The size of its devices together.
+    pub devices: u64,
+    pub data: Chunks,
+    pub metadata: Chunks,
+    pub system: Chunks,
+}
+
+impl Pool {
+    /// Device space no chunk holds yet, which any kind may still be cut
+    /// from.
+    #[must_use]
+    pub fn unallocated(&self) -> u64 {
+        self.devices
+            .saturating_sub(self.data.cut)
+            .saturating_sub(self.metadata.cut)
+            .saturating_sub(self.system.cut)
+    }
+}
+
+/// One number from sysfs.
+fn number(path: &Path) -> io::Result<u64> {
+    let text = fs::read_to_string(path)?;
+    text.trim().parse().map_err(|_| {
+        let what = format!("{} isn't a number: {text:?}", path.display());
+        io::Error::new(io::ErrorKind::InvalidData, what)
+    })
+}
+
+/// A Btrfs filesystem's lines, from its sysfs directory
+/// (`/sys/fs/btrfs/<fsid>`), which any account may read.
+pub fn pool(sysfs: &Path) -> io::Result<Pool> {
+    let mut devices = 0;
+    for device in fs::read_dir(sysfs.join("devices"))? {
+        // The block device's size, in 512-byte sectors whatever its own.
+        devices += number(&device?.path().join("size"))? * 512;
+    }
+    let chunks = |kind: &str| -> io::Result<Chunks> {
+        let kind = sysfs.join("allocation").join(kind);
+        Ok(Chunks {
+            cut: number(&kind.join("disk_total"))?,
+            stored: number(&kind.join("disk_used"))?,
+        })
+    };
+    Ok(Pool {
+        devices,
+        data: chunks("data")?,
+        metadata: chunks("metadata")?,
+        system: chunks("system")?,
+    })
+}
+
+/// A swap file the kernel swaps to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Swap {
+    pub path: PathBuf,
+    /// What it holds of the disk: a swap file has no holes and shares
+    /// nothing, or the kernel refuses it.
+    pub bytes: u64,
+    /// How much of it holds swapped memory now.
+    pub used: u64,
+}
+
+/// The swap files `/proc/swaps` lists, a partition left out: that's a
+/// device of its own, none of a filesystem's bytes.
+#[must_use]
+pub fn swap_files(swaps: &str) -> Vec<Swap> {
+    swaps
+        .lines()
+        .skip(1)
+        .filter_map(|line| {
+            // The name, the type, and the size and what's in use in KiB; a
+            // space in a name is written `\040`, so no field holds one.
+            let mut fields = line.split_whitespace();
+            let (name, kind) = (fields.next()?, fields.next()?);
+            let mut bytes = || fields.next()?.parse::<u64>().ok()?.checked_mul(1024);
+            (kind == "file").then_some(Swap {
+                path: PathBuf::from(unescaped(name)),
+                bytes: bytes()?,
+                used: bytes()?,
+            })
+        })
+        .collect()
+}
+
+/// A name as the kernel wrote it, each `\` and three octal digits read
+/// back as the byte they stand for.
+fn unescaped(name: &str) -> std::ffi::OsString {
+    use std::os::unix::ffi::OsStringExt;
+    let bytes = name.as_bytes();
+    let mut read = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        let escaped = (bytes[at] == b'\\')
+            .then(|| bytes.get(at + 1..at + 4))
+            .flatten()
+            .and_then(|digits| std::str::from_utf8(digits).ok())
+            .and_then(|digits| u8::from_str_radix(digits, 8).ok());
+        if let Some(byte) = escaped {
+            read.push(byte);
+            at += 4;
+        } else {
+            read.push(bytes[at]);
+            at += 1;
+        }
+    }
+    std::ffi::OsString::from_vec(read)
+}
+
+/// One class of what a disk stores.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Class {
+    pub name: &'static str,
+    /// The bytes only this class holds: what deleting it gives back.
+    pub own: u64,
+    /// The bytes it holds that something outside it holds too.
+    pub shared: u64,
+    /// Where it is.
+    pub roots: Vec<PathBuf>,
+}
+
+/// The class swap files are counted in.
+pub const SWAP: &str = "swap files";
+
+/// A disk's account.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Account {
+    /// The path it was asked of.
+    pub path: PathBuf,
+    /// The filesystem's size, and what an unprivileged writer may still
+    /// use of it: what the guard's bands are read from.
+    pub size: u64,
+    pub free: u64,
+    /// Its own lines on Btrfs; none on another kind.
+    pub pool: Option<Pool>,
+    /// The swap files on it, which its swap class counts.
+    pub swap: Vec<Swap>,
+    pub classes: Vec<Class>,
+}
+
+impl Account {
+    /// The account of the filesystem `path` is on, its swap files taken
+    /// from `swaps`, the kernel's list (`/proc/swaps`).
+    pub fn read(path: &Path, swaps: &Path) -> io::Result<Account> {
+        let space = crate::sys::space(path)?;
+        let pool = crate::pool::btrfs_sysfs(path)?
+            .map(|sysfs| pool(&sysfs))
+            .transpose()?;
+        // A machine that swaps to no file, or keeps no such list as a Mac
+        // doesn't, has no swap file to count: the class is then left out.
+        let listed = fs::read_to_string(swaps).unwrap_or_default();
+        let here = crate::pool::pool(path)?;
+        let swap: Vec<Swap> = swap_files(&listed)
+            .into_iter()
+            .filter(|swap| crate::pool::pool(&swap.path).is_ok_and(|on| on == here))
+            .collect();
+        let classes = if swap.is_empty() {
+            Vec::new()
+        } else {
+            vec![Class {
+                name: SWAP,
+                own: swap.iter().map(|swap| swap.bytes).sum(),
+                shared: 0,
+                roots: swap.iter().map(|swap| swap.path.clone()).collect(),
+            }]
+        };
+        Ok(Account {
+            path: path.to_owned(),
+            size: space.total,
+            free: space.free,
+            pool,
+            swap,
+            classes,
+        })
+    }
+
+    /// What the guard counts as used: all that isn't free for files.
+    #[must_use]
+    pub fn used(&self) -> u64 {
+        self.size.saturating_sub(self.free)
+    }
+
+    /// The disk's own lines, which sum to its size: on Btrfs its devices'
+    /// size by what each kind of chunk stores and holds empty, anywhere
+    /// else what's used and what's free.
+    #[must_use]
+    pub fn lines(&self) -> Vec<(&'static str, u64)> {
+        let Some(pool) = self.pool else {
+            return vec![("used", self.used()), ("free for files", self.free)];
+        };
+        vec![
+            ("data stored", pool.data.stored),
+            ("data chunks' empty room", pool.data.empty()),
+            ("metadata stored", pool.metadata.stored),
+            ("metadata chunks' empty room", pool.metadata.empty()),
+            ("system chunks", pool.system.cut),
+            ("unallocated", pool.unallocated()),
+        ]
+    }
+
+    /// What the classes divide: the data a Btrfs disk stores, or all
+    /// that's used on another kind.
+    #[must_use]
+    pub fn divided(&self) -> u64 {
+        self.pool
+            .map_or_else(|| self.used(), |pool| pool.data.stored)
+    }
+
+    /// What no class has counted, the remainder the account never hides.
+    #[must_use]
+    pub fn uncounted(&self) -> u64 {
+        let counted: u64 = self
+            .classes
+            .iter()
+            .map(|class| class.own + class.shared)
+            .sum();
+        self.divided().saturating_sub(counted)
+    }
+
+    /// The account as `disk-guard.account/1`.
+    #[must_use]
+    pub fn json(&self) -> Value {
+        let lines: Vec<Value> = self
+            .lines()
+            .into_iter()
+            .map(|(name, bytes)| json!({"name": name, "bytes": bytes}))
+            .collect();
+        let classes: Vec<Value> = self
+            .classes
+            .iter()
+            .map(|class| {
+                let roots: Vec<String> = class
+                    .roots
+                    .iter()
+                    .map(|root| root.to_string_lossy().into_owned())
+                    .collect();
+                json!({
+                    "name": class.name,
+                    "own_bytes": class.own,
+                    "shared_bytes": class.shared,
+                    "roots": roots,
+                })
+            })
+            .collect();
+        let swap: Vec<Value> = self
+            .swap
+            .iter()
+            .map(|swap| {
+                json!({
+                    "path": swap.path.to_string_lossy(),
+                    "bytes": swap.bytes,
+                    "used_bytes": swap.used,
+                })
+            })
+            .collect();
+        let btrfs = self.pool.map(|pool| {
+            json!({
+                "devices_bytes": pool.devices,
+                "unallocated_bytes": pool.unallocated(),
+                "data": pool.data.json(),
+                "metadata": pool.metadata.json(),
+                "system": pool.system.json(),
+            })
+        });
+        json!({
+            "schema": "disk-guard.account/1",
+            "path": self.path.to_string_lossy(),
+            "size_bytes": self.size,
+            "free_bytes": self.free,
+            "used_bytes": self.used(),
+            "lines": lines,
+            "btrfs": btrfs,
+            "divided_bytes": self.divided(),
+            "classes": classes,
+            "uncounted_bytes": self.uncounted(),
+            "swap_files": swap,
+        })
+    }
+}

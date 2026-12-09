@@ -1214,15 +1214,19 @@ def a_pass_that_cant_keep_what_it_read_lays_its_list_and_fails(kept: Kept) -> No
         # to be kept, and it leaves no half of a record behind.
         assert " files read\n" in unkept.stdout, unkept.stdout
         last = unkept.stdout.splitlines()[-1]
-        assert f"{FAILED}: {record}: " in last, last
-        assert "Is a directory" in last, last
+        assert last.endswith(f"{FAILED}: {record}: Is a directory"), last
         assert [path.name for path in record.parent.iterdir()] == [record.name]
-    # With nothing kept, a quest left as it stood is read again, and why is said where
-    # failures are.
+    # Why is said where failures are.
     unkept = kept.run(*seen)
     assert unkept.returncode == 1, unkept.stderr
-    assert " 1 files read\n" in unkept.stdout, unkept.stdout
-    assert f"{FAILED}: {record}: " in unkept.stderr.splitlines()[-1], unkept.stderr
+    last = unkept.stderr.splitlines()[-1]
+    assert last.endswith(f"{FAILED}: {record}: Is a directory"), unkept.stderr
+    # With nothing in the way a pass keeps what it reads again: the one after reads nothing.
+    record.rmdir()
+    for read in (1, 0):
+        kept_now = kept.run(*seen)
+        assert kept_now.returncode == 0, kept_now.stderr
+        assert f" {read} files read\n" in kept_now.stdout, kept_now.stdout
     # Nor can it where the folder it would be kept in is no folder.
     nowhere = kept.root / "full" / "seen.json"
     nowhere.parent.write_text("")
@@ -1230,21 +1234,24 @@ def a_pass_that_cant_keep_what_it_read_lays_its_list_and_fails(kept: Kept) -> No
     unkept = kept.run("--seen", str(nowhere))
     assert (unkept.returncode, kept.listed()[OPEN]["open"]) == (1, 1)
     assert "what this pass read can't be kept" in unkept.stderr
-    assert f"{FAILED}: {nowhere}: " in unkept.stderr.splitlines()[-1], unkept.stderr
+    last = unkept.stderr.splitlines()[-1]
+    # What is in the way is named, and that is the folder here and not the record.
+    assert last.endswith(f"{FAILED}: {nowhere.parent}: File exists"), unkept.stderr
 
 
 def a_failed_pass_ends_on_why_wherever_its_other_words_go(kept: Kept) -> None:
     record = kept.root / "state" / "seen.json"
     record.mkdir(parents=True)
-    kept.quest(OPEN, readme(OPEN, "Listed", "- [ ] 1. First"))
     # Started with nowhere to say what it laid, or somewhere that takes none of it, a pass
     # that can't keep what it read still lays its list, fails as itself and ends on why.
-    for where in (">&-", ">/dev/full"):
+    for boxes, where in enumerate((">&-", ">/dev/full"), 1):
+        kept.quest(OPEN, readme(OPEN, "Listed", *["- [ ] 1. Open"] * boxes))
         unkept = kept.run("--seen", str(record), through=("sh", "-c", f'exec "$@" {where}', "sh"))
+        # None of what it says of its list comes here: the shell's line sent it elsewhere.
         assert (unkept.returncode, unkept.stdout) == (1, ""), (where, unkept.stderr)
-        assert kept.listed()[OPEN]["open"] == 1
+        assert kept.listed()[OPEN]["open"] == boxes
         last = unkept.stderr.splitlines()[-1]
-        assert last.startswith(f"open-quests: {FAILED}: {record}: "), (where, unkept.stderr)
+        assert last == f"open-quests: {FAILED}: {record}: Is a directory", (where, unkept.stderr)
 
 
 def a_linked_folder_is_no_quests_own(kept: Kept) -> None:

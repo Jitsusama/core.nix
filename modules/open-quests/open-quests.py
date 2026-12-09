@@ -924,7 +924,10 @@ class Seen:
             lay(self.path, json.dumps(kept).encode(), 0o600)
         except OSError as why:
             print(f"open-quests: {NOT_KEPT}: {why}", file=sys.stderr)
-            self.unkept = str(why) or type(why).__name__
+            # Where the system was stopped, which may be the folder and not the record,
+            # and its few words for why.
+            at = why.filename2 or why.filename or self.path
+            self.unkept = f"{at}: {why.strerror or str(why)}"
 
 
 def there(name: str) -> bool:
@@ -1551,10 +1554,10 @@ def main() -> int:
         )
     if seen.unkept:
         # A pass that couldn't keep what it read has laid its list and fails all the same: a
-        # failed unit is seen, and one line among an hour's is not. Its last word is why,
-        # as the system gave it: a unit's state shows its last few lines and no more.
+        # failed unit is seen, and one line among an hour's is not. Its last word is where
+        # and why, in the system's few words: a unit's state shows its last lines, cut to fit.
         sent()
-        print(f"open-quests: {FAILED_UNKEPT}: {told.seen}: {seen.unkept}", file=sys.stderr)
+        print(f"open-quests: {FAILED_UNKEPT}: {seen.unkept}", file=sys.stderr)
     return int(bool(seen.unkept))
 
 

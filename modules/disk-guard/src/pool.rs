@@ -14,6 +14,20 @@ pub fn pool(path: &Path) -> io::Result<u64> {
     crate::linux::pool(path)
 }
 
+/// The sysfs directory of the Btrfs filesystem `path` is on, or none
+/// where it's on another kind or there's no sysfs to read, as in a build
+/// sandbox.
+#[cfg(target_os = "linux")]
+pub fn btrfs_sysfs(path: &Path) -> io::Result<Option<std::path::PathBuf>> {
+    crate::linux::btrfs_sysfs(path)
+}
+
+/// Anywhere else no filesystem is Btrfs.
+#[cfg(not(target_os = "linux"))]
+pub fn btrfs_sysfs(_path: &Path) -> io::Result<Option<std::path::PathBuf>> {
+    Ok(None)
+}
+
 /// The pool a filesystem's freed blocks go back to besides its own, when
 /// it's an image on another disk mounted to discard (`backing::image`), as
 /// a cargo build disk is: what it frees frees that disk too.
