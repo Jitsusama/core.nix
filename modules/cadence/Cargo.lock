@@ -19,6 +19,7 @@ name = "cadence"
 version = "0.1.0"
 dependencies = [
  "jiff",
+ "libc",
  "quarantine-list",
  "serde",
  "serde_json",

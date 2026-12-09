@@ -129,6 +129,20 @@ pub fn subvolume_within(parent: &Path, path: &Path) -> bool {
 /// filesystem, so the pool needn't be asked. A kernel that doesn't say
 /// which mount a directory is on lets nothing through.
 pub fn subvolume_beneath(parent: &std::os::fd::OwnedFd, child: &std::os::fd::OwnedFd) -> bool {
+    let writable = rustix::fs::accessat(
+        child,
+        ".",
+        rustix::fs::Access::WRITE_OK,
+        rustix::fs::AtFlags::empty(),
+    );
+    subvolume_on_the_mount(parent, child) && writable.is_ok()
+}
+
+/// Whether `child`, a directory opened beneath `parent` with a device
+/// number of its own, is a Btrfs subvolume reached through the same
+/// mount, whether or not it can be written. A kernel that doesn't say
+/// which mount a directory is on says so of none.
+pub fn subvolume_on_the_mount(parent: &std::os::fd::OwnedFd, child: &std::os::fd::OwnedFd) -> bool {
     let btrfs = |fd| rustix::fs::fstatfs(fd).is_ok_and(|stats| is_btrfs(&stats));
     let mount = |fd| {
         let wanted = rustix::fs::StatxFlags::MNT_ID;
@@ -137,16 +151,7 @@ pub fn subvolume_beneath(parent: &std::os::fd::OwnedFd, child: &std::os::fd::Own
             .filter(|stat| stat.stx_mask & wanted.bits() != 0)
             .map(|stat| stat.stx_mnt_id)
     };
-    let writable = rustix::fs::accessat(
-        child,
-        ".",
-        rustix::fs::Access::WRITE_OK,
-        rustix::fs::AtFlags::empty(),
-    );
-    btrfs(parent)
-        && btrfs(child)
-        && mount(parent).is_some_and(|id| mount(child) == Some(id))
-        && writable.is_ok()
+    btrfs(parent) && btrfs(child) && mount(parent).is_some_and(|id| mount(child) == Some(id))
 }
 
 /// Whether a filesystem's statistics say it's Btrfs. The kernel's type is

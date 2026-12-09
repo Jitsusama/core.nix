@@ -135,7 +135,11 @@
 # answers, and the guard's own cases skip where their folder isn't on it,
 # then by 9 that day for the machine's guard hearing a trash handed over
 # only from the account's guard's own unit and saying what it emptied:
-# only a booted machine's managers put each guard in its unit.
+# only a booted machine's managers put each guard in its unit, then by
+# 13 that day for a subvolume of root's in an idle build going by the
+# machine's guard and a read-only snapshot said as that: only root makes
+# a subvolume an account can't write, and only a booted kernel's Btrfs
+# tells a refused permission from a read-only snapshot.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -152,7 +156,7 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 46737;
+    vm-test-lines = 46750;
   };
   setOn = {
     duplicated-lines = "2026-12-07";

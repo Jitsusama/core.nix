@@ -24,6 +24,22 @@ function pickedFor(picks, query, thing, when) {
     picks[query] = answers;
 }
 
+// The table a file kept by what was typed, the picks' or the latches', as
+// Rank.js's byTyped makes one: empty where the file is, or holds no table,
+// and where it can't be read, which `unread` is told. Read here rather than
+// in Picks.qml, where no case reached it: with that read made plain, the
+// first pick for "constructor" after a start went onto Object itself and
+// every case stood (a council, 2026-12-09).
+function readTyped(text, unread) {
+    let read = null;
+    try {
+        read = JSON.parse(text || "{}");
+    } catch (error) {
+        unread(error);
+    }
+    return Rank.byTyped(read && typeof read === "object" ? read : {});
+}
+
 // How much each row's been picked lately, whatever for: key -> picks,
 // each faded as `fade` has it. A pick inside a step was of the step's own
 // row too, which is counted for what opened it, as Picks.qml's counts()

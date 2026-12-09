@@ -65,6 +65,21 @@ pub fn beneath(_parent: &OwnedFd, _child: &OwnedFd) -> bool {
     false
 }
 
+/// Whether `child`, opened beneath `parent` with a device number of its
+/// own, is a subvolume of the same filesystem reached through no mount,
+/// writable or not: what a removal asks, which tells one it may not
+/// write from one nobody can.
+#[cfg(target_os = "linux")]
+pub fn on_the_mount(parent: &OwnedFd, child: &OwnedFd) -> bool {
+    crate::linux::subvolume_on_the_mount(parent, child)
+}
+
+/// Anywhere else a change of device is a mount.
+#[cfg(not(target_os = "linux"))]
+pub fn on_the_mount(_parent: &OwnedFd, _child: &OwnedFd) -> bool {
+    false
+}
+
 /// A file's extents shared with other files, as where each lies on the
 /// disk and its length: on Linux, as `FIEMAP` maps them.
 #[cfg(target_os = "linux")]

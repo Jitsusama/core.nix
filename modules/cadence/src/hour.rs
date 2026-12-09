@@ -1458,14 +1458,15 @@ fn reports(since: i64) -> Vec<measures::Report> {
         .collect()
 }
 
-/// The looks put on Joel's list, each its own file; none where the list
-/// can't be read, so a missing folder doesn't read as nothing asked.
+/// The looks put on Joel's list, each the file named for its id; none
+/// where the list can't be read, so a missing folder doesn't read as
+/// nothing asked.
 fn looks(folder: &Path) -> Option<Vec<serde_json::Value>> {
-    let entries = fs::read_dir(folder).ok()?;
+    let texts = crate::looks::texts(folder)?;
     Some(
-        entries
-            .filter_map(|entry| fs::read_to_string(entry.ok()?.path()).ok())
-            .filter_map(|text| serde_json::from_str(&text).ok())
+        texts
+            .iter()
+            .filter_map(|text| serde_json::from_str(text).ok())
             .collect(),
     )
 }
