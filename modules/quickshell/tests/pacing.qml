@@ -636,6 +636,19 @@ QtObject {
                 + " acted 275 ms in: searching 60 | opening usable 340 ms from the ask, its"
                 + " longest stall 200 ms, 56 ms in: filling 190; usable only after a stall of"
                 + " 68 ms begun 272 ms in: on waking 20");
+        // The fill is the only stall, from 116 to 316, so the head names the
+        // one it waited out: a key heard at 250, inside it, is said there,
+        // and one heard at 316, as it ended, isn't.
+        const calmedHead = [332, 348, 364, 380, 396, 412, 428];
+        const headOf = heard => calmedHead.reduce((felt, at) => his(felt, at),
+            his(tick(Felt.begun(100), [116]), 316, heard));
+        check(failures, "where the head names the stall it waited out, the head says when he"
+            + " acted before its end, and not at its end",
+            [250, 316].map(heard => said(headOf(heard), { ranInto: "filling 190",
+                heldBy: "filling 190" })).join(" | "),
+            "opening usable 256 ms from the ask, its longest stall 200 ms, 56 ms in, he having"
+                + " acted 190 ms in: filling 190 | opening usable 256 ms from the ask, its"
+                + " longest stall 200 ms, 56 ms in: filling 190");
         check(failures, "one shut first says what was its own and when he picked",
             said(his(picked, 300), { now: 300, up: false, ranInto: "the drawer 160",
                 tail: "; its thread ran 150 ms of the stall" }),
