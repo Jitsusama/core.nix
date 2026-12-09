@@ -276,6 +276,11 @@ fn begins(asked: Asked<'_>, seed: &Seed, disk: &impl Disk) -> Result<Begins, Ref
         if let Some(name) = place_named(named, asked.cwd, disk) {
             return named_place(name, asked.home, disk);
         }
+        if asked.here
+            && let Some(spelled) = spelled_repository(named, asked.cwd, disk)
+        {
+            return in_spelled(spelled?, asked.home, disk);
+        }
         let named = lexical(&asked.cwd.join(named));
         if disk.resolved(&named) == home {
             return Err(Refusal::new(Code::NeedsFolder, home_refused()));
@@ -289,7 +294,7 @@ fn begins(asked: Asked<'_>, seed: &Seed, disk: &impl Disk) -> Result<Begins, Ref
         return Ok(Begins::at(named));
     }
     if let Seed::Link(link) = seed
-        && let Some(begins) = linked(link, asked.home, disk)
+        && let Some(begins) = linked(link, asked.home, disk)?
     {
         return Ok(begins);
     }
@@ -302,7 +307,7 @@ fn begins(asked: Asked<'_>, seed: &Seed, disk: &impl Disk) -> Result<Begins, Ref
         return Ok(Begins::at(asked.cwd.to_owned()));
     }
     if let Some(link) = seed.link_in_words()
-        && let Some(begins) = linked(link, asked.home, disk)
+        && let Some(begins) = linked(link, asked.home, disk)?
     {
         return Ok(begins);
     }
@@ -373,22 +378,131 @@ fn begun_in(place: &Place, all: &[Place]) -> Begins {
 }
 
 /// Where a sprout from `link` begins: in its repository's checkout here
-/// ([`checkout`]), else in a place's checkout fetching from it, in the
-/// deepest zone checked out there that the link's path lies in.
-fn linked(link: &str, home: &Path, disk: &impl Disk) -> Option<Begins> {
-    let repository = repository(link)?;
+/// ([`checkout`]), else in the one place's checkout fetching from it
+/// ([`fetched`]), in the deepest zone checked out there that the link's
+/// path lies in; none where no checkout is its.
+///
+/// # Errors
+///
+/// When several places' checkouts fetch from it.
+fn linked(link: &str, home: &Path, disk: &impl Disk) -> Result<Option<Begins>, Refusal> {
+    let Some(repository) = repository(link) else {
+        return Ok(None);
+    };
     let all = places::on(home, disk);
-    let found = checkout(&repository, home, disk).or_else(|| {
-        all.iter()
-            .filter(|place| place.kind == Kind::Checkout)
-            .find(|place| {
-                disk.origin(&place.folder)
-                    .is_some_and(|origin| fetches_from(&origin, &repository))
-            })
-            .map(|place| place.folder.clone())
-    })?;
+    let found = match checkout(&repository, home, disk) {
+        Some(found) => found,
+        None => match fetched(&repository, &all)? {
+            Some(found) => found,
+            None => return Ok(None),
+        },
+    };
     let path = after_repository(link);
-    Some(Begins::at(places::zone_of_link(&all, &found, &path)))
+    Ok(Some(Begins::at(places::zone_of_link(&all, &found, &path))))
+}
+
+/// The one place's checkout in `all` that fetches from `repository`, by
+/// the origin it lists; none where no place's does.
+///
+/// # Errors
+///
+/// When several do, naming each, since the node picks none of them.
+fn fetched(repository: &Repository<'_>, all: &[Place]) -> Result<Option<PathBuf>, Refusal> {
+    let fetching: Vec<&Place> = all
+        .iter()
+        .filter(|place| place.kind == Kind::Checkout)
+        .filter(|place| {
+            (place.origin.as_deref()).is_some_and(|said| is_repositorys(said, repository))
+        })
+        .collect();
+    match fetching.as_slice() {
+        [] => Ok(None),
+        [one] => Ok(Some(one.folder.clone())),
+        several => Err(Refusal::new(
+            Code::SeveralPlaces,
+            format!(
+                "several checkouts here fetch from {}, so say which: {}",
+                repository.said(),
+                several
+                    .iter()
+                    .map(|place| place.name.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        )),
+    }
+}
+
+/// The repository `named` spells as a tree's record does,
+/// `<host>:<owner>/<repo>`, where it isn't a folder in `cwd`: none where
+/// it is no such spelling.
+///
+/// The part before the colon is a host where it holds a dot, held to
+/// the letters an origin's host is ([`host_and_path`]), and the one word
+/// `github` is `github.com`, as the harness spells its repositories'
+/// keys; any other word is refused naming it, since no forge is guessed.
+fn spelled_repository<'a>(
+    named: &'a Path,
+    cwd: &Path,
+    disk: &impl Disk,
+) -> Option<Result<Repository<'a>, Refusal>> {
+    let said = named.to_str()?;
+    let (before, path) = said.split_once(':')?;
+    let (owner, name) = path.split_once('/')?;
+    let spelled = !before.is_empty()
+        && !before.contains('/')
+        && is_plain(owner)
+        && is_plain(name)
+        && !disk.is_folder(&cwd.join(named));
+    if !spelled {
+        return None;
+    }
+    let host = match before {
+        "github" => "github.com",
+        host if host.contains('.') && is_host(host) => host,
+        word => {
+            return Some(Err(Refusal::new(
+                Code::NoSuchPlace,
+                format!(
+                    "{word} in {said} is no host and no forge this node knows: name the \
+                     repository by its host, as `<host>:<owner>/<repo>`, or its folder"
+                ),
+            )));
+        }
+    };
+    Some(Ok(Repository {
+        host,
+        owner,
+        name,
+        spelled: Spelled::Tree,
+    }))
+}
+
+/// Where a sprout naming `repository` in a tree's spelling begins: in
+/// its checkout here ([`checkout`]), else in the one place's checkout
+/// fetching from it ([`fetched`]).
+///
+/// # Errors
+///
+/// When no checkout here is its, or several are.
+fn in_spelled(
+    repository: Repository<'_>,
+    home: &Path,
+    disk: &impl Disk,
+) -> Result<Begins, Refusal> {
+    if let Some(found) = checkout(&repository, home, disk) {
+        return Ok(Begins::at(found));
+    }
+    let all = places::on(home, disk);
+    fetched(&repository, &all)?.map(Begins::at).ok_or_else(|| {
+        Refusal::new(
+            Code::NoSuchPlace,
+            format!(
+                "no checkout here fetches from {}: `mycelium places` lists them",
+                repository.said()
+            ),
+        )
+    })
 }
 
 /// The plain steps of `link`'s path after its repository, as `tree`,
@@ -410,12 +524,32 @@ fn home_refused() -> String {
     "a session begun in a home folder has none of its repository's skills: name the repository's folder".to_owned()
 }
 
-/// A repository a link is on.
+/// A repository a start names.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Repository<'a> {
     host: &'a str,
     owner: &'a str,
     name: &'a str,
+    /// How it was named, which says how an origin is matched to it.
+    spelled: Spelled,
+}
+
+impl Repository<'_> {
+    /// It as a place says what its checkout fetches from.
+    fn said(&self) -> String {
+        format!("{}/{}/{}", self.host, self.owner, self.name).to_ascii_lowercase()
+    }
+}
+
+/// How a start named a repository.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Spelled {
+    /// By a link to it, `https://<host>/<owner>/<repo>/...`, whose owner
+    /// may be the last of a path of groups.
+    Link,
+    /// As a tree's record does, `<host>:<owner>/<repo>`, its owner and
+    /// name exactly.
+    Tree,
 }
 
 /// The repository `link` is on, for `https://<host>/<owner>/<repo>/...`,
@@ -430,7 +564,12 @@ fn repository(link: &str) -> Option<Repository<'_>> {
     [host, owner, name]
         .iter()
         .all(|part| is_plain(part))
-        .then_some(Repository { host, owner, name })
+        .then_some(Repository {
+            host,
+            owner,
+            name,
+            spelled: Spelled::Link,
+        })
 }
 
 fn is_plain(part: &str) -> bool {
@@ -464,17 +603,50 @@ fn checkout(repository: &Repository<'_>, home: &Path, disk: &impl Disk) -> Optio
 
 /// Whether a checkout fetching from `origin`, as
 /// `https://<host>/<owner>/<repo>.git` or `git@<host>:<owner>/<repo>`,
-/// is `repository`'s: its host is the repository's, compared whole,
-/// and its path ends in the owner and name, letter case aside.
+/// is `repository`'s ([`is_repositorys`]).
 fn fetches_from(origin: &str, repository: &Repository<'_>) -> bool {
-    let Some((host, path)) = host_and_path(origin) else {
+    origin_said(origin).is_some_and(|said| is_repositorys(&said, repository))
+}
+
+/// Whether a checkout saying it fetches from `said` ([`origin_said`]) is
+/// `repository`'s: its host is the repository's, compared whole, and its
+/// path is the owner and name, letter case aside, or for one a link
+/// names, ends in them.
+fn is_repositorys(said: &str, repository: &Repository<'_>) -> bool {
+    let Some((host, path)) = said.split_once('/') else {
         return false;
     };
-    let path = path.trim_end_matches('/').to_ascii_lowercase();
-    let path = path.strip_suffix(".git").unwrap_or(&path);
     let owned = format!("{}/{}", repository.owner, repository.name).to_ascii_lowercase();
     host.eq_ignore_ascii_case(repository.host)
-        && (path == owned || path.ends_with(&format!("/{owned}")))
+        && (path == owned
+            || (repository.spelled == Spelled::Link && path.ends_with(&format!("/{owned}"))))
+}
+
+/// The most bytes a place says of what its checkout fetches from.
+const ORIGIN_SAID_MOST: usize = 512;
+
+/// What a checkout fetching from `origin` says it fetches from: its host
+/// and path ([`host_and_path`]), as `<host>/<owner>/<repo>`, lower-cased,
+/// a trailing `/` and `.git` left off, at most [`ORIGIN_SAID_MOST`]
+/// bytes; none where it doesn't read so, or a step of its path is no
+/// plain name. Never the origin's own words, since a remote's URL may
+/// hold a name and a secret before its host, and what a place says is
+/// read by surfaces and written to logs.
+#[must_use]
+pub fn origin_said(origin: &str) -> Option<String> {
+    let (host, path) = host_and_path(origin)?;
+    let path = path.trim_end_matches('/').to_ascii_lowercase();
+    let path = path.strip_suffix(".git").unwrap_or(&path);
+    let said = format!("{}/{path}", host.to_ascii_lowercase());
+    let plain = path.split('/').all(is_plain);
+    (plain && said.len() <= ORIGIN_SAID_MOST).then_some(said)
+}
+
+fn is_host(host: &str) -> bool {
+    !host.is_empty()
+        && host
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
 }
 
 /// The host `origin` fetches from and the path after it, where it is
@@ -485,12 +657,6 @@ fn fetches_from(origin: &str, repository: &Repository<'_>) -> bool {
 fn host_and_path(origin: &str) -> Option<(&str, &str)> {
     fn without_user(at: &str) -> &str {
         at.rsplit_once('@').map_or(at, |(_, host)| host)
-    }
-    fn is_host(host: &str) -> bool {
-        !host.is_empty()
-            && host
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
     }
     if let Some((_, rest)) = origin.split_once("://") {
         let (authority, path) = rest.split_at(rest.find(['/', '?', '#'])?);
@@ -1839,7 +2005,10 @@ pub(crate) mod tests {
     fn a_link_fetched_by_several_checkouts_is_refused_naming_each() {
         let pull = link("https://example.org/owner/skiff/pull/7");
         let disk = Held::default()
-            .fetching("/home/kestrel/src/one", "https://example.org/owner/skiff.git")
+            .fetching(
+                "/home/kestrel/src/one",
+                "https://example.org/owner/skiff.git",
+            )
             .fetching("/home/kestrel/src/two", "git@example.org:owner/skiff")
             .fetching("/home/kestrel/src/tern", "https://example.org/owner/tern");
         let refused = folder(asked(None, Path::new("/home/kestrel")), &pull, &disk)
@@ -1850,7 +2019,10 @@ pub(crate) mod tests {
         }
         assert!(!refused.why.contains("tern"), "{}", refused.why);
         let one = Held::default()
-            .fetching("/home/kestrel/src/one", "https://example.org/owner/skiff.git")
+            .fetching(
+                "/home/kestrel/src/one",
+                "https://example.org/owner/skiff.git",
+            )
             .fetching("/home/kestrel/src/tern", "https://example.org/owner/tern");
         assert_eq!(
             folder(asked(None, Path::new("/home/kestrel")), &pull, &one),
@@ -1873,7 +2045,10 @@ pub(crate) mod tests {
     #[test]
     fn a_repository_in_a_trees_spelling_begins_in_the_checkout_fetching_it() {
         let disk = Held::default()
-            .fetching("/home/kestrel/src/one", "https://example.org/owner/skiff.git")
+            .fetching(
+                "/home/kestrel/src/one",
+                "https://example.org/owner/skiff.git",
+            )
             .fetching("/home/kestrel/src/tern", "https://example.org/owner/tern");
         assert_eq!(
             in_repository("example.org:owner/skiff", &disk),
@@ -1884,8 +2059,8 @@ pub(crate) mod tests {
             Ok(PathBuf::from("/home/kestrel/src/one")),
             "letter case aside"
         );
-        let forge = Held::default()
-            .fetching("/home/kestrel/src/one", "git@github.com:owner/skiff.git");
+        let forge =
+            Held::default().fetching("/home/kestrel/src/one", "git@github.com:owner/skiff.git");
         assert_eq!(
             in_repository("github:owner/skiff", &forge),
             Ok(PathBuf::from("/home/kestrel/src/one")),
@@ -1915,7 +2090,10 @@ pub(crate) mod tests {
             refused.why
         );
         let several = Held::default()
-            .fetching("/home/kestrel/src/one", "https://example.org/owner/skiff.git")
+            .fetching(
+                "/home/kestrel/src/one",
+                "https://example.org/owner/skiff.git",
+            )
             .fetching("/home/kestrel/src/two", "git@example.org:owner/skiff");
         let refused = in_repository("example.org:owner/skiff", &several)
             .expect_err("two checkouts fetch from it");
@@ -1927,8 +2105,10 @@ pub(crate) mod tests {
 
     #[test]
     fn a_trees_spelling_with_a_forge_word_it_doesnt_know_is_refused_naming_it() {
-        let disk = Held::default()
-            .fetching("/home/kestrel/src/one", "https://example.org/owner/skiff.git");
+        let disk = Held::default().fetching(
+            "/home/kestrel/src/one",
+            "https://example.org/owner/skiff.git",
+        );
         for said in ["forge:owner/skiff", "local:owner/skiff"] {
             let refused = in_repository(said, &disk).expect_err(said);
             assert_eq!(refused.code, Code::NoSuchPlace, "{said}");

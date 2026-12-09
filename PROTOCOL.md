@@ -9761,7 +9761,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach"}}` |
 | `{"Takes": {"starts", "ordered", "proven"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
 | `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "model"}}` | `{"Started": {"machine", "held", "folder", "attach"}}`, as for `"Start"`, or `{"Refused": {"code", "why"}}` |
-| `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut"}]}`, where work can begin, as the asker sees the disk |
+| `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds"}}`, the folders the node was started with |
 | `{"Hypha": {"quest", "document", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)); `asked_by`, `{"machine", "by"}`, is who asked as the end of a link says, for the log alone, and absent where a client asks for itself |
 | `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened"}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first; answered only to the node's own process and for a machine a link it keeps in that process reaches, at once as yet |
@@ -13930,12 +13930,26 @@ disk from `cwd`, where the asker says it is, and an agent's is refused.
 `folder` may instead name a place, as `"Places"` lists them: a zone by
 its path, `//<path>`, a checkout from `~`, as `~/src/skiff`, or one
 plain name that isn't a folder where the asker is, which is the last
-step of exactly one place's name, as `reef` names `//system/reef`. A
+step of exactly one place's name, as `reef` names `//system/reef`.
+`folder` may also name a repository as a tree's record spells it,
+`<host>:<owner>/<repo>`, owner and name each a plain name, where that
+isn't a folder where the asker is: the part before the colon is a host
+where it holds a dot, held to an origin's host letters, and the one
+word `github` is `github.com`, as the harness spells its keys; any
+other word is refused as `no_such_place` naming it. It begins in
+`~/src/<host>/<owner>/<repo>` where that is a folder, else in
+`~/src/<repo>` or the one place's checkout whose `origin` is
+`<host>/<owner>/<repo>` exactly, and is refused as `no_such_place`
+where none is, or `several_places` naming each checkout where several
+are. A
 zone checked out begins in it; one not checked out begins at its
 checkout's top, the session told to work in a tree of its own that has
 the zone, since checking it out there changes the tree for everyone in
 it. With no folder named, a link to a repository no checkout under
-`~/src` holds begins in a place's checkout that fetches from it, and a
+`~/src` holds begins in the one place's checkout whose `origin` is its
+host, owner and name, or a path of groups ending in the owner and name,
+and is refused as `several_places` naming each checkout where several
+are, never one picked; and a
 link's `tree/<ref>/<path>` or `blob/<ref>/<path>` begins in the deepest
 zone checked out there that the path lies in. Words asked from no
 repository that hold exactly one link, a word opening `https://` or
@@ -13970,7 +13984,15 @@ JSON object whose keys are `//<path>`, each step a plain name, read up
 to 8 MiB. `name` is a zone's path, or a checkout's folder from `~`;
 `kind` is `checkout` or `zone`; `out` is true for a zone not checked
 out, and only then `checkOut` says the command that checks it out
-(`git -C <checkout> sparse-checkout add <path>`). `mycelium places`
+(`git -C <checkout> sparse-checkout add <path>`). A checkout's
+`origin` says the repository it fetches from, as
+`<host>/<owner>/<repo>`, its host and path as the checkout's `origin`
+remote is read (`scheme://[user@]host[:port]/path` or scp-like
+`[user@]host:path`), lower-cased, a trailing `/` and `.git` left off,
+every step a plain name, at most 512 bytes, and is left out where it
+doesn't read so: never the remote's own words, so a name or a secret
+before its host is never said. Each checkout's remote is read as it is
+listed, one after another, and none is kept. `mycelium places`
 prints it. A node from before
 `"Sprout"` answers `not a request: unknown variant` naming it, and
 `mycelium sprout` then asks for the `"Start"` it judged.

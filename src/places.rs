@@ -53,16 +53,26 @@ pub struct Place {
     /// The command that checks it out, where it isn't.
     #[serde(default, rename = "checkOut", skip_serializing_if = "Option::is_none")]
     pub check_out: Option<String>,
+    /// The repository a checkout fetches from, as `<host>/<owner>/<repo>`
+    /// ([`crate::sprout::origin_said`]), never its origin's own words;
+    /// none for a zone, or where its origin doesn't read so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
 }
 
 /// Every place on `disk` under `home`: each checkout, then the zones its
 /// manifest names, sorted by name within each checkout.
+///
+/// Each checkout's origin is read as it is listed, one after another, so
+/// a listing starts one process a checkout and never several at once;
+/// none is kept.
 #[must_use]
 pub fn on(home: &Path, disk: &impl Disk) -> Vec<Place> {
     let mut places = Vec::new();
     for checkout in checkouts(home, disk) {
         places.push(Place {
             name: named(&checkout, home),
+            origin: (disk.origin(&checkout).as_deref()).and_then(crate::sprout::origin_said),
             folder: checkout.clone(),
             kind: Kind::Checkout,
             out: false,
@@ -142,6 +152,7 @@ fn zones(checkout: &Path, disk: &impl Disk) -> Vec<Place> {
                 name: name.clone(),
                 kind: Kind::Zone,
                 out,
+                origin: None,
             })
         })
         .collect();
@@ -372,7 +383,10 @@ pub(crate) mod tests {
     #[test]
     fn a_checkout_says_the_host_owner_and_name_it_fetches_from() {
         for (origin, said) in [
-            ("https://example.org/owner/skiff.git", "example.org/owner/skiff"),
+            (
+                "https://example.org/owner/skiff.git",
+                "example.org/owner/skiff",
+            ),
             ("git@Example.org:Owner/Skiff.git", "example.org/owner/skiff"),
             (
                 "ssh://git@example.org:22/group/owner/skiff/",
