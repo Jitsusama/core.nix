@@ -16,9 +16,13 @@ or launchd, and [`home.nix`][2] the account's.
   before the next band arrives. Btrfs pools are one filesystem however many
   subvolumes they hold. A writable subvolume reached through the same mount, as
   the work broker clones each tree, is walked into and reclaimed from as any
-  folder is, and one that is itself what goes, as each quest's scratch is
-  made, goes whole; a mount, a read-only snapshot and a subvolume inside a
-  build or a scratch aren't. A filesystem in an image on another, mounted
+  folder is, and one that is what goes or lies in it, as each quest's
+  scratch is made and as a work snapshot moved into one does, goes whole;
+  a mount and a read-only snapshot aren't, and a removal that meets one
+  ends there, saying "another filesystem". Emptying stopped at every
+  subvolume until 9 December, when a laptop's guard had three trashes,
+  each holding a subvolume, that it had failed to empty on the 3rd and 4th.
+  A filesystem in an image on another, mounted
   from a loop device to discard, as cargo's build disk is, frees its host as
   it frees itself: a pass reaching for room on the host is offered what the
   image holds too, by the host's band, and syncs the image before it
