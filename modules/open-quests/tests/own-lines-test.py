@@ -223,6 +223,8 @@ def a_secret_said_is_withheld_and_a_long_line_is_cut(said: Said) -> None:
     token = "gh" + "p" + "_" + "A1b2C3d4" * 3
     long = "word " * 200
     unseen = "\u200b"
+    green = "\x1b[32mgreen\x1b[0m"
+    linked = "\x1b]8;;https://example.org\x1b\\linked\x1b]8;;\x07"
     said.day(
         DAY,
         line(f"use {token} for it"),
@@ -245,7 +247,34 @@ def a_secret_said_is_withheld_and_a_long_line_is_cut(said: Said) -> None:
         # An order astride the last mark a pass goes through is not taken whole, so the
         # head of a token before it never goes out alone.
         line(f"{unseen * (MOST_GONE_THROUGH - 11)}{token[:8]}\x1b[0m{token[8:]}"),
-        line("\x1b[32mgreen\x1b[0m and \x1b]8;;https://example.org\x1b\\linked\x1b]8;;\x07 words"),
+        # What reads as an order may be words to what shows it, so a line is weighed in
+        # every reading: one order may take a token's first letter where another hides
+        # the rest, on a page or in a terminal.
+        line(f"use \x1b[0m\x1b{token} for it"),
+        line(f"use \x1b[{token[:12]}\x1b[0m{token[12:]} for it"),
+        # An order's own marks are read as a page shows them, less what shows as nothing.
+        line(f"a title \x1b]{token[:9]}{unseen}{token[9:]}\x07 and words"),
+        # And a tab in them as the space it shows as, which sets a token off as one.
+        line(f"use \x1b]0;a\t{token[0]}\x07{token[1:]} for it"),
+        # A mark that is nothing to a terminal sets words apart on a page, in an order or
+        # out of one, and one that sets them apart there is nothing elsewhere: both are read.
+        line(f"run it\x0c{token}"),
+        line(f"use \x1b]0;a\x0b{token[0]}\x07{token[1:]} for it"),
+        line(f"use {token[:9]}\x1c{token[9:]} for it"),
+        line(f"use \x1b]0;{token[:9]}\x1f{token[9:]}\x07 for it"),
+        # Such a mark is a code, counted with the orders, and goes out as nothing.
+        line("fed\x0conce \x1b[32mand green"),
+        line("fed\x0cthree\x0btimes\x1cover"),
+        line("titled \x1b]0;a\x0cb\x0bc\x07 and fed twice in it"),
+        line(f"{green} words"),
+        line(f"{linked} words"),
+        # A line of more orders than a word in a colour takes is withheld as that, however
+        # many, since each more doubles its readings: a line of nothing else among them.
+        line(f"{green} and {linked} words"),
+        line(f"{green} and \x1b[1mbold"),
+        line(("\x1b]" + "a=" * 126 + "\x07") * 250),
+        # What an order longer than a title or an address would hide are words, and go out.
+        line(f"\x1b]{'w' * 300}\x07 after"),
         # And words that show as nothing for longer than a pass goes through are withheld.
         line(f"{unseen * 70_000}{token}"),
         line("y" * MOST),
@@ -254,18 +283,28 @@ def a_secret_said_is_withheld_and_a_long_line_is_cut(said: Said) -> None:
     )
     assert said.run().returncode == 0
     token_said, split, cut, straddles, behind, coloured, recoloured, *rest = said.lines()
-    reset, eaten, unsigned, astride, plain, far, whole, over, whole_as_shown = rest
-    reason = "it holds something shaped like a secret"
-    secrets = [token_said, split, straddles, behind, coloured, recoloured, far]
-    secrets += [reset, eaten, unsigned, astride]
-    for withheld in secrets:
-        assert (withheld.get("withheld"), withheld.get("text")) == (reason, None), withheld
-    assert plain["text"] == "green and linked words"
+    reset, eaten, unsigned, astride, head_eaten, rest_hidden, titled, tabbed, *rest = rest
+    fed, fed_in_an_order, parted, parted_in_an_order, fed_once, fed_often, fed_in_it, *rest = rest
+    in_green, in_a_link, both, three, all_orders, long_order, far, *rest = rest
+    whole, over, whole_as_shown = rest
+    secrets = [token_said, split, straddles, behind, coloured, recoloured]
+    secrets += [reset, eaten, unsigned, head_eaten, rest_hidden, titled, tabbed]
+    secrets += [fed, fed_in_an_order, parted, parted_in_an_order]
+    ordered = "it holds more of a terminal's control codes than the 2 a line is weighed with"
+    too_far = "it shows as nothing for longer than a line is gone through"
+    withheld = [(one, "it holds something shaped like a secret") for one in secrets]
+    withheld += [(one, ordered) for one in (both, three, all_orders, fed_often, fed_in_it)]
+    withheld += [(one, too_far) for one in (astride, far)]
+    for one, reason in withheld:
+        assert (one.get("withheld"), one.get("text")) == (reason, None), one
+    assert (in_green["text"], in_a_link["text"]) == ("green words", "linked words")
+    assert fed_once["text"] == "fedonce and green"
+    assert long_order["text"] == f"{'w' * 300} after"
     assert (cut["text"], cut["cut"]) == (long[:MOST], True)
     assert (whole["text"], whole.get("cut")) == ("y" * MOST, None)
     assert (over["text"], over.get("cut")) == ("z" * MOST, True)
     assert (whole_as_shown["text"], whole_as_shown.get("cut")) == ("v" * MOST, None)
-    assert said.told()["withheld"] == len(secrets)
+    assert said.told()["withheld"] == len(withheld)
     assert said.written().count(token[1:8].encode()) == 0, "part of a token was written"
 
 
@@ -339,15 +378,24 @@ def half_a_pair_of_marks_costs_a_pass_nothing(said: Said) -> None:
     said.quest(WORKED)
     # As JavaScript writes half of an emoji a paste was cut through: an escape no file can hold.
     half = json.dumps(line("cut here ")).replace("cut here ", "cut here \\ud83d")
+    said.day(DAY, half, line("whole"))
+    done = said.run()
+    assert done.returncode == 0, done.stderr
+    assert [one["text"] for one in said.lines()] == ["cut here ?", "whole"]
+    assert said.told()["torn"] == 0
+
+
+def a_day_is_read_as_the_text_its_bytes_are(said: Said) -> None:
+    said.quest(WORKED)
     # Words written as themselves, as the harness writes them, are read as they are.
     wide = json.dumps(line("caf\u00e9 \u2615 \U0001f600"), ensure_ascii=False)
-    path = said.day(DAY, half, wide, line("whole"))
+    path = said.day(DAY, wide)
     # And a byte that is no text costs its line only that mark.
     with path.open("ab") as record:
         record.write(json.dumps(line("torn XX here")).encode().replace(b"XX", b"\xff") + b"\n")
     done = said.run()
     assert done.returncode == 0, done.stderr
-    texts = ["cut here ?", "caf\u00e9 \u2615 \U0001f600", "whole", "torn \ufffd here"]
+    texts = ["caf\u00e9 \u2615 \U0001f600", "torn \ufffd here"]
     assert [one["text"] for one in said.lines()] == texts
     assert said.told()["torn"] == 0
 
@@ -443,7 +491,8 @@ def a_record_that_is_there_and_cant_be_gone_through_is_said_as_that(said: Said) 
     done = said.run()
     assert done.returncode == 0, done.stderr
     assert (said.told()["there"], said.told()["said"], said.told()["unread"]) == (True, 0, 1)
-    assert "what was said is not all listed: it is no folder of its own" in done.stderr, done.stderr
+    why = f"what was said in {said.record} is not all listed: it is no folder of its own"
+    assert why in done.stderr, done.stderr
     assert "0 lines said over 0 days" in done.stdout, done.stdout
     # Nor is a link to nowhere, or a file where the folder would be, opened or taken as none.
     for astray in ("nowhere", "a file"):
@@ -468,7 +517,7 @@ def a_record_that_is_there_and_cant_be_gone_through_is_said_as_that(said: Said) 
             said.record.chmod(0o700)
         assert done.returncode == 0, done.stderr
         assert (said.told()["there"], said.told()["said"], said.told()["unread"]) == (True, 0, 1)
-        assert "what was said is not all listed: Permission denied" in done.stderr, done.stderr
+        assert "is not all listed: Permission denied" in done.stderr, done.stderr
     else:
         print("not run as this account: a folder it may not list is refused")
     # A folder of as many names as a pass goes through is gone through whole, and of one
@@ -479,10 +528,18 @@ def a_record_that_is_there_and_cant_be_gone_through_is_said_as_that(said: Said) 
     assert done.returncode == 0, done.stderr
     assert [one["text"] for one in said.lines()] == ["behind a closed door"]
     assert (said.told()["unread"], said.told()["other"]) == (0, MOST_NAMES - 1)
-    (said.record / "one more").touch()
+    # With one name more than that, each a day's file of one line, the names reached are
+    # read as any are, whichever was not: the newest files of them, and the rest counted.
+    one = json.dumps(line("one of many")) + "\n"
+    for at in range(MOST_NAMES - 1):
+        (said.record / f"note-{at}").write_text(one)
+        (said.record / f"note-{at}").rename(said.record / f"{DAY}-from-room-{at}.jsonl")
+    (said.record / f"{DAY}-from-one-more.jsonl").write_text(one)
     done = said.run()
     assert done.returncode == 0, done.stderr
-    assert said.told()["unread"] == 1
+    told = said.told()
+    counts = (MOST_DAYS_FILES, 1 + MOST_NAMES - MOST_DAYS_FILES, 0)
+    assert (told["said"], told["unread"], told["other"]) == counts, told
     assert f"it holds more than {MOST_NAMES} names" in done.stderr, done.stderr
 
 
@@ -520,6 +577,7 @@ def main() -> None:
         the_last_days_by_the_clock_go_out,
         what_is_no_line_of_the_record_is_counted_and_goes_nowhere,
         half_a_pair_of_marks_costs_a_pass_nothing,
+        a_day_is_read_as_the_text_its_bytes_are,
         a_days_newest_lines_go_and_the_rest_are_counted,
         a_pass_reads_so_many_files_and_sends_so_many_lines,
         a_day_that_cant_be_read_is_counted_and_costs_only_itself,

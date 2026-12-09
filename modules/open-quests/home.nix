@@ -229,8 +229,10 @@ in
       size and SHA-256, `open-quests-a-00.json` and on, each a list of
       quests under 200 KiB, and `open-quests-ended-a.json`, the ids of
       the quests that have ended. A quest marked `documents: home` gets
-      its id and a count alone, and a line holding something shaped like
-      a secret is counted and its words withheld. With them go
+      its id and a count alone. A line holding something shaped like a
+      secret, or more of a terminal's control codes than are weighed, or
+      showing as nothing for longer than is gone through, is counted and
+      its words withheld, saying which. With them go
       `open-quests-lines-a-00.json` and on, named by the index's
       `lines`: what the person said to sessions on this machine these
       last three days, as the harness records it, each with when, its
