@@ -408,10 +408,12 @@ one changing a file of merge-net's that judges this: `gits.rs`, or under
 `earlier/` its `critical.rs`, `patch.rs`, `pins.rs`, `same.rs`, `seen.rs`
 or `under.rs`.
 
-Source is a file whose name ends `.rs`, `.qml`, `.js` or `.py`. No
-fetcher and no lock reads one, and on 9 December a stand-in's JSON
-answer in a Rust test, a string with a `url` in it, held its head for
-a round with no outside code in it to read.
+Source is a file whose name ends `.rs`, `.qml`, `.js`, `.mjs`, `.ts` or
+`.py`. A line of one sets a pin only where it holds the word `fetch`
+too, as a Nix expression a program hands to nix does: on 9 December a
+stand-in's JSON answer in a Rust test, a string with a `url` in it, held
+its head for a round with no outside code in it to read. A fetcher's
+arguments written a line apart from its name go unread there.
 
 A head that meets main at more than one commit, as one stacked on a change
 that landed after the head took main in, is judged by what it lands: main

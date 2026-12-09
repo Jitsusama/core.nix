@@ -156,23 +156,39 @@ pub(super) fn sets_a_pin(line: &str) -> bool {
         })
 }
 
-/// The kinds of file no line of which sets a pin, by the ending of
-/// the name as written: source in Rust, QML, JavaScript and Python. A
-/// pin is a line a fetcher or a lock reads, and these are written for
-/// neither. On 9 December a stand-in's JSON answer in a Rust test, a
-/// string holding `"url": "https://…"`, read as a pin and held its
-/// head for a round that had no outside code in it to read, while the
-/// same line stood on main in another test. What a writer loses by
-/// this is known: Nix can read any file's text, so a pin hidden in
-/// one of these would go unread, beside the Nix that reads it out by
-/// a form no key here reads either.
-const NO_PINS: [&str; 4] = ["rs", "qml", "js", "py"];
+/// The kinds of file a line of which sets a pin only where it names a
+/// fetcher, by the ending of the name as written: source in Rust, QML,
+/// JavaScript, TypeScript and Python. A pin is a line a fetcher or a
+/// lock reads, and these are written for neither: `self.url = url;`
+/// is a line of any of them. On 9 December a stand-in's JSON answer in
+/// a Rust test, a string holding `"url": "https://…"`, read as a pin
+/// and held its head for a round that had no outside code in it to
+/// read, while the same line stood on main in another test.
+///
+/// Programs here do hand Nix an expression to evaluate, written as a
+/// string of their own, so a line of source that sets a pin's key and
+/// holds the word `fetch`, as `fetchurl`, `fetchTree` and
+/// `fetchFromGitHub` do, is still read. What a writer loses is known:
+/// a fetcher's arguments written a line apart from its name go
+/// unread, and Nix can read any file's text, so a pin hidden in one of
+/// these would too, beside the Nix that reads it out by a form no key
+/// here reads either.
+const SOURCE: [&str; 6] = ["rs", "qml", "js", "mjs", "ts", "py"];
 
-/// Whether a line of `file` can set a pin: any file's but source of a
-/// [`NO_PINS`] kind. A name git quotes ends in the quote, and can.
-pub(super) fn may_pin(file: &str) -> bool {
+/// Whether `file` is source of a [`SOURCE`] kind. Git ends a name
+/// that holds a space with a tab, which is no part of it; a name git
+/// quotes ends in the quote, and is taken as no source.
+fn is_source(file: &str) -> bool {
+    let file = file.strip_suffix('\t').unwrap_or(file);
     let kind = Path::new(file).extension().and_then(|kind| kind.to_str());
-    !kind.is_some_and(|kind| NO_PINS.contains(&kind))
+    kind.is_some_and(|kind| SOURCE.contains(&kind))
+}
+
+/// Whether `line`, one of `file`'s, sets a pin there: as
+/// [`sets_a_pin`] reads it, and in source only where it names a
+/// fetcher too.
+pub(super) fn pins_in_file(file: &str, line: &str) -> bool {
+    sets_a_pin(line) && (!is_source(file) || line.contains("fetch"))
 }
 
 /// Whether `file` is one that pins outside code whatever its lines say:

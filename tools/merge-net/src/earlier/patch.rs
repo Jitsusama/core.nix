@@ -9,7 +9,7 @@
 
 use std::path::Path;
 
-use super::same::{may_pin, sets_a_pin};
+use super::same::pins_in_file;
 use crate::git_at;
 
 /// Each line `commit` adds from `base`, in the repo at `repo`, that sets
@@ -48,8 +48,8 @@ pub(super) fn added_pins(
 }
 
 /// Each added line of `diff`, a patch with no line of context, that
-/// sets a pin, with its file; none of a file whose kind sets no pin
-/// (`same::may_pin`). A line that is neither a hunk's own, by
+/// sets a pin, with its file; of source, only one that names a
+/// fetcher (`same::pins_in_file`). A line that is neither a hunk's own, by
 /// its header's count, nor one git puts between hunks is where the
 /// patch can't be followed: a line of context, which an asker's
 /// config once put in, ran a count long and let the pin after it
@@ -84,8 +84,7 @@ fn pins_in(diff: &str) -> Result<Vec<(String, String)>, String> {
         };
         *side = side.checked_sub(1).ok_or_else(|| lost(line))?;
         if let Some(added) = line.strip_prefix('+')
-            && may_pin(file)
-            && sets_a_pin(added)
+            && pins_in_file(file, added)
         {
             pins.push((file.to_owned(), added.trim().to_owned()));
         }

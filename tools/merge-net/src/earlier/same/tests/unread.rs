@@ -265,11 +265,11 @@ fn a_pin_is_a_key_given_a_value() {
 #[test]
 fn an_unread_head_of_ours_merges_on_its_gate() {
     let repo = pinned_then_put_back("taken-ours");
-    fs::write(repo.join("src.rs"), "let url = base.join(\"x\");\n").unwrap();
+    fs::write(repo.join("words.txt"), "let url = base.join(\"x\");\n").unwrap();
     let head = committed(&repo, "ours");
     let told = taken(
         &repo,
-        (&head, "main", &["module.nix", "src.rs"]),
+        (&head, "main", &["module.nix", "words.txt"]),
         &unmerged(),
     );
     let Ok(Some(said)) = &told else {
@@ -371,7 +371,7 @@ fn a_head_past_a_commit_a_round_read_by_nothing_that_pins_merges_on_its_gate() {
     let (repo, read) = pins::tests::pinned_to_b("taken-under", Some("module.nix"));
     fs::write(repo.join("notes.nix"), "# the url = below is main's\n").unwrap();
     committed(&repo, "a comment");
-    fs::write(repo.join("src.rs"), "let url = base.join(\"x\");\n").unwrap();
+    fs::write(repo.join("words.txt"), "let url = base.join(\"x\");\n").unwrap();
     let head = committed(&repo, "ours");
     let main = git_in(&repo, &["rev-parse", "main"]);
     let here = taken_past(&repo, &head, &[round(&read, None)], &[], false);
