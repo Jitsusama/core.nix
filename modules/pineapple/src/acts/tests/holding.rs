@@ -170,18 +170,28 @@ fn a_resume_of_several_on_a_folder_that_cant_be_held_resumes_each_and_says_so_on
     for id in ["s1", "s2", "s3"] {
         stop(&dir, id, &["pr:example/shop#12"], false);
     }
-    // Each ask for the folder refused, as by a disk that holds nothing so.
-    placed::refusing_asks(usize::MAX);
-    let (resumed, said) = placed::said(|| resume::resume(&stops, "all", 30, BY));
-    placed::refusing_asks(0);
+    // An ask for the folder refused for each record, as by a disk
+    // that holds nothing so, and no more.
+    placed::refusing_asks(3);
+    let ((resumed, said), held) =
+        placed::held(|| placed::said(|| resume::resume(&stops, "all", 30, BY)));
     let ended = ["s1", "s2", "s3"].map(|id| record_of(&dir, id)["resumed"]["at"] == 30);
     assert!(
-        resumed.is_ok_and(|resumed| resumed.ended == ["s1", "s2", "s3"]) && ended == [true; 3],
-        "a resume of three whose folder can't be held at all resumes each unheld: \
-         {ended:?}"
+        resumed.is_ok_and(|resumed| resumed.ended == ["s1", "s2", "s3"])
+            && ended == [true; 3]
+            && !held.is_empty()
+            && held.iter().all(|held| !held),
+        "a resume of three whose folder can't be held at all resumes each, the \
+         folder unheld at each sync: {ended:?} {held:?}"
     );
     assert!(
         said.len() == 1 && said[0].contains("it couldn't be asked for: "),
         "and says so once, for the first, and not of each record: {said:?}"
+    );
+    let (after, said) = placed::said(|| placed::alone(&stops));
+    assert!(
+        after.holds() && said.is_empty(),
+        "it asked for the folder for each record and no less: the three refusals \
+         spent, the next ask takes it: {after:?} {said:?}"
     );
 }

@@ -146,8 +146,8 @@ pub(super) fn within(folder: &Path, wait: Duration) -> Hold {
         SAID_NONE.set(Some(Instant::now()));
         unheld(
             why,
-            "; for a minute, or until it holds a folder, what asked says no more of one \
-             that can't be held at all, this or another",
+            "; the command or connection that asked says no more of one that can't be \
+             held at all, this or another, for a minute or until it holds a folder",
         )
     };
     let held = match File::open(folder) {
