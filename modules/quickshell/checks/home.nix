@@ -147,25 +147,9 @@
     # The notices' stand-in refuses three searches, answers one, and refuses
     # one more before a hello: the journal says each refusing once, by the
     # daemon's code and how many letters its words held, and each ending
-    # once, by what ended it and how long the refusing stood.
-    after = ''
-      heard() {
-        said=$(grep -a -c "$3" -- "$4" said.log || true)
-        if [ "$said" != "$2" ]; then
-          echo "$1 is said $said times, wanted $2: $4"
-          echo "what the launcher said:"
-          grep -a 'launcher:' said.log || true
-          exit 1
-        fi
-      }
-      refused="launcher: the notices daemon can't search, asked again a minute on: "
-      refused="$refused{\"code\":\"unknown-ask\",\"message\":\"14 letters\"}"
-      heard "a notices daemon that can't search" 2 -F "$refused"
-      heard "a refusing notices daemon's answer" 1 -E \
-        "launcher: the notices daemon answered a search, [0-9]+ s after it first refused"
-      heard "a refusing notices daemon's hello" 1 -E \
-        "launcher: the notices daemon said hello, [0-9]+ s after it first refused"
-    '';
+    # once, by what ended it and how long the refusing stood
+    # (modules/quickshell/tests/refusing-notices-heard.sh).
+    after = "${pkgs.runtimeShell} ${../tests/refusing-notices-heard.sh} said.log";
   };
 
   # An opening into a place that shows none of For You's rows places no
