@@ -55,18 +55,18 @@
           ]
         },
         {
-          "name": "work",
-          "about": "open work that no live session holds",
+          "name": "open-work",
+          "about": "what the last record found open with no live owner",
           "actions": [
             {
               "name": "show",
               "runs": ["open-work", "show"],
-              "about": "how much is open with no live owner, and where"
+              "about": "how much was open with no live owner, and where"
             },
             {
               "name": "list",
               "runs": ["open-work", "list"],
-              "about": "the same, then each hypha and what it leaves open"
+              "about": "the same, then each quest and what it left open"
             }
           ]
         },
