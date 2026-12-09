@@ -22950,6 +22950,43 @@ mod tests {
         }
     }
 
+    // Our council on #1997 (000043, F7, F15): only plans asked whole
+    // were tried against what a view keeps. A journey and a README
+    // are held to it too, at the bound itself, and a document of
+    // four pieces still reaches that machine.
+    #[test]
+    fn the_machine_that_keeps_copies_is_held_to_a_view_for_a_readme_a_journey_and_the_bound() {
+        let (kestrel, wren) = (Machine::new("kestrel"), Machine::new("wren"));
+        kestrel.write("README.md", "# Shared\n");
+        let journey = kestrel.places.quests.join(QUEST).join("JOURNEY.md");
+        fs::write(journey, [0xff, 0xfe, b'\n']).expect("written");
+        let most = usize::try_from(READER_LARGEST).expect("a size");
+        kestrel.write("plans/PLAN-20261117-ATEDGE.md", &"a".repeat(most));
+        kestrel.write("plans/PLAN-20261118-PASTIT.md", &"a".repeat(most + 1));
+        share(&kestrel, QUEST);
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        let mut far = wren.exchange(&kestrel);
+        talk(&mut near, &mut far);
+        assert_eq!(wren.read("README.md").as_deref(), Some("# Shared\n"));
+        assert_eq!(
+            wren.read("plans/PLAN-20261117-ATEDGE.md")
+                .map(|text| text.len()),
+            Some(most),
+            "a document of the longest a view says reaches it, though it is four pieces"
+        );
+        for kept in ["JOURNEY.md", "plans/PLAN-20261118-PASTIT.md"] {
+            assert_eq!(wren.read(kept), None, "{kept} stays home");
+        }
+        kestrel.write(
+            "README.md",
+            "# Shared\nclone https://kestrel:hunter2@forge.example/nest\n",
+        );
+        assert!(
+            !holds_said(&mut near).contains(README),
+            "and a README that comes to hold a password is said no more"
+        );
+    }
+
     // On 4 December a room given a quest only to read took 343 MB of its
     // handover at 9 MB a minute, the whole uplink, most of it one 218 MB
     // tar under two names that no carry had put there. A worker is sent
