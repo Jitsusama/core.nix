@@ -8,8 +8,10 @@
 
 use serde_json::json;
 
+use super::super::super::Holdings;
+use super::super::presence;
 use super::needs::fed;
-use super::{answered, client_of, refused, room};
+use super::{answered, client_of, client_with, refused, room};
 use crate::group::Pattern;
 use crate::node::Shared;
 use crate::store::memory::Memory;
@@ -206,4 +208,36 @@ async fn a_fenced_hold_on_a_room_reads_no_message_a_receptor_fed_a_cell() {
     })
     .await
     .expect("the reader's run");
+}
+
+// The door hands no hold a receptor's message among the latest
+// messages, its own cell's included, so what a cell on a room was fed
+// reaches it one way: its own watch of this socket, which sends a
+// session what goes to its own groups.
+#[tokio::test]
+async fn a_fed_cells_own_watch_at_a_rooms_door_is_sent_its_feeding() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let holdings = Holdings::default();
+    let (mut present, mut watch) = (client_with(&room, &holdings), client_with(&room, &holdings));
+    let present = tokio::task::spawn_blocking(move || {
+        let said = json!({"Presence": {"presence": presence("01c7", "FEDME1")}});
+        assert_eq!(present.ask(&said), json!({"Ok": "Present"}));
+        present
+    })
+    .await
+    .expect("the session's run");
+    fed(&room, "FEDME1");
+    tokio::task::spawn_blocking(move || {
+        let asked = json!({"Watch": {"session": "01c7", "recent": 10}});
+        assert_eq!(watch.ask(&asked), json!({"Ok": "Watching"}));
+        let first = watch.next();
+        assert_eq!(
+            first["MessagesChanged"]["messages"][0]["from"], "slack@skiff",
+            "the watch's first state holds what its cell was fed: {first}"
+        );
+        drop(present);
+    })
+    .await
+    .expect("the watcher's run");
 }
