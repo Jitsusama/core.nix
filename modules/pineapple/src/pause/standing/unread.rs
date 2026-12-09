@@ -2,7 +2,7 @@
 //! of what a stop paused that it couldn't.
 
 use super::super::words::plain;
-use super::super::{Unheld, couldnt, file_of, one_line};
+use super::super::{Unheld, Unpaused, couldnt, file_of, one_line};
 use super::{UNPAUSED, UNREAD};
 use crate::resume::Missed;
 
@@ -50,26 +50,45 @@ pub(in super::super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
     }
 }
 
-/// The records of what a stop paused that a look couldn't read, each
-/// `unread` by its path with why, as what that look couldn't hold:
-/// the first is named and the rest counted, in one line however many
-/// they are, since each is a file's name and anything may be left in
-/// that folder. None where each read.
-pub(in super::super) fn unpaused(unread: &[String]) -> Option<Unheld> {
-    let first = unread.first()?;
-    let more = match unread.len() - 1 {
-        0 => String::new(),
-        more => format!(", and {more} more"),
+/// What a look couldn't read of what stops paused here, `unread`, as
+/// what that look couldn't hold: the first is named and the rest
+/// counted, in one line however many they are, since each is a
+/// file's name and anything may be left in that folder. A record that
+/// will never read can be taken away, which a look finds and which
+/// undoes nothing; a folder that didn't list whole is worded apart,
+/// since any stop's record may be among what it didn't come to and
+/// taking a file away brings no listing about. None where the folder
+/// listed and each read.
+pub(in super::super) fn unpaused(unread: &Unpaused) -> Option<Unheld> {
+    let first = plain(unread.first()?, " ");
+    let records = unread.records.len();
+    let why = if unread.folder.is_some() {
+        let also = match records {
+            0 => String::new(),
+            records => format!(", nor read {records} of the records it did list"),
+        };
+        format!(
+            "couldn't list what stops paused here ({first}){also}; no look holds for any \
+             stop whose record there it didn't come to, or undoes what that stop paused, \
+             until the folder lists whole, so what such a stop froze, stopped or refused \
+             here may stay so once it is resumed; it is listed again at each look, and \
+             taking a file away from it is no way out"
+        )
+    } else {
+        let more = match records - 1 {
+            0 => String::new(),
+            more => format!(", and {more} more"),
+        };
+        format!(
+            "couldn't read what a stop paused here ({first}{more}); no look holds for that \
+             stop or undoes what it paused until it reads, so what it froze, stopped or \
+             refused here may stay so once its stop is resumed; it is read again at \
+             each look, and a file that will never read ends this once it is taken \
+             away, which undoes nothing"
+        )
     };
     Some(Unheld {
         what: UNPAUSED.to_owned(),
-        why: format!(
-            "couldn't read what a stop paused here ({}{more}); no look holds for that stop \
-             or undoes what it paused until it reads, so what it froze, stopped or \
-             refused here may stay so once its stop is resumed; it is read again at \
-             each look, and a file that will never read ends this once it is taken \
-             away, which undoes nothing",
-            plain(first, " ")
-        ),
+        why,
     })
 }

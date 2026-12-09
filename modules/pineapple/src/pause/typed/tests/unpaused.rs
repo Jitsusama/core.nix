@@ -4,7 +4,7 @@
 
 use std::fs;
 
-use super::super::{Beside, Typed, after, line};
+use super::super::{Beside, Typed, after, line, unfound_under};
 use super::{state, took, typed};
 
 #[test]
@@ -48,6 +48,47 @@ fn what_a_stop_paused_that_gives_no_record_is_named_first_by_its_path_with_why()
         (None, Beside::default()),
         "with each record of a pause read, none is named, whatever else is kept \
          in that folder"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_resume_that_found_no_stop_says_first_what_a_stop_paused_here_that_couldnt_be_read() {
+    let state = state("unpaused-unfound");
+    let kept = || "the resume is kept".to_owned();
+    assert_eq!(
+        [
+            unfound_under(&state, None, kept()),
+            unfound_under(&state, Some("a.json: torn"), kept())
+        ],
+        [
+            "the resume is kept",
+            "a stop that couldn't be read here may stand (a.json: torn); the resume is kept"
+        ],
+        "with each pause read it says what it ever did"
+    );
+    let paused = state.join("paused");
+    fs::create_dir_all(&paused).expect("the pauses' folder");
+    fs::write(paused.join("stop-all-1.json"), "{}").expect("a record naming no stop");
+    let left = format!(
+        "what a stop paused here couldn't be read ({}: it names no stop), so what it \
+         froze, stopped or refused here may stay so until it reads",
+        paused.join("stop-all-1.json").display()
+    );
+    assert_eq!(
+        [
+            unfound_under(&state, None, kept()),
+            unfound_under(&state, Some("a.json: torn"), kept())
+        ],
+        [
+            format!("{left}; the resume is kept"),
+            format!(
+                "{left}; a stop that couldn't be read here may stand (a.json: torn); the \
+                 resume is kept"
+            )
+        ],
+        "a resume that ended and undid nothing, as one typed once its stop was \
+         resumed some other way, names the pause nothing undoes ahead of the rest"
     );
     let _ = fs::remove_dir_all(&state);
 }

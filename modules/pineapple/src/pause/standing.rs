@@ -552,10 +552,10 @@ fn note(
 /// for resumed. Each such stop tells its own under this.
 const UNREAD: &str = "stop's record";
 
-/// What the records of what a stop paused that gave none at a look
-/// are told as being of, in one line for them all: with one unread
-/// the look takes its stop for none, so holds nothing again for it
-/// and undoes nothing of it.
+/// What the records of what a stop paused that gave none at a look,
+/// or their folder that didn't list whole, are told as being of, in
+/// one line for them all: with one unread the look takes its stop
+/// for none, so holds nothing again for it and undoes nothing of it.
 const UNPAUSED: &str = "pause's record";
 
 /// Whether what was told of `what` is kept once none of the last
@@ -627,8 +627,9 @@ pub(super) fn each_look(what: &str) -> bool {
 /// shows a part says the list's failing ended, in words of
 /// [`held_again`] that say a part still goes unshown, so that the
 /// list failing after is told again and the last word isn't of a
-/// part held. A stop's own record unread rests on nothing; what
-/// rests on it is every other thing, which [`unlooked`] says once.
+/// part held. A stop's own record unread rests on nothing, as what
+/// a stop paused unread does; what rests on the first is every other
+/// thing but the second, which [`unlooked`] says once.
 fn rests_on(what: &str) -> &'static [&'static str] {
     match what {
         WORK => &[WORK_LISTED, WORK_SHOWN, TIMERS_LISTED],
@@ -650,9 +651,19 @@ fn rests_on(what: &str) -> &'static [&'static str] {
 /// until each record reads. That is said here once, for whatever
 /// `what` is, so a thing told of later rests on the record too with
 /// nothing added for it; of the record itself it says only that a
-/// look where it went unread says no end of it.
+/// look where it went unread says no end of it. What a stop paused
+/// unread is the one thing it leaves out: every look reads those
+/// records, whatever of the stops it couldn't, so its end is said
+/// where it is so.
 pub(super) fn unlooked(what: &str, fails: impl Fn(&str) -> bool) -> bool {
-    fails(UNREAD) || rests_on(what).iter().any(|on| fails(on))
+    (what != UNPAUSED && fails(UNREAD)) || rests_on(what).iter().any(|on| fails(on))
+}
+
+/// Whether the end of `what` waits for a look whose read of the stops
+/// left none unread: so of a stop's own record unread, whose stop a
+/// look that only didn't come to it says nothing of.
+pub(super) fn ends_with_the_stops_read(what: &str) -> bool {
+    what == UNREAD
 }
 
 /// What is said once a look that looked at `what` that couldn't be

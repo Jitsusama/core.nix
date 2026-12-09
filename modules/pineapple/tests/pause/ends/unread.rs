@@ -29,13 +29,13 @@ const RECORD: &str = "stops/stop-all-1.json";
 /// A record, or its folder, shut to reading until this is dropped,
 /// which gives it its mode back, so a case that panics leaves nothing
 /// a later run can't clear away.
-struct Shut(PathBuf, u32);
+pub(super) struct Shut(PathBuf, u32);
 
 impl Shut {
     /// Shuts what is at `path` under `state`, a record to everything
     /// and a folder to listing; none where it reads all the same, as
     /// for root, so a case has nothing to show, and says so.
-    fn of(state: &Path, path: &str) -> Option<Shut> {
+    pub(super) fn of(state: &Path, path: &str) -> Option<Shut> {
         let at = state.join(path);
         let was = fs::metadata(&at)
             .expect("what is shut")

@@ -64,20 +64,26 @@ pub struct Beside {
     /// folder that lists.
     pub held: bool,
     /// The record of what a stop paused here that gave none, by its
-    /// path with why, the first of them: nothing undoes what it froze
-    /// or stopped while it reads so.
+    /// path with why, the first of them, or ahead of any their folder
+    /// where it didn't list whole: nothing undoes what such a stop
+    /// froze or stopped while it reads so.
     pub unpaused: Option<String>,
 }
 
 /// What [`line`] says of what a stop paused that couldn't be read.
 fn unpaused(beside: &Beside) -> String {
-    beside.unpaused.as_deref().map_or_else(String::new, |what| {
-        format!(
-            "; what a stop paused here couldn't be read ({}), so what it froze, stopped \
-             or refused here may stay so until it reads",
-            plain(what, " ")
-        )
-    })
+    let said = |what| format!("; {}", left_paused(what));
+    beside.unpaused.as_deref().map_or_else(String::new, said)
+}
+
+/// What a typed resume says of `what`, a record of what a stop paused
+/// here or their folder, that couldn't be read, by its path with why.
+fn left_paused(what: &str) -> String {
+    format!(
+        "what a stop paused here couldn't be read ({}), so what it froze, stopped or \
+         refused here may stay so until it reads",
+        plain(what, " ")
+    )
 }
 
 /// The line, ended. Where a stop on everything stands still, agents
@@ -230,9 +236,9 @@ pub fn after(state: &Path) -> (Option<String>, Beside) {
             .filter(|stop| stop.record["shadow"] == false)
     };
     let whole = |stop: &&resume::Standing| resume::reaches(&stop.record).contains(&"everything");
-    let stands =
-        super::stands_among(state, &ids).or_else(|| live().find(whole).map(|stop| stop.id.clone()));
     let (paused, unpaused) = super::pauses_read(state);
+    let stands = super::stands_among(&paused, &ids)
+        .or_else(|| live().find(whole).map(|stop| stop.id.clone()));
     let holds = paused.iter().find_map(|(_, paused)| {
         let missed = undoing::unread_of(paused, &unread).filter(|_| paused["undone"].is_null())?;
         let file = file_of(paused["id"].as_str().unwrap_or_default());
@@ -248,7 +254,7 @@ pub fn after(state: &Path) -> (Option<String>, Beside) {
         narrower,
         unread,
         held,
-        unpaused: unpaused.into_iter().next(),
+        unpaused: unpaused.first().map(str::to_owned),
     };
     (stands, beside)
 }
@@ -294,6 +300,20 @@ pub fn unfound(unread: Option<&str>, kept: String) -> String {
     match unread {
         Some(unread) => format!("{}; {kept}", unseen(unread)),
         None => kept,
+    }
+}
+
+/// As [`unfound`], and ahead of it what a stop paused under `state`
+/// that couldn't be read, where something there couldn't: a resume
+/// that ended and undid nothing is likely typed for work that stays
+/// frozen, which such a record leaves so whatever was resumed, and
+/// listing the stops says nothing of it.
+#[must_use]
+pub fn unfound_under(state: &Path, unread: Option<&str>, kept: String) -> String {
+    let why = unfound(unread, kept);
+    match super::pauses_read(state).1.first() {
+        Some(what) => format!("{}; {why}", left_paused(what)),
+        None => why,
     }
 }
 

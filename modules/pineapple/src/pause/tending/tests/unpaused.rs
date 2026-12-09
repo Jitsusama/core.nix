@@ -2,8 +2,12 @@
 //! couldn't read: once in the hour whether or not a stop stands, since
 //! the look knows no stop for it, and its end.
 
+use std::path::PathBuf;
+
 use super::held::{failing, fails, told_of};
 use super::*;
+use crate::pause::standing::unpaused;
+use crate::pause::{Unpaused, listed};
 
 /// What a pause's record that gave none is told as being of.
 const UNPAUSED: &str = "pause's record";
@@ -70,19 +74,108 @@ fn a_pause_left_unread_is_told_once_across_its_stops_resume() {
         Vec::<String>::new(),
         "that stop's resume, which starts the rest afresh, doesn't have it told again"
     );
-    // A stop's own record left unread keeps every end back.
+    // Every look reads each pause, whatever of the stops it couldn't,
+    // so a stop's own record left unread keeps no end of this back.
     let passed_by = Tended {
         left_unread: true,
+        unheld: vec![fails("stop's record")],
         ..Tended::default()
     };
     assert_eq!(
         tending.lines(&passed_by, 2 * MINUTE),
-        Vec::<String>::new(),
-        "a look that left a stop's own record unread says no end of it"
+        vec![READ_AGAIN.to_owned(), told_of("stop's record", 1)],
+        "a look that reads each pause says so, though it left a stop's own record \
+         unread, which holds every other end back"
     );
     assert_eq!(
         tending.lines(&Tended::default(), 3 * MINUTE),
-        vec![READ_AGAIN.to_owned()],
-        "the look that leaves none unread does"
+        vec!["no stop's own record is left unread".to_owned()],
+        "and it is said once: the look that leaves no record unread ends that alone"
+    );
+}
+
+#[test]
+fn the_warning_of_a_pause_unread_says_whole_what_went_unread_and_what_ends_it() {
+    let records = |unread: &[&str]| unread.iter().map(|one| (*one).to_owned()).collect();
+    let told = |folder: Option<&str>, unread: &[&str]| {
+        let unread = Unpaused {
+            folder: folder.map(str::to_owned),
+            records: records(unread),
+        };
+        unpaused(&unread).map(|unheld| (unheld.what, unheld.why))
+    };
+    let of_records = |named: &str| {
+        let why = format!(
+            "couldn't read what a stop paused here ({named}); no look holds for that stop \
+             or undoes what it paused until it reads, so what it froze, stopped or refused \
+             here may stay so once its stop is resumed; it is read again at each look, and \
+             a file that will never read ends this once it is taken away, which undoes \
+             nothing"
+        );
+        Some((UNPAUSED.to_owned(), why))
+    };
+    let of_folder = |named: &str| {
+        let why = format!(
+            "couldn't list what stops paused here {named}; no look holds for any stop \
+             whose record there it didn't come to, or undoes what that stop paused, until \
+             the folder lists whole, so what such a stop froze, stopped or refused here \
+             may stay so once it is resumed; it is listed again at each look, and taking \
+             a file away from it is no way out"
+        );
+        Some((UNPAUSED.to_owned(), why))
+    };
+    assert_eq!(
+        [
+            told(None, &[]),
+            told(None, &["/p/a\nb.json: torn"]),
+            told(
+                None,
+                &["/p/a.json: torn", "/p/b.json: torn", "/p/c.json: torn"]
+            ),
+        ],
+        [
+            None,
+            of_records("/p/a b.json: torn"),
+            of_records("/p/a.json: torn, and 2 more"),
+        ],
+        "nothing where each read; one record named alone, made plain; of several \
+         the first named and the rest counted, with what ends it for a file"
+    );
+    assert_eq!(
+        [
+            told(Some("/p: Permission denied"), &[]),
+            told(Some("/p: Input/output error"), &["/p/a.json: torn"]),
+        ],
+        [
+            of_folder("(/p: Permission denied)"),
+            of_folder("(/p: Input/output error), nor read 1 of the records it did list"),
+        ],
+        "a folder that didn't list whole is named ahead of any record, as any \
+         stop's may be among what it didn't come to, and taking a file away is \
+         said to be no way out of that"
+    );
+}
+
+#[test]
+fn a_listing_of_pauses_cut_short_keeps_what_it_gave_and_the_error_that_cut_it() {
+    let file = |name: &str| Ok(PathBuf::from(name));
+    let (whole, uncut) =
+        listed([file("/p/b.json"), file("/p/.lock"), file("/p/a.json")].into_iter());
+    assert!(
+        whole == [PathBuf::from("/p/a.json"), PathBuf::from("/p/b.json")] && uncut.is_none(),
+        "a listing that ends gives its records in their names' order, and no \
+         error: {whole:?} {uncut:?}"
+    );
+    let failing = [
+        file("/p/b.json"),
+        Err(io::Error::other("the disk failed")),
+        file("/p/a.json"),
+    ];
+    let (before, cut) = listed(failing.into_iter());
+    assert!(
+        before == [PathBuf::from("/p/b.json")]
+            && cut.as_ref().map(ToString::to_string).as_deref() == Some("the disk failed"),
+        "a listing that fails part-way gives what came before and the error, which \
+         the folder is then told by, and asks for nothing after: {before:?} {cut:?}"
     );
 }
