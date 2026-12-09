@@ -429,6 +429,33 @@ pub fn put<T>(screen: &mut Term<T>, hidden: &Hidden, bare: &Bare, at: Put) {
     show(screen, hidden, bare, first);
 }
 
+/// Takes the window's own cursor to a row of the view, as his
+/// editor's H, M and L do: so many rows from its first, the first
+/// where none is counted; so many from the last line it shows; or
+/// the middle one of the lines it shows, whatever is counted. The
+/// cursor is then kept from the view's edges as it is once a key has
+/// moved the view, so with his margin H stops four rows under the
+/// first and L four over the last, but at an end of the screen. The
+/// view stays, unless the window, looking again as it does after a
+/// cursor that went to another line, goes after it: one too short
+/// for both margins may.
+pub fn onto<T>(screen: &mut Term<T>, hidden: &Hidden, bare: &Bare, at: Put, count: u32) {
+    let (window, line) = Window::of(screen, hidden, bare);
+    let last = (window.under() - 1).min(window.lines);
+    let by = i32::try_from(count).unwrap_or(i32::MAX).saturating_sub(1);
+    let to = match at {
+        Put::Top => window.first.saturating_add(by).min(window.lines),
+        // Vim's middle: of an even count of lines, the upper of two.
+        Put::Middle => window.first + (last - window.first) / 2,
+        Put::Bottom => last.saturating_sub(by).max(1),
+    };
+    let kept = window.keeps(to);
+    if kept != line {
+        screen.vi_mode_cursor.point.line = Line(hidden.line(kept) - gone(screen) - 1);
+        show(screen, hidden, bare, window.settles(kept));
+    }
+}
+
 /// Brings the view after a cursor that a key took to another line, as
 /// Neovim's own window goes after its cursor: not at all while the
 /// line is shown with its margin, the least that shows it so where
@@ -1259,11 +1286,206 @@ mod tests {
         });
     }
 
+    /// The line the same Neovim leaves its cursor on of twenty-four,
+    /// after H, M and L, bare and counted, in a window of so many
+    /// rows from each first line in turn it can show from: lines from
+    /// 1 here, as it numbers them. A first line past the last that
+    /// fills the window was come to by Ctrl+E from that one, with the
+    /// cursor on the window's middle row. Its window showed from the
+    /// same line after, but where `@` and another line follow: six
+    /// rows are too few to keep both margins, and a cursor that went
+    /// to the last line there was gone after.
+    const ONTO: [(usize, &str, &str); 30] = [
+        (
+            13,
+            "H",
+            "1 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 24 24 24 24",
+        ),
+        (
+            13,
+            "M",
+            "7 8 9 10 11 12 13 14 15 16 17 18 18 19 19 20 21 22 23 24 24 24 24 24",
+        ),
+        (
+            13,
+            "L",
+            "9 10 11 12 13 14 15 16 17 18 19 24 24 24 24 24 24 24 24 24 24 24 24 24",
+        ),
+        (
+            13,
+            "3H",
+            "3 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 24 24 24 24",
+        ),
+        (
+            13,
+            "6H",
+            "6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 24 24 24 24 24",
+        ),
+        (
+            13,
+            "99H",
+            "9 10 11 12 13 14 15 16 17 18 19 24 24 24 24 24 24 24 24 24 24 24 24 24",
+        ),
+        (
+            13,
+            "3L",
+            "9 10 11 12 13 14 15 16 17 18 19 22 22 22 22 22 22 22 23 24 24 24 24 24",
+        ),
+        (
+            13,
+            "6L",
+            "8 9 10 11 12 13 14 15 16 17 18 19 19 19 19 20 21 22 23 24 24 24 24 24",
+        ),
+        (
+            13,
+            "99L",
+            "1 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 24 24 24 24",
+        ),
+        (
+            13,
+            "3M",
+            "7 8 9 10 11 12 13 14 15 16 17 18 18 19 19 20 21 22 23 24 24 24 24 24",
+        ),
+        (
+            9,
+            "H",
+            "1 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 24 24 24 24",
+        ),
+        (
+            9,
+            "M",
+            "5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 24 24 24 24",
+        ),
+        (
+            9,
+            "L",
+            "5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 24 24 24 24 24 24 24 24 24",
+        ),
+        (
+            9,
+            "3H",
+            "3 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 24 24 24 24",
+        ),
+        (
+            9,
+            "6H",
+            "5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 21 22 23 24 24 24 24 24 24",
+        ),
+        (
+            9,
+            "99H",
+            "5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 24 24 24 24 24 24 24 24 24",
+        ),
+        (
+            9,
+            "3L",
+            "5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 22 22 22 23 24 24 24 24 24",
+        ),
+        (
+            9,
+            "6L",
+            "4 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 24 24 24 24",
+        ),
+        (
+            9,
+            "99L",
+            "1 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 24 24 24 24",
+        ),
+        (
+            9,
+            "3M",
+            "5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 24 24 24 24",
+        ),
+        (
+            6,
+            "H",
+            "1 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 24 24",
+        ),
+        (
+            6,
+            "M",
+            "3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 24 24",
+        ),
+        (
+            6,
+            "L",
+            "3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 24 24 24@20 24 24 24",
+        ),
+        (
+            6,
+            "3H",
+            "3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 24 24",
+        ),
+        (
+            6,
+            "6H",
+            "3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 24 24 24@20 24 24 24",
+        ),
+        (
+            6,
+            "99H",
+            "3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 24 24 24@20 24 24 24",
+        ),
+        (
+            6,
+            "3L",
+            "3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 22 22 23 24 24 24",
+        ),
+        (
+            6,
+            "6L",
+            "1 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 24 24",
+        ),
+        (
+            6,
+            "99L",
+            "1 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 24 24",
+        ),
+        (
+            6,
+            "3M",
+            "3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 24 24",
+        ),
+    ];
+
+    #[test]
+    fn capital_h_m_and_l_leave_the_cursor_and_the_view_where_neovim_s_do() {
+        let hidden = Hidden::default();
+        for (rows, key, answers) in ONTO {
+            let (count, at) = key.split_at(key.len() - 1);
+            let at = match at {
+                "H" => Put::Top,
+                "M" => Put::Middle,
+                _ => Put::Bottom,
+            };
+            let height = i32::try_from(rows).unwrap_or(i32::MAX);
+            for (top, answer) in (0..).zip(answers.split(' ')) {
+                let (mut screen, bare) = (written(24, rows), Bare::default());
+                // As Neovim's window was brought there.
+                let first = top.min(24 - height);
+                from(&mut screen, &bare, first);
+                stand(&mut screen, first + (height - 1) / 2);
+                if top > first {
+                    lines(&mut screen, &hidden, &bare, first - top);
+                }
+                onto(&mut screen, &hidden, &bare, at, count.parse().unwrap_or(1));
+                let (line, shows) = answer.split_once('@').unwrap_or((answer, ""));
+                let row = |said: &str| said.parse::<i32>().map_or(top, |line| line - 1);
+                assert_eq!(
+                    first_and_cursor(&screen, &bare),
+                    (row(shows), row(line)),
+                    "{key} in {rows} rows from row {top}"
+                );
+            }
+        }
+    }
+
     type Key = fn(&mut Screen, &Hidden, &Bare);
 
-    /// Every key that moves the view, and a jump of the cursor that
-    /// the view is brought after.
-    const KEYS: [(&str, Key); 10] = [
+    /// Every key that moves the view, a jump of the cursor that the
+    /// view is brought after, and the keys that take the cursor to a
+    /// row of it.
+    const KEYS: [(&str, Key); 13] = [
         ("zt", |screen, hidden, bare| {
             put(screen, hidden, bare, Put::Top);
         }),
@@ -1292,6 +1514,15 @@ mod tests {
             page(screen, hidden, bare, true);
         }),
         ("a jump", bring),
+        ("H", |screen, hidden, bare| {
+            onto(screen, hidden, bare, Put::Top, 1);
+        }),
+        ("M", |screen, hidden, bare| {
+            onto(screen, hidden, bare, Put::Middle, 1);
+        }),
+        ("3L", |screen, hidden, bare| {
+            onto(screen, hidden, bare, Put::Bottom, 3);
+        }),
     ];
 
     #[test]

@@ -867,10 +867,11 @@ impl Joined {
     /// whole one it's left his margin from the edge reading goes on
     /// from; by lines the view alone moves, until the cursor is
     /// within the margin of an edge. Through all of those it keeps
-    /// its column. To an end it goes to that end's line: to the
-    /// last, a window that shows it already stays where it is, as
-    /// his editor's does, with whatever rows of nothing a key left
-    /// under it.
+    /// its column, and so it does to a row of the view, which H, M
+    /// and L take it to with the view left alone (`view::onto`). To
+    /// an end it goes to that end's line: to the last, a window that
+    /// shows it already stays where it is, as his editor's does,
+    /// with whatever rows of nothing a key left under it.
     pub fn scroll(&self, by: Move) {
         let mut screen = self.screen.lock();
         let owed = self.hold(&mut screen, Instant::now());
@@ -912,6 +913,7 @@ impl Joined {
                 rest(&mut screen);
             }
             Move::Put(at) => view::put(&mut screen, &hidden, bare, at),
+            Move::Onto(at, count) => view::onto(&mut screen, &hidden, bare, at, count),
         }
         // On the line it was on the cursor is left where it is, even
         // past the line's last letter, where the cell's own may be.
@@ -2055,6 +2057,46 @@ mod tests {
             (at, says.as_str(), joined.back()),
             ((3, 5), "line 31", 24),
             "thirty k left the line or the view elsewhere"
+        );
+    }
+
+    #[test]
+    fn capital_h_m_and_l_go_to_rows_of_the_view_in_the_cursor_s_column_and_select_on() {
+        // Sixty-one rows on a screen of twelve, shown from line 26.
+        let script = "i=1; while [ $i -le 60 ]; do echo line $i; i=$((i+1)); done; \
+                      printf end; sleep 30";
+        let (joined, _, _) = shown_in(script, "end", TALL);
+        joined.stand(true);
+        joined.go(Motion::Up, 30);
+        let after = |what: &str, at: (u16, u16), line: &str| {
+            let ((stands, says), back) = (stood(&joined), joined.back());
+            assert_eq!(
+                (stands, says.as_str(), back),
+                (at, line, 24),
+                "after {what}"
+            );
+        };
+        after("thirty k", (3, 5), "line 31");
+        // His margin of four rows is kept from the view's first row
+        // and its last, the view stays, and the cursor keeps its
+        // column, as his editor's does with `startofline` off.
+        joined.scroll(Move::Onto(Put::Top, 1));
+        after("H", (3, 4), "line 30");
+        joined.scroll(Move::Onto(Put::Bottom, 1));
+        after("L", (3, 7), "line 33");
+        joined.scroll(Move::Onto(Put::Top, 6));
+        after("6H", (3, 5), "line 31");
+        joined.scroll(Move::Onto(Put::Bottom, 6));
+        after("6L", (3, 6), "line 32");
+        // While he selects, the selection goes to the row with it.
+        joined.select(Span::Lines);
+        joined.scroll(Move::Onto(Put::Middle, 1));
+        after("M", (3, 5), "line 31");
+        let (text, picked) = joined.yanked().expect("a selection to yank");
+        assert_eq!(
+            (text.as_str(), picked),
+            ("line 31\nline 32\n", Picked::Lines(2)),
+            "M took no selection with it"
         );
     }
 

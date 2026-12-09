@@ -110,6 +110,9 @@ pub enum Move {
     /// Not the cursor at all: the line it's on, put at a row of the
     /// view.
     Put(Put),
+    /// The cursor alone, to a row of the view, which stays: so many
+    /// rows from its first or from its last, or its middle one.
+    Onto(Put, u32),
 }
 
 /// The row of the view a line is put on, each by Vim's own key for it.
@@ -127,6 +130,17 @@ impl Put {
             't' => Some(Self::Top),
             'z' => Some(Self::Middle),
             'b' => Some(Self::Bottom),
+            _ => None,
+        }
+    }
+
+    /// The row Vim's own key takes its cursor to, if it's one of the
+    /// three that do.
+    fn of(letter: char) -> Option<Self> {
+        match letter {
+            'H' => Some(Self::Top),
+            'M' => Some(Self::Middle),
+            'L' => Some(Self::Bottom),
             _ => None,
         }
     }
@@ -1020,7 +1034,7 @@ impl Modes {
         let first = self.pair.take().map(|(first, _)| first);
         let control = key.modifiers == KeyModifiers::CONTROL;
         let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
-        let scrolls = scrolls(key);
+        let scrolls = scrolls(key, count);
         let between = self.between(first, key, count, now);
         match (first, key.code) {
             (Some(' '), KeyCode::Esc) => vec![],
@@ -1425,8 +1439,10 @@ fn word_back(typed: &mut String) {
     typed.truncate(kept);
 }
 
-/// Where a key that moves normal's view moves it, as Vim's own do.
-fn scrolls(key: &KeyEvent) -> Option<Move> {
+/// Where a key that moves normal's view moves it, as Vim's own do,
+/// or takes the cursor to in the view as it stands: to a row a count
+/// names from its first or its last.
+fn scrolls(key: &KeyEvent, count: Option<u32>) -> Option<Move> {
     let control = key.modifiers == KeyModifiers::CONTROL;
     let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
     match key.code {
@@ -1439,6 +1455,7 @@ fn scrolls(key: &KeyEvent) -> Option<Move> {
         KeyCode::Char('b') if control => Some(Move::Screen { back: true }),
         KeyCode::PageDown => Some(Move::Screen { back: false }),
         KeyCode::PageUp => Some(Move::Screen { back: true }),
+        KeyCode::Char(row) if plain => Put::of(row).map(|row| Move::Onto(row, count.unwrap_or(1))),
         _ => None,
     }
 }
@@ -3168,6 +3185,34 @@ mod tests {
             let held = key(KeyCode::Char(way), CONTROL);
             assert_eq!(pressed(&mut modes, &[letter(way), held]), []);
             assert_eq!(noted(&modes)[0], format!("{way} Ctrl+{way} not here"));
+        }
+    }
+
+    #[test]
+    fn capital_h_m_and_l_take_the_cursor_to_a_row_of_the_view_a_count_names() {
+        for (big, row) in [('H', Put::Top), ('M', Put::Middle), ('L', Put::Bottom)] {
+            let mut modes = normal();
+            let onto = |count| [Does::Scroll(Move::Onto(row, count))];
+            assert_eq!(pressed(&mut modes, &[letter(big)]), onto(1), "{big}");
+            assert_eq!((&modes.mode, &modes.note), (&Mode::Normal, &None));
+            let counted = [letter('1'), letter('2'), letter(big)];
+            assert_eq!(pressed(&mut modes, &counted), onto(12), "12{big}");
+            assert_eq!(
+                pressed(&mut modes, &[letter(big)]),
+                onto(1),
+                "a count stayed"
+            );
+            // While he selects the key is the same, and ends nothing.
+            pressed(&mut modes, &[letter('V')]);
+            assert_eq!(
+                pressed(&mut modes, &[letter(big)]),
+                onto(1),
+                "{big} selecting"
+            );
+            assert_eq!(modes.selects, Some(Span::Lines), "{big} ended it");
+            // Held with Control it's another key, and none of these.
+            let held = key(KeyCode::Char(big), CONTROL);
+            assert_eq!(pressed(&mut modes, &[held]), [], "Ctrl+{big}");
         }
     }
 
