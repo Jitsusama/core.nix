@@ -225,6 +225,19 @@ fn unclaimed(change: &str) -> String {
     )
 }
 
+/// The `words` a desk is fed of a change, as the start of its turn,
+/// with each of `changes` said beside it as an fyi.
+fn beside(words: &str, changes: &[&str]) -> String {
+    words.replacen(
+        ". The node feeds",
+        &format!(
+            ". Said beside it as fyis, each as much your desk's as this: {}. The node feeds",
+            changes.join(", ")
+        ),
+        1,
+    )
+}
+
 /// The words a desk is fed of `change`, which `quest` claims with no
 /// live cell here.
 fn claimed_by(change: &str, quest: &str) -> String {
@@ -780,7 +793,10 @@ async fn a_desks_turn_is_started_once_in_ten_minutes_with_all_that_was_held_for_
     stood.asked(&standing, now);
     stood.feeds(&table, now).await;
 
-    let mut said = BTreeSet::from([unclaimed("jsama/tern#12"), unclaimed("jsama/tern#13")]);
+    let mut said = BTreeSet::from([
+        unclaimed("jsama/tern#12"),
+        beside(&unclaimed("jsama/tern#13"), &["jsama/tern#12"]),
+    ]);
     assert_eq!(
         tally(stood.lines()),
         (1, 1, said.clone()),
@@ -802,7 +818,10 @@ async fn a_desks_turn_is_started_once_in_ten_minutes_with_all_that_was_held_for_
     standing.push(("jsama/tern", 15, by));
     stood.asked(&standing, now);
     stood.feeds(&table, later(crate::stimuli::QUIET_FOR)).await;
-    said.extend([unclaimed("jsama/tern#14"), unclaimed("jsama/tern#15")]);
+    said.extend([
+        unclaimed("jsama/tern#14"),
+        beside(&unclaimed("jsama/tern#15"), &["jsama/tern#14"]),
+    ]);
     assert_eq!(
         tally(stood.lines()),
         (2, 2, said.clone()),
@@ -1133,7 +1152,10 @@ async fn a_change_a_quest_claims_with_no_live_cell_here_reaches_the_desk_naming_
         BTreeSet::from([
             claimed_by("jsama/tern#12", OSPREY),
             unclaimed("jsama/tern#13"),
-            unclaimed("jsama/tern#14"),
+            beside(
+                &unclaimed("jsama/tern#14"),
+                &["jsama/tern#12", "jsama/tern#13"]
+            ),
         ]),
         "the desk is told which running cell's quest claims a change by its README, and \
          no other's"

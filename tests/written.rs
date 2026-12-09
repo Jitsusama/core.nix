@@ -53,6 +53,7 @@ fn desked(quest: Option<&str>) -> Desked {
         session: "s-kestrl".to_owned(),
         claimed_by: quest.map(str::to_owned),
         starts: true,
+        beside: Vec::new(),
     }
 }
 

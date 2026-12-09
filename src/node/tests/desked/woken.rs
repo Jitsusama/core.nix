@@ -303,7 +303,12 @@ async fn a_desk_with_a_cell_running_wakes_none_and_one_all_parked_wakes_its_late
     let mut said = vec![
         to("@DESK01", "jsama/tern#12"),
         line("github@skiff", "@DESK03", "fyi", unclaimed("jsama/tern#12")),
-        to("@DESK03", "jsama/tern#13"),
+        line(
+            "mycelium@skiff",
+            "@DESK03",
+            "question",
+            beside(&unclaimed("jsama/tern#13"), &["jsama/tern#12"]),
+        ),
     ];
     said.sort();
     assert_eq!(
