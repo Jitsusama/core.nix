@@ -195,6 +195,25 @@ QtObject {
                 ToldShut.shutUnfilled(drawnState, [["q", "does nothing"]], true, cameSince),
                 ToldShut.shutUnfilled({ tells: [], said: null }, [], true, cameSince)],
             [null, null, null]);
+        // Shut while the foot still says a tell said outright (Launcher.qml's
+        // closing): an act that shut the launcher a frame on told it, unread.
+        const outright = ToldShut.tell(whyGone, true, "Quest A", 0);
+        const shutOn = ToldShut.shutSaid(outright, whyGone, true, cameSince);
+        Expect.same("a tell the launcher shut on waits beside the rest, as it was told",
+            [shutOn.map(one => one.about),
+                shutOn.slice(1).map(one => [one.told === whyGone, one.at, one.loose])],
+            [["Quest B", "Quest A"], [[true, 0, true]]]);
+        Expect.same("and takes the place of an older one about the same",
+            ToldShut.shutSaid(outright, whyGone, true,
+                kept([{ told: coming, at: 0 }])).map(one => one.told), [whyGone]);
+        Expect.same("and lapses a quarter hour after it was told, not after the shutting",
+            ToldShut.due(shutOn, 15 * minute + 1).tells.map(one => one.about), ["Quest B"]);
+        Expect.same("one a key let go, or another word took the place of, isn't kept",
+            [ToldShut.shutSaid(outright, whyGone, false, cameSince),
+                ToldShut.shutSaid(outright, [["q", "does nothing"]], true, cameSince),
+                ToldShut.shutSaid(null, whyGone, true, cameSince),
+                ToldShut.shutSaid(undefined, [], true, cameSince)]
+                .map(one => one === cameSince), [true, true, true, true]);
         Expect.same("a lapsed tell counts its words",
             opened([{ told: tally(1, 3), at: 0, about: "reopen them all" }],
                 15 * minute + 1).lapsed,
