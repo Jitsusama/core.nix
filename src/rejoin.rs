@@ -12,6 +12,9 @@
 //! windows on sessions in rooms closed themselves on 2026-12-09, the
 //! sessions still running, and nothing was left to say which they had
 //! been.
+//!
+//! Long because its tests, over half of it, each walk a window through
+//! its tries, what the node said of its session and the keys pressed.
 
 use std::io;
 use std::os::unix::process::ExitStatusExt;
