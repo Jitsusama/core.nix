@@ -794,18 +794,21 @@ impl Reached {
 /// told for that machine, where it said hello as `said`: that dial
 /// proves a key in its file and no name, so whoever holds such a key
 /// would else be let in under whichever name it chose, and whatever
-/// goes by that machine's name would go by the far end's word. Why
-/// it is refused is kept under the name the node was told, for
-/// health to say; no other way in is asked anything here.
+/// goes by that machine's name would go by the far end's word. It
+/// is asked ahead of all else a hello is held to ([`greet`]), whose
+/// own refusal writes under the name the other end said. Why it is
+/// refused is kept under the name the node was told, which health
+/// says only where a record of that name is kept: the node's log
+/// says it at each dial. No other way in is asked anything here.
 fn told_keeps_copies(
     store: &impl Store,
-    held: Option<&dial::Held>,
+    held: &dial::Held,
     address: Option<&str>,
     said: &str,
 ) -> io::Result<()> {
-    let Some(held) = held.filter(|held| held.name != said) else {
+    if held.name == said {
         return Ok(());
-    };
+    }
     let why = crate::declared::controls_escaped(&format!(
         "the machine reached at {} by the dial held to the keys in {} said hello as {said}, \
          and this node is told that the machine that keeps copies of the quests this machine \
@@ -818,6 +821,39 @@ fn told_keeps_copies(
         said!("why {} was refused isn't kept: {error}", held.name);
     }
     Err(refusal(why))
+}
+
+/// Takes away the record an earlier link left of the machine that
+/// keeps copies of the quests this machine shares, by the name this
+/// node was told for it ([`dial::Held::name`]), which its far end
+/// has just said ([`told_keeps_copies`]), and never by a name only a
+/// far end said. No record is kept of that machine
+/// ([`End::keep_machine`]), and one left by a link from before it
+/// was that machine, or by an older build, stood for as long as this
+/// link did: out of reach, it read a linked machine as one no link
+/// reaches; ready, work could be placed on it by facts nothing
+/// renews. Ahead of the admission, so no reader finds the record
+/// beside the marks of a link that stands; the admission may fail
+/// yet, so what is said says the machine was reached and not that
+/// it is linked. One that can't be taken away is said and left: the
+/// link is worth more than the record.
+fn earlier_record_taken_away(store: &impl Store, held: &dial::Held) {
+    let name = &held.name;
+    match store.remove_machine(name) {
+        Ok(false) => {}
+        Ok(true) => said!(
+            "the record an earlier link left of {name} is taken away: the dial held to \
+             the keys in {} reached {name} as the machine that keeps copies of the quests \
+             this machine shares, of which no record is kept, so no work is placed on it \
+             and no session is carried to it",
+            held.keys.display()
+        ),
+        Err(error) => said!(
+            "the record an earlier link left of {name} can't be taken away ({error}), so \
+             it reads as that link left it, though {name} is reached as the machine that \
+             keeps copies of the quests this machine shares"
+        ),
+    }
 }
 
 /// What the log is told as a link is taken with `machine`, reached at
@@ -1681,17 +1717,11 @@ async fn run_paced(
         Greeting {
             releases,
             lists: keeps_shown(starting.as_ref(), lent),
+            copies: (keeps_copies.as_ref()).map(|held| (held, reached.as_deref())),
         },
         hello_within,
     )
     .await
-    .map_err(turned_away)?;
-    told_keeps_copies(
-        &store,
-        keeps_copies.as_ref(),
-        reached.as_deref(),
-        &other.machine,
-    )
     .map_err(turned_away)?;
     pinned(&store, named.as_deref(), way.as_deref(), &other.machine).map_err(turned_away)?;
     let other = taken(other, starting.as_ref());
@@ -1758,6 +1788,9 @@ async fn run_paced(
     // the worker mark it sets as soon as the node can ask anything of
     // the machine, so a worker's first asks would otherwise be judged as
     // a peer's.
+    if let Some(held) = &keeps_copies {
+        earlier_record_taken_away(&store, held);
+    }
     let began = let_in(&store, &other.machine, (lent, name_pinned))?;
     if let Some(held) = &keeps_copies {
         let said = keeps_copies_said(&other.machine, reached.as_deref(), held);
@@ -1775,7 +1808,8 @@ async fn run_paced(
     // new build, has dropped none (round 000015).
     // But for the machine that keeps copies, of which no record is
     // kept ([`End::keep_machine`]): one an earlier link left of its
-    // name stays out of reach, never put back as ready for work.
+    // name was taken away ahead of its admission, so none is here
+    // to put back as ready for work.
     let unsaid = if keeper {
         store::Revived::Whole
     } else {
@@ -4295,21 +4329,27 @@ fn keeps_shown(starting: Option<&Starting>, worker: bool) -> bool {
 
 /// What an end's hello says that its link alone knows, and its
 /// membership doesn't.
-struct Greeting {
+struct Greeting<'a> {
     /// Whether its way in releases the other end's machine.
     releases: bool,
     /// Whether it keeps a word of who lives beside a worker
     /// ([`keeps_shown`]).
     lists: bool,
+    /// What holds its dial to a file of keys and the address it
+    /// dialled, where its far end is the machine that keeps copies
+    /// of the quests this machine shares ([`told_keeps_copies`]).
+    copies: Option<(&'a dial::Held, Option<&'a str>)>,
 }
 
-impl From<bool> for Greeting {
+impl From<bool> for Greeting<'_> {
     /// One that says only whether its way in `releases` the other
-    /// end's machine, and keeps no word of who lives beside a worker.
+    /// end's machine, keeps no word of who lives beside a worker,
+    /// and is no dial held to a file of keys.
     fn from(releases: bool) -> Self {
         Self {
             releases,
             lists: false,
+            copies: None,
         }
     }
 }
@@ -4317,15 +4357,22 @@ impl From<bool> for Greeting {
 /// Says this end's hello, with what its link alone knows (`says`), and
 /// hears and admits the other end's, waiting on it no longer than
 /// `within`, if that says how long. Why one is refused is kept in
-/// `store`, for health to say while no link reaches its machine.
+/// `store`, for health to say while no link reaches its machine. The
+/// far end of the dial of the machine that keeps copies is asked its
+/// name ahead of that ([`told_keeps_copies`]), so nothing is kept or
+/// moved under a name only such a far end said.
 async fn greet(
     writing: &mut Counted<impl AsyncWrite + Unpin>,
     frames: &mut mpsc::UnboundedReceiver<io::Result<Frame>>,
     (store, membership): (&impl Store, &impl Membership),
-    says: impl Into<Greeting>,
+    says: impl Into<Greeting<'_>>,
     within: Option<Duration>,
 ) -> io::Result<Hello> {
-    let Greeting { releases, lists } = says.into();
+    let Greeting {
+        releases,
+        lists,
+        copies,
+    } = says.into();
     let ours = Hello {
         releases,
         lists,
@@ -4341,6 +4388,9 @@ async fn greet(
         });
     }
     let other = hello(frames, within).await?;
+    if let Some((held, address)) = copies {
+        told_keeps_copies(store, held, address, &other.machine)?;
+    }
     if let Err(why) = membership.admit(&other) {
         if let Err(error) = store.refuse_link(&other.machine, &why) {
             said!("why {} was refused isn't kept: {error}", other.machine);
@@ -12069,7 +12119,8 @@ impl<S: Store> End<S> {
         // nowhere: no work is placed on the machine that keeps
         // copies and no session carried to it, there being no
         // machine of its name to judge, and a record an earlier
-        // link left of it stands as that link left it.
+        // link left of it was taken away as this one was let in
+        // ([`earlier_record_taken_away`]).
         if self.homed.keeps_copies() {
             return relinked;
         }

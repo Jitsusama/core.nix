@@ -423,43 +423,7 @@ async fn what_the_machine_that_keeps_copies_says_of_its_machine_is_kept_in_no_re
     );
 }
 
-#[tokio::test]
-async fn a_record_an_earlier_link_left_of_the_machine_that_keeps_copies_stands_as_left() {
-    let skiff = Memory::default();
-    let mut before = facts::measure("kestrel", &facts::Sources::nowhere());
-    before.state = Readiness::Unreachable;
-    before.measured_at = "2026-01-01T00:00:00Z".to_owned();
-    skiff
-        .put_machine(&before)
-        .expect("kept as an earlier link left it");
-    let stands = |store: &Memory| {
-        let mut all = store.machines().into_iter();
-        let kept = all.find(|one| one.name == "kestrel");
-        kept.map(|one| (one.state, one.measured_at))
-    };
-    let as_left = Some((Readiness::Unreachable, before.measured_at.clone()));
-    let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), held, None);
-    says(&mut far_writing, &[Frame::Hello(realm("kestrel").hello())]).await;
-    // Skiff says its machine once the link is let in and open, so
-    // what letting it in made of the record is read while it stands.
-    let mut lines = BufReader::new(far_reading).lines();
-    heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
-    assert_eq!(
-        stands(&skiff),
-        as_left,
-        "letting the link in puts no record of that name back as ready for work"
-    );
-    says(&mut far_writing, &[kestrels_machine()]).await;
-    far_writing.shutdown().await.expect("the far end closes");
-    let _ = skiff_end.await;
-    assert_eq!(
-        stands(&skiff),
-        as_left,
-        "and nothing this link hears of its machine is written over it"
-    );
-}
-
-// Beside the two above, so they are seen to say a machine an end
+// Beside the one above, so it is seen to say a machine an end
 // keeps: the same words over a link that is no held dial's.
 #[tokio::test]
 async fn what_any_other_machine_says_of_its_machine_is_kept_as_ever() {
@@ -526,5 +490,191 @@ async fn the_held_dials_far_end_that_says_another_name_than_this_node_was_told_i
         kept,
         [("osprey".to_owned(), Readiness::Unreachable)],
         "and no record is made, nor the one an earlier link left moved"
+    );
+}
+
+// Our council on the change that kept no record of that machine
+// (000056, eleven findings) and the keeper of the link's code: a
+// record an earlier link left of its name stood for the life of
+// the link. Left out of reach, health and a start naming it read a
+// linked machine as one no link reaches; left ready, by an older
+// build's put, work could be placed on it by facts nothing renews.
+// So it is taken away as the link is let in, by the name this node
+// was told and no far end's word, and the log says so once.
+#[tokio::test]
+async fn a_record_an_earlier_link_left_of_the_machine_that_keeps_copies_is_taken_away() {
+    for left in [Readiness::Ready, Readiness::Unreachable] {
+        let skiff = Memory::default();
+        let mut before = facts::measure("kestrel", &facts::Sources::nowhere());
+        before.state = left;
+        skiff
+            .put_machine(&before)
+            .expect("kept as an earlier link left it");
+        let other = facts::measure("wren", &facts::Sources::nowhere());
+        skiff.put_machine(&other).expect("kept as any machine's is");
+        let said = crate::lines::said().len();
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), held, None);
+        says(&mut far_writing, &[Frame::Hello(realm("kestrel").hello())]).await;
+        // Skiff says its machine once the link is let in and open, so
+        // what letting it in made of the record is read while it stands.
+        let mut lines = BufReader::new(far_reading).lines();
+        let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+        assert!(
+            matches!(heard.last(), Some(Frame::Machine(_))),
+            "the link came up and skiff said its machine: {heard:?}"
+        );
+        assert_eq!(
+            machines_kept(&skiff),
+            ["wren"],
+            "while the link stands no record of that name is kept, one left {left:?} among \
+             them, and any other machine's stands"
+        );
+        says(&mut far_writing, &[kestrels_machine()]).await;
+        far_writing.shutdown().await.expect("the far end closes");
+        let _ = skiff_end.await;
+        assert_eq!(
+            machines_kept(&skiff),
+            ["wren"],
+            "nor once it has said its machine and its link has ended"
+        );
+        let lines = crate::lines::said();
+        let taken: Vec<&String> = (lines[said..].iter())
+            .filter(|line| line.starts_with("the record an earlier link left of kestrel"))
+            .collect();
+        assert_eq!(taken.len(), 1, "and the log says so once: {taken:?}");
+    }
+}
+
+// Our council on the change that held that machine to the name the
+// node was told (000058, four reviewers): the name was asked after
+// the hello was admitted, and a hello this end refuses for itself,
+// as one of another realm, was refused first, with why kept under
+// the name the far end said and a record of that name that read
+// stopped put out of reach. So whoever held a key in the file still
+// wrote under a name of its choosing. The name is asked first.
+#[tokio::test]
+async fn the_held_dials_far_end_is_asked_its_name_ahead_of_all_else_its_hello_is_held_to() {
+    let skiff = Memory::default();
+    let mut stopped = facts::measure("osprey", &facts::Sources::nowhere());
+    stopped.state = Readiness::Stopped;
+    skiff.put_machine(&stopped).expect("a memory store keeps");
+    let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), held, None);
+    let elsewhere = Whole(Realm {
+        name: "play".to_owned(),
+        machine: "osprey".to_owned(),
+    });
+    says(&mut far_writing, &[Frame::Hello(elsewhere.hello())]).await;
+    let mut lines = BufReader::new(far_reading).lines();
+    // A link let in says this machine; one refused ends, which this
+    // reads as the pipe's end.
+    let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+    far_writing.shutdown().await.expect("the far end closes");
+    let ended = skiff_end.await.expect("skiff's end ran");
+    let kinds: Vec<&str> = heard.iter().map(tally::kind).collect();
+    assert_eq!(kinds, ["Hello"], "it is said skiff's hello and no more");
+    assert!(ended.is_err(), "the link is refused");
+    assert_eq!(
+        skiff.link_refused("osprey"),
+        None,
+        "nothing is kept under the name the far end said"
+    );
+    assert!(
+        (skiff.link_refused("kestrel")).is_some_and(|kept| kept.contains("said hello as osprey")),
+        "why is kept under the name skiff was told, saying the name it said"
+    );
+    let kept: Vec<(String, Readiness)> = (skiff.machines().into_iter())
+        .map(|one| (one.name, one.state))
+        .collect();
+    assert_eq!(
+        kept,
+        [("osprey".to_owned(), Readiness::Stopped)],
+        "and the record of the name it said is not moved"
+    );
+}
+
+// A record that can't be taken away, as where the store refuses the
+// write: the link is worth more than the record, so it is let in
+// all the same, the record stands as it was left, and the log says
+// so once (our council on this change, 000059, four reviewers, and
+// the keeper of the tests).
+#[tokio::test]
+async fn a_record_that_cant_be_taken_away_is_said_and_the_link_is_let_in_all_the_same() {
+    let skiff = Memory::default();
+    let mut before = facts::measure("kestrel", &facts::Sources::nowhere());
+    before.state = Readiness::Unreachable;
+    skiff
+        .put_machine(&before)
+        .expect("kept as an earlier link left it");
+    skiff.fail_machines(true);
+    let said = crate::lines::said().len();
+    let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), held, None);
+    says(&mut far_writing, &[Frame::Hello(realm("kestrel").hello())]).await;
+    let mut lines = BufReader::new(far_reading).lines();
+    let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+    assert!(
+        matches!(heard.last(), Some(Frame::Machine(_))),
+        "the link came up and skiff said its machine: {heard:?}"
+    );
+    far_writing.shutdown().await.expect("the far end closes");
+    let _ = skiff_end.await;
+    skiff.fail_machines(false);
+    assert_eq!(
+        machines_kept(&skiff),
+        ["kestrel"],
+        "the record stands as it was left"
+    );
+    let lines = crate::lines::said();
+    let unmoved: Vec<&String> = (lines[said..].iter())
+        .filter(|line| line.starts_with("the record an earlier link left of kestrel can't be"))
+        .collect();
+    assert_eq!(unmoved.len(), 1, "and the log says so once: {unmoved:?}");
+}
+
+// Beside it: where no earlier link left a record there is none to
+// take away, and the log says nothing of one.
+#[tokio::test]
+async fn no_record_is_said_taken_away_where_no_earlier_link_left_one() {
+    let skiff = Memory::default();
+    let said = crate::lines::said().len();
+    let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), held, None);
+    says(&mut far_writing, &[Frame::Hello(realm("kestrel").hello())]).await;
+    let mut lines = BufReader::new(far_reading).lines();
+    let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+    assert!(
+        matches!(heard.last(), Some(Frame::Machine(_))),
+        "the link came up and skiff said its machine: {heard:?}"
+    );
+    far_writing.shutdown().await.expect("the far end closes");
+    let _ = skiff_end.await;
+    let lines = crate::lines::said();
+    assert!(
+        !(lines[said..].iter()).any(|line| line.starts_with("the record an earlier link left")),
+        "nothing is said of a record there never was"
+    );
+}
+
+// And beside the test that the name is asked first: a far end that
+// says the name this node was told and is refused for itself, as
+// one of another realm, is refused under that name, which is the
+// node's own word.
+#[tokio::test]
+async fn a_far_end_that_says_the_told_name_and_is_refused_for_itself_is_refused_under_it() {
+    let skiff = Memory::default();
+    let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), held, None);
+    let elsewhere = Whole(Realm {
+        name: "play".to_owned(),
+        machine: "kestrel".to_owned(),
+    });
+    says(&mut far_writing, &[Frame::Hello(elsewhere.hello())]).await;
+    let mut lines = BufReader::new(far_reading).lines();
+    let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+    far_writing.shutdown().await.expect("the far end closes");
+    let ended = skiff_end.await.expect("skiff's end ran");
+    let kinds: Vec<&str> = heard.iter().map(tally::kind).collect();
+    assert_eq!(kinds, ["Hello"], "it is said skiff's hello and no more");
+    assert!(ended.is_err(), "the link is refused");
+    assert!(
+        (skiff.link_refused("kestrel")).is_some_and(|kept| kept.contains("realm play")),
+        "why is kept under the name skiff was told, in the words of what refused it"
     );
 }

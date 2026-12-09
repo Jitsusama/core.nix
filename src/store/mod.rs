@@ -1029,6 +1029,23 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// what it said before.
     fn put_machine(&self, machine: &Machine) -> io::Result<()>;
 
+    /// Takes away the record of what a machine named `machine` said it
+    /// is ([`Store::put_machine`]), answering whether one went. The
+    /// record alone goes: whether the machine is a worker, that it
+    /// left, when its links were let in, and each presence, lease and
+    /// carry told that is kept under its name stand as they were, and
+    /// are read as those of a machine that said nothing. A name no
+    /// record is kept by, and a record not there, answer that none
+    /// went. One that went is told as a change of that machine, once
+    /// it is gone and never before. Sessions kept here under a name
+    /// with no record are let go a day on, where no link holds its
+    /// claim ([`let_go_unrecorded`]).
+    ///
+    /// # Errors
+    ///
+    /// When a record is there and can't be taken away, naming it.
+    fn remove_machine(&self, machine: &str) -> io::Result<bool>;
+
     /// Keeps whether a link let in with `machine` reached it as a
     /// `worker`, as its way in alone says, so it reads so from now until a
     /// put of it says otherwise, whether or not it has said what it is.
@@ -1120,9 +1137,11 @@ pub const UNRECORDED_KEPT: i64 = 24 * 60 * 60 * 1000;
 /// Lets go of each session carried here from a machine the node keeps
 /// no record of, out of reach longer than [`UNRECORDED_KEPT`] at `at`,
 /// under that machine's claim, answering the machines it let go of. A
-/// record goes only when something other than the node takes it away,
-/// as for rooms long deleted, and every link puts it back as it comes
-/// up, so with no link and no record nothing would ever say such a
+/// record goes when something other than the node takes it away, as
+/// for rooms long deleted, or as the link of the machine that keeps
+/// copies is let in ([`Store::remove_machine`]), and every other
+/// link puts it back as it comes up, so with no link and no record
+/// nothing would ever say such a
 /// session ended: it would read out of reach for good, to every session
 /// listing the mesh. A machine whose claim a link holds is being carried,
 /// and is left, as is one that can't be claimed.

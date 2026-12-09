@@ -3696,7 +3696,9 @@ Three seams shape a link:
   name is the node's to say: a far end of that dial that says hello
   under any other name is refused, having been said this node's hello
   and no more, and why, with the name it said, is kept as why NAME's
-  link was refused. NAME is not empty and holds no space, or the
+  link was refused. Its name is asked ahead of all else its hello is
+  held to, so nothing is kept or moved under the name it said. NAME
+  is not empty and holds no space, or the
   start line is refused. That one dial reads no configuration
   file, the account's or the system's: it says `-F /dev/null` first of
   all, so nothing applies to it but what its own line says, whatever a
@@ -3830,10 +3832,14 @@ Three seams shape a link:
   and the node's store keeps it as no worker, whatever it says of
   its machine.
   What it says of its machine is heard and kept in no record,
-  so no work is placed on it and no session is carried to it,
-  there being no machine of its name to judge, and this
-  machine's `links` do not name it; a record an earlier link
-  left of its name stays out of reach.
+  and a record an earlier link left of the name this node was
+  told for it is taken away as its link is let in, said once in
+  the log where one went. So no work is placed on it and no
+  session is carried to it, there being no machine of its name
+  to judge, and what this machine says of itself names it in no
+  `stands`. A link by another way that says that name is let in
+  as any machine's is, and writes a record of it again until
+  the next such let-in.
   Nothing crosses that link, either way, but each end's hello,
   what each says of its machine and what each says of a quest.
   No message, no presence and no ask is sent that end, and none

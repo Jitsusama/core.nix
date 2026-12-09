@@ -20,6 +20,10 @@ module of its `tests` that shares its helpers:
 - `reached.rs`: a machine back in reach over a new link. Its record
   reads as ready again, and says no word its node alone says until that
   node says the machine again.
+- `removed.rs`: a machine's record taken away. The record alone goes,
+  from the folders as from the fake by one body of asserts: the marks
+  the node laid under its name stand, a put brings it back, and it is
+  told only where a record went.
 - `stopped.rs`: a machine its way in said is stopped. It stays among the
   machines, read as stopped since when and on whose word, rather than
   leaving or reading as lost, until a link to it comes up or its way in

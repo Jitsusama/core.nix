@@ -1580,6 +1580,22 @@ impl Store for Memory {
         Ok(())
     }
 
+    fn remove_machine(&self, machine: &str) -> io::Result<bool> {
+        let mut held = self.held();
+        // As the folders store does: a record not there is none that
+        // went, whatever fails; the record alone goes, the marks
+        // stand, and it is told only where one went.
+        if !held.machines.contains_key(machine) {
+            return Ok(false);
+        }
+        if let Some(kind) = held.machines_fail {
+            return Err(kind.into());
+        }
+        held.machines.remove(machine);
+        held.tell(&Change::Machine(machine.to_owned()));
+        Ok(true)
+    }
+
     fn mark_worker(&self, machine: &str, worker: bool) {
         let mut held = self.held();
         // As the folders store does: a worker admitted whose far end says
