@@ -1371,6 +1371,18 @@ QtObject {
             "the card was still copied");
         check(failures, "another window under it says so", refusing({ underNow: "firefox" }),
             "the window under it wasn't the one it was kept over");
+        // A place whose rows follow the window under it is kept over each
+        // such window, so going back over one finds its own.
+        const overs = [["kitty", 1], ["firefox", 2], ["desktop", 3], ["kitty", 4], ["mpv", 5]]
+            .reduce((over, [window, entry]) => Wanted.keptOverWith(over, window, entry, 3),
+                undefined);
+        check(failures, "a place is kept over each window, the newest last, and only so many",
+            JSON.stringify(overs), JSON.stringify({ desktop: 3, kitty: 4, mpv: 5 }));
+        check(failures, "the one kept over the window under it now is found, however old",
+            Wanted.keptOver(5, overs, "desktop"), 3);
+        check(failures, "with none kept over it, the last kept is given, to be refused",
+            [Wanted.keptOver(5, overs, "firefox"), Wanted.keptOver(5, undefined, ""),
+                Wanted.keptOver(5, overs, "constructor")].join(" "), "5 5 5");
         const chord = { listed: false, asNow: false, named: false, led: false };
         const under = shared => Object.assign({}, chord, { shared: shared });
         check(failures, "Super+V with nothing sharing draws the copies kept",

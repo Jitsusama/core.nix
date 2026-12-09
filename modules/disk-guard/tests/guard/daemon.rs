@@ -1023,6 +1023,11 @@ fn a_producer_runs_again_once_what_it_watches_changes() {
             pass["read"].is_u64() && pass["survey_read"].is_u64(),
             "a pass didn't say what it and its survey read from disk: {pass}"
         );
+        // The whole guard's count holds the pass's own thread's.
+        assert!(
+            pass["whole_read"].as_u64() >= pass["read"].as_u64(),
+            "a pass didn't say what the whole guard read while it ran: {pass}"
+        );
     }
 }
 

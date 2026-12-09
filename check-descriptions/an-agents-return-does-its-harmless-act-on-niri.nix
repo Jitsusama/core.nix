@@ -45,5 +45,9 @@
   orchestration's drawer names its own acts and none of the lines said to it; and a Talk on a
   cell asking him sends his first answer and refuses a second to that ask, while his answer
   to its next ask, said under the same want, is sent too, naming a talk of its own, and
-  reads not delivered once its session says on that talk that it took nothing of it
+  reads not delivered once its session says on that talk that it took nothing of it; and a
+  line on Super+S that begins by starting a cell says on its foot that Return starts one of
+  his own, where any other says it goes to the void, and, said over no pi session with no
+  place chosen before, starts nothing and tells the void once that the start failed and why,
+  his words and their window after, never as a line of their own
 ''

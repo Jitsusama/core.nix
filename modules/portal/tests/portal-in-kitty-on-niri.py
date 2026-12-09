@@ -390,6 +390,9 @@ SHIFT_ESCAPE = ("-M", "shift", "-k", "Escape", "-m", "shift")
 CTRL_F = ("-M", "ctrl", "f", "-m", "ctrl")
 # Ctrl held around e, the key his editor moves its window a line on by.
 CTRL_E = ("-M", "ctrl", "e", "-m", "ctrl")
+# Ctrl held around 6, the key his editor goes to the buffer before by, as
+# a terminal says Ctrl+^ where no Shift is told beside it.
+CTRL_6 = ("-M", "ctrl", "6", "-m", "ctrl")
 # How far in from the screen's corner the pointer goes, which is over the
 # cell, and how far its wheel turns each way, in the dots a touchpad counts:
 # a few of kitty's rows.
@@ -606,23 +609,36 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     shot(pictures, "29a-page-up")
     press(*SHIFT_ESCAPE)
     held(lambda: opens(NORMAL), "Shift+Escape hadn't taken the keys from the chosen cell")
-    among_buffers(desk, pictures, title)
+    among_buffers(desk, pictures, title, left)
     desk.closed()
 
 
-def among_buffers(desk: Desk, pictures: Path, title: str) -> None:
-    """Go back a buffer, list the two, take one off the list and browse every cell."""
+def listed_as_buffers(desk: Desk) -> None:
+    """List the two cells opened at :ls, the one shown and the one shown before it."""
+    press(":ls")
+    press("-k", "Return")
+    desk.held(
+        lambda: desk.shows(BUFFERS) and desk.shows(SHOWN) and desk.shows(ALTERNATE),
+        ":ls hadn't listed the two cells opened as his editor lists two buffers",
+    )
+
+
+def among_buffers(desk: Desk, pictures: Path, title: str, left: str) -> None:
+    """Go back a buffer, list the two, leave the list and come back, unlist one and browse."""
     held, opens, shows = desk.held, desk.opens, desk.shows
     press(BEFORE)
     held(lambda: titles() == [title], "[ and b hadn't opened the buffer before the chosen cell's")
     shot(pictures, "29b-bracket-b")
-    press(":ls")
-    press("-k", "Return")
-    held(
-        lambda: shows(BUFFERS) and shows(SHOWN) and shows(ALTERNATE),
-        ":ls hadn't listed the two cells opened as his editor lists two buffers",
-    )
+    listed_as_buffers(desk)
     shot(pictures, "29c-ls")
+    press(*CTRL_6)
+    held(lambda: titles() == [left], "Ctrl and 6 over :ls hadn't opened the cell shown before")
+    held(lambda: not shows(BUFFERS), "the list of buffers floated still over the cell opened")
+    held(lambda: opens(NORMAL), "Ctrl and 6 over :ls hadn't left the keys the window's")
+    shot(pictures, "29c1-ctrl-6-over-ls")
+    press(*CTRL_6)
+    held(lambda: titles() == [title], "Ctrl and 6 hadn't come back to the buffer left")
+    listed_as_buffers(desk)
     press(UNLISTS)
     held(lambda: shows(UNLISTED), "j, d and d hadn't said the second buffer taken off the list")
     held(lambda: not shows(ALTERNATE), "the buffer taken off the list was listed still")

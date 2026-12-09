@@ -176,13 +176,12 @@ impl<Out: Write> Window<Out> {
             // What a silent node last said is no word on what cells
             // there are now.
             None if !self.answering => {
-                self.modes
-                    .stand(&["no word of the cells", "the node isn't answering"]);
+                self.opens_none(&["no word of the cells", "the node isn't answering"]);
             }
             None if self.passed.is_empty() => {
-                self.modes.stand(&["no other buffer", ":e opens a cell"]);
+                self.opens_none(&["no other buffer", ":e opens a cell"]);
             }
-            None => self.modes.stand(&["can't open any other buffer"]),
+            None => self.opens_none(&["can't open any other buffer"]),
         }
     }
 
@@ -196,16 +195,20 @@ impl<Out: Write> Window<Out> {
         };
         match cell {
             Some(cell) => self.turns_to(cell),
-            None => self.modes.stand(&["no buffer", ":e opens a cell"]),
+            None => self.opens_none(&["no buffer", ":e opens a cell"]),
         }
     }
 
     /// Opens a cell he named, where it isn't the one shown already,
-    /// as `:b` of the buffer he's in stays in it. The keys stay the
-    /// window's.
+    /// as `:b` of the buffer he's in stays in it; over a list that
+    /// is to leave the list for it, as his editor leaves one for the
+    /// buffer it was listed over. The keys stay the window's.
     fn turns_to(&mut self, cell: Cell) {
         if cell.address != self.cell.address {
             self.ask_to_open(cell, By::Back);
+        } else if self.sought().is_some() {
+            self.modes.stand(&[]);
+            self.modes.note = None;
         }
     }
 
@@ -215,12 +218,12 @@ impl<Out: Write> Window<Out> {
     fn numbered(&mut self, number: u32) {
         let Some(address) = self.buffers.numbered(number).map(str::to_owned) else {
             let none = format!("buffer {number} does not exist");
-            self.modes.stand(&[&none, ":ls lists them"]);
+            self.opens_none(&[&none, ":ls lists them"]);
             return;
         };
         match cells::at(&self.held, &address) {
             Some(cell) => self.turns_to(cell),
-            None => self.modes.stand(&[&format!("gone: {address}")]),
+            None => self.opens_none(&[&format!("gone: {address}")]),
         }
     }
 
@@ -240,17 +243,16 @@ impl<Out: Write> Window<Out> {
         let said_short = cut(said, NAMED);
         match meant(&buffered, said).as_slice() {
             [] if !self.answering => {
-                self.modes
-                    .stand(&["no word of the cells", "the node isn't answering"]);
+                self.opens_none(&["no word of the cells", "the node isn't answering"]);
             }
             [] => {
                 let none = format!("no buffer matches {said_short}");
-                self.modes.stand(&[&none, ":e opens any cell"]);
+                self.opens_none(&[&none, ":e opens any cell"]);
             }
             [cell] => self.turns_to((*cell).clone()),
             _ => {
                 let many = format!("more than one buffer matches {said_short}");
-                self.modes.stand(&[&many, ":ls lists them"]);
+                self.opens_none(&[&many, ":ls lists them"]);
             }
         }
     }
@@ -266,16 +268,13 @@ impl<Out: Write> Window<Out> {
             // What a silent node last said is no word on what cells
             // there are now.
             [] if !self.answering => {
-                self.modes
-                    .stand(&["no word of the cells", "the node isn't answering"]);
+                self.opens_none(&["no word of the cells", "the node isn't answering"]);
             }
-            [] => self
-                .modes
-                .stand(&[&format!("no cell matches {said_short}")]),
+            [] => self.opens_none(&[&format!("no cell matches {said_short}")]),
             [cell] => self.turns_to((*cell).clone()),
             _ => {
                 let many = format!("more than one cell matches {said_short}");
-                self.modes.stand(&[&many, ":Ex lists them"]);
+                self.opens_none(&[&many, ":Ex lists them"]);
             }
         }
     }
@@ -353,7 +352,7 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Says a note on the line and leaves the keys whose they are.
-    fn notes(&mut self, note: &[&str]) {
+    pub(super) fn notes(&mut self, note: &[&str]) {
         let parts = note.iter().map(|part| (*part).to_owned());
         self.modes.note = Some(parts.collect());
     }
