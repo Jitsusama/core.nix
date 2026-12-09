@@ -134,7 +134,23 @@ fn unstarted(program: &str, error: &io::Error) -> Failure {
 
 #[cfg(test)]
 mod tests {
+    use std::{env, process};
+
     use super::*;
+
+    #[test]
+    fn a_program_that_isnt_there_is_said_so_by_the_system_itself() {
+        // A path that names no file, so nothing is searched for and no
+        // program can take this test's place: the system says there is
+        // none, and that reaches the answer through the handing over.
+        let absent = env::temp_dir()
+            .join(format!("omni-{}-holds-nothing", process::id()))
+            .join("open-work");
+        let program = absent.to_string_lossy().into_owned();
+        let lacked = become_it(&[program.clone(), "show".to_owned()]);
+        assert_eq!(lacked.exit, Exit::Unavailable, "{lacked:?}");
+        assert_eq!(lacked.what, format!("{program} isn't on this machine"));
+    }
 
     #[test]
     fn a_program_the_path_lacks_is_said_not_to_be_on_this_machine() {

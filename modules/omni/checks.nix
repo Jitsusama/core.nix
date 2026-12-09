@@ -31,14 +31,22 @@ let
     lib.concatStringsSep " " (
       lib.take (lib.lists.findFirstIndex (lib.hasPrefix "-") (lib.length words) words) words
     );
+  # A word a line of fields parted by tabs carries as it is: not an
+  # empty one, which a reader runs into its neighbour, nor one holding
+  # a tab or a line break, which it would read as two.
+  carried = word: word != "" && !(lib.hasInfix "\t" word) && !(lib.hasInfix "\n" word);
   # A line for each of `runs`, its fields parted by tabs: the command it
   # means, then its words after the program's name, as omni hands them
-  # over.
+  # over. A route with a word no line carries stops the check there,
+  # rather than being asked as other words than omni would hand over.
   asksOf =
     runs:
     pkgs.writeText "omni-routes-asked" (
       lib.concatMapStrings (
-        words: lib.concatStringsSep "\t" ([ (commandOf words) ] ++ lib.tail words) + "\n"
+        words:
+        assert lib.assertMsg (lib.all carried words)
+          "omni's route ${builtins.toJSON words} holds an empty word, a tab or a line break";
+        lib.concatStringsSep "\t" ([ (commandOf words) ] ++ lib.tail words) + "\n"
       ) runs
     );
   asks = asksOf myceliumRuns;
@@ -74,6 +82,22 @@ in
         touch $out
       '';
 
+  # The script that asks open-work reads the terminal kit's usage line,
+  # not clap's, so it has a test of its own, against a stand-in on every
+  # system: it passes a table the program takes, an argument in capitals
+  # included and whatever colour the caller asks for; fails, saying
+  # which route and where to change it, a command refused, read as
+  # another or as one under it, hung on, or that is a group; reads a
+  # last line with no line break; says a program that couldn't be
+  # started as that; and fails a table that asks nothing
+  # (runs-what-open-work-takes-test.sh).
+  omni-asks-say-why-open-work-refused =
+    pkgs.runCommandLocal "omni-asks-say-why-open-work-refused" { }
+      ''
+        $BASH ${./runs-what-open-work-takes-test.sh} ${./runs-what-open-work-takes.sh}
+        touch $out
+      '';
+
   # clippy finds nothing in omni, its tests included.
   omni-passes-clippy = passesClippy "omni-passes-clippy" (pkgs.callPackage ./package.nix { });
 
@@ -94,8 +118,9 @@ in
   # word.
   omni-routes-every-word = pkgs.callPackage ./package.nix { };
 }
-# The portal's tests run on a pseudo-terminal, which the checks'
-# builders, all Linux, have, so it builds for a check only there.
+# What is built for Linux alone is checked only there: open-work, and
+# the portal, whose tests run on a pseudo-terminal, which the checks'
+# builders, all Linux, have.
 // onLinux {
   # open-work is built from this tree, for Linux alone, and nothing
   # joined the table's words to its own: commands-agree runs its commands
@@ -104,9 +129,10 @@ in
   # of each command the table runs. It refuses a word it doesn't hold,
   # and its usage line names the command it read, so a route fails here
   # until it moves with the command, each said with whose it is and
-  # where to change it; a table that runs none of open-work's fails too,
-  # as this check would then hold nothing. A flag in a route is not
-  # held: the kit answers help before it refuses one it lacks.
+  # where to change it; a route to a group, which runs nothing, fails,
+  # and so does a table that runs none of open-work's, as this check
+  # would then hold nothing. A flag in a route is not held: the kit
+  # answers help before it refuses one it lacks.
   omni-runs-only-what-open-work-takes =
     pkgs.runCommandLocal "omni-runs-only-what-open-work-takes" { }
       ''
