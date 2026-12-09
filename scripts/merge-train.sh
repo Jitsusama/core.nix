@@ -342,7 +342,8 @@ make_train() {
   signed_as=$(signed_of "${among%% *}" "${among##* }")
   echo "merge-train: the train is ${tip:0:12} on main ${main:0:12}, riding" \
     "${riding[*]}; ${#off[@]} left off, ${signed_as}." \
-    "It's pushed as train/${tip:0:12}: build the checks there, then land it."
+    "It's pushed as train/${tip:0:12}: build the checks there, then land it," \
+    "whatever main is by then."
   echo "${tip}"
   last_train=${tip}
 }

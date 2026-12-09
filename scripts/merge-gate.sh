@@ -721,9 +721,10 @@ line_unread() {
 # it, since a bar moved to pass is the same red unseen. The assert
 # that failed is not in that file, though: it and the fixture of ten
 # thousand cells are in tests/realm, which tests/hubs.rs,
-# tests/cells.rs and tests/networks.rs build on and nothing else
-# does, so the bar could still be moved there by a head that owed no
-# test. That folder is named since the head after, traced by the
+# tests/cells.rs and tests/networks.rs build on whole, and whose
+# counting file tests/ties.rs, tests/forages.rs and tests/murmurs.rs
+# read too, so the bar could still be moved there by a head that owed
+# no test. That folder is named since the head after, traced by the
 # panic's own line and not guessed. Why a change to each waits is
 # said beside it, in `suites_why`, one for one.
 #

@@ -72,6 +72,16 @@ rustPlatform.buildRustPackage {
   # is a second reason the package runs none: the gate's check runs them
   # all, on a Mac outside the sandbox (nix/checks.nix).
   doCheck = gateTests;
+  # Where they run, every test program runs though one before it failed.
+  # Cargo ends at the first program that fails otherwise, so a red names
+  # one and hides each after it: on 9 December 2026 the checks at main
+  # ended at tests/hubs.rs, and whether another program failed too was
+  # known only once all of them were run by hand. A build that passes
+  # takes no longer; one that fails runs to the end and counts the
+  # programs that failed. Named only where they run, as a name that is
+  # null is left out, so a machine's package is built by the derivation
+  # it was before this line.
+  ${if gateTests then "cargoTestFlags" else null} = [ "--no-fail-fast" ];
   postInstall = ''
     mkdir -p $out/share/mycelium
     echo ${toString revision} > $out/share/mycelium/revision
