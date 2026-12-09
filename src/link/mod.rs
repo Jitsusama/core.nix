@@ -91,6 +91,7 @@ mod stood;
 pub(crate) mod stubs;
 mod takeover;
 pub mod tally;
+pub mod too_old;
 pub(crate) mod usable;
 mod waiting;
 pub mod ways;
@@ -4170,14 +4171,16 @@ fn let_in_by_word(store: &impl Store, machine: &str) -> bool {
 /// marks its drop before the newer is let in, so the newer stands. A
 /// drop stamped at the millisecond the next link was let in reads as
 /// one since, as does any where the clock was set back between the
-/// two: nothing waits for that link then, as nothing did before
-/// there was a wait. Some ends mark no drop: a link killed outright,
-/// one stopped with its node, one whose machine handed over, and one
-/// whose mark couldn't be written. Such a link reads as standing
-/// until the next is let in, so what waits on this asks too whether
-/// a session of the machine is held out of reach
-/// ([`stubs::out_of_reach`]), which each of those but the first
-/// marks, and waits no longer than its own time either way.
+/// two, and one stamped ahead of the clock ([`left_now`], where
+/// links left several to a millisecond) whose next link was let in
+/// before the clock reached it: nothing waits for that link then, as
+/// nothing did before there was a wait. Some ends mark no drop: a
+/// link killed outright, one stopped with its node, one whose
+/// machine handed over, and one whose mark couldn't be written. Such
+/// a link reads as standing until the next is let in, so what waits
+/// on this asks too whether a session of the machine is held out of
+/// reach ([`stubs::out_of_reach`]), which each of those but the
+/// first marks, and waits no longer than its own time either way.
 fn link_stands(store: &impl Store, machine: &str) -> bool {
     (store.admitted_at(machine)).is_some_and(|at| store.endings(machine, at) == 0)
 }
@@ -15818,7 +15821,12 @@ impl Settled {
 
 /// When a link leaves, as [`now`] but never the same millisecond
 /// twice in one node, so the mark a session out of reach reads tells
-/// one link's leaving from the next ([`End::watch_left`]).
+/// one link's leaving from the next ([`End::watch_left`]). It leads
+/// the clock, then, by a millisecond for each link that left in one
+/// already said, until the clock passes it: a link let in inside that
+/// lead after its machine's drop reads as dropped since
+/// ([`link_stands`]; council 000024 on the test that met it: F4, F9,
+/// F16).
 fn left_now() -> i64 {
     static LAST: std::sync::Mutex<i64> = std::sync::Mutex::new(i64::MIN);
     let mut last = LAST
