@@ -18189,8 +18189,8 @@ the node, that a hold's end is the end only of the session that hold
 is for, and no word of that session later than it last said anything
 there; `own` and `seen` where they run as the node's own, that a
 hold's end is the end of the session last seen running in it, and no
-word of that session later than the node last saw it running in a
-hold on that machine: a hold may outlive the session it ran, as one a
+word of that session later than the node last saw it running on
+that machine at all: a hold may outlive the session it ran, as one a
 hosted session stays joined to does, so a session carried away that
 the node last saw running before what says it left ran out is kept
 as having left though its hold ends hours on; one seen running after

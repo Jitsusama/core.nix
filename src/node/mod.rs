@@ -9599,20 +9599,22 @@ impl<S: Store> Shared<S> {
 
     /// The latest a session a hold's end names could have spoken
     /// there: its seat's last word, or, where sessions have no
-    /// seats, when this node last saw it running in a hold
+    /// seats, when this node last saw it running here
     /// ([`ended::Ran`]).
     fn spoke_of(&self, session: &str) -> Option<jiff::Timestamp> {
         (self.seats.spoke_of(session)).or_else(|| self.ran.spoke(session))
     }
 
-    /// The sessions of `sessions` running in a hold here, as the
-    /// telling of lost sessions counts them, where sessions have no
-    /// seats: those whose time of being seen so is kept
-    /// ([`ended::Ran`]). None where they have seats.
-    fn runs_held<'a>(&'a self, sessions: &'a [Session]) -> impl Iterator<Item = &'a str> + Clone {
+    /// The sessions of `sessions` running on this machine, in a hold
+    /// or in none, where sessions have no seats: those whose time of
+    /// being seen so is kept ([`ended::Ran`]). One that came back
+    /// from a carry and runs in no hold says as much here as one in
+    /// a hold does, and the hold it once ran in may still name it.
+    /// None where they have seats.
+    fn runs_here<'a>(&'a self, sessions: &'a [Session]) -> impl Iterator<Item = &'a str> + Clone {
         let unseated = self.launches_as.is_none();
         (sessions.iter())
-            .filter(move |one| unseated && one.machine == self.machine && one.held.is_some())
+            .filter(move |one| unseated && one.machine == self.machine)
             .filter(|one| matches!(one.state, SessionState::Busy | SessionState::Idle))
             .map(|one| one.id.as_str())
     }
@@ -9620,7 +9622,7 @@ impl<S: Store> Shared<S> {
     /// Which session each hold here last ran, as the telling of lost
     /// sessions takes it in ([`ended::lost::Telling::seen_in`]), and,
     /// where sessions have no seats, the time of this look for each
-    /// it sees running in a hold ([`ended::Ran`]). The telling's is
+    /// it sees running here ([`ended::Ran`]). The telling's is
     /// taken in here and nowhere else, and the time with it, so the
     /// two move together; a look that can't get this far, as one
     /// that can't read the carries, takes in the time alone
@@ -9635,7 +9637,7 @@ impl<S: Store> Shared<S> {
         let seen = self.lost.seen_in(sessions, &self.machine, over);
         if self.launches_as.is_none() {
             let last = seen.values().map(|(session, _)| session.as_str()).collect();
-            self.ran.look(self.runs_held(sessions), &last, now);
+            self.ran.look(self.runs_here(sessions), &last, now);
         }
         seen
     }
@@ -9924,9 +9926,9 @@ impl<S: Store> Shared<S> {
         let Ok(away) = self.carried_away() else {
             self.lost.known_gone(&gone);
             // Which session a hold ran isn't taken in while the
-            // carries can't be read; who runs in one is seen all the
+            // carries can't be read; who runs here is seen all the
             // same, and when is kept.
-            self.ran.saw(self.runs_held(sessions), now);
+            self.ran.saw(self.runs_here(sessions), now);
             return;
         };
         let coming_back = {
