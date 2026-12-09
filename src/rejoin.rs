@@ -1512,6 +1512,30 @@ mod tests {
         );
     }
 
+    // SSH gives each address it tries the whole of its bound, so a try
+    // at a machine of two addresses, the way down, ends after twice
+    // the bound: as long as a join that held was taken to be, and its
+    // drop waited a second again however many had failed before it.
+    #[tokio::test(start_paused = true)]
+    async fn a_try_that_died_connecting_at_each_of_two_addresses_is_no_join_that_held() {
+        let bound: u64 = (CONNECTS_WITHIN.split_once('='))
+            .and_then(|(_, seconds)| seconds.parse().ok())
+            .expect("a bound in seconds");
+        let dead = 2 * bound;
+        let mut joining =
+            Scripted::ending(&[(DROPPED, dead), (DROPPED, dead), (DROPPED, dead), (0, 0)]);
+
+        rejoin("skiff", &mut joining, Waits::default(), never())
+            .await
+            .expect("it joins");
+
+        assert_eq!(
+            joining.gaps(),
+            [dead + 1, dead + 2, dead + 4],
+            "each wait doubles after a try as long as SSH's bound at two addresses"
+        );
+    }
+
     // Joel's home (9 December 2026): the network was down some three
     // minutes and each window on a session elsewhere said a line of
     // SSH's and a line of its own a try, one beneath the other, none
