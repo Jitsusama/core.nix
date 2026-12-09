@@ -2684,6 +2684,53 @@ mod tests {
     }
 
     #[test]
+    fn the_cells_the_node_answered_nothing_for_are_counted_beside_what_s_typed() {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 30));
+        opened.until("ready");
+        let unlogged = |opened: &mut Opened, sessions: &[&str]| {
+            let sessions = sessions.iter().map(|id| (*id).to_owned()).collect();
+            let heard = Told::Reach(Answered::Unlogged(sessions));
+            opened.window.hear(heard).expect("it hears");
+        };
+        let left_out = |opened: &Opened| {
+            let rows = opened.rows();
+            let said = rows.iter().find(|row| row.contains("not searched"));
+            said.map(|row| row.trim().to_owned()).unwrap_or_default()
+        };
+        // The list of every cell looks a word up in what none wrote,
+        // and so says nothing of what wasn't searched.
+        unlogged(&mut opened, &["s1", "s2"]);
+        opened.finds();
+        opened.type_in("key");
+        assert_eq!(left_out(&opened), "", "a list of cells");
+        for _ in "key".chars() {
+            opened.press(KeyCode::Backspace, KeyModifiers::NONE);
+        }
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("-/search");
+        opened.returns(Instant::now());
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        node_lists(&mut opened, "Mirroring the rooms");
+        assert_eq!(left_out(&opened), "", "nothing typed searches none");
+        // Until the node answers, the word was looked for in neither
+        // cell, which the row he types on says at its end.
+        opened.type_in("/key");
+        let asks = opened.asks_afar();
+        let neither = left_out(&opened);
+        let both = "  2 cells on other machines not searched";
+        assert!(neither.ends_with(both), "not answered yet: {neither}");
+        assert!(neither.contains("key"), "beside what's typed: {neither}");
+        // It answers for the mirror and says nothing of the gate.
+        node_recalls(&mut opened, &asks[2]);
+        let gate = left_out(&opened);
+        let one = "  1 cell on another machine not searched";
+        assert!(gate.ends_with(one), "the gate alone: {gate}");
+        // A log of the gate's read here leaves none unsearched.
+        unlogged(&mut opened, &["s2"]);
+        assert_eq!(left_out(&opened), "", "every cell was searched");
+    }
+
+    #[test]
     fn a_quest_s_list_asks_the_node_of_its_own_cells_and_by_no_quest_s_name() {
         let mut opened = opened_in("echo ready; sleep 30", (80, 30));
         opened.until("ready");

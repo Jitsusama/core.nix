@@ -46,6 +46,10 @@ pub(super) struct Finding {
     /// with nothing typed.
     found: Vec<Found>,
     all: usize,
+    /// How many cells with no log on this machine what's typed wasn't
+    /// looked for in, the node having answered for none of them
+    /// (far.rs), as the list was last found.
+    unsearched: usize,
     /// When each cell had last taken a turn as the list was last laid
     /// for him, which is the order it keeps until he types: sixty cells
     /// take turns by the second, and a list laid again at each would
@@ -625,6 +629,9 @@ impl<Out: Write> Window<Out> {
             lit: self.rows_lit(),
             moving: matches!(self.modes.mode, Mode::Listed(_)),
         };
-        finder::draw(frame, self.rows.saturating_sub(1), &shows, &self.theme)
+        let rows = self.rows.saturating_sub(1);
+        let caret = finder::draw(frame, rows, &shows, &self.theme);
+        finder::unsearched(frame, rows, &shows, self.finding.unsearched, &self.theme);
+        caret
     }
 }
