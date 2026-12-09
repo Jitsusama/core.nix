@@ -96,7 +96,8 @@ where main has it, which costs a build and no more.
 
 A file git can't show, or crates it can't read in either tree, are taken
 as reached by what main moved: a failed read is no empty file and no
-tree without crates.
+tree without crates. A file named in bytes that are no text is one git
+can't be asked for by name, and is taken the same.
 
 A weighing that passes is kept with the checks it built, and for a
 day it is a pass made at its main: at a later main that has since moved

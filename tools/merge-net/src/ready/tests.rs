@@ -624,6 +624,9 @@ fn a_file_a_commit_lacks_holds_nothing_and_one_git_cant_show_is_said() {
     let at = crate::tests::commit(&repo, "one\n");
     let held = text_at(&repo, &at, "kept");
     let lacked = text_at(&repo, &at, "never");
+    // A name read from bytes that are no text has this mark where each
+    // was, and so is a name the commit lacks whatever it holds.
+    let no_text = text_at(&repo, &at, "caf\u{fffd}");
     // The file's object goes, as from a clone that lacks it.
     let id = crate::tests::git_in(&repo, &["rev-parse", &format!("{at}:kept")]);
     fs::remove_file(repo.join(".git/objects").join(&id[..2]).join(&id[2..])).unwrap();
@@ -646,6 +649,10 @@ fn a_file_a_commit_lacks_holds_nothing_and_one_git_cant_show_is_said() {
         "a file the commit has, which git couldn't show, was read as {unshown:?}"
     );
     assert!(
+        no_text.as_ref().is_err_and(|why| why.contains("no text")),
+        "a file named in bytes that are no text was read as {no_text:?}"
+    );
+    assert!(
         nowhere.is_err(),
         "a file asked for at a commit git doesn't know was read as {nowhere:?}"
     );
@@ -653,6 +660,45 @@ fn a_file_a_commit_lacks_holds_nothing_and_one_git_cant_show_is_said() {
         under.iter().all(Result::is_err),
         "a path under a folder git couldn't read was taken as one the commit lacks, or \
          as read: {under:?}"
+    );
+}
+
+// Git quotes a path with a quote or a tab in it unless asked not to,
+// and what it says was cut at both ends before it was read: a path
+// taken away is named as the tree had it, and so is one led by a
+// space, which sorts ahead of every other.
+#[test]
+fn a_path_taken_away_or_led_by_a_space_is_named_as_the_tree_has_it() {
+    let repo = crate::tests::scratch("named-as-had");
+    // The one renamed sorts ahead of the one deleted by either of its
+    // names, so its new name is followed by another path's.
+    let (quoted, moved, led) = ("z \"quoted\"\tpath", "one \"moved\"", " led by a space");
+    fs::write(repo.join(quoted), "quoted's words\n").unwrap();
+    fs::write(
+        repo.join(moved),
+        "moved's words, enough to be found by again\n",
+    )
+    .unwrap();
+    crate::tests::git_in(&repo, &["add", "."]);
+    let before = crate::tests::commit(&repo, "one\n");
+    crate::tests::git_in(&repo, &["rm", "-q", quoted]);
+    crate::tests::git_in(&repo, &["mv", moved, "moved to"]);
+    fs::write(repo.join(led), "led's words\n").unwrap();
+    crate::tests::git_in(&repo, &["add", "."]);
+    let after = crate::tests::commit(&repo, "two\n");
+    let gone = gone_in(&repo, &before, &after);
+    let touched = crate::touched_in(&repo, &before, &after);
+    fs::remove_dir_all(&repo).unwrap();
+    assert_eq!(
+        gone,
+        Ok(vec![moved.to_owned(), quoted.to_owned()]),
+        "a path deleted and one renamed weren't each named once, as the tree had them"
+    );
+    assert!(
+        touched
+            .as_ref()
+            .is_ok_and(|files| files.iter().any(|file| file == led)),
+        "a path led by a space wasn't named as the tree has it: {touched:?}"
     );
 }
 
