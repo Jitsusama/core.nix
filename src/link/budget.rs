@@ -9,7 +9,7 @@
 //! to its sshd two seconds on, in step, where that drops connections
 //! not yet logged in past ten at once.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::fmt;
 use std::hash::{BuildHasher, RandomState};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -20,7 +20,8 @@ use tokio::time::Instant;
 
 /// The most dials a node has in flight at once, each from its start
 /// until its link says hello or ends, or
-/// [`super::refused::BROUGHT_UP_WITHIN`] on. On 7 December 2026 a
+/// [`super::refused::SILENT_WITHIN`] on where it has said nothing.
+/// On 7 December 2026 a
 /// node that started dialled the 69 ways its links file named in the
 /// same two milliseconds, and the machine a person works at stood at
 /// a load of 102 for a minute while each program started: four is a
@@ -60,22 +61,45 @@ pub const WATCHED_FOR: Duration = Duration::from_secs(600);
 
 /// How far ahead of now a window's turn is counted against the
 /// budget at the most. A turn asked past it is still answered with
-/// its wait, and moves no dial of the node's own further out, so
-/// nothing that reaches the node's socket can put its links off for
-/// longer.
+/// its wait, and moves no dial of the node's own further out: a
+/// dial of the node's own that starts to wait behind turns asked
+/// already waits this long at the most, and is kept the next start
+/// by the first turn asked after it ([`Budget::counted`]).
 pub const COUNTED_AHEAD_MOST: Duration = Duration::from_secs(30);
+
+/// The most of a machine's [`UNHEARD_MOST`] that turns asked at the
+/// node's socket fill by themselves: the last two are kept for the
+/// node's own dial of it, so whatever asks there, a loop or twenty
+/// windows at once, the machine's link is dialled as its waits say.
+pub const ASKED_MOST: usize = 5;
+
+/// The name every machine the node keeps no way to is counted under
+/// where a turn to dial it is asked: no machine's, since none is
+/// named by nothing. Such asks share one count and one pace, and
+/// no name but a kept way's is kept by the budget, however long and
+/// however many are asked.
+pub const NO_WAY: &str = "";
+
+/// How many starts go to turns asked at the node's socket while a
+/// dial of the node's own waits before the log is told
+/// ([`Flight::asked`]): five seconds of the node's pace.
+pub const ASKED_SAID_FROM: usize = 10;
+
+/// How long a start given to a turn asked is remembered, for a dial
+/// of the node's own to count those it waited behind.
+const ASKED_KEPT: Duration = Duration::from_secs(120);
 
 /// The most dials of one machine, from this node and every window
 /// that asks it its turn together, that may end before their login
 /// in any [`UNHEARD_WITHIN`]: half of what shuts a room. A room's
-/// sshd (OpenSSH 10.6 as its makers set it, read by the image's seat
-/// on 9 December 2026) adds a second for each connection it let in
-/// that ended before login onto one sum for the address it came
-/// from, and refuses that address while more than fifteen seconds
-/// are left of it, for up to ten minutes; every connection a home
-/// makes through its tunnel may come from one address, so fifteen
-/// dead dials from any program there could shut a room to the
-/// person's own window.
+/// sshd (an OpenSSH that sums a source's penalties, as its makers set
+/// it, read by the image's seat on 9 December 2026) adds a second
+/// for each connection it let in that ended before login onto one
+/// sum for the address it came from, and refuses that address while
+/// more than fifteen seconds are left of it, for up to ten minutes;
+/// every connection a home makes through its tunnel may come from
+/// one address, so fifteen dead dials from any program there could
+/// shut a room to the person's own window.
 pub const UNHEARD_MOST: usize = 7;
 
 /// How long a dial that ended before its login counts against its
@@ -136,14 +160,24 @@ struct Paced {
     waiting: BTreeMap<u64, (String, bool)>,
     /// How many turns were asked for.
     asked: u64,
-    /// When a window last asked its turn at each machine, and which
-    /// of all such asks that was, counted from one.
-    watched: BTreeMap<String, (Instant, u64)>,
+    /// Of each machine a window watches: when the first ask of its
+    /// turn there in these [`WATCHED_FOR`] came, when the last did,
+    /// and which of all the asks that are a machine's first that
+    /// one was, counted from one.
+    watched: BTreeMap<String, (Instant, Instant, u64)>,
     /// When each dial of a machine started that isn't known to have
-    /// reached its login: one in flight, one that ended before its
-    /// link said hello, and one of a window's, whose end the node
-    /// can't see. Each is kept [`UNHEARD_WITHIN`].
-    unheard: BTreeMap<String, Vec<Instant>>,
+    /// reached its login, and whether it was a turn asked at the
+    /// socket: one in flight, one that ended before its link said
+    /// hello, and one of a window's, whose end the node can't see.
+    /// Each is kept [`UNHEARD_WITHIN`].
+    unheard: BTreeMap<String, Vec<(Instant, bool)>>,
+    /// The starts kept for dials of the node's own, the soonest
+    /// first: one for each that waited on the pace alone as a turn
+    /// was asked at the socket ([`Self::keeps_a_start`]).
+    owed: VecDeque<Instant>,
+    /// The starts given to turns asked at the socket, the soonest
+    /// first, each remembered [`ASKED_KEPT`].
+    asked_starts: VecDeque<Instant>,
     /// How many ways the node keeps.
     ways: usize,
     /// The last count of this machine's moves any way asked after,
@@ -214,12 +248,13 @@ impl Budget {
             paced.asked += 1;
             let now = Instant::now();
             let watched = (paced.watched.get(machine))
-                .is_some_and(|(since, _)| now.duration_since(*since) < WATCHED_FOR);
+                .is_some_and(|(_, last, _)| now.duration_since(*last) < WATCHED_FOR);
             let asked = paced.asked;
             paced.waiting.insert(asked, (machine.to_owned(), watched));
             asked
         };
         let _queued = Queued(self, asked);
+        let began = Instant::now();
         loop {
             let turned = self.0.turned.notified();
             tokio::pin!(turned);
@@ -229,11 +264,16 @@ impl Budget {
             let goes = self.paced().goes(asked, Instant::now());
             match goes {
                 Goes::Now(at) => {
+                    let asked = (self.paced().asked_starts.iter())
+                        .filter(|start| (began..=at).contains(*start))
+                        .count();
                     return Flight {
                         budget: self.clone(),
                         machine: machine.to_owned(),
                         at,
                         stood: false,
+                        given: false,
+                        waited: (at.duration_since(began), asked),
                     };
                 }
                 Goes::At(then) => {
@@ -262,11 +302,21 @@ impl Budget {
     /// turn, since the node can't see it end, and is counted as one
     /// that ended before its login for the same reason. Counted no
     /// further ahead than [`COUNTED_AHEAD_MOST`].
+    ///
+    /// Where a dial of the node's own waits on the pace alone, the
+    /// start before this turn's is kept for it
+    /// ([`Paced::keeps_a_start`]): no two starts running go to turns
+    /// asked, so asks that never end halve the pace of the node's
+    /// own dials and never stop them. Until the change after head 2
+    /// of 9 December 2026 each ask moved every dial of the node's
+    /// own half a second on, and two asks a second held them all
+    /// for as long as they came.
     #[must_use]
     pub fn counted(&self, machine: &str) -> Duration {
         let now = Instant::now();
         let mut paced = self.paced();
-        let held = paced.held(now);
+        paced.keeps_a_start(now);
+        let held = paced.held(now, true);
         let at = [paced.next, held.get(machine).copied()]
             .into_iter()
             .flatten()
@@ -280,40 +330,55 @@ impl Budget {
                 .unheard
                 .entry(machine.to_owned())
                 .or_default()
-                .push(at);
+                .push((at, true));
+            while (paced.asked_starts.front()).is_some_and(|start| *start + ASKED_KEPT < now) {
+                paced.asked_starts.pop_front();
+            }
+            paced.asked_starts.push_back(at);
         }
         drop(paced);
         self.0.turned.notify_waiters();
         at.duration_since(now)
     }
 
-    /// How long until `machine` may be dialled again, where as many
-    /// dials of it as may ended before their login in the last
-    /// [`UNHEARD_WITHIN`] ([`UNHEARD_MOST`]): none where it may be
-    /// dialled now.
+    /// How long until a turn to dial `machine` may be given to what
+    /// asks one at the socket, where as many dials of it as may
+    /// ended before their login in the last [`UNHEARD_WITHIN`]
+    /// ([`UNHEARD_MOST`]), or as many of them as asks may fill were
+    /// turns asked ([`ASKED_MOST`]): none where one may be given
+    /// now.
     #[must_use]
     pub fn spent(&self, machine: &str) -> Option<Duration> {
         let now = Instant::now();
         let mut paced = self.paced();
-        let until = paced.spent(now).get(machine).copied()?;
+        let until = paced.spent(now, true).get(machine).copied()?;
         Some(until.duration_since(now))
     }
 
     /// Notes that a window watches `machine` from now, for
     /// [`WATCHED_FOR`]: a dial of it that waits for a turn goes ahead
     /// of the rest, and a way to it waiting out a drawn wait is told
-    /// ([`Self::watches`]).
+    /// ([`Self::watches`]) where this is the machine's first ask in
+    /// [`WATCHED_FOR`]: one after it in that time keeps the machine
+    /// watched and tells no way, so asks that never end have a way
+    /// dialled early once in that long and no oftener.
     pub fn watch(&self, machine: &str) {
         let now = Instant::now();
         let mut paced = self.paced();
         paced
             .watched
-            .retain(|_, (since, _)| now.duration_since(*since) < WATCHED_FOR);
-        // Counted while the paces are held, so no two asks are
-        // counted as the same.
-        self.0.watched.send_modify(|asked| *asked += 1);
-        let asked = *self.0.watched.borrow();
-        paced.watched.insert(machine.to_owned(), (now, asked));
+            .retain(|_, (_, last, _)| now.duration_since(*last) < WATCHED_FOR);
+        let again = (paced.watched.get_mut(machine))
+            .filter(|(first, ..)| now.duration_since(*first) < WATCHED_FOR);
+        if let Some((_, last, _)) = again {
+            *last = now;
+        } else {
+            // Counted while the paces are held, so no two asks are
+            // counted as the same.
+            self.0.watched.send_modify(|asked| *asked += 1);
+            let asked = *self.0.watched.borrow();
+            paced.watched.insert(machine.to_owned(), (now, now, asked));
+        }
         for (to, watched) in paced.waiting.values_mut() {
             *watched |= to == machine;
         }
@@ -321,19 +386,20 @@ impl Budget {
         self.0.turned.notify_waiters();
     }
 
-    /// Which of all the asks of a turn the last at `machine` was,
-    /// counted from one, where a window watches it now: none where
-    /// none asked there within [`WATCHED_FOR`]. A way tells by it
-    /// an ask at its own machine from one at another.
+    /// Which of all the asks that are a machine's first in
+    /// [`WATCHED_FOR`] the one at `machine` was, counted from one,
+    /// where a window watches it now: none where none asked there
+    /// within [`WATCHED_FOR`]. A way tells by it an ask at its own
+    /// machine from one at another, and a first from one after it.
     #[must_use]
     pub fn watched(&self, machine: &str) -> Option<u64> {
         let now = Instant::now();
-        let (since, asked) = *self.paced().watched.get(machine)?;
-        (now.duration_since(since) < WATCHED_FOR).then_some(asked)
+        let (_, last, asked) = *self.paced().watched.get(machine)?;
+        (now.duration_since(last) < WATCHED_FOR).then_some(asked)
     }
 
-    /// How often a window asked its turn, which whoever holds it is
-    /// woken by.
+    /// How often a window's ask of its turn was a machine's first in
+    /// [`WATCHED_FOR`], which whoever holds it is woken by.
     #[must_use]
     pub fn watches(&self) -> watch::Receiver<u64> {
         self.0.watched.subscribe()
@@ -420,7 +486,7 @@ impl Paced {
     /// Whether the dial that asked as `asked` goes at `now`, which
     /// takes its turn where it does.
     fn goes(&mut self, asked: u64, now: Instant) -> Goes {
-        let held = self.held(now);
+        let held = self.held(now, false);
         let Some((machine, watched)) = self.waiting.get(&asked) else {
             return Goes::Behind;
         };
@@ -436,34 +502,80 @@ impl Paced {
         if ahead {
             return Goes::Behind;
         }
-        if let Some(then) = self.next.filter(|then| *then > now) {
+        // A start kept for the node's own is taken ahead of the
+        // pace turns asked moved on, by whichever of its dials is
+        // first.
+        self.owed.retain(|kept| *kept + STARTS_APART > now);
+        let then = self.owed.front().copied().or(self.next);
+        if let Some(then) = then.filter(|then| *then > now) {
             return Goes::At(then);
         }
         let Some((machine, _)) = self.waiting.remove(&asked) else {
             return Goes::Behind;
         };
         self.flying += 1;
-        self.next = Some(now + STARTS_APART);
-        self.unheard.entry(machine.clone()).or_default().push(now);
+        let kept = self.owed.pop_front().is_some();
+        let next = now + STARTS_APART;
+        self.next = Some(
+            self.next
+                .filter(|ahead| kept && *ahead > next)
+                .unwrap_or(next),
+        );
+        (self.unheard.entry(machine.clone()).or_default()).push((now, false));
         self.next_to.insert(machine, now + STARTS_APART_TO_ONE);
         Goes::Now(now)
+    }
+
+    /// Keeps the next start for a dial of the node's own, where more
+    /// of them wait on the pace alone as of `now` than have one kept
+    /// and a dial may fly: asked ahead of each turn counted at the
+    /// socket ([`Budget::counted`]), so every other start is the
+    /// node's while its dials wait. A dial that starts to wait
+    /// behind turns given already waits those out first
+    /// ([`COUNTED_AHEAD_MOST`]). One kept and not taken half a
+    /// second on is let go.
+    fn keeps_a_start(&mut self, now: Instant) {
+        self.owed.retain(|kept| *kept + STARTS_APART > now);
+        if self.flying >= IN_FLIGHT {
+            return;
+        }
+        let held = self.held(now, false);
+        let wait = (self.waiting.values())
+            .filter(|(to, _)| !held.contains_key(to))
+            .count();
+        if self.owed.len() < wait {
+            let kept = self.next.map_or(now, |next| next.max(now));
+            self.owed.push_back(kept);
+            self.next = Some(kept + STARTS_APART);
+        }
     }
 
     /// The machines no dial may start at as of `now` for the dials
     /// of them that ended before their login ([`UNHEARD_MOST`]), each
     /// with when one may: as the oldest of them that are too many
-    /// is [`UNHEARD_WITHIN`] past.
-    fn spent(&mut self, now: Instant) -> BTreeMap<String, Instant> {
+    /// is [`UNHEARD_WITHIN`] past. For a turn `asked` at the socket,
+    /// those too where as many turns asked as asks may fill are
+    /// among them ([`ASKED_MOST`]).
+    fn spent(&mut self, now: Instant, asked: bool) -> BTreeMap<String, Instant> {
         self.unheard.retain(|_, started| {
-            started.retain(|at| now.saturating_duration_since(*at) < UNHEARD_WITHIN);
+            started.retain(|(at, _)| now.saturating_duration_since(*at) < UNHEARD_WITHIN);
             !started.is_empty()
         });
+        // When the oldest of `started` past `most` clears.
+        let clears = |started: Vec<Instant>, most: usize| {
+            let over = started.len().checked_sub(most);
+            let oldest = over.and_then(|over| started.get(over));
+            oldest.map(|oldest| *oldest + UNHEARD_WITHIN)
+        };
         let mut spent = BTreeMap::new();
         for (machine, started) in &mut self.unheard {
             started.sort_unstable();
-            let over = started.len().checked_sub(UNHEARD_MOST);
-            if let Some(oldest) = over.and_then(|over| started.get(over)) {
-                spent.insert(machine.clone(), *oldest + UNHEARD_WITHIN);
+            let every = started.iter().map(|(at, _)| *at).collect();
+            let turns = started.iter().filter(|(_, turn)| *turn && asked);
+            let turns = turns.map(|(at, _)| *at).collect();
+            let until = clears(every, UNHEARD_MOST).max(clears(turns, ASKED_MOST));
+            if let Some(until) = until {
+                spent.insert(machine.clone(), until);
             }
         }
         spent
@@ -472,10 +584,10 @@ impl Paced {
     /// The machines no dial may start at as of `now`, each with when
     /// one may: by the pace between two dials of one machine and by
     /// its dials that ended unheard ([`Self::spent`]), whichever is
-    /// later.
-    fn held(&mut self, now: Instant) -> BTreeMap<String, Instant> {
+    /// later; for a turn `asked` at the socket where that says.
+    fn held(&mut self, now: Instant, asked: bool) -> BTreeMap<String, Instant> {
         self.next_to.retain(|_, next| *next > now);
-        let mut held = self.spent(now);
+        let mut held = self.spent(now, asked);
         for (machine, next) in &self.next_to {
             let until = held.entry(machine.clone()).or_insert(*next);
             *until = (*until).max(*next);
@@ -496,16 +608,44 @@ impl Drop for Queued<'_> {
 }
 
 /// A dial in flight, until it is dropped: of which machine, when it
-/// started, and whether its link was seen to stand.
+/// started, whether its link was seen to stand, whether it gave its
+/// turn on already, and how long it waited for its turn with how
+/// many starts in that time given to turns asked at the socket.
 #[derive(Debug)]
 pub struct Flight {
     budget: Budget,
     machine: String,
     at: Instant,
     stood: bool,
+    given: bool,
+    waited: (Duration, usize),
 }
 
 impl Flight {
+    /// How long the dial waited for its turn and how many starts in
+    /// that time went to turns asked at the node's socket, where
+    /// those were [`ASKED_SAID_FROM`] or more: none where fewer
+    /// were, as where nothing asks or a window or two do.
+    #[must_use]
+    pub fn asked(&self) -> Option<(Duration, usize)> {
+        Some(self.waited).filter(|(_, asked)| *asked >= ASKED_SAID_FROM)
+    }
+
+    /// Gives this dial's turn on to whichever waits, while the dial
+    /// itself goes on: it is one in flight no longer
+    /// ([`IN_FLIGHT`]), and still counts against its machine until
+    /// its link is seen to stand ([`Self::stands`]). For a dial
+    /// that has said nothing ([`super::refused::SILENT_WITHIN`]).
+    pub fn gives_on(&mut self) {
+        if std::mem::replace(&mut self.given, true) {
+            return;
+        }
+        let mut paced = self.budget.paced();
+        paced.flying = paced.flying.saturating_sub(1);
+        drop(paced);
+        self.budget.0.turned.notify_waiters();
+    }
+
     /// Notes that the link this dial started was seen to stand, for
     /// whoever waits on one ([`Budget::stood`]): it reached its
     /// login, so it counts against its machine no longer
@@ -515,8 +655,9 @@ impl Flight {
             return;
         }
         let mut paced = self.budget.paced();
+        let own = (self.at, false);
         if let Some(started) = paced.unheard.get_mut(&self.machine)
-            && let Some(this) = started.iter().position(|at| *at == self.at)
+            && let Some(this) = started.iter().position(|started| *started == own)
         {
             started.swap_remove(this);
         }
@@ -528,10 +669,7 @@ impl Flight {
 
 impl Drop for Flight {
     fn drop(&mut self) {
-        let mut paced = self.budget.paced();
-        paced.flying = paced.flying.saturating_sub(1);
-        drop(paced);
-        self.budget.0.turned.notify_waiters();
+        self.gives_on();
     }
 }
 

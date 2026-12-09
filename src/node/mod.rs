@@ -3773,12 +3773,16 @@ fn dialled_as(dial: &impl Dial, store: &impl Store) -> String {
 /// the hello, looked at every [`TURN_LOOKED_EVERY`], and the budget
 /// is told then that a link stands, so its dial is none that ended
 /// before its login ([`link::budget::UNHEARD_MOST`]); what is
-/// returned is dropped, as
-/// the link ends; or [`refused::BROUGHT_UP_WITHIN`] has passed, so a
-/// dial that hangs holds one turn that long and no longer. It is
+/// returned is dropped, as the link ends; or the dial has said
+/// nothing for [`refused::SILENT_WITHIN`], so one that hangs holds a
+/// turn that long and no longer, while its link is looked at for
+/// its hello until [`refused::BROUGHT_UP_WITHIN`] as before. It is
 /// taken after a way has given way or rested, so one that waits on
 /// another link holds none. Until the change after 9 December 2026
-/// a way over SSH took none.
+/// a way over SSH took none, and until the one after that a dial
+/// that hung held its turn thirty seconds: 27 that hung so, on a
+/// path that had moved, would have kept 29 that answered waiting
+/// minutes behind them.
 async fn taking_a_turn(
     dial: &Arc<impl Dial>,
     store: &impl Store,
@@ -3791,15 +3795,19 @@ async fn taking_a_turn(
     let held = bringing
         .turn(&dialled_as(&**dial, store), &dial.describe())
         .await;
-    let (dial, store) = (Arc::clone(dial), store.clone());
+    let (dial, store, silent) = (Arc::clone(dial), store.clone(), bringing.silent());
     HeldTurn(tokio::spawn(async move {
         let (mut held, _first) = (held, first);
         let said_hello = || {
             let machine = dial.machine();
             machine.is_some_and(|machine| store.claimed_here().contains(&machine))
         };
-        let until = tokio::time::Instant::now() + refused::BROUGHT_UP_WITHIN;
+        let began = tokio::time::Instant::now();
+        let (silent, until) = (began + silent, began + refused::BROUGHT_UP_WITHIN);
         while !said_hello() && tokio::time::Instant::now() < until {
+            if tokio::time::Instant::now() >= silent {
+                held.gives_on();
+            }
             tokio::time::sleep(TURN_LOOKED_EVERY).await;
         }
         if said_hello() {
@@ -14417,7 +14425,9 @@ impl<S: Store> Shared<S> {
             Request::Spawned { .. } => Err("a spawner is answered by `spawned`".to_owned()),
             Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
             Request::Stood { .. } => Err("how a take went is answered by `stood`".to_owned()),
-            Request::DialTurn { .. } => Err("a turn to dial is answered by `dial_turn`".to_owned()),
+            Request::DialTurn { .. } => {
+                Err("a turn to dial is asked of a node at its own socket alone".to_owned())
+            }
             Request::Stays(_) => Err("a brake is answered by `stays`".to_owned()),
             Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
             Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
@@ -29724,6 +29734,10 @@ mod tests {
     mod addresses_moved;
     // And the one budget its dials are taken from.
     mod one_budget;
+    // And what turns asked at its socket may cost its own dials.
+    mod asked_turns;
+    // And what a dial that says nothing may.
+    mod silent_dials;
     // Kept apart for the same reason: a seat carried from a room
     // beside to a machine that keeps which one made it.
     mod beside;
@@ -77832,15 +77846,29 @@ esac
         provider
     }
 
+    /// What a node's ways ride in where a dial that has said nothing
+    /// holds its turn thirty seconds, as each did until the change
+    /// after head 2 of 9 December 2026: for a test whose far ends are
+    /// programs that take time of their own to start.
+    fn silent_thirty() -> Refusals {
+        Refusals {
+            bringing: refused::Bringing::silent_for(refused::BROUGHT_UP_WITHIN),
+            ..Refusals::default()
+        }
+    }
+
     // 16V6F4's finding (1ccd7ec1), 7 December 2026: home's node, as it
     // started, dialled every way its links file names in the same two
     // milliseconds, 69 of a provider's programs at once, and the machine
     // a person works at stood at a load of 102 for a minute. No more
     // than four of a provider's programs are brought up at a time: a way
-    // gives its turn on as its link says hello, as it ends, or thirty
-    // seconds on. A way that is no provider's program took none until
-    // the change after 9 December 2026, and a room that started dialled
-    // every room beside it at once: it waits its turn as they do.
+    // gives its turn on as its link says hello, as it ends, or once it
+    // has said nothing as long as its node holds a silent dial's turn,
+    // thirty seconds here, since these programs take time of their own
+    // to start (three as a node runs: `silent_dials.rs`). A way that is
+    // no provider's program took none until the change after 9
+    // December 2026, and a room that started dialled every room beside
+    // it at once: it waits its turn as they do.
     #[tokio::test]
     async fn four_of_a_providers_programs_are_brought_up_at_a_time_and_the_rest_wait_a_turn() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -77849,7 +77877,7 @@ esac
             name: "work".to_owned(),
             machine: "skiff".to_owned(),
         };
-        let (store, refusals) = (Memory::default(), Refusals::default());
+        let (store, refusals) = (Memory::default(), silent_thirty());
         let room = |number: usize| format!("room-{number:02}");
         let started = || -> Vec<usize> {
             let started = |number: &usize| {

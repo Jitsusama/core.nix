@@ -18,7 +18,7 @@ use crate::link::refused::Bringing;
 
 /// How a way in to a room that reaches nothing fails.
 #[derive(Clone, Copy)]
-enum Fails {
+pub(super) enum Fails {
     /// At the dial itself, once it has hung this long.
     Dialling(Duration),
     /// As a link that never came up, its far end closed before any
@@ -90,7 +90,7 @@ fn at(last: u8) -> Sends {
 }
 
 /// Skiff's node keeping ways in to rooms that reach nothing.
-struct Keeping {
+pub(super) struct Keeping {
     /// What skiff sends from, as its kernel would say.
     sends: Arc<Mutex<Sends>>,
     /// Which room is dialled and when, each time from here on.
@@ -130,9 +130,16 @@ impl Keeping {
         )));
     }
 
+    /// Keeps a way in to `machine` that reaches it, beside those
+    /// kept already.
+    pub(super) fn keep_reached(&mut self, machine: &str) {
+        let reached = Reached::at(machine, &self.tells);
+        self.keep(reached);
+    }
+
     /// Each dial since this was last asked: which room, and how long
     /// after `since`.
-    fn dialled(&mut self, since: tokio::time::Instant) -> Vec<(usize, Duration)> {
+    pub(super) fn dialled(&mut self, since: tokio::time::Instant) -> Vec<(usize, Duration)> {
         let mut dialled = Vec::new();
         while let Ok((room, at)) = self.dials.try_recv() {
             dialled.push((room, at - since));
@@ -152,7 +159,7 @@ impl Keeping {
 
 /// Skiff's node keeping `ways` ways in to rooms from now, each
 /// failing as `fails` says, its turns taken from `bringing`.
-fn keeping(ways: usize, fails: Fails, bringing: Bringing) -> Keeping {
+pub(super) fn keeping(ways: usize, fails: Fails, bringing: Bringing) -> Keeping {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let sends = Arc::new(Mutex::new(at(9)));
     let moved = Moved::default();
@@ -211,7 +218,7 @@ fn times_each(dialled: &[(usize, Duration)]) -> BTreeMap<usize, usize> {
     times
 }
 
-const SECOND: Duration = Duration::from_secs(1);
+pub(super) const SECOND: Duration = Duration::from_secs(1);
 
 // A way over SSH took no turn: a room that started dialled every
 // room beside it in the same instant, and each of those came back
@@ -243,7 +250,7 @@ async fn a_node_that_starts_dials_its_ways_two_a_second_whatever_dials_them() {
 #[tokio::test(start_paused = true)]
 async fn no_more_than_four_dials_are_in_flight_whatever_dials_them() {
     let began = tokio::time::Instant::now();
-    let hangs = Duration::from_secs(5);
+    let hangs = Duration::from_secs(3);
     let mut node = keeping(55, Fails::Dialling(hangs), Bringing::default());
     tokio::time::sleep(Duration::from_secs(180)).await;
     let dialled = node.dialled(began);
@@ -255,7 +262,8 @@ async fn no_more_than_four_dials_are_in_flight_whatever_dials_them() {
     assert_eq!(
         most_within(&dialled, hangs),
         4,
-        "each dial hangs five seconds, and no five seconds hold more than four begun"
+        "each dial hangs the three seconds a silent one holds its turn, and no three \
+         seconds hold more than four begun"
     );
 }
 
@@ -391,20 +399,23 @@ async fn far_end(far: tokio::io::DuplexStream, machine: String) {
 /// another's, and each link's far end is kept in `ends` for a test
 /// to end.
 #[derive(Clone)]
-struct Reached {
+pub(super) struct Reached {
     machine: String,
-    up: Arc<AtomicBool>,
+    pub(super) up: Arc<AtomicBool>,
     dialled: mpsc::UnboundedSender<(usize, tokio::time::Instant)>,
     ends: Arc<Mutex<Vec<tokio::task::JoinHandle<()>>>>,
 }
 
 /// What a dial of wren tells of itself as, among the rooms, and
 /// what a dial of any other machine reached does.
-const WREN: usize = 99;
-const ANOTHER: usize = 98;
+pub(super) const WREN: usize = 99;
+pub(super) const ANOTHER: usize = 98;
 
 impl Reached {
-    fn at(machine: &str, dialled: &mpsc::UnboundedSender<(usize, tokio::time::Instant)>) -> Self {
+    pub(super) fn at(
+        machine: &str,
+        dialled: &mpsc::UnboundedSender<(usize, tokio::time::Instant)>,
+    ) -> Self {
         Self {
             machine: machine.to_owned(),
             up: Arc::new(AtomicBool::new(true)),
@@ -414,7 +425,7 @@ impl Reached {
     }
 
     /// Ends each link over this way from its far end.
-    fn drops(&self) {
+    pub(super) fn drops(&self) {
         for end in self.ends.lock().expect("its far ends").drain(..) {
             end.abort();
         }
@@ -518,7 +529,7 @@ async fn a_node_of_many_ways_draws_its_wait_after_a_drop_across_what_all_its_lik
     );
 }
 
-fn socket_in(dir: &Path) -> PathBuf {
+pub(super) fn socket_in(dir: &Path) -> PathBuf {
     fs::DirBuilder::new()
         .mode(0o700)
         .create(dir.join("skiff"))
@@ -528,7 +539,7 @@ fn socket_in(dir: &Path) -> PathBuf {
 
 /// What the node at `socket` answers `asked`, a line each way, as
 /// JSON.
-async fn answered(socket: &Path, asked: Value) -> Value {
+pub(super) async fn answered(socket: &Path, asked: Value) -> Value {
     let stream = UnixStream::connect(socket)
         .await
         .expect("the node is reached");
@@ -549,8 +560,24 @@ async fn answered(socket: &Path, asked: Value) -> Value {
 async fn a_turn_to_dial_is_answered_by_the_paces_of_the_nodes_budget() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = socket_in(dir.path());
-    let _node = alone(&Memory::default(), "skiff", &socket);
+    let (dialled, _dials) = mpsc::unbounded_channel();
+    let ways = vec![Reached::at("wren", &dialled), Reached::at("tern", &dialled)];
+    let store = Memory::default();
+    let _node = node(&store, "skiff", ways, None, &socket);
     assert!(ask(socket.clone(), Request::Machines).await.is_ok());
+    // The node keeps a way to each and its link there stands, its
+    // own dials of them long past.
+    tokio::time::timeout(PATIENCE, async {
+        while !["wren", "tern"]
+            .iter()
+            .all(|machine| store.claimed_here().contains(*machine))
+        {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the links to wren and tern come up");
+    tokio::time::sleep(Duration::from_secs(20)).await;
     // When each turn falls, as near as its asker can tell: no sooner
     // than its answer's wait after the ask, and no later than that
     // after the answer.
@@ -621,12 +648,15 @@ async fn a_turn_to_dial_a_machine_whose_link_is_down_waits_on_the_link() {
         "and a window that asks has its machine's way dialled without waiting its ten \
          seconds out: {again:?}"
     );
+    // The first ask had wren's way dialled early, and none inside
+    // ten minutes of it does again: the way waits its thirty-two
+    // seconds from that dial, and an ask held a minute waits on it.
     wren.up.store(true, Ordering::Relaxed);
     while dials.try_recv().is_ok() {}
     let asked = tokio::time::Instant::now();
     let held = answered(
         &socket,
-        json!({"DialTurn": {"machine": "wren", "within": 30}}),
+        json!({"DialTurn": {"machine": "wren", "within": 60}}),
     )
     .await;
     let linked = dials.recv().await.map(|(_, at)| at);
@@ -643,8 +673,8 @@ async fn a_turn_to_dial_a_machine_whose_link_is_down_waits_on_the_link() {
          was dialled at {linked:?} and the turn is at {turn:?}"
     );
     assert!(
-        asked.elapsed() < Duration::from_secs(10),
-        "and it is the link standing that answers it, not its thirty seconds: {:?}",
+        asked.elapsed() < Duration::from_secs(45),
+        "and it is the link standing that answers it, not its sixty seconds: {:?}",
         asked.elapsed()
     );
 }
@@ -652,60 +682,13 @@ async fn a_turn_to_dial_a_machine_whose_link_is_down_waits_on_the_link() {
 /// What the node at `socket` answers each of `asks` asks, one behind
 /// another, of its turn to dial `machine`: the wait of each turn it
 /// gives, and none where it says not yet.
-async fn turns_asked(socket: &Path, machine: &str, asks: usize) -> Vec<Option<u64>> {
+pub(super) async fn turns_asked(socket: &Path, machine: &str, asks: usize) -> Vec<Option<u64>> {
     let mut turns = Vec::new();
     for _ in 0..asks {
         let turn = answered(socket, json!({"DialTurn": {"machine": machine}})).await;
         turns.push(turn["Ok"]["DialTurn"]["In"]["millis"].as_u64());
     }
     turns
-}
-
-// A room's sshd adds a second for each connection that ended before
-// its login onto one sum for the address it came from, and refuses
-// that address once fifteen are summed: about twenty connects that
-// died so shut one room to the person's own window on 9 December
-// 2026, and every dial a home makes through its tunnel may come from
-// one address.
-#[tokio::test(start_paused = true)]
-async fn twenty_windows_and_a_link_dial_one_room_seven_times_in_fifteen_seconds() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let socket = socket_in(dir.path());
-    let (dialled, mut dials) = mpsc::unbounded_channel();
-    let wren = Reached::at("wren", &dialled);
-    let store = Memory::default();
-    let _node = node(&store, "skiff", vec![wren.clone()], None, &socket);
-    assert!(ask(socket.clone(), Request::Machines).await.is_ok());
-    tokio::time::timeout(PATIENCE, async {
-        while !store.claimed_here().contains("wren") {
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-    })
-    .await
-    .expect("the link to wren comes up");
-    tokio::time::sleep(Duration::from_secs(20)).await;
-    while dials.try_recv().is_ok() {}
-    let began = tokio::time::Instant::now();
-    let turns = turns_asked(&socket, "wren", 20).await;
-    let given: Vec<u64> = turns.iter().flatten().copied().collect();
-    assert_eq!(
-        (given, turns.iter().filter(|turn| turn.is_none()).count()),
-        (vec![0, 1_000, 2_000, 3_000, 4_000, 5_000, 6_000], 13),
-        "the node can't see a window's dial end, so each turn it gives counts as a dial \
-         that died before its login: seven are given, a second apart, and the thirteen \
-         after are told not yet, though the link to wren stands"
-    );
-    // Wren's link ends, and its way would be dialled two seconds on.
-    wren.up.store(false, Ordering::Relaxed);
-    wren.drops();
-    let again = tokio::time::timeout(Duration::from_secs(60), dials.recv()).await;
-    let again = again.ok().flatten().map(|(_, at)| at - began);
-    assert_eq!(
-        again,
-        Some(Duration::from_secs(15)),
-        "the link's own dial is counted with the windows': it waits until the first of \
-         the seven is fifteen seconds past"
-    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -718,8 +701,9 @@ async fn a_turn_held_for_a_room_whose_count_is_spent_is_given_as_its_fifteen_sec
     let turns = turns_asked(&socket, "tern", 8).await;
     assert_eq!(
         turns.iter().flatten().count(),
-        7,
-        "seven turns are given and the eighth is told not yet: {turns:?}"
+        5,
+        "five turns are given, as many as asks may fill of a machine's seven, and the \
+         three after are told not yet: {turns:?}"
     );
     let held = answered(
         &socket,
@@ -732,7 +716,7 @@ async fn a_turn_held_for_a_room_whose_count_is_spent_is_given_as_its_fifteen_sec
             json!({"Ok": {"DialTurn": {"In": {"millis": 0}}}}),
             Duration::from_secs(15)
         ),
-        "an ask held is answered with its turn as the first of the seven is fifteen \
+        "an ask held is answered with its turn as the first of the five is fifteen \
          seconds past, and not at its thirty"
     );
 }

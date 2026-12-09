@@ -3940,8 +3940,9 @@ Three seams shape a link:
   whose waits run out together, would dial every way it is given at
   once. Every way takes a turn before each dial, a provider's program
   and SSH alike, its first and each after a drop, and gives it back
-  as its link says hello, as it ends, or 30 seconds on, whichever is
-  first, so a dial that hangs holds one turn that long and no longer.
+  as its link says hello, as it ends, or 3 seconds on where it has
+  said nothing, whichever is first, so a dial that hangs holds one
+  turn that long and no longer, and goes on waiting for its hello.
   No more than seven dials of one machine start in any fifteen
   seconds, of those not known to have reached their login: a dial
   counts from its start until its link says hello, and for fifteen
@@ -12000,28 +12001,41 @@ before it dials again (RETRIES.md). The node answers from its one
 budget of dials. `{"Ok": {"DialTurn": {"In": {"millis"}}}}` says how
 long from the answer the dial starts: at the first moment no dial
 started within half a second of it and none of `machine` within a
-second, ahead of the node's own ways that wait, and counted as one of
-them, though no further than 30 seconds ahead, past which the wait is
-still answered and counts for nothing. `{"Ok": {"DialTurn":
+second, and counted as one of the node's own, though no further than
+30 seconds ahead, past which the wait is still answered and counts
+for nothing. Where a way of the node's own waits on those paces, the
+start before the turn's is kept for it: every other start is the
+node's while its ways wait, so asks that never end halve the pace of
+its own dials and never stop them, and a way that waited while ten
+starts or more went to asks says so in the node's log as it is
+dialled, no oftener than every ten minutes. `{"Ok": {"DialTurn":
 "NotYet"}}` says the node keeps a way to `machine` and no link of its
 own there stands, so a dial now would reach nothing the node could
-carry, or that seven dials of `machine` not known to have reached
-their login started in the last fifteen seconds, the turns given
-here among them: the node can't see a window's dial end, so each
-turn it gives counts as one that ended before its login. With
-`within` over nothing the ask is held while either is so, that many
-seconds and a minute at the most, and answered `In` as the link
-stands and the fifteen seconds of the oldest of seven are past, its
-turn a second after the link's own dial or more, so the asker waits
-on the node's word and not on a tick; an asker that hangs up leaves
-the wait. A machine the node keeps no way to is answered by the
-paces and that count alone. Asking marks the machine as one a
-window watches, for ten minutes: its way goes ahead of the others
-that wait for a turn, draws no window after a drop, and, where it
-waits out more than two seconds as the ask comes, is dialled two
-seconds after its wait began, which spends one of its three hurries
-in ten minutes as a move does. Any process that reaches the node's
-socket may ask, and changes nothing else by it. A node older than
+carry; or that seven dials of `machine` not known to have reached
+their login started in the last fifteen seconds; or that five turns
+were given here for it in that time, which is as many of the seven
+as asks fill, the last two being kept for the node's own dial of it.
+The node can't see a window's dial end, so each turn it gives counts
+as one that ended before its login. With `within` over nothing the
+ask is held while any of those is so, that many seconds and a minute
+at the most, and answered `In` as the link stands and the fifteen
+seconds of the oldest that is too many are past, its turn a second
+after the link's own dial or more, so the asker waits on the node's
+word and not on a tick; an asker that hangs up leaves the wait.
+Machines the node keeps no way to are answered by the paces and that
+count as one machine is, whatever each is named, and are watched
+nowhere: the node keeps no name but those of its own ways. Asking
+marks a machine the node keeps a way to as one a window watches, for
+ten minutes from the last ask: its way goes ahead of the others that
+wait for a turn, draws no window after a drop, and, where it waits
+out more than two seconds as the machine's first ask in ten minutes
+comes, is dialled two seconds after its wait began, which spends one
+of its three hurries in ten minutes as a move does; an ask after the
+first in those ten minutes has it dialled no sooner. Any process
+that reaches the node's socket may ask, and changes nothing else by
+it. Until the change after head 2 of 9 December 2026 each ask took a
+start of its own under whatever name it said, and two a second held
+every dial of the node's own for as long as they came. A node older than
 this answers that it is no request, and the asker keeps to its own
 drawn waits.
 
