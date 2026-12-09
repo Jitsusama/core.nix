@@ -22276,7 +22276,11 @@ of that session from this node. Such an arrival is relayed saying
 no starter. A machine that takes the relay as the person's, as one
 from the machine that made it, books it naming none; one that
 takes it as an agent's names whichever cell it counts the start
-toward, until a word on the wire says the session left with none.
+toward, which is none where its own end of the link asks the
+relay and no session's claim marks that end. So a room whose
+node writes its seats' presences, naming itself their owner,
+names nobody the starter of such an arrival a room beside relays
+to it.
 The arrival is the person's carry's where the
 person asks it, and an ordered carry's where its command is word
 for word what that carry gives its session, whoever asks it; the

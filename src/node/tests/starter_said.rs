@@ -695,29 +695,97 @@ async fn an_arrival_asked_in_its_carrys_second_hour_reads_its_line_all_the_same(
     let mut skiff = skiff_asking_tern(dir.path(), &store, &[]).await;
     let _relayed = tern_keeping_what_it_is_asked(dir.path());
     skiff.carries = dir.path().join("carries.jsonl");
-    // Two carries this node kept to tern by WCJQSG's order, each of a
-    // session its book said OSPREY started: one ninety minutes ago,
-    // one past the two hours an arrival is placed by.
+    // Three carries this node kept to tern by WCJQSG's order: two
+    // ten minutes inside the two hours an arrival is placed by, one
+    // of a session its book said OSPREY started and one of a session
+    // it named no starter of, and one ten minutes past them. Our
+    // round on this test (000012) had it hold each end of the bound,
+    // and tell a line left unread from one read as naming none.
     let ago = jiff::SignedDuration::from_mins;
-    let mut ferrys = carry_line(QUEST, "s-ferry", "tern", ("WCJQSG", WHY), ago(90));
-    let mut gulls = carry_line(QUEST, "s-gull", "tern", ("WCJQSG", WHY), ago(150));
+    let mut ferrys = carry_line(QUEST, "s-ferry", "tern", ("WCJQSG", WHY), ago(110));
+    let kelps = carry_line(QUEST, "s-kelp", "tern", ("WCJQSG", WHY), ago(110));
+    let mut gulls = carry_line(QUEST, "s-gull", "tern", ("WCJQSG", WHY), ago(130));
     (ferrys["starter"], gulls["starter"]) = (json!("OSPREY"), json!("OSPREY"));
-    fs::write(&skiff.carries, format!("{ferrys}\n{gulls}\n")).expect("its carries are kept");
-    let mut left = Vec::new();
-    for session in ["s-ferry", "s-gull"] {
+    let kept = format!("{ferrys}\n{kelps}\n{gulls}\n");
+    fs::write(&skiff.carries, kept).expect("its carries are kept");
+    let mut booked = Vec::new();
+    for session in ["s-ferry", "s-kelp", "s-gull"] {
         let by = By::Agent(crate::declared::Kind::None);
         let by = (by, Some("s-asker".to_owned()));
         let start = ordered_start(QUEST, session, ("skiff", "tern"), WHY);
         let asked = skiff.counted(by, start, 0, Whither::Placed, None).await;
-        assert!(
-            asked.is_ok(),
-            "tern's node answers {session} as started: {asked:?}"
-        );
-        left.push(booked_last(dir.path())["left_started_by"].clone());
+        let Ok(Response::Started(began)) = &asked else {
+            panic!("tern's node answers {session} as started: {asked:?}");
+        };
+        let starters = skiff.starts.starters();
+        let starter = starters.of("tern", &began.held).map(str::to_owned);
+        let unstarted = booked_last(dir.path())["left_with_no_starter"].clone();
+        booked.push((starter, unstarted));
+    }
+    let named = |cell: &str| Some(cell.to_owned());
+    assert_eq!(
+        booked,
+        [
+            (named("OSPREY"), Value::Null),
+            (None, json!("s-kelp")),
+            (named("KESTRL1"), Value::Null),
+        ],
+        "each hold's starter by the book, and the session its line says left with none"
+    );
+}
+
+// The owner seat's rank of 9 December 2026 (a6b23dbb), its second
+// step: a room that takes a room beside's relay as an agent's names
+// whichever cell it counts the start toward, and a word on the wire
+// was to say where the session left with none. A room's own end of
+// the link asks such a relay, and its node writes its seats'
+// presences, naming itself their owner, so no seat's claim marks
+// that end: the start counts toward no cell, the very cell that
+// ordered the carry seated there too, and the book names none
+// already, where it names the starter a relay says.
+#[tokio::test]
+async fn a_room_names_no_starter_of_an_arrival_a_room_besides_relay_says_none_of() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    ends_link_with(&mut link, dir.path(), BESIDE);
+    // The link's end is one the node dialled, so the node is its
+    // parent, and the cell that ordered the carries is seated here,
+    // its presence written as the worker socket writes one.
+    let node = std::process::id();
+    let procs = dir.path().join("proc");
+    let dialled = format!("Name:\tmycelium\nPPid:\t{node}\n");
+    fs::write(procs.join("31").join("status"), dialled).expect("its parent is the node");
+    let own = procs.join(node.to_string());
+    fs::create_dir_all(&own).expect("the node's own folder is made");
+    fs::write(own.join("status"), "Name:\tmycelium\nPPid:\t1\n").expect("its status");
+    let group = "0::/user.slice/user-1000.slice/session-4.scope\n";
+    fs::write(own.join("cgroup"), group).expect("its group");
+    let seat = json!({
+        "session": "s-seat", "addresses": ["WCJQSG"], "groups": [],
+        "state": "working", "at": "2026-12-09T09:30:00Z", "fence": "none",
+    });
+    (link.store)
+        .put_own_presence("s-seat", &seat)
+        .expect("the node writes its seat's presence");
+    link.read_sessions();
+    let osprey = json!({"cell": "OSPREY"});
+    let heron = arriving(&fenced, "s-heron", BESIDE, Some("WCJQSG"));
+    let said = saying_starter(&heron, &osprey);
+    let unsaid = arriving(&fenced, "s-kite", BESIDE, Some("WCJQSG"));
+    let mut named = Vec::new();
+    for start in [said, unsaid] {
+        let began = relayed_as(&link, dir.path(), (BESIDE, true, false), start).await;
+        assert!(began.is_ok(), "a room beside's relay begins: {began:?}");
+        let booked = booked_last(dir.path());
+        assert!(booked["by"].get("Agent").is_some(), "an agent's: {booked}");
+        assert_eq!(booked["started_by"], Value::Null, "no cell's: {booked}");
+        let held = booked["held"].as_str().expect("it landed").to_owned();
+        let starters = link.starts.starters();
+        named.push(starters.of("skiff", &held).map(str::to_owned));
     }
     assert_eq!(
-        left,
-        [json!("OSPREY"), Value::Null],
-        "a line is read for the two hours an arrival is placed by, and no longer"
+        named,
+        [Some("OSPREY".to_owned()), None],
+        "the book names the starter such a relay says, and nobody where it says none"
     );
 }
