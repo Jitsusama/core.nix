@@ -187,7 +187,10 @@ async fn a_held_connection_refused_a_sources_name_keeps_the_session_it_held() {
         let mut present = Client::connect(&worker);
         let said = json!({"Presence": {"presence": presence("01b2", "7WRKR1")}});
         assert_eq!(present.ask(&said), json!({"Ok": "Present"}));
-        let other = json!({"Presence": {"presence": presence("kelp@kestrel", "7WRKR1")}});
+        // Under another address, so the message below, from 7WRKR1,
+        // is taken only of the session held before (our round
+        // 000065 F1, F5, F8, F11).
+        let other = json!({"Presence": {"presence": presence("kelp@kestrel", "8WRKR2")}});
         let refused = present.ask(&other);
         assert!(
             refused["Err"]
@@ -201,6 +204,34 @@ async fn a_held_connection_refused_a_sources_name_keeps_the_session_it_held() {
             sent["Ok"].is_object(),
             "it speaks as the session it held: {sent}"
         );
+    })
+    .await
+    .expect("the worker's run");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+// The file-name check runs second now, and no test through the door
+// said it still refuses (the same round, F2, F6, F13): a word that
+// is no source's name and no file's name, a path among them.
+#[tokio::test]
+async fn a_session_that_is_no_files_name_is_still_refused_at_the_door() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
+    tokio::task::spawn_blocking(move || {
+        for session in ["../kelp", "kelp reef", ""] {
+            let said = json!({"Presence": {"presence": presence(session, "7WRKR1")}});
+            let refused = Client::connect(&worker).ask(&said);
+            assert!(
+                refused["Err"]
+                    .as_str()
+                    .is_some_and(|why| why.contains("is not a mesh name")),
+                "{session:?}: {refused}"
+            );
+        }
     })
     .await
     .expect("the worker's run");

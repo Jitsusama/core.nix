@@ -985,6 +985,36 @@ mod tests {
         );
     }
 
+    // Each case above reads every cell kept, and the node reads only
+    // those that stand (our round 000063 F11): nothing failed where a
+    // cell stood down still named its session.
+    #[test]
+    fn a_cell_stood_down_names_no_session_and_goes_by_no_address() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        left(scratch.path(), "tern", "s-harbour", &harbour());
+        let arrivals = Arrivals::default();
+        arrivals.carried("s-harbour", from("tern"));
+        let mut sessions = vec![session("s-harbour", "stand1", "skiff")];
+        arrivals.read(scratch.path(), "skiff", &sessions, NOW);
+        assert_eq!(
+            arrivals.own(&sessions),
+            HashMap::from([("HARBOR".to_owned(), "stand1".to_owned())]),
+            "while it stands, its cell goes by its session's address"
+        );
+        sessions.push(session("s-real", "harbor", "tern"));
+        arrivals.read(scratch.path(), "skiff", &sessions, NOW + 1);
+        assert_eq!(
+            arrivals.own(&sessions),
+            HashMap::new(),
+            "stood down, it goes by none"
+        );
+        arrivals.named(&mut sessions);
+        assert_eq!(sessions[0].address, "stand1", "and names no session");
+        let mut aliases = HashMap::new();
+        arrivals.alias(&sessions, &mut aliases);
+        assert_eq!(aliases, HashMap::new(), "nor any name in the fold");
+    }
+
     #[test]
     fn a_cell_kept_past_its_session_gives_way_to_a_live_one_and_a_new_carry() {
         let scratch = tempfile::tempdir().expect("a scratch folder");

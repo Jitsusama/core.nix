@@ -72,3 +72,52 @@ async fn a_holder_elsewhere_keeps_its_address_from_a_cell_one_that_holds_nothing
         "the holder elsewhere is counted under the address it is a fit by"
     );
 }
+
+// Of two sessions that hold no subject and list one name, this
+// machine's is read first (our round 000063 F5, F9): nothing failed
+// where the sessions another machine says were read before it.
+// REEF01 and kestrel's GULL03 both list SPARE3.
+#[tokio::test]
+async fn a_name_two_list_is_this_machines_session_before_another_machines() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, _) = skiff_asked_of_both(dir.path());
+    store.start_elsewhere(
+        "a-gull",
+        "kestrel",
+        says("a-gull", &["GULL03", "SPARE3"], &[]),
+    );
+    store.start_here("s-reef", says("s-reef", &["REEF01", "SPARE3"], &[]), true);
+    shared.read_sessions();
+    assert_eq!(
+        shared.who().get("SPARE3").map(String::as_str),
+        Some("REEF01"),
+        "this machine's session is read before another machine's"
+    );
+}
+
+// What the fold is for (the same round, F5, F13): a holder elsewhere
+// whose own address a session here lists, holding nothing, is ordered
+// among a subject's fits by its own talk. WADE01 holds the subject
+// and said nothing; kestrel's GULL01 holds it and talked; REEF01
+// lists GULL01.
+#[tokio::test]
+async fn a_holder_elsewhere_one_here_lists_is_ordered_by_its_own_talk() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, _) = skiff_asked_of_both(dir.path());
+    store.start_here(
+        "s-wade",
+        says("s-wade", &["WADE01"], &["harbour:tides"]),
+        true,
+    );
+    store.start_here("s-reef", says("s-reef", &["REEF01", "GULL01"], &[]), true);
+    let gull = says("s-gull", &["GULL01"], &["harbour:tides"]);
+    store.start_elsewhere("s-gull", "kestrel", gull);
+    shared.read_sessions();
+    talked(&store, "GULL01", "KELP01");
+    shared.read_messages();
+    let hubs = serde_json::to_string(&shared.hub_records()).expect("the hubs");
+    assert!(
+        hubs.contains(r#""fits":["WADE01","GULL01"]"#),
+        "GULL01 talked, so WADE01, heard less, comes first: {hubs}"
+    );
+}
