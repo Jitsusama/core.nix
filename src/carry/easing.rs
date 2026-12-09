@@ -3486,6 +3486,48 @@ mod tests {
         assert_eq!(carried["session"], "s2");
     }
 
+    // Our council on the words for a node started again (9 December
+    // 2026): what it does with a session its lines say it chose is
+    // the protocol's now, and no test held it. It remembers the
+    // choice as a carry made, and hands the session to a look as any
+    // other: put to sleep where it waits, and said to have moved
+    // where a carry is weighed.
+    #[test]
+    fn a_node_started_again_hands_on_what_its_lines_say_it_chose() {
+        let begun = || {
+            let chose = Moved {
+                session: "s1".to_owned(),
+                from: "skiff".to_owned(),
+                to: "tern".to_owned(),
+                at: ago(60),
+                eases: true,
+            };
+            Easing::after(&[], vec![chose], ease::DAILY)
+        };
+        let waiting = Cell {
+            asleep: false,
+            ..cell("s1")
+        };
+        let lines = looks(&mut begun(), std::slice::from_ref(&waiting));
+        let slept: Vec<&Value> = lines
+            .iter()
+            .filter(|line| line["choice"] == "sleep")
+            .collect();
+        let [slept] = slept.as_slice() else {
+            panic!("one sleep: {lines:?}");
+        };
+        assert_eq!(slept["sessions"], json!(["s1"]));
+        let lines = looks(&mut begun(), &[cell("s1")]);
+        let last = lines.last().expect("a line");
+        assert!(
+            last["choice"] == "nothing"
+                && last["why"]
+                    .as_str()
+                    .is_some_and(|why| why.contains("S1 moved within 24 hours")),
+            "{last}"
+        );
+    }
+
     #[test]
     fn a_carry_refused_as_it_was_told_holds_back_no_other() {
         let going = |at: Timestamp| Moved {

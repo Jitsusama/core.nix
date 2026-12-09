@@ -8221,10 +8221,11 @@ fn full_for_a_carry(to: &str, most: u32, address: &str) -> String {
 /// ([`placement::full`]): by the live ones among `sessions` or what
 /// its node says it holds, the starts `loads` says were placed there
 /// since, and the most it declares or, failing that, its make
-/// `promised`. It keeps none back for the person, which a granted
-/// session's start does on a machine booked for the person
-/// ([`placement::full_keeping`]), so such a start may be refused one
-/// short of this count.
+/// `promised`. It keeps none back for the person, as a granted
+/// session's start does on a machine booked for the person that
+/// agent-rooms doesn't name ([`placement::full_keeping`]): the node's
+/// own carry is refused such a machine before this is read, as made
+/// for another asker ([`Shared::carry_floor`]).
 fn full_among(
     machines: &[facts::Machine],
     sessions: &[Session],
@@ -39015,11 +39016,15 @@ esac
                 && why.contains("so skiff carries none of it there to ease itself"),
             "with tern alone the look carries nothing, saying why: {none}"
         );
-        let next = last_look_beside(&shared, &["osprey"], plain).await;
+        // Wren has the room tern has and comes after it by name, so it
+        // is chosen only where tern is left out: our council on these
+        // looks (9 December 2026) found a machine named before tern
+        // chosen whether or not tern was.
+        let next = last_look_beside(&shared, &["wren"], plain).await;
         assert_eq!(
             (&next["choice"], &next["to"]),
-            (&json!("carry"), &json!("osprey")),
-            "with osprey beside it the look chooses that: {next}"
+            (&json!("carry"), &json!("wren")),
+            "with wren beside it the look chooses that: {next}"
         );
     }
 
@@ -39976,13 +39981,69 @@ esac
             "with room for one more, it is chosen: {chose}"
         );
         // And the look tries the next machine, which one full room
-        // never empties.
-        let next = last_look_beside(&shared, &["osprey"], holding(1)).await;
+        // never empties: wren, holding none, which comes after tern by
+        // name and so is chosen only where tern is left out.
+        let tern_alone_full = |one: &mut facts::Machine| {
+            let held = u32::from(one.name == "tern");
+            holding(held)(one);
+        };
+        let next = last_look_beside(&shared, &["wren"], tern_alone_full).await;
         assert_eq!(
             (&next["choice"], &next["to"]),
-            (&json!("carry"), &json!("osprey")),
+            (&json!("carry"), &json!("wren")),
             "past a full room the next is chosen: {next}"
         );
+    }
+
+    // The same council: only a carry the node makes to ease itself is
+    // refused a room holding all the sessions it may. One asked, by
+    // an agent's command or by a room's seat, is judged as it was, its
+    // command having asked the room whether it takes the session, and
+    // no test held that: with the node's own carry refused tern as
+    // full, the same carry asked is judged and not refused.
+    #[tokio::test]
+    async fn an_asked_carry_to_a_room_holding_all_it_may_is_judged_as_it_was() {
+        use crate::declared::Kind;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (shared, _handover) = easing_a_room_beside_a_room(&socket).await;
+        over_its_processor(&socket);
+        let stays = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24 * 40);
+        let mut made = made_by("/usr/bin/lend", "tern", stays);
+        made.asker = Some("HARBOR".to_owned());
+        made.sessions_at_most = Some(1);
+        shared.book_for(&made);
+        let full = |tern: &mut facts::Machine| {
+            let said = tern.declared.as_mut().expect("declared");
+            said.costs_money = true;
+            said.takes_carries = true;
+            said.starts_carried = crate::declared::StartsCarried::Yes;
+            tern.holds = Some(1);
+        };
+        last_look_beside(&shared, &[], full).await;
+        let why = "tern holds the 1 sessions it holds at most, so HARBOR isn't carried there";
+        let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
+        assert_eq!(acted["refused"], json!(why), "its own is refused: {acted}");
+        let target = {
+            let mut sessions = shared.lock().state.sessions().into_iter();
+            sessions
+                .find(|one| one.id == "s-harbour")
+                .expect("its node lists it")
+        };
+        let said = json!({"act": ordered::ACT, "to": "tern", "why": "its orchestrator asks"});
+        for (who, for_whom) in [
+            ("QUAY", ForWhom::AnAgent(Some(Kind::Fence))),
+            ("HARBOR", ForWhom::ASeat(Some(Kind::Fence), Kind::Fence)),
+        ] {
+            let judged = shared
+                .carry_judged_from_here(&target, "HARBOR", &said, (who, for_whom), json!({}))
+                .await;
+            assert!(
+                judged.is_ok(),
+                "asked by {who}, it is judged and not refused: {:?}",
+                judged.err()
+            );
+        }
     }
 
     // The node asks the start of a carry it made itself, and shows no

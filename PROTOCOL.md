@@ -9172,9 +9172,11 @@ look places by no facts over two and a half minutes old, so a
 machine gone quiet mostly reads as no machine with room first.
 It is said where facts young enough to place
 by carry a room's word over three minutes from the look either way,
-or dated at no time that reads, as a room read off the machine's
-own login's record may be: that record is a file a session there
-can write, and its time is passed on as written. A room its node
+or dated at no time that reads. A room read off the machine's own
+login's record may be either: that record is a file a session there
+can write, and its time is passed on as written. A machine within
+another says its host's room, dated as its host said it, which may
+be two minutes before the machine measured. A room its node
 measures itself, as where it is told of a record another account
 keeps, is dated as it is measured. One that refuses outright, by
 the cordon's key said as `never` or by any other, is refused in its
@@ -9188,7 +9190,9 @@ within the day being passed over`. Where the node makes no carry,
 one it chose never left, so a look still puts it to sleep as any
 waiting session, and chooses it to carry no more within the day; a
 node that makes its carries hands a look none it chose since it
-started. A node remembers what its looks chose only while it runs.
+started, but one whose carry it refused before keeping it, which is
+asked again as below. A node remembers what its looks chose only
+while it runs.
 Started again, it hands a look each session still here as any
 other; of one its lines of the day say it chose, a carry made or
 only said, a look weighing it says `ADDRESS moved within 24 hours`,
@@ -9398,11 +9402,14 @@ tries the next. The node counts that as it places a start there:
 by the larger of the sessions the machine holds live and those its
 own node says it holds, the starts this node placed
 there that its room doesn't show yet, and the most it declares or,
-failing that, its make promised. One thing it doesn't count: a
-granted session's start keeps the last session of a machine booked
-for the person back for the person, so where such a start brings
-the session there it may be refused one short of what the look
-counted. The node's own carry of a session
+failing that, its make promised. It keeps none back for the
+person, as a granted session's start does on a machine booked for
+the person and not named in the file: the node's own carry is
+refused such a machine first, as made for another asker. The count
+is as of the look, and of the act, and holds no place there: a
+start placed on that machine before the session's own is asked can
+fill it, and the carry then fails at its start. The node's own
+carry of a session
 bound for such a machine is refused before it is kept, in the same
 words: nobody asks that machine whether it takes the session, as
 the command of an asked carry does, so only the start would say it
@@ -10759,8 +10766,8 @@ its room's word. A queue that lends its room turns every other run
 away until then and says every core as held in `cores`, so a run
 that names `cores` is placed elsewhere by those and no start reads
 `lent` to place by: it says whom to ask for the room. Only the look
-that eases a machine reads it, and leaves the room out until the
-borrowing ends (see A Machine Easing Itself). Its
+that eases a machine reads it, and leaves the room out for as long
+as the record goes on saying so (see A Machine Easing Itself). Its
 `store_main_age` is how old, in seconds, the newest commit of the
 main line is that the room's store of sources holds, read
 from the record's `storeMainAge`: a tree cut from a store long
@@ -10851,8 +10858,9 @@ is a start refused, so it may have a stopped machine started or, where
 the start may cost, a machine made, as any refusal may. Its `lent`
 places no start: it keeps only
 an eased session off that machine, at the look of the node easing
-itself, for as long as the record goes on saying so, a day ahead at
-most at each reading. Such a record
+itself, for as long as the record goes on saying so: the node that
+reads the record reads an end over a day ahead as no lending at
+all. Such a record
 is read only as a
 plain file of 64 KiB or less, never through a link or a pipe, and is
 kept by nobody once its heartbeat is two minutes from the node's clock

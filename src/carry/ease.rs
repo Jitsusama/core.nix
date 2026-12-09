@@ -19,7 +19,8 @@
 //! person's ground in the cloud, or a worker that says it takes carries
 //! and that its node names, never to one of the person's machines
 //! outside the cloud, nor to a machine that hasn't said its room
-//! lately or is cordoned, with room whose latest facts are
+//! lately or is cordoned and refuses by nothing, with room whose
+//! latest facts are
 //! fresh enough to place by, placed as any work is, onto ground as
 //! firm as here's, never one in a turn, on the person's screen,
 //! orchestrating other sessions, part way through something a carry
@@ -968,8 +969,9 @@ fn over(
 /// declare they take carries and that `here` names, whose facts in
 /// `reading` aren't too old to place by, and none a session came from
 /// within the hour; [`carry`] then leaves out those where no carried
-/// session starts, and [`carried`] the person's own outside the cloud
-/// and those unheard or cordoned. A worker is where the person's load
+/// session starts, and [`carried`] the person's own outside the cloud,
+/// those unheard, and those cordoned that refuse by nothing. A worker
+/// is where the person's load
 /// goes off their machines, so one named that says it takes carries
 /// takes a session where their ground in the cloud takes none; [`ground::firm`] still keeps a strict session off it. A
 /// machine last heard minutes ago may have filled up since, or its link
