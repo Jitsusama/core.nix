@@ -14,9 +14,15 @@
 //!   reaches, and Dismiss.
 //!
 //! A row stays until it's acted on, its stop resumed, or its alert a
-//! week old; an alert acted on comes back only for a saying heard since.
+//! week old; an alert acted on comes back only for a saying heard
+//! since, as one is that a weighing since found an alert where the
+//! one before it didn't, or that was first written live; what was
+//! written live is weighed apart from what was in shadow
+//! (src/tell/said.rs).
 //! Each row says whether it's in shadow, which the server never serves
-//! and only writes down (src/serve.rs).
+//! and only writes down (src/serve.rs): an alert's row is made of its
+//! sayings written live, and of those in shadow only where no live
+//! one is left to show, as where each is answered or a week old.
 //!
 //! Resume and Approve are served costly, so the launcher asks once
 //! before either: each undoes someone's safe word, which Joel counts as
@@ -36,6 +42,10 @@ use crate::pause::carry;
 use crate::record;
 use crate::resume::{self, Standing};
 use crate::vocabulary::Words;
+
+mod said;
+
+use said::{Sayings, live_and_shadow, sayings};
 
 /// The kind of every record the server keeps.
 pub const KIND: &str = "pineapple";
@@ -223,19 +233,22 @@ fn stop_row(stop: &Standing, kept: &Kept, words: &Words) -> Value {
     }
     let heard_at = record["heard_at"].as_u64().unwrap_or(0);
     // Said again in its thread since, so Joel's row counts the repeats
-    // nobody was answered for.
+    // nobody was answered for: each once, by when a stop line of it was
+    // first heard, in shadow or live, so a stop said before this one
+    // and written again after is no repeat. Its stop lines alone are
+    // counted: what a later weighing made of it takes no stop line back.
     let thread = decisions
         .iter()
         .find(|line| line["key"] == stop.id.as_str())
         .map(|line| text(line, "thread"));
-    let repeats = decisions
-        .iter()
-        .filter(|line| {
-            thread.is_some_and(|thread| !thread.is_empty() && line["thread"] == thread)
-                && line["verdict"] == "stop"
-                && line["key"] != stop.id.as_str()
-                && line["heard_at"].as_u64().unwrap_or(0) >= heard_at
-        })
+    let stops = decisions.iter().filter(|line| {
+        thread.is_some_and(|thread| !thread.is_empty() && line["thread"] == thread)
+            && line["verdict"] == "stop"
+            && line["key"] != stop.id.as_str()
+    });
+    let repeats = sayings(stops)
+        .into_iter()
+        .filter(|(_, first)| *first >= heard_at)
         .count();
     let mut acts = vec![act("resume", &key)];
     if !everything {
@@ -284,41 +297,47 @@ fn alert_rows(kept: &Kept, now: u64, words: &Words) -> Vec<Value> {
             .filter_map(|line| line["at"].as_u64())
             .max()
     };
-    let mut groups: BTreeMap<String, Vec<&Value>> = BTreeMap::new();
-    for line in &kept.decisions {
-        let Some((what, _)) = alerted(text(line, "verdict")) else {
-            continue;
-        };
-        let heard_at = line["heard_at"].as_u64().unwrap_or(0);
-        // Only his own account's words that didn't open with the phrase
-        // are shown to him, since they may have been his stop.
-        let his = line["by_joel"] == true && what != "unopened";
-        if his || heard_at.saturating_add(OFFERED_FOR) < now {
-            continue;
+    // Each row's sayings, those written live and then those in shadow.
+    let mut groups: BTreeMap<String, [Sayings<'_>; 2]> = BTreeMap::new();
+    for (world, said) in live_and_shadow(&kept.decisions).into_iter().enumerate() {
+        for (line, heard_at) in said {
+            let Some((what, _)) = alerted(text(line, "verdict")) else {
+                continue;
+            };
+            // Only his own account's words that didn't open with the
+            // phrase are shown to him, since they may have been his stop.
+            let his = line["by_joel"] == true && what != "unopened";
+            if his || heard_at.saturating_add(OFFERED_FOR) < now {
+                continue;
+            }
+            let thread = match text(line, "thread") {
+                "" => text(line, "key"),
+                thread => thread,
+            };
+            let row = groups.entry(format!("{KIND}:{what}:{thread}")).or_default();
+            row[world].push((line, heard_at));
         }
-        let thread = match text(line, "thread") {
-            "" => text(line, "key"),
-            thread => thread,
-        };
-        groups
-            .entry(format!("{KIND}:{what}:{thread}"))
-            .or_default()
-            .push(line);
     }
     groups
         .into_iter()
-        .filter_map(|(key, mut said)| {
-            if let Some(acted) = last_act(&key) {
-                said.retain(|line| line["heard_at"].as_u64().unwrap_or(0) > acted);
-            }
-            said.sort_by_key(|line| line["heard_at"].as_u64().unwrap_or(0));
-            let latest = *said.last()?;
-            Some(alert_row(&key, latest, said.len(), words))
+        .filter_map(|(key, worlds)| {
+            let acted = last_act(&key);
+            // The live sayings he hasn't answered are the row, and
+            // those in shadow only where no live one is left.
+            worlds.into_iter().find_map(|mut said| {
+                said.retain(|(_, heard_at)| acted.is_none_or(|acted| *heard_at > acted));
+                said.sort_by_key(|(_, heard_at)| *heard_at);
+                let latest = *said.last()?;
+                Some(alert_row(&key, latest, said.len(), words))
+            })
         })
         .collect()
 }
 
-fn alert_row(key: &str, latest: &Value, count: usize, words: &Words) -> Value {
+/// The row `key` of `count` sayings, shown as the `latest` of them and
+/// when it was heard as what it now is.
+fn alert_row(key: &str, latest: (&Value, u64), count: usize, words: &Words) -> Value {
+    let (latest, since) = latest;
     let (what, word) = alerted(text(latest, "verdict")).unwrap_or_default();
     let resuming = what == "resume";
     // A resume asked for names what it resumes; anything else names what
@@ -348,7 +367,7 @@ fn alert_row(key: &str, latest: &Value, count: usize, words: &Words) -> Value {
         "kind": KIND,
         "what": what,
         "title": gist(&title),
-        "since": latest["heard_at"].as_u64().unwrap_or(0),
+        "since": since,
         "saying": text(latest, "key"),
         "link": text(latest, "link"),
         "words": gist(&as_written(text(latest, "key"), text(latest, "text"))),
@@ -399,6 +418,8 @@ pub fn said_reach(reach: &str, words: &Words) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    mod twice;
 
     #[test]
     fn what_was_said_is_shown_on_one_line_and_cut_when_long() {
