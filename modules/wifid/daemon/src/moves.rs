@@ -20,6 +20,16 @@ use crate::measure::{self, Measured, Measures};
 use crate::service::{Ask, Refused};
 use crate::state::{Joined, State};
 
+/// How long after the machine's cable fell (`State::cables`) a minute's
+/// choice is still made on echoes lost about then: its span reaches back
+/// `measure::SPAN`, so a choice made up to twice that after the fall
+/// weighs echoes lost within a span of it.
+pub const FELL_LATELY: Duration = Duration::from_secs(2 * measure::SPAN.as_secs());
+
+/// How long after the machine's cable fell a call's give-way is held: a
+/// span, as a call's window reaches back only `fading::WINDOW`.
+const FELL_IN_CALL: Duration = measure::SPAN;
+
 /// What comes back to the measuring loop (measure.rs) of a look or a
 /// move a card's chooser asked for. Each move answers once, named by the
 /// instant it was `asked` at, on the chooser's boot clock, which its
@@ -179,6 +189,7 @@ pub fn choose(
     let known = known(lately, learned, (now, booted, hour));
     let (around, warned) = {
         let air = air.borrow();
+        chooser.cable_fell(air.cable_fell_within(booted, FELL_LATELY));
         let warned = air.warned_from(&on.card, now).map(str::to_owned);
         (air.around_to_choose(&on.card, (now, booted)), warned)
     };
@@ -251,6 +262,7 @@ fn given_hearing(
     air: &State,
     measured: (usize, Option<i32>),
 ) -> Option<Next> {
+    chooser.cable_fell(air.cable_fell_within(booted, FELL_IN_CALL));
     let heeding = air
         .warned_on(&on.card, now)
         .is_some_and(|at| now.duration_since(at) < fading::BETWEEN);
@@ -286,6 +298,28 @@ fn given(
     }
     let kept_off = |point: &str| chooser.call_keeps_off(point, now, gone);
     let way = fading::giving_way((&on.point, on.security), measured, around, kept_off);
+    // Losing as the machine's cable fell, the card holds and looks for no
+    // other, as the minute's choice does and for its reason
+    // (`Chooser::choose`): the loss is likely past every access point. A
+    // link lately heard fainter than `fading::FADED` gives way all the
+    // same, as a card carried off its cable loses to the distance.
+    let faint = fading::heard_lately(&on.point, measured.1, around)
+        .is_some_and(|signal| signal < fading::FADED);
+    if let Way::To(Giving {
+        why: Why::Lossy(lost),
+        ..
+    })
+    | Way::Nowhere(Why::Lossy(lost)) = way
+        && chooser.cable_has_fallen()
+        && !faint
+    {
+        if chooser.call_held_as_the_cable_fell(true) {
+            let lost = format!("{lost} echoes in {} s", fading::WINDOW.as_secs());
+            println!("<6>{}", held_as_the_cable_fell(on, &lost, FELL_IN_CALL));
+        }
+        return None;
+    }
+    chooser.call_held_as_the_cable_fell(false);
     // Losing on the point it gave way to for loss, as on the one it left,
     // the card holds and looks for no other: no move escapes the network's
     // own loss, and each takes the call off its link a while.
@@ -585,7 +619,8 @@ async fn roam(
 /// What the journal says beside the choice itself, each said once: an
 /// access point kept off as a move never reached it, a narrower one a
 /// wider band holding well keeps off, a failing link held as the card was
-/// just sent back there, a keep-off giving way to a failing link, one
+/// just sent back there, a losing link held as the machine's cable lost
+/// its reach within the span, a keep-off giving way to a failing link, one
 /// a trial standing as the usual ended early, one lifted as the point
 /// gone back to lost alike to the trial, and no other of the network heard
 /// once a look ended.
@@ -605,6 +640,10 @@ fn asides(chooser: &mut Chooser, on: &Joined, measured: &Measured, signal: i16) 
             measured.lost,
             measure::SPAN.as_secs()
         ));
+    }
+    if chooser.held_as_the_cable_fell().is_some() {
+        let lost = format!("{:.1}% of its echoes", measured.lost);
+        said.push(held_as_the_cable_fell(on, &lost, FELL_LATELY));
     }
     if let Some(point) = chooser.yielded() {
         said.push(format!(
@@ -636,6 +675,20 @@ fn asides(chooser: &mut Chooser, on: &Joined, measured: &Measured, signal: i16) 
         ));
     }
     said
+}
+
+/// That a card stays on a link that lost this much, as the machine's
+/// cable fell `within` this long ago (`State::cables`), so a card left
+/// on a point losing a third of its echoes is seen in the journal with
+/// why.
+fn held_as_the_cable_fell(on: &Joined, lost: &str, within: Duration) -> String {
+    format!(
+        "{} stays on {} though it lost {lost}, as the machine's cable stopped reaching within \
+         the last {} s, so the loss is likely the network's, which no move escapes",
+        on.card,
+        on.point,
+        within.as_secs()
+    )
 }
 
 /// Why a card keeps off an access point it was moved to: it's somewhere
@@ -861,6 +914,7 @@ fn tried(
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
     use std::path::Path;
 
     use super::*;
@@ -1797,10 +1851,7 @@ mod tests {
     #[test]
     fn a_losing_call_never_gives_way_to_the_point_that_warned_it_drops_the_card() {
         let (start, booted) = (Instant::now(), boot::Instant::now());
-        let mut air = State::default();
-        air.heard("/Interfaces/0/BSSs/1", Some(heard(DESK, -40)), booted);
-        air.heard("/Interfaces/0/BSSs/2", Some(heard(HALL, -60)), booted);
-        air.at("wlan2", Some("/Interfaces/0/BSSs/2".into()));
+        let mut air = on_the_hall_by_the_desk(booted);
         let on = joined(HALL);
         let now = (start, booted);
 
@@ -1824,13 +1875,160 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_losing_call_waits_on_the_warned_move_off_its_point_before_it_gives_way() {
-        let (start, booted) = (Instant::now(), boot::Instant::now());
+    /// What a card on the hall hears, the desk louder, as heard at
+    /// `booted`.
+    fn on_the_hall_by_the_desk(booted: boot::Instant) -> State {
         let mut air = State::default();
         air.heard("/Interfaces/0/BSSs/1", Some(heard(DESK, -40)), booted);
         air.heard("/Interfaces/0/BSSs/2", Some(heard(HALL, -60)), booted);
         air.at("wlan2", Some("/Interfaces/0/BSSs/2".into()));
+        air
+    }
+
+    /// The air as given, the machine's cable having fallen at `fell`.
+    fn as_the_cable_fell(mut air: State, fell: boot::Instant) -> State {
+        let eth0 = |reaches| BTreeMap::from([("eth0".to_owned(), reaches)]);
+        air.cables(&eth0(true), fell);
+        air.cables(&eth0(false), fell);
+        air
+    }
+
+    #[test]
+    fn a_losing_call_gives_way_nowhere_for_a_span_after_the_cable_fell() {
+        let (start, booted) = (Instant::now(), boot::Instant::now());
+        let (on, now) = (joined(HALL), (start, booted));
+        let reaches = on_the_hall_by_the_desk(booted);
+        let fell = as_the_cable_fell(reaches.clone(), booted);
+        let mut chooser = Chooser::default();
+
+        let reaching = given_hearing(&mut Chooser::default(), now, &on, &reaches, LOSING);
+        let fallen = given_hearing(&mut chooser, now, &on, &fell, LOSING);
+        let at_its_end = (start + FELL_IN_CALL, booted + FELL_IN_CALL);
+        let again = given_hearing(&mut chooser, at_its_end, &on, &fell, LOSING);
+        let said_again = chooser.call_held_as_the_cable_fell(true);
+        let kept_off = chooser.call_keeps_off(DESK, booted, false);
+        let past = FELL_IN_CALL + Duration::from_secs(1);
+        let heard_past = as_the_cable_fell(on_the_hall_by_the_desk(booted + past), booted);
+        let later = (start + past, booted + past);
+        let after = given_hearing(&mut chooser, later, &on, &heard_past, LOSING);
+
+        assert_eq!(
+            reaching,
+            Some(Next::Move(DESK.into())),
+            "with no cable fallen, the louder desk wasn't given way to"
+        );
+        assert_eq!(
+            (fallen, again),
+            (None, None),
+            "a call gave way for echoes lost as the cable fell"
+        );
+        assert!(!said_again, "each second of the hold would say it again");
+        assert!(!kept_off, "the desk was kept off by a give-way never made");
+        assert_eq!(
+            after,
+            Some(Next::Move(DESK.into())),
+            "a call was still held more than a span after the fall"
+        );
+    }
+
+    #[test]
+    fn a_faint_call_gives_way_as_ever_though_the_cable_fell() {
+        let (start, booted) = (Instant::now(), boot::Instant::now());
+        let air = as_the_cable_fell(on_the_hall_by_the_desk(booted), booted);
+        // The kernel's own reading: the card carried off its cable.
+        let by_the_kernel = (2, Some(-80));
+        let mut told = Chooser::default();
+        told.cable_fell(true);
+        // A look's reading, the kernel saying none.
+        let by_a_look = [heard(DESK, -80), heard(HALL, -50)];
+
+        let faded = given_hearing(
+            &mut Chooser::default(),
+            (start, booted),
+            &joined(HALL),
+            &air,
+            by_the_kernel,
+        );
+        let looked = given(&mut told, booted, &joined(DESK), &by_a_look, LOSING);
+
+        assert_eq!(
+            faded,
+            Some(Next::Move(DESK.into())),
+            "a call faded to -80 dBm was held on its link as the cable fell"
+        );
+        assert_eq!(
+            looked,
+            Some(Next::Move(HALL.into())),
+            "a call a look just heard at -80 dBm was held as the cable fell"
+        );
+    }
+
+    #[test]
+    fn a_losing_call_hearing_no_other_looks_for_none_as_the_cable_fell() {
+        let (booted, alone) = (boot::Instant::now(), [heard(DESK, -50)]);
+        let (on, mut told) = (joined(DESK), Chooser::default());
+        told.cable_fell(true);
+
+        let untold = given(&mut Chooser::default(), booted, &on, &alone, LOSING);
+        let held = given(&mut told, booted, &on, &alone, LOSING);
+        given(&mut told, booted, &on, &alone, (0, Some(-50)));
+        let anew = told.call_held_as_the_cable_fell(true);
+
+        assert_eq!(
+            untold,
+            Some(Next::Look),
+            "with no cable fallen, a losing call hearing no other didn't look"
+        );
+        assert_eq!(
+            held, None,
+            "a call looked, off its channel, for echoes lost as the cable fell"
+        );
+        assert!(anew, "a hold begun again once the link held went unsaid");
+    }
+
+    /// Whether the minute's choice asks a card on the hall to move, having
+    /// lost its echoes as at 12:50 on 9 Dec 2026, the air as given.
+    async fn moved_for_loss(air: State, booted: boot::Instant) -> bool {
+        let (asks, mut taken) = mpsc::channel(1);
+        let (back, _came) = mpsc::channel(1);
+        let (_state, air) = watch::channel(air);
+        let losing = Measured {
+            lost: 37.0,
+            ..idle(19)
+        };
+        choose(
+            &mut Chooser::default(),
+            (Instant::now(), booted, 12),
+            (&joined(HALL), &losing),
+            (&Measures::default(), &Learned::kept_in(Path::new("unkept"))),
+            (&asks, &air, &back),
+            false,
+        );
+        let asked = tokio::time::timeout(Duration::from_secs(1), taken.recv()).await;
+        asked.is_ok_and(|ask| ask.is_some())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_minute_s_choice_moves_no_card_for_two_spans_after_the_cable_fell() {
+        let now = boot::Instant::now();
+        let fell = |ago: Duration| as_the_cable_fell(on_the_hall_by_the_desk(now), now - ago);
+
+        let reaching = moved_for_loss(on_the_hall_by_the_desk(now), now).await;
+        let lately = moved_for_loss(fell(FELL_LATELY), now).await;
+        let before = moved_for_loss(fell(FELL_LATELY + Duration::from_secs(1)), now).await;
+
+        assert!(reaching, "with no cable fallen, 37% lost moved no card");
+        assert!(
+            !lately,
+            "a card was moved for echoes lost within two spans of the cable's fall"
+        );
+        assert!(before, "a fall over two spans before still held the card");
+    }
+
+    #[test]
+    fn a_losing_call_waits_on_the_warned_move_off_its_point_before_it_gives_way() {
+        let (start, booted) = (Instant::now(), boot::Instant::now());
+        let mut air = on_the_hall_by_the_desk(booted);
         let on = joined(HALL);
         air.warned_off(
             "wlan2",
@@ -1876,10 +2074,7 @@ mod tests {
     #[test]
     fn a_losing_call_let_go_from_its_warned_point_gives_way_at_once() {
         let (start, booted) = (Instant::now(), boot::Instant::now());
-        let mut air = State::default();
-        air.heard("/Interfaces/0/BSSs/1", Some(heard(DESK, -40)), booted);
-        air.heard("/Interfaces/0/BSSs/2", Some(heard(HALL, -60)), booted);
-        air.at("wlan2", Some("/Interfaces/0/BSSs/2".into()));
+        let mut air = on_the_hall_by_the_desk(booted);
         // Looked first for the points named, then let go as its look found
         // none: no heed of wifid's is under way to wait on.
         let until = start + Duration::from_secs(600);
@@ -2294,6 +2489,47 @@ mod tests {
             "a second back on the usual says so, and keeps the hall it tried off: {line}"
         );
         assert!(chooser.went_back().is_none(), "why is said once");
+    }
+
+    /// An access point on 5 GHz's ch52, of which nothing is known.
+    fn on_ch52(point: &str) -> Other {
+        Other {
+            frequency: 5260,
+            ..other(point, None)
+        }
+    }
+
+    #[test]
+    fn a_losing_link_held_as_the_cable_fell_is_said_once() {
+        let mut chooser = Chooser::default();
+        chooser.cable_fell(true);
+        let losing = Measured {
+            lost: 37.0,
+            ..idle(19)
+        };
+        let around = [on_ch52(DESK), on_ch52(HALL)];
+        let on = joined(DESK);
+        let at = (DESK, &losing, -50, 5260);
+
+        let held = chooser.choose(boot::Instant::now(), at, &around, false);
+        let said = asides(&mut chooser, &on, &losing, -50);
+        let again = asides(&mut chooser, &on, &losing, -50);
+
+        assert_eq!(
+            held,
+            Choice::Stay,
+            "a desk losing as the cable fell was left"
+        );
+        assert_eq!(
+            said,
+            [format!(
+                "wlan2 stays on {DESK} though it lost 37.0% of its echoes, as the machine's \
+                 cable stopped reaching within the last 240 s, so the loss is likely the \
+                 network's, which no move escapes"
+            )],
+            "the hold wasn't said with why, and alone"
+        );
+        assert_eq!(again, Vec::<String>::new(), "the hold was said twice");
     }
 
     #[test]
