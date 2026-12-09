@@ -931,6 +931,19 @@ struct Row<'a> {
     numbered: Option<&'a str>,
 }
 
+/// Writes what `:ls` says before a buffer's name at a square of a
+/// row, set in so every row's number ends in the one column as his
+/// editor's do, and gives how far along the name starts for it: a
+/// square past the widest any row says.
+fn numbers(frame: &mut Frame, at: (u16, u16), says: &str, shows: &Shows, style: Style) -> u16 {
+    let widest = shows.numbered.iter().map(|(_, says)| width(says)).max();
+    let widest = widest.unwrap_or(0);
+    let across = |squares: usize| u16::try_from(squares).unwrap_or(u16::MAX);
+    let set_in = across(widest.saturating_sub(width(says)));
+    frame.write(at.0 + set_in, at.1, says, style, across(width(says)));
+    across(widest) + 1
+}
+
 /// How something found stands, where it stands some way, what its row
 /// is called and what the row's end says of it.
 fn worded(found: &Found) -> (Option<Standing>, &str, String) {
@@ -1093,7 +1106,7 @@ fn list(
         }
         if let Some(numbered) = said.numbered {
             // As `:ls` has it, before the name and a square off it.
-            at += frame.write(at, row, numbered, hint, across) + 1;
+            at += numbers(frame, (at, row), numbered, shows, hint);
         }
         let room = usize::from((first + across).saturating_sub(at));
         let wide = width(&said.hint);
@@ -2686,6 +2699,44 @@ mod tests {
         };
         let (rows, _) = drawn(80, 24, &none);
         assert_eq!(rows[6].trim(), "nothing answers that");
+    }
+
+    #[test]
+    fn a_buffer_s_row_says_its_number_before_its_name_each_number_ending_in_one_column() {
+        let found = [
+            Found::Cell(cell("GATE01", "Gate on a Room", Standing::Quiet)),
+            Found::Cell(cell("MIRROR", "The Mirror Builds", Standing::Quiet)),
+        ];
+        let numbered = [
+            ("GATE01".to_owned(), "9 #h".to_owned()),
+            ("MIRROR".to_owned(), "10 %a".to_owned()),
+        ];
+        let shows = Shows {
+            lists: Lists::Buffers,
+            numbered: &numbered,
+            all: 2,
+            ..resting(&found, None)
+        };
+        let (rows, _) = drawn(80, 24, &shows);
+        let row = |name: &str| {
+            let found = rows.iter().find(|row| row.contains(name));
+            found.cloned().unwrap_or_default()
+        };
+        let (gate, mirror) = (row("Gate on a Room"), row("The Mirror Builds"));
+        // A square between what's said and the name, and the shorter
+        // number set in a square so both end in the one column.
+        assert!(gate.contains("  9 #h Gate on a Room"), "{gate:?}");
+        assert!(mirror.contains(" 10 %a The Mirror Builds"), "{mirror:?}");
+        assert_eq!(gate.find("#h"), mirror.find("%a"), "{gate:?} {mirror:?}");
+        // A row the float was given no number for says none.
+        let one = Shows {
+            numbered: &numbered[1..],
+            ..shows
+        };
+        let (rows, _) = drawn(80, 24, &one);
+        let gate = rows.iter().find(|row| row.contains("Gate on a Room"));
+        let gate = gate.cloned().unwrap_or_default();
+        assert!(!gate.contains("#h"), "{gate:?} says a number");
     }
 
     #[test]

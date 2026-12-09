@@ -4999,7 +4999,7 @@ mod tests {
         let rows = opened.rows();
         assert!(lists(&opened, "Buffers", "1 of 1"), "no buffers: {rows:?}");
         let gate = row_of(&opened, "Gate on a Room");
-        let numbered = "  1 %a Gate on a Room";
+        let numbered = " 1 %a Gate on a Room";
         assert!(gate.contains(numbered), "{gate:?} doesn't number the gate");
         assert_eq!(row_of(&opened, "The Mirror Builds"), "", "a cell listed");
         assert_eq!(opened.asked(), ["look GATE01"]);

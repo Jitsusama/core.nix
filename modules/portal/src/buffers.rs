@@ -105,7 +105,7 @@ impl Buffers {
         } else {
             " h"
         };
-        Some(format!("{number:>3} {marks}"))
+        Some(format!("{number} {marks}"))
     }
 }
 
@@ -177,13 +177,13 @@ mod tests {
             let said = buffers.says(address, "MIRROR", Some("GATE01"));
             said.unwrap_or_default()
         };
-        assert_eq!(says(&buffers, "MIRROR"), "  2 %a", "the one shown");
-        assert_eq!(says(&buffers, "GATE01"), "  1 #h", "the one before it");
-        assert_eq!(says(&buffers, "ROOMS1"), "  3  h", "any other");
+        assert_eq!(says(&buffers, "MIRROR"), "2 %a", "the one shown");
+        assert_eq!(says(&buffers, "GATE01"), "1 #h", "the one before it");
+        assert_eq!(says(&buffers, "ROOMS1"), "3  h", "any other");
         assert_eq!(says(&buffers, "DRAWER"), "", "no buffer says nothing");
         // The one shown is said so though it was shown before too.
         let shown = buffers.says("MIRROR", "MIRROR", Some("MIRROR"));
-        assert_eq!(shown.as_deref(), Some("  2 %a"), "shown before all");
+        assert_eq!(shown.as_deref(), Some("2 %a"), "shown before all");
         for _ in 0..97 {
             buffers.deleted("ROOMS1");
             buffers.opened("ROOMS1");
