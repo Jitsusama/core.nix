@@ -125,11 +125,11 @@ sweep() {
 # that left it, since a run fenced into process numbers of its own
 # could ask nothing of another's; the shell's number in its name only
 # keeps two runs sent in one second from sharing a mark. So a stop's
-# mark that its killed shell left, or one whose stop still asks
-# `within` seconds on, holds no turn: a resume waits until that long
-# after its stop was said and no longer, which for a stop said before
-# it is until it is sent again at most, and then goes ahead as each
-# did before there were turns. A resume that ends well takes away
+# mark holds its turn until `within` seconds after its stop was said
+# and no longer, whether its stop still asks or its killed shell left
+# it: a resume waits that long, which for a stop said before it is
+# until it is sent again at most, and then goes ahead as each did
+# before there were turns. A resume that ends well takes away
 # what marks of either are left, as a stop come after it does nothing
 # and a resume after it lets nothing go. A mark that can't be written
 # fails no run, which then takes its turn unseen. The times are the
@@ -137,10 +137,15 @@ sweep() {
 # where its clock was set back between them, the stop's reads as the
 # later, and is waited out as far the other way.
 #
-# One thing is left open. The resume's mark is only where a resume ran:
-# one mycelium says it never ran, after a stop it said it never ran
-# either, isn't sent again, so that stop come late lands as before. One
-# that only went unanswered is sent again each minute.
+# Two things are left open. A stop that still asks `within` seconds
+# after it was said, as one held up on the way and begun that late
+# does from its start, isn't waited for: a resume that crosses it then
+# may let go starts it refuses after, or resume a record it puts back
+# standing, with nothing sent after, as before there were turns. And
+# the resume's mark is only where a resume ran: one mycelium says it
+# never ran, after a stop it said it never ran either, isn't sent
+# again, so that stop come late lands as before. One that only went
+# unanswered is sent again each minute.
 #
 # A stop notes that it names its realms before its record lands, so no
 # stop cut off between them reads as one made before stops noted

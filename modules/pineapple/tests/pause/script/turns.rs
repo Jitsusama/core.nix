@@ -5,12 +5,13 @@
 //! nothing.
 
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use pineapple::pause;
 use serde_json::{Value, json};
 
-use super::super::shell::{Ran, SENT, script_bare_with};
+use super::super::shell::{Ran, SENT, on_path, script_bare_with};
 use super::super::{json as kept, scratch};
 use super::late::{said_and_resumed, stops};
 
@@ -386,6 +387,95 @@ fn a_resume_with_nothing_left_to_let_go_takes_away_the_marks_runs_left_too() {
         ),
         "a resume sent again that lets nothing more go, and one of a stop that never \
          came, each end well and so take away what marks of either act were left"
+    );
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
+fn a_resume_that_comes_before_its_stops_record_lands_finds_the_stops_mark_and_waits() {
+    let home = scratch("script-turns-before-record");
+    let (said, resumed) = said_and_resumed();
+    fs::create_dir_all(&home).expect("a home");
+    let inner = pause::script(&resumed, "resume", None, SENT + 5);
+    fs::write(home.join("meanwhile"), inner).expect("the script run meanwhile");
+    // An mv that runs that script first, the one time: the stop's
+    // record is put in place by mv, and by nothing before it.
+    let mv = format!(
+        "#!/bin/sh\nif [ ! -e \"$HOME/meanwhile.marks\" ]; then\n\
+         for f in \"$HOME\"/.local/state/pineapple/stops/*; do\necho \"${{f##*/}}\"\n\
+         done >\"$HOME/meanwhile.marks\"\ne=0\n\
+         sh \"$HOME/meanwhile\" >/dev/null 2>\"$HOME/meanwhile.said\" || e=$?\n\
+         echo \"$e\" >\"$HOME/meanwhile.ended\"\nfi\nexec {} \"$@\"\n",
+        on_path("mv").display()
+    );
+    let made = [("mycelium", MEANWHILE), ("mv", mv.as_str())];
+    let stop = script_bare_with(&home, &said, "stop", None, &made);
+    let (began, ended, told) = meanwhile(&home);
+    let asking = |name: &String| name.starts_with(&format!("stop-all-1.asking.{SENT}."));
+    assert!(
+        began.iter().any(asking) && !began.contains(&"stop-all-1.json".to_owned()),
+        "the stop's mark stands before its record does: {began:?}"
+    );
+    assert_eq!(
+        (stop.asked.as_str(), stop.ended, ended, told),
+        (
+            "starts list\nstarts stop\n",
+            Some(0),
+            Some(70),
+            Some(waits(5))
+        ),
+        "so a resume run after the stop looked for it, and before the stop's record \
+         is there, waits its turn, where with no mark to find it would end well on \
+         no record and never be sent again: {:?}",
+        stop.said
+    );
+    assert_eq!(
+        (kept(&stops(&home).join("stop-all-1.json")), names(&home)),
+        (
+            said,
+            vec![
+                "stop-all-1.json".to_owned(),
+                "stop-all-1.realms-noted".to_owned(),
+                "stop-all-1.stopped".to_owned(),
+            ]
+        ),
+        "and the stop's record stands as the stop wrote it, with no mark that its \
+         resume ran"
+    );
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
+fn a_resume_whose_turns_mark_cant_be_written_takes_its_turn_unseen_and_fails_on_nothing() {
+    let home = scratch("script-turns-unwritten");
+    let (_, resumed) = said_and_resumed();
+    let folder = stops(&home);
+    fs::create_dir_all(&folder).expect("the stops' folder");
+    let shut = |mode| fs::set_permissions(&folder, fs::Permissions::from_mode(mode));
+    shut(0o555).expect("the folder shut");
+    // Root writes through a shut folder, so there the case has nothing
+    // to show, and says so (held.rs).
+    if fs::write(folder.join("probe"), "").is_ok() {
+        shut(0o755).expect("the folder opened");
+        eprintln!("a shut folder takes a write here, as for root, so this case shows nothing");
+        let _ = fs::remove_dir_all(&home);
+        return;
+    }
+    let resume = alone(&home, &resumed, "resume", None);
+    shut(0o755).expect("the folder opened");
+    assert_eq!(
+        (
+            resume.asked.as_str(),
+            resume.ended,
+            resume.told(),
+            names(&home)
+        ),
+        ("", Some(0), None, Vec::new()),
+        "a resume of a stop that never came, in a folder that takes no new name, \
+         can leave neither its turn's mark nor the mark that it ran, and fails on \
+         neither: it asks nothing and ends well, so it isn't sent each minute for \
+         good: {:?}",
+        resume.said
     );
     let _ = fs::remove_dir_all(&home);
 }
