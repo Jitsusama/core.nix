@@ -291,6 +291,23 @@ enum Action {
     /// build reads is not printed short: each fails, saying why.
     #[command(after_help = "Example:\n  mycelium business")]
     Business(Lines),
+    /// Prints which links this node would let rest, and why not.
+    ///
+    /// One JSON line, as the node answers it: `says` is the whole in
+    /// a sentence, `weighs` names what the node weighed, and
+    /// `machines` names each machine this node links itself with
+    /// what `keeps` its link: a session there, a program its node
+    /// holds, its own word gone old, no room beside it naming it as
+    /// one its own link stands with (`named_by` counts those), or
+    /// its place among the few kept as ground. A machine with no
+    /// `keeps` is one whose link would rest by what was weighed;
+    /// more is to be weighed before any does. Nothing is rested or
+    /// dialled by asking. A node started before it took this word
+    /// refuses it, an answer that names nothing it weighed is not
+    /// printed, and one that weighs more than this build reads is
+    /// not printed short: each fails, saying why.
+    #[command(after_help = "Example:\n  mycelium rests")]
+    Rests(Lines),
     /// Prints the questions and holds the mesh waits on.
     ///
     /// Each question of the last two hours still waiting on a peer it
@@ -4137,6 +4154,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Shown(Lines) => print_read(&socket, &Request::Shown),
         // The node's own socket too: only the node knows its links.
         Action::Business(Lines) => print_business(&socket),
+        Action::Rests(Lines) => print_rests(&socket),
         Action::Unanswered(output) => unanswered(reads, &output),
         Action::Said(Lines) => print_records(&socket, mycelium::words::KIND),
         Action::Health { here, lines: Lines } => health(reads, roomed.is_some(), here, realm),
@@ -7046,6 +7064,45 @@ fn print_business(socket: &Path) -> io::Result<()> {
         Err(why) if why.starts_with("not a request: unknown variant") => {
             Err(io::Error::other(format!(
                 "the node here was started before it said what it has on its links: \
+                 restart it on this build ({why})"
+            )))
+        }
+        Err(why) => Err(io::Error::other(why)),
+    }
+}
+
+/// Prints which links the node at `socket` would let rest
+/// ([`Request::Rests`]), a line of JSON, failing as
+/// [`print_business`] does and for the same reasons: at a node
+/// started before it took the word, saying to restart it; at an
+/// answer that names nothing it weighed; and at one that weighs what
+/// this build reads none of, naming those words, since a machine
+/// kept by one of them alone would be printed as one whose link
+/// would rest.
+fn print_rests(socket: &Path) -> io::Result<()> {
+    use mycelium::wire::Rest;
+    let unread = |said: &mycelium::wire::Rests| -> Vec<String> {
+        let unknown = |one: &&String| !Rest::WEIGHS.contains(&one.as_str());
+        said.weighs.iter().filter(unknown).cloned().collect()
+    };
+    match Client::connect(socket)?.ask(&Request::Rests)? {
+        Ok(Response::Rests(said)) if said.weighs.is_empty() => Err(io::Error::other(
+            "the node here names nothing it weighed, so no machine of its answer can be \
+             told as one whose link would rest: ask it with the build it runs",
+        )),
+        Ok(Response::Rests(said)) if !unread(&said).is_empty() => Err(io::Error::other(format!(
+            "the node here weighs {}, more than this build of mycelium reads: it reads none \
+             of {}, so ask the node with the build it runs",
+            said.weighs.join(", "),
+            unread(&said).join(", ")
+        ))),
+        answer @ Ok(Response::Rests(_)) => print_line(&answer),
+        Ok(_) => Err(io::Error::other(
+            "the node answered something other than which links it would let rest",
+        )),
+        Err(why) if why.starts_with("not a request: unknown variant") => {
+            Err(io::Error::other(format!(
+                "the node here was started before it said which links it would let rest: \
                  restart it on this build ({why})"
             )))
         }

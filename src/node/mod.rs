@@ -95,6 +95,7 @@ mod link_end;
 mod network;
 mod nowhere;
 mod once;
+mod rests;
 mod stood;
 pub use network::{Holding, Standing, records as network_records};
 mod run_beside;
@@ -12712,6 +12713,26 @@ impl<S: Store> Shared<S> {
         business::of(&linked, &held, |machine| self.store.is_worker(machine))
     }
 
+    /// Which of the machines whose claim its own process holds this
+    /// node would let its link with rest ([`rests::of`]): read from
+    /// the store's claims, the sessions held, each machine's mark as
+    /// a worker and each one's record as this run heard it
+    /// ([`Self::others`]), so asking it moves nothing, and no link
+    /// rests by it. Read one after another, as [`Self::business`]
+    /// reads its own.
+    fn rests(&self) -> crate::wire::Rests {
+        let held = business::counted(self.lock().state.each_session());
+        let seen = |machine: String| {
+            let seen = rests::Seen {
+                worker: self.store.is_worker(&machine),
+                held: held.get(&machine).copied().unwrap_or_default(),
+            };
+            (machine, seen)
+        };
+        let linked = self.store.claimed_here().into_iter().map(seen).collect();
+        rests::of(&linked, &self.others(), jiff::Timestamp::now())
+    }
+
     fn answer(&self, request: Request) -> Reply {
         #[cfg(test)]
         ANSWERED_HERE.set(ANSWERED_HERE.get() + 1);
@@ -12719,6 +12740,7 @@ impl<S: Store> Shared<S> {
             Request::Sessions => Ok(Response::Sessions(self.lock().state.sessions())),
             Request::Shown => Ok(Response::Shown(self.shown_beside())),
             Request::Business => Ok(Response::Business(self.business())),
+            Request::Rests => Ok(Response::Rests(self.rests())),
             Request::Machine => Ok(Response::Machine(Box::new(self.measure_said()))),
             // A carry's hands read the realm through this, so it answers
             // each machine as a carry reads it.
@@ -25863,6 +25885,7 @@ fn read_apart(request: &Request) -> bool {
             | Request::Sessions
             | Request::Shown
             | Request::Business
+            | Request::Rests
             | Request::Messages { .. }
     )
 }
