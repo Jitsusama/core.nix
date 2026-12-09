@@ -180,3 +180,76 @@ async fn a_rest_whose_record_cant_be_written_is_taken_back_and_its_way_dials_aga
     let rested = said.iter().any(|one| one.contains("it reads out of reach"));
     assert!(!rested, "and none says it reads out of reach: {said:?}");
 }
+
+// Council 000025 (F26, F38, F41) and VTE40Q's row: a rest that
+// can't be marked is taken back after its link is dropped, and
+// nothing kept it from being asked again at the next look that
+// found it due, so a store that failed for an hour had a standing
+// link cut and dialled again every ten minutes.
+#[tokio::test(start_paused = true)]
+async fn a_rest_that_couldnt_be_marked_is_asked_no_more_for_an_hour() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (one, refusals) = Ways::over(dir.path(), &["the way"]);
+    let mut one = one.kept(dir.path(), &refusals);
+    let minute = Duration::from_secs(60);
+    assert_eq!(one.dialled_within(minute).await, ["the way"]);
+
+    one.near.fail_claims(true);
+    assert!(one.at_rest.ask("wren", WHY), "its rest is asked");
+    let dialled = one.dialled_within(minute).await;
+    assert!(dialled.contains(&"the way"), "and taken back: {dialled:?}");
+    assert!(
+        !one.at_rest.ask("wren", WHY),
+        "no rest is asked of it ten minutes on"
+    );
+    tokio::time::advance(minute * 61).await;
+    assert!(one.at_rest.ask("wren", WHY), "and one is, an hour on");
+}
+
+/// Wren's word of itself, ready.
+fn wren_ready() -> facts::Machine {
+    let mut wren = facts::measure("wren", &facts::Sources::nowhere());
+    wren.state = Readiness::Ready;
+    wren
+}
+
+// Council 000026 (F50): two ways to one machine each mark as they
+// drop. The way that took no rest asks a claim it needn't have, and
+// where that failed once it took back the rest the other way had
+// marked, cutting a link that rested as it should.
+#[test]
+fn a_way_whose_claim_fails_takes_back_no_rest_another_way_marked() {
+    let store = Memory::default();
+    store.put_machine(&wren_ready()).expect("its word is kept");
+    assert_eq!(
+        rest_marked(&store, "wren", 7000),
+        "it reads out of reach, with no ending counted",
+        "the way that carried it marks"
+    );
+    store.fail_claims(true);
+    assert_ne!(
+        rest_marked(&store, "wren", 7000),
+        UNMARKED,
+        "the other way finds it marked, whatever its own claim does"
+    );
+}
+
+// Council 000026 (F54): the read-back took a machine as marked
+// wherever no row read ready, so a record that couldn't be read at
+// that moment passed as one out of reach, and the machine rested
+// reading ready once its record read again.
+#[test]
+fn a_record_that_cant_be_read_is_no_mark() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let claims = dir.path().join("claims");
+    let store = store::folders::Folders::open(dir.path(), &claims).expect("a folder store");
+    store.put_machine(&wren_ready()).expect("its word is kept");
+    assert_eq!(store.machines().len(), 1, "its record reads");
+    fs::write(claims.join("wren.machine"), "no record").expect("its record is spoilt");
+    assert_eq!(store.machines().len(), 0, "and reads no longer");
+    assert_eq!(
+        rest_marked(&store, "wren", 7000),
+        UNMARKED,
+        "nothing read says it is out of reach"
+    );
+}

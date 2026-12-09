@@ -361,4 +361,23 @@ mod tests {
         at_rest.up("wren").await;
         assert_eq!(at_rest.all(), Vec::new(), "and none is at rest");
     }
+
+    // Councils 000023 and 000025 (three reviewers of each): a way
+    // kept no longer forgot the rest and not the dial out of it, so
+    // for the rest of that minute each start, run, carry and ask
+    // that named the machine waited its whole patience for a link
+    // nothing dialled.
+    #[tokio::test(start_paused = true)]
+    async fn what_names_a_machine_waits_no_longer_once_its_rest_is_forgotten() {
+        let at_rest = AtRest::default();
+        assert!(at_rest.ask("wren", "nothing is on it"));
+        at_rest.taken("wren", 7).expect("the first takes it");
+        assert!(at_rest.dial("wren", "a start names it"), "it rested");
+        assert!(at_rest.awaited("wren"), "its link is awaited");
+        assert!(!at_rest.forget("wren"), "it rests no longer");
+        assert!(
+            !at_rest.awaited("wren"),
+            "and no way is left to bring its link"
+        );
+    }
 }
