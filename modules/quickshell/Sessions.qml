@@ -2679,8 +2679,8 @@ Singleton {
         }
         const queue = Reopening.leadersFirst(here.map((one, at) => ({ one, at: places[at],
             kept: placeable[at], unplaced: keptPlaces[at]?.unplaced === true, gone, told,
-            back: Reopening.broughtBack(walk, keptPlaces[at], arranged === true,
-                Reopening.satHere(one)) }))
+            back: SessionStarts.backFor(one, Reopening.broughtBack(walk, keptPlaces[at],
+                arranged === true, Reopening.satHere(one))) }))
             .sort(order));
         if (reopening !== null) {
             if (tally !== null)
@@ -2751,9 +2751,12 @@ Singleton {
     // list, since `qs ipc call` doesn't pass an argument starting with `[`
     // through whole (2026-10-31). Each is reopened as Reopen Them All does, at
     // its place kept this boot or else the restored boot's (reopenAll), else
-    // beside where Joel is. It answers "taken" at once, so the harness knows the
-    // shell has them; a shell that doesn't answer leaves it to open them
-    // itself. It's asked through the sessions target below.
+    // beside where Joel is. One saying `"window": false` comes back held with
+    // no window instead, for whoever handed it over to join, as the portal's u
+    // does (SessionStarts.opensNone); one never saved (`fresh`) is still its
+    // decider's to place, which is said. It answers "taken" at once, so the
+    // harness knows the shell has them; a shell that doesn't answer leaves it
+    // to open them itself. It's asked through the sessions target below.
     function handedOver(sessions) {
         let read = null;
         try {
@@ -2777,6 +2780,7 @@ Singleton {
             console.info(Viewers.leftOutSaid(left, listed.length, folderShown));
         const given = listed.filter(whole)
             .map(one => ({ id: Viewers.handedId(one.id), cwd: one.cwd, fresh: one.fresh === true,
+                windowless: SessionStarts.opensNone(one),
                 quest: typeof one.quest === "string" ? one.quest : "",
                 from: typeof one.from === "string" ? one.from : "",
                 // Who orchestrates it and its title, as its record will say
@@ -2809,8 +2813,11 @@ Singleton {
         // A fresh one is marked as its decider is asked, since it may start
         // it in a host, each before the next is looked at, so one handed
         // over twice in the same list is asked of its decider once.
-        for (const one of given.filter(each => each.fresh))
+        for (const one of given.filter(each => each.fresh)) {
+            if (one.windowless)
+                console.info(SessionLines.freshDecides(one.id, wordsShown));
             root.decideFresh(one, gone);
+        }
         return given.length === listed.length ? "taken"
             : `taken ${given.length} of ${listed.length}`;
     }
@@ -3100,15 +3107,15 @@ Singleton {
                 root.reopenAfresh(next);
                 return;
             }
-            // One that had no window as the boot ended comes back without
-            // one, held, and the next is begun at the pace; with no realm
-            // to hold it in, it opens as any other.
+            // One that had no window as the boot ended, or was handed over
+            // to open none, comes back without one, held, and the next is
+            // begun at the pace; with no realm to hold it in, it opens as
+            // any other.
             if (next.back?.window === false && root.holds) {
                 const waits = next.told === root.carryOn
                     && !root.carryOnNow(next.one, next.kept);
-                console.info(`sessions: reopening ${Viewers.idSaid(next.one.id, wordsShown)} `
-                    + "without a window, "
-                    + "since the boot kept none for it");
+                console.info(SessionLines.heldWithout(next.one.id, next.back.asked === true,
+                    wordsShown));
                 root.reopenedHeld(next.one, next.one.cwd, waits ? "" : next.told);
                 if (waits)
                     root.carryOnLater(next.one, next.kept);

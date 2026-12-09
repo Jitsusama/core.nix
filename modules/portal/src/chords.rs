@@ -317,15 +317,12 @@ mod tests {
         }
     }
 
-    /// Whether the note says a key isn't the portal's, or isn't yet:
-    /// `u` over the finder's list says in words of its own that it
-    /// brings no closed cell back yet.
+    /// Whether the note says a key isn't the portal's.
     fn refused(modes: &Modes) -> bool {
         modes.note.iter().flatten().any(|part| {
             part.ends_with("not here")
                 || part.ends_with("does nothing")
                 || part.starts_with("no command")
-                || part.ends_with("back yet")
         })
     }
 
@@ -449,6 +446,8 @@ mod tests {
             "ending" | "delete-motion" => {
                 return Some((vec![Does::End(1)], Mode::Listed(typed.to_owned())));
             }
+            // The window is to bring back what was last closed.
+            "undo" => return Some((vec![Does::Undo], Mode::Listed(typed.to_owned()))),
             _ => return None,
         };
         Some((vec![Does::Choose(step)], Mode::Listed(typed.to_owned())))

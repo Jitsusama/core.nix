@@ -605,33 +605,48 @@ Provider {
     // search left no line at all, its refusal ending a key's wait inside
     // the hold with nothing called late, and it was asked again at every
     // listing (a council, 2026-12-08). The minute, and what a stamp ahead
-    // of the clock means, are ReadyRows' (`refusedLately`). `searchlessFrom`
-    // is when the refusing began, a later refusal going on from it.
+    // of the clock means, are ReadyRows' (`refusedLately`, read through
+    // `mixed`, which holds the minute's length too). `searchlessFrom`
+    // is when the refusing began, a later refusal going on from it, or
+    // nought with none standing: it stands through a hello till an answer
+    // comes, as ReadyRows' does and for its reasons.
     property bool searchless: false
     property double searchlessAt: 0
     property double searchlessFrom: 0
-    readonly property int searchlessFor: mixed.searchlessFor
 
-    // The daemon is taken as one that can search, since it answered a search
-    // or a daemon said hello: one put in a refusing daemon's place by a
-    // switch went unasked for the rest of the old one's minute, the notices
-    // having nothing of their own to search with meanwhile. Said in the
-    // journal once, as the refusing was, with how long it stood, so its
-    // reader knows the refusing ended and when (a council, 2026-12-09).
-    function searchesAgain(how) {
-        if (!searchless)
-            return;
-        searchless = false;
-        const stood = Math.max(0, Math.round((Date.now() - searchlessFrom) / 1000));
-        console.warn(`launcher: the notices daemon ${how}, ${stood} s after it first refused`);
+    // How long the refusing has stood, in whole seconds, as the journal's
+    // lines say it.
+    function refusedFor() {
+        return Math.max(0, Math.round((Date.now() - searchlessFrom) / 1000));
     }
+    // The daemon answered a search, so the refusing has ended, whether or
+    // not a hello had it asked: said in the journal once, as the refusing
+    // was, with how long it stood, so its reader knows the refusing ended
+    // and when (a council, 2026-12-09).
+    function searchesAgain() {
+        if (!searchless && searchlessFrom === 0)
+            return;
+        const stood = refusedFor();
+        searchless = false;
+        searchlessFrom = 0;
+        console.warn("launcher: the notices daemon answered a search, "
+            + `${stood} s after it first refused`);
+    }
+    // A daemon said hello, so it's asked again: one put in a refusing
+    // daemon's place by a switch went unasked for the rest of the old one's
+    // minute, the notices having nothing of their own to search with
+    // meanwhile. The journal says that it's asked, and no more: whether it
+    // can search is its answer's to say.
     Connections {
         target: mixed.link
         ignoreUnknownSignals: true
 
         function onTold(answer) {
-            if (answer?.id === "hello")
-                provider.searchesAgain("said hello");
+            if (answer?.id !== "hello" || !provider.searchless)
+                return;
+            provider.searchless = false;
+            console.warn("launcher: the notices daemon said hello and is asked again, "
+                + `${provider.refusedFor()} s after it first refused`);
         }
     }
 
@@ -706,7 +721,7 @@ Provider {
         delete answers.asking[asked];
         delete answers.marks[asked];
         if (came) {
-            searchesAgain("answered a search");
+            searchesAgain();
             answers.kept = answers.kept.filter(one => one.words !== asked)
                 .concat([{ words: asked, keys: answer.keys, rows: answer.rows ?? {}, made: {},
                     found: answer.found ?? answer.keys.length, at: at }]).slice(-answersKept);
@@ -714,7 +729,8 @@ Provider {
             if (!searchless) {
                 console.warn("launcher: the notices daemon can't search, asked again a minute "
                     + `on: ${ActsSaid.errorShown(answer.error ?? null, Options.reports)}`);
-                searchlessFrom = Date.now();
+                if (searchlessFrom === 0)
+                    searchlessFrom = Date.now();
             }
             searchless = true;
             searchlessAt = Date.now();

@@ -22,7 +22,9 @@ mod hold;
 
 pub(crate) use hold::alone;
 #[cfg(test)]
-pub(crate) use hold::tests::{brief_asks, held, spent, waiting};
+pub(crate) use hold::tests::{brief_asks, held, refusing_asks, spent, waiting};
+#[cfg(test)]
+pub(crate) use tests::said;
 
 /// What becomes of a record until its own sync is done, and where
 /// that fails.
@@ -328,6 +330,14 @@ mod tests {
         let answered = act();
         REFUSED.set(None);
         (answered, SYNCED.take())
+    }
+
+    /// What `act` answers, and each warning said of what it placed on
+    /// this thread, what was said before it forgotten.
+    pub(crate) fn said<T>(act: impl FnOnce() -> T) -> (T, Vec<String>) {
+        WARNED.take();
+        let answered = act();
+        (answered, WARNED.take())
     }
 
     /// As [`refusing`], answering too each warning said of what `act`

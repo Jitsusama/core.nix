@@ -6070,6 +6070,64 @@ def test_agents_top_rows_are_made_ahead_only_once_the_nodes_sessions_are_heard(
     shell.reported("top rows made as the shell started: ", lambda rest: int(rest) > 0, since)
 
 
+def test_a_top_row_an_opening_made_before_the_sessions_were_heard_goes_to_its_session(
+    shell: Shell,
+) -> None:
+    """Go To on a session's row an opening made before its session was heard goes to it.
+
+    The row took the daemon's own Go To as it was made, which does nothing, and nothing made
+    it again once the sessions were heard (the round on #9124). The node is held stopped as
+    the shell starts and Agents is opened, so the row is made with no session heard; once
+    the node goes on the rows made by then are said let go, which this waits on and on no
+    time, and its Go To, a step inside, goes to the session: it runs in no window the
+    sandbox can reach, so Go To says so on the next opening, which shows the key did go to
+    it. The row is reached by arrows: typed for, a session is found among the tree's rows,
+    which were never the daemon's; and Return on a row at the top talks to it.
+    """
+    wants = {"kind": "question", "since": datetime.now(UTC).isoformat(), "said": "Early?"}
+    lay("EARLYQ", "Early Quest", {"state": "listening", "busy": False, "wants": wants})
+    try:
+        shell.as_account(shell.ipc("collection", "agents"))
+        shell.launcher_ready()
+        shell.launcher_until(lambda shown: "Early Quest" in shown["rows"])
+        shell.close_launcher()
+        with launcher_on_niri.stopped(NODE_RAN[-1]):
+            shell.restart()
+            launcher_on_niri.warmed(shell)
+            shell.as_account(shell.ipc("collection", "agents"))
+            shell.launcher_ready()
+            shell.launcher_until(lambda shown: "Early Quest" in shown["rows"])
+            # Its acts' rows are made too, as a step inside makes them.
+            shell.down_to("Early Quest")
+            shell.step_in("ctrl-bracketright")
+            shell.launcher_until(lambda shown: "Go To" in shown["rows"])
+            shell.close_launcher()
+            since = shell.mark()
+        shell.reported(
+            "top rows let go as the sessions were heard: ", lambda rest: int(rest) > 0, since
+        )
+        shell.as_account(shell.ipc("collection", "agents"))
+        shell.launcher_ready()
+        shell.launcher_until(lambda shown: "Early Quest" in shown["rows"])
+        shell.down_to("Early Quest")
+        shell.step_in("ctrl-bracketright")
+        shell.launcher_until(lambda shown: "Go To" in shown["rows"])
+        shell.down_to("Go To")
+        shell.send_key("ret")
+        shell.launcher_until(lambda shown: not shown["open"])
+        shell.as_account(shell.ipc("collection", "agents"))
+        shell.launcher_ready()
+        shell.launcher_until(
+            lambda shown: any(
+                "Early Quest not opened" in said.replace("\xa0", " ") for said in shown["saying"]
+            )
+        )
+    finally:
+        (PRESENCE / "earlyq.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-earlyq")
+
+
 def wrap_quiet_for(shell: Shell, ms: int) -> str:
     """Set how long after a key a run at home gives way, 0 for the shell's own, and say it."""
     call = f"qs -p {shell.folder} ipc call agents wrapQuietFor {ms}"

@@ -84,8 +84,10 @@
   nothing off and goes back on u, and it's back on a session that wasn't there, the same
   one left by a later boot or carried here again; and a notices daemon that refuses a
   search is said in the journal once for each spell of refusing, by its code and how many
-  letters its words held, and left unasked for a minute, the spell's end said once too, by
-  the answer or the hello that ended it and how long the refusing stood; and kept words
+  letters its words held, and left unasked for a minute, a second short of it still, the
+  spell's end said once too, by the answer that ended it and how long the refusing stood
+  from its first refusal, a hello said as having the daemon asked again and ending no
+  spell, which stands through it and a refusal after it till an answer; and kept words
   listed over an ask leave that ask's answer said as dropped, while a listing that asks has
   its own said as found, each with nothing weighed before it; and a
   notices' ask unanswered past ten seconds is asked again and said in the journal, one made

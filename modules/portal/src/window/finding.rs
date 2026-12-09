@@ -18,6 +18,7 @@ use crate::modes::{Mode, Move, Step};
 use crate::reach::Asked;
 
 mod answers;
+mod bringing;
 mod ending;
 mod levels;
 mod rows;
@@ -203,14 +204,18 @@ impl<Out: Write> Window<Out> {
         }
     }
 
-    /// Forgets what a finder held, and ends the watch of the session
-    /// it looked at: with no list to show it beside, nobody reads it.
+    /// Forgets what a finder held but the cells closed from it, which
+    /// `u` brings back from any list of any finder floated here, and
+    /// ends the watch of the session it looked at: with no list to
+    /// show it beside, nobody reads it.
     fn forgets(&mut self) {
         if self.finding.looked.is_some() {
             // A thread that has gone watches nothing already.
             let _ = self.looks.send(None);
         }
+        let shut = std::mem::take(&mut self.finding.ends.shut);
         self.finding = Finding::default();
+        self.finding.ends.shut = shut;
     }
 
     /// Whether a key or a paste is nobody's. While a cell is being
