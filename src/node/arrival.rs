@@ -439,14 +439,20 @@ impl Arrivals {
     /// sessions the node keeps from [`Self::alias`]. A cell that
     /// stands is so no name of a session that lists it, a holder's
     /// elsewhere at its session's address too, whose machine's word
-    /// would else take the address and the cell's name both.
+    /// would else take the address and the cell's name both. A session
+    /// whose address is none is passed over, as [`Self::alias`] passes
+    /// over it.
     pub(super) fn pin<'a>(
         &self,
         sessions: impl IntoIterator<Item = &'a Session>,
         aliases: &mut HashMap<String, String>,
     ) {
         let cells = self.stood();
-        for cell in sessions.into_iter().filter_map(|session| cells.of(session)) {
+        let pinned = sessions
+            .into_iter()
+            .filter(|session| forage::is_address(&session.address))
+            .filter_map(|session| cells.of(session));
+        for cell in pinned {
             aliases.insert(cell.clone(), cell.clone());
         }
     }

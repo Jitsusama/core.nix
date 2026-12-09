@@ -11492,11 +11492,12 @@ impl<S: Store> Shared<S> {
     /// stands among a subject's fits all the same and would read as
     /// never heard; and none elsewhere that holds no subject takes a
     /// name a session here lists, where the hubs seat neither. A
-    /// session that arrived and holds no subject is not named the
-    /// cell it brought where a holder, here or elsewhere, goes by
-    /// the address it runs under: that holder is the fit, counted by
-    /// the address. The cell names itself all the same, so none that
-    /// lists its name takes it.
+    /// session that arrived is not named the cell it brought where
+    /// another holder here goes by the address it runs under, whatever
+    /// it holds itself, nor, holding no subject, where a holder
+    /// elsewhere does: that holder is the fit, counted by the address,
+    /// and a subject is free to say. The cell names itself all the
+    /// same, so none that lists its name takes it.
     fn who(&self) -> woven::Who {
         type Two<'a> = (Vec<&'a Session>, Vec<&'a Session>);
         let inner = self.lock();
@@ -11512,11 +11513,24 @@ impl<S: Store> Shared<S> {
         tie::fold_listed(&mut aliases, others);
         tie::lay_own(&mut aliases, unseated);
         tie::fold_listed(&mut aliases, far);
-        let kept: HashSet<String> = (holders.iter().chain(&seated))
+        let mut held_here: HashMap<String, usize> = HashMap::new();
+        for holder in &holders {
+            *held_here
+                .entry(holder.address.to_ascii_uppercase())
+                .or_default() += 1;
+        }
+        let held_far: HashSet<String> = seated
+            .iter()
             .map(|session| session.address.to_ascii_uppercase())
             .collect();
         let (stand, withheld): Two = own.into_iter().partition(|session| {
-            hub::holds(session) || !kept.contains(&session.address.to_ascii_uppercase())
+            let address = session.address.to_ascii_uppercase();
+            let here = held_here.get(&address).copied().unwrap_or_default();
+            if hub::holds(session) {
+                here < 2
+            } else {
+                here == 0 && !held_far.contains(&address)
+            }
         });
         self.arrivals.alias(stand, &mut aliases);
         self.arrivals.pin(withheld, &mut aliases);
