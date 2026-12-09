@@ -4056,16 +4056,36 @@ fn admitted(store: &impl Store, machine: &str, worker: bool) -> io::Result<Optio
 /// chooses, so a link let in so is named to no other machine as one
 /// that stands ([`links_standing`]). The mark is as of the admission
 /// just kept, so the next link with that machine a key or a dial
-/// holds to its name reads as let in since.
+/// holds to its name reads as let in since. It is laid before the
+/// admission, as one no admission outranks, and set to the
+/// admission's own time after: a mark that can't be written lets no
+/// link in, and one that can't be set leaves the machine read as let
+/// in by word, never as one a key proved. A link held to its name
+/// finds no mark at or past its own admission as a rule; where one
+/// stands, left so or laid while the clock ran ahead, it is set just
+/// before the admission, and where that fails the machine goes
+/// unnamed, which is said.
 fn let_in(
     store: &impl Store,
     machine: &str,
     (worker, pinned): (bool, bool),
 ) -> io::Result<Option<i64>> {
-    let began = admitted(store, machine, worker)?;
     if !pinned {
-        let at = store.admitted_at(machine).unwrap_or_else(now);
+        store.mark_let_in_by_word(machine, i64::MAX)?;
+    }
+    let began = admitted(store, machine, worker)?;
+    let Some(at) = store.admitted_at(machine) else {
+        return Ok(began);
+    };
+    if !pinned {
         store.mark_let_in_by_word(machine, at)?;
+    } else if (store.let_in_by_word_at(machine)).is_some_and(|mark| mark >= at)
+        && let Err(error) = store.mark_let_in_by_word(machine, at.saturating_sub(1))
+    {
+        said!(
+            "{machine}'s link is held to its name, but it is named to no machine as one \
+             that stands: the mark of one let in on its word alone stays ({error})"
+        );
     }
     Ok(began)
 }
