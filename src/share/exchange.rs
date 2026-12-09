@@ -23277,6 +23277,91 @@ mod tests {
         );
     }
 
+    // Our council on the change that owed such a file to the next
+    // look (000049, F1, F18, F23): one that couldn't be read at
+    // that one look dropped out of what was owed, and nothing
+    // hashed it once it could be read.
+    #[test]
+    fn a_file_home_as_parted_that_cannot_be_read_is_owed_until_it_can() {
+        use std::os::unix::fs::PermissionsExt as _;
+        const PLAN: &str = "record/plans/PLAN-20261118-UNREAD.md";
+        let (first, second) = ("# A plan as it was first\n", "# A plan as it now reads\n");
+        let hash = |text: &str| Some(content(text.as_bytes()).hash);
+        let said = |near: &mut Exchange| {
+            let all = states_said(near);
+            all.get(PLAN).map(|state| state.hash.clone())
+        };
+        let (kestrel, wren) = (Machine::new("kestrel"), Machine::new("wren"));
+        kestrel.write("README.md", "# Shared\n");
+        written_long_since(&kestrel, "plans/PLAN-20261118-UNREAD.md", first);
+        share(&kestrel, QUEST);
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        assert_eq!(said(&mut near), Some(hash(first)), "said as first written");
+        written_long_since(&kestrel, "plans/PLAN-20261118-UNREAD.md", second);
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        assert_eq!(said(&mut near), None, "home as parted");
+        let plan = kestrel.places.quests.join(QUEST);
+        let plan = plan.join("plans/PLAN-20261118-UNREAD.md");
+        let moded = |mode: u32| {
+            fs::set_permissions(&plan, fs::Permissions::from_mode(mode)).expect("set");
+        };
+        moded(0o000);
+        assert_eq!(said(&mut near), None, "home while it can't be read");
+        moded(0o644);
+        assert_eq!(
+            said(&mut near),
+            Some(hash(second)),
+            "entered and said at the first look that can read it"
+        );
+    }
+
+    // Our council on the same change (000049, F13, F16, F27): what
+    // was owed outlived a stop of its quest, and the look that paid
+    // it read a record that waits to move aside, which is neither
+    // read nor said, and entered its file as a change made here.
+    #[test]
+    fn a_record_that_waits_to_move_aside_is_not_read_for_a_file_left_home_before() {
+        const PLAN: &str = "record/plans/PLAN-20261118-WAITED.md";
+        let (first, second) = ("# A plan as it was first\n", "# A plan as it now reads\n");
+        let (kestrel, wren) = (Machine::new("kestrel"), Machine::new("wren"));
+        let skiff = Machine::new("skiff");
+        kestrel.write("README.md", "# Live here\n");
+        written_long_since(&kestrel, "plans/PLAN-20261118-WAITED.md", first);
+        share(&kestrel, QUEST);
+        let mut kept = kestrel.exchange(&wren).for_keeper();
+        assert!(states_said(&mut kept).contains_key(PLAN), "said at first");
+        written_long_since(&kestrel, "plans/PLAN-20261118-WAITED.md", second);
+        let mut kept = kestrel.exchange(&wren).for_keeper();
+        assert!(
+            !states_said(&mut kept).contains_key(PLAN),
+            "home as parted, and owed to the next look"
+        );
+        // The quest stops here as a machine stops it, with no look
+        // of that link between, and skiff shares its own of the
+        // name, of which kestrel hears only that it does: kestrel's
+        // record waits.
+        kestrel.places.ledgers().end(QUEST).expect("ended");
+        skiff.write("README.md", "# Shared\n");
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        near.watch.hear_anything();
+        for say in near.look().expect("skiff looks") {
+            if matches!(say, Say::Shares { .. }) {
+                far.hear(say).expect("kestrel hears");
+            }
+        }
+        let waits = kestrel.places.ledgers().read(QUEST).expect("read");
+        assert!(waits.aside, "kestrel's record waits to move aside");
+        states_said(&mut kept);
+        let ledger = kestrel.places.ledgers().read(QUEST).expect("read");
+        let entered = ledger.files.get(PLAN).and_then(|entry| entry.hash.clone());
+        assert_ne!(
+            entered,
+            Some(content(second.as_bytes()).hash),
+            "the record that waits is not read, so its plan is entered as no change made here"
+        );
+    }
+
     // Our council on #2028 (000046, F2, F16, F17, F25): a look says
     // that machine a file by the ledger's state, judged by the
     // disk's text. A file replaced by one of its size under the time
