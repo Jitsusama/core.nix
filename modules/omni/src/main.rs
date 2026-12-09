@@ -126,3 +126,22 @@ fn become_it(words: &[String]) -> Failure {
             .because(error.to_string())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_program_the_path_lacks_is_said_not_to_be_on_this_machine() {
+        // A route may name a program only some accounts carry, as open
+        // work's does, and this is its answer on every other: not a
+        // failure of omni's, so a script can tell the two apart.
+        let words = ["a-program-no-machine-holds".to_owned(), "show".to_owned()];
+        let unstarted = become_it(&words);
+        assert_eq!(unstarted.exit, Exit::Unavailable, "{unstarted:?}");
+        assert_eq!(
+            unstarted.what,
+            "a-program-no-machine-holds isn't on this machine"
+        );
+    }
+}
