@@ -158,6 +158,21 @@ function heldTakes(held, waiting) {
     return { held: true, sources: waiting, lists: waiting.length === 0 };
 }
 
+// Whether what's shown may be listed again under the words listed last,
+// as a refresh, a place made again or an answer come late lists it (the
+// launcher's reshow and moreFoundNow): never while a key is held for its
+// answers (`held`, or null). The held key's words are typed and not yet
+// listed, so a listing made again then asked every source for the words
+// before them, with the key's own ask still out: a source wanting only
+// the words asked last took the key's answer for one to other words, and
+// the key waited out its bound with its answer come, or the older words'
+// answer ended its wait (councils, 2026-12-09). Nothing shown is lost by
+// it: the held key is listed within its bound, every source asked afresh
+// under whatever is held by then.
+function listsAgain(held) {
+    return held === null;
+}
+
 // What the end of one of a source's asks says to whoever waits on that
 // source, where several may be out at once and only the words searched
 // last are wanted (PastNotices.qml's searchAnswered), as { says, told }:

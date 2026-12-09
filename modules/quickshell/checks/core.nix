@@ -409,6 +409,25 @@ in
       touch $out
     '';
 
+  # A source whose answer to what's typed throws costs only its own answer,
+  # said once in the journal, as modules/quickshell/tests/thrown.qml holds
+  # launcher/Thrown.js and the launcher's own source to it in Qt's own engine.
+  the-launcher-outlives-a-sources-throw =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    pkgs.runCommandLocal "the-launcher-outlives-a-sources-throw" { } ''
+      cp ${../tests/thrown.qml} thrown.qml
+      cp ${../../../tests/lib/Beside.js} Beside.js
+      cp ${../Launcher.qml} launcher-view.txt
+      cp ${../launcher/Thrown.js} Thrown.js
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml thrown.qml
+      touch $out
+    '';
+
   # copied's walk and guard, by what it makes of tables given it, so nothing
   # is built: it copies every file a root reaches, walked here apart from it,
   # and nothing else; a row past the root in another order copies the same;
@@ -703,7 +722,9 @@ in
   # once (Y2YBTS, 2026-11-11). Return inside those milliseconds can't be
   # timed on niri, so modules/quickshell/tests/awaited.qml holds
   # launcher/Awaited.js, which decides each and names what a key held past
-  # its bound waited behind, in Qt's own engine.
+  # its bound waited behind, in Qt's own engine. The launcher's own source
+  # is copied beside it, read for the two places that list again what's
+  # shown, since no case here runs the launcher itself.
   the-launcher-holds-a-key-for-its-answers =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -712,8 +733,10 @@ in
       cp ${../tests/awaited.qml} awaited.qml
       ${copied [ "launcher/Awaited.js" ]}
       cp ${../../../tests/lib/Expect.js} Expect.js
+      cp ${../../../tests/lib/Beside.js} Beside.js
+      cp ${../Launcher.qml} launcher-view.txt
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
-      export FONTCONFIG_FILE=${noFonts}
+      export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml awaited.qml
       touch $out

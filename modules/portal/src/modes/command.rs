@@ -29,8 +29,8 @@ enum Runs {
     Lists,
     /// Opens the cell named after it, as `:b` goes to a buffer.
     Opens,
-    /// Opens the next cell by name, or the one before, as `:bn` and
-    /// `:bp` go round his buffers.
+    /// Opens the next cell as the finder lists them, or the one
+    /// before, as `:bn` and `:bp` go round his buffers.
     Steps { back: bool },
 }
 

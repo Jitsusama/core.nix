@@ -2,11 +2,13 @@
 // JavaScript engine, the one the shell runs it in. The
 // `the-launcher-holds-a-key-for-its-answers` check copies
 // modules/quickshell/launcher/Awaited.js, with what it imports, into
-// launcher/ and tests/lib/Expect.js beside this file, and runs it
+// launcher/, tests/lib/Expect.js, tests/lib/Beside.js and the launcher's
+// own source, as launcher-view.txt, beside this file, and runs it
 // offscreen. A key typed and Return pressed inside the few milliseconds a
 // key is held can't be timed on niri, so each case here is the state
 // Launcher.qml's searchNow finds as a key or a setter comes.
 import QtQuick
+import "Beside.js" as Beside
 import "Expect.js" as Expect
 import "launcher/Awaited.js" as Awaited
 
@@ -36,7 +38,28 @@ QtObject {
         return { due: due, held: held, typing: typing, asking: asking };
     }
 
+    // What's shown is listed again under the words listed last, which a
+    // held key's aren't yet. The window is the key's few milliseconds, so
+    // what the launcher does in it is read from its own source, which the
+    // check copies beside this file: each place that lists the words
+    // listed last asks first whether it may, and there are no others.
+    function listedAgain() {
+        Expect.same("with no key held what's shown is listed again; with one held, never",
+            [Awaited.listsAgain(null), Awaited.listsAgain({ text: "fo", sources: [] }),
+                Awaited.listsAgain({ text: "fo", sources: notices })], [true, false, false]);
+        const view = Beside.viewed(Qt.resolvedUrl("launcher-view.txt"));
+        const asks = "if (!Awaited.listsAgain(answersAwaited)) return;";
+        Expect.same("the launcher's source lists nothing again under a held key: reshow asks"
+            + " before it reads a row, a late answer's taking in before it lists either way",
+            [view.includes(`function reshow(count, ordered) { ${asks} const was =`),
+                view.includes(`${asks} if (fresh && !holdingRows) search(typed); else reshow(`)],
+            [true, true]);
+        Expect.same("and lists the words listed last nowhere but in those two",
+            view.split("search(typed)").length - 1, 2);
+    }
+
     function cases() {
+        listedAgain();
         const fo = { due: [key("f"), key("o")], hold: notices };
 
         Expect.same("a key whose search awaits an answer is held",

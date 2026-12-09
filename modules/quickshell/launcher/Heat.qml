@@ -31,9 +31,10 @@ Provider {
 
     // A part asked for alone, whole, by its own words ("throttling"), as
     // the vocabulary's id for it. Only whole, so the start of one never
-    // takes another answer's start.
+    // takes another answer's start. It is read by what's typed, so it has no
+    // prototype: "constructor" names no part.
     readonly property var partsAsked: {
-        const out = {};
+        const out = Object.create(null);
         for (const id of ["heat:throttled"])
             for (const question of Words.answers(id))
                 out[question] = id;
