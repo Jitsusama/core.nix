@@ -126,15 +126,20 @@ fn here(host: &str, failed: Vec<String>) -> Took {
     }
 }
 
-/// What is said of a machine the stop reached where what is under the
-/// stop's name here is no record of it: gone, torn or another stop's.
-/// Nothing here asks it anything, at this undo or at a minute's try
-/// after it, so it says what ends the stop on that machine, and that
-/// only the stop's record back here, resumed, ends the telling.
-pub(super) const NO_RECORD: &str = "its stop's record here is gone or is none of its own, so \
-     nothing here can ask it to resume: it holds on until its record there is resumed and \
-     agents' starts are let go there, as mycelium starts resume does, and is told here \
-     until the stop's record is back here, resumed";
+/// What is said of the machines the stop was given to where what is
+/// under the stop's name here is no record of it: gone, torn or
+/// another stop's. Nothing here asks one anything, at this undo or at
+/// a minute's try after it, which reads for the record again, so it
+/// says what ends on such a machine whatever the stop holds there,
+/// and that only the stop's record back here, resumed, ends the
+/// telling. Starts refused there before the stop are none of the
+/// stop's to let go, and its own are of the realm it was given in
+/// (src/pause/stop.sh).
+pub(super) const NO_RECORD: &str = "the stop's record here is gone or is none of its own, so \
+     nothing here can ask a resume there: what the stop holds there holds on until its \
+     record there is resumed and any starts the stop itself refused there are let go, as \
+     mycelium starts resume does for their realm, and it is told here until the stop's \
+     record is back here, resumed";
 
 /// The stop `id`'s own record out of what was `read` under its name,
 /// as a listing would take it: by the id it gives, or else its file's
@@ -206,8 +211,9 @@ fn steps(
         left
     });
     let starts_left = reach::resume_starts(plan, runs, &starts, &mut failed);
-    // A record here that can't be read is said of each machine below,
-    // which can't be asked without it, and each is kept to try again.
+    // What is under the stop's name here decides what each machine
+    // below is: asked to resume with the stop's own record, resumed,
+    // or asked nothing and kept, said with why none could ask it.
     let read = fs::read_to_string(state.join("stops").join(format!("{}.json", file_of(&id))));
     let said = own(&read, &id);
     let stands = said.as_ref().is_some_and(|said| !resume::ended(said));

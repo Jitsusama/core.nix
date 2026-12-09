@@ -452,8 +452,11 @@ pub fn recorded(took: &[Took]) -> Vec<&str> {
 
 /// The one line Joel is told of a stop or its resume, `act` as
 /// "stopping" or "resuming": how many sessions, on which machines, and
-/// each step a machine couldn't take, with why. A machine nothing here
-/// can ask is said without the minute's try, which asks it nothing.
+/// each step a machine couldn't take, with why. The machines nothing
+/// here is a record to ask with ([`undoing::NO_RECORD`]) are said last
+/// and together, so its words are said once however many they are,
+/// and without the minute's try: the stop's record is read for again
+/// each minute, and those words say themselves what ends the wait.
 #[must_use]
 pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
     let reached = recorded(took);
@@ -472,22 +475,29 @@ pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
     } else {
         ""
     };
+    let mut unasked: Vec<String> = Vec::new();
     for one in took.iter().filter(|one| !one.failed.is_empty()) {
-        let so = if one.failed == [undoing::NO_RECORD] {
-            ""
-        } else if one.recorded || act == "resuming" {
+        let machine = one_line(&one.machine, " ");
+        let at = one.realm.as_ref().map_or_else(
+            || machine.clone(),
+            |realm| format!("{machine} in {}", one_line(realm, " ")),
+        );
+        if one.failed == [undoing::NO_RECORD] {
+            unasked.push(at);
+            continue;
+        }
+        let so = if one.recorded || act == "resuming" {
             after
         } else if !one.reached {
             ", so its agents run on"
         } else {
             ", so its agents may run on"
         };
-        let machine = one_line(&one.machine, " ");
-        let at = one.realm.as_ref().map_or_else(
-            || machine.clone(),
-            |realm| format!("{machine} in {}", one_line(realm, " ")),
-        );
         line = format!("{line}; {at} {}{so}", one.failed.join(", "));
+    }
+    if !unasked.is_empty() {
+        let unasked: Vec<&str> = unasked.iter().map(String::as_str).collect();
+        line = format!("{line}; {} {}", and(&unasked), undoing::NO_RECORD);
     }
     cut(line, LINE_MOST)
 }

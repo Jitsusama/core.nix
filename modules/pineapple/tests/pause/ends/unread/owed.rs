@@ -10,7 +10,11 @@ use pineapple::pause::{self, Plan, Took};
 
 use super::super::super::standing::tended;
 use super::super::super::{asked_with, json, machine, plan, resumed, scratch};
-use super::{RECORD, Shut, Swapped, UNREAD_HERE, stopped};
+use super::{HOLDS_ON, RECORD, Shut, Swapped, UNREAD_HERE, stopped};
+
+/// What leaves the record of the stop kept under a state folder, given
+/// by its path, with no id of its own.
+type Spoils = fn(&Path);
 
 /// Takes its id out of the record of the stop kept under `state`, which
 /// is then its file's stop, as a listing takes it.
@@ -21,6 +25,20 @@ fn nameless(state: &Path) {
         .expect("a record's fields")
         .remove("id");
     fs::write(state.join(RECORD), record.to_string()).expect("the record with no id");
+}
+
+/// Gives the record of the stop kept under `state` an id that is no
+/// string, which names no stop, so it too is its file's.
+fn numbered(state: &Path) {
+    let mut record = json(&state.join(RECORD));
+    record["id"] = serde_json::Value::from(7);
+    fs::write(state.join(RECORD), record.to_string()).expect("the record with a number for id");
+}
+
+/// Whether the Mac among `took` is said to hold on, asked nothing.
+fn held_on(took: &[Took]) -> bool {
+    took.iter()
+        .any(|one| one.machine == "mac" && one.failed == [HOLDS_ON])
 }
 
 /// Whether each machine in `took` took its step whole, the Mac among them.
@@ -118,55 +136,113 @@ fn a_record_standing_unlisted_that_gives_no_id_leaves_its_pause_owed_on_this_mac
         mycelium: None,
         ..plan()
     };
-    let (state, mut here) = (scratch("owed-no-id-alone"), machine());
-    pause::stop(&alone, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
-    nameless(&state);
-    let Some(shut) = Shut::of(&state, "stops") else {
+    // With no id, and as what is no record's fields at all: each is
+    // its file's stop to a listing, which finds no resume in it.
+    let ways: [(&str, Spoils); 2] = [
+        ("owed-no-id-alone", nameless),
+        ("owed-no-fields-alone", |state| {
+            fs::write(state.join(RECORD), "[]").expect("a record of no fields");
+        }),
+    ];
+    for (name, spoil) in ways {
+        let (state, mut here) = (scratch(name), machine());
+        pause::stop(&alone, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+        spoil(&state);
+        let Some(shut) = Shut::of(&state, "stops") else {
+            let _ = fs::remove_dir_all(&state);
+            return;
+        };
+        let took = pause::settle(&alone, &state, "here", 2, &mut here).expect("settles");
+        let paused = json(&state.join("paused/stop-all-1.json"));
+        assert!(
+            took.len() == 1
+                && took[0].failed.len() == 1
+                && took[0].failed[0].starts_with("its stop's record wasn't listed and reads as")
+                && paused["undone"].is_null(),
+            "{name}: a record that gives no id and stands unlisted is the stop's own, \
+             so the undo of what it paused isn't whole, though no other machine is \
+             left to fail it: {took:?} {paused}"
+        );
+        drop(shut);
+        let looked = tended(&alone, &state, 2 + 60_000, &mut here);
+        assert!(
+            looked.stood == ["stop-all-1"]
+                && looked.took.is_empty()
+                && looked.froze.iter().any(|unit| unit == "work-1-2.scope"),
+            "{name}: so its pause wasn't marked undone, and the look that lists the \
+             record freezes agents' work again: {looked:?}"
+        );
         let _ = fs::remove_dir_all(&state);
-        return;
-    };
-    let took = pause::settle(&alone, &state, "here", 2, &mut here).expect("settles");
-    let paused = json(&state.join("paused/stop-all-1.json"));
-    assert!(
-        took.len() == 1
-            && took[0].failed.len() == 1
-            && took[0].failed[0].starts_with("its stop's record wasn't listed and reads as")
-            && paused["undone"].is_null(),
-        "a record that gives no id and stands unlisted is the stop's own, so the \
-         undo of what it paused isn't whole, though no other machine is left to \
-         fail it: {took:?} {paused}"
-    );
-    drop(shut);
-    let looked = tended(&alone, &state, 2 + 60_000, &mut here);
-    assert!(
-        looked.stood == ["stop-all-1"]
-            && looked.took.is_empty()
-            && looked.froze.iter().any(|unit| unit == "work-1-2.scope"),
-        "so its pause wasn't marked undone, and the look that lists the record \
-         freezes agents' work again: {looked:?}"
-    );
-    let _ = fs::remove_dir_all(&state);
+    }
 }
 
 #[test]
 fn a_record_resumed_that_gives_no_id_is_given_to_each_machine_under_the_stops_name() {
-    let (state, mut here) = stopped("owed-no-id-resumed");
-    resumed(&state, 2);
-    nameless(&state);
+    let ways: [(&str, Spoils); 2] = [
+        ("owed-no-id-resumed", nameless),
+        ("owed-numbered-resumed", numbered),
+    ];
+    for (name, spoil) in ways {
+        let (state, mut here) = stopped(name);
+        resumed(&state, 2);
+        spoil(&state);
+        here.asked.clear();
+        let took = pause::settle(&plan(), &state, "here", 3, &mut here).expect("settles");
+        let paused = json(&state.join("paused/stop-all-1.json"));
+        let mac = asked_with(&here, "machine=mac");
+        let named = |asked: &String| {
+            asked.contains("act='resume'\n")
+                && asked.contains("file='stop-all-1'\n")
+                && asked.contains(r#""id":"stop-all-1""#)
+        };
+        assert!(
+            whole(&took) && !mac.is_empty() && mac.iter().all(named) && paused["undone"] == 3,
+            "{name}: a resumed record that gives no id, or one that is no string, is \
+             its file's stop, so the Mac is asked to resume it under the stop's name, \
+             the record given that id, and not under no name, which its script would \
+             end on each minute: {took:?} {paused} {mac:?}"
+        );
+        let _ = fs::remove_dir_all(&state);
+    }
+}
+
+#[test]
+fn a_machine_no_record_could_ask_is_kept_and_asked_once_the_record_is_back_resumed() {
+    let (state, mut here) = stopped("owed-no-record");
+    let record = fs::read(state.join(RECORD)).expect("the stop's record");
+    fs::remove_file(state.join(RECORD)).expect("the record taken away");
+    let looked = tended(&plan(), &state, 2, &mut here);
     here.asked.clear();
-    let took = pause::settle(&plan(), &state, "here", 3, &mut here).expect("settles");
+    let again = tended(&plan(), &state, 2 + 60_000, &mut here);
     let paused = json(&state.join("paused/stop-all-1.json"));
-    let mac = asked_with(&here, "machine=mac");
-    let named = |asked: &String| {
-        asked.contains("act='resume'\n")
-            && asked.contains("file='stop-all-1'\n")
-            && asked.contains(r#""id":"stop-all-1""#)
-    };
+    let kept = paused["machines"].as_array().map_or(0, Vec::len);
     assert!(
-        whole(&took) && !mac.is_empty() && mac.iter().all(named) && paused["undone"] == 3,
-        "a resumed record that gives no id is its file's stop, so the Mac is asked to \
-         resume it under the stop's name, the record given that id, and not under \
-         no name, which its script would end on each minute: {took:?} {paused} {mac:?}"
+        looked.took.len() == 1
+            && held_on(&looked.took[0].1)
+            && again.took.len() == 1
+            && held_on(&again.took[0].1)
+            && asked_with(&here, "machine=mac").is_empty()
+            && kept == 1
+            && paused["undone"].is_null(),
+        "a Mac nothing here could ask is kept: the look a minute on reads for the \
+         record again, asks it nothing still and says it holds on, the pause not \
+         marked undone: {looked:?} {again:?} {paused} {:?}",
+        here.asked
+    );
+    fs::write(state.join(RECORD), record).expect("the stop's record back");
+    resumed(&state, 3 + 60_000);
+    here.asked.clear();
+    let looked = tended(&plan(), &state, 2 + 120_000, &mut here);
+    let paused = json(&state.join("paused/stop-all-1.json"));
+    assert!(
+        looked.took.len() == 1
+            && whole(&looked.took[0].1)
+            && !asked_with(&here, "machine=mac").is_empty()
+            && paused["undone"] == 2 + 120_000,
+        "and once the stop's record is back here, resumed, as it was told, the next \
+         minute's look asks the Mac to resume and marks the pause undone: {looked:?} \
+         {paused} {:?}",
+        here.asked
     );
     let _ = fs::remove_dir_all(&state);
 }

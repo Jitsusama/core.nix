@@ -23,8 +23,9 @@ pub(in super::super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
                 &why.to_string(),
             ),
             "a look reads it, or finds it taken away as one that will never read has to be, \
-             which undoes it here alone: each machine it reached holds on until its record \
-             there is resumed and agents' starts are let go there",
+             which undoes it here alone: what it holds on each machine it reached holds \
+             on until its record there is resumed and any starts the stop itself refused \
+             there are let go",
         ),
         Missed::Folder(why) => (
             couldnt(
