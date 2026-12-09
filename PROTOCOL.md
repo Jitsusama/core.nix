@@ -18235,10 +18235,11 @@ answer left the id out and none where the claim is `unread`, and last
 `{"claims", "free", "kept", "runs", "parked", "carried", "unknown",
 "grace", "unjudged", "seat", "rules", "shared", "unnamed", "unread"}`,
 each a count of claims. Each session a claim names keeps its tree in one
-way or is an end taken: one `ended` with a `by` of exactly `own` and a
-`since` longer ago than `--grace HOURS`, a day unasked and never less
-than an hour. A tree is `free`, its `why` `ended`, only where every
-session its claim names is such an end, no other claim kept in its own
+way or is an end taken: one `ended` with a `by` of exactly `own` then
+`seen`, those two in that order and no other, and a `since` longer ago
+than `--grace HOURS`, a day unasked and never less than an hour. A tree
+is `free`, its `why` `ended`, only where every session its claim names
+is such an end, no other claim kept in its own
 right names that tree, one it is within or one within it, as their paths
 are written, and every claim in FOLDER reads far enough to name its
 tree. Else it is `kept` by the first of these that holds of its claim or
@@ -18246,13 +18247,14 @@ of a session it names: `unread`, a claim that isn't a file of JSON of a
 megabyte at most, or names no tree by a path below the root with no `..`
 in it, or a session that is no id of 128 bytes at most; `unnamed`, one
 naming no session; `runs`; `parked`; `carried`; `unknown`, an id the
-answer leaves out among them; `grace`, an end by exactly `own` younger
-than that; `unjudged`, an end with no `by`, or one by exactly `own` with
-no `since` that reads; `seat`, an end whose `by` says `seat`, as a
-room's does, which frees no tree until a word says the node watched that
-seat's leaving through its whole hold; `rules`, an end by any other
-`by`, as a later node may say one; and `shared`, where only another
-claim keeps it: one of that tree, of one around it or of one within it,
+answer leaves out among them; `grace`, an end by exactly those two
+younger than that; `unjudged`, an end with no `by`, or one by exactly
+those two with no `since` that reads; `seat`, an end whose `by` says
+`seat`, as a room's does, which frees no tree until a word says the
+node watched that seat's leaving through its whole hold; `rules`, an
+end by any other `by`, as a later node may say one, and as a node older
+than `seen` said `own` alone; and `shared`, where only another claim
+keeps it: one of that tree, of one around it or of one within it,
 an `unread` one whose `path` reads among them, or one that names no tree
 that reads, which may claim any and so keeps every tree; a `shared`
 claim keeps no other's tree in its turn. Paths are compared by their
@@ -18272,12 +18274,15 @@ or answers it late; the connecting itself is bounded by nothing here.
 Where none does, no node is asked and every tree is kept. A session that
 ended before its node's record of ends began is `unknown` for good, so
 its tree is never said free here and is the harness's to judge by what
-else it knows. One end it can't tell from a true one is still noted
-where sessions run as the node's own account: a session carried away
-whose hold here ends more than an hour after its carry was ordered, once
-no other machine says anything of it, is noted ended by `own`; so
-nothing removes a tree on this answer until that is mended in the record
-of every end, as the command's help says.
+else it knows. An end by `own` alone is kept for the one end its node
+couldn't tell from a true one: where sessions ran as that node's own
+account, a session carried away whose hold there ended more than an hour
+after its carry was ordered, once no other machine said anything of it,
+was noted ended by `own`, and is told as it was noted for as long as it
+is kept. So such an end frees no tree here, whichever session it is of,
+as the command's help says. Every end a node noted before it said `seen`
+reads so for good, those that flaw never touched among them, so their
+trees are kept here and are freed by hand.
 
 The `unanswered` kind holds what waits on the mesh, keyed by the
 message's id, as `mesh_read unanswered` and the hold leases judge it:

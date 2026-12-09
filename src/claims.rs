@@ -28,7 +28,10 @@
 //! sessions run as another account than its node judges one, since
 //! no word yet says the node watched that seat's leaving through
 //! the whole hold; and an end judged by any rules but the ones
-//! taken here, as a later node may say. A claim that can't be read,
+//! taken here, as a later node may say, or an older one: an end
+//! by `own` alone was noted by a node that took a hold's end as its
+//! session's last word, which a session carried away may have
+//! spoken past. A claim that can't be read,
 //! or names no tree or no session, keeps its tree too: the node can
 //! say nothing of it. And a tree is one thing however many claims
 //! name it by one path: one a claim keeps, one within it and one it
@@ -82,10 +85,13 @@ const ANSWER_WITHIN: Duration = Duration::from_secs(30);
 /// id and how it stands, in far less.
 const ANSWER_MOST: u64 = 1 << 20;
 
-/// The rules an end is taken by, exactly these and no others: a
-/// hold's end is the end of the session last seen running in it,
-/// as a node whose sessions run as its own account judges.
-const TAKEN: [&str; 1] = ["own"];
+/// The rules an end is taken by, exactly these, in this order, and
+/// no others: `own`, a hold's end is the end of the session last
+/// seen running in it, as a node whose sessions run as its own
+/// account judges, and `seen`, that end is no word of the session
+/// later than the node last saw it running there. `own` alone is
+/// an older node's, and isn't taken.
+const TAKEN: [&str; 2] = ["own", "seen"];
 
 /// The rule a node whose sessions run as another account judges an
 /// end by, which frees no tree yet.
@@ -127,7 +133,8 @@ pub enum Why {
     /// A session that claims it ended by a seat's rules.
     Seat,
     /// The end of a session that claims it was judged by rules that
-    /// aren't taken here.
+    /// aren't taken here: a later node's, or `own` alone, an older
+    /// one's.
     Rules,
     /// Every session its claim names ended so, yet another claim,
     /// kept in its own right, names this tree, one it is within

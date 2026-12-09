@@ -629,9 +629,13 @@ enum Action {
     /// to have ended keeps it, as does a claim that can't be read,
     /// and a tree one claim keeps is kept for every claim of it
     /// by that path, of a tree within it and of one around it.
-    /// It removes nothing, and nothing is to remove on what it
-    /// says yet: a session carried away can still be noted ended
-    /// here, which the node's record of ends is to mend first.
+    /// It removes nothing. The rules it takes are `own` with
+    /// `seen`, as a node says that notes a hold's end by when it
+    /// last saw the session running there; an end by `own` alone
+    /// keeps its tree, since a node older than `seen` could note
+    /// a session carried away as ended here; every end such a
+    /// node noted reads so for good, and its tree is freed by
+    /// hand.
     /// `--socket` is always named: the node's own, or on a room
     /// its worker socket, never one this process is only told
     /// of. `-o json` prints each as a JSON line, the sessions as
