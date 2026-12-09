@@ -468,6 +468,12 @@ pub fn crossed(message: &Message, from_realm: &str, pid: u32) -> Value {
 /// machine. One of this machine's own that lists none
 /// is still none: its harness gives each an address, and a carry of
 /// its quest would stop at one it can't steer.
+/// A session's address is the first name it lists that is one,
+/// letters and digits alone ([`crate::forage::is_address`]): a name
+/// that is none is a source's, or made to read as one, and no session
+/// goes by it. One that lists names and none an address goes by its
+/// id on either machine, so a name passed over ends no living
+/// session.
 pub fn session(presence: &Presence, here: &str) -> Option<Session> {
     let said = Said::deserialize(&*presence.body).ok()?;
     let state = match (presence.lives, said.busy, said.state.as_deref()) {
@@ -476,8 +482,10 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         (true, true, _) | (true, _, Some("busy")) => State::Busy,
         (true, _, _) => State::Idle,
     };
-    let by_id = presence.elsewhere.as_ref().map(|_| said.session.clone());
-    let address = said.addresses.into_iter().next().or(by_id)?;
+    let by_id =
+        (presence.elsewhere.is_some() || !said.addresses.is_empty()).then(|| said.session.clone());
+    let named = (said.addresses.into_iter()).find(|name| crate::forage::is_address(name));
+    let address = named.or(by_id)?;
     Some(Session {
         id: said.session,
         address,
