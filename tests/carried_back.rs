@@ -330,3 +330,36 @@ fn a_carry_whose_sessions_run_here_or_on_several_machines_runs_its_own_steps() {
         );
     }
 }
+
+/// A carry to the machine a quest's sessions already run on, typed on
+/// another machine, moves no session: its own steps run where it is
+/// typed, with what the quest left there, as before 9 December 2026.
+/// Asked of the node, that machine would refuse it at its first step,
+/// its sessions being there already, and the node asked might give
+/// it a seat on the quest on the way.
+#[test]
+fn a_carry_to_the_machine_its_sessions_run_on_runs_its_own_steps() {
+    let home = tempfile::tempdir().expect("a home");
+    let socket = home.path().join("work.sock");
+    let heard = node_saying(
+        &socket,
+        r#"{"id":1,"carried":{"sessions":[]}}"#,
+        &harbour_on("tern"),
+    );
+    let (ran, printed) = carry(home.path(), &socket, &["--to", "tern"]);
+    assert!(
+        carries_asked(&heard).is_empty(),
+        "no node is asked a carry in one act: {ran:?}"
+    );
+    assert_eq!(
+        printed.first().map(|line| &line["said"]),
+        Some(&json!(format!("finding {QUEST}'s sessions here"))),
+        "a carry's own steps run where it is typed: {printed:?}"
+    );
+    assert!(
+        !printed.iter().any(|line| line["said"]
+            .as_str()
+            .is_some_and(|said| said.contains("node to have"))),
+        "no line says a node was asked: {printed:?}"
+    );
+}
