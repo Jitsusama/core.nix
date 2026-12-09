@@ -27208,6 +27208,8 @@ mod tests {
     mod said_held;
     // And what the kinds a watch is sent are made of, read once.
     mod shared_once;
+    // And whose a name is where two sessions say it.
+    mod names_folded;
     // And that a judgement makes again only the sessions that moved.
     mod moved_alone;
     // And what a shut launcher's watch hears of a session that works.

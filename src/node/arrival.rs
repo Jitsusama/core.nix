@@ -956,6 +956,25 @@ mod tests {
         assert_eq!(aliases, HashMap::new(), "nor any name in the fold");
     }
 
+    // A cell's file may name it with `-` and `_`, where a holder goes
+    // by an address alone (our round 000063 F1): a session named such
+    // a cell was no holder to the hubs, while the fold, asked before
+    // the naming, had given the names it lists away as a holder's.
+    #[test]
+    fn a_cell_whose_name_is_no_address_is_never_kept() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let said = json!({"session": "s-harbour", "cell": "HAR_BOR"});
+        left(scratch.path(), "tern", "s-harbour", &said);
+        let arrivals = Arrivals::default();
+        arrivals.carried("s-harbour", from("tern"));
+        let sessions = [session("s-harbour", "stand1", "skiff")];
+        arrivals.read(scratch.path(), "skiff", &sessions, NOW);
+        assert!(
+            arrivals.cells().is_empty(),
+            "a name that is no address is no cell's a session stands as"
+        );
+    }
+
     #[test]
     fn a_cell_kept_past_its_session_gives_way_to_a_live_one_and_a_new_carry() {
         let scratch = tempfile::tempdir().expect("a scratch folder");
