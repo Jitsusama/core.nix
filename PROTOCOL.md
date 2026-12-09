@@ -12098,12 +12098,14 @@ and the person's carry's only where the person asks it. The room a
 session's own make booked so takes the start of that session
 carried there, and of its quest's trees, and no start besides; a
 room for agents that another's make booked is opened by no such
-line. A carry to such a room that the person or an orchestrator
-asks is still refused at its look, before anything is kept; the
+line. A carry to a room its session's own make booked and
+agent-rooms doesn't name, that the person or an orchestrator asks,
+is still refused at its look, before anything is kept; the
 node's own is kept, as the session's own is. That places the start
 alone: a room
 stopped meanwhile is started again, and a machine made, only for
-who asks. The log says each start placed so. The record of carries
+who asks. The log says each start that may be placed so, before
+placement decides. The record of carries
 is the node's own, which any session on its account can write, so
 this fences habit as the booking does.
 `agent-rooms` is written by whatever
