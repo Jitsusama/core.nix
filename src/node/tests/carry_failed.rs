@@ -1925,3 +1925,161 @@ async fn who_ordered_and_orchestrates_a_carry_left_untold_hears_once_and_of_none
         "who ordered heron's carry hears nothing of it from skiff"
     );
 }
+
+/// Has skiff's record of HARBOR's carry say that `starter` started its
+/// session, as the node keeps on a carry's line the cell its book
+/// names as starting the session's hold.
+fn started_by(skiff: &Shared<Memory>, starter: &str) {
+    let kept = fs::read_to_string(&skiff.carries).expect("its record reads");
+    let mut lines: Vec<Value> = (kept.lines())
+        .map(|line| serde_json::from_str(line).expect("a line of its record"))
+        .collect();
+    lines[0]["starter"] = json!(starter);
+    let written: Vec<String> = lines.iter().map(Value::to_string).collect();
+    fs::write(&skiff.carries, written.join("\n") + "\n").expect("its record is written");
+}
+
+// A node's record of orchestrations names no cell that orchestrates
+// from another machine, so a session such a cell started rested closed
+// after a failed carry with nobody far told (a lead's row of 9
+// December 2026). The carry's own line keeps the cell this node's book
+// names as the session's starter, which is told wherever it runs, in
+// words that say it hears as the starter and no more.
+#[tokio::test]
+async fn the_cell_that_started_a_session_a_failed_carry_left_closed_is_told_why() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "HARBOR");
+    started_by(&skiff, "KESTRL");
+    tokio::time::timeout(
+        PATIENCE,
+        carry_fails(&skiff, (&session, began), "HARBOR", ("start", "it failed")),
+    )
+    .await
+    .expect("it ends, nothing to wait for");
+    let said = said_to(&skiff, "KESTRL");
+    let [told] = said.as_slice() else {
+        panic!("its starter is told once: {said:?}");
+    };
+    assert_eq!(told.intent, Some(Intent::Finding), "as a finding");
+    let words = format!(
+        "You are told this as the cell that started HARBOR, whose carry ({QUEST}) to tern, \
+         ordered by HARBOR, failed at its start step, and this machine's node carries it no \
+         further: it failed A start may have been asked on tern by that step, so this \
+         machine's node starts nothing again here: `mycelium sessions` shows where each runs."
+    );
+    assert_eq!(told.text, words);
+}
+
+// And of one a stopped node left untold, the node started again tells
+// its starter with the rest, once.
+#[tokio::test]
+async fn the_cell_that_started_a_session_hears_of_a_failed_carry_a_stop_left_untold() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _session, began) = carried_on(dir.path(), "HARBOR");
+    started_by(&skiff, "KESTRL");
+    let said = failed_and_stopped(&skiff, began, Some("it failed"));
+    skiff.settle_carries();
+    skiff.settle_carries();
+    let told = said_to(&skiff, "KESTRL");
+    let [told] = told.as_slice() else {
+        panic!("its starter is told once, however many looks follow: {told:?}");
+    };
+    let words = format!(
+        "This machine's node was stopped before it told of a carry it kept as failed at \
+         {said}, so what it did here of it by then isn't known, and HARBOR may rest closed \
+         here, on skiff: `mycelium sessions` shows where it runs. You are told this as the \
+         cell that started HARBOR, whose carry ({QUEST}) to tern, ordered by HARBOR, failed \
+         at its push step, and this machine's node carries it no further: it failed"
+    );
+    assert_eq!(told.text, words);
+}
+
+// What held before a session's starter was told, and must hold after:
+// a starter that ordered the carry, one that orchestrates its quest
+// here and one that is the session carried each hear once, as that;
+// what a line names that could be no cell's address is told nothing;
+// and nobody is told of a session that runs here again.
+#[tokio::test]
+async fn a_starter_told_already_or_no_cell_or_of_a_session_back_here_hears_nothing_more() {
+    for (by, starter, hears) in [
+        ("OSPREY", "OSPREY", "OSPREY"),
+        ("HARBOR", "WCJQSG", "WCJQSG"),
+        ("HARBOR", "HARBOR", "HARBOR"),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut skiff, session, began) = carried_on(dir.path(), by);
+        orchestrated(&mut skiff, dir.path());
+        started_by(&skiff, starter);
+        tokio::time::timeout(
+            PATIENCE,
+            carry_fails(&skiff, (&session, began), by, ("start", "it failed")),
+        )
+        .await
+        .expect("it ends, nothing to wait for");
+        let told = said_to(&skiff, hears);
+        assert_eq!(
+            told.len(),
+            1,
+            "{hears}, told as {by} ordered it, hears once: {told:?}"
+        );
+    }
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "HARBOR");
+    started_by(&skiff, "node@skiff");
+    let before = crate::lines::said().len();
+    tokio::time::timeout(
+        PATIENCE,
+        carry_fails(&skiff, (&session, began), "HARBOR", ("start", "it failed")),
+    )
+    .await
+    .expect("it ends, nothing to wait for");
+    let logged = crate::lines::said();
+    assert!(
+        !(logged[before..].iter()).any(|line| line.contains("which it started")),
+        "what could be no cell's address is no starter to tell: {:?}",
+        &logged[before..]
+    );
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "HARBOR");
+    started_by(&skiff, "KESTRL");
+    let failing = carry_fails(&skiff, (&session, began), "HARBOR", ("push", "it failed"));
+    let (given, _let_go) = given_and_held(dir.path(), Box::pin(failing)).await;
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "it is started here again: {given:?}"
+    );
+    assert!(
+        said_to(&skiff, "KESTRL").is_empty(),
+        "and its starter is told nothing of a session that runs here again"
+    );
+}
+
+// And of a carry a stop left untold: a starter that ordered it, and
+// one that orchestrates its quest here, each hear once from the node
+// started again, as that and not as its starter too.
+#[tokio::test]
+async fn a_starter_told_of_a_carry_left_untold_as_another_hears_once() {
+    for (by, starter, hears) in [
+        ("OSPREY", "OSPREY", "OSPREY"),
+        ("HARBOR", "WCJQSG", "WCJQSG"),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut skiff, _session, began) = carried_on(dir.path(), by);
+        orchestrated(&mut skiff, dir.path());
+        started_by(&skiff, starter);
+        failed_and_stopped(&skiff, began, Some("it failed"));
+        skiff.settle_carries();
+        let told = said_to(&skiff, hears);
+        assert_eq!(
+            told.len(),
+            1,
+            "{hears}, told as {by} ordered it, hears once: {told:?}"
+        );
+        assert!(
+            !told[0].text.contains("as the cell that started"),
+            "and not as its starter: {}",
+            told[0].text
+        );
+    }
+}

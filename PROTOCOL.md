@@ -7785,7 +7785,13 @@ it rests. A node keeps only what an orchestrator's session told it
 over its own connection, and no link carries that record: where the
 quest's orchestrator runs on another machine, as where the person
 alone heads the quest, this node's record names none, nobody more is
-told, and its log says so. It is said as the carry fails; a node
+told, and its log says so. The cell that started such a session
+hears too, once, wherever it runs, where the carry's line names one
+(`starter`) that is none of those: the finding says it is told as the
+cell that started the session, since who started a session need not
+orchestrate its quest, and the node knows no more of a cell elsewhere
+than that. A session the person started has none, and nobody more is
+told of it. It is said as the carry fails; a node
 stopped between keeping the failure and telling of it tells once it
 is started again, as below.
 
@@ -7806,8 +7812,9 @@ stopped between the two lines told nobody. At each look at its
 carries a node tells of each carry from its machine, ordered within
 the week, whose `failed` line holds `why` and has no `told` line,
 unless this run of the node kept that `failed` line itself: whoever
-ordered it, where that is a cell other than the session carried, and
-the quest's orchestrator by its own record, each once, as a finding
+ordered it, where that is a cell other than the session carried,
+the quest's orchestrator by its own record and the cell its line
+names as the session's starter, each once, as a finding
 that opens by saying the node was stopped before it told and no
 longer knows what it did here of the carry. Then it keeps the `told`
 line. It brings no session back for it. A `failed` line with no

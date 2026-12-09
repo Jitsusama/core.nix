@@ -17312,7 +17312,9 @@ impl<S: Store> Shared<S> {
     /// asked to go on, once, and is told nothing more. Where it failed
     /// and a session it carried doesn't run here again, the cell that
     /// orchestrates the quest hears too ([`Self::tell_orchestrator`]),
-    /// unless it was told as one of those; and once those are told,
+    /// unless it was told as one of those, and so does the cell that
+    /// started that session ([`Self::tell_starters`]); and once those
+    /// are told,
     /// the record keeps that they were ([`Self::keep_failed_told`]), so
     /// a node started again tells only of a failure a stop left untold
     /// ([`Self::tell_failed_untold`]). What it keeps
@@ -17366,6 +17368,7 @@ impl<S: Store> Shared<S> {
             let told = [Some(by), asked_as.as_deref()];
             let carry = (quest, names.as_str(), to);
             telling.tell_orchestrator(sessions, carry, told, (failed, &here_again));
+            telling.tell_starters((quest, to), told, (failed, &here_again));
             // Whoever answers for it has been told, or nobody does: a
             // node started again says nothing more of it.
             self.keep_failed_told(&here_again.kept);
@@ -17449,12 +17452,7 @@ impl<S: Store> Shared<S> {
         if (heard.iter()).any(|one| one.eq_ignore_ascii_case(&orchestrator)) {
             return;
         }
-        let by = match by {
-            Some(by) if by == ease::by(&self.machine) => {
-                format!("{}'s node to ease that machine", self.machine)
-            }
-            by => by.unwrap_or_default().escape_debug().to_string(),
-        };
+        let by = self.ordered_said(by);
         let mut said = before.to_owned();
         said.push_str(&crate::carry::orchestrator_said(
             (quest, names, to),
@@ -17467,6 +17465,98 @@ impl<S: Store> Shared<S> {
                 "{} can't be told that a carry of {}, which it orchestrates, failed: {error}",
                 orchestrator.escape_debug(),
                 quest.escape_debug()
+            );
+        }
+    }
+
+    /// How who ordered a carry, `by`, is said to a cell that didn't:
+    /// this machine's node by what it ordered it for, since its own
+    /// name is no address, and any other escaped, as the record
+    /// holds it.
+    fn ordered_said(&self, by: Option<&str>) -> String {
+        match by {
+            Some(by) if by == ease::by(&self.machine) => {
+                format!("{}'s node to ease that machine", self.machine)
+            }
+            by => by.unwrap_or_default().escape_debug().to_string(),
+        }
+    }
+
+    /// Tells the cell that started each session of the failed carry to
+    /// `to` that doesn't run here again what its orderer was told, in
+    /// words that say it hears as the cell that started it. This
+    /// node's record names no orchestrator that runs on another
+    /// machine ([`Self::tell_orchestrator`]), so until 9 December 2026
+    /// a session such a cell started rested closed with nobody far
+    /// told. What it gives: the cell that started the work, most often
+    /// the one that orchestrates it, hears that it stopped, wherever
+    /// that cell runs. The starter is the one the carry's own line
+    /// keeps (`starter`, [`Self::starter_left`]): this node's reading
+    /// of its book as the carry was kept, and no session's word. It is
+    /// who started the session, which need not be who orchestrates its
+    /// quest, so the words say which it is told as. Nothing where the
+    /// line names none, as of a session the person started, nor where
+    /// that cell is among `told`, the carry's orderer and the address
+    /// its asker goes by, is the quest's orchestrator by this node's
+    /// record, or is a session carried. The lines read are the ones
+    /// [`Self::keep_failed`] marked.
+    fn tell_starters(
+        &self,
+        (quest, to): (&str, &str),
+        told: [Option<&str>; 2],
+        (failed, here_again): (Option<&(String, String)>, &FailedHere),
+    ) {
+        let now = jiff::Timestamp::now();
+        let since = now.checked_sub(settle::LOOKED_FOR).unwrap_or(now);
+        let carries = kept::read(&self.carries, since).unwrap_or_default();
+        let marked = || (carries.iter()).filter(|carry| here_again.kept.contains(&carry.id));
+        let orchestrator = self.orchestrator_of(quest).ok().flatten();
+        let heard: Vec<&str> = (told.into_iter().flatten())
+            .chain(orchestrator.as_deref())
+            .chain(marked().map(|carry| carry.said("address")))
+            .collect();
+        let mut started: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+        for carry in marked().filter(|carry| !here_again.told(carry.said("address"))) {
+            let names = started.entry(carry.said("starter")).or_default();
+            names.push(carry.said("address"));
+        }
+        let after = here_again.said(&self.machine, to);
+        for (starter, names) in started {
+            let names: Vec<String> = (names.iter())
+                .map(|name| name.escape_debug().to_string())
+                .collect();
+            let carry = (quest, names.join(", "));
+            let carry = (carry.0, carry.1.as_str(), to);
+            self.tell_starter(starter, carry, (told[0], &heard), failed, ("", &after));
+        }
+    }
+
+    /// Tells `starter`, where it could be a cell's address and is none
+    /// of `heard`, that the carry of `names`, which it started, to
+    /// `to`, which `by` ordered, `failed`, as a finding, between the
+    /// words `before` and `after`. The log says where it can't be
+    /// told.
+    fn tell_starter(
+        &self,
+        starter: &str,
+        (quest, names, to): (&str, &str, &str),
+        (by, heard): (Option<&str>, &[&str]),
+        failed: Option<&(String, String)>,
+        (before, after): (&str, &str),
+    ) {
+        let told = (heard.iter()).any(|one| one.eq_ignore_ascii_case(starter));
+        if told || !forage::is_address(starter) {
+            return;
+        }
+        let by = self.ordered_said(by);
+        let mut said = before.to_owned();
+        said.push_str(&crate::carry::starter_said((quest, names, to), &by, failed));
+        said.push_str(after);
+        if let Err(error) = self.tell_found(starter, said) {
+            said!(
+                "{} can't be told that a carry of {}, which it started, failed: {error}",
+                starter.escape_debug(),
+                names.escape_debug()
             );
         }
     }
@@ -17885,8 +17975,9 @@ impl<S: Store> Shared<S> {
     }
 
     /// Tells whoever ordered the failed carry `one`, where that is a
-    /// cell other than the session carried, and the cell that
-    /// orchestrates its quest ([`Self::tell_orchestrating`]), each
+    /// cell other than the session carried, the cell its line names
+    /// as the session's starter ([`Self::tell_starter`]) and the cell
+    /// that orchestrates its quest ([`Self::tell_orchestrating`]), each
     /// once, what the node would have told as the carry failed, behind
     /// the words that it was stopped before it did and no longer knows
     /// what it did here of it. What it reads of the record it says
@@ -17913,7 +18004,20 @@ impl<S: Store> Shared<S> {
             told.push_str(&crate::carry::ended_said(places, Err(Some(&failed))));
             self.tell_carried(by, told);
         }
-        if matches!(self.orchestrator_of(one.carry.said("quest")), Ok(None)) {
+        let orchestrator = self.orchestrator_of(one.carry.said("quest"));
+        let known = orchestrator.as_ref().ok().and_then(Option::as_deref);
+        let heard: Vec<&str> = (known.into_iter())
+            .chain([by, one.carry.said("address")])
+            .collect();
+        let starter = one.carry.said("starter");
+        self.tell_starter(
+            starter,
+            places,
+            (Some(by), &heard),
+            Some(&failed),
+            (&before, ""),
+        );
+        if matches!(orchestrator, Ok(None)) {
             said!(
                 "no cell that orchestrates {quest} is told of its carry to {to} that failed \
                  before this node was stopped: this node's record of orchestrations names none"
