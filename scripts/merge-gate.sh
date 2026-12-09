@@ -718,8 +718,14 @@ line_unread() {
 # bytes where tests/hubs.rs holds them to 20,020,000, failing three
 # checks left for main at every main after it; no check a merge waits
 # for runs that test. So that file is named, and the test's own with
-# it, since a bar moved to pass is the same red unseen. Why a change
-# to each waits is said beside it, in `suites_why`, one for one.
+# it, since a bar moved to pass is the same red unseen. The assert
+# that failed is not in that file, though: it and the fixture of ten
+# thousand cells are in tests/realm, which tests/hubs.rs,
+# tests/cells.rs and tests/networks.rs build on and nothing else
+# does, so the bar could still be moved there by a head that owed no
+# test. That folder is named since the head after, traced by the
+# panic's own line and not guessed. Why a change to each waits is
+# said beside it, in `suites_why`, one for one.
 #
 # They must be kept as passed at the head that brings the change, the
 # second parent of its merge on the tip's line, or at the tip itself,
@@ -740,11 +746,12 @@ line_unread() {
 #
 # Asked of paths named after the two commits, only those are read:
 # the refusal says which of the named ones a tip changes.
-suites_for=(src/share src/node/hub.rs tests/hubs.rs)
+suites_for=(src/share src/node/hub.rs tests/hubs.rs tests/realm)
 suites_why=(
   "ask a second process what the library's own tests don't"
   "hold the hub records to their bar, which no check a merge waits for does"
   "hold the hub records to their bar, which no check a merge waits for does"
+  "read ten thousand cells against their bars by the fixture and the assert kept there"
 )
 suite=mycelium-tests-pass-in-dev
 changed=0

@@ -46,7 +46,7 @@ fi
 git init -q --bare -b main "${work}/origin.git"
 git clone -q "${work}/origin.git" "${work}/tree" 2> /dev/null
 cd "${work}/tree"
-mkdir -p nix src/share src/link src/node tests
+mkdir -p nix src/share src/link src/node tests/realm
 cp "${counts}" nix/counts.sh
 echo "a ledger" > src/share/ledger.rs
 echo "an exchange" > src/share/exchange.rs
@@ -57,6 +57,9 @@ echo "the hubs" > src/node/hub.rs
 echo "an arrival" > src/node/arrival.rs
 echo "the hubs' bar" > tests/hubs.rs
 echo "what a hub reads" > tests/hubs_read.rs
+echo "ten thousand cells and their bars" > tests/realm/mod.rs
+echo "what counts them" > tests/realm/counting.rs
+echo "several realms" > tests/realms.rs
 git add nix src tests
 main=$(commit main)
 git push -q origin HEAD:main
@@ -323,21 +326,64 @@ expect refuses "${wide_tip}" \
 expect refuses "${wide_tip}" \
   "which ask a second process what the library's own tests don't and ${the_bar}. Build" \
   "and why each waits"
-# A file beside the one named, and one named like the test, wait for
-# no more than every merge does: the names are those two files.
+# The folder the bars' fixture and assert are kept in waits as the
+# two files do, with its own reason: the assert that failed on 9
+# December 2026 is there, and a bar moved there is the same red
+# unseen.
+realm=$(head_that realm writes tests/realm/mod.rs "a higher bar")
+realm_tip=$(laid "${main}" "${realm}")
+pass "${realm_tip}"
+the_fixture="read ten thousand cells against their bars by the fixture and the assert kept there"
+expect refuses "${realm_tip}" "${realm_tip:0:12} changes tests/realm, and nothing kept in" \
+  "a tip that changes tests/realm/mod.rs owes the tests, naming the folder"
+expect refuses "${realm_tip}" "in a debug build, which ${the_fixture}. Build" \
+  "and why a change in that folder waits for them"
+said=$(bash "${gate}" "${realm_tip}" 2>&1) || true
+if [[ ${said} == *"hub records"* || ${said} == *"second process"* ]]; then
+  echo "FAIL and nothing is said of the paths it doesn't change: ${said}" >&2
+  failed=1
+fi
+tested "${realm}"
+expect merges "${realm_tip}" "${yes}" \
+  "and merges once the tests passed at the head that brings it"
+unkept "${realm}"
+counting=$(head_that counting writes tests/realm/counting.rs "more")
+counting_tip=$(laid "${main}" "${counting}")
+pass "${counting_tip}"
+expect refuses "${counting_tip}" \
+  "${counting_tip:0:12} changes tests/realm, and nothing kept in" \
+  "a tip that changes the folder's other file owes them too"
+# With the hubs' file, each is named and each reason said.
+git checkout -q -B hub-and-realm "${hub}"
+writes tests/realm/mod.rs "a higher bar"
+git add tests/realm/mod.rs
+hub_realm=$(commit "and the realm")
+hub_realm_tip=$(laid "${main}" "${hub_realm}")
+pass "${hub_realm_tip}"
+expect refuses "${hub_realm_tip}" \
+  "${hub_realm_tip:0:12} changes src/node/hub.rs and tests/realm, and nothing kept in" \
+  "a tip that changes src/node/hub.rs and tests/realm is told of both"
+expect refuses "${hub_realm_tip}" "which ${the_bar} and ${the_fixture}. Build" \
+  "and why each waits"
+# A file beside the one named, one named like the test and one named
+# like the folder wait for no more than every merge does: the names
+# are those two files and that folder.
 near=$(head_that near writes src/node/arrival.rs "more")
 writes tests/hubs_read.rs "more"
 git add tests/hubs_read.rs
+writes tests/realms.rs "more"
+git add tests/realms.rs
 near=$(commit "and what a hub reads")
 if git diff --quiet "${main}" "${near}" -- src/node/arrival.rs ||
-  git diff --quiet "${main}" "${near}" -- tests/hubs_read.rs; then
-  echo "FAIL the head of the case below changes both files it names" >&2
+  git diff --quiet "${main}" "${near}" -- tests/hubs_read.rs ||
+  git diff --quiet "${main}" "${near}" -- tests/realms.rs; then
+  echo "FAIL the head of the case below changes each file it names" >&2
   failed=1
 fi
 near_tip=$(laid "${main}" "${near}")
 pass "${near_tip}"
 expect merges "${near_tip}" "${yes}" \
-  "a change to src/node/arrival.rs and to tests/hubs_read.rs is no change to either"
+  "a change to src/node/arrival.rs, tests/hubs_read.rs and tests/realms.rs is no change to a named path"
 # The tests are said first, before the checks every merge waits for
 # are kept at the tip, so they are built beside those and not after.
 unkept "${share_tip}"

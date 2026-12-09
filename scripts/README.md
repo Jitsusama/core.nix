@@ -12,10 +12,11 @@ Programs run beside the repository rather than built into the command:
   at the head that brings the change, or at the tip. So is one that
   changes `src/node/hub.rs` or `tests/hubs.rs`, since 9 December
   2026, when a change to the first held the hub records past the bar
-  the second holds them to, at main and unseen before it: what is
-  said below of `src/share` is said of those two files with it, and
-  the refusal names which a tip changes and why that one waits. The
-  command's
+  the second holds them to, at main and unseen before it. So is one
+  that changes `tests/realm`, where the fixture and the assert that
+  failed are kept. What is said below of `src/share` is said of
+  those two files and that folder with it, and the refusal names
+  which a tip changes and why that one waits. The command's
   own tests, those in `src/main.rs`, and those of `tests/sources.rs`,
   which read the source alone, are not left for main: the
   check `mycelium-passes-clippy`, which a merge waits for, runs
