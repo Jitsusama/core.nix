@@ -173,6 +173,28 @@ pub fn host_of(realm: &str, key: &str) -> Result<(), String> {
     }
 }
 
+/// The most letters a conversation's id has where another machine
+/// says it.
+const CONVERSATION_MOST: usize = 128;
+
+/// Whether `id` is shaped as a conversation's id that another machine
+/// may say: 1 to [`CONVERSATION_MOST`] ASCII letters, digits, `-`,
+/// `_` and `.`, the first a letter or a digit. It is one word of the
+/// command that joins the conversation from a machine other than its
+/// own ([`attach_here`], run there after that machine's dial), so it
+/// is held to one plain word that can be no option of `attach`, as
+/// the host beside it is held to the realm's ([`host_of`]). What it
+/// gives: a word another machine chose is never read here as an
+/// option, and one refused is said, quoted, to whoever asked.
+#[must_use]
+pub fn shaped_as_a_conversation(id: &str) -> bool {
+    id.len() <= CONVERSATION_MOST
+        && id.starts_with(|first: char| first.is_ascii_alphanumeric())
+        && id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte))
+}
+
 /// The words that join the conversation `session` within the pi host
 /// `host` of `realm` on this machine, from a terminal here.
 #[must_use]

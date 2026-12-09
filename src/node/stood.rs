@@ -3,6 +3,7 @@
 //! words are said to whoever reads them here.
 
 use super::Shared;
+use crate::hosted_attach;
 use crate::record::Session;
 use crate::store::Store;
 use crate::wire::{NO_SUCH_ASK, Reply, Response};
@@ -90,7 +91,17 @@ const NO_IDS_MOST: usize = 64;
 /// presence. Each ask is held to this hour and the same bounds.
 const NO_IDS_SAID_FOR: std::time::Duration = std::time::Duration::from_secs(3600);
 
-/// The lines a node said of late of holds that are no hold's id.
+/// What the lines of holds that are no hold's id say their sessions
+/// are, where a line says that no more of them are said.
+const HELD_AS_NO_ID: &str = "held as what is no hold's id";
+
+/// What the lines of hosts and conversations that are none say
+/// their sessions are ([`Shared::hosted_joins`]), likewise.
+const HOSTED_AS_NONE: &str = "in what is no pi host or conversation of one";
+
+/// The lines a node said of late of holds that are no hold's id, or
+/// of hosts and conversations that are none: one kind's apart from
+/// the other's, each with its own hour and bounds.
 #[derive(Debug, Default)]
 pub(super) struct NoIds {
     /// Each line said since `since`, with the machine it names.
@@ -100,7 +111,8 @@ pub(super) struct NoIds {
 }
 
 impl NoIds {
-    /// What is to be said at `now` of `line`, which names `machine`:
+    /// What is to be said at `now` of `line`, which names `machine`
+    /// and a session that is `what`:
     /// the line, where it wasn't said within [`NO_IDS_SAID_FOR`] of
     /// the first said and fewer than [`NO_IDS_OF_ONE`] others of that
     /// machine were; once for that machine, that no more of its are
@@ -109,7 +121,12 @@ impl NoIds {
     /// first asked in the hour, so where the sessions are judged in
     /// one order hour after hour the same are said and the rest are
     /// not.
-    fn says(&mut self, machine: &str, line: String, now: tokio::time::Instant) -> Option<String> {
+    fn says(
+        &mut self,
+        (machine, what): (&str, &str),
+        line: String,
+        now: tokio::time::Instant,
+    ) -> Option<String> {
         let lapsed = |since| now.duration_since(since) >= NO_IDS_SAID_FOR;
         if self.since.is_none_or(lapsed) {
             self.said.clear();
@@ -122,16 +139,15 @@ impl NoIds {
         }
         let line = if self.said.len() + 1 == NO_IDS_MOST {
             format!(
-                "this node says no more than {NO_IDS_MOST} lines of sessions held as what is \
-                 no hold's id in the hour from the first of them, this line the last, so \
-                 more go unsaid until that hour ends"
+                "this node says no more than {NO_IDS_MOST} lines of sessions {what} in the \
+                 hour from the first of them, this line the last, so more go unsaid until \
+                 that hour ends"
             )
         } else if of_one().count() == NO_IDS_OF_ONE {
             format!(
                 "more lines than the {NO_IDS_OF_ONE} said of one machine in one hour of such \
-                 lines name a session on {machine} held as what is no hold's id, so no more \
-                 of its are said until that hour, begun at the first such line of any \
-                 machine, ends"
+                 lines name a session on {machine} {what}, so no more of its are said until \
+                 that hour, begun at the first such line of any machine, ends"
             )
         } else {
             line
@@ -185,11 +201,58 @@ impl<S: Store> Shared<S> {
         );
         let said = self.judgements.no_ids.lock();
         let mut said = said.unwrap_or_else(std::sync::PoisonError::into_inner);
-        let says = said.says(&session.machine, line, tokio::time::Instant::now());
+        let of = (session.machine.as_str(), HELD_AS_NO_ID);
+        let says = said.says(of, line, tokio::time::Instant::now());
         drop(said);
         if let Some(line) = says {
             said!("{line}");
         }
+    }
+
+    /// Whether the pi host `host` and the conversation `conversation`
+    /// that another machine says `session` is in may be words of the
+    /// command that joins it from here ([`Self::attach`]): the host
+    /// one of this node's realm ([`hosted_attach::host_of`]) and the
+    /// conversation one plain word
+    /// ([`hosted_attach::shaped_as_a_conversation`]). Where not, it
+    /// says in this node's log which session names what, the word
+    /// plain and cut ([`plain`]) and what is said of it whole, once
+    /// in an hour of such lines and
+    /// under the bounds of [`Self::say_held_as_no_id`], counted apart
+    /// from the lines of holds. Until 9 December 2026 both were words
+    /// of that command whatever they were. What it gives: a word
+    /// another machine chose is never one of a command run here
+    /// where it could read as an option, and whoever keeps this node
+    /// reads which machine said it.
+    pub(super) fn hosted_joins(&self, session: &Session, host: &str, conversation: &str) -> bool {
+        let why = match hosted_attach::host_of(&self.realm, host) {
+            Err(why) => {
+                // Why the word as it is said, cut, is no host: a word
+                // that is none is none cut too, and where that ever
+                // fails, why the whole word is none, cut.
+                let cut = hosted_attach::host_of(&self.realm, &plain(host)).err();
+                let why = cut.unwrap_or_else(|| plain(&why));
+                format!("in a pi host that isn't joined, {why}")
+            }
+            Ok(()) if hosted_attach::shaped_as_a_conversation(conversation) => return true,
+            Ok(()) => format!(
+                "in its pi host {host} as {:?}, which is no conversation's id",
+                plain(conversation)
+            ),
+        };
+        let line = format!(
+            "{} (session {}) on {} is said to be {why}, so this node says no words that join it",
+            session.address, session.id, session.machine
+        );
+        let said = self.judgements.no_hosts.lock();
+        let mut said = said.unwrap_or_else(std::sync::PoisonError::into_inner);
+        let of = (session.machine.as_str(), HOSTED_AS_NONE);
+        let says = said.says(of, line, tokio::time::Instant::now());
+        drop(said);
+        if let Some(line) = says {
+            said!("{line}");
+        }
+        false
     }
 
     /// How the take of the build `machine` runs went: this machine's

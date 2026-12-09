@@ -8800,7 +8800,9 @@ fn attach_named(socket: &Path, realm: &str, held: &Path, asked: &str) -> io::Res
     join(
         realm,
         held,
-        cell_found(socket, realm, (asked, &unheld), joined)?,
+        cell_found(socket, realm, (asked, &unheld), |cell, id, stands| {
+            joined(realm, cell, id, stands)
+        })?,
     )
 }
 
@@ -8847,7 +8849,7 @@ fn attach_next(socket: &Path, realm: &str, held: &Path) -> io::Result<ExitCode> 
         (since.is_none(), since, cell.name.clone())
     });
     for cell in waiting {
-        match session_of(cell).and_then(|id| joined(cell, id, &stands)) {
+        match session_of(cell).and_then(|id| joined(realm, cell, id, &stands)) {
             Ok(joined) => return join(realm, held, joined),
             Err(why) => tell!(
                 "mycelium: {} needs you and isn't joined from here: {why}",
@@ -9260,10 +9262,15 @@ fn ended_plainly(room: &str, ended: u8) {
     }
 }
 
-/// The session `cell` is, by its `id`, as its node `stands`, and what
-/// joins it ([`joined_by`]); or that it went as it was read, or why
-/// nothing joins it.
-fn joined(cell: &mycelium::networks::Cell, id: &str, stands: &Stands) -> io::Result<Joined> {
+/// The session `cell` is, by its `id`, as its node of `realm`
+/// `stands`, and what joins it ([`joined_by`]); or that it went as
+/// it was read, or why nothing joins it.
+fn joined(
+    realm: &str,
+    cell: &mycelium::networks::Cell,
+    id: &str,
+    stands: &Stands,
+) -> io::Result<Joined> {
     let name = &cell.name;
     let Some(session) = stands.sessions.iter().find(|each| each.id == id).cloned() else {
         return Err(not_found(format!(
@@ -9284,12 +9291,12 @@ fn joined(cell: &mycelium::networks::Cell, id: &str, stands: &Stands) -> io::Res
     Ok(Joined {
         name: name.clone(),
         said,
-        by: joined_by(&stands.here, name, session)?,
+        by: joined_by((realm, &stands.here), name, session)?,
     })
 }
 
 /// What joins `session`, the cell `name`, from a terminal on `here`,
-/// its node's own machine; or why nothing does. The words its node
+/// its node's own machine, of `realm`; or why nothing does. The words its node
 /// says in `attach` are read only for a session on another machine,
 /// where the node builds every one of them. For one on `here` they are
 /// never read, whatever they say: a session in a pi host there is given
@@ -9308,7 +9315,22 @@ fn joined(cell: &mycelium::networks::Cell, id: &str, stands: &Stands) -> io::Res
 /// any hold, the hold one word of them. So it is said as what that
 /// machine says, quoted, and no link is blamed for it, as one was
 /// until 9 December 2026.
-fn joined_by(here: &str, name: &str, session: mycelium::record::Session) -> io::Result<By> {
+///
+/// The same holds of one on another machine said to be in a pi host
+/// that is none of `realm`'s ([`hosted_attach::host_of`]) or as a
+/// conversation that is no plain word
+/// ([`hosted_attach::shaped_as_a_conversation`]): both are words of
+/// the command its node's words run here, a node says none for one
+/// since 9 December 2026, and one from before says them for any. So
+/// it is judged here ahead of those words and said as what that
+/// machine says, quoted, where until then the words ran. What it
+/// gives: a word another machine chose is never run here as an
+/// option of `attach`, whichever build its node is.
+fn joined_by(
+    (realm, here): (&str, &str),
+    name: &str,
+    session: mycelium::record::Session,
+) -> io::Result<By> {
     let machine = &session.machine;
     let local = machine == here;
     let why = match (
@@ -9333,10 +9355,23 @@ fn joined_by(here: &str, name: &str, session: mycelium::record::Session) -> io::
         (None, Some(_), None, _) => {
             format!("{name} is in a pi host on {machine} that says no conversation to join it by")
         }
-        (_, _, _, Some(words)) => return Ok(By::Words(words)),
-        (None, Some(_), Some(_), None) => {
-            format!("{name} is in a pi host on {machine}, which no link of this node's reaches now")
+        (None, Some(host), Some(conversation), words) => {
+            match (hosted_attach::host_of(realm, &host), words) {
+                (Err(why), _) => {
+                    format!("{machine} says {name} is in a pi host that isn't joined: {why}")
+                }
+                (Ok(()), _) if !hosted_attach::shaped_as_a_conversation(&conversation) => format!(
+                    "{machine} says {name} is in its pi host {host} as {conversation:?}, which \
+                     is no conversation's id"
+                ),
+                (Ok(()), Some(words)) => return Ok(By::Words(words)),
+                (Ok(()), None) => format!(
+                    "{name} is in a pi host on {machine}, which no link of this node's reaches \
+                     now"
+                ),
+            }
         }
+        (Some(_), _, _, Some(words)) => return Ok(By::Words(words)),
         (Some(_), _, _, None) => {
             format!("{name} is held on {machine}, which no link of this node's reaches now")
         }
@@ -13295,6 +13330,38 @@ mod tests {
                 Some(clap::error::ErrorKind::MissingRequiredArgument),
                 "and never without a machine"
             );
+        }
+
+        // The reviewer of risk's row (8 December 2026): the machine
+        // after `--on`, the host and the conversation of the words a
+        // node says join a session elsewhere are what another machine
+        // said, ahead of the `--`. A node holds the last two to a
+        // shape and the machine to none, so what keeps one led by a
+        // hyphen from being read as an option of `attach` is this
+        // command line's own reading, held here.
+        #[test]
+        fn a_word_led_by_a_hyphen_is_no_machine_host_or_conversation_to_attach() {
+            let parsed = |said: &str| {
+                let line = ["mycelium", "--realm", "work"];
+                Command::try_parse_from(line.into_iter().chain(said.split(' ')))
+                    .map(|parsed| parsed.action.is_some())
+                    .map_err(|error| error.kind())
+            };
+            assert_eq!(
+                parsed("attach --on tern --host work-attended --session c0ffee -- true"),
+                Ok(true),
+                "plain words are an attach"
+            );
+            for led in [
+                "attach --on --through-here 7bf12940 -- true",
+                "attach --on -x 7bf12940 -- true",
+                "attach --on tern --host --through-here --session c0ffee -- true",
+                "attach --on tern --host -x --session c0ffee -- true",
+                "attach --on tern --host work-attended --session --help -- true",
+                "attach --on tern --host work-attended --session -x -- true",
+            ] {
+                assert!(parsed(led).is_err(), "{led}: {:?}", parsed(led));
+            }
         }
 
         // Round council-20261207T055706156-000066 (F2, F16): the word

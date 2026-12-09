@@ -7184,6 +7184,9 @@ struct Judgements {
     /// The lines this node said of late of sessions held as what is
     /// no hold's id ([`Shared::say_held_as_no_id`]).
     no_ids: Mutex<stood::NoIds>,
+    /// And of sessions said to be in what is no pi host or
+    /// conversation of one ([`Shared::hosted_joins`]).
+    no_hosts: Mutex<stood::NoIds>,
 }
 
 impl Judgements {
@@ -11937,6 +11940,14 @@ impl<S: Store> Shared<S> {
     /// log says which session is held so, a run's hold aside, once in
     /// an hour of such lines
     /// ([`Self::say_held_as_no_id`]).
+    ///
+    /// The host and the conversation of a session elsewhere are its
+    /// machine's words too, and two more of that command: so none
+    /// join one whose host is none of this realm's or whose
+    /// conversation is no plain word, which the log says likewise
+    /// ([`Self::hosted_joins`]). One here is given words as it was:
+    /// `mycelium attach` joins it by its host and conversation, the
+    /// host held to the realm's, and never by these words.
     fn attach(&self, session: &Session) -> Option<Vec<String>> {
         let words = match (&session.held, &session.host, &session.conversation) {
             (Some(held), _, _) if !hold::is_an_id(held) => {
@@ -11945,10 +11956,13 @@ impl<S: Store> Shared<S> {
             }
             (Some(held), _, _) => start::attach_here(&self.realm, held),
             (None, Some(host), Some(conversation)) => {
-                let view =
-                    mesh::viewed_by(&session.presence).filter(|_| session.machine == self.machine);
+                let here = session.machine == self.machine;
+                let view = mesh::viewed_by(&session.presence).filter(|_| here);
                 if view.is_some() {
                     return view;
+                }
+                if !here && !self.hosted_joins(session, host, conversation) {
+                    return None;
                 }
                 hosted_attach::attach_here(&self.realm, host, conversation)
             }

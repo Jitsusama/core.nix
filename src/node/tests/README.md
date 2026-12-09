@@ -84,7 +84,10 @@ areas sharing one would hide one from a reader:
   and by nothing where it is held as no id, here or elsewhere, which
   the node's log says once in an hour of such lines, a run's hold
   aside, in few lines of one machine's sessions and no more than a
-  bound of lines, the last saying so.
+  bound of lines, the last saying so. One elsewhere said to be in
+  a pi host that is none of the realm's, or as a conversation that
+  is no plain word, is given no words either, and the log says
+  which, once.
 - `fold_unlocked.rs`: the node's lock while the day's messages are
   folded into ties. Another reader takes it within the node's fold
   about as often as while the same messages are folded with no lock
