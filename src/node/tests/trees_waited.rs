@@ -139,3 +139,112 @@ async fn the_trees_that_waited_for_a_dropped_link_begin_once_it_is_back() {
         "counting none placed on tern beside the first"
     );
 }
+
+// What our council (000225) found: the looks ahead of a start read
+// its count as its placing will, yet still read the bookings of
+// who asks, where the placing reads those the carry's own line
+// names. A carry carried on asks as nobody a make knows, so in the
+// room its session's own make booked, which no list of agents'
+// rooms names, the look found no machine to wait for and the trees
+// failed at once on a dropped link. The look reads the carry's
+// bookings too.
+#[tokio::test(start_paused = true)]
+async fn the_trees_of_a_carry_wait_for_a_dropped_link_to_the_room_its_sessions_make_booked() {
+    let agent = By::Agent(crate::declared::Kind::Fence);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _tern) = carrying_to_tern_filled(dir.path(), false).await;
+    let _stops = Stops(shared.stopped.clone());
+    keeps_harbours_carry(&shared, "HARBOR", "tern", jiff::SignedDuration::ZERO);
+    let starts = starts_counted(&shared);
+    starts.asking();
+    starts.sent();
+    starts.answered(true);
+    terns_link_dropped(&shared);
+    let trees = harbours_arrival_answered(&shared, agent, Some("HARBOR"), HARBOURS_QUEST);
+    let (answer, ()) = tokio::join!(trees, terns_link_back_soon(&shared));
+    assert!(
+        waited_for_terns_link(),
+        "the trees' start waits for tern's link: {answer}, {:?}",
+        crate::lines::said()
+    );
+    assert!(
+        answer.starts_with("Started(") && relayed_to(dir.path(), "tern").len() == 1,
+        "and is asked of tern once its link is back: {answer}"
+    );
+    let lent = "may be placed as HARBOR";
+    assert_eq!(
+        (crate::lines::said().iter())
+            .filter(|line| line.contains(lent))
+            .count(),
+        1,
+        "and the log says once, at its placing, whose bookings it is placed by"
+    );
+}
+
+// What our council (000227) found untested: the session's own
+// arrival is the start a carry asks first, and the look lends it
+// the carry's bookings as it does the trees. Bound for the room
+// its make booked, which has a place, it waits for a dropped link
+// too.
+#[tokio::test(start_paused = true)]
+async fn a_carried_sessions_arrival_waits_for_a_dropped_link_to_the_room_its_make_booked() {
+    let agent = By::Agent(crate::declared::Kind::Fence);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
+    let _stops = Stops(shared.stopped.clone());
+    keeps_harbours_carry(&shared, "HARBOR", "tern", jiff::SignedDuration::ZERO);
+    terns_link_dropped(&shared);
+    let answer = harbours_arrival_answered(&shared, agent, Some("HARBOR"), "s-harbour").await;
+    assert!(
+        waited_for_terns_link(),
+        "the session's start waits for tern's link: {answer}, {:?}",
+        crate::lines::said()
+    );
+}
+
+// What our council (000227) found: the carry's line is read ahead
+// of the waits, and whether the room is booked for the address it
+// names was read with it and asked no more at the placing. A room
+// let go while a start waits for its link, and made again under
+// its name by another, is that other's: asked again as the start
+// is placed, it takes none by the carry's line, though agent-rooms
+// names it by then, and the log says none placed by it.
+#[tokio::test(start_paused = true)]
+async fn a_room_another_booked_as_a_start_waited_takes_none_by_the_carrys_line() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
+    let _stops = Stops(shared.stopped.clone());
+    keeps_harbours_carry(&shared, "person", "tern", jiff::SignedDuration::ZERO);
+    terns_link_dropped(&shared);
+    let booked_anew = async {
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        let stays = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24 * 40);
+        let mut made = made_by("/usr/bin/lend", "tern", stays);
+        made.asker = Some("QUAY".to_owned());
+        shared.book_for(&made);
+        let socket = dir.path().join("skiff").join("work.sock");
+        fs::write(
+            socket.with_file_name(made::AGENT_ROOMS),
+            "tern
+",
+        )
+        .expect("named");
+        terns_link_back(&shared);
+        tokio::time::resume();
+    };
+    let arrival = harbours_arrival_answered(&shared, By::Person, None, "s-harbour");
+    let (answer, ()) = tokio::join!(arrival, booked_anew);
+    let said = crate::lines::said();
+    assert!(
+        waited_for_terns_link(),
+        "the person's start waited for tern's link: {answer}, {said:?}"
+    );
+    assert!(
+        answer.starts_with("refused: nowhere: ") && relayed_to(dir.path(), "tern").is_empty(),
+        "tern, QUAY's by then, takes no start by HARBOR's line: {answer}"
+    );
+    assert!(
+        !said.iter().any(|line| line.contains("may be placed as")),
+        "and the log says none placed by it: {said:?}"
+    );
+}
