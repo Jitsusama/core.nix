@@ -471,8 +471,19 @@ areas sharing one would hide one from a reader:
   have each waiting way dialled once and no closer together; a wait
   is the part its node draws, across what every node like it takes
   after a drop; a window's turn to dial is paced with the rest and
-  waits on its machine's link; and a room is dialled seven times in
-  fifteen seconds at the most by windows and its link together.
+  waits on its machine's link; and a turn held for a room whose
+  count is spent is given as its fifteen seconds clear.
+- `asked_turns.rs`: what turns asked at a node's socket may cost its
+  own dials. Asked without end they leave every other start to the
+  node's own, and a way that waited behind them says so once; twenty
+  windows are given five turns at a room and its link keeps two;
+  machines the node keeps no way to are paced and counted as one;
+  and a machine asked at again inside ten minutes has its way
+  dialled early once.
+- `silent_dials.rs`: what a dial that says nothing may cost the rest.
+  It holds its turn three seconds and no longer, so 29 ways that
+  answer come up behind 27 that hang inside the time they took the
+  day a home's path moved.
 - `unnamed.rs`: a machine no way in names any more. One a way once
   named, that no way the node keeps names, no link reached this run,
   the book holds no make of and names no room, and no session is kept

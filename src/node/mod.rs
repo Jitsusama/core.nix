@@ -29599,6 +29599,10 @@ mod tests {
     mod addresses_moved;
     // And the one budget its dials are taken from.
     mod one_budget;
+    // And what turns asked at its socket may cost its own dials.
+    mod asked_turns;
+    // And what a dial that says nothing may.
+    mod silent_dials;
     // Kept apart for the same reason: a seat carried from a room
     // beside to a machine that keeps which one made it.
     mod beside;
