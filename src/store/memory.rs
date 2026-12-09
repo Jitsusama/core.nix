@@ -113,6 +113,8 @@ struct Held {
     told_whole: BTreeMap<String, i64>,
     /// When a link with each machine was last let in.
     admitted: BTreeMap<String, i64>,
+    /// When one was last let in on its hello's word alone.
+    by_word: BTreeMap<String, i64>,
     /// Until when a link apart from this machine's node last stood,
     /// held as the folders hold it, for every store over them.
     apart_until: Option<i64>,
@@ -1127,6 +1129,15 @@ impl Store for Memory {
 
     fn mark_admitted(&self, machine: &str, at: i64) -> io::Result<()> {
         self.held().admitted.insert(machine.to_owned(), at);
+        Ok(())
+    }
+
+    fn let_in_by_word_at(&self, machine: &str) -> Option<i64> {
+        self.held().by_word.get(machine).copied()
+    }
+
+    fn mark_let_in_by_word(&self, machine: &str, at: i64) -> io::Result<()> {
+        self.held().by_word.insert(machine.to_owned(), at);
         Ok(())
     }
 

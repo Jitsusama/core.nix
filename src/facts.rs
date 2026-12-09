@@ -348,16 +348,19 @@ pub struct Machine {
     /// other end, from one too old to say, and from measuring.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub links: Vec<String>,
-    /// The machines whose own link with it stands now, by name, with
-    /// a session or none: each whose link it let in with no drop
-    /// marked since, and marked standing within the last five
-    /// minutes. Only a link's end says it, of its store's marks, and
+    /// The machines whose own link with it stood as it was measured,
+    /// by name, with a session or none: each whose link it let in,
+    /// its name held to more than its hello's word, with no drop
+    /// marked since, and marked standing within the five minutes
+    /// before. Only a link's end says it, of its store's marks, and
     /// only to the end that made its machine, read anew each time it
-    /// says its machine and not between. It is the machine's own word
-    /// of its own links, kept with its record: the machine that made
-    /// both may let its own link with a room named so rest, and reads
-    /// nothing else of that room by it. None from any other end, from
-    /// one too old to say, and from measuring.
+    /// measures its machine; said again between, as its `links`
+    /// move, it is the last reading. It is the machine's own word of
+    /// its own links, kept with its record while a link with it
+    /// stands and no longer: the machine that made both may let its
+    /// own link with a room named so rest, and reads nothing else of
+    /// that room by it. None from any other end, from one too old to
+    /// say, and from measuring.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stands: Vec<String>,
     /// How its last update to its configuration's main ended, as its

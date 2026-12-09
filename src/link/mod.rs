@@ -1666,7 +1666,7 @@ async fn run_paced(
     // the worker mark it sets as soon as the node can ask anything of
     // the machine, so a worker's first asks would otherwise be judged as
     // a peer's.
-    let began = admitted(&store, &other.machine, worker)?;
+    let began = let_in(&store, &other.machine, (worker, name_pinned))?;
     let (handed_on, handed) = watch::channel(None);
     let runless = runs_asked_anew(starting.as_ref(), &other);
     // The word of the line that let this link in, held to the machine
@@ -4049,6 +4049,55 @@ fn admitted(store: &impl Store, machine: &str, worker: bool) -> io::Result<Optio
     Ok(before)
 }
 
+/// Lets a link with `machine` in ([`admitted`]), keeping too where its
+/// name is its hello's word alone: `pinned` says whether a key its
+/// link came in by proved the name, or this node's dial holds it to
+/// one. Any end that dials in by no key says whatever name it
+/// chooses, so a link let in so is named to no other machine as one
+/// that stands ([`links_standing`]). The mark is as of the admission
+/// just kept, so the next link with that machine a key or a dial
+/// holds to its name reads as let in since. It is laid before the
+/// admission, as one no admission outranks, and set to the
+/// admission's own time after: a mark that can't be written lets no
+/// link in, and one that can't be set leaves the machine read as let
+/// in by word, never as one a key proved. A link held to its name
+/// finds no mark at or past its own admission as a rule; where one
+/// stands, left so or laid while the clock ran ahead, it is set just
+/// before the admission, and where that fails the machine goes
+/// unnamed, which is said.
+fn let_in(
+    store: &impl Store,
+    machine: &str,
+    (worker, pinned): (bool, bool),
+) -> io::Result<Option<i64>> {
+    if !pinned {
+        store.mark_let_in_by_word(machine, i64::MAX)?;
+    }
+    let began = admitted(store, machine, worker)?;
+    let Some(at) = store.admitted_at(machine) else {
+        return Ok(began);
+    };
+    if !pinned {
+        store.mark_let_in_by_word(machine, at)?;
+    } else if (store.let_in_by_word_at(machine)).is_some_and(|mark| mark >= at)
+        && let Err(error) = store.mark_let_in_by_word(machine, at.saturating_sub(1))
+    {
+        said!(
+            "{machine}'s link is held to its name, but it is named to no machine as one \
+             that stands: the mark of one let in on its word alone stays ({error})"
+        );
+    }
+    Ok(began)
+}
+
+/// Whether the link last let in with `machine` was let in on its
+/// hello's word alone ([`let_in`]): none let in since its mark.
+fn let_in_by_word(store: &impl Store, machine: &str) -> bool {
+    let admitted = store.admitted_at(machine);
+    (store.let_in_by_word_at(machine))
+        .is_some_and(|at| admitted.is_none_or(|admitted| at >= admitted))
+}
+
 /// Whether a link of this machine's own with `machine` stands, as the
 /// store's marks say: one was let in ([`admitted`]) and none has
 /// dropped since ([`End::leave`]). One that a newer link took over
@@ -4072,7 +4121,9 @@ fn link_stands(store: &impl Store, machine: &str) -> bool {
 /// marks its link at each keep ([`KEEP_EVERY`]), as of when it last
 /// heard the other, so five cover an end slow to keep. A link whose
 /// catch-up takes longer than that leaves its mark where the last
-/// link did until it is done, and its machine unnamed meanwhile.
+/// link did until it is done, and its machine unnamed meanwhile; so
+/// does one whose end spends longer than that in one act of a share,
+/// through which it keeps nothing, until the act ends.
 const STOOD_WITHIN: Duration = Duration::from_secs(5 * 60);
 
 /// The machines whose own link with this one stands at `now`, in
@@ -4081,7 +4132,12 @@ const STOOD_WITHIN: Duration = Duration::from_secs(5 * 60);
 /// whose link was let in with no drop marked since ([`link_stands`])
 /// and was marked standing, or let in, within [`STOOD_WITHIN`], with
 /// a session or none; [`stubs::MOST`] at most, in the order of their
-/// names.
+/// names. None is named whose link was let in on its hello's word
+/// alone ([`let_in_by_word`]): its name is whatever its end chose,
+/// and this names it to a machine that may rest a link of its own
+/// on the word. Nor is one whose mark is more than a keep ahead of
+/// this machine's clock, which no link that stands lays, nor one
+/// whose marks can't be read.
 ///
 /// A link killed outright, or stopped with its node, marks no drop,
 /// and one that held no session marks none out of reach either, so
@@ -4090,10 +4146,12 @@ const STOOD_WITHIN: Duration = Duration::from_secs(5 * 60);
 /// minute while it does, and stops with it.
 fn links_standing(store: &impl Store, there: &str, now: i64) -> Vec<String> {
     let lately = now.saturating_sub(millis(STOOD_WITHIN));
+    let ahead = now.saturating_add(millis(KEEP_EVERY));
     let stands = |name: &String| {
         name != there
             && link_stands(store, name)
-            && store::last_linked(store, name).is_some_and(|at| at >= lately)
+            && !let_in_by_word(store, name)
+            && store::last_linked(store, name).is_some_and(|at| (lately..=ahead).contains(&at))
     };
     let names: BTreeSet<String> = (store.machines().into_iter())
         .map(|machine| machine.name)
@@ -11905,9 +11963,10 @@ impl<S: Store> End<S> {
             .as_ref()
             .and_then(|declared| declared.leaves_at);
         machine.links.clone_from(&self.linked.here);
-        // Read with each word of the machine and not as a link moves:
-        // links that drop and return by turns would else have the
-        // machine said, and written where it is heard, at each.
+        // Read with each word of the machine, and not as a link moves,
+        // which says the last reading again ([`Self::relink`]): links
+        // that drop and return by turns would else have the machine
+        // said, and written where it is heard, at each.
         machine.stands = if self.names_standing() {
             links_standing(&self.store, &self.other, now())
         } else {
@@ -43960,6 +44019,293 @@ mod tests {
                 .collect::<Vec<_>>(),
             "the first as many that are a machine's name, and not the one that is a path"
         );
+    }
+
+    // Council 000005 (F17): the marks a room reads were laid for any
+    // link let in, one no key proved among them, under whatever name
+    // its hello chose. An end that dialled in by no key as wren had
+    // the room name wren to the machine that made both, which is to
+    // let its own link with a room named so rest. A link whose name
+    // is its hello's word alone is named to nobody; one a key proved
+    // is.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_names_no_machine_whose_link_its_hellos_word_alone_let_in() {
+        let keyed = Far {
+            proved: true,
+            ..SIBLING
+        };
+        for (wren, named) in [(SIBLING, Vec::new()), (keyed, vec!["wren".to_owned()])] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let skiff = Memory::default();
+            let beside = dir.path().join("beside");
+            let _wrens = skiff_linking(&skiff, (&beside, true), wren).await;
+            let room = dir.path().join("room");
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+
+            let heard = heard_until(&mut lines, |frame| stands_said(frame).is_some()).await;
+
+            assert_eq!(
+                heard.last().and_then(stands_said),
+                Some(named),
+                "wren's link stands, its name proved by a key or not ({}): {heard:?}",
+                wren.proved
+            );
+        }
+    }
+
+    // Council 000007 (F2, F9): no test let a link a key proved in
+    // after one let in on its hello's word alone, so nothing held
+    // that the machine is named again from then.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_names_a_machine_a_key_proves_after_its_word_alone_let_it_in() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let first = dir.path().join("first");
+        let (ended, _heard, writing) = skiff_linking(&skiff, (&first, true), SIBLING).await;
+        drop(writing);
+        assert!(
+            ended.await.is_ok(),
+            "the link wren's word let in ran and ended"
+        );
+        // A drop stamped at the millisecond the next link is let in
+        // reads as one since it, so the clock moves past the drop.
+        let dropped = now();
+        while now() == dropped {
+            tokio::task::yield_now().await;
+        }
+        let keyed = Far {
+            proved: true,
+            ..SIBLING
+        };
+        let again = dir.path().join("again");
+        let _wrens = skiff_linking(&skiff, (&again, true), keyed).await;
+        let room = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+
+        let wren = Some(vec!["wren".to_owned()]);
+        heard_until(&mut lines, |frame| stands_said(frame) == wren).await;
+    }
+
+    // The same council (F8, F20): a mark was fresh if it was no older
+    // than five minutes, with no bound the other way, so one laid
+    // while the clock ran ahead kept a dead link named for as long as
+    // the clock had been set back. No link that stands lays a mark
+    // more than a keep ahead.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_names_no_machine_whose_mark_is_far_ahead_of_its_clock() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        linked_since(&skiff, "wren", (1_000, 1_000));
+        linked_since(&skiff, "gull", (20 * 60_000, -60 * 60_000));
+        let room = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+
+        let heard = heard_until(&mut lines, |frame| {
+            stands_said(frame).is_some_and(|said| !said.is_empty())
+        })
+        .await;
+
+        assert_eq!(
+            heard.last().and_then(stands_said),
+            Some(vec!["wren".to_owned()]),
+            "gull's mark is an hour ahead of skiff's clock: {heard:?}"
+        );
+    }
+
+    /// Kestrel's record as `store` keeps it, as it would be served.
+    fn kestrels_record(store: &Memory) -> Option<Machine> {
+        store
+            .machines()
+            .into_iter()
+            .find(|one| one.name == "kestrel")
+    }
+
+    // The same council (F18): the end hearing the names bounded how
+    // many it kept and not how long each was, and no line of a link
+    // after its hello is held to a length, so 256 names of a megabyte
+    // each were written with the record, at each word that changed
+    // them, and served to every client. A machine's record is a file
+    // under its name, so no machine's name is longer than a file's
+    // may be.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_keeps_no_name_a_room_says_that_is_longer_than_a_files_may_be() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far) = home_over(skiff.clone(), true, dir.path());
+        says(&mut far, &opening("kestrel")).await;
+        let long = "a".repeat(256);
+        let mut kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+        kestrel.links = vec![long.clone(), "gull".to_owned()];
+        kestrel.stands = vec![long, "wren".to_owned()];
+        says(&mut far, &[Frame::Machine(Box::new(kestrel))]).await;
+
+        until(&skiff, |store| kestrels_record(store).is_some()).await;
+
+        let kept = kestrels_record(&skiff).expect("kestrel's record");
+        assert_eq!(
+            (kept.links, kept.stands),
+            (vec!["gull".to_owned()], vec!["wren".to_owned()]),
+            "each keeps the name a machine could have and not the long one"
+        );
+    }
+
+    // The same council (F19, F26): the names were kept with the
+    // record and nothing took them away, so a room out of reach for
+    // hours still read as naming every machine its links stood with
+    // as it was last heard, and two rooms could each be taken to
+    // stand on the other's old word. They go as the link that said
+    // them drops.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_whose_link_dropped_is_kept_as_naming_no_machine() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (skiff_end, far_reading, mut far) = home_over(skiff.clone(), true, dir.path());
+        says(&mut far, &opening("kestrel")).await;
+        let mut kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+        kestrel.stands = vec!["gull".to_owned()];
+        says(&mut far, &[Frame::Machine(Box::new(kestrel))]).await;
+        until(&skiff, |store| {
+            kestrels_record(store).is_some_and(|kept| kept.stands == ["gull"])
+        })
+        .await;
+
+        drop((far_reading, far));
+        let _ended = tokio::time::timeout(PATIENCE, skiff_end)
+            .await
+            .expect("skiff's end ends");
+
+        let kept = kestrels_record(&skiff).expect("kestrel's record");
+        assert_eq!(
+            (kept.state, kept.stands),
+            (Readiness::Unreachable, Vec::new()),
+            "out of reach, it is known to link nothing"
+        );
+    }
+
+    // And a record that reads out of reach with names still, as one
+    // written before this was, loses them as a link is let in again:
+    // until its end says its machine anew none is known to stand.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_let_in_again_names_no_machine_until_it_says_its_machine() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let mut kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+        kestrel.state = Readiness::Unreachable;
+        kestrel.stands = vec!["gull".to_owned()];
+        skiff.put_machine(&kestrel).expect("its record kept");
+        let (_skiff_end, _far_reading, mut far) = home_over(skiff.clone(), true, dir.path());
+
+        says(&mut far, &opening("kestrel")).await;
+        until(&skiff, |store| {
+            kestrels_record(store).is_some_and(|kept| kept.state == Readiness::Ready)
+        })
+        .await;
+
+        let kept = kestrels_record(&skiff).expect("kestrel's record");
+        assert_eq!(kept.stands, Vec::<String>::new(), "in reach, and unsaid");
+    }
+
+    // Council 000005 (F1, F10, F24): the test of the minute's word
+    // never looked at what is said between a link's move and the
+    // minute, so it held as well had every move read the marks anew.
+    // As `links` move the machine is said again at once, as last
+    // measured: the names are the last reading's, a dropped link's
+    // among them, until the minute's word.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_whose_links_move_says_the_names_it_last_read_until_the_minutes_word() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        linked_since(&skiff, "wren", (1_000, 1_000));
+        linked_since(&skiff, "gull", (1_000, 1_000));
+        skiff.mark_worker("wren", true);
+        let room = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let both = Some(vec!["gull".to_owned(), "wren".to_owned()]);
+        heard_until(&mut lines, |frame| stands_said(frame) == both).await;
+
+        skiff.mark_ended("gull", now()).expect("gull's drop marked");
+        skiff
+            .put_presence("wren01", "wren", &wrens_seat())
+            .expect("wren's session kept");
+        let wren = Some(vec!["wren".to_owned()]);
+        let heard = heard_until(&mut lines, |frame| links_said(frame) == wren).await;
+
+        assert_eq!(
+            heard.last().and_then(stands_said),
+            both,
+            "said for the move, it names what it last read: {heard:?}"
+        );
+        tokio::time::advance(KEEP_EVERY).await;
+        heard_until(&mut lines, |frame| stands_said(frame) == wren).await;
+    }
+
+    // The same council (F4, F11, F23): a link let in lately whose
+    // mark of standing is old, as every link made again is until its
+    // catch-up has stood, is named by when it was let in.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_names_a_machine_let_in_lately_whose_mark_of_standing_is_old() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        linked_since(&skiff, "gull", (1_000, 6 * 60_000));
+        let room = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+
+        let gull = Some(vec!["gull".to_owned()]);
+        heard_until(&mut lines, |frame| stands_said(frame) == gull).await;
+    }
+
+    // The same council (F11): what a room names is bounded where it
+    // is said too, at the most a link is told of machines, the first
+    // by name.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_names_no_more_machines_than_a_link_is_told_of() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let names: Vec<String> = (0..=stubs::MOST)
+            .map(|nth| format!("room-{nth:03}"))
+            .collect();
+        for name in &names {
+            linked_since(&skiff, name, (1_000, 1_000));
+        }
+        let room = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+
+        let heard = heard_until(&mut lines, |frame| {
+            stands_said(frame).is_some_and(|said| !said.is_empty())
+        })
+        .await;
+
+        assert_eq!(
+            heard.last().and_then(stands_said).as_deref(),
+            Some(&names[..stubs::MOST]),
+            "the first as many by name, and not the last"
+        );
+    }
+
+    // The same council (F21): each end shown to be told none was one
+    // no key proved. A key proves a name, and not that the end made
+    // this room: a desk and a room beside it, each proved, are told
+    // none either.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_names_them_to_no_end_a_key_proved_that_never_made_it() {
+        for far in [DESK, SIBLING] {
+            let far = Far {
+                proved: true,
+                ..far
+            };
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let skiff = Memory::default();
+            linked_since(&skiff, "gull", (1_000, 1_000));
+            let room = dir.path().join("room");
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), far).await;
+            let heard = said_before(&skiff, &mut lines, "tide01").await;
+            let said: Vec<Vec<String>> = heard.iter().filter_map(stands_said).collect();
+            assert!(
+                !said.is_empty() && said.iter().all(Vec::is_empty),
+                "{} hears skiff's machine, naming none: {heard:?}",
+                far.machine
+            );
+        }
     }
 
     /// Skiff's end with kestrel, a room it made, on a skiff that tells

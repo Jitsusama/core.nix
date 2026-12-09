@@ -2288,6 +2288,16 @@ impl Store for Folders {
         write_whole(&self.claims, &file, &Value::from(at))
     }
 
+    fn let_in_by_word_at(&self, machine: &str) -> Option<i64> {
+        let file = self.claims.join(format!("{}.by-word", safe(machine).ok()?));
+        mark_in(&file)
+    }
+
+    fn mark_let_in_by_word(&self, machine: &str, at: i64) -> io::Result<()> {
+        let file = format!("{}.by-word", safe(machine)?);
+        write_whole(&self.claims, &file, &Value::from(at))
+    }
+
     fn apart_until(&self) -> Option<i64> {
         mark_in(&self.claims.join(APART))
     }
