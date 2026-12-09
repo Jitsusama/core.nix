@@ -26,9 +26,10 @@
 //! runs in hand (a run's need of cores reads them; no start does), so a
 //! file a session can write draws no work to a machine. Of what a
 //! node eases its machine by it changes one thing: a room it says is
-//! lent whole ([`Room::lent`]) takes no eased session until the
-//! lending ends, a day on at most, as the look of the node easing
-//! itself reads it; no start and no asked carry reads that.
+//! lent whole ([`Room::lent`]) takes no eased session for as long
+//! as the record goes on saying so, a day ahead at most at each
+//! reading, as the look of the node easing itself reads it; no start
+//! and no asked carry reads that.
 //!
 //! What a room lacks ([`Room::lacks`]) is the one part of such a record
 //! a start is placed by, and it only keeps sessions off the machine the

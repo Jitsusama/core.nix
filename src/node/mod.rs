@@ -8178,7 +8178,10 @@ fn full_for_a_carry(to: &str, most: u32, address: &str) -> String {
 /// ([`placement::full`]): by the live ones among `sessions` or what
 /// its node says it holds, the starts `loads` says were placed there
 /// since, and the most it declares or, failing that, its make
-/// `promised`.
+/// `promised`. It keeps none back for the person, which a granted
+/// session's start does on a machine booked for the person
+/// ([`placement::full_keeping`]), so such a start may be refused one
+/// short of this count.
 fn full_among(
     machines: &[facts::Machine],
     sessions: &[Session],

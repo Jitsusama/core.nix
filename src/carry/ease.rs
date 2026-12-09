@@ -484,8 +484,10 @@ impl History {
 
     /// Notes where this machine's node carries which session no more to
     /// ease itself, for what the look can't read in the realm: a quest
-    /// a person took back from a machine or stopped sharing here, and
-    /// a room made for another asker that agent-rooms doesn't name.
+    /// a person took back from a machine or stopped sharing here, a
+    /// room made for another asker that agent-rooms doesn't name, and,
+    /// for every session alike, a machine holding the sessions it
+    /// holds at most as the node counts them.
     /// The carry itself refuses each
     /// before it is kept, so the
     /// look leaves that machine out for that session and tries the
@@ -1032,7 +1034,10 @@ fn carried(
     now: Timestamp,
 ) -> Choice {
     // A session lasts as long as time can say, so no machine that leaves
-    // takes it.
+    // takes it. It tolerates nothing, which the cordon's screen rests
+    // on: a cordoned machine that refuses outright is left to placement
+    // only because no refusal of it is tolerated here
+    // (`heard_and_staying`).
     let work = Work {
         needs: Vec::new(),
         prefers: Vec::new(),
@@ -1168,8 +1173,8 @@ fn carried(
 /// machines light, so none of those is among `peers`
 /// ([`off_the_persons_own`]): where no cloud ground and no worker
 /// takes the session, nothing is carried, however much room one of
-/// theirs has. Nor is one unheard or cordoned
-/// ([`heard_and_staying`]). Cloud ground that takes it goes before any
+/// theirs has. Nor is one unheard, or cordoned and refusing by
+/// nothing ([`heard_and_staying`]). Cloud ground that takes it goes before any
 /// worker, saturated or over a limit though it be, and is said to take
 /// it as it stands ([`unclear`]).
 /// Placement keeps work that names
@@ -1278,8 +1283,9 @@ const fn unclear(one: &placement::Judgement) -> Option<&'static str> {
 
 /// The best of `machines` to take `work`, each placed by name, alone, and
 /// ranked as placement ranks machines: by [`rank`], then by headroom,
-/// then by name, with how placement judged it. None of them is unheard
-/// or cordoned, which placement would order too
+/// then by name, with how placement judged it. None of them is unheard,
+/// and one cordoned is among them only where it refuses outright, so
+/// none placement would order by its cordon takes the work
 /// ([`heard_and_staying`]). Why each that doesn't take it doesn't is
 /// added to `refused`.
 fn best_alone(
