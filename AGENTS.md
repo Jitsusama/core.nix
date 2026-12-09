@@ -225,12 +225,13 @@ How this repository keeps Joel's repository standard:
   whoever builds the checks left for main, so a red there is known
   when it comes.
   Of the tests, in `src/` or of the command as its own process, a
-  merge waits for those in `src/main.rs` alone, which clippy's check
-  runs, but one that changes `src/share` is held to them all by the
-  gate, and on 7 December 2026 eight mains stood red on two that
-  held a refusal's old words. Main is grepped since a test it gained
-  after the head was cut is the join no head's own run shows; short
-  runs since a test may fill in its `{id}`.
+  merge waits for those in `src/main.rs` and `tests/sources.rs`
+  alone, which clippy's check runs, but one that changes `src/share`
+  is held to them all by the gate, and on 7 December 2026 eight
+  mains stood red on two that held a refusal's old words. Main is
+  grepped since a test it gained after the head was cut is the join
+  no head's own run shows; short runs since a test may fill in its
+  `{id}`.
 - **Linters:** clippy with pedantic and rustc's own lints, as
   `Cargo.toml` sets them; rustfmt; nixfmt, deadnix and statix; taplo;
   rumdl, as `.rumdl.toml` sets it; shellcheck with every optional check.
