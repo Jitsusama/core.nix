@@ -39,6 +39,16 @@ a pass: one that is no line of the harness's is counted, and so is a file that c
 read, is dated ahead of the clock, or is one more than a pass reads. The newest lines are
 taken first, and past the most a pass sends a line is counted and not weighed.
 
+A pass has five minutes, and what is dear to weigh costs it files and lines and never the
+list: two minutes in, a file is no longer read afresh, and is counted unread as one that
+can't be read is; three and a half in, a line said is no longer weighed, and is counted as
+left out. What a pass read it keeps, whether or not its list is laid, and what it didn't
+ask after stays as kept while the file is there, so the next reads on from there. A file
+begun in the first half of the time a pass reads in and still not read at its end is too
+dear for any pass, and one read whole and turned away for what it holds is turned away as
+it stands: each is counted unread from then on, until it changes, so it costs the files
+after it one pass and no more.
+
 A quest is its folder: its id is the folder's name, whatever its README claims, and a link is
 never followed, to a file or to a folder, so no quest lists another's lines. What is held back,
 each for what it keeps:
@@ -87,6 +97,7 @@ import re
 import stat
 import sys
 import unicodedata
+from time import monotonic
 from typing import Any
 
 Json = dict[str, Any]
@@ -105,7 +116,8 @@ MOST_READ = 4 * 1024 * 1024
 MOST_BOXES = 5000
 # How far past its cut a line is weighed for a secret, so one that straddles the cut is found
 # and one line of any length costs a pass no more than this much of it: once where it holds
-# no order of a terminal's, and where it does, once for each way its few orders may be read.
+# no code of a terminal's, and where it does, once for each way its few codes may be read or
+# stand for a space, eight at most.
 WEIGHED = 1024
 # The fences nothing closes that a document may hold, each shorter than the last: each costs
 # a search to the document's end, and no document a person wrote holds more than one or two.
@@ -244,6 +256,11 @@ MOST_DAYS_FILES = 12
 MOST_SAID = 2000
 MOST_SAID_A_PASS = 6000
 MOST_OF_A_DAY = 16 * 1024 * 1024
+# How many seconds into a pass a file is still read afresh and a line said still weighed, of
+# the five minutes its unit gives it. The dearest line takes a thirtieth of a second and a
+# document may hold thousands, so a pass is held by its clock and not by a count of them.
+READS_FOR = 120.0
+WEIGHS_FOR = 210.0
 # How long a line of the record may be to be read as one: a paste of a whole log is under it,
 # and what a longer line could hold once read is more than a pass has room for.
 MOST_OF_A_SAID_LINE = 2 * 1024 * 1024
@@ -283,13 +300,25 @@ NO_PLAIN_FILE = "it is no plain file"
 NO_FOLDER = "it is no folder of its own"
 NO_QUESTS = "it holds no quest now, and a list of none would take the place of the last"
 BUSY = "another pass is writing it"
+NOT_KEPT = "what this pass read can't be kept, so the next reads it again"
 NAMED_AS_ONE = "its name holds something shaped like a secret"
 TOO_MANY = f"it leaves more than {MOST_BOXES} lines open, past what a document may"
+NO_TIME = "this pass had gone on too long to read it afresh, so the next takes it up"
+TOO_DEAR = "it alone takes over half the time a pass reads in, so none reads it until it changes"
+LINES_LEFT = "this pass went on too long to weigh every line said: those not got to are left out"
 TOO_STRAY = f"it holds more than {MOST_STRAY} fences that nothing closes, past what a document may"
 
 
 class UnreadError(Exception):
     """A file that is there and can't be read as a document, with why."""
+
+
+class LateError(UnreadError):
+    """A file a pass had no time left to read afresh."""
+
+
+class SettledError(UnreadError):
+    """A file read whole and turned away for what it holds, as it will be while it stands."""
 
 
 def secret(words: str) -> bool:
@@ -472,8 +501,9 @@ def seats(folder: pathlib.Path, own: list[Json]) -> list[Json]:
         if not named:
             continue
         holds, gone = room(folder / "attachments" / name, named.group(1))
-        taken.update(gone)
-        held.update({seat["id"]: seat for seat in holds if seat["id"] not in gone})
+        out = set(gone)
+        taken.update(out)
+        held.update({seat["id"]: seat for seat in holds if seat["id"] not in out})
     found = {seat["id"]: seat for seat in own if seat["id"] not in taken} | held
     active = [
         {"id": seat["id"], "host": seat.get("host", "")}
@@ -688,7 +718,7 @@ def fenced(lines: list[str], body: int) -> bytearray:
             end = next((to for to in later if closes(lines[marked[to]], *opened)), None)
             if end is None:
                 if stray == MOST_STRAY:
-                    raise UnreadError(TOO_STRAY)
+                    raise SettledError(TOO_STRAY)
                 stray += 1
                 unclosed[opened[0]] = opened[1]
             else:
@@ -698,7 +728,51 @@ def fenced(lines: list[str], body: int) -> bytearray:
     return inside
 
 
-def open_lines(lines: list[str], body: int) -> list[Json]:
+class Clock:
+    """How long a pass has gone on, against how long it reads afresh and weighs what was said."""
+
+    def __init__(self, reads_for: float, weighs_for: float) -> None:
+        """Start as the pass does."""
+        self.began = monotonic()
+        self.reads_for = reads_for
+        self.weighs_for = weighs_for
+        self.left_lines = False
+
+    def gone(self) -> float:
+        """Give how many seconds the pass has gone on."""
+        return monotonic() - self.began
+
+    def reads(self) -> bool:
+        """Say whether a pass still reads a file afresh."""
+        return self.gone() < self.reads_for
+
+    def still(self) -> None:
+        """Fail where a pass no longer reads a file afresh."""
+        if not self.reads():
+            raise LateError(NO_TIME)
+
+    def shown(self, words: str, most: int) -> tuple[str, str]:
+        """Give words of a file read afresh as `shown` does, while a pass still reads one."""
+        self.still()
+        return shown(words, most)
+
+    def dear(self, began: float) -> bool:
+        """Say whether a file begun so far into a pass, and left at its time, is dear alone.
+
+        One begun in the first half of the time had over half of it to itself. One begun
+        later may have been left for what came before it, and the next pass tells.
+        """
+        return began < self.reads_for / 2
+
+    def weighs(self) -> bool:
+        """Say whether a pass still weighs a line said, and remember one it turned away."""
+        if self.gone() < self.weighs_for:
+            return True
+        self.left_lines = True
+        return False
+
+
+def open_lines(lines: list[str], body: int, clock: Clock) -> list[Json]:
     """Give each unticked box of a document, with the lines carrying it on and its heading.
 
     A box inside a fenced block is an example of one, and is no work left open.
@@ -712,15 +786,15 @@ def open_lines(lines: list[str], body: int) -> list[Json]:
             continue
         if line.startswith("## "):
             # A line that ends as some machines end one holds no code for it.
-            heading, _ = shown(line[3:].removesuffix("\r"), MOST)
+            heading, _ = clock.shown(line[3:].removesuffix("\r"), MOST)
             heading = re.sub(r"[^\w &]", "", heading).strip()[:MOST_OF_A_TITLE]
         box = BOX.match(line)
         if not box:
             continue
         if len(found) == MOST_BOXES:
-            raise UnreadError(TOO_MANY)
+            raise SettledError(TOO_MANY)
         whole = carried(box.group(1), lines, at + 1)
-        words, withheld = shown(whole, MOST)
+        words, withheld = clock.shown(whole, MOST)
         item: Json = {"line": at + 1, "heading": heading}
         if withheld:
             item["withheld"] = withheld
@@ -732,8 +806,11 @@ def open_lines(lines: list[str], body: int) -> list[Json]:
     return found
 
 
-def read(path: pathlib.Path) -> Json:
-    """Read what one document says of itself and leaves open."""
+def read(path: pathlib.Path, clock: Clock) -> Json:
+    """Read what one document says of itself and leaves open, while the pass still reads one."""
+    # Asked before the file is opened: a late pass may meet any number of them. Its title
+    # is one line more, and its headings and boxes ask again, each as it is weighed.
+    clock.still()
     whole = contents(path, MOST_READ)
     head, body = front(whole)
     lines = whole.split("\n")
@@ -751,19 +828,21 @@ def read(path: pathlib.Path) -> Json:
         "title": heading,
         "title_withheld": withheld,
         "sessions": sessions(head) if path.name == "README.md" else [],
-        "items": open_lines(lines, body),
+        "items": open_lines(lines, body, clock),
     }
 
 
 class Seen:
     """What each file held when last read, kept so a file that hasn't moved isn't read again."""
 
-    def __init__(self, path: pathlib.Path | None) -> None:
+    def __init__(self, path: pathlib.Path | None, clock: Clock) -> None:
         """Take what the last pass kept, where this same program wrote it and it can be read."""
         self.path = path
+        self.clock = clock
         self.was: Json = {}
         self.now: Json = {}
         self.read_now = 0
+        self.unkept = False
         # What it kept is what this program made of each file, so another program's is no use.
         self.program = hashlib.sha256(pathlib.Path(__file__).read_bytes()).hexdigest()
         if path is None:
@@ -779,6 +858,8 @@ class Seen:
 
         It is read only where its size, its times or the file itself moved: ticking a box
         leaves its size as it was. A file named like a secret is not read: its name would go out.
+        Nor is one that moved read by a pass that has gone on too long, nor one a pass found
+        too dear as it stands.
         """
         if secret(path.name):
             raise UnreadError(NAMED_AS_ONE)
@@ -793,18 +874,67 @@ class Seen:
         if isinstance(kept, dict) and kept.get("mark") == mark and "holds" in kept:
             self.now[str(path)] = kept
             return {**kept["holds"], "moved": found.st_mtime}
-        holds = read(path)
+        holds = self.afresh(path, mark, kept)
         self.read_now += 1
         self.now[str(path)] = {"mark": mark, "holds": holds}
         return {**holds, "moved": found.st_mtime}
 
+    def afresh(self, path: pathlib.Path, mark: list[int], kept: object) -> Json:
+        """Read a file that moved, where the pass has the time and the file isn't settled.
+
+        One turned away as it stands, for the time it alone takes or for what it holds, is
+        kept as that beside its mark, and not opened again until it moves.
+        """
+        why = kept.get("refused") if isinstance(kept, dict) and kept.get("mark") == mark else None
+        if isinstance(why, str):
+            raise UnreadError(why)
+        began = self.clock.gone()
+        try:
+            return read(path, self.clock)
+        except LateError:
+            if not self.clock.dear(began):
+                raise
+            why = TOO_DEAR
+        except SettledError as told:
+            why = str(told)
+        self.now[str(path)] = {"mark": mark, "refused": why}
+        raise UnreadError(why)
+
     def keep(self) -> None:
-        """Write down what this pass read, for the next, where the account alone reads it."""
-        if self.path is None:
+        """Write down what this pass read, for the next, where the account alone reads it.
+
+        A pass doesn't ask after every file: not after the documents of a quest whose
+        README it couldn't read or that has ended, nor after a file settled as it stands.
+        What the last pass kept of one stays kept while the file is there, and is used
+        only where the file stands as it did. A pass that asked after no file, as one
+        whose quests have gone astray, leaves what was kept as it is. One that can't
+        write it down says so and lays its list all the same, and is failed once that is
+        laid: with nothing kept the next pass reads no further than this one did.
+        """
+        if self.path is None or not self.now:
             return
-        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        kept = {"program": self.program, "files": self.now}
-        lay(self.path, json.dumps(kept).encode(), 0o600)
+        last = {
+            name: kept for name, kept in self.was.items() if name not in self.now and there(name)
+        }
+        kept = {"program": self.program, "files": last | self.now}
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            lay(self.path, json.dumps(kept).encode(), 0o600)
+        except OSError as why:
+            print(f"open-quests: {NOT_KEPT}: {why}", file=sys.stderr)
+            self.unkept = True
+
+
+def there(name: str) -> bool:
+    """Say whether a file is there still: one that can't be asked after may be."""
+    try:
+        os.lstat(name)
+    except FileNotFoundError, NotADirectoryError, ValueError:
+        # A name no file can have, as a damaged record may hold, is the name of none.
+        return False
+    except OSError:
+        return True
+    return True
 
 
 def lay(path: pathlib.Path, holds: bytes, mode: int = 0o644) -> None:
@@ -1160,13 +1290,14 @@ def days_files(folder: pathlib.Path, told: Json) -> list[str]:
     return read[-MOST_DAYS_FILES:]
 
 
-def said(folder: pathlib.Path | None, found: list[Json]) -> Json | None:
+def said(folder: pathlib.Path | None, found: list[Json], clock: Clock) -> Json | None:
     """Give what the person said to sessions here these last days, or None where none is asked.
 
     With the lines go the days read, how many lines nobody typed, how many were no line of
     the record, how many go unsaid and why, how many the newest of a day or of a pass left
     out, how many files couldn't be read, and how many in the folder are no day's. The
-    newest are taken first, and past a pass's most a line is counted and not weighed.
+    newest are taken first, and past a pass's most, or the time it weighs them in, a line
+    is counted and not weighed.
     """
     if folder is None:
         return None
@@ -1194,10 +1325,12 @@ def said(folder: pathlib.Path | None, found: list[Json]) -> Json | None:
                 told["started"] += 1
             elif isinstance(line, str):
                 told["kept"][line] = told["kept"].get(line, 0) + 1
-            elif len(lines) < MOST_SAID_A_PASS:
+            elif len(lines) < MOST_SAID_A_PASS and clock.weighs():
                 lines.append(as_said(line))
             else:
                 told["left_out"] += 1
+    if clock.left_lines:
+        print(f"open-quests: {LINES_LEFT}", file=sys.stderr)
     return {**told, "days": sorted(days), "lines": lines[::-1]}
 
 
@@ -1212,12 +1345,27 @@ def write(
 ) -> Json:
     """Read every quest and lay what each leaves open, one pass at a time."""
     found, ended, unread = every(quests, seen)
-    told = said(lines, found)
-    if not (found or ended or unread):
+    # Kept before the list is laid, so a pass that can't lay one, or is stopped as it weighs
+    # what was said or lays it, reads on too.
+    seen.keep()
+    return written(quests, into, (found, ended, unread), seen, said(lines, found, seen.clock))
+
+
+def written(
+    quests: pathlib.Path,
+    into: pathlib.Path,
+    read_: tuple[list[Json], list[str], list[str]],
+    seen: Seen,
+    told: Json | None,
+) -> Json:
+    """Lay what a pass read, where it read some quest or the standing list names none."""
+    if not any(read_):
         # Quests that all went at once are a folder gone astray, not work all done. A list
         # that names none already is laid again, so an account with no quest yet fails nothing.
+        # One that names its quests only as unread, as a late pass may lay, names them.
         last = standing(into)
-        if any(isinstance(last.get(held), int) and last[held] > 0 for held in ("quests", "ended")):
+        counted = (last.get(held) for held in ("quests", "ended"))
+        if any(isinstance(count, int) and count > 0 for count in counted) or last.get("unread"):
             none = f"{quests}: {NO_QUESTS}"
             raise UnwrittenError(none)
     into.mkdir(parents=True, exist_ok=True)
@@ -1232,7 +1380,7 @@ def write(
             # A folder that takes no lock, as on some shares, is written without one: the
             # timer starts one pass at a time, and the lock is for a pass run by hand beside it.
             pass
-        return listed(into, (found, ended, unread), seen, told)
+        return listed(into, read_, seen, told)
     finally:
         os.close(held)
 
@@ -1310,7 +1458,6 @@ def listed(
         if OURS.fullmatch(entry.name) and entry.name not in kept and not last.fullmatch(entry.name):
             with contextlib.suppress(OSError):
                 pathlib.Path(entry.path).unlink()
-    seen.keep()
     return index
 
 
@@ -1337,6 +1484,18 @@ def main() -> int:
         type=pathlib.Path,
         help="the folder the harness keeps what the person said in, to list its last days",
     )
+    writes.add_argument(
+        "--reads-for",
+        type=float,
+        default=READS_FOR,
+        help="how many seconds into a pass a file is still read afresh",
+    )
+    writes.add_argument(
+        "--weighs-for",
+        type=float,
+        default=WEIGHS_FOR,
+        help="how many seconds into a pass a line the person said is still weighed",
+    )
     told = asked.parse_args()
     if not told.quests.is_dir():
         print(
@@ -1345,7 +1504,9 @@ def main() -> int:
         )
         return 1
     try:
-        index = write(told.quests, told.into, Seen(told.seen), told.lines)
+        clock = Clock(told.reads_for, told.weighs_for)
+        seen = Seen(told.seen, clock)
+        index = write(told.quests, told.into, seen, told.lines)
     except UnwrittenError as why:
         print(f"open-quests: no list is written: {why}", file=sys.stderr)
         return 1
@@ -1370,7 +1531,9 @@ def main() -> int:
             if lines["there"]
             else "no record of what was said is there yet"
         )
-    return 0
+    # A pass that couldn't keep what it read has laid its list and fails all the same: a
+    # failed unit is seen, and one line among an hour's is not.
+    return int(seen.unkept)
 
 
 if __name__ == "__main__":

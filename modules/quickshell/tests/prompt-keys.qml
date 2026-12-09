@@ -9,8 +9,10 @@
 // where it leaves a place (fillLeaves),
 // gv takes back what there is and acts only then, an ask takes the
 // operator pressed again before the operator does and is asked and
-// answered at the one time the key came, and a register's keys,
-// a modifier alone and a letter typed act on nothing. A secret, which has
+// answered at the one time the key came, and a register's keys
+// and a letter typed act on nothing, while a modifier alone is no key at
+// all: uncounted, passed on to nothing, answering no ask and rewriting
+// nothing said of the key before it. A secret, which has
 // no modes, names Escape or Ctrl+C giving it up and says its Return, the
 // keys the launcher times there. It runs in Qt's test runner, which fails
 // naming each case that doesn't hold.
@@ -307,22 +309,37 @@ Item {
             verify(line.keyActed, "the drawer's gv taking its choice back");
         }
 
-        function test_aModifierAloneActsOnNothing() {
+        // What's said of the last key, its name and whether it moved and
+        // acted, is read a turn after it (secret-asks' keyed), so a modifier
+        // pressed alone in that turn rewrites none of it: rewritten, a move
+        // pressed just before a Shift read as no move.
+        function test_aModifierAloneLeavesWhatWasSaidOfTheKeyBefore() {
             toNormal();
+            keyClick("j");
+            // As the launcher says of a key that moved through the rows.
+            line.keyMoved = true;
+            const said = JSON.stringify([line.keyTaken, line.keyMoved, line.keyActed]);
+            compare(said, JSON.stringify(["j", true, true]), "j, a move that acted");
             keyPress(Qt.Key_Shift);
-            verify(line.keyAlone, "Shift said as alone");
-            verify(!line.keyActed, "Shift alone");
             keyRelease(Qt.Key_Shift);
+            keyPress(Qt.Key_Control);
+            keyRelease(Qt.Key_Control);
+            compare(JSON.stringify([line.keyTaken, line.keyMoved, line.keyActed]), said,
+                "what was said of j, after Shift and Ctrl alone");
         }
 
-        // Under an ask taking every key, so only the modifier's own guard
-        // holds Shift idle: a key with no name reads idle on the rows anyway.
-        function test_aModifierAloneActsOnNothingUnderAnAsk() {
+        // Under an ask taking every key, a modifier alone answers nothing,
+        // is no key taken and goes no further than the line.
+        function test_aModifierAloneAnswersNoAsk() {
             toNormal();
             line.confirming = true;
+            const before = root.passedOn;
+            const taken = line.keysTaken;
             keyPress(Qt.Key_Shift);
-            verify(!line.keyActed, "Shift alone, though the ask takes every key");
             keyRelease(Qt.Key_Shift);
+            compare(answered.count, 0, "Shift alone answers no ask");
+            compare(line.keysTaken, taken, "Shift alone under an ask is no key taken");
+            compare(root.passedOn, before, "Shift alone under an ask is passed on to nothing");
         }
 
         // Counted as a key, or left to the field beneath the line, Ctrl's
@@ -341,6 +358,10 @@ Item {
             compare(root.passedOn, before, "a modifier alone, on the find and in normal");
             // toNormal's own key is the one counted between.
             compare(line.keysTaken, taken + 1, "a modifier alone is no key taken");
+            // A key that's none of the line's is left for what holds it, so
+            // the count above could have moved.
+            keyClick(Qt.Key_F5);
+            verify(root.passedOn > before, "a key the line leaves is passed on");
         }
 
         function test_aColonOpeningTheCommandLineActs() {

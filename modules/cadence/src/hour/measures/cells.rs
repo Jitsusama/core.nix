@@ -266,23 +266,31 @@ fn read(session: &Value) -> Option<Cell<'_>> {
 
 /// Whether nothing keeps `session` to start again, though its presence
 /// may still say it parked: the node calls it ended and holds it under no
-/// hold, and the pi host it last named, on this machine, has a roster
-/// read that holds it no more. A host's roster is what it starts again,
-/// and a session leaves it only by a close or a release. At 17:10 on 9
+/// hold, the pi host it last named, on this machine, has a roster read
+/// that holds it no more, and no other roster read here holds it. A
+/// host's roster is what it starts again, and a session leaves it only
+/// by a close, a release or a move to another host, which adopts its
+/// log while its presence may still name the host it left. At 17:10 on 9
 /// December 3MYKT4 was named parked on a concluded quest for the second
 /// hour, its presence of 2 December saying parked under a host whose
 /// roster held 19 others and not it: no question would wake it, and
 /// nothing was left to end. A session on another machine, one whose
 /// host's roster is torn or kept nowhere, one the node gives no id and
 /// one naming no host are left as their presences say, since nothing
-/// read here rules out that they start again.
+/// read here rules out that they start again. Another host's roster
+/// torn mid-rewrite keeps nothing here: it is whole again within the
+/// hour, and taking it as a keeper would name 3MYKT4 parked once more
+/// each time any roster was caught mid-write.
 fn dropped(session: &Value, here: &Here) -> bool {
     let kept = |host: &str| {
-        let mut ids = ["id", "conversation"]
+        let ids: Vec<&str> = ["id", "conversation"]
             .iter()
             .filter_map(|name| session[*name].as_str())
-            .peekable();
-        ids.peek().is_none() || ids.any(|id| here.rosters.holds(host, id))
+            .collect();
+        ids.is_empty()
+            || ids
+                .iter()
+                .any(|id| here.rosters.holds(host, id) || !here.rosters.holders(id).is_empty())
     };
     session["state"] == "ended"
         && session["held"].is_null()
@@ -2461,28 +2469,39 @@ pub(super) mod tests {
         let background = Some("work-background");
         let mut unnamed = parked("NOID01", HERE, background, None);
         unnamed["id"] = Value::Null;
+        // Kept under the name the node gives its conversation.
+        let mut talked = parked("CONV01", HERE, background, None);
+        talked["conversation"] = json!("talk-CONV01");
+        // Not ended by the node, which says nothing of its roster.
+        let mut idle = parked("IDLE01", HERE, background, None);
+        idle["state"] = json!("idle");
         let answers = [answer(&[
             parked("KEPT01", HERE, background, None),
             parked("DROP01", HERE, background, None),
-            parked("HELD01", HERE, None, Some("5414895d")),
+            // Moved to another host here, its presence naming the first.
+            parked("MOVED1", HERE, background, None),
             parked("HELD02", HERE, background, Some("0a1b2c3d")),
             parked("AWAY01", "elsewhere", background, None),
-            parked("TORN01", HERE, Some("work-attended"), None),
+            parked("TORN01", HERE, Some("play-background"), None),
             parked("LOST01", HERE, Some("gone-background"), None),
             parked("BARE01", HERE, None, None),
             unnamed,
+            talked,
+            idle,
         ])];
         let shorts = [
-            "KEPT01", "DROP01", "HELD01", "HELD02", "AWAY01", "TORN01", "LOST01", "BARE01",
-            "NOID01",
+            "KEPT01", "DROP01", "MOVED1", "HELD02", "AWAY01", "TORN01", "LOST01", "BARE01",
+            "NOID01", "CONV01", "IDLE01",
         ];
         let quests = shorts.map(|short| quest_of(short, "concluded", "someday", None));
+        let held = |ids: &[&str]| Some(ids.iter().map(|id| (*id).to_owned()).collect());
         let rosters = Rosters(BTreeMap::from([
             (
                 "work-background".to_owned(),
-                Some(BTreeSet::from(["id-KEPT01".to_owned()])),
+                held(&["id-KEPT01", "talk-CONV01"]),
             ),
-            ("work-attended".to_owned(), None),
+            ("work-attended".to_owned(), held(&["id-MOVED1"])),
+            ("play-background".to_owned(), None),
         ]));
         let here = Here {
             name: HERE,
@@ -2498,11 +2517,14 @@ pub(super) mod tests {
         assert_eq!(
             said,
             [
-                "KEPT01", "HELD01", "HELD02", "AWAY01", "TORN01", "LOST01", "BARE01", "NOID01"
+                "KEPT01", "MOVED1", "HELD02", "AWAY01", "TORN01", "LOST01", "BARE01", "NOID01",
+                "CONV01", "IDLE01"
             ],
-            "a cell its host's roster dropped, held by nothing, was still said parked; or \
-             one a roster or a hold keeps, one on another machine, one whose host's \
-             roster is torn or kept nowhere, or one naming no host or no id went unsaid"
+            "a cell every roster here dropped, held by nothing, was still said parked; or \
+             one a roster of its host's or another's keeps, by its id or its \
+             conversation, one a hold keeps, one on another machine, one whose host's \
+             roster is torn or kept nowhere, one naming no host or no id, or one the \
+             node doesn't call ended went unsaid"
         );
     }
 

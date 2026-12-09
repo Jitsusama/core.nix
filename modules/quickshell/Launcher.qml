@@ -6726,7 +6726,7 @@ Scope {
     property real keyHeardAt: -Infinity
     property real keyDoneAt: -Infinity
     // Which of the prompt's keys that was, and whether it only moved, as
-    // the prompt said of it (Held.movedSaid), so a modifier alone after
+    // the prompt said of it (Held.movedSaid), so a letter typed after
     // it, clearing the prompt's word, leaves its move standing.
     property int keyHeardKeys: 0
     property bool keyHeardMoved: false
@@ -7357,8 +7357,8 @@ Scope {
         // screen heard within keyedWithin of the work of the key the clock
         // is timed from, that key not a move (Pacing.keyed). A key that
         // acted on nothing leaves the clock at the key before, as the
-        // prompt reads it; KeyActs.acts keeps the whole list, among them a
-        // modifier alone, a letter typed into the find, a caret move or an
+        // prompt reads it; KeyActs.acts keeps the whole list, among them
+        // a letter typed into the find, a caret move or an
         // edit, a count or a sequence begun, and a key that only says a
         // word. So such an act stays his across one, and only a key that
         // acted ends it. A change heard past keyedWithin or after a move,
@@ -8748,7 +8748,8 @@ Scope {
     // it was timed before its ask, is journalled, naming it only where it's
     // Return or Enter, whether or not reports are on, as none can answer
     // yes (Confirm.letBy); a key that answers is said by the answer alone,
-    // and a modifier alone, early to every ask, isn't journalled.
+    // and a key with no name, early to every ask, isn't journalled; a
+    // modifier alone never comes here (Prompt.qml's modalKey).
     function answerAsk(key, at) {
         const ask = asked;
         const said = askSaid(key, at);
