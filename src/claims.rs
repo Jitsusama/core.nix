@@ -37,7 +37,9 @@
 //! so what is left is a session started elsewhere that this node
 //! never heard of again, and what removes a tree weighs that by
 //! what a carry leaves in its quest's handover here, which isn't
-//! read here. A claim that can't be read,
+//! read here and is no proof: a handover cleared away before the
+//! end was noted says nothing of a session that left alive, so one
+//! that is gone keeps its tree. A claim that can't be read,
 //! or names no tree or no session, keeps its tree too: the node can
 //! say nothing of it. And a tree is one thing however many claims
 //! name it by one path: one a claim keeps, one within it and one it

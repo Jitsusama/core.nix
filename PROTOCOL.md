@@ -18435,8 +18435,12 @@ says anything of its session, so what such an end may still hide is a
 session a carry started elsewhere of which this node has heard nothing
 since. What removes a `lesser` tree first finds no done file and no
 start mark of that session in its quest's handover on this machine,
-keeps the tree where that can't be read, and keeps one where git shows
-work that clone alone holds; this says `lesser` and reads none of it.
+keeps the tree where that handover is gone or can't be read, and keeps
+one where git shows work that clone alone holds; this says `lesser` and
+reads none of it. That reading is needed and is no proof: a handover
+cleared away and made again before the end was noted shows no carry of
+a session that left alive, so what a remover may take by it is for the
+one that answers for this machine's safety to say of that remover.
 Else it is `kept` by the first of these that holds of its claim or
 of a session it names: `unread`, a claim that isn't a file of JSON of a
 megabyte at most, or names no tree by a path below the root with no `..`
