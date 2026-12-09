@@ -3345,7 +3345,7 @@ fn refusal<'a>(described: &str, said: Option<&'a refused::Said>, unheard: bool) 
 /// drop and be told it dropped: nothing asks so today. And a
 /// rest goes with the way that waits on it ([`Forgets`]), which
 /// while another way to the machine is kept leaves its dial
-/// awaited ([`link::at_rest::AtRest::kept_by`]).
+/// awaited ([`link::at_rest::AtRest::kept`]).
 async fn keep_linked(
     dial: Arc<impl Dial>,
     store: impl Store,
@@ -3358,7 +3358,10 @@ async fn keep_linked(
     let _forgets = Forgets(at_rest.clone(), Arc::clone(&dial));
     // Let go ahead of what forgets, so a way kept no longer isn't
     // counted among those that may yet bring the machine's link.
-    let mut keeps: Option<link::at_rest::Way> = None;
+    let mut keeps = {
+        let dial = Arc::clone(&dial);
+        Some(at_rest.kept(move || dial.machine()))
+    };
     loop {
         let mut up = Box::pin(keep_up(
             Arc::clone(&dial),
@@ -3387,9 +3390,6 @@ async fn keep_linked(
             }
         };
         drop(up);
-        if keeps.as_ref().is_none_or(|way| way.machine() != machine) {
-            keeps = Some(at_rest.kept_by(&machine));
-        }
         // Each way marks as it drops what it kept: two ways to one
         // machine are one link, and the claim is free only once the
         // way that carried it has dropped, which may be after the way
@@ -3413,7 +3413,7 @@ async fn keep_linked(
             // Its rest goes with what named it, and the link's own
             // ending says the rest.
             () = whose.unnamed() => {
-                keeps = None;
+                drop(keeps.take());
                 at_rest.forget(&machine);
             }
         }
@@ -3427,9 +3427,10 @@ async fn keep_linked(
 /// dropped the first link of a room made again under its name.
 ///
 /// Where two ways reach one machine, the one kept no longer forgets
-/// the rest the other waits on, and the other dials at once with no
-/// line of the dial: the machine is linked again early, which costs a
-/// link, and no rest stands that a way gone might have held alone.
+/// the rest the other waits on, and the other dials at once, the
+/// dial said in its one line ([`link::at_rest::AtRest::forget`]):
+/// the machine is linked again early, which costs a link, and no
+/// rest stands that a way gone might have held alone.
 struct Forgets<D: Dial>(link::at_rest::AtRest, Arc<D>);
 
 impl<D: Dial> Drop for Forgets<D> {
@@ -3447,7 +3448,7 @@ impl<D: Dial> Drop for Forgets<D> {
 /// whose link it is to mark; [`UNMARKED`] where the machine's record
 /// doesn't read as no ready one's after ([`read_unready`]): it
 /// couldn't be written, or can't be read, or the claim couldn't be
-/// asked for and no record read shows another way marked it, each
+/// asked for and its records don't read unready already, each
 /// said.
 fn rest_marked(store: &impl Store, machine: &str, at: i64) -> &'static str {
     match store.claim(machine) {
@@ -3469,9 +3470,10 @@ fn rest_marked(store: &impl Store, machine: &str, at: i64) -> &'static str {
             said!("couldn't claim {machine} to mark it out of reach: {error}");
             // Two ways to one machine each mark as they drop: where
             // the other marked it, this way's claim failing takes
-            // nothing back (council 000026: F50). Only a record read
-            // shows that: one that said nothing of itself here was
-            // marked by no way (VTE40Q's row dcf62caf).
+            // nothing back (council 000026: F50). All that is read of
+            // that is its records, unready already: one that said
+            // nothing of itself here was marked by no way (VTE40Q's
+            // row dcf62caf).
             if read_unready(store, machine) == Some(true) {
                 "it reads out of reach already"
             } else {
@@ -3487,13 +3489,31 @@ fn rest_marked(store: &impl Store, machine: &str, at: i64) -> &'static str {
 /// machine is ready: a session may write a record under any name,
 /// and one written unready ahead of the machine's own had it read
 /// marked while its own read ready still (council 000031: F15).
+///
+/// The mark writes the machine's own record alone, so one of
+/// several that reads ready still is a record nothing here will
+/// write, and the machine's rest can't be marked for as long as it
+/// stands: said, since nothing else names the cause, and a rest
+/// asked each hour cut the link each hour with no line of why
+/// (council 000032: F3, F12, F17).
 fn read_unready(store: &impl Store, machine: &str) -> Option<bool> {
     let machines = store.machines();
-    let mut read = (machines.iter())
+    let read: Vec<Readiness> = (machines.iter())
         .filter(|one| one.name == machine)
-        .peekable();
-    read.peek()?;
-    Some(read.all(|one| one.state != Readiness::Ready))
+        .map(|one| one.state)
+        .collect();
+    if read.is_empty() {
+        return None;
+    }
+    let unready = read.iter().all(|state| *state != Readiness::Ready);
+    if !unready && read.len() > 1 {
+        said!(
+            "{machine} is said by {} records here, and one reads ready still: its rest can't \
+             be marked while a record under its name stands beside its own",
+            read.len()
+        );
+    }
+    Some(unready)
 }
 
 /// Whether `machine` said nothing of itself here at all, so nothing
