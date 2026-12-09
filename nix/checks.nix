@@ -50,7 +50,10 @@ let
   # under each awk, laid in a repository of its own since the tree built
   # here is none: a line there that names a file for the compiler with no
   # string sets every pin of every change aside, and on 9 December 2026 one
-  # landed with nothing a merge waits for saying so.
+  # landed with nothing a merge waits for saying so. Every file of the tree
+  # goes into that repository, the ones its own .gitignore names as well,
+  # and the check counts them: a file the build compiles and the reader
+  # never saw would pass as read.
   gateTools = [
     pkgs.git
     pkgs.shellcheck
@@ -80,9 +83,16 @@ let
       PATH="$TMPDIR/bwk:$PATH" bash scripts/red-first-test.sh scripts/red-first.sh
       cp -r . "$TMPDIR/read"
       git -C "$TMPDIR/read" init -q -b main
-      git -C "$TMPDIR/read" add -A
+      git -C "$TMPDIR/read" add -A --force
       git -C "$TMPDIR/read" -c user.name=check -c user.email=check@localhost \
         -c commit.gpgsign=false commit -q -m 'the tree as it is built'
+      kept=$(git -C "$TMPDIR/read" ls-tree -r --name-only HEAD | wc -l)
+      laid=$(find "$TMPDIR/read" -path "$TMPDIR/read/.git" -prune -o \
+        \( -type f -o -type l \) -print | wc -l)
+      if [[ "$kept" != "$laid" ]]; then
+        echo "the repository the red-first check's reader is asked of keeps $kept of the tree's $laid files, so a line in the rest would pass unread"
+        exit 1
+      fi
       (cd "$TMPDIR/read" && bash scripts/red-first.sh --reads HEAD)
       (cd "$TMPDIR/read" && PATH="$TMPDIR/bwk:$PATH" bash scripts/red-first.sh --reads HEAD)
       ${pkgs.lib.optionalString (static != null) ''
