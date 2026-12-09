@@ -435,6 +435,7 @@
         "shownAgain": "it was shown again since, so nothing was sent \u00b7 it's listed as it now reads",
         "shownAnswered": "it was shown again since and that was answered, so nothing was sent",
         "offList": "it isn't on your list any more, so nothing was sent",
+        "answeredAlready": "it was answered already, so nothing was sent",
         "asksYou": "asks you",
         "outOfReach": "out of reach",
         "followsUnsaid": "it doesn't say what follows",
