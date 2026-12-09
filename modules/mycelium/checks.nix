@@ -1417,9 +1417,10 @@ onLinux {
       );
 
   # Only a machine told a reader hands its home realm's node one, as the
-  # one JSON list the node reads a command from. A machine told nothing
+  # one JSON list the node reads a command from. A machine told none
   # hands none, so its node answers each search of what sessions wrote as
-  # unread, and a further realm's node is handed none either way. A
+  # unread, and a further realm's node is handed none either way; pi's
+  # module tells a Linux workstation its own (../pi/recall-reader). A
   # reader named by no path is refused, as is a list of no words or a
   # word a unit or a shell would read as more than a word, and a node
   # built from a source that names no such flag isn't told, with the
@@ -1489,7 +1490,9 @@ onLinux {
         && warned recalling == [ ]
         && at != null
         && lib.elemAt macWords (at + 1) == words
-        && !(hands linuxNode)
+        # pi tells a Linux workstation in a realm its own reader
+        # (../pi/recall-reader), so one told none is one that says so.
+        && !(hands (nodeTold null))
         && !(hands otherNode)
         && !(lib.elem "--recalls-with" macNode)
         && !refused (linux links)
@@ -11047,9 +11050,12 @@ onLinux {
         # login alone, read in `recall` itself. The rest
         # is by its comment and that of `Given`, with
         # src/node/recall.rs not read: it runs the words
-        # `--recalls-with` gives; given none, as by every
-        # file of core, it runs nothing and answers each
-        # session asked of this machine as unread; and a
+        # `--recalls-with` gives; given none, as on a Mac
+        # and in a further realm, it runs nothing and
+        # answers each session asked of this machine as
+        # unread, where pi's module now hands a Linux
+        # machine's home realm's node the store's own
+        # reader (modules/pi/recall-reader); and a
         # session the record shows on another machine is
         # unread whatever it is given, no link carrying
         # a recall. Core's portal asks it of cells on
@@ -11094,10 +11100,13 @@ onLinux {
         # core starts is handed one; a word built from
         # parts would pass it, and no check holds it.
         # `--recalls-with` is said by recalls.nix too,
-        # which hands it only where a machine sets
-        # `recallsWith`; no file of core sets it, by the
-        # same search, and a machine that sets nothing is
-        # held to hand none by
+        # which hands it only where `recallsWith` is
+        # set. One file of core sets it, by the same
+        # search: modules/pi/recall-reader/home.nix, as
+        # a default, on a Linux machine in a realm whose
+        # node is built at this lock's revision, which
+        # pi-hands-mycelium-its-reader holds; a machine
+        # that says none is held to hand none by
         # mycelium-recalls-only-where-told.
         # src/node/link_end.rs changes, read: a
         # refusal quotes the session it names, and says
