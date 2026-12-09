@@ -336,10 +336,36 @@ QtObject {
         expect("a pick for a member's name is kept in its table alone, as any is",
             [shared, Object.keys(typedAny), typedAny.constructor["program:members"]],
             [false, ["__proto__", "constructor"], { n: 2, c: 2, t: 5 }]);
-        const reread = Rank.byTyped(JSON.parse(JSON.stringify(typedAny)));
+        // Read as Picks.qml reads its files (Fading.js's readTyped). The case
+        // made the table itself before, so the shell's own read could be made
+        // plain and every case stood: what a plain one loses is the first pick
+        // for a member's name after a start, so each file's table takes one
+        // and says what its file would then keep.
+        const unread = [];
+        const reread = Fading.readTyped(JSON.stringify(typedAny), () => unread.push("kept"));
         expect("and read back from its file",
-            [Object.keys(reread), reread["__proto__"]["program:members"]],
-            [["__proto__", "constructor"], { n: 2, c: 2, t: 5 }]);
+            [Object.keys(reread), reread["__proto__"]["program:members"], unread],
+            [["__proto__", "constructor"], { n: 2, c: 2, t: 5 }, []]);
+        const afresh = ["", "{}", "null", "7", "{ torn"].map(text => {
+            const table = Fading.readTyped(text, () => unread.push(text));
+            Fading.pickedFor(table, "constructor", "program:members",
+                { now: 5, halfLife: 14 * day });
+            return JSON.stringify(table);
+        });
+        const keeps = JSON.stringify({ constructor: { "program:members": { n: 1, c: 1, t: 5 } } });
+        const onObject = Object["program:members"] !== undefined;
+        delete Object["program:members"];
+        expect("a file empty, holding no table or torn starts afresh, only the torn one told",
+            [afresh, unread, onObject], [Array(5).fill(keeps), ["{ torn"], false]);
+        // A pick a half-life after the last counts those before it half, and
+        // every pick whole: all at one instant, as the picks above are, the
+        // count read the same with the fading left out.
+        const fading = Rank.byTyped({});
+        for (const now of [5, 5, 5 + 14 * day])
+            Fading.pickedFor(fading, "fade", "program:members",
+                { now: now, halfLife: 14 * day });
+        expect("a pick a half-life on counts those before it half, each still counted",
+            fading.fade["program:members"], { n: 2, c: 3, t: 5 + 14 * day });
         const memberRows = { "program:members": 1 };
         expect("kept through a forgetting",
             Object.keys(Rank.forget(reread, memberRows, 6, 14 * day)),
