@@ -119,10 +119,11 @@ async fn a_presence_whose_session_reads_as_a_sources_name_is_refused() {
     let worker = dir.path().join("worker").join("socket");
     let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
     tokio::task::spawn_blocking(move || {
-        let mut present = Client::connect(&worker);
+        // A connection whose first presence is refused is ended, so
+        // each is said on one of its own.
         for session in ["kelp@kestrel", "@kelp"] {
             let said = json!({"Presence": {"presence": presence(session, "7WRKR1")}});
-            let refused = present.ask(&said);
+            let refused = Client::connect(&worker).ask(&said);
             assert!(
                 refused["Err"]
                     .as_str()
@@ -132,7 +133,7 @@ async fn a_presence_whose_session_reads_as_a_sources_name_is_refused() {
         }
         let said = json!({"Presence": {"presence": presence("01b2", "7WRKR1")}});
         assert_eq!(
-            present.ask(&said),
+            Client::connect(&worker).ask(&said),
             json!({"Ok": "Present"}),
             "a session's own id is held as before"
         );
