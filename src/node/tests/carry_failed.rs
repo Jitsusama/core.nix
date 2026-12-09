@@ -2274,3 +2274,67 @@ async fn a_session_started_from_since_the_stop_is_brought_back_by_no_look() {
         told.text
     );
 }
+
+// A line of the record names files here by its quest and its
+// session, and a line is whatever was written to the file: one that
+// names no quest's id has no session looked for here, and whoever
+// is told hears that.
+#[tokio::test]
+async fn a_kept_line_that_names_no_quest_brings_none_back_at_the_look() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _session, began) = carried_on(dir.path(), "node@skiff");
+    started_by(&skiff, "KESTRL");
+    let kept = fs::read_to_string(&skiff.carries).expect("its record reads");
+    let mut line: Value = serde_json::from_str(kept.trim()).expect("its one line");
+    line["quest"] = json!("../harbour");
+    fs::write(&skiff.carries, line.to_string() + "\n").expect("its record is written");
+    failed_and_stopped(&skiff, began, Some("it failed"));
+    skiff.settle_carries();
+    let told = said_to(&skiff, "KESTRL");
+    let [told] = told.as_slice() else {
+        panic!("its starter is told once: {told:?}");
+    };
+    let words = " Nothing was started on tern, and HARBOR doesn't run again here, on skiff: \
+                 the line this node keeps of its carry names no quest or no session it can \
+                 look for here.";
+    assert!(told.text.ends_with(words), "{words}: {}", told.text);
+    assert!(
+        !dir.path().join("given").exists(),
+        "no holder is given anything to start"
+    );
+}
+
+// Where the node started again finds nothing to do here of such a
+// carry, as of a session that never left for it, it says what it
+// said before any look brought one back: the session may rest
+// closed here, and where to look.
+#[tokio::test]
+async fn a_look_that_finds_nothing_to_do_here_says_the_session_may_rest_closed() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _session, began) = carried_on(dir.path(), "node@skiff");
+    orchestrated(&mut skiff, dir.path());
+    let scratch = skiff.scratch.clone().expect("it shares a scratch");
+    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    fs::remove_file(handover.join("s-harbour.done.json")).expect("it never left");
+    let said = failed_and_stopped(&skiff, began, Some("it failed"));
+    skiff.settle_carries();
+    tokio::time::timeout(PATIENCE, told_of(&skiff, began))
+        .await
+        .expect("it tells once it has looked");
+    let told = said_to(&skiff, "WCJQSG");
+    let [told] = told.as_slice() else {
+        panic!("its orchestrator is told once: {told:?}");
+    };
+    let words = format!(
+        "This machine's node was stopped before it told of a carry it kept as failed at \
+         {said}, and tells of it now that it runs again. The carry of HARBOR ({QUEST}, which \
+         you orchestrate) to tern, ordered by skiff's node to ease that machine, failed at \
+         its push step, and this machine's node carries it no further: it failed HARBOR may \
+         rest closed here, on skiff: `mycelium sessions` shows where it runs."
+    );
+    assert_eq!(told.text, words);
+    assert!(
+        !dir.path().join("given").exists(),
+        "no holder is given anything to start"
+    );
+}
