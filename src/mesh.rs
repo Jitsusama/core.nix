@@ -492,6 +492,12 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         .filter(|id| !crate::networks::woven::fed_by(id));
     let named = (said.addresses.into_iter()).find(|name| crate::forage::is_address(name));
     let address = named.or(by_id)?;
+    // What a link last carried is the count now only while the session
+    // lives within reach: of one ended, or on a machine out of reach, it
+    // is not known, and the way that dropped is what closes a window.
+    let there = (presence.elsewhere.as_ref())
+        .filter(|_| presence.lives && presence.unreachable_since.is_none())
+        .and_then(|_| joined_as(&presence.body));
     Some(Session {
         id: said.session,
         address,
@@ -545,6 +551,11 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         starter_quest: None,
         made_by: None,
         asked_by: None,
+        // Its own machine's holders count the terminals joined to them; a
+        // link writes what another machine's holder counts into its
+        // presence, beside the held id and only with one.
+        joined: there.as_ref().map(|there| there.0),
+        unjoined_since: there.and_then(|there| there.1),
         attach: None,
         host: said.hosted["host"].as_str().map(str::to_owned),
         conversation: said.hosted["conversation"].as_str().map(str::to_owned),
@@ -561,6 +572,31 @@ pub const HELD_AS: &str = "heldAs";
 /// the session's starter into, as that machine's node's book of starts
 /// names it.
 pub const STARTED_BY_AS: &str = "startedByAs";
+
+/// The field of a presence carried from another machine that the link
+/// which sends it writes what the session's holder counts into: how many
+/// terminals are `joined` to it now and, while none is, the
+/// `unjoined_since` it says.
+pub const JOINED_AS: &str = "joinedAs";
+
+/// What `body`, a presence carried from another machine, says its
+/// session's holder counts: how many terminals are joined to it and,
+/// while none is, since when. None where the link named no holder for
+/// it, where the count is no whole number a holder could count, and of
+/// a node from before the count, each read as not known. A time that is
+/// none is left out, the count kept.
+fn joined_as(body: &Value) -> Option<(u32, Option<String>)> {
+    body.get(HELD_AS)?.as_str()?;
+    let said = body.get(JOINED_AS)?;
+    let joined = u32::try_from(said.get("joined")?.as_u64()?).ok()?;
+    let since = said
+        .get("unjoined_since")
+        .filter(|_| joined == 0)
+        .and_then(Value::as_str)
+        .and_then(|since| since.parse::<jiff::Timestamp>().ok())
+        .map(|since| since.to_string());
+    Some((joined, since))
+}
 
 /// What is held here that holds this machine's session: the holder whose
 /// program is the session's own process, as a session started with
@@ -1437,6 +1473,97 @@ mod tests {
         );
     }
 
+    // Joel, 9 December 2026: sessions of his on other machines lost
+    // their windows and nothing here said which. The link that sends a
+    // held session's presence writes what its holder counts beside the
+    // held id, and the session made of it says so.
+    #[test]
+    fn a_session_held_elsewhere_says_what_its_holder_counts_joined() {
+        let presence = |more: Value| {
+            let mut body = json!({"session": "01a1", "addresses": ["KESTRL"],
+                "at": "2026-12-09T04:00:00Z"});
+            let fields = body.as_object_mut().expect("an object");
+            fields.extend(more.as_object().expect("an object").clone());
+            Presence {
+                session: "01a1".to_owned(),
+                body: body.into(),
+                elsewhere: Some("kestrel".to_owned()),
+                lives: true,
+                unreachable_since: None,
+            }
+        };
+        let says = |more: Value| {
+            let read = session(&presence(more), "skiff").expect("a presence reads");
+            let said = serde_json::to_value(read).expect("a record");
+            (
+                said.get("joined").cloned(),
+                said.get("unjoined_since").cloned(),
+            )
+        };
+        let since = "2026-12-09T03:30:00Z";
+        assert_eq!(
+            says(json!({"heldAs": "5e551011",
+                "joinedAs": {"joined": 0, "unjoined_since": since}})),
+            (Some(json!(0)), Some(json!(since))),
+            "nobody joined, and since when"
+        );
+        assert_eq!(
+            says(json!({"heldAs": "5e551011",
+                "joinedAs": {"joined": 2, "unjoined_since": since}})),
+            (Some(json!(2)), None),
+            "a time is said only while none is joined"
+        );
+        assert_eq!(
+            says(json!({"heldAs": "5e551011",
+                "joinedAs": {"joined": 0, "unjoined_since": "a while"}})),
+            (Some(json!(0)), None),
+            "a time that is none is left out, the count kept"
+        );
+        for unknown in [
+            json!({"heldAs": "5e551011"}),
+            json!({"joinedAs": {"joined": 0, "unjoined_since": since}}),
+            json!({"heldAs": "5e551011", "joinedAs": {"joined": -1}}),
+            json!({"heldAs": "5e551011", "joinedAs": {"joined": "none"}}),
+            json!({"heldAs": "5e551011", "joinedAs": 0}),
+        ] {
+            assert_eq!(says(unknown.clone()), (None, None), "not known: {unknown}");
+        }
+        let counted = json!({"heldAs": "5e551011", "joinedAs": {"joined": 1}});
+        for (gone, why) in [
+            (
+                Presence {
+                    unreachable_since: Some(1_796_789_000_000),
+                    ..presence(counted.clone())
+                },
+                "a machine out of reach",
+            ),
+            (
+                Presence {
+                    lives: false,
+                    ..presence(counted.clone())
+                },
+                "a session that ended",
+            ),
+        ] {
+            let said = serde_json::to_value(session(&gone, "skiff")).expect("a record");
+            assert_eq!(
+                (said.get("joined"), said.get("unjoined_since")),
+                (None, None),
+                "the last count heard of {why} is not the count now, so is not known"
+            );
+        }
+        let own = Presence {
+            elsewhere: None,
+            ..presence(json!({"heldAs": "5e551011", "joinedAs": {"joined": 0}}))
+        };
+        let own = serde_json::to_value(session(&own, "skiff")).expect("a record");
+        assert_eq!(
+            own.get("joined"),
+            None,
+            "its own machine's holders are read where they run, never from a presence"
+        );
+    }
+
     #[test]
     fn a_session_says_what_it_does_next_leaving_it_out_when_it_cant_be_read() {
         let presence = |doing: Value| Presence {
@@ -1647,6 +1774,8 @@ mod tests {
             pid,
             parked: false,
             since: "2026-10-28T23:00:00Z".to_owned(),
+            joined: None,
+            unjoined_since: None,
             windows: Vec::new(),
         };
         let here = [held("5b992038", 4242), held("0d1e2f3a", 77)];
@@ -1680,6 +1809,8 @@ mod tests {
         );
         let parked = Held {
             parked: true,
+            joined: None,
+            unjoined_since: None,
             windows: vec![Window {
                 terminal: "kitty".to_owned(),
                 id: "4".to_owned(),
@@ -1724,6 +1855,8 @@ mod tests {
             pid,
             parked,
             since: "2026-10-28T23:00:00Z".to_owned(),
+            joined: None,
+            unjoined_since: None,
             windows: Vec::new(),
         };
         let presence = |state: &str| Presence {
@@ -1778,6 +1911,8 @@ mod tests {
             pid: 4242,
             parked: false,
             since: "2026-10-28T23:00:00Z".to_owned(),
+            joined: None,
+            unjoined_since: None,
             windows: Vec::new(),
         }];
         assert_eq!(
@@ -1810,6 +1945,8 @@ mod tests {
             pid: 4242,
             parked: false,
             since: "2026-10-28T23:00:00Z".to_owned(),
+            joined: None,
+            unjoined_since: None,
             windows: Vec::new(),
         }];
         (presence, here)
@@ -1939,6 +2076,8 @@ mod tests {
             pid: 77,
             parked: false,
             since: "2026-11-11T02:00:00Z".to_owned(),
+            joined: None,
+            unjoined_since: None,
             windows: Vec::new(),
         };
         let attach = [

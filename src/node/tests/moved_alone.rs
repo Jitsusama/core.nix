@@ -300,6 +300,83 @@ async fn a_session_whose_hold_another_window_joins_is_made_again_and_stays_held(
     );
 }
 
+/// Has the hold `id` in `dir`'s held folder count `joined` terminals
+/// joined to it, and say `since` as when the last left, the rest of
+/// its record as it was.
+fn counting(dir: &Path, id: &str, joined: u32, since: Option<&str>) {
+    let path = dir.join("held").join(format!("{id}.json"));
+    let said = fs::read(&path).expect("its record");
+    let mut record: Value = serde_json::from_slice(&said).expect("a record");
+    record["joined"] = joined.into();
+    record["unjoined_since"] = since.into();
+    let record = serde_json::to_vec(&record).expect("a record");
+    fs::write(path, record).expect("its record written");
+}
+
+// Joel, 9 December 2026: two sessions of his held on other machines
+// lost their windows, and nothing said which they were. `window` names
+// only a window that said which it is, which one joined from another
+// machine doesn't, so a session with nobody on it and one with a
+// window open elsewhere said the same.
+#[tokio::test]
+async fn a_session_says_how_many_terminals_its_hold_counts_and_is_made_again_as_that_moves() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    three(&store);
+    holds(dir.path(), "w2", 7002, &["pi"]);
+    let skiff = judged(dir.path(), &store);
+    let says = |skiff: &Shared<Memory>, id: &str| {
+        let said = serde_json::to_value(held_as(skiff, id)).expect("a record");
+        (
+            said.get("joined").cloned(),
+            said.get("unjoined_since").cloned(),
+        )
+    };
+    assert_eq!(
+        says(&skiff, "s-2"),
+        (None, None),
+        "a hold from before the count"
+    );
+
+    counting(dir.path(), "w2", 0, Some(AT));
+    assert_eq!(
+        judged_again(&skiff),
+        (1, 1),
+        "its hold counts nobody joined"
+    );
+    assert_eq!(
+        says(&skiff, "s-2"),
+        (Some(json!(0)), Some(json!(AT))),
+        "so it says none is, and since when"
+    );
+    assert_eq!(
+        says(&skiff, "s-1"),
+        (None, None),
+        "one no holder keeps says neither"
+    );
+
+    counting(dir.path(), "w2", 2, None);
+    assert_eq!(
+        judged_again(&skiff),
+        (1, 1),
+        "two joined it, saying no window"
+    );
+    assert_eq!(
+        says(&skiff, "s-2"),
+        (Some(json!(2)), None),
+        "so it says two"
+    );
+
+    counting(dir.path(), "w2", 1, Some(AT));
+    assert_eq!(judged_again(&skiff), (1, 1), "one left");
+    assert_eq!(
+        says(&skiff, "s-2"),
+        (Some(json!(1)), None),
+        "a time is said only while none is joined"
+    );
+    assert_eq!(judged_again(&skiff), (0, 0), "and then it stands");
+}
+
 // The link that reached a session elsewhere goes: the words that
 // joined it were that link's, so it is made again and nothing joins
 // it. The link here goes once it has taken a run.

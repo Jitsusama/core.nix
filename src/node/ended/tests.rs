@@ -41,6 +41,8 @@ fn session(id: &str, machine: &str, state: State, presence: Value) -> Session {
         starter_quest: None,
         made_by: None,
         asked_by: None,
+        joined: None,
+        unjoined_since: None,
         attach: None,
         host: None,
         conversation: None,

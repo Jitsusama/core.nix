@@ -153,6 +153,9 @@ pub struct Said {
     pub held: Option<String>,
     /// Who started it, as its node's book names them.
     pub started_by: Option<String>,
+    /// What its holder counts of the terminals joined to it, as it
+    /// goes under the link's own field of its body.
+    pub joined: Option<Value>,
     /// Whether its leases moved as it went, so the next change a far end
     /// reads goes at once rather than on the pace.
     leases_moved: bool,
@@ -179,9 +182,17 @@ impl Said {
             leases,
             held,
             started_by,
+            joined: None,
             leases_moved: false,
             judged: None,
         }
+    }
+
+    /// This, its holder counting `joined` of the terminals joined to it.
+    #[must_use]
+    pub fn joined(mut self, joined: Option<Value>) -> Self {
+        self.joined = joined;
+        self
     }
 
     /// Marks that a link judges this by `whole`, its session's
@@ -223,6 +234,7 @@ impl Said {
                 if before.leases != self.leases
                     || before.held != self.held
                     || before.started_by != self.started_by
+                    || before.joined != self.joined
                     || (!Arc::ptr_eq(&before.body, &self.body)
                         && ROUTED
                             .iter()

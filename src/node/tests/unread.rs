@@ -34,6 +34,8 @@ async fn a_hold_whose_record_is_longer_than_is_read_is_ended_for_the_person_alon
         pid: P5353,
         parked: false,
         since: "2026-12-08T04:15:00Z".to_owned(),
+        joined: None,
+        unjoined_since: None,
         windows: Vec::new(),
     };
     let mut long = serde_json::to_vec(&record).expect("a record");

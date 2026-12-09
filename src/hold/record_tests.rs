@@ -19,6 +19,8 @@ fn holds(dir: &Path, id: &str, long: usize) {
         pid: std::process::id(),
         parked: false,
         since: "2026-11-23T13:11:00Z".to_owned(),
+        joined: None,
+        unjoined_since: None,
         windows: Vec::new(),
     };
     let mut record = serde_json::to_vec(&one).expect("a record");

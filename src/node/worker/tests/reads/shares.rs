@@ -37,6 +37,8 @@ fn in_hold(dir: &Path, id: &str, program: u32) -> Shared<Memory> {
         pid: program,
         parked: false,
         since: "2026-11-28T06:00:00Z".to_owned(),
+        joined: None,
+        unjoined_since: None,
         windows: Vec::new(),
     };
     let record = serde_json::to_vec(&keeps).expect("a record");

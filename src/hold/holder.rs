@@ -666,6 +666,7 @@ pub async fn hold(
         Some(_) => None,
         None => Some(start(&command, FIRST_SIZE)?),
     };
+    let since = jiff::Timestamp::now().to_string();
     let held = Held {
         id: holding.id.to_owned(),
         command: holding.command.to_vec(),
@@ -678,7 +679,11 @@ pub async fn hold(
         // One waiting for its turn runs no process yet, and a key wakes
         // it, as a parked one.
         parked: first.is_none(),
-        since: jiff::Timestamp::now().to_string(),
+        since: since.clone(),
+        // No terminal is joined to it yet: the one that started it
+        // joins once its record is written.
+        joined: Some(0),
+        unjoined_since: Some(since),
         windows: Vec::new(),
     };
     let record = Arc::new(Record::write(holding.dir, &held)?);
@@ -1987,10 +1992,15 @@ async fn serve(
             record: &record,
             key: None,
         };
+        // It leaves the record's count as its window does.
+        let mut sat = None;
         while let Ok(Some(said)) = Said::read(&mut reading).await {
             let done = match said {
                 Said::Typed(bytes) => typed(&terminal, &shown, bytes).await,
-                Said::Size(size) => terminal.resize(size, std::mem::take(&mut joining)).await,
+                Said::Size(size) => {
+                    sat.get_or_insert_with(|| Sat::at(&record));
+                    terminal.resize(size, std::mem::take(&mut joining)).await
+                }
                 Said::Window(said) => {
                     window.is(said);
                     Ok(())
@@ -2429,6 +2439,28 @@ impl Record {
         let _ = self.save(&kept);
     }
 
+    /// Counts a terminal that joined, said which window it is or not.
+    fn sits(&self) {
+        let mut kept = self.kept();
+        kept.held.joined = Some(kept.held.joined.unwrap_or_default().saturating_add(1));
+        kept.held.unjoined_since = None;
+        // As in `joined`, the next change writes it whole again.
+        let _ = self.save(&kept);
+    }
+
+    /// Counts a terminal that joined as gone, and says since when none
+    /// is joined where it was the last.
+    fn rises(&self) {
+        let mut kept = self.kept();
+        let left = kept.held.joined.unwrap_or_default().saturating_sub(1);
+        kept.held.joined = Some(left);
+        if left == 0 {
+            kept.held.unjoined_since = Some(jiff::Timestamp::now().to_string());
+        }
+        // As in `joined`, the next change writes it whole again.
+        let _ = self.save(&kept);
+    }
+
     /// Says the program is parked, with no process of its own.
     fn parks(&self) {
         let mut kept = self.kept();
@@ -2461,6 +2493,25 @@ impl Record {
 impl Drop for Record {
     fn drop(&mut self) {
         self.end();
+    }
+}
+
+/// A joined terminal in the record's count, taken out of it when
+/// dropped: counted once it says its size, the first thing a terminal
+/// joining says, so what only asks whether the holder answers, as an
+/// end's look and the node's do, is never counted as somebody there.
+struct Sat<'a>(&'a Record);
+
+impl<'a> Sat<'a> {
+    fn at(record: &'a Record) -> Self {
+        record.sits();
+        Self(record)
+    }
+}
+
+impl Drop for Sat<'_> {
+    fn drop(&mut self) {
+        self.0.rises();
     }
 }
 
@@ -3289,6 +3340,85 @@ mod tests {
             listed(&dir).is_empty(),
             "a window leaving after can't bring it back"
         );
+    }
+
+    // Joel, 9 December 2026: two sessions of his held on other machines
+    // lost their windows, and nothing said which sessions they were. A
+    // window joined from another machine says no window, so `windows`
+    // never listed it: the record said the same with it joined as
+    // without.
+    #[tokio::test]
+    async fn a_record_counts_the_terminals_joined_whether_or_not_they_say_a_window() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let (dir, held, holder) = holding_sh(root.path()).await;
+        let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
+        let record = dir.join(format!("{}.json", held.id));
+        let said = || -> serde_json::Value {
+            fs::read(&record)
+                .ok()
+                .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+                .unwrap_or_default()
+        };
+        let counted = async |changes: &mut mpsc::UnboundedReceiver<()>, wanted: u64| {
+            let found = tokio::time::timeout(PATIENCE, async {
+                loop {
+                    let now = said();
+                    if now["joined"] == wanted {
+                        return now;
+                    }
+                    changes.recv().await;
+                }
+            })
+            .await;
+            found.unwrap_or_else(|_| panic!("it never counted {wanted} joined: {}", said()))
+        };
+        let since = |record: &serde_json::Value| -> Option<jiff::Timestamp> {
+            record["unjoined_since"].as_str()?.parse().ok()
+        };
+        let started: jiff::Timestamp = held.since.parse().expect("its start is a time");
+
+        let none = said();
+        assert_eq!(
+            (&none["joined"], since(&none)),
+            (&serde_json::json!(0), Some(started)),
+            "none has joined, since its start: {none}"
+        );
+
+        // What only connects, as a look whether the holder answers
+        // does, is nobody there.
+        let looking = std::os::unix::net::UnixStream::connect(socket(&dir, &held.id))
+            .expect("the holder is reached");
+        let mut first = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        first.types("echo one-$((0 + 1))\r").await;
+        first.sees("one-1").await;
+        let one = counted(&mut changes, 1).await;
+        assert_eq!(
+            (one.get("unjoined_since"), one.get("windows")),
+            (None, None),
+            "one that says no window is counted, listed nowhere, and no time said: {one}"
+        );
+        let mut second = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        second.types("echo two-$((1 + 1))\r").await;
+        second.sees("two-2").await;
+        counted(&mut changes, 2).await;
+
+        first.task.abort();
+        let _ = first.task.await;
+        counted(&mut changes, 1).await;
+        second.task.abort();
+        let _ = second.task.await;
+        let left = counted(&mut changes, 0).await;
+        assert!(
+            since(&left).is_some_and(|left| left >= started),
+            "the last one leaving says since when: {left}"
+        );
+        drop(looking);
+
+        let mut last = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        last.types("exit\r").await;
+        let _ = tokio::time::timeout(PATIENCE, holder)
+            .await
+            .expect("the holder ends with its program");
     }
 
     /// Waits until what is listed in `dir` says it is `parked` or not.

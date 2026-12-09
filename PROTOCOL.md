@@ -1897,6 +1897,23 @@ The lines are:
    afresh knows no starter until its node first answers, so the other
    end says none for that long: about 5 seconds, or for a node that
    can't answer, until it can. An end older than `started_by` says none.
+   What a holder there counts of the terminals joined to it goes in
+   the presence itself as `joinedAs`, an object of `joined` and, while
+   that is 0, `unjoined_since`, as the holder's record says them:
+   written by the sending end and never sent to an end told as a
+   worker is. It is read with the holds at each reading of presence
+   and goes ahead of the pace once read, but nothing wakes a link as
+   a holder's record alone moves: where nothing else of presence
+   does, it crosses with a keep, a minute or two behind. A `joinedAs`
+   the presence says of itself is
+   dropped first by the sender, and the other end drops one that
+   comes with no `held`, so it is a node's word and never the
+   session's, though the word of an end older than the field, which
+   drops none, is its session's own; it is drawn and nothing is
+   weighed by it. A patch says a change to it as any field's, an end
+   older than it keeps the field and reads nothing of it, and a stub
+   of a session living elsewhere, which names no `held`, says none;
+   a session cut for its reader with its `held` named says it still.
    `leases` are the mesh's `change` leases it and its hands hold on a
    repository's files, named as `core.nix:flake.nix`, so a session in
    another clone there is told it overlaps; one named by an absolute
@@ -9732,6 +9749,28 @@ that book's line says who the node that counted the start found
 asking it (below). A
 held session of this machine's has as its `window` the latest window
 joined to its holder that is still joined, or none. A held session says
+`joined` where its holder counts them: how many terminals are joined
+to it now, a window of the person's on any machine that joined it
+among them whether it said which window it is or not, as one joined
+from another machine doesn't. While that is 0 it says
+`unjoined_since` too, an RFC 3339 time: its holder's start, or when
+the last terminal left. Its own machine's node reads both from the
+holder's record, and a link carries them with its presence (A Link,
+above), so another machine's node says them of a session that
+machine's own link told it with its hold, a minute or two behind
+where nothing else of its presence moves. Neither is said of a
+session no holder keeps, of a holder or a node from before the
+count, of one told as a stub, or of one on another machine that is
+out of reach or ended and not parked, whose last count heard is not
+the count now, though its presence as carried keeps that under
+`joinedAs`, which is no word of now. One parked there, whose holder
+stands, says both still. And a link says neither to an end it tells
+as a worker is told: none is not known, never nobody there. The
+count is of
+connections that said a size, so a terminal whose way died unsaid
+is counted until its machine's end of that way closes. Both are a
+node's word of a count its holder keeps, to be drawn and never
+weighed. A held session says
 `attach` too, the words that join it from a terminal on this machine, to
 be run as given: `mycelium` here, or the dial's words for a machine a
 link of this node's reaches, and none while no link does. None
@@ -18363,7 +18402,12 @@ it, in `made_by`'s shape and held to an address other than its own and
 said uppercase as that is; a node's reading where `made_by` is the
 asker's word, said beside it and never in its place, to be drawn and
 never weighed; it comes and goes with its book's line as `made_by`
-does, so it too changes while a cell lives),
+does, so it too changes while a cell lives), `joined` and
+`unjoined_since` (what its session's record says its holder counts of
+the terminals joined to it, and since when none is: a `joined` of 0
+is a session whose holder counts no terminal joined to it, and one
+left out is not known; both move as windows join and leave, so they
+too change while a cell lives),
 `plan`, `cwd`, the
 `trees` it holds, the folders it `shares`, a machine's or a
 receptor's `state`, a machine's `busy` and the sessions it `runs`, a
@@ -22024,10 +22068,19 @@ Each holder serves `<id>.sock` in `<runtime>/mycelium/<realm>.held`,
 on macOS for now in the temporary folder (The Socket),
 reachable only by its account, beside
 `<id>.json`, which says what it holds: `id`, `command`, `folder`, the
-`holder`'s and the program's `pid`, `since`, `parked` while it is, and
+`holder`'s and the program's `pid`, `since`, `parked` while it is,
+`joined`, how many terminals are joined to it now, `unjoined_since`
+while that is 0, the time its holder started or the last of them
+left, and
 the `windows` joined to it that said which they are, the latest last. A
-window leaves the record the moment its terminal leaves, and both go
-when the program ends. `mycelium holds` lists every record whose
+terminal is counted once it says its size, the first thing each one
+joining says, so what only asks whether the holder answers is never
+counted as somebody there; it leaves the count, and its
+window the record, the moment its connection to the holder closes,
+which for a terminal whose way died unsaid is when its machine's end
+of that way does, and all go
+when the program ends. A record from before the count says no
+`joined`, which is not known. `mycelium holds` lists every record whose
 holder still runs, and `mycelium holds <id>` prints one. A record is
 read only as a plain file of at most 8 MiB, opened without waiting
 and through no link: a pipe, a link or a file that goes on, left

@@ -16,6 +16,9 @@
 //! `machine` and `receptor` records, as the swarm reads them, and says nothing back: the
 //! one model every view renders, the terminal's in `shown` and a page's or
 //! an agent's from the JSON lines of [`Mycelium::lines`].
+//!
+//! Long because each field of a cell, a network and a builder is said
+//! here with what it is read from, beside the model that holds them.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -309,9 +312,10 @@ pub struct Cell {
     /// How a session stands, by the word it is counted by.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub standing: Option<&'static str>,
-    /// What a session is doing, or asks, where it says.
+    /// What a session is doing, or asks, where it says. A boxed slice,
+    /// as `woven` is and for its reason.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub doing: Option<String>,
+    pub doing: Option<Box<str>>,
     /// What a session asks its person, in its own words. `doing` carries
     /// the same words for a session that asks, as the line a person reads;
     /// this is the ask alone, for a reader that draws it apart, so keep
@@ -323,9 +327,10 @@ pub struct Cell {
     /// [`ASKED_MOST`] characters, so a reader can show the question whole.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub asked: Option<String>,
-    /// The repository a session works in, where it says.
+    /// The repository a session works in, where it says. A boxed
+    /// slice, as `woven` is and for its reason.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub repo: Option<String>,
+    pub repo: Option<Box<str>>,
     /// The subjects its presence declares, as [`made::subjects`] keeps them.
     #[serde(skip_serializing_if = "Subjects::is_empty")]
     pub subjects: Subjects,
@@ -367,13 +372,30 @@ pub struct Cell {
     /// apart, draws each and weighs neither. Boxed as `made_by` is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub asked_by: Option<Box<crate::wire::Maker>>,
+    /// How many terminals are joined to a session's holder now, as its
+    /// record says: 0 is a session whose holder counts no terminal
+    /// joined to it, and none is not known, as of a session no holder
+    /// keeps and of a node from before the count. A node's word, to be
+    /// drawn and never weighed. It and the time below cost a cell 24
+    /// bytes whether or not it says them, which `doing`, `repo` and
+    /// `cwd` gave up as boxed slices: ten thousand cells with none
+    /// woven stood 24 kB under their 30 MB (tests/cells.rs) before
+    /// the count. A time said costs its own bytes besides, which that
+    /// bar, whose cells say none, does not count.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub joined: Option<u32>,
+    /// Since when none is joined to it, as its record says, there only
+    /// while `joined` is 0.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unjoined_since: Option<Box<str>>,
     /// What a session's plan does next and what it chose last, as its
     /// presence's `doing` says: `plan`, `item`, `next`, `chose` and `at`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub plan: Option<Value>,
-    /// The folder a session works in, as an absolute path.
+    /// The folder a session works in, as an absolute path. A boxed
+    /// slice, as `woven` is and for its reason.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub cwd: Option<String>,
+    pub cwd: Option<Box<str>>,
     /// How a machine is, such as `ready`, or a receptor, such as
     /// `reading`.
     #[serde(skip_serializing_if = "Option::is_none")]

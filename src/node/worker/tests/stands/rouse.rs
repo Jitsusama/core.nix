@@ -147,6 +147,8 @@ pub(super) fn more_parked(shared: &Shared<Memory>, count: usize) -> Vec<PathBuf>
                 pid: 0,
                 parked: true,
                 since: "2026-11-28T06:00:00Z".to_owned(),
+                joined: None,
+                unjoined_since: None,
                 windows: Vec::new(),
             };
             let record = serde_json::to_vec(&keeps).expect("a record");
