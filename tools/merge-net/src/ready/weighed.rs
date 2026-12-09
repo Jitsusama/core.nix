@@ -245,8 +245,9 @@ fn forget_old(folder: &Path, now: u64) {
 
 /// The files main moved from `from` to `main`, in the repository
 /// `repo` is in, that reach `commit`'s change as a pass made at `from`
-/// is judged by, each once; with them each lock and the flake's own
-/// file, and whether any of them is in a crate or is one of those. An
+/// is judged by, each once; with them the flake's own file, each lock
+/// but a crate's, and a crate's lock that can reach the change, and
+/// whether any of them is in a crate or is one of those. An
 /// error where git doesn't
 /// say, as of a `from` that `main` doesn't come after, or of crates
 /// it couldn't read.
@@ -294,14 +295,26 @@ fn reached_since(repo: &Path, commit: &str, main: &str, from: &str) -> Result<Re
     // change's isn't in the head's own tree.
     let (own, mains) = (Crates::read(repo, commit)?, Crates::read(repo, main)?);
     let judged = quarantine_list::judged_anew(&files, &since).cloned();
+    let more = own.beside_in_either(&mains, &files, &since);
     // Every check's derivation is read from the flake's own file and
-    // its lock, and a crate's from its lock: no crate's reach says so.
+    // its lock, which no crate's reach says. A crate's is read from
+    // its lock, which counts where it can reach the change
+    // (`rewired.rs`): a far crate's had each kept weighing built
+    // again at every ask, until 9 December. One passed over is said.
+    let near = super::rewired::Since {
+        moved: &since,
+        shared: &more,
+        files: &files,
+    };
+    let near = near.told();
     let unheld = since.iter().filter(|file| {
         let kind = Path::new(file).extension();
-        file.as_str() == "flake.nix" || kind.is_some_and(|kind| kind.eq_ignore_ascii_case("lock"))
+        let lock = kind.is_some_and(|kind| kind.eq_ignore_ascii_case("lock"));
+        file.as_str() == "flake.nix"
+            || (lock && !super::rewired::manifest(file))
+            || near.contains(file)
     });
     let unheld: Vec<String> = unheld.cloned().collect();
-    let more = own.beside_in_either(&mains, &files, &since);
     // A file both moved that a crate holds is among `more`.
     let compiled = reached.iter().any(|file| {
         let kind = Path::new(file).extension().and_then(|kind| kind.to_str());
