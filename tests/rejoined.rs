@@ -340,6 +340,14 @@ impl Window {
         !(modes.local_modes).contains(rustix::termios::LocalModes::ISIG)
     }
 
+    /// Whether its terminal is read by the character, as one a join
+    /// left raw is, so that Ctrl+D comes as a byte there and ends
+    /// nothing typed.
+    fn reads_by_the_character(&self) -> bool {
+        let modes = rustix::termios::tcgetattr(&*self.terminal).expect("the terminal's modes");
+        !(modes.local_modes).contains(rustix::termios::LocalModes::ICANON)
+    }
+
     /// Types `keys` at the window.
     fn press(&self, keys: &str) {
         (&*self.terminal)
@@ -1251,8 +1259,10 @@ fn ctrl_d_handed_on_as_a_key_closes_a_window_that_stays_as_ctrl_c_does() {
         "the window stays: {:?}",
         window.said
     );
+    // Read by the character is what makes Ctrl+D a byte: our
+    // council on this test (000084) found it asked of Ctrl+C alone.
     assert!(
-        window.hands_ctrl_c_on_as_a_key(),
+        window.hands_ctrl_c_on_as_a_key() && window.reads_by_the_character(),
         "the join left the terminal handing keys on as they are typed"
     );
     window.press("\u{4}");
@@ -1293,4 +1303,106 @@ fn ctrl_d_spelt_out_by_either_keyboard_protocol_closes_a_window_that_stays() {
         );
         assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
     }
+}
+
+// Our council on Ctrl+D as a key (000084, F2 and F8): a window hears
+// keys from the moment its join has ended, so Ctrl+D handed on as a
+// key closes it in the two seconds before it says it stays, as
+// Ctrl+C does there, and no test stood on it.
+#[test]
+fn ctrl_d_handed_on_as_a_key_before_a_window_says_it_stays_closes_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "stty -isig -icanon -echo\nexit 7");
+    let node = dir.path().join("work.sock");
+    let asks = node_telling_of_asks(&node);
+
+    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
+
+    asks.recv_timeout(PATIENCE)
+        .expect("the window asks whether its session runs");
+    assert!(
+        window.reads_by_the_character(),
+        "the join left the terminal handing Ctrl+D on as a byte"
+    );
+    window.press("\u{4}");
+
+    assert_eq!(
+        window.ends(),
+        Some(130),
+        "the person's own close, not staying: {:?}",
+        window.said
+    );
+    assert!(
+        !window.said.contains("Ctrl+C closes this window."),
+        "closed while it found out, it never said it stays: {:?}",
+        window.said
+    );
+    assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
+}
+
+// The same council (F2 and F8): a Ctrl+D typed at the join and never
+// read by its program is dropped with all else typed there as the
+// window comes to hear keys, as a Ctrl+C is, so it closes no window
+// that then stays.
+#[test]
+fn ctrl_d_typed_at_a_join_that_never_read_it_closes_no_window_that_stays() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let go = dir.path().join("go");
+    // The join waits to be told to end, so the key is typed at it.
+    let join = format!(
+        "stty -isig -icanon -echo\nmkfifo {go}\nprintf 'typing'\nread -r end < {go}\nexit 7",
+        go = go.display()
+    );
+    stand_ins_ending(dir.path(), 1, &join);
+    let node = dir.path().join("work.sock");
+    node_listing_harbour_work(&node);
+
+    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
+
+    assert!(window.says("typing"), "the join runs: {:?}", window.said);
+    window.press("\u{4}");
+    fs::write(&go, "end\n").expect("the join is told to end");
+
+    assert!(
+        window.says("Ctrl+C closes this window."),
+        "the window stays: {:?}",
+        window.said
+    );
+    window.press("\u{4}");
+    assert_eq!(window.ends(), Some(130), "the person's own close");
+    assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
+}
+
+// The same council (F22): the one test that pressed a lone control
+// byte saying nothing went with the rule it held, Ctrl+D passed
+// over. Another such byte, Ctrl+A, is still passed over: the window
+// is there still, and Return joins again.
+#[test]
+fn a_control_byte_that_says_nothing_closes_no_window_that_stays() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "stty -isig -icanon -echo\nexit 7");
+    let node = dir.path().join("work.sock");
+    node_listing_harbour_work(&node);
+
+    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
+
+    assert!(
+        window.says("Ctrl+C closes this window."),
+        "the window stays: {:?}",
+        window.said
+    );
+    window.press("\u{1}");
+    window.press("\r");
+    assert!(
+        window.says("joined by --realm work attach 5e55"),
+        "it is there still, and Return joins it again: {:?}",
+        window.said
+    );
+    assert!(
+        window.says("Ctrl+C closes this window."),
+        "it stays again as that join ends: {:?}",
+        window.said
+    );
+    window.press("\u{4}");
+    assert_eq!(window.ends(), Some(130), "the person's own close");
 }
