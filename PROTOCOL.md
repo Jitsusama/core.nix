@@ -1815,12 +1815,23 @@ The lines are:
    `machine` as it asks, open and locked whole, where the kernel
    names the claim's own file in the lock it says is held: both as
    the kernel says of the process at the socket's other end, and
-   nothing in the word does. Any other is refused, and the node's
+   nothing in the word does. Where the kernel's own folder doesn't
+   tell a machine's processes, as on a Mac, no claim can be read of
+   one, and until 9 December 2026 every such word was refused
+   there. Now, where a person works there, the node answers
+   `"Noted"` to its own process or one judged the person's, no
+   session's claim above it, as an end an ssh login runs is. It
+   tells that process from the next to take its id by its start, as
+   `ps` lists it, and refuses one whose start isn't listed. That
+   says less than a claim: the process isn't held to the machine it
+   names. Any other is refused, there with the step that judged it
+   no person's, and the node's
    log says so once an hour at most. It notes a line sent or there
    as a link of its own would, and takes the link as its own for a
    line that end said it held back within two minutes, while the
    process that said so holds the claim still and started when it
-   had: so the sender of a line the end held back is told as above,
+   had, or on a Mac is listed still with the start it had: so the
+   sender of a line the end held back is told as above,
    by what else the node knows. An end that sends a line it said it
    held back, or hears its far end holds it, writes `.apart` before
    that frame goes and until its node takes a word that says so,
@@ -9546,7 +9557,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `"Builders"` | `{"Builders": [builder]}`, the builders it sends Nix builds to |
 | `{"StartedBy": [held]}` | `{"StartedBy": {held: address}}`, the starter its book names for each held id here, the rest left out |
 | `{"Stands": [session]}` | `{"Stands": {session: stands}}`, how each session named stands on this machine, 256 at most: `runs`, `parked`, `carried`, `ended` or `unknown` (the `end` kind, below) |
-| `{"Fared": {"machine", "lines": [[id, fare]], "made"}}` | `"Noted"`: how lines fared on its link with `machine`, in a word made at `made`, said by an end that runs apart from the node, and refused from a process that doesn't hold that machine's claim (A Link) |
+| `{"Fared": {"machine", "lines": [[id, fare]], "made"}}` | `"Noted"`: how lines fared on its link with `machine`, in a word made at `made`, said by an end that runs apart from the node, and refused from a process that doesn't hold that machine's claim, or on a Mac isn't judged the person's (A Link) |
 | `"Offers"` | `{"Offers": {"offers", "unanswered"}}`, asked of each provider now |
 | `{"Place": work}` | `{"Placement": placement}`, where the work goes |
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
@@ -9793,7 +9804,8 @@ it is judged the person's too, since the names of its forebears are
 all that tell a session's process from the person's there. Where no
 person works there it takes
 any, as before a `Carry` was judged. Any other process is answered
-an `Err` that says why, which the log says once an hour however
+an `Err` that says why, on a Mac with the step that judged it no
+person's, which the log says once an hour however
 many are refused, and is handed nothing: the link that reached the
 machine before is the one still asked. The node
 writes each ask as

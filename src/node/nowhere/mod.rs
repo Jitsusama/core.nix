@@ -152,7 +152,7 @@ use crate::link;
 use crate::mesh;
 use crate::record::Intent;
 use crate::store::{self, Presence, Store};
-use crate::wire::{self, Draft, Fare, Reply, Response};
+use crate::wire::{self, By, Draft, Fare, Reply, Response};
 
 /// How long after the node kept a line its sender is told it reached
 /// nobody.
@@ -265,12 +265,48 @@ impl Paced {
     }
 }
 
+/// The process that ends a link apart from this node, as it is told
+/// from the next to take its id ([`Shared::says_as_end_of`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Ender {
+    /// Where the kernel's own folder tells of processes: its id and
+    /// when it started, in clock ticks. It holds its machine's claim.
+    Claiming(i32, u64),
+    /// Where a listing tells of them, as on a Mac: its id and its
+    /// start as the listing says it ([`asker::started_as`]). No
+    /// claim can be read of it.
+    Listed(i32, String),
+}
+
+/// When each process started, as a listing tells it
+/// ([`asker::started_now`]), read at most once a look.
+pub(super) type Starts = std::cell::OnceCell<Option<HashMap<i32, String>>>;
+
+/// The refusal of a word of how lines fare with `machine` from a
+/// process that `why` says isn't proved its link's end, which the
+/// log says once in [`REFUSAL_SAID_EVERY`], as `watched` keeps.
+fn refused_word(machine: &str, why: &str, now: Instant, watched: &mut Watched) -> String {
+    let named = match store::folders::safe(machine) {
+        Ok(named) if named.len() <= NAME_MOST => named,
+        _ => "a machine by no mesh name",
+    };
+    let refusal = format!(
+        "the process that said how lines fare with {named} {why}, so its word is not taken"
+    );
+    let lately = |said: Instant| now.saturating_duration_since(said) < REFUSAL_SAID_EVERY;
+    if !watched.refused.is_some_and(lately) {
+        watched.refused = Some(now);
+        said!("mycelium: {refusal}; said once an hour, however many are refused");
+    }
+    refusal
+}
+
 /// The end of a link that runs apart from this node, as it last
 /// said how its lines fare ([`Shared::fared`]).
 #[derive(Debug)]
 struct End {
-    /// The process that said so, and when it started, in clock ticks.
-    process: (i32, u64),
+    /// The process that said so.
+    process: Ender,
     /// When it last said anything, by the wall clock in milliseconds,
     /// which is read as a link apart's mark is.
     stood: i64,
@@ -493,7 +529,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// # Errors
     ///
     /// When the process asking isn't proved the end of that
-    /// machine's link ([`Self::ends_link_with`]), which the log says
+    /// machine's link ([`Self::says_as_end_of`]), which the log says
     /// once in [`REFUSAL_SAID_EVERY`], or [`ENDS_MOST`] ends said so
     /// lately.
     pub(super) async fn fared(&self, word: wire::Fared) -> Reply {
@@ -505,36 +541,22 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         // Proved apart from the node's one thread and before its
         // lock is taken: it is files, as many as the asker opened.
         let process = match self.judged_charging().await {
-            Ok((_, claims, _)) => {
+            Ok((by, claims, _)) => {
                 let (shared, with) = (self.clone(), machine.clone());
-                tokio::task::spawn_blocking(move || shared.ends_link_with(&with, &claims))
+                tokio::task::spawn_blocking(move || shared.says_as_end_of(&with, by, &claims))
                     .await
-                    .ok()
-                    .flatten()
+                    .unwrap_or_else(|error| Err(format!("couldn't be judged: {error}")))
             }
-            Err(_) => None,
+            Err(why) => Err(format!("couldn't be judged: {why}")),
         };
         let now = Instant::now();
         let mut watched = self
             .nowhere
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let Some(process) = process else {
-            let named = match store::folders::safe(&machine) {
-                Ok(named) if named.len() <= NAME_MOST => named,
-                _ => "a machine by no mesh name",
-            };
-            let refusal = format!(
-                "the process that said how lines fare with {named} is a session's or a \
-                 fence's, or holds no claim on it as the end of its link does, so its word \
-                 is not taken"
-            );
-            let lately = |said: Instant| now.saturating_duration_since(said) < REFUSAL_SAID_EVERY;
-            if !watched.refused.is_some_and(lately) {
-                watched.refused = Some(now);
-                said!("mycelium: {refusal}; said once an hour, however many are refused");
-            }
-            return Err(refusal);
+        let process = match process {
+            Ok(process) => process,
+            Err(why) => return Err(refused_word(&machine, &why, now, &mut watched)),
         };
         let ends = &mut watched.ends;
         ends.retain(|_, end| now.saturating_duration_since(end.last) < END_KEPT_FOR);
@@ -546,7 +568,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         }
         let wall = jiff::Timestamp::now().as_millisecond();
         let end = ends.entry(machine.clone()).or_insert_with(|| End {
-            process,
+            process: process.clone(),
             stood: wall,
             last: now,
             said: HashMap::new(),
@@ -574,6 +596,50 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             }
         }
         Ok(Response::Noted)
+    }
+
+    /// The process asking, where it may say how lines fare with
+    /// `machine` as the end of a link apart: where the kernel's own
+    /// folder tells of processes, one that holds this node's claim
+    /// on `machine` ([`Self::ends_link_with`]). Where a listing
+    /// tells of them, as on a Mac, no claim can be read of one, and
+    /// until 9 December 2026 every word was refused there, a Mac's
+    /// own link end's each ten seconds: now it is the node's own
+    /// process or one judged `by` the person's, no session's claim
+    /// among `claims` above it, as an end an ssh login runs is
+    /// ([`asker::relays`]), told from the next to take its id by its
+    /// start as the listing says it. That says less than a claim
+    /// does, as it does of a `Carry` there
+    /// ([`Self::carries_for`]): it isn't held to the machine it
+    /// names, and a process that left the session that started it
+    /// is judged the person's too. Where no person works there
+    /// every asker is judged an agent's, so none says.
+    ///
+    /// # Errors
+    ///
+    /// Why it may not, in words that follow «the process that said
+    /// how lines fare with a machine».
+    fn says_as_end_of(&self, machine: &str, by: By, claims: &[String]) -> Result<Ender, String> {
+        if matches!(self.processes.kernel(), Processes::Folder(_)) {
+            return (self.ends_link_with(machine, claims))
+                .map(|(pid, ticks)| Ender::Claiming(pid, ticks))
+                .ok_or_else(|| {
+                    "is a session's or a fence's, or holds no claim on it as the end of its \
+                     link does"
+                        .to_owned()
+                });
+        }
+        let listed = "as the end of a link an ssh login runs is where the kernel's own folder \
+                      tells no process";
+        let Some(pid) = self.client.filter(|_| asker::relays(self.client, by)) else {
+            let step = link_end::not_the_persons_because(self.client, &self.processes, claims);
+            return Err(format!("isn't judged the person's, {listed}: {step}"));
+        };
+        (asker::started_as(&self.processes, pid))
+            .map(|started| Ender::Listed(pid, started))
+            .ok_or_else(|| {
+                format!("is judged the person's, {listed}, but its start isn't listed: ask again")
+            })
     }
 
     /// The process at the other end of the connection served, and
@@ -608,6 +674,21 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             && asker::started(procs, pid) == Some(ticks)
     }
 
+    /// Whether `process` is the end of the link with `machine` still
+    /// ([`Self::says_as_end_of`]): one that holds the claim holds it
+    /// now, and one a listing told runs yet, started when it had, as
+    /// `starts` tells each process's start, listed once however many
+    /// ends are asked of.
+    pub(super) fn ends_yet(&self, machine: &str, process: &Ender, starts: &Starts) -> bool {
+        match process {
+            Ender::Claiming(pid, ticks) => self.still_ends(machine, (*pid, *ticks)),
+            Ender::Listed(pid, started) => starts
+                .get_or_init(|| asker::started_now(&self.processes))
+                .as_ref()
+                .is_some_and(|starts| starts.get(pid) == Some(started)),
+        }
+    }
+
     /// The file of this node's claim on `machine`, where it keeps
     /// its claims, if it said where and that is a machine's name.
     fn claim_on(&self, machine: &str) -> Option<PathBuf> {
@@ -623,7 +704,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     fn ends_apart(&self, lines: &[Line]) -> Vec<Apart> {
         let now = Instant::now();
         let lately = |said: Instant| now.saturating_duration_since(said) < SAID_WITHIN;
-        let ends: Vec<(Apart, (i32, u64))> = {
+        let ends: Vec<(Apart, Ender)> = {
             let watched = self
                 .nowhere
                 .lock()
@@ -640,12 +721,13 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                     stood,
                     said,
                 };
-                (apart, end.process)
+                (apart, end.process.clone())
             };
             watched.ends.iter().map(apart).collect()
         };
-        let standing = |(mut end, process): (Apart, (i32, u64))| {
-            if !end.said.is_empty() && !self.still_ends(&end.machine, process) {
+        let starts = Starts::new();
+        let standing = |(mut end, process): (Apart, Ender)| {
+            if !end.said.is_empty() && !self.ends_yet(&end.machine, &process, &starts) {
                 end.said.clear();
             }
             end

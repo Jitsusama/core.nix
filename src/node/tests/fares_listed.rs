@@ -1,0 +1,163 @@
+//! The tests of who may say how lines fare, and carry a node's asks,
+//! where a listing tells a machine's processes, as on a Mac: the
+//! end an ssh login runs, judged the person's, and what a refusal
+//! there says of the step that refused.
+//!
+//! Each stands a `ps` in for the machine's own, so what the listing
+//! tells is the test's to say.
+
+use super::*;
+
+/// A start as a listing says one, in UTC and the C locale.
+const STARTED: &str = "Wed Dec 9 10:00:00 2026";
+
+/// The link's end, the two processes of the ssh login that runs it,
+/// and a process nothing lists.
+fn ends() -> [i32; 4] {
+    [1, 2, 3, 4].map(crate::stand_in::pid)
+}
+
+/// A node of skiff's whose machine tells of its processes by a `ps`
+/// under `dir` that lists each of `lines`, a process's id, its
+/// parent's and its name, and says each of `starts` began at
+/// [`STARTED`].
+fn listing(dir: &Path, lines: &[(i32, i32, &str)], starts: &[i32]) -> Shared<Memory> {
+    let root = dir.join("tools");
+    fs::create_dir_all(root.join("bin")).expect("its folder is made");
+    let echoed = |lines: Vec<String>| lines.concat();
+    let named = echoed(
+        (lines.iter())
+            .map(|(pid, parent, name)| format!("echo '{pid} {parent} {name}'\n"))
+            .collect(),
+    );
+    let bare = echoed(
+        (lines.iter())
+            .map(|(pid, parent, _)| format!("echo '{pid} {parent}'\n"))
+            .collect(),
+    );
+    let began = echoed(
+        (starts.iter())
+            .map(|pid| format!("echo '{pid} {STARTED}'\n"))
+            .collect(),
+    );
+    crate::stand_in::program(
+        &root.join("bin/ps"),
+        &format!(
+            "#!/bin/sh\ncase \"$*\" in\n'-axo pid=,ppid=,comm=')\n{named};;\n\
+             '-axo pid=,ppid=')\n{bare};;\n'-axo pid=,lstart=')\n{began};;\nesac\n"
+        ),
+    );
+    let mut shared = carried::node(dir);
+    shared.processes = Arc::new(Processes::Listed(root));
+    shared
+}
+
+/// The lines a listing writes of an end an ssh login runs: the end,
+/// and the login's two processes above it, as a Mac's `ps` named
+/// them.
+fn login() -> [(i32, i32, &'static str); 3] {
+    let [end, session, sshd, _] = ends();
+    [
+        (end, session, "/nix/store/mycelium/bin/mycelium"),
+        (session, sshd, "sshd-session: gull@notty"),
+        (sshd, 1, "sshd-session: gull [priv]"),
+    ]
+}
+
+/// A word that names no line, which says only that tern's link
+/// stands.
+fn word() -> crate::wire::Fared {
+    crate::wire::Fared {
+        machine: "tern".to_owned(),
+        lines: Vec::new(),
+        made: None,
+    }
+}
+
+// KP0L6A's row 3eaa31f8, 9 December 2026: a Mac's node refused the
+// word of its own link's end each ten seconds, since the word was
+// proved by a claim only the kernel's own folder tells of and a Mac
+// has none. The end there is the one an ssh login runs, which the
+// listing tells the person's: its forebears read sshd, sshd and the
+// first process (CGFUHT's read of the Mac, 3a7045d8).
+#[tokio::test]
+async fn where_a_listing_tells_processes_the_persons_end_says_how_lines_fare() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let [end, ..] = ends();
+    let mut shared = listing(dir.path(), &login(), &[end]);
+    shared.client = Some(end);
+    let answer = shared.fared(word()).await;
+    assert_eq!(
+        answer,
+        Ok(Response::Noted),
+        "the word of an end an ssh login runs is taken"
+    );
+}
+
+// What refuses a word there says which step judged its asker no
+// person's, so a slow listing is told from a pi above it.
+#[tokio::test]
+async fn where_a_listing_tells_processes_a_word_refused_says_the_step_that_refused() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let [end, session, _, unlisted] = ends();
+    // One a pi runs is an agent's.
+    let below_pi = [(end, session, "mycelium"), (session, 1, "pi")];
+    let mut shared = listing(dir.path(), &below_pi, &[end]);
+    shared.client = Some(end);
+    let refused = shared.fared(word()).await.expect_err("an agent's word");
+    assert!(
+        refused.contains("how lines fare with tern isn't judged the person's")
+            && refused.contains("pi or a pi host above it, runs it")
+            && refused.ends_with("so its word is not taken"),
+        "one below a pi: {refused}"
+    );
+    // One the listing tells nothing of can't be told.
+    shared.client = Some(unlisted);
+    let refused = shared.fared(word()).await.expect_err("an unlisted one's");
+    assert!(
+        refused.contains(asker::UNTOLD),
+        "one the listing doesn't hold: {refused}"
+    );
+    // One judged the person's whose start the listing doesn't say is
+    // told from no other to take its id, so its word waits.
+    let other = tempfile::tempdir().expect("a temporary folder");
+    let mut shared = listing(other.path(), &login(), &[]);
+    shared.client = Some(end);
+    let refused = shared.fared(word()).await.expect_err("one with no start");
+    assert!(
+        refused.contains("its start isn't listed: ask again"),
+        "one whose start isn't listed: {refused}"
+    );
+}
+
+// The Mac's end was refused a `Carry` once, as its node started
+// under load, and the refusal named no step: whether its `ps` was
+// slow or a pi stood above it was a guess.
+#[tokio::test]
+async fn where_a_listing_tells_processes_a_carry_refused_says_the_step_that_refused() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let [end, session, _, unlisted] = ends();
+    let below_pi = [(end, session, "mycelium"), (session, 1, "pi")];
+    let mut shared = listing(dir.path(), &below_pi, &[end]);
+    shared.client = Some(end);
+    let refused = (shared.carries_for("gull").await).expect_err("an agent's carries nothing");
+    assert!(
+        refused.contains("it isn't judged the person's")
+            && refused.contains("pi or a pi host above it, runs it"),
+        "one below a pi: {refused}"
+    );
+    shared.client = Some(unlisted);
+    let refused = (shared.carries_for("gull").await).expect_err("an unlisted one carries nothing");
+    assert!(
+        refused.contains(asker::UNTOLD),
+        "one the listing doesn't hold: {refused}"
+    );
+    let other = tempfile::tempdir().expect("a temporary folder");
+    let mut shared = listing(other.path(), &login(), &[end]);
+    shared.client = Some(end);
+    assert_eq!(
+        shared.carries_for("gull").await,
+        Ok(()),
+        "and the end an ssh login runs carries, as before"
+    );
+}
