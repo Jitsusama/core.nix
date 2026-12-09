@@ -820,6 +820,14 @@ ShellRoot {
             expect("asks the daemon refused are said as left once, by the one searched last",
                 leftSaid === 1 && JSON.stringify(dropped) === "[true]",
                 JSON.stringify([leftSaid, dropped]));
+            // A daemon that said it can't search isn't asked again for a minute, so
+            // a key waits on it no more than on one that's gone, and its refusal
+            // is said in the journal once (the check reads the line, home.nix).
+            expect("a daemon that can't search isn't asked again inside a minute",
+                pastNotices.searchless && pastNotices.awaits("parchx") === false
+                    && Object.keys(pastNotices.answers.asking).length === 0,
+                JSON.stringify([pastNotices.searchless, pastNotices.answers.asking]));
+            pastNotices.searchlessAt -= pastNotices.searchlessFor + 1;
             // One refused once typed back from, nothing asked since, is the
             // last a key listed without the notices could wait on, so it's
             // said as left too: it says nothing as dropped, never having come.
@@ -847,6 +855,16 @@ ShellRoot {
             expect("two asks left, the wanted one ending first, are said as left once",
                 leftSaid === 3 && Object.keys(pastNotices.answers.asking).length === 0,
                 JSON.stringify([leftSaid, pastNotices.answers.asking]));
+            // An answer come says the daemon can search again. One to words typed
+            // over, an ask still out, so it says nothing a stage would read.
+            const refusedStill = pastNotices.searchless;
+            Object.assign(pastNotices.answers.asking, { parqy: 0, parqz: 0 });
+            pastNotices.answers.wanted = "parqy";
+            pastNotices.searchAnswered("parqz", { keys: [] });
+            delete pastNotices.answers.asking.parqy;
+            expect("a daemon that refused is held as searchless till an answer comes",
+                refusedStill && !pastNotices.searchless,
+                JSON.stringify([refusedStill, pastNotices.searchless]));
         }))
             historyPastPage();
     }
