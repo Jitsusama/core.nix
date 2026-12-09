@@ -362,9 +362,10 @@ ShellRoot {
             Expect.expect("ended, an answer to what was typed inside a row is let go, unsaid",
                 borrower.typing.words === null && borrower.typedAsking === "" && dropped === 0,
                 JSON.stringify([borrower.typing.words, borrower.typedAsking, dropped]));
-            // The words last listed stand through the search's end (typedListed), so listed
-            // first thing after it they read as the same words again: asked all the same,
-            // nothing being asked then.
+            // Listed first thing after the search's end, the words last listed before it are
+            // asked, nothing being asked then. Only that outcome is held: read as the same
+            // words again or as a key's, they ask alike here, so whether the words last
+            // listed stand through the end (typedListed) isn't told (a council, 2026-12-09).
             const relisted = link.asked;
             borrower.typedIn(move, "lunch");
             Expect.expect("words last listed before the search ended are asked once listed after",
@@ -483,6 +484,10 @@ ShellRoot {
             Expect.expect("and are asked once listed again with nothing asked",
                 borrower.typedAsking === `${move}\nteapot` && link.asked === awaitedFrom + 10,
                 JSON.stringify([borrower.typedAsking, link.asked - awaitedFrom]));
+            // Each read of the key's time above wants it left alone, which a copy that
+            // never stamps it gives too (a council, 2026-12-09).
+            Expect.expect("and that ask stamps its key's time", borrower.typedAt !== 1,
+                borrower.typedAt);
             const teapot = `find-${link.asked}`;
             link.awaited[teapot]({ id: teapot, keys: [], rows: {} });
             // A key's listing of other words, unweighed as Code's keys are and one Return
