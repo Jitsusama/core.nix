@@ -1855,4 +1855,46 @@ mod tests {
             );
         }
     }
+    // A keeper's row of 9 December 2026: the node's own line of a
+    // failure keeps who asked its carry only where the node hands a
+    // judgement, as it is handed, and a carry left untold carries it
+    // off that line word for word, or none where the line keeps none.
+    #[test]
+    fn a_failure_keeps_who_asked_only_where_handed_a_judgement() {
+        let at: jiff::Timestamp = "2026-12-09T12:00:00Z".parse().expect("a time");
+        let none = super::failure("s-harbour:then", ("push", "it failed"), None, at);
+        assert_eq!(none.get("asked"), None, "none handed, none kept: {none}");
+        let asked = json!({"by": {"Agent": "fence"}, "charged": "s-osprey"});
+        let kept = super::failure(
+            "s-harbour:then",
+            ("push", "it failed"),
+            Some(asked.clone()),
+            at,
+        );
+        assert_eq!(kept.get("asked"), Some(&asked), "as it was handed: {kept}");
+        assert_eq!(
+            kept.get("session"),
+            None,
+            "and the line is still no carry's"
+        );
+    }
+
+    #[test]
+    fn a_carry_left_untold_carries_what_its_failure_keeps_of_who_asked() {
+        let asked = json!({"by": "Person", "session": "s-osprey"});
+        for kept in [None, Some(asked)] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let file = dir.path().join("carries.jsonl");
+            let began = jiff::Timestamp::now();
+            let carry = json!({"at": began.to_string(), "session": "s-harbour", "from": "skiff"});
+            let id = format!("s-harbour:{began}");
+            let failure = super::failure(&id, ("push", "it failed"), kept.clone(), began);
+            fs::write(&file, format!("{carry}\n{failure}\n")).expect("the record");
+            let untold = super::untold(&file, jiff::Timestamp::MIN).expect("it reads");
+            let [one] = untold.as_slice() else {
+                panic!("one carry is left untold: {untold:?}");
+            };
+            assert_eq!(one.asked, kept, "word for word, or none");
+        }
+    }
 }

@@ -3051,3 +3051,77 @@ async fn a_look_says_in_its_log_as_whom_its_record_has_it_bring_a_session_back()
     );
     let (_given, _let_go) = given_and_held(dir.path(), Box::pin(told_of(&skiff, began))).await;
 }
+
+// The guard is no wider than what it gives: an agent in the strict
+// fence, shown unfenced by nothing, starts in that fence or not at
+// all, and no line can say a stricter, so its judgement is believed
+// whoever could write the record.
+#[tokio::test]
+async fn a_strict_agents_judgement_is_believed_whoever_could_write_the_record() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _session, began) = carried_on(dir.path(), "OSPREY");
+    runs_commands(&mut skiff, dir.path());
+    declares_agent_fence(&skiff.declared, |_| {});
+    let asked = json!({"by": {"Agent": "strict"}, "charged": "s-osprey"});
+    asked_and_stopped(&skiff, began, &asked);
+    record_opened(&skiff, "file");
+    skiff.settle_carries();
+    let (given, _let_go) = given_and_held(dir.path(), Box::pin(told_of(&skiff, began))).await;
+    assert!(
+        given.iter().any(|word| word == "--within")
+            && given_after(&given, "--within").contains("\"PI_SANDBOX=strict\""),
+        "as the agent that ordered it was judged, within the strict fence: {given:?}"
+    );
+}
+
+// An agent the kept judgement says was shown unfenced comes back as
+// that agent, in no fence of its asker's, where its session ran in
+// none: what it was shown by is carried through the look.
+#[tokio::test]
+async fn an_agent_kept_as_shown_unfenced_comes_back_in_no_fence_at_the_look() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _session, began) = carried_on(dir.path(), "OSPREY");
+    runs_commands(&mut skiff, dir.path());
+    declares_agent_fence(&skiff.declared, |_| {});
+    let asked = json!({"by": {"Agent": "fence"}, "charged": "s-osprey",
+                       "unfenced": [["s-osprey", "QEST-20261120-KESTRL"]]});
+    asked_and_stopped(&skiff, began, &asked);
+    skiff.settle_carries();
+    let (given, _let_go) = given_and_held(dir.path(), Box::pin(told_of(&skiff, began))).await;
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "its holder is given pi's bare resume of it: {given:?}"
+    );
+    assert!(
+        !given.iter().any(|word| word == "--within"),
+        "within no fence, as one shown unfenced starts: {given:?}"
+    );
+}
+
+// The names a line gives are looked at before any judgement kept
+// beside its failure: a cell's carry whose line names no quest's id
+// brings none back whatever is kept of who asked it.
+#[tokio::test]
+async fn a_cells_line_that_names_no_quest_brings_none_back_whatever_judgement_is_kept() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _session, began) = carried_on(dir.path(), "OSPREY");
+    let kept = fs::read_to_string(&skiff.carries).expect("its record reads");
+    let mut line: Value = serde_json::from_str(kept.trim()).expect("its one line");
+    line["quest"] = json!("../harbour");
+    fs::write(&skiff.carries, line.to_string() + "\n").expect("its record is written");
+    asked_and_stopped(&skiff, began, &json!({"by": "Person"}));
+    skiff.settle_carries();
+    let told = said_to(&skiff, "OSPREY");
+    let [told] = told.as_slice() else {
+        panic!("its orderer is told once: {told:?}");
+    };
+    let words = " Nothing was started on tern, and HARBOR doesn't run again here, on skiff: \
+                 the line this node keeps of its carry names no quest or no session it can \
+                 look for here.";
+    assert!(told.text.ends_with(words), "{words}: {}", told.text);
+    assert!(
+        !dir.path().join("given").exists(),
+        "no holder is given anything to start"
+    );
+}
