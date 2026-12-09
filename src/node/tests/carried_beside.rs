@@ -96,8 +96,11 @@ async fn a_room_carries_on_the_persons_carry_of_its_seat_to_the_room_beside() {
         (&json!("carry"), &json!("tern"), &json!("person")),
         "told as the person's, as the carry said it: {steer}"
     );
+    // The carry's own line is the file's first: once stopped, the
+    // carry it began may keep its failure beside it at any moment.
     let kept = fs::read_to_string(dir.path().join("carries.jsonl")).expect("the carry is kept");
-    let line: Value = serde_json::from_str(kept.trim_end()).expect("one JSON line");
+    let first = kept.lines().next().expect("the carry's own line");
+    let line: Value = serde_json::from_str(first).expect("a JSON line");
     assert_eq!(
         (
             &line["by"],
@@ -140,9 +143,16 @@ async fn a_seat_told_the_persons_carry_again_is_carried_on_again() {
         told_carrying(&first, true) && told_carrying(&again, true),
         "each tell is carried on: {first:?}, then {again:?}"
     );
+    // Only the carries' own lines name a session: once stopped, a
+    // carry it began may keep its failure beside them at any moment.
     let kept = fs::read_to_string(dir.path().join("carries.jsonl")).expect("each is kept");
+    let carries = kept
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .filter(|line| line.get("session").is_some())
+        .count();
     assert_eq!(
-        (kept.lines().count(), told_its_seat(dir.path()).len()),
+        (carries, told_its_seat(dir.path()).len()),
         (2, 2),
         "a line for each carry the node carries on, and its seat told each: {kept}"
     );

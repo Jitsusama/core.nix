@@ -1039,6 +1039,15 @@ impl Asks {
     /// over from one that is going leaves a moment where an ask is
     /// written into the one going, whose far end never reads it. It is
     /// asked no third time, and never of the link that dropped it.
+    ///
+    /// A start refused as it is asked once more is told as an ask
+    /// that went and has no answer ([`Unsent::sent`]), never as that
+    /// refusal: the link that dropped the first had taken it, and may
+    /// have handed it on, so what the second is answered says nothing
+    /// of the first. What it gives: a node that reads a refusal as
+    /// nothing begun, and so places the start elsewhere or runs a
+    /// carried session again where it left, reads none here, where
+    /// until 9 December 2026 it could have run one session twice.
     async fn send(
         &self,
         machine: &str,
@@ -1071,9 +1080,20 @@ impl Asks {
              another reaches it now, so it is asked once more"
         );
         // What was asked went to a link, whatever becomes of this.
+        let starts = matches!(*asked, Asked::Start(_));
         let (_, answered) = self.put(machine, *asked).map_err(|_| dropped())?;
         let answer = Box::pin(waited(machine, within, answered)).await?;
-        answer.ok_or_else(dropped)
+        match answer.ok_or_else(dropped)? {
+            Err(why) if starts => Err(Unsent {
+                why: format!(
+                    "the link to {machine} dropped a start before it answered, and \
+                     {machine} refused it as it was asked once more of another: {why}; \
+                     the first went to a link, so it may have started there all the same"
+                ),
+                sent: true,
+            }),
+            answer => Ok(answer),
+        }
     }
 
     /// Puts `asked` to the link reaching `machine` now, answering which
@@ -2128,11 +2148,64 @@ mod tests {
             }
             let came = starting.await;
             assert_eq!(
-                came == unheld,
+                came.as_ref()
+                    .is_err_and(|why| why.contains("kestrel holds no h-1")),
                 once.is_some(),
                 "a start is asked again only under a once name: {came:?}"
             );
             assert!(after.try_recv().is_err(), "and no more than once more");
+        }
+    }
+
+    // A keeper's read of 9 December 2026: a start under a name, asked
+    // once more of the link that took over, was told by its second
+    // answer alone. Where that one refused, in the wire's words that
+    // nothing started or in a node's that it began none, its asker
+    // read a start that began nowhere, though the link that dropped
+    // had taken the first ask and may have handed it on: a session
+    // run again where it left on that reading would run in two places.
+    #[tokio::test]
+    async fn a_start_refused_as_it_is_asked_once_more_is_told_as_sent_and_unanswered() {
+        let asks = Asks::default();
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let refusals = [
+            format!("{}kestrel starts no arrival", crate::wire::NOTHING_STARTED),
+            "kestrel doesn't take it now: it is being stopped".to_owned(),
+        ];
+        for refusal in refusals {
+            // Refused by the one link it went to, it is answered so.
+            let (mut only, _holds_only) = asks.reach("kestrel", there.clone());
+            let (came, ()) = tokio::join!(asks.ask("kestrel", a_start(Some("s-1"))), async {
+                let ask = only.recv().await.expect("kestrel is asked");
+                let _ = ask.answer.send(Err(refusal.clone()));
+            });
+            assert_eq!(came, Ok(Err(refusal.clone())), "one ask, one answer");
+
+            // Dropped by that link and refused by the one that took
+            // over, it is told as an ask that went and has no answer.
+            let mut starting = std::pin::pin!(async {
+                match asks.ask("kestrel", a_start(Some("s-1"))).await {
+                    Ok(answered) => Err(format!("answered {answered:?}")),
+                    Err(unsent) => Err(format!("sent {}: {}", unsent.sent, unsent.why)),
+                }
+            });
+            let first = asked_by(&mut only, &mut starting).await;
+            let (mut after, _holds_after) = asks.reach("kestrel", there.clone());
+            drop(first);
+            let again = asked_by(&mut after, &mut starting).await;
+            let _ = again.answer.send(Err(refusal.clone()));
+            let came = starting.await.expect_err("it is told as words");
+            let why = came.strip_prefix("sent true: ").unwrap_or_else(|| {
+                panic!("the first ask went to a link and was never answered: {came}")
+            });
+            assert!(
+                why.contains(&refusal),
+                "what the second ask was answered is said whole: {why}"
+            );
+            assert!(
+                !crate::wire::nothing_started(why),
+                "and its words promise nothing of the first: {why}"
+            );
         }
     }
 

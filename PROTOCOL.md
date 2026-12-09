@@ -8248,7 +8248,13 @@ step. A start answered otherwise, one whose answer was lost once a
 link took it, and one asked again under a name an earlier ask went
 out by unanswered each prove nothing, and one such leaves the
 carry failed at `start`: a guess there could start a session
-twice. A harness that doesn't know the step
+twice. So does a start this machine's own links asked a second
+time, of a link that took over from one that dropped the first
+unanswered, and that was refused then: the link that dropped had
+taken the first and may have handed it on, so it is told as an
+ask that went and has no answer, with the refusal's words in it,
+and never as that refusal, whatever those words are. A harness
+that doesn't know the step
 refuses the session's log as carried away, so the node starts such a
 session only where its carry's line keeps `start-unsent` among
 `carryFailedSteps`: the steps the session's presence said its
