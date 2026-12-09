@@ -197,7 +197,9 @@ pub fn restoring(restore: Option<&Value>) -> Value {
 /// keeps it, `boot` this one, `kept` what Joel said and those whose window
 /// shut (those still running, as `Kept::running` leaves them), and `here`
 /// the sessions running or parked here now. One the file offers is offered
-/// once, not again for its window closing.
+/// once, not again for its window closing. What Joel forgot is the file's
+/// entry alone: one whose window shut is offered though he forgot the
+/// file's of it, and no window shutting brings the file's back.
 pub fn offered(restore: Option<&Value>, boot: &str, kept: &Kept, here: &[Here]) -> Vec<Value> {
     let from = restore.and_then(|said| said["boot"].as_str()).unwrap_or("");
     let last_boot = !boot.is_empty() && !from.is_empty() && from != boot && from != kept.put_off;
@@ -212,10 +214,12 @@ pub fn offered(restore: Option<&Value>, boot: &str, kept: &Kept, here: &[Here]) 
     let mut of_the_boot = Vec::new();
     let mut apart = Vec::new();
     let mut taken = HashSet::new();
+    let filed = named.into_iter().map(|one| (one, true));
     let shut = kept.shut.iter().filter(|one| whole(one));
-    for one in named.into_iter().chain(shut) {
+    for (one, filed) in filed.chain(shut.map(|one| (one, false))) {
         let id = one["id"].as_str().unwrap_or("");
-        if kept.forgotten.iter().any(|forgot| forgot == id) || taken.contains(id) {
+        let forgot = filed && kept.forgotten.iter().any(|forgot| forgot == id);
+        if forgot || taken.contains(id) {
             continue;
         }
         match way_of(one) {
@@ -725,6 +729,12 @@ mod tests {
         let both = offered(Some(&listed), "this-one", &kept, &[]);
         assert_eq!(ids(&both), ["r-skiff", "r-dory"]);
         assert_eq!(both[0]["way"], "boot");
+        // One he forgot of the file is offered for its window shutting.
+        kept.forgotten.push("r-skiff".into());
+        let forgot = offered(Some(&listed), "this-one", &kept, &[]);
+        assert_eq!(ids(&forgot), ["r-dory", "r-skiff"]);
+        assert_eq!(forgot[1]["way"], "shut");
+        kept.forgotten.clear();
         // Forgotten, it is let go itself and held forgotten nowhere.
         kept.forget("r-skiff", None);
         assert_eq!(ids(&offered(None, "this-one", &kept, &[])), ["r-dory"]);

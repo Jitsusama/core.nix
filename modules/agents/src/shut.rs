@@ -32,8 +32,10 @@ impl Kept {
     /// A window here on the session of `record`, the node's record of one
     /// another machine runs, shut under it at `at`: kept as an entry
     /// restore.json would name, by the fields a reopening reads, in place
-    /// of any kept of its address, and forgotten no longer. It goes by
-    /// pi's id for it where its presence says one, else by the node's.
+    /// of any kept of its address. What Joel forgot stays forgotten, since
+    /// any program may ask this: reopen.rs offers one whose window shut
+    /// whatever he forgot of the file. It goes by pi's id for it where
+    /// its presence says one, else by the node's.
     /// Whether it was kept: not one the node names no id, address or
     /// machine of.
     pub fn shut(&mut self, record: &Value, at: &str) -> bool {
@@ -56,7 +58,6 @@ impl Kept {
             "attach": joins_by(record),
             SHUT: {"from": machine, "at": at},
         });
-        self.forgotten.retain(|forgot| forgot != id);
         self.shut.retain(|kept| kept["address"] != address);
         self.shut.push(one);
         let over = self.shut.len().saturating_sub(SHUT_MOST);
@@ -152,8 +153,8 @@ mod tests {
         let mut kept = Kept::default();
         let skiff = room("r-skiff", "SKIFF1");
         let dory = room("r-dory", "DORY02");
-        assert!(kept.shut(&skiff, "2026-12-09T01:24:07.000Z"));
-        assert!(kept.shut(&dory, "2026-12-09T01:24:09.000Z"));
+        assert!(kept.shut(&skiff, "2026-12-09T01:24:07.000Z"), "one is kept");
+        assert!(kept.shut(&dory, "2026-12-09T01:24:09.000Z"), "and another");
         let all = offered_of(&kept, &[&skiff, &dory]);
         assert_eq!(ids(&all), ["r-dory", "r-skiff"], "the newest first");
         assert_eq!(
@@ -172,14 +173,21 @@ mod tests {
         assert_eq!(ids(&offered_of(&kept, &[&ended, &dory])), ["r-dory"]);
         assert_eq!(ids(&offered_of(&kept, &[&here, &dory])), ["r-dory"]);
         // One joined again is let go, once.
-        assert!(kept.joined("DORY02") && !kept.joined("DORY02"));
+        assert_eq!(
+            (kept.joined("DORY02"), kept.joined("DORY02")),
+            (true, false)
+        );
         assert_eq!(ids(&offered_of(&kept, &[&skiff, &dory])), ["r-skiff"]);
         // Forgotten, it goes, and its window closing again offers it again.
         kept.forget("r-skiff", None);
         assert_eq!((kept.shut.len(), kept.forgotten.len()), (0, 0));
         kept.forgotten.push("r-skiff".into());
-        assert!(kept.shut(&skiff, "2026-12-09T02:00:00.000Z"));
+        assert!(
+            kept.shut(&skiff, "2026-12-09T02:00:00.000Z"),
+            "one forgotten is kept when its window closes again"
+        );
         assert_eq!(ids(&offered_of(&kept, &[&skiff, &dory])), ["r-skiff"]);
+        assert_eq!(kept.forgotten, ["r-skiff"], "and no ask un-forgets");
     }
 
     #[test]
@@ -190,7 +198,10 @@ mod tests {
         let mut skiff = room("r-skiff", "SKIFF1");
         skiff["attach"] = Value::Null;
         skiff["state"] = json!("unreachable");
-        assert!(kept.shut(&skiff, "2026-12-09T01:24:07.000Z"));
+        assert!(
+            kept.shut(&skiff, "2026-12-09T01:24:07.000Z"),
+            "one out of reach is kept with no words"
+        );
         assert_eq!(
             ids(&offered_of(&kept, &[&skiff])),
             Vec::<&str>::new(),
@@ -206,7 +217,10 @@ mod tests {
         // Words kept as its window closed give way to its record's now.
         let mut moved = back.clone();
         moved["attach"] = json!(["mycelium", "attach", "r-skiff"]);
-        assert!(kept.shut(&back, "2026-12-09T01:26:00.000Z"));
+        assert!(
+            kept.shut(&back, "2026-12-09T01:26:00.000Z"),
+            "kept again with the words it had then"
+        );
         assert_eq!(
             offered_of(&kept, &[&moved])[0]["session"]["attach"],
             json!(["mycelium", "attach", "r-skiff"])
@@ -229,19 +243,27 @@ mod tests {
         unsaid["presence"] = json!({"addresses": ["NONE01"]});
         assert!(!kept.shut(&unsaid, "2026-12-09T01:25:00.000Z"), "no id");
         unsaid["key"] = json!("session:r-keyed");
-        assert!(kept.shut(&unsaid, "2026-12-09T01:25:00.000Z"));
+        assert!(
+            kept.shut(&unsaid, "2026-12-09T01:25:00.000Z"),
+            "kept by its key"
+        );
         unsaid["id"] = json!("r-node");
-        assert!(kept.shut(&unsaid, "2026-12-09T01:25:01.000Z"));
+        assert!(
+            kept.shut(&unsaid, "2026-12-09T01:25:01.000Z"),
+            "kept by the node's id"
+        );
         assert_eq!(kept.shut[0]["id"], "r-node");
         kept.forget("r-node", None);
         let skiff = room("r-skiff", "SKIFF1");
-        assert!(kept.shut(&skiff, "2026-12-09T01:24:07.000Z"));
-        assert!(kept.shut(&skiff, "2026-12-09T01:26:00.000Z"));
+        for at in ["2026-12-09T01:24:07.000Z", "2026-12-09T01:26:00.000Z"] {
+            assert!(kept.shut(&skiff, at), "kept at {at}");
+        }
         assert_eq!(kept.shut.len(), 1, "the newest of an address alone");
         assert_eq!(kept.shut[0]["shut"]["at"], "2026-12-09T01:26:00.000Z");
         for at in 0..=SHUT_MOST {
             let one = room(&format!("r-{at}"), &format!("ROOM{at:02}"));
-            assert!(kept.shut(&one, &format!("2026-12-09T03:00:{at:02}.000Z")));
+            let when = format!("2026-12-09T03:00:{at:02}.000Z");
+            assert!(kept.shut(&one, &when), "kept at {when}");
         }
         assert_eq!(kept.shut.len(), SHUT_MOST);
         assert_eq!(kept.shut[0]["id"], "r-1", "the oldest let go");

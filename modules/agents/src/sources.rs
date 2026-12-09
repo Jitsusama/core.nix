@@ -1179,12 +1179,21 @@ mod tests {
             "the node's words, not an ask's"
         );
         // Joined again it's offered no more, and the file says so.
-        assert!(!inputs.hear(Heard::Joined("NEAR02".into()), &paths));
-        assert!(inputs.hear(Heard::Joined("SKIFF1".into()), &paths));
+        assert!(
+            !inputs.hear(Heard::Joined("NEAR02".into()), &paths),
+            "one never kept changes nothing"
+        );
+        assert!(
+            inputs.hear(Heard::Joined("SKIFF1".into()), &paths),
+            "the one kept is let go"
+        );
         assert_eq!(offered(&inputs), Vec::<String>::new());
         assert_eq!(Kept::read(&paths.kept), Kept::default());
         // Shut again and ended where it ran, it's offered no more either.
-        assert!(inputs.hear(Heard::JoinShut("SKIFF1".into(), 1_796_779_448_000), &paths));
+        assert!(
+            inputs.hear(Heard::JoinShut("SKIFF1".into(), 1_796_779_448_000), &paths),
+            "shut again it's kept again"
+        );
         assert_eq!(offered(&inputs), ["r-skiff"]);
         inputs.hear(
             Heard::Sessions(json!({"gone": ["session:r-skiff"]})),
