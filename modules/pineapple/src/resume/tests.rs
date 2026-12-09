@@ -84,6 +84,29 @@ fn a_resume_that_fails_part_way_names_what_it_ended_before_it_failed() {
 }
 
 #[test]
+fn a_resume_that_failed_is_told_with_each_stop_it_ended_after_its_cause_cut_short() {
+    let ids: Vec<String> = (10..22)
+        .map(|at| format!("slack:C0ONE00001:17000000{at}.000100"))
+        .collect();
+    let cause = io::Error::other(format!("a\n<0>b {}", "x".repeat(600)));
+    let whole = after(cause, &ids);
+    let names = format!("; ended before that and left so: {}", ids.join(", "));
+    let line = told(&Err(whole), "all", false, "there");
+    assert!(
+        line.starts_with("<3>couldn't resume what Joel named (all): there: a <0>b xxx")
+            && line.ends_with(&format!(
+                "{} ... {}{names}",
+                "x".repeat(10),
+                "x".repeat(100)
+            ))
+            && !line.contains('\n'),
+        "a journal line cuts a long cause as any is cut, on one line, and names after \
+         it each stop the resume ended before it failed, none cut with the cause: \
+         {line}"
+    );
+}
+
+#[test]
 fn a_listing_cut_short_leaves_unread_only_the_records_it_didnt_reach() {
     let resumed = json!({ "id": "over", "resumed": { "at": 1, "by": "joel" } });
     let dir = folder("cut-short", &[stop("stands", &["everything"]), resumed]);

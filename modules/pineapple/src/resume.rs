@@ -1,8 +1,10 @@
 //! Ending a stop, which only Joel does: which stops stand, which of them a
 //! scope he names reaches, and marking those resumed.
 //!
-//! A stop's record is never removed, and written over only by Joel's
-//! press of Stop once it holds nothing (src/acts.rs). Resuming it writes
+//! A stop's record is never removed, and written over only once it
+//! holds nothing: by Joel's press of Stop (src/acts.rs), or, where it
+//! is one in shadow nobody resumed, by the same stop said live
+//! (src/record.rs). Resuming it writes
 //! when and by whom into its `resumed`, so the record says afterwards
 //! what stood and for how long, and everything acting on stops (the
 //! harness's write guard, parking and holds) takes a record with
@@ -379,12 +381,37 @@ fn after(error: io::Error, ended: &[String]) -> io::Error {
     if ended.is_empty() {
         return error;
     }
-    let ended = pause::named(ended);
-    io::Error::new(
-        error.kind(),
-        format!("{error}; ended before that and left so: {ended}"),
-    )
+    let part = PartWay {
+        why: error.to_string(),
+        ended: pause::named(ended),
+    };
+    io::Error::new(error.kind(), part)
 }
+
+/// Why a resume failed once it had ended stops ([`after`]): the cause
+/// as it came, and the stops ended by then as a journal line names
+/// them, kept apart so a line that cuts a long cause ([`told`]) cuts
+/// none of the names, nor their count, with it.
+#[derive(Debug)]
+struct PartWay {
+    why: String,
+    ended: String,
+}
+
+impl PartWay {
+    /// This as one line says it, its cause given as `why`.
+    fn said(&self, why: &str) -> String {
+        format!("{why}; ended before that and left so: {}", self.ended)
+    }
+}
+
+impl std::fmt::Display for PartWay {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.write_str(&self.said(&self.why))
+    }
+}
+
+impl std::error::Error for PartWay {}
 
 /// As [`resume_only`], of the stops `standing` in `folder` as one read
 /// of it answered them, so whoever reads what went unread beside them
@@ -597,15 +624,21 @@ fn beside(left: &[String], unread: Option<&str>) -> String {
 /// words, so it is said on one short line, and so is each stop's id
 /// ([`beside`]). Where the resume failed,
 /// the line names the scope and the resume and says why, on one short
-/// line too, which names what it ended before it failed, left ended
-/// ([`after`]), cut as any long cause is.
+/// line too, cut as any long cause is, and after it what it ended
+/// before it failed, left ended ([`after`]), named as stops are.
 #[must_use]
 pub fn told(ends: &io::Result<Ends>, scope: &str, shadow: bool, named: &str) -> String {
     let scope = one_line(scope, " ");
     let ends = match ends {
         Ok(ends) => ends,
         Err(why) => {
-            let why = one_line(&why.to_string(), " ");
+            let part = why
+                .get_ref()
+                .and_then(|part| part.downcast_ref::<PartWay>());
+            let why = match part {
+                Some(part) => part.said(&one_line(&part.why, " ")),
+                None => one_line(&why.to_string(), " "),
+            };
             return format!("<3>couldn't resume what Joel named ({scope}): {named}: {why}");
         }
     };
