@@ -455,7 +455,7 @@ pub fn recorded(took: &[Took]) -> Vec<&str> {
 /// that it is tried again each minute, or, where a step says the
 /// stop's own record can't be read or reads as standing, not until
 /// what that step waits on ([`undoing::until`]), since no look undoes
-/// before. A step beside such a one is said not tried again meanwhile:
+/// before. A step beside such a one is said tried by no look meanwhile:
 /// a look undoes nothing while any stop not yet undone stands or went
 /// unread. One stop's undo has every machine wait so or none, so that
 /// is said only of several stops' undos given as one, as a resume

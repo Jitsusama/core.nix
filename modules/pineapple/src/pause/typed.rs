@@ -73,7 +73,7 @@ pub struct Beside {
 /// each minute, by the daemon alone where no plan was read here,
 /// which is said with why none was, and only the agents nothing was
 /// left of are said to carry on. Where a stop not yet undone went
-/// unread no look undoes, so what is left is said not tried again
+/// unread no look undoes, so what is left is said tried by no look
 /// meanwhile ([`Beside::held`]). Agents aren't said to carry on where a stop may
 /// stand unseen, since one on everything would hold them all: where
 /// the stops couldn't all be read, or an undo's step says its own

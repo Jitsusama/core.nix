@@ -248,18 +248,17 @@ fn a_resume_beside_a_stop_that_may_stand_unseen_says_agents_may_stay_stopped() {
             format!(
                 "resumed stop-all-1; resuming every session on here; here couldn't read \
                  its stop's record, which holds again if it reads as standing: \
-                 Input/output error, not tried again until that record reads as \
-                 resumed, or is taken away, which undoes what it holds here alone; mac \
-                 its stop's record here can't be read, not tried again until that \
-                 record reads as resumed{may}"
+                 Input/output error, and no look tries again until that record reads \
+                 as resumed, or is taken away, which undoes what it holds here alone; \
+                 mac its stop's record here can't be read, and no look tries again \
+                 until that record reads as resumed{may}"
             ),
             format!(
                 "resuming every session on here; here its stop's record wasn't listed \
-                 and reads as standing, so it holds again once listed, not tried \
-                 again until the stops' folder lists and that record reads as \
-                 resumed; mac its stop's record here reads as standing, not tried \
-                 again until the stops' folder lists and that record reads as \
-                 resumed{may}"
+                 and reads as standing, so it holds again once listed, and no look \
+                 tries again until the stops' folder lists; mac its stop's record here \
+                 reads as standing, and no look tries again until the stops' folder \
+                 lists and that record reads as resumed{may}"
             ),
         ),
         "an undo whose own stop's record couldn't be read, or reads as standing \
@@ -378,9 +377,8 @@ fn a_resume_beside_a_stop_on_less_and_one_unread_says_both() {
         }),
         format!(
             "resumed slack:C1:1.0; resuming every session on here; here couldn't thaw \
-             work-1.scope: refused, {listed}, not tried again until the stops' \
-             folder lists and that record reads as resumed; mac couldn't resume \
-             there: refused, not tried \
+             work-1.scope: refused, {listed}, and no look tries again until the \
+             stops' folder lists; mac couldn't resume there: refused, and no look tries \
              again while a stop's record here is unread or reads as standing; 1 other \
              stop still stands, so what it names stays stopped; a stop that couldn't \
              be read here may stand still, so other agents may stay stopped too\n"
@@ -543,7 +541,7 @@ fn a_stop_not_yet_undone_that_went_unread_holds_back_what_is_left_which_is_said(
             ..typed(&ids, &[], &left)
         }),
     ];
-    let back = "not tried again while a stop's record here is unread or reads as standing";
+    let back = "and no look tries again while a stop's record here is unread or reads as standing";
     let may = format!(
         "; a stop that couldn't be read here may stand still ({unread}), so agents may \
          stay stopped\n"

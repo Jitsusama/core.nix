@@ -35,9 +35,12 @@ fn numbered(state: &Path) {
     fs::write(state.join(RECORD), record.to_string()).expect("the record with a number for id");
 }
 
-/// What an undo is said to wait on whose stop's record wasn't listed.
-const UNTIL_LISTS: &str =
-    ", not tried again until the stops' folder lists and that record reads as resumed";
+/// What an undo is said to wait on whose stop's record wasn't listed,
+/// which is all that is said of this machine's.
+const UNTIL_LISTS: &str = ", and no look tries again until the stops' folder lists";
+
+/// What a machine the stop reached is said to wait on beyond that.
+const AND_RESUMED: &str = " lists and that record reads as resumed";
 
 /// Whether the Mac among `took` is said to hold on, asked nothing.
 fn held_on(took: &[Took]) -> bool {
@@ -73,9 +76,12 @@ fn a_resume_asks_no_machine_to_resume_a_stop_that_stands_and_each_once_it_is_res
     );
     let said = pause::said("resuming", &took, None);
     assert!(
-        said.matches(UNTIL_LISTS).count() == took.len() && !said.contains("taken away"),
-        "and each is said to wait on the folder listing and the record reading as \
-         resumed, not on the record taken away, which no look that can't list the \
+        said.matches(UNTIL_LISTS).count() == took.len()
+            && said.matches(AND_RESUMED).count() == took.len() - 1
+            && !said.contains("taken away"),
+        "and each is said to wait on the folder listing, the machines the stop \
+         reached on the record reading as resumed too, as one found gone asks them \
+         nothing; none on the record taken away, which no look that can't list the \
          folder finds: {said:?}"
     );
     drop(shut);
@@ -297,6 +303,62 @@ fn a_resume_that_couldnt_read_its_stops_record_is_finished_by_the_look_that_read
         after.took.is_empty() && after.unheld.is_empty(),
         "so a look after, the minute a try would wait gone by, has nothing of it left \
          to take: {after:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn an_undo_that_read_neither_its_record_nor_its_folder_is_said_to_wait_on_the_folder() {
+    let (state, mut here) = stopped("owed-unlisted-unread");
+    // A stops' folder that neither lists nor gives a record by its
+    // name: a file in its place.
+    fs::remove_dir_all(state.join("stops")).expect("the stops' folder taken away");
+    fs::write(state.join("stops"), "").expect("a file in the folder's place");
+    let took = pause::settle(&plan(), &state, "here", 2, &mut here).expect("settles");
+    let (stands, beside) = pause::typed::after(&state);
+    let line = pause::typed::line(&pause::typed::Typed {
+        resumed: &[],
+        undone: &took,
+        left: &[],
+        unplanned: None,
+        refused: &[],
+        stands: stands.as_deref(),
+        beside: &beside,
+        unkept: None,
+    });
+    let waits = "here couldn't read its stop's record, which holds again if it reads as \
+                 standing, in a folder that won't list: Not a directory (os error 20), and \
+                 no look tries again until the stops' folder lists; ";
+    let close = format!(
+        "; a stop that couldn't be read here may stand still ({}: Not a directory (os \
+         error 20)), so agents may stay stopped\n",
+        state.join("stops").display()
+    );
+    assert!(
+        line.contains(waits) && !line.contains("taken away") && line.ends_with(&close),
+        "an undo that could read its stop's record neither by name nor through its \
+         folder is said, over its own steps, to wait on the folder listing, which is \
+         what the line's close names, and not on the record taken away: {line:?}"
+    );
+    let looked = tended(&plan(), &state, 2 + 60_000, &mut here);
+    assert!(
+        looked.took.is_empty() && looked.stood.is_empty() && here.asked.is_empty(),
+        "as a look that can't list the folder tries no undo, whatever became of the \
+         record: {looked:?} {:?}",
+        here.asked
+    );
+    fs::remove_file(state.join("stops")).expect("what was in the folder's place taken away");
+    let lists = tended(&plan(), &state, 3 + 120_000, &mut here);
+    let tried = lists.took.iter().any(|(id, took)| {
+        id == "stop-all-1"
+            && took
+                .iter()
+                .any(|one| one.machine == "here" && one.failed.is_empty())
+    });
+    assert!(
+        tried,
+        "and the look that lists it, no folder holding no stop, tries the undo again \
+         and takes this machine's step: {lists:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }
