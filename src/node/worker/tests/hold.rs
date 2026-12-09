@@ -1,6 +1,7 @@
 //! A hold a refused presence ends: once the store reads the session as
 //! another's, the node's holding of it goes with the store's, and the
-//! connection's next presence is judged as a first one.
+//! connection's next presence is judged as a first one. And a
+//! presence refused for its session's word, which holds nothing.
 
 use serde_json::{Value, json};
 
@@ -98,6 +99,44 @@ async fn a_presence_refused_as_anothers_ends_the_hold_until_its_next_is_taken() 
         held.start_here("01b2", anothers, false);
         assert_eq!(present.ask(&said), json!({"Ok": "Present"}));
         assert!(send(&mut present)["Ok"].is_object(), "it speaks once held");
+    })
+    .await
+    .expect("the worker's run");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+// A session that lists no name that is an address goes by its id,
+// and the door held that id only to what a file's name may be, `@`
+// among it (a row of the security seat's, 9 December 2026). So a
+// presence whose session read as a source's name, as a receptor's
+// cell and a node's own name do, was held.
+#[tokio::test]
+async fn a_presence_whose_session_reads_as_a_sources_name_is_refused() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
+    tokio::task::spawn_blocking(move || {
+        // A connection whose first presence is refused is ended, so
+        // each is said on one of its own.
+        for session in ["kelp@kestrel", "@kelp"] {
+            let said = json!({"Presence": {"presence": presence(session, "7WRKR1")}});
+            let refused = Client::connect(&worker).ask(&said);
+            assert!(
+                refused["Err"]
+                    .as_str()
+                    .is_some_and(|why| why.contains("a source's name")),
+                "{session}: {refused}"
+            );
+        }
+        let said = json!({"Presence": {"presence": presence("01b2", "7WRKR1")}});
+        assert_eq!(
+            Client::connect(&worker).ask(&said),
+            json!({"Ok": "Present"}),
+            "a session's own id is held as before"
+        );
     })
     .await
     .expect("the worker's run");
