@@ -32,11 +32,13 @@ its guide, the greeter or lock, `flake.lock` or nix-offload
 A change to the desktop's shell, its
 launcher and notices among it, to a page of another module the test
 steps into or the `.js` beside it, or to a file that sets the slices'
-weights, runs `vm-desktop-keeps-pace` first too: a revert mends a slow
+weights, runs `vm-desktop-keeps-pace` and `vm-desktop-keeps-pace-in-places`,
+the pace area's cases on two machines, first too: a revert mends a slow
 launcher, but a person feels it at the next switch, an hour before the
-net says so. It's a test of timing, and nothing in the tool keeps other
-runs from its machine, so whoever gates the change runs it with nothing
-beside it. Its machine asks its builder to keep its memory on NUMA node 0
+net says so. Each is a test of timing, and nothing in the tool keeps other
+runs from its machine, nor the two from one builder, so whoever gates the
+change runs each with nothing beside it. Its machine asks its builder to
+keep its memory on NUMA node 0
 first (`tests/desktop/desktop.nix` says why), so a builder that keeps node
 0 from its builds can't start it: the run ends in half a minute with the
 driver's connection reset and no subtest run.
@@ -200,7 +202,8 @@ at the head stands.
 
 Where main's moves do reach one, it runs again at a
 head that holds main only where a revert comes too late for it: a test
-named to run whole, but for `vm-desktop-keeps-pace`, the one test
+named to run whole, but for `vm-desktop-keeps-pace` and
+`vm-desktop-keeps-pace-in-places`, the two tests
 `tools/merge-net/must-run.txt` says a revert mends, and a test of an area
 on that list that main itself moved since the head parted from it, which
 nothing has run with both changes. A lock main moved by inputs
