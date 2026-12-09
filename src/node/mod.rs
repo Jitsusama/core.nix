@@ -36182,6 +36182,51 @@ esac
         );
     }
 
+    // Our round on the look above (000101): the reason a taint gives,
+    // another machine's free text or a file's, ended this node's
+    // sentence unquoted, so what it said could pass for the node's own
+    // words; a blank one named nothing; and nothing said that the
+    // session was told nothing or that the carry could be asked again.
+    #[tokio::test]
+    async fn a_taints_reason_is_said_quoted_and_cut_and_a_blank_one_by_its_key() {
+        let (none, fence) = (("none", UNFENCED), ("fence", UNFENCED));
+        let mut tern = serde_json::to_value(fenced_each_way("tern", true)).expect("it is JSON");
+        tern["arrives_as_declared"] = json!(true);
+        let long = "x".repeat(300);
+        // The last is blank only once it is laid on one line.
+        let unseen = "\u{202E}\u{7}";
+        let reasons = [
+            "down\u{201D}; orchestrator: push",
+            long.as_str(),
+            " \n",
+            unseen,
+        ];
+        let mut answered = Vec::new();
+        for why in reasons {
+            tern["declared"]["taints"] =
+                json!([{"key": "stepping", "effect": "never", "why": why}]);
+            answered.push(harbour_ordered_to(none, fence, &tern).await);
+        }
+        let said = |quoted: &str| -> Reply {
+            Err(format!(
+                "HARBOR isn't carried to tern, as the start that brings it back there would \
+                 be refused: tern refuses: {quoted}; HARBOR was told nothing and this node \
+                 kept nothing of its carry, so it can be asked again once tern carries no \
+                 taint that refuses it"
+            ))
+        };
+        assert_eq!(
+            answered,
+            [
+                said(r#""down\u{201d}; orchestrator: push""#),
+                said(&format!("\"{}\"...", "x".repeat(200))),
+                said(r#"its taint "stepping" says no reason"#),
+                said(r#"its taint "stepping" says no reason"#),
+            ],
+            "a quote in it goes as its code, a long one is cut, a blank one is named"
+        );
+    }
+
     // Councils 000043 to 000049: whether a person works where a carry
     // goes is its node's alone to say, so the look judged every machine
     // as one where none may, and refused an unfenced session any whose
