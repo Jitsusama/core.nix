@@ -19932,7 +19932,9 @@ impl<S: Store> Shared<S> {
     /// key `proven` proved, asked by the end holding this node's
     /// claim on `from`, as an agent's relay is held to
     /// ([`Self::relayed_as_an_agents`]). The claim is read only
-    /// where the start says a starter.
+    /// where the start says a starter. One said with no such proof
+    /// is kept where this node's own carry of that session says the
+    /// same ([`Self::left_here_as_said`]).
     async fn persons_relay_left_with(
         &self,
         (from, proven): (&str, bool),
@@ -19943,8 +19945,45 @@ impl<S: Store> Shared<S> {
         let (client, began) = (self.client, self.client_started);
         let speaks =
             link_end::no_links_end_because(client, began, claims, &self.processes).is_none();
-        let ends = proven && speaks && self.relays_as_end_of(from, claims).await;
-        Self::starter_relayed((from, ends), Some(said), asked)
+        if proven && speaks && self.relays_as_end_of(from, claims).await {
+            return Self::starter_relayed((from, true), Some(said), asked);
+        }
+        self.left_here_as_said(from, &said, asked)
+    }
+
+    /// The cell `said` as the starter the session `asked` carries
+    /// left `from` with, where this node's own record says the same
+    /// of it: `asked` is, word for word, the arrival of a session a
+    /// carry brings from `from` ([`Self::carried_back`]), and the
+    /// newest carry this node kept of that session, as far back as
+    /// carries are looked at (`settle::LOOKED_FOR`), went from here
+    /// to `from` in the arrival's quest and names that cell its
+    /// starter here as it left ([`Self::starter_left`]). It keeps
+    /// the word of an asker nothing proves the end of `from`'s link,
+    /// as none is on a machine whose sessions run as its node's
+    /// account, which may say any cell: the word then only agrees
+    /// with what this node kept itself, and names no cell that line
+    /// doesn't. A starter the session gained while away is so named
+    /// by no such word, nor is any where `from` says none.
+    fn left_here_as_said(
+        &self,
+        from: &str,
+        said: &crate::wire::Maker,
+        asked: &Start,
+    ) -> Option<String> {
+        let crate::wire::Maker::Cell(said) = said else {
+            return None;
+        };
+        let arrives = crate::carry::arrives(&asked.command)?;
+        Self::carried_back(from, asked)?;
+        let kept = settle::newest_each(self.carries_looked_at())
+            .into_iter()
+            .find(|carry| carry.said("session") == arrives.session)?;
+        let its = kept.said("from") == self.machine
+            && kept.said("to").eq_ignore_ascii_case(from)
+            && kept.said("quest") == arrives.quest
+            && kept.said("starter") == said.as_str();
+        its.then(|| said.clone())
     }
 
     /// The session `asked` starts uncounted as the arrival of a carry its
@@ -21225,7 +21264,9 @@ impl<S: Store> Shared<S> {
     /// session left with ([`Start::starter`]) is kept as
     /// [`Self::starter_relayed`] keeps one, of the person's relay
     /// ([`Self::persons_relay_left_with`]) and of an agent's
-    /// ([`Self::starter_carried`]) alike.
+    /// ([`Self::starter_carried`]) alike; of the person's relay it
+    /// is kept too where this node's own carry says the same
+    /// ([`Self::left_here_as_said`]).
     async fn relayed_start(
         &self,
         (from, proven, made): (&str, bool, bool),

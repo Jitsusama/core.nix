@@ -1,7 +1,9 @@
 //! The tests of the starter a carried session left with, as the node
 //! that carries it says on the start that brings it in: what a node
 //! says of it to the machine it relays an arrival to, and what the
-//! node an arrival is relayed to keeps of it in its own book.
+//! node an arrival is relayed to keeps of it in its own book; and
+//! what a node keeps of a word no proof stands behind, where its own
+//! carry of that session says the same.
 
 use super::far::{skiff_asking_tern, tern_keeping_what_it_is_asked};
 use super::makers::{BESIDE, Keeps, MAKER, a_room, declaring_none, relayed_as};
@@ -307,5 +309,115 @@ fn a_start_says_a_starter_as_a_cell_and_reads_anything_else_as_none() {
         Value::Null,
     ] {
         assert_eq!(read(unfit.clone()), None, "{unfit} is read as none");
+    }
+}
+
+// The limit that order landed with: a machine whose sessions run as
+// its node's account can prove no asker a link's end, so it kept no
+// starter a relaying node said, and a session carried away from it
+// and brought back was booked naming none, its next carry leaving
+// with none. The node that carried it away kept who started it on
+// that carry's line, so a word that says the same cell is kept, and
+// no other: not one the session gained while away, nor none.
+#[tokio::test]
+async fn a_node_proving_no_end_keeps_a_said_starter_its_own_carry_there_kept_too() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    // A machine a person works on that keeps no maker, its sessions
+    // running as its node's account: every link's relay is theirs.
+    let (mut home, fenced) = a_room(dir.path(), Keeps::None, true);
+    home.starts_apart = false;
+    home.carries = dir.path().join("carries.jsonl");
+    let kept = |quest: &str, session: &str, (from, to): (&str, &str)| {
+        let mut line = carry_line(
+            quest,
+            session,
+            to,
+            ("person", ""),
+            jiff::SignedDuration::ZERO,
+        );
+        (line["from"], line["starter"]) = (json!(from), json!("OSPREY"));
+        format!("{line}\n")
+    };
+    let there = ("skiff", BESIDE);
+    let carries = [
+        kept(QUEST, "s-heron", there),
+        kept(QUEST, "s-ibis", there),
+        kept(QUEST, "s-swan", there),
+        kept("QEST-20261107-TERN", "s-teal", there),
+        kept(QUEST, "s-wren", (MAKER, BESIDE)),
+        kept(QUEST, "s-gull", ("skiff", MAKER)),
+    ];
+    fs::write(&home.carries, carries.concat()).expect("its carries are kept");
+    let (osprey, kestrl) = (json!({"cell": "OSPREY"}), json!({"cell": "KESTRL"}));
+    let (same, none) = (json!("OSPREY"), Value::Null);
+    let mut booked = 0;
+    for (session, said, left) in [
+        // Said as its own carry there kept it.
+        ("s-heron", Some(&osprey), &same),
+        // Another cell said, none said.
+        ("s-ibis", Some(&kestrl), &none),
+        ("s-swan", None, &none),
+        // Its carry kept in another quest, as from another machine,
+        // as to another machine; and no carry of it kept.
+        ("s-teal", Some(&osprey), &none),
+        ("s-wren", Some(&osprey), &none),
+        ("s-gull", Some(&osprey), &none),
+        ("s-kite", Some(&osprey), &none),
+    ] {
+        let unsaid = arriving(&fenced, session, BESIDE, None);
+        let start = said.map_or_else(|| unsaid.clone(), |said| saying_starter(&unsaid, said));
+        let began = relayed_as(&home, dir.path(), (BESIDE, true, false), start).await;
+        assert!(began.is_ok(), "{session}'s arrival begins: {began:?}");
+        assert_eq!(
+            left_last(dir.path(), &mut booked),
+            (true, json!(BESIDE), left.clone()),
+            "{session}'s is booked the person's, naming {left}"
+        );
+    }
+}
+
+// The same on a room, of a word its maker's end relays holding no
+// claim of the room's on that machine: it is kept where the room's
+// own carry there kept that cell. And what a proved end says stands
+// over the room's own line, its saying none too.
+#[tokio::test]
+async fn a_room_keeps_an_unproved_starter_its_own_carry_kept_and_a_proved_ends_over_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut room, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    room.carries = dir.path().join("carries.jsonl");
+    let kept = |session: &str| {
+        let mut own = carry_line(
+            QUEST,
+            session,
+            MAKER,
+            ("person", ""),
+            jiff::SignedDuration::ZERO,
+        );
+        own["starter"] = json!("OSPREY");
+        format!("{own}\n")
+    };
+    let carries = [kept("s-rook"), kept("s-crow"), kept("s-daw")];
+    fs::write(&room.carries, carries.concat()).expect("its carries are kept");
+    let (osprey, kestrl) = (json!({"cell": "OSPREY"}), json!({"cell": "KESTRL"}));
+    let mut booked = 0;
+    let unproved = saying_starter(&arriving(&fenced, "s-rook", MAKER, None), &osprey);
+    let began = relayed_as(&room, dir.path(), (MAKER, true, true), unproved).await;
+    assert!(began.is_ok(), "its arrival begins: {began:?}");
+    assert_eq!(
+        left_last(dir.path(), &mut booked),
+        (true, json!(MAKER), json!("OSPREY")),
+        "a word no claim stands behind is kept as the room's own carry says the same"
+    );
+    ends_link_with(&mut room, dir.path(), MAKER);
+    let unsaid = arriving(&fenced, "s-crow", MAKER, None);
+    let other = saying_starter(&arriving(&fenced, "s-daw", MAKER, None), &kestrl);
+    for (start, left) in [(unsaid, Value::Null), (other, json!("KESTRL"))] {
+        let began = relayed_as(&room, dir.path(), (MAKER, true, true), start).await;
+        assert!(began.is_ok(), "its arrival begins: {began:?}");
+        assert_eq!(
+            left_last(dir.path(), &mut booked),
+            (true, json!(MAKER), left.clone()),
+            "a proved end's word stands over the room's own line: {left}"
+        );
     }
 }
