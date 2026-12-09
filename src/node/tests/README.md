@@ -287,6 +287,10 @@ areas sharing one would hide one from a reader:
   the system's list of locks, is brought back without the hold,
   the log naming the process; one a carry may hold, or the list
   names no holder of, is left, the log saying which.
+  A carry the node carries on by itself, run for real and never
+  whole, lets its own holds go before its session is brought back,
+  asks as who asked it, and goes no further with a done file
+  another holds.
   One that runs here again, by
   that start or its own holder, has its done file marked, so no
   carry starts from it as its log opens, but for one written afresh
