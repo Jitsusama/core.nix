@@ -3,7 +3,7 @@
 //! that stand though they ended, whether it is no worker of the
 //! node's, and none of these where the node weighed none.
 
-use super::shown_alone::{Home, home, home_of, runs, told};
+use super::shown_alone::{Home, home, home_of, runs, tells, told};
 use super::*;
 
 /// What the node answers a client that asks what it has on the
@@ -194,4 +194,144 @@ fn what_a_node_has_on_its_links_is_answered_apart_from_its_one_thread() {
         read_apart(&asked),
         "it is read apart, as the sessions held are"
     );
+}
+
+// Councils 000003 (F25, F30) and 000004 (F45, F52): a session that
+// waits for work lives as one in a turn does, and no test held that a
+// room with idle sessions alone is none with nothing.
+#[tokio::test]
+async fn a_session_that_waits_for_work_is_counted_as_living() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &[]);
+    rooms[0].opens(&[]).await;
+    let waits = told(json!({
+        "session": "s-one", "addresses": ["ONEAAA"], "groups": [], "state": "listening",
+        "at": jiff::Timestamp::now().to_string(),
+    }));
+    rooms[0].says(&[waits]).await;
+
+    let lives = json!([{"machine": "tern", "sessions": 1}]);
+    business(&skiff, |said| said["linked"] == lives).await;
+    let held = skiff.holds().await;
+    assert!(
+        held.iter()
+            .any(|one| one.id == "s-one" && one.state == record::State::Idle),
+        "the node holds it as idle: {held:?}"
+    );
+}
+
+// The same councils: a session held out of reach may live still, so a
+// machine linked anew whose sessions are yet to be said again is none
+// with nothing.
+#[tokio::test]
+async fn a_session_held_out_of_reach_is_counted_as_living() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &[]);
+    rooms[0].opens(&[]).await;
+    rooms[0].says(&[runs("s-one", "ONEAAA")]).await;
+    let lives = json!([{"machine": "tern", "sessions": 1}]);
+    business(&skiff, |said| said["linked"] == lives).await;
+
+    let at = jiff::Timestamp::now().as_millisecond();
+    store::out_of_reach(&store, "tern", at, Some(at));
+    let out = async {
+        loop {
+            let held = skiff.holds().await;
+            if (held.iter()).any(|one| one.id == "s-one" && one.state == record::State::Unreachable)
+            {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(PATIENCE, out)
+        .await
+        .expect("the node holds it out of reach");
+
+    let said = business(&skiff, |_| true).await;
+    assert_eq!(said["linked"], lives, "and counts it still");
+}
+
+// Council 000004 (F54): what a room tells of the room beside it is
+// kept for the list alone and weighed nowhere here, so its teller
+// reads with nothing while the rows it told hang on its link. The
+// pull that rests a link must weigh them; this holds what is said
+// until it does.
+#[tokio::test]
+async fn a_room_that_tells_of_the_room_beside_it_is_said_with_nothing_of_that() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
+    rooms[0].opens(&["wren"]).await;
+    rooms[0].says(&[tells("s-wren", "WRENAA", "wren")]).await;
+    skiff.lists_one("s-wren").await;
+
+    let said = business(&skiff, |_| true).await;
+
+    assert_eq!(
+        said["linked"],
+        json!([{"machine": "tern"}]),
+        "tern reads with nothing, and wren, which this node links not, is no row"
+    );
+}
+
+// Councils 000002 (F11) and 000004 (F53): only a claim this node's
+// own process holds is a link of its own, so a machine claimed by a
+// process apart, as the end of a link that machine dialled is, is no
+// row.
+#[tokio::test]
+async fn a_machine_a_process_apart_holds_the_claim_of_is_no_row() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &[]);
+    rooms[0].opens(&[]).await;
+    let apart = store.apart();
+    let claim = apart.claim("gull").expect("the store answers");
+    assert!(claim.is_some(), "a process apart claims gull");
+
+    let one = json!([{"machine": "tern"}]);
+    let said = business(&skiff, |said| said["linked"] == one).await;
+
+    assert_eq!(said["linked"], one, "gull is none this node links");
+}
+
+// Council 000004 (F51): a reader checks an answer's `weighs` against
+// the names this build reads, so a word added to a row and not to
+// those names would be said by a node whose answer still claimed it
+// weighed less.
+#[test]
+fn every_word_a_row_says_of_a_machine_is_among_those_named_as_weighed() {
+    let row = crate::wire::Linked {
+        machine: "tern".to_owned(),
+        sessions: Some(1),
+        parked: Some(1),
+        lasting: true,
+    };
+    let said = serde_json::to_value(row).expect("a row says itself");
+    let words: Vec<&str> = (said.as_object().expect("words by name").keys())
+        .map(|word| &word[..])
+        .filter(|word| *word != "machine")
+        .collect();
+    let mut named = crate::wire::Linked::WEIGHS.to_vec();
+    named.sort_unstable();
+    assert_eq!(words, named, "each but its name, and no name with no word");
+}
+
+// Councils 000002 (F12), 000003 (F32) and 000004 (F57): the ask is
+// named as one read apart, and nothing held that its line is written
+// with the node's lock free, as each other read's is.
+#[test]
+fn the_nodes_lock_is_free_as_what_it_has_on_its_links_is_written() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = made_for(dir.path(), &[]);
+    let free = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    AS_A_LINE_BEGINS.set(Some(Box::new({
+        let (shared, free) = (shared.clone(), free.clone());
+        move || free.borrow_mut().push(shared.inner.try_lock().is_ok())
+    })));
+    shared.line(Request::Business).expect("a line");
+    AS_A_LINE_BEGINS.set(None);
+    assert_eq!(*free.borrow(), [true], "as its one line is written");
 }
