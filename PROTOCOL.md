@@ -16401,8 +16401,10 @@ with an end that opens `receptor:`, in any case, that holds an `@`,
 as a receptor's cell's name and a node's own do and no cell's
 address does, or that is outside ASCII. So every tie the node itself
 ends is left out, a feeding's or not. The `woven` kind names no such
-end either, since no weaving takes a tie to one, and no presence
-goes by a receptor's name in a tie (the `tie` kind). A fed cell is
+end either, since no weaving takes a tie to one nor says a network
+heard by one, and no session goes by a receptor's name in a tie,
+by its own address or by another it lists (the `tie` kind). A fed
+cell is
 sent its feeding by its own watch of this socket, and what a find
 told a cell is in the cell's tray, which its own lane alone reads.
 A fed cell's own record of talk is
@@ -17887,6 +17889,9 @@ one. A cell is named by its session's own address wherever it goes by
 another, and otherwise as said, uppercase. A name a presence lists
 that is no address, letters and digits alone, names no cell, so no
 session's talk is told as a receptor's or a receptor's as its own.
+A session's own address, the first name its presence says, is held
+to the same: where it is no address no name is folded to it, and a
+cell it brought by a carry names it by none.
 A tie is keyed by its two
 ends sorted and joined, `tie:<A>~<B>`, which alone names them, so a
 cell whose name holds a `~` is no cell: its messages are passed over
@@ -18051,12 +18056,13 @@ only where they hold the same ties and weave them at the same moment; a
 cell level between two networks may fall either way a while apart.
 
 A tie to a receptor weaves nothing, and neither does one to a name
-only a node speaks as, `NAME@MACHINE`: a feeding is talk its
-receptor's cell, or the node itself, sends the cell fed, and a source
-that feeds two cells is no talk between them. A weaving passes over
-any end named as a receptor's is,
+only a node speaks as, `NAME@MACHINE`, or to one outside ASCII: a
+feeding is talk its receptor's cell, or the node itself, sends the
+cell fed, and a source that feeds two cells is no talk between them.
+A weaving passes over any end named as a receptor's is,
 so a cell whose own name opened with `receptor:` would be woven in none.
-A record is heard when the latest of its cells' ties was. The kind is
+A record is heard when the latest of its cells' ties was, a tie the
+weaving passes over left out. The kind is
 made with the `network` and `cell` records, off the node's main thread,
 and told as cells come, go, change or arrive from another machine, and
 as a weaving weaves other networks than the one before it, not a message
