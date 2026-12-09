@@ -31,6 +31,7 @@ pub mod overlap;
 pub mod own;
 pub mod partial;
 pub mod passes;
+pub mod rewired;
 pub mod stale;
 pub mod stands;
 pub mod turn;

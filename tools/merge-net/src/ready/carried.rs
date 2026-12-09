@@ -69,7 +69,7 @@ pub enum Cause {
     FullRun,
     /// A VM test stands before the merge that no pass speaks for.
     VmTest,
-    /// Main moved a crate's manifest or lock since the pass.
+    /// Main moved a manifest or lock that reaches the change.
     Manifest,
     /// The change took a path away.
     PathGone,
