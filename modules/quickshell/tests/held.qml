@@ -546,17 +546,11 @@ QtObject {
         check("after a leave that threw, Return holds until another key, however late",
             [said(broken), said(again), said(press(again.next, 9, 40100))].join(", "),
             "true 6@15000, true 7@40000, false -1@0");
-        // Shift or Ctrl alone chose nothing, so the Return after it holds.
-        check("a modifier alone between leaves the Return held",
-            said(press(Held.passedOver(left, true), 7, 1000)), "true 7@1000");
-        check("and the doubled Return after a held one",
-            said(press(Held.passedOver(first.next, true), 8, 1100)), "true -1@0");
-        // Any other key, é and Delete among those with no name, may move
-        // the rows, so Joel's Return is on the row it chose.
-        check("any other key between lets it act",
-            said(press(Held.passedOver(left, false), 7, 1000)), "false -1@0");
-        check("a modifier alone with nothing guessed changes nothing",
-            shown(Held.passedOver(none, true)), "-1@0 d-1");
+        // Any key between, é and Delete among those with no name, may move
+        // the rows, so Joel's Return is on the row it chose. Shift or Ctrl
+        // alone is no key taken (Prompt.qml's modalKey), so the Return
+        // after one is the first still.
+        check("any other key between lets it act", said(press(left, 7, 1000)), "false -1@0");
     }
 
     // Where a step that offers nothing now leaves to, as `nothing` and
