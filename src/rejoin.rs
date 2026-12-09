@@ -482,7 +482,10 @@ fn staying(title: &str, on: &str, code: i32) -> String {
 /// after the line that names its session and none wider than 40
 /// columns: a title and a machine's name run as long as they like,
 /// and what the keys do must read whole in a window however narrow.
-const ACTS: [&str; 2] = ["Return joins it again.", "Ctrl+C closes this window."];
+const ACTS: [&str; 2] = [
+    "Return joins it again.",
+    "Ctrl+C or Ctrl+D closes this window.",
+];
 
 /// Says to the person at `joining` what they may do there.
 fn acts(joining: &mut impl Joining) {
@@ -631,8 +634,9 @@ async fn outlives(joining: &mut impl Joining, settles: Duration) -> Option<Strin
 /// [stays](Joining::stays); and otherwise if the node says the session
 /// ended, or doesn't say, within `waits.settles`. A session still
 /// listed running then keeps the window, which puts the terminal back,
-/// says so and the code, then what Return and Ctrl+C do there, a line
-/// each ([`ACTS`]), and joins again at Return. Ctrl+C there ends
+/// says so and the code, then what Return does there and that Ctrl+C
+/// or Ctrl+D closes it, a line each ([`ACTS`]), and joins again at
+/// Return. Ctrl+C there ends
 /// it with [`INTERRUPTED`] whatever the try ended with, handed over
 /// as a signal or as a key: closing the window is the person's own
 /// choice, and what started the window must not read it as the
@@ -1029,7 +1033,7 @@ mod tests {
     /// What a person may do at a window that stays, said a line each
     /// after either.
     const RETURN: &str = "Return joins it again.";
-    const CTRL_C: &str = "Ctrl+C closes this window.";
+    const CLOSES: &str = "Ctrl+C or Ctrl+D closes this window.";
 
     // Joel (2026-12-09): two windows on sessions in rooms closed
     // themselves, the sessions still running, and nothing was left to
@@ -1051,7 +1055,7 @@ mod tests {
         );
         assert_eq!(
             joining.told,
-            ["(reset)", STAYS, RETURN, CTRL_C],
+            ["(reset)", STAYS, RETURN, CLOSES],
             "saying which session it was and how its join ended, on a terminal put back"
         );
         assert_eq!(
@@ -1079,7 +1083,7 @@ mod tests {
         );
         assert_eq!(
             joining.said,
-            [STAYS, RETURN, CTRL_C],
+            [STAYS, RETURN, CLOSES],
             "having said what it stayed for"
         );
         assert_eq!(joining.tried.len(), 1, "never joining again");
@@ -1115,7 +1119,7 @@ mod tests {
         assert_eq!(ended.expect("it ends"), 7, "as the join there ended");
         assert_eq!(
             joining.said,
-            [STAYS, RETURN, CTRL_C],
+            [STAYS, RETURN, CLOSES],
             "having said what it stayed for"
         );
         assert_eq!(joining.tried.len(), 1, "with nobody left to join it again");
@@ -1166,7 +1170,7 @@ mod tests {
         );
         assert_eq!(
             joining.said,
-            [STAYS, RETURN, CTRL_C],
+            [STAYS, RETURN, CLOSES],
             "saying no more than it stayed for"
         );
         assert_eq!(joining.asked, 6, "at the first ask made as it stays");
@@ -1190,7 +1194,7 @@ mod tests {
         assert_eq!(ended.expect("it ends"), 7, "as the join there ended");
         assert_eq!(
             joining.said,
-            [STAYS, RETURN, CTRL_C, "Harbour work has ended."],
+            [STAYS, RETURN, CLOSES, "Harbour work has ended."],
             "what it stayed for is taken back as soon as the node says otherwise"
         );
         assert_eq!(
@@ -1257,7 +1261,7 @@ mod tests {
         );
         assert_eq!(
             joining.said,
-            [STAYS, RETURN, CTRL_C, UNSAID, RETURN, CTRL_C],
+            [STAYS, RETURN, CLOSES, UNSAID, RETURN, CLOSES],
             "a node started again lists no session of another machine until its link \
              carries it, which closes no window that stays; but a session that ended on \
              another machine is listed no more, so what the window said of it is taken \
@@ -1294,7 +1298,7 @@ mod tests {
         assert_eq!(
             joining.said,
             [
-                STAYS, RETURN, CTRL_C, UNSAID, RETURN, CTRL_C, STAYS, RETURN, CTRL_C,
+                STAYS, RETURN, CLOSES, UNSAID, RETURN, CLOSES, STAYS, RETURN, CLOSES,
             ],
             "the last line it said is true of what the node says now, each said once"
         );
@@ -1386,7 +1390,7 @@ mod tests {
         .expect("it ends");
 
         let said: Vec<&str> = joining.said.iter().map(String::as_str).collect();
-        let acts = ["Return joins it again.", "Ctrl+C closes this window."];
+        let acts = ["Return joins it again.", CLOSES];
         assert_eq!(
             said.get(1..3),
             Some(&acts[..]),
@@ -2127,7 +2131,7 @@ mod tests {
             heard_of(&long).iter().all(Option::is_none),
             "it is no key this window knows"
         );
-        long.push(super::CTRL_C);
+        long.push(CTRL_C);
         assert_eq!(
             heard_of(&long).last(),
             Some(&Some(Key::CtrlC)),
@@ -2150,7 +2154,7 @@ mod tests {
         assert_eq!(
             saying,
             [
-                (super::CTRL_C, Key::CtrlC),
+                (CTRL_C, Key::CtrlC),
                 (CTRL_D, Key::Ended),
                 (b'\n', Key::Return),
                 (b'\r', Key::Return)
