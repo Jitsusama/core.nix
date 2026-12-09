@@ -8,11 +8,13 @@
 # search's ask left once it too went unanswered says so once, however often its words are
 # searched meanwhile. A daemon that refuses is said once each refusing and once more where
 # it refuses after a hello, each hello as having it asked again, and each refusing's end
-# once, by the answer that ended it, a hello before it or none, and how long it stood: the
-# cases set each to
-# have begun 42 s back, so a line measured from anything but that beginning, a hello among
-# them, is counted as none. Four of the hellos and three of the ends are the case's that has
-# a hello ask the words a refusing daemon was left unasked of. Every count that's off is
+# once, by the answer that ended it, a hello before it or none, and how long it stood: each
+# is set to have begun 42 s back, the first two by ageing the launcher's own stamp, so a
+# line measured from anything but that beginning, a hello among them, is counted as none,
+# and a hello said twice running is said once. Four of the hellos and three of the ends are
+# the case's that has a hello ask the words a refusing daemon was left unasked of, and one
+# refusing and its end are the case's whose daemon is asked once its minute is out, with no
+# hello. Every count that's off is
 # said before the log, and a log that can't be read fails, where it once passed any line
 # wanted only "some" times.
 set -euo pipefail
@@ -51,13 +53,13 @@ heard "an ask for words typed inside a row made again past its bound" 2 \
   " typed in .* went unanswered, asked [0-9]+ ms ago, and is asked again"
 heard "an answer to words typed inside a row that were asked again past their bound" 1 \
   " typed in .* ms after its key, asked again past its bound"
-heard "a daemon that can't search, once each refusing and once after a hello" 3 \
+heard "a daemon that can't search, once each refusing and once after a hello" 4 \
   "launcher: calendar's daemon can't search, asked again a minute on: "
 heard "a refusing daemon's hello, by how long the refusing has stood" 7 \
   "launcher: calendar's daemon said hello and is asked again, 4[23] s after it first refused"
-heard "a refusing daemon's answer, by how long the refusing stood" 5 \
+heard "a refusing daemon's answer, by how long the refusing stood" 6 \
   "launcher: calendar's daemon answered a search, 4[23] s after it first refused"
-heard "a refusing's hello or end, each counted above" 12 \
+heard "a refusing's hello or end, each counted above" 13 \
   "launcher: calendar's daemon .* first refused"
 
 if [ "$off" != 0 ]; then

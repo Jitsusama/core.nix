@@ -128,6 +128,15 @@ ShellRoot {
         })
     }
 
+    // People on a machine whose settings name no zone list, and no source:
+    // only what it says of a zone is asked, which once read a plain table.
+    // It's given no launcher, so it asks no frame of the one the cases count.
+    Launcher.People {
+        id: unzoned
+
+        settings: ({ name: "people", sources: [] })
+    }
+
     // A meeting's guest, asked after as Calendar's rows ask (guesting)
     // before the daemon has answered, and how many merges People had
     // once it was named.
@@ -599,6 +608,24 @@ ShellRoot {
                         && facts[1] === "Time Zone: Asia/Kolkata"
                         && /^Time There: \d\d:\d\d, 5 h 30 min ahead$/.test(facts[2]),
                     facts.join("; "));
+                // A source's record names a person's zone, so one named for a
+                // member every object has is no zone: with no list its table
+                // was a plain object, the name read as Object itself, and
+                // telling its time threw inside the row's making.
+                const members = ["constructor", "toString", "__proto__"];
+                let saidOf = "";
+                try {
+                    saidOf = JSON.stringify([people, unzoned].map(each => members.map(member =>
+                        [each.there(member), each.away(member, 0)])));
+                } catch (error) {
+                    saidOf = `a throw, ${error}`;
+                }
+                const nothing = JSON.stringify([0, 1].map(() => members.map(() => ["", ""])));
+                expect("a zone named for a member every object has says no time, a list or none",
+                    saidOf === nothing, saidOf);
+                expect("and with no list a zone tzdata names says none either",
+                    unzoned.there("Asia/Kolkata") === "" && people.there("Asia/Kolkata") !== "",
+                    JSON.stringify([unzoned.there("Asia/Kolkata"), people.there("Asia/Kolkata")]));
                 // Her team is said under her name instead, once (VKCF3Z, a807ddcd).
                 const head = open[0].drawer().preview;
                 expect("their team under their name, quiet, and not among the facts",

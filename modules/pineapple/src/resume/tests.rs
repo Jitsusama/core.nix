@@ -340,6 +340,32 @@ fn a_resume_that_cant_be_kept_still_ends_what_it_names() {
 }
 
 #[test]
+fn a_resume_answers_what_went_unread_of_the_read_its_scope_was_matched_against() {
+    let dir = folder("resumed-unread", &[stop("one", &["everything"])]);
+    fs::create_dir_all(dir.join("folder.json")).expect("a folder in a record's place");
+    let resumed = resume(&dir, "all", 1, "joel").expect("resumes");
+    let unread = resumed
+        .unread
+        .first()
+        .map(|(record, why)| (record, why.to_string()));
+    assert_eq!(
+        (resumed.ended.as_slice(), unread),
+        (
+            ["one".to_owned()].as_slice(),
+            Some((Some("folder"), "Is a directory (os error 21)".to_owned()))
+        ),
+        "a resume ends what it could read and answers, of the same read, the record \
+         it couldn't, among which the stop meant may be"
+    );
+    let read = folder("resumed-read", &[stop("one", &["everything"])]);
+    let resumed = resume(&read, "all", 1, "joel").expect("resumes");
+    assert!(
+        resumed.unread.first().is_none(),
+        "and nothing where every record was read: {resumed:?}"
+    );
+}
+
+#[test]
 fn joels_typed_resume_is_kept_as_said_and_one_in_shadow_not_at_all() {
     let dir = folder("typed", &[]);
     let said = 1_700_000_050_000_000;

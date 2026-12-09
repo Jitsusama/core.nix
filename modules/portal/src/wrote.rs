@@ -5,16 +5,21 @@
 //!
 //! Only their words are read. What a tool printed, what one was
 //! called with and what the model thought are where a key or a token
-//! gets printed, and are no row; nor is what the harness said in his
-//! place, which opens by saying nobody typed it. Each line is held to
-//! one printable line of bounded length, shown as text and never
-//! acted on, and is kept nowhere but in the window that reads it.
+//! gets printed, and are no row; nor is what the harness, the machine
+//! or a peer agent said in his place, told as the harness tells it,
+//! and a skill's page pi put where he asked for it by name is read as
+//! the line he typed. Each line is held to one printable line of
+//! bounded length, shown as text and never acted on, and is kept
+//! nowhere but in the window that reads it.
 //!
 //! A log is found by the session its name ends in, `<time>_<id>.jsonl`
 //! in pi's sessions folder or in a folder of it, and never by a path
 //! the node or a log names: one a log rolled over from is looked up
 //! among the same files by its name alone, and each is opened only as
-//! a plain file, no link followed. A cell that runs on another
+//! a plain file, no link followed. Only a rollover's record in a log
+//! says it carries on from another: a fork's first line names the log
+//! it was made from too, and what that one went on to write is no
+//! word of the fork's. A cell that runs on another
 //! machine has no log here, and says nothing through this; nor does
 //! one whose session another cell names too.
 //!
@@ -39,8 +44,29 @@ use crate::lines::{self, Line, Under};
 /// as JSON, since most of a log is what tools printed, by the megabyte.
 const ROLES: [&str; 2] = ["\"role\":\"user\"", "\"role\":\"assistant\""];
 
-/// How the harness opens what it says to a session in Joel's place.
-const AUTOMATED: &str = "[Automated message";
+/// How the harness opens what it says to a session in Joel's place,
+/// and how it opened it before it had the one header: as its own
+/// `isAutomatedText` tells them.
+const AUTOMATED: [&str; 5] = [
+    "[Automated message, no human input: ",
+    "The context was compacted to keep this session affordable.",
+    "Compacting the context failed, so it was left as it is.",
+    "Verification found ",
+    // What the machine itself steers a session with.
+    "[Said by this machine's ",
+];
+
+/// What follows who asks, in what a session is given for a steer
+/// from outside its window, and who asks where it is Joel himself.
+const OUTSIDE: &str = " is asking from outside this window";
+const HIMSELF: [&str; 3] = ["the person", "person", "joel"];
+
+/// How a line of a log says it is a rollover's record, looked for
+/// in a line before it is read as JSON.
+const RECORD: &str = "\"customType\":\"session-rollover\"";
+
+/// What ends a skill's page, where pi put one for its name.
+const SKILL_ENDS: &str = "\n</skill>";
 
 /// The squares a line of theirs is kept to, cut at a word.
 const LONG: usize = 400;
@@ -109,9 +135,47 @@ fn written(line: &str) -> Option<(String, Who, String)> {
         }
         _ => return None,
     };
-    let his = who == Who::Model || !text.starts_with(AUTOMATED);
+    let his = who == Who::Model || own(&text);
     let id = entry["id"].as_str().filter(|_| his)?;
+    let text = match who {
+        Who::Person => skill_typed(&text).unwrap_or(text),
+        Who::Model => text,
+    };
     Some((id.to_owned(), who, text))
+}
+
+/// Whether a text a session was given as a user's is Joel's own, as
+/// the harness's `isPersonsOwnText` tells it: nothing the harness
+/// said under its header or its older openings, and no steer the
+/// machine or a peer agent wrote from outside the window.
+fn own(text: &str) -> bool {
+    let opening = text.trim_start();
+    if AUTOMATED.iter().any(|opens| opening.starts_with(opens)) {
+        return false;
+    }
+    let asker = text.strip_prefix('[').and_then(|after| {
+        let at = after.find(OUTSIDE)?;
+        let closed = after.find(']').is_some_and(|closed| closed < at);
+        (!closed).then(|| after[..at].to_lowercase())
+    });
+    asker.is_none_or(|asker| HIMSELF.contains(&asker.as_str()))
+}
+
+/// What he typed where pi put a skill's whole page in its place, as
+/// the harness's `skillTyped` reads it: the skill by its name, then
+/// what he typed after it. None where a text is no skill's page.
+fn skill_typed(words: &str) -> Option<String> {
+    let (name, rest) = words.strip_prefix("<skill name=\"")?.split_once('"')?;
+    let (location, page) = rest.strip_prefix(" location=\"")?.split_once('"')?;
+    let named = !name.is_empty() && !name.contains('\n') && !location.contains('\n');
+    let ends = words
+        .rfind(SKILL_ENDS)
+        .filter(|_| named && page.starts_with(">\n"))?;
+    let after = &words[ends + SKILL_ENDS.len()..];
+    match after.strip_prefix("\n\n") {
+        Some(typed) => Some(format!("/skill:{name} {typed}")),
+        None => after.is_empty().then(|| format!("/skill:{name}")),
+    }
 }
 
 /// Each line of a text that says something, as one printable line cut
@@ -136,13 +200,18 @@ fn session_of(name: &str) -> Option<&str> {
     Some(id)
 }
 
-/// The log a log says it rolled over from, by the session its name is
-/// of: its first line names it by its path, of which the name alone
-/// is read.
-fn rolled_from(first: &str) -> Option<String> {
-    let header: Value = serde_json::from_str(first).ok()?;
-    let parent = header.get("parentSession")?.as_str()?;
-    let named = Path::new(parent).file_name()?.to_str()?;
+/// The log a rollover's record says its log carries on from, by the
+/// session its name is of: the record names it by its path, of which
+/// the name alone is read. None for any other line of a log, its
+/// first too, which names a parent for a fork as for a rollover.
+fn rolled_from(line: &str) -> Option<String> {
+    if !line.contains(RECORD) {
+        return None;
+    }
+    let entry: Value = serde_json::from_str(line).ok()?;
+    let record = entry["type"] == "custom" && entry["customType"] == "session-rollover";
+    let parent = entry["data"].get("parentSession").filter(|_| record)?;
+    let named = Path::new(parent.as_str()?).file_name()?.to_str()?;
     session_of(named).map(str::to_owned)
 }
 
@@ -314,15 +383,13 @@ impl Read {
 }
 
 /// What one log holds from its start: its newest lines, where it was
-/// read to and the session it says it rolled over from. None where
-/// it can't be read.
+/// read to and the session its newest rollover's record says it
+/// rolled over from. None where it can't be read.
 fn whole(path: &Path, seen: &mut HashSet<String>) -> Option<(Newest, u64, Option<String>)> {
     let mut newest = Newest::default();
-    let (mut first, mut parent) = (true, None);
+    let mut parent = None;
     let to = read(path, 0, |line| {
-        if std::mem::take(&mut first) {
-            parent = rolled_from(line);
-        }
+        parent = rolled_from(line).or(parent.take());
         newest.take(line, seen);
     });
     Some((newest, to.ok()?, parent))
@@ -514,10 +581,21 @@ impl Folder {
         Self(folder)
     }
 
-    /// Writes the log `named`, a path under the folder, as `entries`
-    /// after a first line that says `parent` is what it rolled over
-    /// from, and gives where it is.
+    /// Writes the log `named`, a path under the folder, as `entries`,
+    /// and gives where it is. Where it rolled over from `parent` it
+    /// is written as the harness writes one: its first line names
+    /// the parent, and a rollover's record ends what it starts with.
     pub fn log(&self, named: &str, parent: Option<&str>, entries: &[Value]) -> PathBuf {
+        let path = self.fork(named, parent, entries);
+        if let Some(parent) = parent {
+            add(&path, &[rolled("r1", parent)]);
+        }
+        path
+    }
+
+    /// Writes the log `named` as `entries` after a first line that
+    /// names `parent`, as pi writes a session forked from another.
+    pub fn fork(&self, named: &str, parent: Option<&str>, entries: &[Value]) -> PathBuf {
         let path = self.0.join(named);
         fs::create_dir_all(path.parent().expect("a log is in a folder")).expect("its folder");
         let mut header = serde_json::json!({"type": "session", "version": 3, "cwd": "/src"});
@@ -554,6 +632,14 @@ pub fn add(log: &Path, entries: &[Value]) {
     for entry in entries {
         writeln!(held, "{entry}").expect("a line is added");
     }
+}
+
+/// A rollover's record, as the harness ends a fresh log's start with
+/// one: it names the log carried on from by its path.
+#[cfg(test)]
+pub fn rolled(id: &str, parent: &str) -> Value {
+    serde_json::json!({"type": "custom", "id": id, "customType": "session-rollover",
+        "data": {"parentSession": parent, "parentLeaf": "e0", "dropped": 0, "carried": {}}})
 }
 
 /// Something typed to a session, as its log keeps it.
@@ -687,6 +773,9 @@ mod tests {
                 "e5",
                 "[Automated message, no human input: carry on sk-AUTOMATED]",
             ),
+            // What he himself opens with words like the header's is
+            // his: only the whole of its opening says nobody typed.
+            typed("e11", "[Automated message] is what it opens with"),
             json!({"type": "custom_message", "id": "e6", "customType": "mesh",
                 "content": "sk-MESH \"role\":\"user\""}),
             json!({"type": "compaction", "id": "e7", "summary": "sk-SUMMED \"role\":\"user\""}),
@@ -707,9 +796,90 @@ mod tests {
             "you typed: And look at this",
             "wrote: I ran it.",
             "wrote: It printed nothing.",
+            "you typed: [Automated message] is what it opens with",
             "wrote: [Automated message] is how a run opens.",
         ];
         assert_eq!(read, held, "what a log holds of their words");
+    }
+
+    #[test]
+    fn what_the_harness_the_machine_or_a_peer_said_in_his_place_is_no_line_of_his() {
+        let outside = "is asking from outside this window";
+        let others = [
+            "  [Automated message, no human input: a job reports.] sk-SPACED".to_owned(),
+            "The context was compacted to keep this session affordable. sk-OLD".to_owned(),
+            "Compacting the context failed, so it was left as it is. sk-OLD".to_owned(),
+            "Verification found 2 faults sk-OLD".to_owned(),
+            " [Said by this machine's launcher: carry on sk-MACHINE]".to_owned(),
+            format!("[WCJQSG {outside}: carry on sk-PEER]"),
+        ];
+        for other in &others {
+            assert!(!own(other), "read as his own: {other}");
+        }
+        let his = [
+            format!("[Joel {outside}: carry on]"),
+            format!("[The person {outside}] carry on"),
+            format!("[person {outside}] carry on"),
+            // A bracket closed before those words holds no asker.
+            format!("[1] the peer {outside}"),
+            format!("WCJQSG {outside}, he said"),
+            // A steer's frame opens its text: after a space it is his.
+            format!(" [WCJQSG {outside}: carry on]"),
+            "It said Verification found 2 faults".to_owned(),
+        ];
+        for typed in &his {
+            assert!(own(typed), "not read as his own: {typed}");
+        }
+    }
+
+    #[test]
+    fn a_skill_s_page_is_read_as_the_line_he_typed_for_it() {
+        let page = "<skill name=\"review-guide\" location=\"/nix/skills/review-guide\">\n\
+            # How to Review sk-PAGE\nRead the diff.\n</skill>";
+        let bare = Some("/skill:review-guide".to_owned());
+        assert_eq!(
+            skill_typed(page),
+            bare,
+            "a skill asked for by its name alone"
+        );
+        let with = format!("{page}\n\nthe portal's change\nand its tests");
+        let words = "/skill:review-guide the portal's change\nand its tests";
+        assert_eq!(
+            skill_typed(&with),
+            Some(words.to_owned()),
+            "what he typed after"
+        );
+        // The page's last end is its end: one it quotes isn't.
+        let quoting = page.replace("Read the diff.", "It ends at\n</skill>\n\nnot here");
+        assert_eq!(
+            skill_typed(&quoting),
+            bare,
+            "a page that quotes its own end"
+        );
+        let none = [
+            "Read <skill name=\"x\" location=\"y\">\nz\n</skill>".to_owned(),
+            "<skill name=\"\" location=\"y\">\nz\n</skill>".to_owned(),
+            "<skill name=\"x\" location=\"y\">z\n</skill>".to_owned(),
+            "<skill name=\"x\" location=\"y\">\nz".to_owned(),
+            "<skill name=\"x\ny\" location=\"y\">\nz\n</skill>".to_owned(),
+            "<skill name=\"x\" location=\"y\nz\">\nz\n</skill>".to_owned(),
+            "<skill name=\"x\" where=\"y\">\nz\n</skill>".to_owned(),
+            format!("{page}\nright after it"),
+        ];
+        for text in &none {
+            assert_eq!(skill_typed(text), None, "read as a skill's page: {text}");
+        }
+        // In a log it is one row of his, and the page none.
+        let folder = Folder::of("skill");
+        let entries = [typed("e1", &with), replied("e2", page)];
+        folder.log("2026-12-09T10-00-00-000Z_s1.jsonl", None, &entries);
+        let read = of(&folder.read(&["s1"]), "s1");
+        let his = [
+            "you typed: /skill:review-guide the portal's change",
+            "you typed: and its tests",
+        ];
+        assert_eq!(read[..2], his, "the line he typed, and no page");
+        assert_eq!(read.len(), 6, "the model's words as they are: {read:#?}");
     }
 
     #[test]
@@ -945,6 +1115,49 @@ mod tests {
         let missing = "/gone/2026-12-09T09-00-00-000Z_none.jsonl";
         folder.log("2026-12-09T12-00-00-000Z_s2.jsonl", Some(missing), &alone);
         assert_eq!(of(&folder.read(&["s2"]), "s2"), ["you typed: Alone"]);
+    }
+
+    #[test]
+    fn a_fork_is_read_alone_and_a_log_s_newest_record_says_what_it_rolled_over_from() {
+        let folder = Folder::of("fork");
+        let made_from = "2026-12-09T10-00-00-000Z_p1.jsonl";
+        let went_on = [typed("e1", "Shared"), replied("e2", "Only the parent's")];
+        folder.log(made_from, None, &went_on);
+        // A fork holds what it was made from up to where it forked,
+        // and its first line names that log as a rollover's does.
+        let forked = [typed("e1", "Shared"), typed("e3", "Only the fork's")];
+        let fork = "2026-12-09T11-00-00-000Z_s1.jsonl";
+        folder.fork(fork, Some(made_from), &forked);
+        let held = ["you typed: Shared", "you typed: Only the fork's"];
+        assert_eq!(of(&folder.read(&["s1"]), "s1"), held, "a fork's own words");
+        // A fork that then rolled over is read back to the fork, and
+        // no further: the record alone is followed.
+        let after = [typed("e4", "After the roll")];
+        folder.log("2026-12-09T12-00-00-000Z_s2.jsonl", Some(fork), &after);
+        let held = [held[0], held[1], "you typed: After the roll"];
+        assert_eq!(of(&folder.read(&["s2"]), "s2"), held, "back to the fork");
+        // Where a log holds two records the newest is the one, and
+        // one that names no log leaves the one before it standing.
+        let other = [typed("e5", "Another's")];
+        folder.log("2026-12-09T09-00-00-000Z_p2.jsonl", None, &other);
+        let twice = [
+            rolled("r2", "/gone/2026-12-09T09-00-00-000Z_p2.jsonl"),
+            rolled("r3", &format!("/gone/{made_from}")),
+            json!({"type": "custom", "id": "r4", "customType": "session-rollover",
+                "data": {"parentLeaf": "e0"}}),
+            // What only looks like one is none: a record is pi's
+            // custom entry, whatever else holds its words.
+            json!({"type": "custom_message", "id": "r5", "customType": "session-rollover",
+                "data": {"parentSession": "/gone/2026-12-09T09-00-00-000Z_p2.jsonl"}}),
+            typed("e6", "Its own"),
+        ];
+        folder.fork("2026-12-09T13-00-00-000Z_s3.jsonl", None, &twice);
+        let held = [
+            "you typed: Shared",
+            "wrote: Only the parent's",
+            "you typed: Its own",
+        ];
+        assert_eq!(of(&folder.read(&["s3"]), "s3"), held, "the newest record");
     }
 
     #[test]

@@ -236,6 +236,9 @@ pub struct Resumed {
     /// Why it couldn't be kept for a stop heard late, which then stands;
     /// none once it's kept.
     pub unkept: Option<String>,
+    /// What of the stops the read its scope was matched against
+    /// couldn't read, among which the stop meant may be.
+    pub unread: Unread,
 }
 
 /// Marks each stop `scope` names resumed at `at` (milliseconds since the
@@ -256,9 +259,14 @@ pub struct Resumed {
 /// As [`resume_only`] fails; those before it stay resumed, and the
 /// resume isn't kept, so a stop heard late stands.
 pub fn resume(folder: &Path, scope: &str, at: u64, by: &str) -> io::Result<Resumed> {
-    let ended = resume_only(folder, scope, at, by, |_| true)?;
+    let (standing, unread) = read(folder);
+    let ended = resume_among(folder, standing, scope, at, by, |_| true)?;
     let unkept = note(folder, scope, at, by);
-    Ok(Resumed { ended, unkept })
+    Ok(Resumed {
+        ended,
+        unkept,
+        unread,
+    })
 }
 
 /// Keeps one of Joel's resumes, of `scope` at `at` in milliseconds, in
@@ -348,8 +356,22 @@ pub fn resume_only(
     by: &str,
     keep: impl Fn(&Value) -> bool,
 ) -> io::Result<Vec<String>> {
+    resume_among(folder, standing(folder), scope, at, by, keep)
+}
+
+/// As [`resume_only`], of the stops `standing` in `folder` as one read
+/// of it answered them, so whoever reads what went unread beside them
+/// has both of the one read.
+fn resume_among(
+    folder: &Path,
+    standing: Vec<Standing>,
+    scope: &str,
+    at: u64,
+    by: &str,
+    keep: impl Fn(&Value) -> bool,
+) -> io::Result<Vec<String>> {
     let mut resumed = Vec::new();
-    for stop in standing(folder)
+    for stop in standing
         .into_iter()
         .filter(|stop| names(stop, scope) && keep(&stop.record))
     {
