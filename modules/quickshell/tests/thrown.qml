@@ -27,14 +27,6 @@ QtObject {
             failures.push(`${what}: got ${got}, wanted ${wanted}`);
     }
 
-    // The launcher's own source without its comments, each run of spaces and
-    // line ends as one space, so a wiring read from it holds however it's
-    // wrapped.
-    function viewed() {
-        return Beside.text(Qt.resolvedUrl("launcher-view.txt")).split("\n")
-            .filter(line => !line.trim().startsWith("//")).join(" ").split(/\s+/u).join(" ");
-    }
-
     function asking(failures) {
         const said = [];
         const say = line => said.push(line);
@@ -80,7 +72,7 @@ QtObject {
     // since no case here runs the launcher itself: its one ask of a source's
     // answer is made through `tried`, and nothing else in it asks one bare.
     function wiring(failures) {
-        const view = viewed();
+        const view = Beside.viewed(Qt.resolvedUrl("launcher-view.txt"));
         const wired = "function saysTo(source, words) { return Thrown.tried(() =>"
             + " source.answer(words), threw => { const name = source.settings.name;"
             + " if (Thrown.newlyThrown(threwOver, name, words))"
