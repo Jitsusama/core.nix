@@ -149,7 +149,10 @@ pub(super) fn said_held(act: &str, took: &[Took], sessions: Option<usize>, held:
             Some(realm) => format!("{machine} in {}", one_line(realm, " ")),
             None => machine,
         };
-        let waits = one.failed.iter().find_map(|step| undoing::until(step));
+        let waits = one
+            .failed
+            .iter()
+            .find_map(|step| undoing::until(step).or_else(|| undoing::until_named(step)));
         let so = if let Some(until) = waits.filter(|_| act == "resuming") {
             until
         } else if held && act == "resuming" {

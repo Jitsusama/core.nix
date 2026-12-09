@@ -348,9 +348,12 @@ fn asked_in(realm: &str) -> Option<&str> {
 }
 
 /// `what` is done, in `realm` where one is named, so a machine joining
-/// several says which realm's agents a failure leaves free.
+/// several says which realm's agents a failure leaves free. The name
+/// is said on one line ([`one_line`]): a pause's record names it, and
+/// so can't write a journal line of its own.
 fn in_realm(what: &str, realm: Option<&str>) -> String {
-    realm.map_or_else(|| what.to_owned(), |realm| format!("{what} in {realm}"))
+    let named = |realm| format!("{what} in {}", one_line(realm, " "));
+    realm.map_or_else(|| what.to_owned(), named)
 }
 
 /// Lets agents start again in each of `realms`, as [`refuse_starts`] named
@@ -367,7 +370,7 @@ pub fn resume_starts(
         // names no longer: nothing here can let them go.
         failed.extend(realms.iter().map(|realm| {
             let what = in_realm("let agents start", asked_in(realm));
-            couldnt(&what, "this machine names no mycelium to ask")
+            couldnt(&what, super::undoing::NO_MYCELIUM)
         }));
         return realms.to_vec();
     };

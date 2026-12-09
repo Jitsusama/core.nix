@@ -363,11 +363,15 @@ fn a_resume_under_a_plan_naming_no_mycelium_leaves_starts_refused_and_says_so() 
     let line = pause::said("resuming", &took, None);
     let paused = json(&record);
     assert!(
-        line.contains("couldn't let agents start: this machine names no mycelium to ask")
-            && paused["undone"].is_null()
+        line.ends_with(
+            "; here couldn't let agents start: this machine names no mycelium to ask, and \
+             no try lets them go until the plan it reads names one that is there: a resume \
+             typed here reads the plan anew, the daemon only as it starts"
+        ) && paused["undone"].is_null()
             && paused["starts"] == serde_json::json!([""]),
-        "starts no mycelium is named to let go are told as left, and the pause isn't \
-         taken for undone: {line}; {paused}"
+        "starts no mycelium is named to let go are told as left, with what a try waits \
+         on in place of a try each minute that the daemon's plan, read once, can't make \
+         good, and the pause isn't taken for undone: {line}; {paused}"
     );
     assert_eq!(
         pause::left(&state),
@@ -381,6 +385,29 @@ fn a_resume_under_a_plan_naming_no_mycelium_leaves_starts_refused_and_says_so() 
     assert!(
         pause::left(&state).is_empty() && !json(&record)["undone"].is_null(),
         "and a look under a plan that names one lets them go"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_realm_a_pause_names_is_said_on_the_one_line_of_the_start_it_leaves_refused() {
+    let state = scratch("starts-realm-plain");
+    let mut here = machine();
+    let named = joining(&["work\n<2>over"]);
+    pause::stop(&named, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    resumed(&state, 2);
+    let bare = Plan {
+        mycelium: None,
+        ..named.clone()
+    };
+    let took = pause::settle(&bare, &state, "here", 2, &mut here).expect("settles");
+    let line = pause::said("resuming", &took, None);
+    assert!(
+        line.contains("couldn't let agents start in work <2>over: this machine names no")
+            && !line.contains('\n'),
+        "a realm's name comes from the pause's record, so what breaks a line in it is \
+         told as a blank, and it starts no journal line of its own at a priority of \
+         its choosing: {line:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }
