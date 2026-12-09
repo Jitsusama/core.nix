@@ -15898,14 +15898,19 @@ node stops is told to nobody. It is told to the orchestrator
 its last presence names as `orchestratedBy`, where that reads as an
 address another session answers to that is none of its own, else to
 the cells the book of starts names as its hold's starter and owner,
-else to nobody, which the log says, and never to the session
-itself: its own are its id and the first address its connection
-took, whatever presence it said there after, and no other. Each
-further name its connection answered to
-or its presence lists is the session's own word, said through the
-node or past it, so one that says its lead, or its hold's starter
-or owner, does not make that cell the seat's own, and the cell is
-told: at worst the session is told of itself by a late address.
+else to nobody, which the log says. Its own, by which no
+orchestrator is its own self, are its id and the first address its
+connection took, whatever presence it said there after. The cells
+the book names are told whatever the session calls itself: the
+book is the node's own record and each name of a session is that
+session's word, said through the node or past it, so no name it
+takes keeps its hold's starter or owner from being told. Where it
+answered to such a cell by its connection it may be told of
+itself, into a group no other reader may hear: the log says which
+cells those are, and the finding says of each that the session's
+own connection answered to it and that, read there, it is about an
+earlier connection that answered to that address and not about
+another cell. A finding starts no turn there.
 Another session answers to what its connection to this node
 answers to, and to its id and each address its presence lists, by
 a presence the store reads as a session's, on any machine and
@@ -15921,8 +15926,7 @@ told, the finding naming the orchestrator and saying so, or that
 the orchestrator alone is told where the book names no other cell
 to tell,
 and the log saying at each such telling that the reading was
-short. Where the book names none but the seat
-itself the log says that. The finding names
+short. The finding names
 the session's address, no more than 80 characters of its title,
 its hold and when its connection closed, says that the address, the
 title and a named orchestrator are the session's own words, and

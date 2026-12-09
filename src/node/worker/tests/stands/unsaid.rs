@@ -616,26 +616,6 @@ async fn a_seat_that_names_itself_its_lead_is_told_by_the_book() {
     );
 }
 
-// Nor is it told of itself by the book: a seat the book names as its
-// own hold's starter, as one that started its own lane is, is told
-// to the owner alone.
-#[tokio::test(start_paused = true)]
-async fn a_seat_the_book_names_as_its_own_starter_is_told_to_the_owner_alone() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
-    let holdings = Holdings::default();
-    booked(&shared);
-    let seat = connects(&shared, &holdings, Some(500));
-    let answer = seat.be(presence("05f6", "OAR001"));
-    assert!(answer.is_ok(), "it is present: {answer:?}");
-    seat.leave();
-    later(5).await;
-    holdings.let_go_ended(&shared);
-    let said = told(&shared);
-    let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
-    assert_eq!(to, ["peer.own001"], "never the seat itself");
-}
-
 // A seat let go as another session presents has no later look to
 // wait for, so where the reading of the presences comes up short
 // then, it is told all the same, by the book, which is the node's
@@ -767,4 +747,31 @@ async fn a_title_cut_short_says_so_outside_its_quotes() {
         "a title whole is said whole: {}",
         said[0].1
     );
+}
+
+// A seat the book names as its own hold's starter was told to the
+// owner alone. Its name is its session's word, so the starter is
+// told beside the owner, and each reads that the seat's own
+// connection answered to the starter's address.
+#[tokio::test(start_paused = true)]
+async fn a_seat_the_book_names_as_its_own_starter_has_that_starter_told_beside_the_owner() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    booked(&shared);
+    let seat = connects(&shared, &holdings, Some(500));
+    let answer = seat.be(presence("05f6", "OAR001"));
+    assert!(answer.is_ok(), "it is present: {answer:?}");
+    seat.leave();
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
+    assert_eq!(to, ["peer.oar001", "peer.own001"], "the starter too");
+    for (to, text) in &said {
+        assert!(
+            text.contains("Its own connection answered to OAR001: read there,"),
+            "{to} reads whose address the starter's is: {text}"
+        );
+    }
 }
