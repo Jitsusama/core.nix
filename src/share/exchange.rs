@@ -3340,6 +3340,18 @@ enum Body {
 }
 
 impl Body {
+    /// Whether this is a body the machine that keeps copies may be
+    /// sent: a whole file an open view would say whole
+    /// ([`says_whole`]), or none, the file being gone. No piece is,
+    /// since a piece is no text to judge.
+    fn a_view_says(&self) -> bool {
+        match self {
+            Self::Whole(Some(text)) => says_whole(text),
+            Self::Whole(None) => true,
+            Self::Piece { .. } => false,
+        }
+    }
+
     /// How long this is, if it is a whole file past [`WHOLE_LARGEST`],
     /// which none is sent as.
     fn whole_over(&self) -> Option<u64> {
@@ -6862,11 +6874,14 @@ impl Exchange {
     }
 
     /// Whether quest `id` has ended at the other end as far as this end
-    /// knows: it said so, or it no longer names it at all.
+    /// knows: it said so, or it no longer names it at all. Never at
+    /// the machine that keeps copies, which names no quest that is
+    /// taken: its word, or its silence, would else stop every quest
+    /// ended here, its scratch swept, before a machine of the
+    /// person's own said it ended there.
     fn has_ended_there(&self, id: &str) -> bool {
-        self.theirs
-            .as_ref()
-            .is_some_and(|theirs| theirs.ended.contains(id) || !theirs.quests.contains(id))
+        let ended = |theirs: &Theirs| theirs.ended.contains(id) || !theirs.quests.contains(id);
+        self.untaken.keeper.is_none() && self.theirs.as_ref().is_some_and(ended)
     }
 
     /// Stops sharing quest `id`, ended here and at the other end, once
@@ -7932,7 +7947,11 @@ impl Exchange {
             changed.extend(self.moved_since_looked(&id, &ledger));
             self.looked_to_the_end(&id, &changed);
             self.above_again |= changed.contains(README);
-            let files = self.files_said(&id, &ledger, (!anew).then_some(&changed), &carried);
+            // The machine that keeps copies is said the quest anew as
+            // its README changes, so what stayed home for the README's
+            // word, or for what the README held, is said once it may be.
+            let all = anew || (self.untaken.keeper.is_some() && changed.contains(README));
+            let files = self.files_said(&id, &ledger, (!all).then_some(&changed), &carried);
             if !files.is_empty() || anew {
                 holds.extend(holds_of(&id, files));
             }
@@ -8436,7 +8455,7 @@ impl Exchange {
         if self.untaken.keeper.is_some() {
             return !least_sent(key)
                 || crate::node::document::kept_home(&self.places.quests, id)
-                || !a_view_says(quest, ledger, key);
+                || !a_view_says(quest, key);
         }
         if attached && is_attachment(key) {
             return false;
@@ -8541,6 +8560,23 @@ impl Exchange {
         true
     }
 
+    /// Says in the log, the first time on this link, that a file an
+    /// open view reads by its name stays home from the machine that
+    /// keeps copies, one among `home` of quest `id`: for what it
+    /// holds, or for its quest's README keeping its documents home.
+    /// So whoever finds the copy there lacking a file can see why.
+    fn kept_said(&mut self, id: &str, home: &BTreeMap<String, State>) {
+        let named = home
+            .iter()
+            .find(|(key, state)| state.hash.is_some() && least_sent(key));
+        let (Some((key, _)), Some(keeper)) = (named, self.untaken.keeper.as_mut()) else {
+            return;
+        };
+        if !std::mem::replace(&mut keeper.kept, true) {
+            said!("{}", kept_from_a_keeper(&self.other, id, key));
+        }
+    }
+
     /// Says in the log that the other end, a worker, asked for the
     /// gate's file `key` of quest `id`, which none is served: each
     /// ask of a worker a provider lent, and of the machine that
@@ -8579,10 +8615,12 @@ impl Exchange {
                 (keeper || state.hash.is_some())
                     && self.stays_home_from(id, quest, ledger, key, attached)
             });
-        // Nothing is kept or said of what stays home from that
-        // machine: its link's first line says what it is sent, and a
-        // line a quest would be hundreds at each link.
+        // Nothing is kept of what stays home from that machine, and
+        // one line a link says the first file a view names that does:
+        // its link's first line says what it is sent, and a line a
+        // quest would be hundreds at each link.
         if keeper {
+            self.kept_said(id, &home);
             return said;
         }
         // Given to write and taken back before a look stood, they stay
@@ -11119,7 +11157,7 @@ impl Exchange {
         let seen = quest.seen_of(&shared)?;
         let apart = self.worker || self.sibling();
         let large = apart && seen.is_some_and(|seen| seen.len > WORKER_LARGEST);
-        let at = at.or(large.then_some(0));
+        let at = self.answered_from(at, large);
         // No other end is sent in pieces a file it didn't ask for so,
         // and none is sent whole one past the most a file crosses whole
         // in: one that large on disk is refused by its size, before it
@@ -11223,8 +11261,7 @@ impl Exchange {
         // stays after the last read of the body, which is the one sent,
         // and holds for a worker too, whose ask was whole for a file
         // small enough on disk.
-        if let Some(len) = body.whole_over() {
-            self.refuse_whole(id, key, ("crosses as", len));
+        if self.body_stays(id, key, &body) {
             return Ok(Vec::new());
         }
         let mode = quest.mode_of(&shared)?;
@@ -11232,6 +11269,35 @@ impl Exchange {
         // wasn't sent.
         body.kept_as_asked(&self.other, id, key);
         Ok(vec![body.said(id, key, entry.state(), mode)])
+    }
+
+    /// Where in a file an ask from `at` is answered from: a `large`
+    /// one from its first piece where the ask named none, and, for
+    /// the machine that keeps copies, whole however it asked, so the
+    /// body sent is the one judged ([`Self::body_stays`]).
+    fn answered_from(&self, at: Option<u64>, large: bool) -> Option<u64> {
+        if self.untaken.keeper.is_some() {
+            return None;
+        }
+        at.or(large.then_some(0))
+    }
+
+    /// Whether `body`, read last and about to be sent for file `key`
+    /// of quest `id`, stays here, the log told why: one past the most
+    /// a file crosses whole in ([`Self::refuse_whole`]), or, for the
+    /// machine that keeps copies, one an open view wouldn't say whole
+    /// ([`Body::a_view_says`]). So no write landing since the look,
+    /// or since this ask was weighed, crosses to it unjudged.
+    fn body_stays(&mut self, id: &str, key: &str, body: &Body) -> bool {
+        if let Some(len) = body.whole_over() {
+            self.refuse_whole(id, key, ("crosses as", len));
+            return true;
+        }
+        let kept = self.untaken.keeper.is_some() && !body.a_view_says();
+        if kept {
+            self.unsent_said(id, key);
+        }
+        kept
     }
 
     /// Says in the log that file `key` of quest `id`, asked for whole,
@@ -12975,20 +13041,22 @@ pub(super) fn least_sent(key: &str) -> bool {
 /// ([`least_sent`]), holds what a view says of it whole
 /// ([`says_whole`]), read now as it would cross: none past the
 /// longest a view says, none that is no text and none holding
-/// something shaped like a token. One `ledger` holds as deleted says
-/// nothing a view keeps, so its deletion is said; one that can't be
-/// read stays home.
-fn a_view_says(quest: &Quest, ledger: &Ledger, key: &str) -> bool {
-    let stands = |entry: &Entry| entry.hash.is_some();
-    if !ledger.files.get(key).is_some_and(stands) {
-        return true;
-    }
+/// something shaped like a token. It goes by the disk and never by
+/// a ledger, which an ask is weighed against before it has looked
+/// at the file: one that isn't here says nothing a view keeps, so
+/// its deletion is said, and one that can't be read stays home.
+fn a_view_says(quest: &Quest, key: &str) -> bool {
     let Some(shared) = shared_of(key) else {
         return false;
     };
-    let short = |seen: super::ledger::Seen| seen.len <= READER_LARGEST;
-    quest.seen_of(&shared).ok().flatten().is_some_and(short)
-        && (quest.read(&shared).ok().flatten()).is_some_and(|text| says_whole(&text))
+    match quest.seen_of(&shared) {
+        Ok(None) => true,
+        Ok(Some(seen)) => {
+            seen.len <= READER_LARGEST
+                && (quest.read(&shared).ok().flatten()).is_some_and(|text| says_whole(&text))
+        }
+        Err(_) => false,
+    }
 }
 
 /// What the log was told, on one link, of the machine that keeps
@@ -13001,6 +13069,24 @@ struct Keeper {
     spoke: bool,
     /// That it asked for a file no open view reads and wasn't sent it.
     asked: bool,
+    /// That a file a view reads by its name stayed home from it.
+    kept: bool,
+}
+
+/// What the log is told the first time on a link that a file an open
+/// view reads by its name, here `key` of quest `id`, stays home from
+/// `other`, the machine that keeps copies. Public so that a test
+/// outside the crate can hold PROTOCOL.md's copy of it to these words.
+#[must_use]
+pub fn kept_from_a_keeper(other: &str, id: &str, key: &str) -> String {
+    format!(
+        "{} of {} stays home from {other}, the machine that keeps copies of the quests this \
+         machine shares, as an open view would keep it: for what it holds, its length among \
+         that, or for its quest's README keeping its documents home; so its copy there lacks \
+         it, as it does any other such file, of which no more is said on this link",
+        opening_of(key),
+        opening_of(id)
+    )
 }
 
 /// The first [`UNSHAPED_SAID`] letters of `said`, a quest's id or a
