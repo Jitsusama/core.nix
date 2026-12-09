@@ -794,6 +794,38 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// Forgets why a link with `machine` was refused, once one is admitted.
     fn link_admitted(&self, machine: &str) -> io::Result<()>;
 
+    /// Keeps `name` as the name this node is told the machine that
+    /// keeps copies of the quests this machine shares says in its
+    /// hello, over any kept before, or takes the name away where
+    /// `name` is none; taking none away is no error. It is one fact
+    /// for all that read this store: a link that comes in is a
+    /// process of its own that never hears its node's start line,
+    /// and reads here whose name that is ([`Store::copies_named`]),
+    /// so a node started without the word takes it away for every
+    /// process that reads this store. It is no machine's record,
+    /// and neither its keeping nor its going is told as a change.
+    /// Where the store keeps it in a folder a session of this
+    /// account may write, such a session can take it away, and what
+    /// is refused by it is then let in without a word: no worse
+    /// than what that session can already write there.
+    ///
+    /// # Errors
+    ///
+    /// When `name` is none a machine's record is kept under
+    /// ([`folders::copies_name`]), or it can't be written or taken
+    /// away.
+    fn keep_copies_named(&self, name: Option<&str>) -> io::Result<()>;
+
+    /// The name [`Store::keep_copies_named`] kept; none where none
+    /// is kept.
+    ///
+    /// # Errors
+    ///
+    /// When what is kept can't be read as such a name, saying where
+    /// it is kept: never none, so a spoiled keeping is not taken for
+    /// no name kept.
+    fn copies_named(&self) -> io::Result<Option<String>>;
+
     /// The machines the way in `way` reached, each by the name it said
     /// first over it, the one said last coming last, as
     /// [`Store::keep_named_over`] kept them past the node that heard

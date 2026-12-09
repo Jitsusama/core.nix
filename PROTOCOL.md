@@ -3698,7 +3698,8 @@ Three seams shape a link:
   and no more, and why, with the name it said, is kept as why NAME's
   link was refused. Its name is asked ahead of all else its hello is
   held to, so nothing is kept or moved under the name it said. NAME
-  is not empty and holds no space, or the
+  is one a machine's record is kept under, of letters, digits,
+  `-`, `_` and `@` and no more than 200 of them, or the
   start line is refused. That one dial reads no configuration
   file, the account's or the system's: it says `-F /dev/null` first of
   all, so nothing applies to it but what its own line says, whatever a
@@ -3834,12 +3835,23 @@ Three seams shape a link:
   What it says of its machine is heard and kept in no record,
   and a record an earlier link left of the name this node was
   told for it is taken away as its link is let in, said once in
-  the log where one went. So no work is placed on it and no
-  session is carried to it, there being no machine of its name
-  to judge, and what this machine says of itself names it in no
-  `stands`. A link by another way that says that name is let in
-  as any machine's is, and writes a record of it again until
-  the next such let-in.
+  the log where one went; one that can't be taken away is said
+  and stands as it was left. So no work is placed on it and no
+  session is carried to it where no record stands, there being
+  no machine of its name to judge, and what this machine says of
+  itself names it in no `stands`. The node keeps the name it was
+  told beside its claims as it starts, and one started without
+  the word takes it away, said in its log where one was kept. A
+  link by any other way, dialled or come in, whose far end says
+  that name, whatever the case of its letters, is refused,
+  having been said this node's hello and no more, and nothing
+  is kept or moved under the name: a machine can't both keep
+  copies and link plainly under one name. The node's own dials
+  go by its start word. A link that comes in reads what the
+  node kept, and where that can't be read it is let in, which
+  its log says. A link under that name let in before the name
+  was kept is not ended by this, and what it says of its
+  machine is kept while it stands.
   Nothing crosses that link, either way, but each end's hello,
   what each says of its machine and what each says of a quest.
   No message, no presence and no ask is sent that end, and none

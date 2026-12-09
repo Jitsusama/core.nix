@@ -84,6 +84,17 @@ impl Drop for Claimed {
 /// How what another machine says it is ends, beside its claim.
 const SAID: &str = ".machine";
 
+/// The file, beside the claims, that holds the name this node is told
+/// the machine that keeps copies says ([`Store::keep_copies_named`]).
+/// It opens with a dot, which no machine's name holds ([`safe`]), and
+/// ends in nothing a reader of the claims takes, so it is no machine's
+/// mark and tells no change.
+const COPIES_NAMED: &str = ".copies-named";
+
+/// The longest name kept there, which leaves a file's name room for
+/// any ending the claims use.
+pub const COPIES_NAME_MOST: usize = 200;
+
 /// The file, beside the claims, that says until when a link apart from
 /// this machine's node last stood ([`Store::mark_apart`]). No machine's
 /// mark is named so, as each opens with its machine's name.
@@ -2372,6 +2383,31 @@ impl Store for Folders {
         }
     }
 
+    fn keep_copies_named(&self, name: Option<&str>) -> io::Result<()> {
+        let Some(name) = name else {
+            return match fs::remove_file(self.claims.join(COPIES_NAMED)) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+                _ => Ok(()),
+            };
+        };
+        write_whole(&self.claims, COPIES_NAMED, &Value::from(copies_name(name)?))
+    }
+
+    fn copies_named(&self) -> io::Result<Option<String>> {
+        let path = self.claims.join(COPIES_NAMED);
+        let unread = |why: &dyn std::fmt::Display| {
+            let said = format!("{} holds no name that reads: {why}", path.display());
+            io::Error::new(io::ErrorKind::InvalidData, said)
+        };
+        let held = match read_plain(&path) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            held => held.map_err(|error| unread(&error))?,
+        };
+        let name: String = serde_json::from_slice(&held).map_err(|error| unread(&error))?;
+        copies_name(&name).map_err(|error| unread(&error))?;
+        Ok(Some(name))
+    }
+
     fn reached_over(&self, way: &str) -> io::Result<Vec<String>> {
         ways_names(&self.claims.join(way_file(way)))
     }
@@ -3898,6 +3934,22 @@ pub fn safe(name: &str) -> io::Result<&str> {
             format!("{name:?} is not a mesh name: use letters, digits, -, _ and @"),
         ))
     }
+}
+
+/// `name` if a node can be told it as the name the machine that keeps
+/// copies says ([`Store::keep_copies_named`]): one a machine's record
+/// is kept under ([`safe`]), of [`COPIES_NAME_MOST`] letters at most.
+pub fn copies_name(name: &str) -> io::Result<&str> {
+    if name.len() > COPIES_NAME_MOST {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!(
+                "a name of {} letters is longer than the {COPIES_NAME_MOST} a machine's may be",
+                name.len()
+            ),
+        ));
+    }
+    safe(name)
 }
 
 /// When a message was sent, from the milliseconds its id starts with.

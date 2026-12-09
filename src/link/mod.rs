@@ -57,7 +57,7 @@ mod build_said;
 #[cfg(test)]
 mod built;
 pub mod carried;
-mod copies;
+pub mod copies;
 mod declared_heard;
 pub mod dial;
 pub mod discovery;
@@ -4361,7 +4361,9 @@ impl From<bool> for Greeting<'_> {
 /// `store`, for health to say while no link reaches its machine. The
 /// far end of the dial of the machine that keeps copies is asked its
 /// name ahead of that ([`told_keeps_copies`]), so nothing is kept or
-/// moved under a name only such a far end said.
+/// moved under a name only such a far end said, and the far end of
+/// any other way is refused that machine's name there too
+/// ([`copies::its_own_dial_alone`]), with nothing kept of it.
 async fn greet(
     writing: &mut Counted<impl AsyncWrite + Unpin>,
     frames: &mut mpsc::UnboundedReceiver<io::Result<Frame>>,
@@ -4389,8 +4391,9 @@ async fn greet(
         });
     }
     let other = hello(frames, within).await?;
-    if let Some((held, address)) = copies {
-        told_keeps_copies(store, held, address, &other.machine)?;
+    match copies {
+        Some((held, address)) => told_keeps_copies(store, held, address, &other.machine)?,
+        None => copies::its_own_dial_alone(store, &other.machine).map_err(refusal)?,
     }
     if let Err(why) = membership.admit(&other) {
         if let Err(error) = store.refuse_link(&other.machine, &why) {
@@ -16460,6 +16463,7 @@ fn begins(command: &[String]) -> String {
 mod tests {
     // The tests past this file's, by area, a file each.
     mod copies_alone;
+    mod copies_named;
     mod here_mark;
     mod other_words_narrowed;
     mod other_words_paced;

@@ -15,7 +15,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
-use super::folders::{day_of, safe, sent_at, sent_since};
+use super::folders::{copies_name, day_of, safe, sent_at, sent_since};
 use super::{Change, Changes, Claim, Presence, Reading, Store};
 use crate::facts::Machine;
 use crate::link::tally::Tally;
@@ -129,6 +129,11 @@ struct Held {
     links_ended: BTreeMap<String, Vec<i64>>,
     /// Why each machine's last link was refused, until one was admitted.
     links_refused: BTreeMap<String, String>,
+    /// The name the node is told the machine that keeps copies says.
+    copies_named: Option<String>,
+    /// How reading that name fails, while it does, as a file spoiled
+    /// in its place does.
+    copies_named_fails: Option<io::ErrorKind>,
     /// The machines each way in reached, by the names first said over
     /// it, the one said last coming last.
     named_over: BTreeMap<String, Vec<String>>,
@@ -562,6 +567,13 @@ impl Memory {
     /// it doesn't carry lets nothing go and fails in nothing.
     pub fn fail_removes_late(&self, failing: bool) {
         self.held().removes_fail_late = failing.then_some(io::ErrorKind::NotADirectory);
+    }
+
+    /// Has every read of the name the node is told the machine that
+    /// keeps copies says fail, or work again, as `failing` says, and
+    /// nothing else: a machine's record is written all the while.
+    pub fn fail_copies_named(&self, failing: bool) {
+        self.held().copies_named_fails = failing.then_some(io::ErrorKind::InvalidData);
     }
 
     /// Has every write of a machine's record fail, or work again, as
@@ -1197,6 +1209,22 @@ impl Store for Memory {
     fn link_admitted(&self, machine: &str) -> io::Result<()> {
         self.held().links_refused.remove(machine);
         Ok(())
+    }
+
+    fn keep_copies_named(&self, name: Option<&str>) -> io::Result<()> {
+        // As the folders store does: held to a name a record is kept
+        // under, and none taken away is no error.
+        let name = name.map(copies_name).transpose()?;
+        self.held().copies_named = name.map(str::to_owned);
+        Ok(())
+    }
+
+    fn copies_named(&self) -> io::Result<Option<String>> {
+        let held = self.held();
+        match held.copies_named_fails {
+            Some(kind) => Err(kind.into()),
+            None => Ok(held.copies_named.clone()),
+        }
     }
 
     fn reached_over(&self, way: &str) -> io::Result<Vec<String>> {
