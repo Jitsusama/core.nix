@@ -29501,6 +29501,8 @@ mod tests {
     mod apart;
     // And what a node does as its machine's own addresses move.
     mod addresses_moved;
+    // And the one budget its dials are taken from.
+    mod one_budget;
     // Kept apart for the same reason: a seat carried from a room
     // beside to a machine that keeps which one made it.
     mod beside;
@@ -77581,6 +77583,12 @@ esac
         waited.await.unwrap_or_else(|_| panic!("{what}"));
     }
 
+    /// Waits for a dial told on `dials`, no longer than [`PATIENCE`].
+    async fn dialled_in_time<T>(what: &str, dials: &mut mpsc::UnboundedReceiver<T>) {
+        let dialled = tokio::time::timeout(PATIENCE, dials.recv()).await;
+        assert!(matches!(dialled, Ok(Some(_))), "{what}");
+    }
+
     /// A stand-in for a provider's program, laid in `dir`, whose link
     /// to a place says it started, as a file `started-PLACE` there,
     /// then waits to be told: to end, by a file `end-PLACE`, or to
@@ -77609,7 +77617,9 @@ esac
     // a person works at stood at a load of 102 for a minute. No more
     // than four of a provider's programs are brought up at a time: a way
     // gives its turn on as its link says hello, as it ends, or thirty
-    // seconds on, and a way that is no provider's program takes none.
+    // seconds on. A way that is no provider's program took none until
+    // the change after 9 December 2026, and a room that started dialled
+    // every room beside it at once: it waits its turn as they do.
     #[tokio::test]
     async fn four_of_a_providers_programs_are_brought_up_at_a_time_and_the_rest_wait_a_turn() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -77654,7 +77664,7 @@ esac
         eventually("the log says a way waits its turn", waits).await;
         eventually("four programs start", || started().len() >= 4).await;
 
-        // A way that is no provider's program is dialled beside them.
+        // A way that is no provider's program waits its turn as they do.
         let (dialled, mut dials) = mpsc::unbounded_channel();
         keeping.push(tokio::spawn(keep_linked(
             Arc::new(Saying::gone(dialled, false)),
@@ -77664,10 +77674,8 @@ esac
             Whose::Given(Named::for_good()),
             || false,
         )));
-        tokio::time::timeout(PATIENCE, dials.recv())
-            .await
-            .expect("a way that is no provider's program waits for no turn")
-            .expect("it is dialled");
+        let early = tokio::time::timeout(Duration::from_millis(300), dials.recv()).await;
+        assert!(early.is_err(), "a way over SSH waits its turn too");
         let first = started();
         assert_eq!(
             first.len(),
@@ -77716,6 +77724,7 @@ esac
             started().len() == 7
         })
         .await;
+        dialled_in_time("the way over SSH has its turn behind them", &mut dials).await;
         for kept in keeping {
             kept.abort();
         }

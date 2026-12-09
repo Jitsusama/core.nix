@@ -465,6 +465,14 @@ areas sharing one would hide one from a reader:
   second of one quest asked as the first begins is answered as the
   first is under the name a carry gives it, and refused as a session
   being reopened is under none.
+- `one_budget.rs`: the one budget a node's dials are taken from. Two
+  start a second and four are in flight whatever dials them; the
+  network's return, in one piece or several, and a clock that jumps
+  have each waiting way dialled once and no closer together; a wait
+  is the part its node draws, across what every node like it takes
+  after a drop; a window's turn to dial is paced with the rest and
+  waits on its machine's link; and a room is dialled seven times in
+  fifteen seconds at the most by windows and its link together.
 - `unnamed.rs`: a machine no way in names any more. One a way once
   named, that no way the node keeps names, no link reached this run,
   the book holds no make of and names no room, and no session is kept

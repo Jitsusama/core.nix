@@ -322,6 +322,14 @@ impl Drop for Waiting<'_> {
 }
 
 impl Bringing {
+    /// As [`Self::default`], until what draws a wait by `part` is
+    /// written: a stand-in the tests of it are compiled against.
+    #[cfg(test)]
+    pub(crate) fn drawing(part: impl Fn() -> f64 + Send + Sync + 'static) -> Self {
+        let _ = part;
+        Self::default()
+    }
+
     /// Waits for a turn for the way `described`, held until what is
     /// returned is dropped. The log says that the first way to wait
     /// does, once while any waits and no more than once every
