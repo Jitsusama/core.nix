@@ -191,10 +191,10 @@ fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_a_lock_and_the
     // the change.
     let moves: [(&[&str], &[&str]); 21] = [
         (&["c/src/lib.rs"], &[]),
-        // A far crate's lock, one of a crate beside the change's, and
-        // one over the change's files.
+        // A far crate's own lock, and two with no package's manifest
+        // beside them: any crate under either may be built from it.
         (&["c/Cargo.lock"], &[]),
-        (&["b/Cargo.lock"], &["b/Cargo.lock"]),
+        (&["c/w/Cargo.lock"], &["c/w/Cargo.lock"]),
         (&["Cargo.lock"], &["Cargo.lock"]),
         // The crate whose folder holds the list holds its own code.
         (&["tools/merge-net/src/x.rs"], &[]),
@@ -241,8 +241,8 @@ fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_a_lock_and_the
     assert_eq!(
         came, reaches,
         "what main moved since doesn't reach the change by the files both moved, the \
-         crates beside its own, what judges its list file, each lock that can reach \
-         it and the flake's own file, each once, or something else does"
+         crates beside its own, what judges its list file, each lock but a far \
+         crate's own and the flake's own file, each once, or something else does"
     );
     assert!(
         unrelated.is_err_and(|why| why.contains("doesn't come after")),
@@ -360,7 +360,7 @@ fn what_main_moved_is_tied_where_a_build_or_a_break_git_shows_hangs_on_it() {
     let (repo, main, head) = reaching("tied");
     let moves: [(&[&str], bool); 10] = [
         (&["docs/both.md"], false),
-        (&["b/Cargo.lock"], true),
+        (&["c/w/Cargo.lock"], true),
         // What judges the list file the change added.
         (&["modules/quarantine-list/src/lib.rs"], true),
         // Rust that a build compiles with no crate around it.

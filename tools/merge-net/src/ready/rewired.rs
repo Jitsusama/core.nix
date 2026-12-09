@@ -108,7 +108,7 @@ pub fn of(asked: &Here, moved: &[String]) -> Vec<String> {
 }
 
 /// Whether `file` is a crate's manifest or lock, by its name.
-pub(super) fn manifest(file: &str) -> bool {
+fn manifest(file: &str) -> bool {
     matches!(file.rsplit('/').next(), Some("Cargo.toml" | "Cargo.lock"))
 }
 
