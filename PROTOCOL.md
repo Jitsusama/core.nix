@@ -16258,21 +16258,27 @@ a tie between two cells elsewhere is seldom there. A tie of what was
 found, one with a receptor at an end under `receptor:`, is left out,
 listed, got or watched: it is the node's count of the finds that
 moved a cell's record, when and how often, and a need walks ties
-between cells without it. What is kept back is that count and, as
-the end of this paragraph says, a tie of talk a sender named as a
-receptor's; the cut hides nothing more. A cell's presence says the
-units it wants, each naming its source, in its `wanting` list, where what it
-has asked its person to release stands too; a session's record is
-handed here with what the node holds of its presence, and a room's
-node holds that list for each session it runs and for each a link
-sends it as more than a stub. What a find told a cell is in the
-cell's tray, which its own lane alone reads. And where a node speaks
-a receptor's item to a cell ([Feeding](#feeding)), that message is
-among the latest messages this socket hands such a hold, and its tie
-of talk, the receptor's end `<SOURCE>@<MACHINE>` in capitals, is
-handed as any talk is. The cut reads a tie's ends as the node names
-them, so a tie of talk with an end that opens `receptor:`, in any
-case, is left out with those of what was found.
+between cells without it. So is what a feeding leaves, where a node
+speaks a receptor's item to a cell ([Feeding](#feeding)). That
+message is from the receptor's cell, `<SOURCE>@<MACHINE>`, to the
+cell fed, and the latest messages this socket hands a hold hold none
+a receptor said, the asking hold's own cell's among them: each is
+passed over before any is counted, so a hold is handed as many as it
+asked for of what cells said. The tie of talk that message makes,
+and the receptor's own record of talk, are left out as a find's tie
+is, listed, got or watched: the cut reads a tie's ends as the node
+names them and leaves out one with an end that opens `receptor:`, in
+any case, or that is a name only a receptor speaks as. A fed cell is
+sent its feeding by its own watch of this socket, and what a find
+told a cell is in the cell's tray, which its own lane alone reads.
+The cut hides nothing more. A fed cell's own record of talk is
+handed, and says when the cell was last talked to and with how many
+it has ties, a feeding and its receptor counted among them. And a
+cell's presence says the units it wants, each naming its source, in
+its `wanting` list, where what it has asked its person to release
+stands too; a session's record is handed here with what the node
+holds of its presence, and a room's node holds that list for each
+session it runs and for each a link sends it as more than a stub.
 
 So a need a session routes there walks ties whole for its first hop
 and short past it, and finds a hub for a subject. A node picks a

@@ -18,7 +18,7 @@ use crate::facts;
 use crate::node::Shared;
 use crate::store::Store as _;
 use crate::store::memory::Memory;
-use crate::wire::Request;
+use crate::wire::{Draft, Request};
 
 /// Stands a cell on `room`'s machine that declares a subject, and has
 /// a peer elsewhere put a question to the lane beside the reading one.
@@ -44,6 +44,18 @@ fn asks(room: &Shared<Memory>, from: &str, to: &str) {
     });
     room.store.send_here(&id, body);
     room.read_message(&id);
+}
+
+/// Has slack's receptor on skiff feed the cell at `address` a find,
+/// as the node's feeding speaks one, which the node reads.
+pub(super) fn fed(room: &Shared<Memory>, address: &str) {
+    let draft = json!({
+        "from": "slack@skiff", "groups": [format!("peer.{}", address.to_lowercase())],
+        "intent": "fyi", "text": "a thread moved",
+    });
+    let draft: Draft = serde_json::from_value(draft).expect("a draft");
+    room.speak(&draft).expect("its feeding is said");
+    room.read_messages();
 }
 
 /// The ties `room`'s node holds, those of what was found and those
@@ -237,6 +249,47 @@ async fn a_tie_of_talk_named_as_a_receptor_in_capitals_is_handed_to_no_hold() {
             ties.contains("tie:KESTRL~OTHER1") && ties.iter().all(|tie| !tie.contains("RECEPTOR:")),
             "the talk between cells, and no tie so named: {ties:?}"
         );
+    })
+    .await
+    .expect("the reader's run");
+}
+
+// KP0L6A's ruling of 8 December 2026 (2a00bd36): a feeding is a message
+// its receptor's cell, `slack@skiff`, sends the cell fed, so the node
+// makes of it a tie of talk between the two and the receptor's own
+// record of talk, which say what a find's tie says: which source's
+// finds reach which cell, when and how often. The door hands a hold
+// neither, listed or got, and every tie between cells as before.
+#[tokio::test]
+async fn a_fenced_hold_on_a_room_is_handed_no_tie_of_talk_a_receptors_cell_ends() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    talked(&room);
+    fed(&room, "EASES1");
+    let (_, talk) = held(&room);
+    let (fed, between): (BTreeSet<String>, BTreeSet<String>) =
+        (talk.into_iter()).partition(|tie| tie.contains("SLACK@SKIFF"));
+    assert_eq!(
+        fed,
+        BTreeSet::from(["tie:EASES1~SLACK@SKIFF", "tie:SLACK@SKIFF"].map(str::to_owned)),
+        "the node holds the feeding's tie of talk and its receptor's own"
+    );
+    assert!(
+        between.contains("tie:KESTRL~OTHER1"),
+        "and the talk between cells: {between:?}"
+    );
+    let lists = client_of(&room);
+    tokio::task::spawn_blocking(move || {
+        let mut lists = lists;
+        lists.ask(&json!({"id": 1, "ask": "hello"}));
+        let ties = keys(&lists.ask(&json!({"id": 2, "ask": "list", "kind": "tie"})));
+        assert_eq!(
+            ties, between,
+            "every tie between cells and none of a feeding"
+        );
+        let both: Vec<&String> = fed.iter().chain(&between).collect();
+        let got = keys(&lists.ask(&json!({"id": 3, "ask": "get", "keys": both})));
+        assert_eq!(got, between, "nor is one got by its key");
     })
     .await
     .expect("the reader's run");

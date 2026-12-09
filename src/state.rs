@@ -174,11 +174,25 @@ impl State {
     /// The latest `limit` messages to the groups `groups` hears, oldest
     /// first.
     pub fn recent(&self, groups: &Pattern, limit: usize) -> Vec<Message> {
+        self.recent_where(groups, limit, |_| true)
+    }
+
+    /// The latest `limit` messages to the groups `groups` hears that
+    /// `keeps` keeps, oldest first: one it doesn't keep is passed over
+    /// before any is counted, so as many as were asked for are found
+    /// where the node holds them.
+    pub fn recent_where(
+        &self,
+        groups: &Pattern,
+        limit: usize,
+        keeps: impl Fn(&Message) -> bool,
+    ) -> Vec<Message> {
         let mut found: Vec<Message> = self
             .messages
             .iter()
             .rev()
             .filter(|message| message.groups.iter().any(|group| groups.matches(group)))
+            .filter(|message| keeps(message))
             .take(limit)
             .map(|message| Message::clone(message))
             .collect();

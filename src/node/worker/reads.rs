@@ -4,7 +4,8 @@
 //! words its node holds of the mesh ([`WORDS`], and the latest
 //! messages), and what a need reads to find who works on a thing
 //! ([`NEEDS`]), each as the node's own socket answers it (Joel, 4
-//! December: every cloud machine does everything). They start, end and
+//! December: every cloud machine does everything) but for what a
+//! feeding leaves, which no hold is handed ([`fed`]). They start, end and
 //! steer nothing, and ask no other machine for a word.
 //!
 //! Who reads is never what the ask says. The kernel names the asking
@@ -40,13 +41,15 @@ use super::own;
 use crate::daemon;
 use crate::declared::Kind;
 use crate::group::Pattern;
-use crate::networks::woven::RECEPTOR;
 use crate::placement::Work;
 use crate::store::Store;
 use crate::wire::{Answer, By, Reply, Request};
 use crate::{forage, receptor, unanswered};
 
+mod fed;
 mod places;
+
+use fed::handed;
 
 /// The kinds a read of the cells lists, as `mycelium cells` asks them of
 /// a node's own socket: no other kind is held here.
@@ -77,8 +80,8 @@ const WORDS: [&str; 2] = [unanswered::KIND, forage::KIND];
 /// receptors, builders and networks listed above and of which
 /// sessions are parked here, a hub of the subjects those sessions
 /// declare, and a tie says who talked with whom, when, how and in
-/// which groups, never the words, which the latest messages give it
-/// whole. A tie of what was found is left out ([`found`]). Each is
+/// which groups, never the words, which the latest messages give it.
+/// What a feeding leaves is left out of both ([`fed`]). Each is
 /// what this node holds: the cells are the realm's and the hubs those
 /// of the subjects a room is told, which is each session's but one on
 /// a quest kept home, each ordered by how much its cells talked, one
@@ -91,33 +94,6 @@ const NEEDS: [&str; 3] = [cell::KIND, tie::KIND, hub::KIND];
 /// Whether a read through this socket lists `kind`.
 fn listed(kind: &str) -> bool {
     LISTED.contains(&kind) || WORDS.contains(&kind) || NEEDS.contains(&kind)
-}
-
-/// Whether `key` is a tie's with a receptor at an end: one of what
-/// was found, the node's count of the finds that moved a cell's
-/// record, when and how often. A cell's presence says what it wants
-/// and a lane reads its own cell's tray; that count is handed on to
-/// no hold here, and a need walks ties between cells without it.
-fn found(key: &str) -> bool {
-    let receptor = |end: &str| {
-        end.get(..RECEPTOR.len())
-            .is_some_and(|opens| opens.eq_ignore_ascii_case(RECEPTOR))
-    };
-    key.strip_prefix("tie:")
-        .is_some_and(|ends| ends.split('~').any(receptor))
-}
-
-/// `records` of `kind` as this socket hands them on: every one, but
-/// of the ties those of what was [`found`].
-fn handed(
-    kind: &str,
-    records: Option<BTreeMap<String, daemon::Record>>,
-) -> Option<BTreeMap<String, daemon::Record>> {
-    let mut records = records?;
-    if kind == tie::KIND {
-        records.retain(|key, _| !found(key));
-    }
-    Some(records)
 }
 
 /// What refusing a strict hold is for, said in the line that refuses
@@ -147,9 +123,10 @@ pub(super) enum Wire {
     },
     /// The latest messages this node holds to the groups `groups`
     /// hears, oldest first, as `mycelium messages` asks them: every
-    /// seat's, whole, where the watch of this socket sends a session
-    /// its own groups' alone, since that watch serves a strict hold
-    /// too and this is asked by one that reads the realm.
+    /// seat's, whole, but those a receptor said ([`fed::latest`]),
+    /// where the watch of this socket sends a session its own groups'
+    /// alone, since that watch serves a strict hold too and this is
+    /// asked by one that reads the realm.
     Messages {
         /// Which groups.
         groups: Pattern,
@@ -652,9 +629,12 @@ pub(super) async fn keep<S: Store>(
             Wire::Machines => {
                 in_turn(&node, Request::Machines, &mut lines, &writing, &mut next).await
             }
+            // Less what a receptor said ([`fed::latest`]).
             Wire::Messages { groups, limit } => {
-                let latest = Request::Messages { groups, limit };
-                in_turn(&node, latest, &mut lines, &writing, &mut next).await
+                match turn(&TURNS, &mut lines, &writing, &mut next).await {
+                    Some(_turn) => Some(fed::latest(&node, groups, limit).await),
+                    None => None,
+                }
             }
             Wire::Builders => Some(as_line(&node.answer(Request::Builders))),
             Wire::Place(work) => Some(as_line(&node.place_asked(&work, Counts::Never).await)),

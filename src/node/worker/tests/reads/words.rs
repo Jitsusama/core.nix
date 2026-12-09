@@ -8,7 +8,10 @@
 
 use serde_json::json;
 
-use super::{answered, client_of, refused, room};
+use super::super::super::Holdings;
+use super::super::presence;
+use super::needs::fed;
+use super::{answered, client_of, client_with, refused, room};
 use crate::group::Pattern;
 use crate::node::Shared;
 use crate::store::memory::Memory;
@@ -162,4 +165,79 @@ async fn a_limit_far_past_what_the_node_keeps_answers_what_it_keeps() {
     })
     .await
     .expect("the reader's run");
+}
+
+// KP0L6A's ruling of 8 December 2026 (2a00bd36): a feeding is a message
+// its receptor's cell sends the cell fed, so the latest messages read
+// at this door told a fenced hold which source's finds reach which
+// other seat, when, and in what words. A fed cell's own watch sends it
+// what it was fed; the latest messages hand no hold one a receptor
+// said, and still the latest it asked for of the rest.
+#[tokio::test]
+async fn a_fenced_hold_on_a_room_reads_no_message_a_receptor_fed_a_cell() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let asked = asked(&room);
+    fed(&room, "OTHER1");
+    let everything = Request::Messages {
+        groups: Pattern::everything(),
+        limit: 20,
+    };
+    let held = answered(&room, everything);
+    let senders = |read: &serde_json::Value| -> Vec<String> {
+        (read["Ok"]["Messages"].as_array().into_iter().flatten())
+            .filter_map(|message| message["from"].as_str().map(str::to_owned))
+            .collect()
+    };
+    assert_eq!(
+        senders(&held),
+        ["KESTRL", "slack@skiff"],
+        "the node holds the question and then the feeding: {held}"
+    );
+    let reader = client_of(&room);
+    tokio::task::spawn_blocking(move || {
+        let mut reader = reader;
+        for limit in [20, 1] {
+            let read = reader.ask(&json!({"Messages": {"groups": ">", "limit": limit}}));
+            assert_eq!(
+                (senders(&read), &read["Ok"]["Messages"][0]["id"]),
+                (vec!["KESTRL".to_owned()], &json!(asked)),
+                "of the latest {limit}, the question and no feeding: {read}"
+            );
+        }
+    })
+    .await
+    .expect("the reader's run");
+}
+
+// The door hands no hold a receptor's message among the latest
+// messages, its own cell's included, so what a cell on a room was fed
+// reaches it one way: its own watch of this socket, which sends a
+// session what goes to its own groups.
+#[tokio::test]
+async fn a_fed_cells_own_watch_at_a_rooms_door_is_sent_its_feeding() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let holdings = Holdings::default();
+    let (mut present, mut watch) = (client_with(&room, &holdings), client_with(&room, &holdings));
+    let present = tokio::task::spawn_blocking(move || {
+        let said = json!({"Presence": {"presence": presence("01c7", "FEDME1")}});
+        assert_eq!(present.ask(&said), json!({"Ok": "Present"}));
+        present
+    })
+    .await
+    .expect("the session's run");
+    fed(&room, "FEDME1");
+    tokio::task::spawn_blocking(move || {
+        let asked = json!({"Watch": {"session": "01c7", "recent": 10}});
+        assert_eq!(watch.ask(&asked), json!({"Ok": "Watching"}));
+        let first = watch.next();
+        assert_eq!(
+            first["MessagesChanged"]["messages"][0]["from"], "slack@skiff",
+            "the watch's first state holds what its cell was fed: {first}"
+        );
+        drop(present);
+    })
+    .await
+    .expect("the watcher's run");
 }
