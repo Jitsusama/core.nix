@@ -5,6 +5,10 @@
 //! what a node keeps of a word no proof stands behind, where its own
 //! carry of that session says the same; and what a node names of a
 //! session it brings back itself once its carry failed.
+//!
+//! Long because each way a start may name a carried session's
+//! starter, or name none, is a case of its own, on the nodes and the
+//! room its helpers share.
 
 use super::super::worker::tests::presence;
 use super::carries_itself::{listed, skiff_room};
@@ -728,9 +732,18 @@ async fn an_arrival_asked_in_its_carrys_second_hour_reads_its_line_all_the_same(
         [
             (named("OSPREY"), Value::Null),
             (None, json!("s-kelp")),
-            (named("KESTRL1"), Value::Null),
+            (None, Value::Null),
         ],
         "each hold's starter by the book, and the session its line says left with none"
+    );
+    // Past the two hours the line is read no more, and the arrival
+    // of a session this node carried that matches no carry names
+    // nobody, by a word of its own.
+    let last = booked_last(dir.path());
+    assert_eq!(
+        (&last["started_by"], &last["arrival_matched_no_carry"]),
+        (&json!("KESTRL1"), &json!("s-gull")),
+        "it counts toward its asker and says it matched no carry: {last}"
     );
 }
 
@@ -788,4 +801,104 @@ async fn a_room_names_no_starter_of_an_arrival_a_room_besides_relay_says_none_of
         [Some("OSPREY".to_owned()), None],
         "the book names the starter such a relay says, and nobody where it says none"
     );
+}
+
+// The crossing cell's rule of 9 December 2026 (d92c688d), on our
+// round's finding (000011): a starter's name was taken off an arrival
+// only where its words matched a carry's line, so a cell that asked
+// the arrival of a session this node had carried away, one word
+// changed or one more said, was booked the starter of the hold it
+// landed in and could end it. An agent's start shaped as the arrival
+// of a session this node kept a carry of names nobody where it
+// matches none: not its asker, nor the starter of a line it did not
+// match. Nor does an agent's asking of the person's carry's arrival,
+// word for word, which only the person's asking makes that carry's.
+#[tokio::test]
+async fn an_arrival_worded_past_its_carrys_line_names_no_starter() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let mut skiff = skiff_asking_tern(dir.path(), &store, &[]).await;
+    let _relayed = tern_keeping_what_it_is_asked(dir.path());
+    skiff.carries = dir.path().join("carries.jsonl");
+    // Two carries this node kept to tern, each of a session its book
+    // said OSPREY started: one WCJQSG ordered, one the person's; one
+    // its record says left another machine; none kept of s-heron.
+    let now = jiff::SignedDuration::ZERO;
+    let mut gulls = carry_line(QUEST, "s-gull", "tern", ("WCJQSG", WHY), now);
+    let mut kelps = carry_line(QUEST, "s-kelp", "tern", ("person", ""), now);
+    (gulls["starter"], kelps["starter"]) = (json!("OSPREY"), json!("OSPREY"));
+    let mut doves = carry_line(QUEST, "s-dove", "tern", ("WCJQSG", WHY), now);
+    doves["from"] = json!("wren");
+    let kept = format!("{gulls}\n{kelps}\n{doves}\n");
+    fs::write(&skiff.carries, kept).expect("its carries are kept");
+    let kelp = crate::carry::Done {
+        session: "s-kelp".to_owned(),
+        started_before: None,
+    };
+    let unordered = Start {
+        once: None,
+        ..crate::carry::arriving(QUEST, "skiff", "tern", &kelp, None)
+    };
+    let worded = |session: &str, why: &str, more: Option<&str>| {
+        let mut start = ordered_start(QUEST, session, ("skiff", "tern"), why);
+        start.command.extend(more.map(str::to_owned));
+        start
+    };
+    let other = "another reason";
+    let (mut named, mut held) = (Vec::new(), Vec::new());
+    for start in [
+        worded("s-gull", WHY, None),
+        worded("s-gull", other, None),
+        worded("s-gull", WHY, Some("one word more")),
+        worded("s-heron", other, None),
+        worded("s-dove", other, None),
+        unordered,
+    ] {
+        let by = By::Agent(crate::declared::Kind::None);
+        let by = (by, Some("s-asker".to_owned()));
+        let asked = skiff.counted(by, start, 0, Whither::Placed, None).await;
+        let Ok(Response::Started(began)) = &asked else {
+            panic!("tern's node answers it as started: {asked:?}");
+        };
+        let starters = skiff.starts.starters();
+        let cell = starters.of("tern", &began.held).map(str::to_owned);
+        let shown = skiff.starts.named();
+        let quest = shown.of("tern", &began.held);
+        named.push((cell, quest.is_some_and(|naming| naming.quest.is_some())));
+        held.push(began.held.clone());
+    }
+    let named: Vec<(Option<&str>, bool)> = named
+        .iter()
+        .map(|(cell, quest)| (cell.as_deref(), *quest))
+        .collect();
+    assert_eq!(
+        named,
+        [
+            (Some("OSPREY"), false),
+            (None, false),
+            (None, false),
+            (Some("KESTRL1"), true),
+            (Some("KESTRL1"), true),
+            (None, false),
+        ],
+        "its line's starter of its own arrival, nobody of that session's worded \
+         otherwise, its asker and its asker's quest of a session this node carried \
+         nowhere or from no machine of its own, and nobody of the person's carry's \
+         arrival an agent asks"
+    );
+    // Neither the cell that asked it nor the starter of the line it
+    // did not match ends such a hold through this node.
+    let sessions = skiff.lock().state.sessions();
+    for cell in ["KESTRL1", "OSPREY"] {
+        let asker = hold::end::Asker::Session(cell.to_owned());
+        let ending = skiff.end_away(&held[1], asker, (None, None), &sessions);
+        let ended = tokio::time::timeout(PATIENCE, ending).await;
+        let refused = ended
+            .expect("its end is answered")
+            .expect_err("nothing ends");
+        assert!(
+            refused.contains("didn't start it through this node"),
+            "{cell}'s end is refused here and sent nowhere: {refused}"
+        );
+    }
 }

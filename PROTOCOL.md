@@ -12587,7 +12587,7 @@ write there could lift it, as it could stop the node. Every start,
 refused ones too, is kept in `starts.jsonl` beside `runs.jsonl` as a
 JSON line, `{"at", "by", "started_by", "folder", "program",
 "resumes", "reopens", "carried", "left_started_by",
-"left_with_no_starter", "arrives",
+"left_with_no_starter", "arrival_matched_no_carry", "arrives",
 "machine", "held",
 "relayed_from", "relay_proven", "failed", "refused", "title",
 "owner", "quest",
@@ -12618,6 +12618,12 @@ back, where the node read no starter of it off the line it kept of
 that carry, written of no other start, only where it is so and
 only by a node that keeps it, so a line an older node wrote again
 says none; the book then names no starter of that start, as below,
+`arrival_matched_no_carry` the id of the session an agent's start
+asked here has the shape of the arrival of, where this node kept a
+carry of that session from its machine and the start is the arrival
+of no carry it kept; the book names no starter of that start
+either, as below, and the word says nothing of who started the
+session,
 `arrives` true where the node read the start's command as shaped like
 a carried session's arrival, whoever asked it and however it counted,
 which only a node that keeps it writes, so a line an older node wrote,
@@ -22292,7 +22298,17 @@ The arrival is the person's carry's where the
 person asks it, and an ordered carry's where its command is word
 for word what that carry gives its session, whoever asks it; the
 carry is the newest the node kept of the session, within two
-hours, the longest a carry's line places its arrival.
+hours, the longest a carry's line places its arrival. An agent's
+start that has an arrival's shape and is the arrival of no such
+carry, by its words, its time or who asks it, names no starter
+either where this node kept a carry of the session it names from
+its machine, as far back as it looks at its carries, a week: its
+line says so (`arrival_matched_no_carry`) and the log says it.
+Its asker chose its words, so the book names neither that cell,
+which a word changed would else make the starter of a session it
+only moved, nor the starter of a line the start did not match.
+One naming a session this node kept no carry of, or worded as no
+arrival, is its asker's, as new work is.
 The node says that cell on the arrival it relays (a start's
 `starter`), and the node that takes the arrival names it in its own
 book where it keeps that word, so that book says it the starter of
