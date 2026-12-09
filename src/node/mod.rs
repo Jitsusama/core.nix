@@ -20270,10 +20270,13 @@ impl<S: Store> Shared<S> {
     /// of a carry this node kept ([`Self::carries_arriving`], within
     /// [`ARRIVES_PLACED_WITHIN`]), those booked for the address that
     /// carry's line names, the asker the carry was judged by as it
-    /// was kept ([`Self::carry_fenced_at_least`]), where they take
-    /// that machine. An ordered carry's arrival is held to the one
-    /// its words name, whoever asks it; the person's only where the
-    /// person asks (`persons`).
+    /// was kept ([`Self::carry_fenced_at_least`]), where that machine
+    /// is booked for it: a room for agents that another's make
+    /// booked is opened by no line. An ordered carry's arrival is
+    /// held to the cell its words name, whoever asks it, and never
+    /// to the person; the person's only where the person asks
+    /// (`persons`), as no ordered one. The log says each start
+    /// placed so.
     ///
     /// A carry asks its start once the session it carries has ended,
     /// and one the node carries on with no client at all, so who asks
@@ -20291,24 +20294,43 @@ impl<S: Store> Shared<S> {
         let [Need::Machine(to)] = asked.work.needs.as_slice() else {
             return admits;
         };
-        let rooms = self.book.agent_rooms();
-        if self.admitted_among(to, &admits, &rooms, true) {
-            return admits;
-        }
+        // Read off its words first, which costs no file: most starts
+        // are no arrival.
         let (arrives, asked_by) = match crate::carry::ordered_arrival(&asked.command) {
+            // Only the person's own asking is the person's carry's.
+            Some(ordered) if ordered.by.eq_ignore_ascii_case(made::PERSON) => return admits,
             Some(ordered) => (ordered.arrives, (ordered.by, Some(ordered.why))),
             None if persons => match crate::carry::unordered_arrival(&asked.command) {
-                Some(arrives) => (arrives, ("person", None)),
+                Some(arrives) => (arrives, (made::PERSON, None)),
                 None => return admits,
             },
             None => return admits,
         };
-        self.carries_arriving(&arrives, asked_by, to, ARRIVES_PLACED_WITHIN)
+        if self.admitted_among(to, &admits, &self.book.agent_rooms(), true) {
+            return admits;
+        }
+        // Of the machines booked for that address alone, as the keep
+        // judges one the session is carried to as it runs
+        // ([`Self::carry_fenced_at_least`]): never a room for agents
+        // that another's make booked, which the person's own start is
+        // held from whatever agent-rooms names.
+        let no_rooms = std::collections::BTreeSet::new();
+        let placed_as = self
+            .carries_arriving(&arrives, asked_by, to, ARRIVES_PLACED_WITHIN)
             .iter()
             .filter_map(|kept| address_told(kept.said("address")))
-            .map(Admits::Asker)
-            .find(|judged| self.admitted_among(to, judged, &rooms, true))
-            .unwrap_or(admits)
+            .find(|address| {
+                self.admitted_among(to, &Admits::Asker(address.clone()), &no_rooms, true)
+            });
+        let Some(address) = placed_as else {
+            return admits;
+        };
+        said!(
+            "the arrival of {} on {to} is placed as {address}, which the carry this node kept \
+             of it names, since {to} is booked for no start of who asks it",
+            arrives.session
+        );
+        Admits::Asker(address)
     }
 
     /// The starter the line kept of `asked` names its session as
