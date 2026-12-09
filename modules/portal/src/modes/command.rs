@@ -329,9 +329,10 @@ impl Modes {
 
     /// Runs the line at Return. Over the finder's list the command
     /// that closes takes the finder away and leaves the window, as
-    /// `:q` in his editor closes the float his cursor is in, and one
-    /// that goes to a cell takes the finder away and goes; any other
-    /// leaves him in the list.
+    /// `:q` in his editor closes the float his cursor is in; any
+    /// other leaves him in the list, one that goes to a cell too,
+    /// until the window opens that cell and so takes the finder
+    /// away, since where it opens none his editor's list stays.
     fn commanded(&mut self, line: &str, now: Instant) -> Vec<Does> {
         let (name, rest) = split(line);
         // A `!` after the name forces nothing here, where nothing is
@@ -361,7 +362,6 @@ impl Modes {
             // `:e .` lists the folder he's in, as `:Explore` does.
             Some(Runs::Edits) if after == "." => self.floated(Does::Browse),
             Some(open @ (Runs::Opens | Runs::Edits)) => {
-                self.mode = Mode::Normal;
                 vec![match after {
                     // `#` is the buffer he was in before this one.
                     "#" => Does::Back,
@@ -393,14 +393,8 @@ impl Modes {
             // of, as the keys' own does.
             Some(Runs::Lists) => self.floated(Does::Buffers),
             Some(Runs::Browses) => self.floated(Does::Browse),
-            Some(Runs::Steps { back }) => {
-                self.mode = Mode::Normal;
-                vec![Does::Along { back }]
-            }
-            Some(Runs::Ends { last }) => {
-                self.mode = Mode::Normal;
-                vec![Does::Edge { last }]
-            }
+            Some(Runs::Steps { back }) => vec![Does::Along { back }],
+            Some(Runs::Ends { last }) => vec![Does::Edge { last }],
         }
     }
 }
@@ -624,7 +618,7 @@ mod tests {
     }
 
     #[test]
-    fn a_command_that_goes_to_a_cell_takes_the_finder_away_and_goes() {
+    fn a_command_that_goes_to_a_cell_asks_for_it_and_leaves_the_list_to_the_window() {
         for (line, does) in [
             ("bn", Does::Along { back: false }),
             ("bp", Does::Along { back: true }),
@@ -635,9 +629,16 @@ mod tests {
             ("e gate", Does::Edit("gate".to_owned())),
         ] {
             let mut modes = listing();
+            assert_eq!(ran(&mut modes, line), from_ref(&does), "what :{line} does");
+            // The list stays until the window opens the cell, which
+            // takes it away, since where none opens it stays.
+            let listed = Mode::Listed(String::new());
+            assert_eq!(modes.mode, listed, "where :{line} leaves him");
+            assert_eq!(modes.under(), None);
+            // Over no list it leaves him in Normal.
+            let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [does], "what :{line} does");
             assert_eq!(modes.mode, Mode::Normal, "where :{line} leaves him");
-            assert_eq!(modes.under(), None);
         }
         // One that goes nowhere leaves him in the list.
         for line in ["b", "e", "noh", "nope", "q now", "bd"] {
