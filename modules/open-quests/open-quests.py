@@ -301,6 +301,7 @@ NO_FOLDER = "it is no folder of its own"
 NO_QUESTS = "it holds no quest now, and a list of none would take the place of the last"
 BUSY = "another pass is writing it"
 NOT_KEPT = "what this pass read can't be kept, so the next reads it again"
+FAILED_UNKEPT = "its list is laid, and it is failed for what it couldn't keep"
 NAMED_AS_ONE = "its name holds something shaped like a secret"
 TOO_MANY = f"it leaves more than {MOST_BOXES} lines open, past what a document may"
 NO_TIME = "this pass had gone on too long to read it afresh, so the next takes it up"
@@ -909,7 +910,8 @@ class Seen:
         only where the file stands as it did. A pass that asked after no file, as one
         whose quests have gone astray, leaves what was kept as it is. One that can't
         write it down says so and lays its list all the same, and is failed once that is
-        laid: with nothing kept the next pass reads no further than this one did.
+        laid: with nothing kept a pass reads no further than the last did, and a record
+        that takes no writing is better seen before the hour something moves.
         """
         if self.path is None or not self.now:
             return
@@ -1531,8 +1533,13 @@ def main() -> int:
             if lines["there"]
             else "no record of what was said is there yet"
         )
-    # A pass that couldn't keep what it read has laid its list and fails all the same: a
-    # failed unit is seen, and one line among an hour's is not.
+    if seen.unkept:
+        # A pass that couldn't keep what it read has laid its list and fails all the same: a
+        # failed unit is seen, and one line among an hour's is not. Its last word is why,
+        # whatever becomes of what it said before it.
+        with contextlib.suppress(OSError):
+            sys.stdout.flush()
+        print(f"open-quests: {FAILED_UNKEPT}: {told.seen}", file=sys.stderr)
     return int(seen.unkept)
 
 

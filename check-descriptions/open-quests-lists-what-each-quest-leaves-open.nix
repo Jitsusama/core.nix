@@ -9,6 +9,6 @@
   and hashes they match so a pass that stops midway leaves the last list whole, reads again
   only a file that moved, none afresh once it has gone on too long and none again that alone
   took over half its reading time or was turned away for what it holds, keeps what it read
-  where it lays no list and fails, its list laid, where it can't keep it, follows no link, names
+  where it lays no list, fails with its list laid where it can't keep it, follows no link, names
   a quest it can't read, and fails where there are no quests to read
 ''
