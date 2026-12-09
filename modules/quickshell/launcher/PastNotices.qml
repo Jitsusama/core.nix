@@ -581,8 +581,8 @@ Provider {
     // made of them; the words being asked, with theirs; and the words
     // searched last, the only ones an answer is worth searching again for.
     // The last few, so typing back over what was typed finds it at once.
-    // `told` is the wanted words an ending has spoken for since an ask was
-    // last made (Awaited.js's endSays), or null.
+    // `told` is the wanted words an ending has spoken for since a wait last
+    // began (Awaited.js's endSays), or null.
     readonly property var answers: ({ kept: [], asking: Object.create(null), wanted: "",
         told: null })
     readonly property int answersKept: 8
@@ -603,8 +603,15 @@ Provider {
     // can't search, till it's asked again. Named apart from Provider's
     // `ask` and `answered`, which are a URL's.
     function searchAsked(asked) {
-        if (asked in answers.asking)
+        // A wait on an ask already out is one no ending has spoken for yet.
+        // Left as `told` stood, what the wanted words' earlier ending said
+        // silenced this ask's own, come once typed back from it, and a key
+        // listed without the notices kept its mark till the daemon next
+        // answered anything, which was called late (a council, 2026-12-09).
+        if (asked in answers.asking) {
+            answers.told = null;
             return true;
+        }
         const link = mixed.link;
         if (!link || link.wire === null)
             return false;
