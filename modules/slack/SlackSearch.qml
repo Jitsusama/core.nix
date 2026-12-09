@@ -34,8 +34,12 @@ Provider {
 
     // What each search found, by its words: { state: "asking" | "found" |
     // "failed", records, code }, kept while the shell runs, so stepping
-    // out and in again asks nothing.
-    property var searches: ({})
+    // out and in again asks nothing. A table with no prototype, holding
+    // only what was kept in it: what's typed can name a member every
+    // object has ("constructor"), which a plain object read as a search
+    // already kept, so nothing was asked and listing it threw (a council,
+    // 2026-12-09).
+    property var searches: Object.create(null)
     // The messages around each, by key, once asked: a list, or null while
     // asked.
     property var near: ({})
@@ -135,7 +139,9 @@ Provider {
     }
 
     function keep(words, search) {
-        searches = Object.assign({}, searches, { [words]: search });
+        const kept = Object.assign(Object.create(null), searches);
+        kept[words] = search;
+        searches = kept;
         provider.changed();
     }
 

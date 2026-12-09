@@ -437,4 +437,30 @@ onLinux {
         if grep -q "Binding loop" ../said; then exit 1; fi
         touch $out
       '';
+  # Search Slack asks and keeps words naming a member every object has as
+  # it does any, by SlackSearch.qml itself in offscreen Quickshell beside a
+  # stand-in daemon, Provider, words and message row (tests/search.qml).
+  slack-search-keeps-any-words =
+    pkgs.runCommandLocal "slack-search-keeps-any-words" { }
+      # Kept in Nix because each line copies a file Nix gives it beside the
+      # case or sets what Quickshell runs it with.
+      ''
+        mkdir -p runtime shell && chmod 700 runtime
+        cd shell
+        cp ${./SlackSearch.qml} SlackSearch.qml
+        cp ${../quickshell/Hearing.js} Hearing.js
+        cp ${./tests/stand-ins/Daemon.qml} Daemon.qml
+        cp ${./tests/stand-ins/Provider.qml} Provider.qml
+        cp ${./tests/stand-ins/SlackMessage.qml} SlackMessage.qml
+        cp ${./tests/stand-ins/SlackSays.qml} SlackSays.qml
+        cp ${./tests/stand-ins/Words.qml} Words.qml
+        cp ${./tests/search.qml} shell.qml
+        export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
+        export FONTCONFIG_FILE=${pkgs.makeFontsConf { fontDirectories = [ ]; }}
+        ${shellFolderLint}
+        timeout 60 ${lib.getExe' graphical.pkgs.quickshell "qs"} -p shell.qml > ../said 2>&1 \
+          || { cat ../said; exit 1; }
+        cat ../said
+        touch $out
+      '';
 }
