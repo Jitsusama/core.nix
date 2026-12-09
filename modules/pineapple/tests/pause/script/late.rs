@@ -110,6 +110,27 @@ fn a_stop_run_again_after_its_resume_leaves_the_record_resumed_and_starts_open()
 }
 
 #[test]
+fn a_record_put_back_standing_is_ended_again_by_its_resume_sent_again() {
+    let home = scratch("script-late-put-back");
+    let (said, resumed) = said_and_resumed();
+    script_run(&home, &said, "stop", false);
+    script_run(&home, &resumed, "resume", false);
+    // Put back as a copy of the stop given here late would be.
+    let record = stops(&home).join("stop-all-1.json");
+    fs::write(&record, said.to_string()).expect("the record is put back standing");
+    assert_eq!(
+        (
+            script_run(&home, &resumed, "resume", false).as_str(),
+            kept(&record)
+        ),
+        ("", resumed),
+        "a resume sent again over its own mark asks nothing, the starts having \
+         been let go, and writes the record resumed all the same"
+    );
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
 fn a_realms_resume_that_found_no_record_has_its_late_stop_do_nothing() {
     // A machine asked in a realm, as each is where the plan names
     // realms: its stop didn't come before its resume.

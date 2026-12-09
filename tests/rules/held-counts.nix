@@ -142,7 +142,12 @@
 # tells a refused permission from a read-only snapshot, then by 10 that
 # day for an account of a mounted Btrfs disk saying lines that sum to it:
 # only a booted kernel's sysfs says what each kind of chunk stores and
-# holds empty.
+# holds empty, then by 38 that day for the locked node answering a recall
+# by the reader pi hands it: only a booted machine's user manager starts
+# the node by its unit's own words, and the node answers only an asker it
+# judges the person's by the machine's processes; it is a test of its own
+# rather than a case of the switch's, whose machine it shares the shape
+# of, so that a red names the search and not the pace.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -159,7 +164,7 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 46765;
+    vm-test-lines = 46803;
   };
   setOn = {
     duplicated-lines = "2026-12-07";

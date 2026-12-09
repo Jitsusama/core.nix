@@ -193,10 +193,13 @@ def what_was_said_to_an_open_quest_is_listed_with_its_words(said: Said) -> None:
 
 def a_line_nobody_typed_is_counted_and_left_out(said: Said) -> None:
     said.quest(WORKED)
-    said.day(DAY, line("You are a new seat: read the brief", how="start"), line("Go on"))
+    # Nor does one handed to a session with no quest go, as a line typed to one does.
+    to_none = line("You are a new seat on no quest", quest=None, how="start", session=ON_NONE)
+    said.day(DAY, line("You are a new seat: read the brief", how="start"), to_none, line("Go on"))
     assert said.run().returncode == 0
+    assert said.written().count(ON_NONE.encode()) == 0, "the session a start was handed to went out"
     assert [one["text"] for one in said.lines()] == ["Go on"]
-    assert (said.told()["started"], said.told()["said"]) == (1, 1)
+    assert (said.told()["started"], said.told()["said"]) == (1 + 1, 1)
     assert said.written().count(b"new seat") == 0
 
 
@@ -252,6 +255,12 @@ def what_was_said_to_no_quest_goes_out_with_no_word_of_it(said: Said) -> None:
     late = said.run("--lines", str(said.record), "--weighs-for", "0")
     assert (late.returncode, said.lines()) == (0, [first, last]), late.stderr
     assert (said.told()["left_out"], said.told()["withheld"]) == (1, 2)
+    # Nor is the clock asked after one: a late pass with no other line leaves none out,
+    # and says nothing of having gone on too long.
+    said.day(DAY, line("unspoken to none", quest=None), line("unspoken to none again", quest=None))
+    late = said.run("--lines", str(said.record), "--weighs-for", "0")
+    assert (late.returncode, said.told()["said"], said.told()["left_out"]) == (0, 2, 0)
+    assert "too long" not in late.stderr, late.stderr
 
 
 def a_secret_said_is_withheld_and_a_long_line_is_cut(said: Said) -> None:

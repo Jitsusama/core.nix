@@ -1,5 +1,7 @@
 # The checks of the reader pi hands mycelium for a search of what a
-# machine's sessions wrote (package.nix, home.nix).
+# machine's sessions wrote (package.nix, home.nix). That the node core's
+# lock names, started with it, answers a recall over its socket is
+# vm-the-locked-node-recalls-by-pi-s-reader's (tests/vm/admin).
 {
   account,
   holds,

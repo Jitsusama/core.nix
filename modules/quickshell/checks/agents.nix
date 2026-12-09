@@ -586,7 +586,8 @@
   # engine, with a session's talk under the launcher's field, which
   # SessionTalks.js says, a line opened as its thread, which TalkThread.js
   # makes and tests/talk-thread.qml holds it to, and a line that begins a
-  # start, which TalkStarts.js reads and tests/talk-starts.qml holds it to.
+  # start, which TalkStarts.js reads and tests/talk-starts.qml holds it to, its
+  # seed's rows read by what launcher/Sprouting.js counts as never seen.
   the-talk-line-says-what-became-of-its-words =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -602,6 +603,7 @@
         "TalkLine.js"
         "TalkStarts.js"
         "TalkThread.js"
+        "launcher/Sprouting.js"
       ]}
       cp ${../../../tests/lib/Expect.js} Expect.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen

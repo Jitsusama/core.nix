@@ -1227,7 +1227,14 @@ Provider {
             title: Words.name("sound:offer", "", { microphone: offered.microphone }),
             facts: facts,
             body: [ByEar.offerWhy(tells, offered), tells.steps ?? ""]
-                .filter(one => one !== "").join("\n\n")
+                .filter(one => one !== "").join("\n\n"),
+            // Its own acts, since Return on the row takes the offer and No
+            // Thanks is the only verb it lists: a drawer left to its row's
+            // verbs gives the first Return's mark (Showing.js's acted), so
+            // this one, once shown, said Return declines (a council,
+            // 2026-12-09).
+            acts: [{ name: Words.name("sound:by-ear"), key: "\u21b5" },
+                { name: Words.name("sound:offer:no-thanks"), key: "" }]
         };
     }
 

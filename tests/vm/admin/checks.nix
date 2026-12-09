@@ -46,6 +46,11 @@ onLinux {
   vm-a-switch-paces-a-running-node = import ./switch-paces-a-running-node.nix {
     inherit self pkgs;
   };
+  # Whether the locked node answers a recall by the reader pi hands it
+  # shows only with the unit's own words, that node and the reader's run.
+  vm-the-locked-node-recalls-by-pi-s-reader = import ./locked-node-recalls.nix {
+    inherit self pkgs;
+  };
   # Whether a machine updates itself to signed main, and goes back when it
   # isn't whole, shows only with systemd, a real switch and Nix building.
   vm-updates-itself-to-signed-main = import ./update-to-main.nix {
