@@ -156,8 +156,8 @@ async fn a_workers_start_the_nodes_own_read_failed_at_is_said_in_its_log() {
     let error = fs::read(&stat).expect_err("no read reads it");
     let line = format!(
         "when process {pid}, a worker just taken up, began wasn't read, so on this \
-         connection what is held to its process is refused or weighed as no link's end: \
-         {error}; said once an hour for each such error, 0 more unsaid since the last"
+         connection what is held to its process is refused, and its presence stands for \
+         no hold: {error}; said once an hour for each socket and error"
     );
     let unread: Vec<&String> = said
         .iter()
