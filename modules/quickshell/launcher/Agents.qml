@@ -3697,12 +3697,13 @@ Provider {
         const named = Object.assign({}, fields, { talk: sent.talk });
         answerWant(address, named, (put, why, unheard) => {
             // Its session may have said of it before the node did: what it said stands,
-            // the node's word laid in its place or not (TalkAnswers.js's kept), and that's
-            // what `then` hears, so its foot never reads against its Talk.
-            keep(TalkAnswers.put(sent, put, why, unheard));
-            const stands = TalkAnswers.stood(answeredTo[to], sent,
+            // the node's word laid in its place or not, and where it said it took it,
+            // `then` hears it answered (TalkAnswers.js's laid). A refusal of the node's is
+            // said on the foot by Sessions.steered before this all the same.
+            const nodes = TalkAnswers.laid(answeredTo[to], sent,
                 { put: put, why: why, unheard: unheard });
-            then(stands.put, stands.why, stands.unheard);
+            answeredTo = Object.assign({}, answeredTo, { [to]: nodes.kept });
+            then(nodes.told.put, nodes.told.why, nodes.told.unheard);
         });
     }
 
@@ -3717,7 +3718,9 @@ Provider {
     // whatever the node said of putting it. The journal says each once, by the talk the
     // answer named, so the line is matched to that talk's file, with what the node had said
     // by then; the session's own why is evidence there alone, cut short, since it's a
-    // session's words and the Talk shows none of them (TalkAnswers.js's turned).
+    // session's words and the Talk shows none of them. And the words of one the node
+    // said it hadn't put, given back to his field then, go from it once its session says
+    // it took them (TalkAnswers.js's turned).
     function receiptsHeard(address) {
         const to = String(address).toUpperCase();
         const receipts = (rowsKind?.held ?? {})[`talks:agents:${to}`]?.receipts ?? [];
@@ -3727,14 +3730,10 @@ Provider {
         if (now === before)
             return;
         answeredTo = Object.assign({}, answeredTo, { [to]: now });
-        const nodeSaid = { sent: "hadn't yet said it put", unheard: "never said it put",
-            failed: "said it hadn't put" };
-        for (const one of TalkAnswers.turned(before, now, receipts)) {
-            console.info(one.untaken
-                ? `launcher: ${to} took nothing of the answer ${one.talk}, saying `
-                    + `${JSON.stringify(one.gave)}: its Talk says it wasn't delivered`
-                : `launcher: ${to} took the answer ${one.talk}, which the node `
-                    + `${nodeSaid[one.was] ?? "said nothing of"}: its Talk says answered`);
+        for (const one of TalkAnswers.turned(before, now, receipts, to)) {
+            console.info(one.line);
+            if (one.back !== "")
+                launcher?.drafts?.settle({ [to]: [{ words: one.back, stage: "answered" }] });
         }
     }
 

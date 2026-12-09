@@ -17,6 +17,7 @@
   not delivered, with why, its words never given back, and holds no second answer; what
   its session said of an answer stands whichever of its word and the node's came first,
   one it took reading answered and holding a second Return whatever the node said, only
-  the answer whose talk a receipt names turning, its giver told what stands and the
-  journal each turn once
+  the answer whose talk a receipt names turning, its giver told it's answered where its
+  session took it first, the journal each turn once, and the words of one the node hadn't
+  put, taken since, named to take back from his field
 ''

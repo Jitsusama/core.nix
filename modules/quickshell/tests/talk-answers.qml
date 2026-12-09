@@ -392,12 +392,13 @@ QtObject {
                     true]);
             // The agents daemon takes only this shape as an answer's talk and refuses any
             // other (receipts.rs's is_answers), so a mint that parted from it would lose the
-            // answer: two whole numbers written as themselves, a part of a millisecond
-            // rounded away.
-            Expect.same("an answer's talk is named as the agents daemon takes one",
-                [Answers.receiptId(at + 0.4, 7), Answers.receiptId(0, 1)]
-                    .map(id => /^answer-(0|[1-9]\d*)-(0|[1-9]\d*)$/.test(id)),
-                [true, true]);
+            // answer: two whole numbers written as themselves, at most 48 letters in all, a
+            // part of a millisecond rounded away. The shape here is this test's own copy.
+            Expect.same("an answer's talk is named in the shape the agents daemon takes",
+                [Answers.receiptId(at + 0.4, 7), Answers.receiptId(0, 1),
+                    Answers.receiptId(8640000000000000, 4294967295)]
+                    .map(id => /^answer-(0|[1-9]\d*)-(0|[1-9]\d*)$/.test(id) && id.length <= 48),
+                [true, true, true]);
             // A receipt turns the answer whose talk it names, and no other that names one,
             // wherever it sits among a session's receipts, which the daemon serves three
             // of: it guards this lookup, since one read by the first receipt alone, or by
@@ -456,35 +457,64 @@ QtObject {
                     Answers.kept(tookThenRefused, Answers.put(sentTo, true, ""))
                         .map(each => each.stage)],
                 [[["failed", true]], ["failed"]]);
-            // Whoever gave the answer hears what stands once the node's word is kept: the
-            // session's where it spoke first, so the foot never reads against the Talk.
+            // The node's word of an answer laid in, and what whoever gave it is told: that
+            // it's answered where its session said first that it took it, whatever the node
+            // says, else the node's own word, of one its session took nothing of too. By
+            // the answer itself among a session's several, and of one no longer kept.
             const nodePut = { put: true, why: "", unheard: false };
             const nodeSilent = { put: false, why: "", unheard: true };
-            Expect.same("the giver of an answer is told what stands: the session's word where"
-                + " it came first, else the node's own",
-                [Answers.stood(Answers.kept(early, Answers.put(sentTo, true, "")), sentTo,
-                    nodePut),
-                    Answers.stood(Answers.kept(tookSent, unheardTo), sentTo, nodeSilent),
-                    Answers.stood(Answers.kept([sentTo], unheardTo), sentTo, nodeSilent)
-                        === nodeSilent,
-                    Answers.stood(undefined, sentTo, nodePut) === nodePut],
-                [{ put: false, why: "it took nothing", unheard: false },
-                    { put: true, why: "", unheard: false }, true, true]);
-            // What the journal says of each answer turned, once: by its talk, how it stood
-            // before, and its session's own why by that talk's receipt, cut short.
+            const nodeNo = { put: false, why: "no", unheard: false };
+            const tookOther = Object.assign({}, tookSent[0],
+                { at: new Date(at + 5000).toISOString(), talk: Answers.receiptId(at + 5000, 6) });
+            const sentOther = Object.assign({}, tookOther, { stage: "sent", taken: false });
+            const answeredTold = { put: true, why: "", unheard: false };
+            const laidAs = (list, node) => {
+                const heard = Answers.laid(list, sentTo, node);
+                return [heard.kept.map(each => each.stage),
+                    heard.told === node ? "the node's" : heard.told];
+            };
+            Expect.same("the giver of an answer is told it's answered where its session took"
+                + " it first, whatever the node says, else the node's own word, by that"
+                + " answer among its session's",
+                [laidAs(early, nodePut), laidAs(tookSent, nodeSilent), laidAs(tookSent, nodeNo),
+                    laidAs([sentTo], nodeSilent), laidAs([tookOther, sentTo], nodeSilent),
+                    laidAs([sentOther, tookSent[0]], nodeSilent), laidAs(undefined, nodePut),
+                    laidAs([tookOther], nodeNo), laidAs(tookThenRefused, nodePut)],
+                [[["failed"], "the node's"], [["answered"], answeredTold],
+                    [["answered"], answeredTold], [["unheard"], "the node's"],
+                    [["answered", "unheard"], "the node's"],
+                    [["sent", "answered"], answeredTold], [[], "the node's"],
+                    [["answered"], "the node's"], [["failed"], "the node's"]]);
+            // What the journal says of each answer turned, once: by its talk, what the node
+            // had said of it, and its session's own why by that talk's receipt, cut short.
+            // And the words to take back from his field: those of one the node said it
+            // hadn't put, which its session took all the same.
             const longWhy = "w".repeat(200);
             const saidLong = [{ id: "answer-0-0", stage: "failed", why: "another's" },
                 { id: sentTo.talk, stage: "failed", why: longWhy }];
             const turnedLong = Answers.receipted([sentTo, putTo], saidLong, "x");
+            const lineTook = node => `launcher: SKIFF took the answer ${sentTo.talk}, which the`
+                + ` node ${node}: its Talk says answered`;
+            const turnedOf = (list, receipts) => Answers.turned(list,
+                Answers.receipted(list, receipts, "x"), receipts, "SKIFF");
             Expect.same("the journal's word of answers turned: one for each, by its talk, with"
-                + " how it stood and its own receipt's why cut short, and none read again",
-                [Answers.turned([sentTo, putTo], turnedLong, saidLong),
-                    Answers.turned([unputBy], Answers.receipted([unputBy], takenBy, "x"),
-                        takenBy),
-                    Answers.turned(turnedLong, Answers.receipted(turnedLong, saidLong, "x"),
-                        saidLong)],
-                [[{ talk: sentTo.talk, untaken: true, was: "sent", gave: "w".repeat(120) }],
-                    [{ talk: sentTo.talk, untaken: false, was: "failed", gave: "" }], []]);
+                + " what the node had said and its own receipt's why cut short, none read"
+                + " again; and the words of one the node hadn't put, taken since, to take back",
+                [turnedOf([sentTo, putTo], saidLong), turnedOf([unputBy], takenBy),
+                    turnedOf([sentTo], takenBy), turnedOf([unheardTo], takenBy),
+                    turnedOf(turnedLong, saidLong),
+                    turnedOf(Answers.kept([sentTo], Answers.put(sentTo, true, "")), refusedBy)
+                        .map(each => each.line)],
+                [[{ talk: sentTo.talk, line: `launcher: SKIFF took nothing of the answer`
+                    + ` ${sentTo.talk}, which the node hadn't yet said it put, saying`
+                    + ` ${JSON.stringify("w".repeat(120))}: its Talk says it wasn't delivered`,
+                    back: "" }],
+                    [{ talk: sentTo.talk, line: lineTook("said it hadn't put"),
+                        back: sentTo.typed }],
+                    [{ talk: sentTo.talk, line: lineTook("hadn't yet said it put"), back: "" }],
+                    [{ talk: sentTo.talk, line: lineTook("never said it put"), back: "" }], [],
+                    [`launcher: SKIFF took nothing of the answer ${sentTo.talk}, which the node`
+                        + " said it put, saying \"gone\": its Talk says it wasn't delivered"]]);
             Expect.same("while it asks its next under the id, his answer to its last no longer"
                 + " shows as answering it; one kept with nothing of what it asked still does",
                 [Answers.standing([putTo], answers.want, at + 1000, asksNow),
