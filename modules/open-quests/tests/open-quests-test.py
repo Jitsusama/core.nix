@@ -976,23 +976,49 @@ def a_pass_gone_on_too_long_reads_nothing_afresh_and_lays_its_list(kept: Kept) -
     assert kept.index()["unread"] == [OPEN]
     assert kept.run(*seen).returncode == 0
     assert (kept.index()["files_read"], kept.listed()[OPEN]["open"]) == (1, 1 + 2)
-    # Nor does a pass with time that asks after no document of a quest, as of one ended
-    # for a while, forget them; what it kept of a file that has gone, it lets go.
-    (folder / "README.md").write_text(readme(OPEN, "Watched Again", status="concluded"))
+
+
+def what_a_pass_didnt_ask_after_stays_kept_while_its_file_is_there(kept: Kept) -> None:
+    record = kept.root / "state" / "seen.json"
+    seen = ["--seen", str(record)]
+    folder = kept.quest(
+        OPEN,
+        readme(OPEN, "Watched", "- [ ] 1. First"),
+        plans__PLAN_1=plan("build", "- [ ] 1. One", "- [ ] 2. Two"),
+    )
+    other = kept.quest(HOME, readme(HOME, "Beside It"), plans__PLAN_1=plan("build", "- [ ] 1."))
     assert kept.run(*seen).returncode == 0
-    (folder / "README.md").write_text(readme(OPEN, "Watched Again", "- [ ] 1. First"))
+    # A pass asks after no document of a quest that has ended, as one may for a while.
+    (folder / "README.md").write_text(readme(OPEN, "Watched", status="concluded"))
+    assert kept.run(*seen).returncode == 0
+    (folder / "README.md").write_text(readme(OPEN, "Watched", "- [ ] 1. First"))
     assert kept.run(*seen).returncode == 0
     assert (kept.index()["files_read"], kept.listed()[OPEN]["open"]) == (1, 1 + 2)
-    # Nor does one that can't reach a quest's folder, whose files may be there still.
-    folder.chmod(0)
-    unreached = kept.run(*seen)
-    folder.chmod(0o755)
-    assert (unreached.returncode, kept.index()["unread"]) == (0, [OPEN])
-    assert kept.run(*seen).returncode == 0
-    assert (kept.index()["files_read"], kept.index()["unread"]) == (0, [])
+    # Nor after any file of a quest whose folder it can't reach, which may be there still.
+    # An account that may reach any folder, as a build's may be, has none to be refused.
+    if os.geteuid():
+        folder.chmod(0)
+        try:
+            unreached = kept.run(*seen)
+        finally:
+            folder.chmod(0o755)
+        assert (unreached.returncode, kept.index()["unread"]) == (0, [OPEN])
+        assert kept.run(*seen).returncode == 0
+        assert (kept.index()["files_read"], kept.index()["unread"]) == (0, [])
+    else:
+        print("not run as this account: a folder it may not reach is refused")
+    # What it kept of a file that has gone, or whose folder is one no more, it lets go, as
+    # it does a name no file can have, which a damaged record may hold and costs it nothing.
+    (other / "plans" / "PLAN_1.md").unlink()
     (folder / "plans" / "PLAN_1.md").unlink()
+    (folder / "plans").rmdir()
+    (folder / "plans").write_text("")
+    damaged = json.loads(record.read_text())
+    damaged["files"]["no\x00name"] = {"mark": [], "holds": {}}
+    record.write_text(json.dumps(damaged))
     assert kept.run(*seen).returncode == 0
-    assert str(folder / "plans" / "PLAN_1.md") not in json.loads(Path(seen[1]).read_text())["files"]
+    held = sorted(json.loads(record.read_text())["files"])
+    assert held == [str(folder / "README.md"), str(other / "README.md")], held
 
 
 def a_document_dearer_than_a_pass_has_time_for_is_left_midway_once(kept: Kept) -> None:
@@ -1154,9 +1180,9 @@ def one_pass_writes_at_a_time(kept: Kept) -> None:
     # What the pass that laid nothing read, it kept, so the next lists it and reads nothing.
     assert kept.run(*seen).returncode == 0
     assert (kept.listed()[OPEN]["open"], kept.index()["files_read"]) == (1 + 1, 0)
-    # A pass that lays its list and can't keep what it read has laid its list.
+    # A pass that can't keep what it read lays its list and then fails, so that it is seen.
     unkept = kept.run(*nowhere)
-    assert (unkept.returncode, kept.index()["files_read"]) == (0, 1)
+    assert (unkept.returncode, kept.index()["files_read"]) == (1, 1)
     assert "what this pass read can't be kept" in unkept.stderr
 
 
@@ -1203,6 +1229,7 @@ def main() -> None:
         a_pass_that_stops_midway_leaves_the_last_list_whole,
         only_a_file_that_moved_is_read_again,
         a_pass_gone_on_too_long_reads_nothing_afresh_and_lays_its_list,
+        what_a_pass_didnt_ask_after_stays_kept_while_its_file_is_there,
         a_document_dearer_than_a_pass_has_time_for_is_left_midway_once,
         a_quest_moved_when_its_newest_file_did,
         what_cant_be_read_is_said_and_costs_only_itself,
