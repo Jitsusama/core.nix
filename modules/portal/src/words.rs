@@ -195,6 +195,55 @@ pub fn end<T>(screen: &Term<T>, from: Point, word: Word) -> Point {
     point
 }
 
+/// Whether a letter is one of a word's: a letter, a figure or an
+/// underscore.
+pub fn lettered(letter: char) -> bool {
+    Word::Small.kind(letter) == Kind::Letters
+}
+
+/// Whether the square before one, or the one `after` it, is on its
+/// line and holds a word's letter: whether a word that starts or ends
+/// on the square goes on past it.
+pub fn goes_past<T>(screen: &Term<T>, point: Point, on: bool) -> bool {
+    let beside = if on {
+        after(screen, point)
+    } else {
+        before(screen, point)
+    };
+    beside.is_some_and(|(beside, ended)| !ended && lettered(screen.grid()[beside].c))
+}
+
+/// The word Vim's `*` and `#` seek from a cursor, and its first
+/// square: the run of letters, figures and underscores the cursor is
+/// on, or the first after it on its line; where the rest of the line
+/// holds none, the run of marks it's on, or the first after it. None
+/// where the rest of the line holds only blanks.
+pub fn under<T>(screen: &Term<T>, from: Point) -> Option<(Point, String)> {
+    let kind = |point: Point| Word::Small.kind(screen.grid()[point].c);
+    // The first square of a kind, or of any but a kind, from the
+    // cursor to its line's end.
+    let first = |of: Kind, is: bool| {
+        let mut point = from;
+        while (kind(point) == of) != is {
+            point = after(screen, point).filter(|(_, ended)| !ended)?.0;
+        }
+        Some(point)
+    };
+    let mut start = first(Kind::Letters, true).or_else(|| first(Kind::Blank, false))?;
+    let of = kind(start);
+    let same = |(beside, ended): &(Point, bool)| !ended && kind(*beside) == of;
+    while let Some((beside, _)) = before(screen, start).filter(same) {
+        start = beside;
+    }
+    let mut word = String::from(screen.grid()[start].c);
+    let mut point = start;
+    while let Some((beside, _)) = after(screen, point).filter(same) {
+        word.push(screen.grid()[beside].c);
+        point = beside;
+    }
+    Some((start, word))
+}
+
 /// The line Vim's `}` takes a cursor to from one, or its `{` when
 /// `back`: over the lines that hold nothing where it stands, and over
 /// those that hold something to the next that holds nothing. With no
@@ -263,6 +312,68 @@ mod tests {
             on(screen, point, Word::Big)
         });
         assert_eq!(big, [(0, 2), (0, 5), (0, 13), (1, 0)]);
+    }
+
+    #[test]
+    fn the_word_under_a_cursor_is_the_one_vim_s_star_seeks() {
+        let screen = screen("foo bar.baz  x_1\r\n  -> caf\u{e9} !!\r\n\r\n  ...  \r\nsee it.");
+        let word = |line: i32, column: usize| {
+            under(&screen, Point::new(Line(line), Column(column)))
+                .map(|(start, word)| (start.column.0, word))
+        };
+        let found = |column: usize, word: &str| Some((column, word.to_owned()));
+        // The word the cursor is on, from wherever in it.
+        assert_eq!(word(0, 0), found(0, "foo"));
+        assert_eq!(word(0, 2), found(0, "foo"));
+        assert_eq!(word(0, 9), found(8, "baz"));
+        assert_eq!(word(0, 15), found(13, "x_1"));
+        // On a blank or a mark, the first word after it on the line.
+        assert_eq!(word(0, 3), found(4, "bar"));
+        assert_eq!(word(0, 7), found(8, "baz"));
+        assert_eq!(word(0, 11), found(13, "x_1"));
+        assert_eq!(word(1, 0), found(5, "caf\u{e9}"));
+        assert_eq!(word(1, 2), found(5, "caf\u{e9}"));
+        // With no word left on the line, the run of marks the cursor
+        // is on or the first after it, and not the word before it.
+        assert_eq!(word(1, 9), found(10, "!!"));
+        assert_eq!(word(1, 11), found(10, "!!"));
+        assert_eq!(word(3, 0), found(2, "..."));
+        assert_eq!(word(4, 6), found(6, "."));
+        // And nothing where only blanks are left: a line's end isn't
+        // read past.
+        assert_eq!(word(1, 12), None);
+        assert_eq!(word(2, 0), None);
+        assert_eq!(word(3, 5), None);
+    }
+
+    #[test]
+    fn the_word_under_a_cursor_is_whole_where_the_screen_wrapped_it() {
+        // Twenty squares to a row: the word wraps after `wrap`.
+        let rows = "012345678901234 wrapped on\r\nabcdefghijklmnopqrst\r\nuvw";
+        let screen = screen(rows);
+        let found = under(&screen, Point::new(Line(1), Column(1)));
+        let start = Point::new(Line(0), Column(16));
+        assert_eq!(found, Some((start, "wrapped".to_owned())));
+        // A blank at a row's end reads on down the line it wrapped to
+        // and no further.
+        let found = under(&screen, Point::new(Line(1), Column(3)));
+        assert_eq!(
+            found,
+            Some((Point::new(Line(1), Column(4)), "on".to_owned()))
+        );
+        assert_eq!(under(&screen, Point::new(Line(1), Column(6))), None);
+        // A word goes on past a square where a letter is beside it on
+        // its line, the row above or below one it wrapped across.
+        let past = |line: i32, column: usize, on: bool| {
+            goes_past(&screen, Point::new(Line(line), Column(column)), on)
+        };
+        assert!(past(0, 19, true), "wrap ended at the row's end");
+        assert!(past(1, 0, false), "ped began at the row's start");
+        assert!(!past(0, 16, false), "wrapped began before its w");
+        assert!(!past(1, 2, true), "wrapped went on past its d");
+        // A line's end parts two words whatever the rows hold.
+        assert!(!past(2, 19, true), "a word went on down a line");
+        assert!(!past(3, 0, false), "a word began up a line");
     }
 
     #[test]

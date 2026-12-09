@@ -575,7 +575,11 @@ fn marked(
 /// each of `swaps`, the swap files the kernel lists, its own class's
 /// where it is on this disk. The runs read are kept beneath the state
 /// folder `state`. None where `stop` said to stop; unsupported where
-/// the disk isn't Btrfs, before anything is made.
+/// the disk isn't Btrfs, and busy where an operation is moving it
+/// (`crate::moving`), each before anything is made. Busy too where the
+/// disk was moved while it was read, as `crate::moving::watched` finds:
+/// a run may then have been read where it was and again where it went,
+/// so nothing is tallied.
 #[cfg(target_os = "linux")]
 pub fn disk(
     path: &Path,
@@ -587,7 +591,7 @@ pub fn disk(
     use crate::accounting::{Counted, SWAP};
     use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
     let walk = crate::disk_reads::Walk::start();
-    if crate::pool::btrfs_sysfs(path)?.is_none() {
+    let Some(sysfs) = crate::pool::btrfs_sysfs(path)? else {
         return Err(io::Error::new(
             io::ErrorKind::Unsupported,
             format!(
@@ -595,6 +599,11 @@ pub fn disk(
                 path.display()
             ),
         ));
+    };
+    // Over the folder just found, so the disk watched is the one asked.
+    let watch = crate::moving::Watch::on(&sysfs)?;
+    if let Some(operation) = watch.ended() {
+        return Err(crate::moving::moved(&operation));
     }
     let disk = crate::pool::pool(path)?;
     // Class 0 is no class; swap files are a class though none declares
@@ -640,7 +649,7 @@ pub fn disk(
         folder: &folder,
         stop,
     };
-    let Some(count) = count(&trees, &asked)? else {
+    let Some(count) = crate::moving::watched(&trees, &asked, &watch)? else {
         return Ok(None);
     };
     let_go(&account, &folder, std::time::SystemTime::now());

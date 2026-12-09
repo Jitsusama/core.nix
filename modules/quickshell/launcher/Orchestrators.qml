@@ -23,6 +23,7 @@ import qs
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "AnswerIds.js" as AnswerIds
 import "Order.js" as Order
 
 Provider {
@@ -85,17 +86,9 @@ Provider {
     }
 
     // Whether `id` names the record of how a session took an answer of his,
-    // never a talk: `answer-<ms>-<n>` as the launcher mints it (TalkAnswers.js's
-    // receiptId), each a whole number written as itself with no zero before
-    // it and within what the agents daemon counts in, which is that daemon's
-    // rule to the letter (modules/agents/src/receipts.rs's is_answers), so
-    // what's passed over here is what it passes over in the talks it serves.
+    // never a talk, by the rule the id is minted under (AnswerIds.js).
     function answers(id) {
-        const parts = /^answer-(0|[1-9]\d*)-(0|[1-9]\d*)$/.exec(id);
-        const most = "18446744073709551615";
-        const whole = digits => digits.length < most.length
-            || (digits.length === most.length && digits <= most);
-        return parts !== null && whole(parts[1]) && whole(parts[2]);
+        return AnswerIds.names(id);
     }
 
     // One event of a talk folded into it, as the harness's talk.ts writes

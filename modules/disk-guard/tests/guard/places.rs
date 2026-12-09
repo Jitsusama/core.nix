@@ -59,6 +59,10 @@ pub(crate) struct Disk {
     pub(crate) stopped: Cell<bool>,
     /// A subvolume deleted since it was listed: its search finds none.
     pub(crate) gone: Cell<Option<u64>>,
+    /// The subvolume whose search finds the disk moved as it begins,
+    /// and how many moves the disk's own tree for them has stamped.
+    pub(crate) moved_in: Cell<Option<u64>>,
+    pub(crate) moves: Cell<u64>,
 }
 
 impl Disk {
@@ -147,6 +151,10 @@ impl Trees for Disk {
         Ok(self.subvolumes.clone())
     }
 
+    fn moves(&self) -> io::Result<(u64, u64)> {
+        Ok((self.moves.get(), 0))
+    }
+
     fn folder_of(&self, tree: u64, inode: u64) -> io::Result<Option<(u64, OsString)>> {
         self.asked.set(self.asked.get() + 1);
         Ok(self.folders.get(&(tree, inode)).cloned())
@@ -159,6 +167,9 @@ impl Trees for Disk {
         self.scans.borrow_mut().push(tree);
         if self.stops_in.get() == Some(tree) {
             self.stopped.set(true);
+        }
+        if self.moved_in.get() == Some(tree) {
+            self.moves.set(self.moves.get() + 1);
         }
         for file in self.files.get(&tree).into_iter().flatten() {
             let inode = file.inode;

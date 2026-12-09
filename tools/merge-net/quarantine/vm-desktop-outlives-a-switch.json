@@ -1,0 +1,14 @@
+[
+  {
+    "at": 1796857853,
+    "commit": "5a6aeab210e67ffe495c01ee9e54c2e81bb54bbd",
+    "due": "2026-12-11",
+    "owner_pr": 9299,
+    "owner_session": "orchestrator",
+    "reason": "failed, then passed, at 5a6aeab210e6",
+    "subtests": [
+      "test_a_switch_hands_the_shell_over_once_a_slow_stop_is_done"
+    ],
+    "test": "vm-desktop-outlives-a-switch"
+  }
+]

@@ -10,7 +10,10 @@
   the list and on its line as the list moves; a follow refused is said on
   the thread's foot by its why alone; the foot's hints give way whole; a line that begins
   by starting a cell or a session, with only how many and what kind between, is his own
-  start, begun where the session it's said over works or where he last started work, asked
+  start, begun at the place his words name, a zone's path anywhere in them or a listed
+  repository right after in, and nowhere where they name one that isn't listed, the foot
+  then saying so with the one listed zone that ends as his does, else begun where the
+  session it's said over works or where he last started work, asked
   for at the place named as he pressed where one was, waiting on the cloud's offers alone,
   never started where the foot said nothing would or where nothing records what it said,
   and worked out once the places are heard only where the foot said they were coming, for

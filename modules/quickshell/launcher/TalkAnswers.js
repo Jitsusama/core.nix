@@ -417,14 +417,6 @@ function put(one, went, why, unsaid) {
         : { stage: "failed", why: String(why ?? "") });
 }
 
-// The id of the talk an answer said at `atMs` names to the agents daemon, the `ordinal`-th
-// this shell named, which tells two of one moment apart: its session says how the answer
-// went on that talk's lines, and the daemon serves that back by this id
-// (modules/agents/src/receipts.rs, which takes only an id that begins so).
-function receiptId(atMs, ordinal) {
-    return `answer-${Math.round(atMs)}-${ordinal}`;
-}
-
 // A session's answers (`list`) once it has said what came of them (`receipts`, the agents
 // daemon's `{ id, stage, why }`, by the talk each answer named): one it took nothing of is
 // not delivered, `why`, whatever the node said of putting it, since the node says an answer

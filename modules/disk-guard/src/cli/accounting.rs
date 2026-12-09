@@ -55,7 +55,10 @@ pub(super) fn help() -> Help {
             Exit::Refused,
             "--count was asked by an account that isn't root",
         )
-        .exit(Exit::TryAgain, "a count of the disk is already under way")
+        .exit(
+            Exit::TryAgain,
+            "a count of the disk is under way, or a balance is moving it",
+        )
         .exit(
             Exit::Unavailable,
             "--count was asked of a disk that isn't Btrfs",
@@ -122,6 +125,11 @@ pub(super) fn count(env: &Env, path: &Path) -> Result<(), Failure> {
         std::io::ErrorKind::WouldBlock => {
             Failure::new(Exit::TryAgain, "a count of this disk is already under way")
         }
+        std::io::ErrorKind::ResourceBusy => Failure::new(
+            Exit::TryAgain,
+            "this disk can't be counted until it's left still",
+        )
+        .because(error.to_string()),
         std::io::ErrorKind::NotFound => {
             Failure::new(Exit::NotFound, format!("{} isn't there", path.display()))
         }
