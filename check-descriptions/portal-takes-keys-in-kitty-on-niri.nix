@@ -33,8 +33,8 @@
   opens the run and the box a word searched for is in and leaves the box beside it closed,
   closes that box alone at z and a and the run it's in at z and c,
   holds the closed fold's lines whole at V and copies them at y, and opens them at z and R,
-  gives a cell chosen the keys under its name said over its screen with the letters set
-  apart, which is gone with no key pressed, and
+  gives a cell chosen the keys, its name said over its screen for a moment waited out and
+  pictured where a look at the screen comes within it, and
   closes the window at :q with it and kitty ending well; and opened again with no cell named
   once none needs him, it is on the cell he chose, the keys that cell's and no finder over it;
   the screen after each step is kept as a picture, and no step is held to what one shows

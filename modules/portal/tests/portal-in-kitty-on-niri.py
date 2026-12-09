@@ -48,9 +48,11 @@ by its deadline:
   where they are; a search for the word in the second box opens them, z and
   a closes them again and z and R opens them;
 - after Space and f again, the name of a cell that doesn't need him and
-  Return, that cell's name stands over its screen with its letters set
-  apart, the window is titled by the cell and the keys are its own, and
-  then the name is gone with no key pressed;
+  Return, the window is titled by that cell and the keys are its own, and
+  the cell's name said over its screen with its letters set apart is gone
+  with no key pressed; it stands a second and a half, which a busy builder
+  can miss, so it is pictured where a look comes in time and held to
+  nothing else here, the crate's own tests holding it to its moment;
 - Shift+Escape, `:q` and Return close the window, and the portal and kitty
   end well.
 
@@ -89,6 +91,8 @@ DEADLINE = 120
 LOOK = 0.2
 # How long, in seconds, the screen has to stay the same to count as still.
 STILL = 0.5
+# How long, in seconds, the portal says a cell's name over its screen.
+MOMENT = 1.5
 # How long, in seconds, a program told to end has before it's killed.
 PATIENCE = 10
 # The scale Joel's laptop runs its screen at, so the pictures are as he sees it.
@@ -114,7 +118,7 @@ DOES = ("Reading what the build said", "Cutting the next build")
 CHOSEN = "steward"
 LEFT = "\u03c0 - The Steward Keeps What Waits on Joel - core.nix"
 # That cell's name as the portal says it over a cell it has just come to
-# show, which stands there a second and a half.
+# show, which stands there a moment.
 LARGE = "T h e   S t e w a r d   K e e p s   W h a t   W a i t s   o n   J o e l"
 # What the portal's line says while three rows of the finder's list are
 # selected and once they're copied, and those rows as they read: the first
@@ -371,12 +375,25 @@ def shot(pictures: Path, name: str) -> None:
     (pictures / f"{name}.png").write_bytes(last)
 
 
-def glimpsed(pictures: Path, name: str) -> None:
-    """Write the screen to a picture as it is now, for what stands on it only a moment."""
+def glimpsed(desk: Desk, pictures: Path, name: str, words: str) -> None:
+    """Picture the screen while it holds words that stand a moment, where a look is in time.
+
+    A builder too busy to look within the moment fails nothing and keeps no picture: the
+    picture is kept only where the words were read both before it and after.
+    """
+    deadline = time.monotonic() + MOMENT
+    while not desk.shows(words):
+        if time.monotonic() > deadline:
+            print(f"{name}: not pictured, since no look came while the screen held {words!r}")
+            return
+        time.sleep(LOOK / 4)
     seen = asked("grim", "-")
     if seen.returncode != 0:
         sys.exit(f"grim couldn't picture the screen as {name}: {seen.stderr.decode()}")
-    (pictures / f"{name}.png").write_bytes(seen.stdout)
+    if desk.shows(words):
+        (pictures / f"{name}.png").write_bytes(seen.stdout)
+    else:
+        print(f"{name}: not pictured, since {words!r} was gone by the time the picture was")
 
 
 def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
@@ -413,8 +430,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: shows(FINDER), "Space and f hadn't floated the finder again")
     press(CHOSEN)
     press("-k", "Return")
-    held(lambda: shows(LARGE), "the cell chosen wasn't named large over its screen")
-    glimpsed(pictures, "28c-a-cell-chosen-is-named")
+    glimpsed(desk, pictures, "28c-a-cell-chosen-is-named", LARGE)
     held(lambda: titles() == [left], f"no window was titled by the cell chosen, {left!r}")
     held(lambda: opens(CELL), "Return in the finder hadn't given the chosen cell the keys")
     held(lambda: not shows(LARGE), "the chosen cell's name was still over its screen")

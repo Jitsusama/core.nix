@@ -6508,16 +6508,18 @@ mod tests {
         let moment = Duration::from_millis(1500);
         assert!(until >= heard + moment, "it comes down too soon");
         assert!(until <= Instant::now() + moment, "it stands too long");
-        // What else the window is to be woken for comes when it's due.
+        // What else the window is to be woken for comes when it's due,
+        // whichever of the two is the sooner.
         opened.type_in(" ");
-        let sooner = opened.window.modes.wakes().expect("the leader waits");
-        assert!(sooner < until, "the leader's verbs wait out a name");
-        assert_eq!(
-            opened.window.wakes(),
-            Some(sooner),
-            "the later is waited for"
-        );
+        let verbs = opened.window.modes.wakes().expect("the leader waits");
+        opened.window.names_the_cell(verbs);
+        assert_eq!(opened.window.wakes(), Some(verbs), "the name is waited for");
+        let before = verbs.checked_sub(moment * 2).expect("a time");
+        opened.window.names_the_cell(before);
+        let sooner = Some(before + moment);
+        assert_eq!(opened.window.wakes(), sooner, "the verbs are waited for");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.window.named = Some(until);
         // No key puts it out, the keys he types then being the ones
         // it's there for, nor does a time short of its own.
         opened.type_in("j");
@@ -6553,6 +6555,7 @@ mod tests {
             );
             assert_eq!(turns(&mut frames, &mut opened), None);
         }
+        assert!(frames.owed, "it came down in no frame the window owes");
         let stood = heard.elapsed();
         assert!(stood >= Duration::from_millis(1500), "it stood {stood:?}");
     }
@@ -6573,9 +6576,23 @@ mod tests {
         assert_eq!(rows_named(&opened), [0u16; 0], "it shows beside the finder");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         assert_eq!(rows_named(&opened), [0u16; 0], "it shows beside the list");
+        opened.type_in(":");
+        let under = rows_named(&opened);
+        assert_eq!(
+            under, [0u16; 0],
+            "it shows beside a list a command line is over"
+        );
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
         // Put away within the name's moment, it leaves the name standing.
         opened.type_in("ZZ");
         assert_eq!(rows_named(&opened), [4, 5, 6, 7]);
+        // The leader's verbs float over the same rows once they're named.
+        opened.type_in(" ");
+        assert_eq!(rows_named(&opened), [4, 5, 6, 7]);
+        let verbs = opened.window.modes.wakes().expect("the leader waits");
+        opened.window.hear(Told::Woke(verbs)).expect("it hears");
+        assert!(opened.window.modes.lists(), "the verbs aren't named");
+        assert_eq!(rows_named(&opened), [0u16; 0], "it shows beside the verbs");
     }
 
     #[test]

@@ -7,8 +7,9 @@
 //! the cell's screen in the accent, its letters set apart where the
 //! window has the room, with the cell's address small beneath it, and
 //! is gone by itself. No key puts it out sooner, since the keys he
-//! types then are the ones it is there for. Under the finder it isn't
-//! drawn: the keys are the finder's there, whose list names each cell.
+//! types then are the ones it is there for. Under a float it isn't
+//! drawn, which would leave its ends showing at either side: the keys
+//! are the finder's there, whose list names each cell, or the leader's.
 
 use std::io::Write;
 use std::time::{Duration, Instant};
@@ -17,7 +18,6 @@ use terminal_kit::layout::{cut, one_line, width};
 
 use super::Window;
 use crate::frame::{Frame, Looks};
-use crate::modes::Mode;
 
 /// How long the name stands over a cell the window has just come to
 /// show: long enough to be read by an eye that wasn't looking for it,
@@ -58,10 +58,11 @@ impl<Out: Write> Window<Out> {
     /// stands: a band the window's width in the accent, the name in
     /// it and the address beneath, with a row of the band above and
     /// below where the screen has four rows for it. Nothing is drawn
-    /// while the finder floats over the cell.
+    /// while the finder floats over the cell, a command line over its
+    /// list or not, or while the leader's verbs are named.
     pub(super) fn name_over(&self, frame: &mut Frame) {
-        let finds = matches!(self.modes.mode, Mode::Find(_) | Mode::Listed(_));
-        if self.named.is_none() || finds {
+        let floats = self.sought().is_some() || self.modes.lists();
+        if self.named.is_none() || floats {
             return;
         }
         // The window's last row is the line's, never the cell's.
