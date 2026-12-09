@@ -6,7 +6,9 @@
 //! record, held open while the finder's choice rests on its cell, and
 //! a watch of its `said` kind, what he said to cells through it, and
 //! its `murmur` kind listed, what its cells murmured, with the
-//! sessions' lines where a search reads both. One thing alone is told
+//! sessions' lines where a search reads both, and a `recall`, what a
+//! machine's reader found of the words typed in what sessions with
+//! no log here wrote (far.rs). One thing alone is told
 //! it rather than asked of it: the steer that closes a session, his
 //! launcher's Close, for a cell Joel said to close (`close`).
 //! Nothing is polled: the node says each cell that moved as it moves,
@@ -354,6 +356,45 @@ pub fn watching(
     Ok(watched)
 }
 
+/// Why a recall has no answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unrecalled {
+    /// The node is from before the word, and has no answer however
+    /// often it is asked.
+    Unknown,
+    /// It refused this ask, or didn't answer it in time.
+    Unsaid,
+}
+
+/// What a machine's reader found in what `sessions` wrote, each as
+/// the node's `recall` takes one, at most `most` lines of each: the
+/// node's answer whole. The reader is given `within` thousandths of
+/// a second, and the node as long as any ask more to say so. Only
+/// Joel's own login is answered, at the socket only his account
+/// reads.
+///
+/// # Errors
+///
+/// The node knows no such word, which is told from one that refused
+/// this ask or didn't answer: the first is never asked again.
+pub fn recall(
+    node: &Node,
+    sessions: &[Value],
+    most: usize,
+    within: u64,
+) -> Result<Value, Unrecalled> {
+    let recall = json!({"id": 2, "ask": "recall", "sessions": sessions,
+        "most": most, "within": within});
+    let waited = Duration::from_millis(within) + ASKING;
+    match asked_within(node, &recall, waited) {
+        Ok(Ok(answer)) => Ok(answer),
+        Ok(Err(refused)) if refused.get("code") == Some(&json!("unknown-ask")) => {
+            Err(Unrecalled::Unknown)
+        }
+        _ => Err(Unrecalled::Unsaid),
+    }
+}
+
 /// A connection to the node with the hello every client opens with
 /// said on it, and one ask after, whose id is 2.
 fn said(node: &Node, ask: &Value) -> io::Result<UnixStream> {
@@ -366,8 +407,14 @@ fn said(node: &Node, ask: &Value) -> io::Result<UnixStream> {
 /// One thing asked of the node on a connection of its own, and what
 /// it answered: its answer whole, or its own words where it refused.
 fn asked(node: &Node, ask: &Value) -> io::Result<Result<Value, Value>> {
+    asked_within(node, ask, ASKING)
+}
+
+/// One thing asked as `asked` asks it, the node given `waited` to
+/// say each line of its answer.
+fn asked_within(node: &Node, ask: &Value, waited: Duration) -> io::Result<Result<Value, Value>> {
     let stream = said(node, ask)?;
-    stream.set_read_timeout(Some(ASKING))?;
+    stream.set_read_timeout(Some(waited))?;
     for line in BufReader::new(stream).lines() {
         let Some(answer) = spoken(&line?)? else {
             continue;

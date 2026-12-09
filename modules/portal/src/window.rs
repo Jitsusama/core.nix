@@ -48,6 +48,7 @@ use signal_hook::iterator::Signals;
 use crate::cell::{Joined, Size};
 use crate::cells::{self, Cell, Order, Standing, Waits};
 use crate::chords;
+use crate::far::{self, Far};
 use crate::finder;
 use crate::frame::{Caret, Frame, Shape};
 use crate::handed::Handed;
@@ -245,6 +246,13 @@ pub struct Window<Out: Write> {
     /// What each session wrote, as its log was last read: kept while
     /// the window is, since reading it again reads what was added.
     wrote: Written,
+    /// Where what the node is asked of the cells with no log on
+    /// this machine is sent, the words typed and their sessions, on
+    /// a thread that waits on the node for them alone.
+    afar: Sender<far::Ask>,
+    /// What the node last answered of those cells, and which they
+    /// are.
+    far: Far,
     /// Where the cells Joel said to close are sent to be closed, on a
     /// thread where nothing gives way: each one sent is closed.
     closing: Sender<Vec<Cell>>,
@@ -386,6 +394,10 @@ impl<Out: Write> Window<Out> {
             let _ = answers.send(Told::Reach(answered));
         });
         let answers = tell.clone();
+        let afar = reach::recalling_afar(opens.reach.clone(), move |answered| {
+            let _ = answers.send(Told::Reach(answered));
+        });
+        let answers = tell.clone();
         let closing = reach::closing(opens.reach, move |answered| {
             let _ = answers.send(Told::Reach(answered));
         });
@@ -420,6 +432,8 @@ impl<Out: Write> Window<Out> {
             gathers,
             recalls,
             wrote: Written::new(),
+            afar,
+            far: Far::default(),
             closing,
             reopening,
             order,
@@ -1374,6 +1388,8 @@ mod tests {
         gathered: Receiver<Asked>,
         /// The sessions whose logs it has read, each time it asks.
         recalled: Receiver<Vec<String>>,
+        /// What it has the node asked of cells with no log here.
+        asked_afar: Receiver<far::Ask>,
         /// The cells it has the node's thread close, each time it does.
         closed: Receiver<Vec<Cell>>,
         /// The cells it has the shell's thread bring back, likewise.
@@ -1452,6 +1468,8 @@ mod tests {
         window.gathers = gathers;
         let (recalls, recalled) = mpsc::channel();
         window.recalls = recalls;
+        let (afar, asked_afar) = mpsc::channel();
+        window.afar = afar;
         let (closing, closed) = mpsc::channel();
         window.closing = closing;
         let (reopening, reopened) = mpsc::channel();
@@ -1465,6 +1483,7 @@ mod tests {
             read,
             gathered,
             recalled,
+            asked_afar,
             closed,
             reopened,
         }
@@ -1751,6 +1770,12 @@ mod tests {
                 sessions.join(" ")
             };
             self.recalled.try_iter().map(named).collect()
+        }
+
+        /// What the window has had the node asked of the cells with
+        /// no log here since this was last read, each ask apart.
+        fn asks_afar(&self) -> Vec<far::Ask> {
+            self.asked_afar.try_iter().collect()
         }
 
         /// How many times the window has asked the node for every
@@ -2554,6 +2579,170 @@ mod tests {
         opened.returns(went + Duration::from_secs(2));
         let asked = opened.asked();
         assert_eq!(asked.last().map(String::as_str), Some("join MIRROR"));
+    }
+
+    /// An ask of the node as its words and then its sessions.
+    fn afar(ask: &far::Ask) -> String {
+        let ids: Vec<&str> = ask
+            .sessions
+            .iter()
+            .map(|sought| sought.id.as_str())
+            .collect();
+        format!("{}: {}", ask.words.join(" "), ids.join(" "))
+    }
+
+    /// Hears the node answer `ask` with two lines the mirror wrote
+    /// and three older ones counted.
+    fn node_recalls(opened: &mut Opened, ask: &far::Ask) {
+        let line = |entry: &str, who: &str, text: &str| {
+            json!({"entry": entry, "nth": 0, "who": who,
+                "text": text})
+        };
+        let lines = [
+            line("e2", "model", "The keys are cut."),
+            line("e1", "person", "Cut the keys for the rooms"),
+        ];
+        let answer = json!({"recalled": [{"id": "s2", "older": 3, "lines": lines}]});
+        let told = far::answering(ask, &answer);
+        let heard = Told::Reach(Answered::Far(ask.clone(), told));
+        opened.window.hear(heard).expect("it hears");
+    }
+
+    #[test]
+    fn a_word_is_searched_in_what_a_cell_with_no_log_here_wrote_as_the_node_answers() {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 30));
+        opened.until("ready");
+        let unlogged = |opened: &mut Opened, sessions: &[&str]| {
+            let sessions = sessions.iter().map(|id| (*id).to_owned()).collect();
+            let heard = Told::Reach(Answered::Unlogged(sessions));
+            opened.window.hear(heard).expect("it hears");
+        };
+        // The list of every cell looks a word up in what none wrote.
+        unlogged(&mut opened, &["s2"]);
+        opened.finds();
+        opened.type_in("keys");
+        let asked = opened.asks_afar();
+        assert!(
+            asked.is_empty(),
+            "a list of cells asked the node: {asked:?}"
+        );
+        for _ in "keys".chars() {
+            opened.press(KeyCode::Backspace, KeyModifiers::NONE);
+        }
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("-/search");
+        opened.returns(Instant::now());
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        node_lists(&mut opened, "Mirroring the rooms");
+        let asked = opened.asks_afar();
+        assert!(asked.is_empty(), "nothing is typed to ask for: {asked:?}");
+        // Each letter typed is another ask of the cell with no log
+        // here alone, which the thread asks once he stops.
+        opened.type_in("/key");
+        let asks = opened.asks_afar();
+        let said: Vec<String> = asks.iter().map(afar).collect();
+        assert_eq!(said, ["k: s2", "ke: s2", "key: s2"], "as he typed");
+        let titled = opened.starting("Search  ");
+        assert!(titled.ends_with("  0 of 5"), "not answered yet: {titled}");
+        // What the node answers is found at once, under its cell.
+        node_recalls(&mut opened, &asks[2]);
+        let titled = opened.starting("Search  ");
+        assert!(titled.ends_with("  3 of 7"), "a cell, two rows: {titled}");
+        // Typed on, the line that holds the word still is a row
+        // meanwhile, the count of older ones, of other words, none.
+        opened.type_in("s");
+        let asks = opened.asks_afar();
+        let said: Vec<String> = asks.iter().map(afar).collect();
+        assert_eq!(said, ["keys: s2"], "the word typed on");
+        let titled = opened.starting("Search  ");
+        assert!(titled.ends_with("  2 of 6"), "a cell, one line: {titled}");
+        node_recalls(&mut opened, &asks[0]);
+        let asked = opened.asks_afar();
+        assert!(asked.is_empty(), "an answer asked again: {asked:?}");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        assert!(opened.rested_on().contains("The Mirror Builds"), "its cell");
+        opened.type_in("j");
+        assert_eq!(opened.rested_on(), "wrote     The keys are cut.");
+        opened.type_in("j");
+        let older = "wrote     \u{2026} and 4 older lines hold keys";
+        assert_eq!(opened.rested_on(), older, "the oldest counted too");
+        // A log of its session read here stands before the node's.
+        let folder = crate::wrote::Folder::of("afar");
+        let wrote = [crate::wrote::typed("e1", "Keys read on this machine")];
+        folder.log("2026-12-09T10-00-00-000Z_s2.jsonl", None, &wrote);
+        let read = Answered::Wrote(folder.read(&["s2"]));
+        opened.window.hear(Told::Reach(read)).expect("it hears");
+        unlogged(&mut opened, &[]);
+        let titled = opened.starting("Search  ");
+        assert!(titled.ends_with("  2 of 6"), "this machine's log: {titled}");
+        let rows = opened.rows();
+        let here = rows
+            .iter()
+            .any(|row| row.contains("Keys read on this machine"));
+        assert!(here, "what was read here is no row: {rows:#?}");
+        let asked = opened.asks_afar();
+        assert!(
+            asked.is_empty(),
+            "a cell with a log here is asked of: {asked:?}"
+        );
+    }
+
+    #[test]
+    fn a_quest_s_list_asks_the_node_of_its_own_cells_and_by_no_quest_s_name() {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 30));
+        opened.until("ready");
+        // Two cells work on one quest, called what its worst cell
+        // is, and a third on another.
+        let works = |cell: &str| json!({"key": format!("cell:{cell}"), "quest": "QEST-ROOMS"});
+        let other = json!({"key": "cell:OTHER1", "kind": "cell", "type": "session",
+            "name": "OTHER1", "title": "π - Other Work - world", "id": "s3",
+            "standing": "moving", "quest": "QEST-ELSE"});
+        node_says(&mut opened, &[works("GATE01"), works("MIRROR"), other]);
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("-/que");
+        let went = Instant::now();
+        opened.returns(went);
+        opened.returns(went + Duration::from_secs(2));
+        // Until this machine's logs are read through, no cell is
+        // known to have none; it is asked of the node as soon as
+        // it is, the word typed already.
+        opened.type_in("mirror");
+        let asked = opened.asks_afar();
+        assert!(asked.is_empty(), "no log was said unread: {asked:?}");
+        let sessions = ["s1", "s2", "s3"].map(str::to_owned).to_vec();
+        let heard = Told::Reach(Answered::Unlogged(sessions));
+        opened.window.hear(heard).expect("it hears");
+        let asks = opened.asks_afar();
+        let last = asks.last().expect("the node is asked");
+        assert_eq!(afar(last), "mirror: s1 s2", "the quest's cells alone");
+        // The quest goes by the mirror's name, which is no name of
+        // the gate's here, where it is every cell's.
+        assert_eq!(last.sessions[0].all, ["mirror"], "a word the gate wrote");
+        assert_eq!(
+            last.sessions[1].any,
+            ["mirror"],
+            "a word the mirror goes by"
+        );
+        // Out in the search across every cell it stands for both.
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("--/search");
+        opened.returns(went + Duration::from_secs(4));
+        opened.type_in("mirror");
+        let asks = opened.asks_afar();
+        let last = asks.last().expect("the node is asked");
+        assert_eq!(
+            afar(last),
+            "mirror: s1 s2 s3",
+            "every cell with no log here"
+        );
+        assert_eq!(last.sessions[0].any, ["mirror"], "its quest's name");
+        assert_eq!(last.sessions[2].all, ["mirror"], "another quest's cell");
+        // A session two cells name is asked of for neither.
+        node_says(&mut opened, &[json!({"key": "cell:GATE01", "id": "s2"})]);
+        let asks = opened.asks_afar();
+        let last = asks.last().expect("the node is asked");
+        assert_eq!(afar(last), "mirror: s3", "two cells name one session");
     }
 
     #[test]

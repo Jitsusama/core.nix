@@ -20,8 +20,9 @@
 //! says it carries on from another: a fork's first line names the log
 //! it was made from too, and what that one went on to write is no
 //! word of the fork's. A cell that runs on another
-//! machine has no log here, and says nothing through this; nor does
-//! one whose session another cell names too.
+//! machine has no log here, and what it wrote is asked of the node
+//! instead (far.rs), held as these lines are; one whose session
+//! another cell names too says nothing through either.
 //!
 //! Long because what is read of a log is tested here beside it, a
 //! folder of logs written for each test as pi writes its own.
@@ -34,7 +35,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde_json::Value;
-use terminal_kit::layout::cut;
+use terminal_kit::layout::{cut, one_line};
 
 use crate::cells::Cell;
 use crate::lines::{self, Line, Under};
@@ -106,6 +107,50 @@ pub struct Wrote {
     /// Its words without their capitals, which a word typed is
     /// looked for in.
     lowered: String,
+}
+
+impl Wrote {
+    /// A line a reader on another machine found, held as one read
+    /// here is: one printable line cut to `LONG`, whatever was sent.
+    pub fn afar(who: Who, at: String, text: &str) -> Self {
+        let words = cut(one_line(text).trim(), LONG);
+        Self {
+            who,
+            at,
+            lowered: words.to_lowercase(),
+            words,
+        }
+    }
+
+    /// The line that stands for the older lines a reader on another
+    /// machine counted, `how_many` of them, that hold `words`: the
+    /// row `older` says, which holds what was typed as that one does.
+    pub fn older(how_many: &str, words: &[String]) -> Self {
+        Self::afar(Who::Model, "older".to_owned(), &further(how_many, words))
+    }
+}
+
+/// What the row after a cell's newest lines says of the older ones
+/// that hold the words typed too. It says what was typed, so it is
+/// kept wherever a row must hold a word of it.
+fn further(how_many: &str, words: &[String]) -> String {
+    format!(
+        "\u{2026} and {how_many} older lines hold {}",
+        words.join(" ")
+    )
+}
+
+/// The words typed as a line is searched for them: each without its
+/// capitals.
+pub fn words(typed: &str) -> Vec<String> {
+    typed.split_whitespace().map(str::to_lowercase).collect()
+}
+
+/// What a cell goes by, without its capitals: its name, its address
+/// and its quest's name, which a word typed may be in rather than in
+/// a line the cell wrote.
+pub fn goes_by(cell: &Cell, quest: &str) -> String {
+    format!("{} {} {quest}", cell.name, cell.address).to_lowercase()
 }
 
 /// What each session wrote, by its id, the oldest line first.
@@ -448,6 +493,13 @@ impl Logs {
         heard(self.written());
     }
 
+    /// Those of `sessions` with no log on this machine, as the logs
+    /// were last read: what they wrote is another machine's to say.
+    pub fn without(&self, sessions: &[String]) -> Vec<String> {
+        let unread = |session: &&String| !self.read.contains_key(*session);
+        sessions.iter().filter(unread).cloned().collect()
+    }
+
     /// Every log under the sessions folder, by its session.
     fn listed(&self) -> HashMap<String, PathBuf> {
         let mut by = HashMap::new();
@@ -526,9 +578,7 @@ fn answering(cell: &Cell, wrote: &[Wrote], words: &[String], goes_by: &str) -> V
     let mut rows: Vec<Line> = holding.by_ref().take(MOST).filter_map(row).collect();
     let older = holding.count();
     if older > 0 {
-        // It says what was typed, so it is kept wherever a row must
-        // hold a word of it.
-        let says = format!("\u{2026} and {older} older lines hold {}", words.join(" "));
+        let says = further(&older.to_string(), words);
         rows.extend(lines::line(cell, ("wrote older", CALLED[1]), &says));
     }
     let older = |line: Line| Line {
@@ -550,7 +600,7 @@ pub fn beside(
     typed: &str,
     quest: impl Fn(&Cell) -> String,
 ) -> Vec<Under> {
-    let words: Vec<String> = typed.split_whitespace().map(str::to_lowercase).collect();
+    let words = words(typed);
     let mut kept: HashMap<String, Vec<Line>> = kept
         .into_iter()
         .map(|(cell, lines)| (cell.address, lines))
@@ -558,8 +608,8 @@ pub fn beside(
     let under = |cell: &Cell| {
         let mut lines = kept.remove(&cell.address).unwrap_or_default();
         if let Some(wrote) = written.get(&cell.session) {
-            let goes_by = format!("{} {} {}", cell.name, cell.address, quest(cell));
-            lines.extend(answering(cell, wrote, &words, &goes_by.to_lowercase()));
+            let goes_by = goes_by(cell, &quest(cell));
+            lines.extend(answering(cell, wrote, &words, &goes_by));
         }
         (!lines.is_empty()).then(|| (cell.clone(), lines))
     };
@@ -1339,5 +1389,32 @@ mod tests {
         folder.log("2026-12-09T10-00-00-000Z_s2.jsonl", None, &few);
         let written = folder.read(&["s1", "s2"]);
         assert_eq!(could(&cells, &[], &written), 1 + MOST + 1 + 1 + 2);
+    }
+
+    #[test]
+    fn lines_another_machine_s_reader_found_are_rows_as_those_read_here_are() {
+        let (cells, _) = two();
+        let words = ["keys".to_owned()];
+        let far = vec![
+            Wrote::older("5", &words),
+            Wrote::afar(Who::Person, "e1 0".to_owned(), "  Cut\tthe KEYS\u{7} "),
+            Wrote::afar(Who::Model, "e2 3".to_owned(), &"keys ".repeat(200)),
+        ];
+        assert_eq!(far[1].words, "Cut the KEYS", "one printable line");
+        assert_eq!(
+            far[1].lowered, "cut the keys",
+            "what a word is looked for in"
+        );
+        assert!(far[2].words.chars().count() <= LONG, "cut as one read here");
+        let written = Written::from([("s2".to_owned(), Arc::new(far))]);
+        let found = beside(&cells, Vec::new(), &written, "Keys", |_| String::new());
+        let said = rows(&found);
+        assert_eq!(said[0], "MIRROR", "under its cell");
+        assert_eq!(said[2], "  you typed Cut the KEYS", "the newest first");
+        // The row that counts the older ones is the one a cell's own
+        // older lines have here, so a choice on it stays on it.
+        assert_eq!(said[3], "  wrote     \u{2026} and 5 older lines hold keys");
+        let keys: Vec<&str> = found[0].1.iter().map(|line| line.key.as_str()).collect();
+        assert_eq!(keys[1..], ["MIRROR wrote e1 0", "MIRROR wrote older"]);
     }
 }
