@@ -10,7 +10,8 @@
 // parts by the currencies alone, so it builds no id to check. The time
 // here and the date share no part, since the clock is Time's and the
 // calendar Date's (VKCF3Z's ruling, 2026-10-30: "Nothing repeats"), and
-// each says its figures as Now does. It
+// each says its figures as Now does. The vocabulary's own tables are held
+// to any word typed first (asTyped), before any case that reads the clock. It
 // exits 0 once every case holds, and otherwise 1, saying which case
 // didn't.
 import qs
@@ -162,6 +163,7 @@ ShellRoot {
         const unknown = Words.of("nothing:known");
         expect("an id it doesn't know is said as itself",
             unknown.name === "nothing:known" && unknown.parts.length === 0, unknown.name);
+        asTyped();
         for (const each of asked) {
             // What the vocabulary names each of its parts, or nothing for an
             // id it doesn't know.
@@ -711,15 +713,46 @@ ShellRoot {
         expect("a day's number copies ungrouped",
             days.length === numbers.length && days.every(row => /^\d+$/.test(row.copy)),
             days.map(row => row.copy).join(", "));
-        // The launcher reads these two by whatever is typed, a word naming a member every
-        // object has among them, which must name nothing and have been called nothing.
-        expect("a word that asks an answer names its thing, and a name had is kept as written",
-            Words.answerNames["load"] === "Processor" && Words.oldWords["ram"] === "RAM",
-            `${Words.answerNames["load"]}, ${Words.oldWords["ram"]}`);
-        const inherited = ["constructor", "__proto__", "toString", "hasOwnProperty"]
-            .filter(word => Words.answerNames[word] !== undefined
-                || Words.oldWords[word] !== undefined);
-        expect("a word naming a member every object has names nothing and was called nothing",
-            inherited.length === 0, inherited.join(", "));
+    }
+
+    // What the launcher reads by whatever is typed, or by a row's key: a
+    // word every object has a member by names nothing, was called nothing
+    // and is no thing of the vocabulary's, each table said by its name
+    // where it fails; and what fills a name is said as it is. What the
+    // tables should hold is read from the vocabulary rather than written
+    // here, so a word renamed there fails nothing here.
+    function asTyped() {
+        const members = ["constructor", "__proto__", "toString", "hasOwnProperty"];
+        const known = Object.keys(Words.things).map(id => Words.of(id));
+        const answering = known.filter(thing => thing.answers.length > 0);
+        const misnamed = answering.filter(thing =>
+            thing.answers.some(word => Words.answerNames[word] !== thing.name));
+        expect("answerNames names each word that asks an answer as its thing",
+            answering.length > 0 && misnamed.length === 0,
+            `${answering.length} asked, wrong for ${misnamed.map(thing => thing.id).join(", ")}`);
+        const renamed = known.filter(thing => (thing.once ?? []).length > 0);
+        const lost = renamed.filter(thing =>
+            thing.once.some(old => Words.oldWords[old.toLowerCase()] !== old));
+        expect("oldWords keeps each name a thing had as it was written",
+            renamed.length > 0 && lost.length === 0,
+            `${renamed.length} renamed, wrong for ${lost.map(thing => thing.id).join(", ")}`);
+        const things = members.map(word => Words.of(word));
+        expect("a row's key that is a member's name is said as itself",
+            things.every((thing, at) => thing.id === members[at] && thing.name === members[at]
+                && thing.parts.length === 0),
+            things.map(thing => String(thing.name)).join(", "));
+        const tables = [["answerNames", Words.answerNames], ["oldWords", Words.oldWords],
+            ["things", Words.things], ["made", Words.made]];
+        for (const [table, read] of tables) {
+            const found = members.filter(word => read[word] !== undefined);
+            expect(`${table} holds nothing for a member every object has`,
+                found.length === 0, found.join(", "));
+        }
+        const braced = known.find(thing => /\{[a-z]+\}/.test(thing.name));
+        const key = /\{([a-z]+)\}/.exec(braced?.name ?? "")?.[1] ?? "";
+        const typed = "$& $$ $' $` {" + key + "}";
+        const filled = key === "" ? "" : Words.name(braced.id, undefined, { [key]: typed });
+        expect("what fills a name is said as it is",
+            key !== "" && filled === braced.name.split(`{${key}}`).join(typed), filled);
     }
 }
