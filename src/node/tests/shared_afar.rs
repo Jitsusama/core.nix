@@ -183,3 +183,65 @@ async fn a_shared_holds_refused_end_is_said_in_the_log_with_who_claims_it() {
     );
     skiff.stops().await;
 }
+
+// Our council 000037 (four reviewers): the words that say a hold is
+// shared tell that it is a start in this node's book, so they are
+// said to the cell the book names and to no other. A cell it doesn't
+// name hears of a shared hold what it hears of any other's start.
+#[tokio::test]
+async fn a_shared_hold_elsewhere_is_said_so_to_no_cell_but_its_starter() {
+    let skiff = Skiff::stood();
+    skiff.claimed_by("s-lane", "LANE01").await;
+    skiff.claimed_by("s-twin", "TWIN01").await;
+    let before = crate::lines::said().len();
+    assert_eq!(
+        ends_it(&skiff.socket, P7002).await,
+        Err(
+            "7e7e7e7e is held on tern, and OTHER1 didn't start it through this node, whose \
+             book names who did, nor is its end proved where both run: only the person or \
+             its starter ends it from here"
+                .to_owned()
+        ),
+        "a cell the book doesn't name hears nothing of who claims it"
+    );
+    let since = crate::lines::said().split_off(before);
+    assert!(
+        !since
+            .iter()
+            .any(|line| line.contains("sessions there claim it")),
+        "nor does the log say it as a shared hold's refusal: {since:?}"
+    );
+    assert!(
+        !since.iter().any(|line| line.contains("asking tern to end")),
+        "and nothing is asked of tern: {since:?}"
+    );
+    skiff.stops().await;
+}
+
+// Our council 000037: what claims a hold is read at each ask, so a
+// hold that was shared ends for its starter again once one session
+// claims it.
+#[tokio::test]
+async fn a_hold_elsewhere_ends_for_its_starter_once_one_session_claims_it_again() {
+    let skiff = Skiff::stood();
+    skiff.claimed_by("s-lane", "LANE01").await;
+    skiff.claimed_by("s-twin", "TWIN01").await;
+    assert!(
+        ends_it(&skiff.socket, P7001)
+            .await
+            .is_err_and(|why| why.contains("more than one session there claims it")),
+        "shared, it is ended for no starter"
+    );
+
+    skiff
+        .store
+        .remove_presence("s-twin", "tern")
+        .expect("the twin's presence goes");
+    unlisted(skiff.socket.clone(), "s-twin").await;
+    assert_eq!(
+        ends_it(&skiff.socket, P7001).await,
+        Err(SENT.to_owned()),
+        "the end goes to tern for its starter once more"
+    );
+    skiff.stops().await;
+}

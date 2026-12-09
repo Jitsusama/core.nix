@@ -352,6 +352,32 @@ async fn a_shared_lanes_refused_end_is_said_in_the_log_with_who_claims_it() {
     assert_eq!(ended_for(&ends), vec![], "and tern is asked nothing");
 }
 
+// Our council 000037 (four reviewers): the words that say a lane is
+// shared tell that it is a start in this node's book, so they are
+// said to the cell the book names and to no other. Another cell in
+// the same hold hears of a shared lane what it hears of any lane
+// that isn't its own.
+#[tokio::test]
+async fn a_shared_lane_beside_is_said_so_to_no_cell_but_its_starter() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let ends = room.asks.ending_as("tern", "7e7e7e7e", None);
+    let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
+    sprouts(&room, asked).await.expect("it sprouts on tern");
+    twin_claims_it(&room);
+    answers_to(&room, "7WRKR9");
+    let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
+    assert_eq!(
+        ended["Err"],
+        "this node's book names no lane held as 7e7e7e7e on a room beside skiff that \
+         7WRKR9 sprouted from 5e551011, so nothing is ended: a cell ends here the lane \
+         it sprouted beside from the hold it still runs in, and its own hold by holds \
+         self end",
+        "{ended}"
+    );
+    assert_eq!(ended_for(&ends), vec![], "and tern is asked nothing");
+}
+
 // Our council 000128, 7 December 2026: the end noted was the machine
 // and hold the lane's room answered, not the one asked of it. A room
 // answering by another machine's name had this node keep a pair no
