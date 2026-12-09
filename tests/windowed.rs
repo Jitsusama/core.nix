@@ -1021,6 +1021,67 @@ fn a_join_waiting_for_a_window_follows_its_session_to_the_machine_it_moved_to() 
     );
 }
 
+/// What a join that waits in its hold says of Harbour work listed on
+/// kestrel by what answers at a socket another account could have
+/// stood.
+const UNFOLLOWED: &str = "Harbour work is said to have moved to kestrel at a socket whose folder \
+                          isn't this account's alone, so this hold still joins skiff.";
+
+// Round council-20261209T222142895-000102 (F29, F35, F42, F46): a
+// join takes no words said at a socket whose folder is not its
+// account's alone, since another account could stand a socket there
+// and name a program run as this one. One that waited in its hold
+// for a window was under no such guard: where what answered there
+// listed its session on another machine, it named the words said
+// with it as its hold's next program, and the hold's record kept
+// them from then on. It says what was said and where, and its hold
+// joins what it joined.
+#[test]
+fn a_join_waiting_for_a_window_follows_no_session_said_moved_at_a_socket_others_could_stand() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let home = short_home();
+    fs::set_permissions(home.path(), fs::Permissions::from_mode(0o755))
+        .expect("the folder is opened to others");
+    ssh_that_names(home.path());
+    let node = node_saying(&home.path().join("node.sock"));
+    let _holder = holder_told(
+        home.path(),
+        "moved9",
+        &["--never-joined"],
+        &join_words(home.path(), true),
+    );
+    let waited = node.watching.recv_timeout(PATIENCE);
+    assert!(waited.is_ok(), "never: the join watches the node");
+
+    let words = kestrel_words(home.path());
+    node.says
+        .send(on_kestrel("0e50", "idle", &words))
+        .expect("what answers there says the session moved");
+
+    let said = home.path().join("said");
+    until("the join says it follows nothing said there", || {
+        (lines_of(&said, UNFOLLOWED) == 1).then_some(())
+    });
+    let held = home.path().join("r/mycelium/harbour.held");
+    let record = fs::read_to_string(held.join("moved9.json")).expect("its hold's record");
+    let record: serde_json::Value = serde_json::from_str(&record).expect("a record");
+    assert_ne!(
+        record["command"],
+        serde_json::json!(words),
+        "its hold is named none of the words said there: {record}"
+    );
+
+    let mut first = window(&held, "moved9");
+    sees(&mut first, "far joined");
+    let asked = home.path().join("asked");
+    assert_eq!(
+        (lines_of(&asked, " kestrel "), lines_of(&asked, " skiff ")),
+        (0, 1),
+        "a window is joined on skiff, where its hold joined before"
+    );
+}
+
 // Only a session that runs where it is listed is followed there: one
 // the node lists on another machine as ended has left the hold here
 // and is nowhere to join.

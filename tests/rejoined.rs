@@ -983,6 +983,85 @@ fn a_dropped_link_has_colour_and_the_character_set_put_back_where_no_line_is_kep
     assert_eq!(window.ends(), Some(0), "ending as the join there did");
 }
 
+// Round council-20261209T222142895-000102 (F28, F34, F41, F45), and
+// the row of the seat that reads risk on the same: the folder a
+// join's socket is in was judged once, as the join started, and one
+// not there then passed as this account's alone, so a socket stood
+// afterwards in a folder made afterwards, by whatever account, had
+// its words taken. A folder that isn't there has no node to say
+// words, so a join started with none takes none for as long as it
+// stands, however the folder is made later.
+#[test]
+fn a_join_takes_no_words_at_a_socket_whose_folder_was_not_there_as_it_started() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let stood = dir.path().join("stood");
+    // The first try stays until the node below stands, then drops.
+    stand_ins_ending(
+        dir.path(),
+        1,
+        &format!(
+            "while [ ! -e '{stood}' ]; do sleep 0.01; done\n\
+             echo 'Connection to skiff closed.' >&2\nexit 255",
+            stood = stood.display()
+        ),
+    );
+    let later = dir.path().join("later");
+    let node = later.join("work.sock");
+    let joining = attaching(
+        dir.path(),
+        &node,
+        &["--on", "skiff", "--first-wait", "10", "5e55"],
+    )
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped())
+    .spawn()
+    .expect("mycelium runs");
+    let began = Instant::now();
+    while !dir.path().join("asked").exists() {
+        assert!(began.elapsed() < PATIENCE, "the first try never ran");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+
+    // Made this account's alone, as a node makes its own: only that
+    // it wasn't there as the join started keeps its words from it.
+    fs::create_dir(&later).expect("the folder is made once the join stands");
+    fs::set_permissions(&later, fs::Permissions::from_mode(0o700))
+        .expect("the folder is made this account's alone");
+    let listed = harbour_work_joined_by(Some(&served_by_port("skiff", "5e55", "2200")));
+    let listener = UnixListener::bind(&node).expect("the node's socket");
+    let (answered, answers) = mpsc::channel();
+    let reply = listing(&listed);
+    std::thread::spawn(move || {
+        for client in listener.incoming().map_while(Result::ok) {
+            let mut asked = String::new();
+            let _ = BufReader::new(&client).read_line(&mut asked);
+            let _ = writeln!(&client, "{reply}");
+            let _ = answered.send(asked);
+        }
+    });
+    fs::write(&stood, "").expect("the first try is let drop");
+
+    let joined = joining.wait_with_output().expect("the join ends");
+    assert_eq!(joined.status.code(), Some(3), "the second try joins");
+    let ask = answers.recv_timeout(PATIENCE);
+    assert!(
+        ask.as_ref().is_ok_and(|ask| ask.contains("Sessions")),
+        "what stood there later was asked whether its session still runs: {ask:?}"
+    );
+    assert_eq!(
+        asked(dir.path()),
+        [BY_NAME, BY_NAME].concat(),
+        "and the second try runs the words the first did, none of those said there"
+    );
+    let said = String::from_utf8_lossy(&joined.stderr);
+    assert!(
+        !said.contains(BY_THE_NODES_WORDS),
+        "saying nothing of the node's words: {said}"
+    );
+}
+
 /// How long a window has to say what a step waits for, however loaded
 /// the machine: a bound that ends a test gone wrong, never waited out
 /// by one that goes right.
