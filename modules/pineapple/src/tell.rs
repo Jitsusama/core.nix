@@ -200,6 +200,21 @@ fn sentence(text: &str) -> String {
     })
 }
 
+/// Each saying among `lines` once, as it was first written down. A
+/// round weighed again, its mark never kept, writes a message's line a
+/// second time, and that is the same saying, heard when it first was.
+fn sayings<'a>(lines: impl Iterator<Item = &'a Value>) -> Vec<&'a Value> {
+    let heard = |line: &Value| line["heard_at"].as_u64().unwrap_or(0);
+    let mut first: BTreeMap<&str, &Value> = BTreeMap::new();
+    for line in lines {
+        let kept = first.entry(text(line, "key")).or_insert(line);
+        if heard(line) < heard(kept) {
+            *kept = line;
+        }
+    }
+    first.into_values().collect()
+}
+
 fn stop_row(stop: &Standing, kept: &Kept, words: &Words) -> Value {
     let decisions = &kept.decisions;
     let record = &stop.record;
@@ -228,15 +243,13 @@ fn stop_row(stop: &Standing, kept: &Kept, words: &Words) -> Value {
         .iter()
         .find(|line| line["key"] == stop.id.as_str())
         .map(|line| text(line, "thread"));
-    let repeats = decisions
-        .iter()
-        .filter(|line| {
-            thread.is_some_and(|thread| !thread.is_empty() && line["thread"] == thread)
-                && line["verdict"] == "stop"
-                && line["key"] != stop.id.as_str()
-                && line["heard_at"].as_u64().unwrap_or(0) >= heard_at
-        })
-        .count();
+    let repeats = sayings(decisions.iter().filter(|line| {
+        thread.is_some_and(|thread| !thread.is_empty() && line["thread"] == thread)
+            && line["verdict"] == "stop"
+            && line["key"] != stop.id.as_str()
+            && line["heard_at"].as_u64().unwrap_or(0) >= heard_at
+    }))
+    .len();
     let mut acts = vec![act("resume", &key)];
     if !everything {
         acts.push(act("widen", &key));
@@ -285,7 +298,7 @@ fn alert_rows(kept: &Kept, now: u64, words: &Words) -> Vec<Value> {
             .max()
     };
     let mut groups: BTreeMap<String, Vec<&Value>> = BTreeMap::new();
-    for line in &kept.decisions {
+    for line in sayings(kept.decisions.iter()) {
         let Some((what, _)) = alerted(text(line, "verdict")) else {
             continue;
         };
@@ -496,6 +509,7 @@ mod tests {
             decisions: vec![
                 line("slack:C1:1.0", "slack:C1:0.5", "stop", 10),
                 line("slack:C1:2.0", "slack:C1:0.5", "stop", 20),
+                line("slack:C1:2.0", "slack:C1:0.5", "stop", 25),
             ],
             acted: Vec::new(),
             parked: vec![
@@ -514,7 +528,10 @@ mod tests {
             row["title"], "Someone stopped agents on pull request example/shop#12",
             "titled in the launcher's words, with no ids"
         );
-        assert_eq!(row["count"], 2, "said twice in its thread");
+        assert_eq!(
+            row["count"], 2,
+            "said twice in its thread, the second written down twice"
+        );
         assert_eq!(verbs(row), ["resume", "widen"], "resume and widen");
         assert_eq!(row["acts"][0]["costly"], true, "a resume asks once first");
         assert_eq!(row["acts"][1]["costly"], false, "a widen acts at once");
@@ -659,6 +676,7 @@ mod tests {
     fn alerts_in_one_thread_are_one_row_until_acted_on() {
         let mut kept = Kept {
             decisions: vec![
+                line("slack:C1:2.0", "slack:C1:0.5", "waved:joke", 38),
                 line("slack:C1:2.0", "slack:C1:0.5", "waved:joke", 20),
                 line("slack:C1:3.0", "slack:C1:0.5", "waved:joke", 30),
                 line("slack:C1:4.0", "slack:C2:0.5", "nothing", 30),
@@ -672,7 +690,10 @@ mod tests {
             row["key"], "pineapple:joke:slack:C1:0.5",
             "keyed by its thread"
         );
-        assert_eq!(row["count"], 2, "counting both");
+        assert_eq!(
+            row["count"], 2,
+            "counting both, the first written down twice"
+        );
         assert_eq!(row["saying"], "slack:C1:3.0", "naming the latest");
         assert_eq!(
             row["title"], "Someone joked, on pull request example/shop#12",
@@ -681,7 +702,10 @@ mod tests {
         assert_eq!(verbs(row), ["stop", "dismiss"], "stop and dismiss");
         kept.acted
             .push(json!({"at": 35, "act": "dismiss", "key": row["key"]}));
-        assert!(rows(&kept, 40, &words()).is_empty(), "gone once dismissed");
+        assert!(
+            rows(&kept, 40, &words()).is_empty(),
+            "gone once dismissed, though one was written down again after, in any order"
+        );
         kept.decisions
             .push(line("slack:C1:5.0", "slack:C1:0.5", "waved:joke", 50));
         let again = rows(&kept, 60, &words());
