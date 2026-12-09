@@ -7617,6 +7617,38 @@ mod tests {
     }
 
     #[test]
+    fn star_and_hash_seek_the_word_under_the_cursor_and_say_where_none_is() {
+        let mut opened = opened("printf 'one two\\ntones one\\n\\none end'; sleep 30");
+        opened.until("end");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        let stands = |opened: &Opened| {
+            let caret = opened.window.frame().caret.expect("a cursor is shown");
+            (caret.column, caret.row)
+        };
+        // Past the last word of its line there's none to seek, said
+        // as his editor says it.
+        opened.type_in("*");
+        assert_eq!(at_right(&opened.rows()[7]), "No string under cursor");
+        assert_eq!((stands(&opened), lit(&opened)), ((7, 3), vec![]));
+        // On a word it's sought whole: the one in tones isn't lit.
+        opened.type_in("bb*");
+        assert_eq!(stands(&opened), (0, 0));
+        let round = "search hit BOTTOM, continuing at TOP";
+        let said = format!("1 of 3 \u{b7} {round}");
+        assert_eq!(at_right(&opened.rows()[7]), said);
+        assert_eq!(lit(&opened).len(), 9);
+        assert!(!lit(&opened).contains(&(1, 1)), "a part of tones is lit");
+        // A count goes that many on, # goes back, and n goes on as #.
+        opened.type_in("2*");
+        assert_eq!(stands(&opened), (0, 3));
+        opened.type_in("#");
+        assert_eq!(stands(&opened), (6, 1));
+        assert_eq!(sides(&opened.rows()[7]), (" NOR", "2 of 3"));
+        opened.type_in("n");
+        assert_eq!(stands(&opened), (0, 0));
+    }
+
+    #[test]
     fn normal_scrolls_back_through_what_the_cell_said_and_g_returns_to_its_newest() {
         let script = "i=1; while [ $i -le 30 ]; do echo line $i; i=$((i+1)); done; sleep 30";
         let mut opened = opened(script);
