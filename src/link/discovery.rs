@@ -279,6 +279,7 @@ impl Reading {
                 options: options.clone(),
                 command: command.clone(),
                 named: Some(Arc::default()),
+                held: None,
             })),
         }
     }

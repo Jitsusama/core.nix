@@ -1158,6 +1158,7 @@ impl Asks {
             options: Vec::new(),
             command: "mycelium".to_owned(),
             named: None,
+            held: None,
         };
         Arc::new(move |machine: &str, words: &[String]| ssh.joins(machine, words))
     }

@@ -1,18 +1,20 @@
 //! A node told which of its SSH destinations is the machine that
 //! keeps copies of the quests it shares: that one dial is held to the
-//! one file of keys the word names, in words said before any other
-//! option the node was given, and a node whose word names none of its
+//! one file of keys the word names, reading no configuration file,
+//! in words said before all else, and a node whose word names none of its
 //! destinations, or a file it doesn't take or that names no key,
 //! doesn't start.
 
+use std::collections::HashMap;
 use std::ffi::OsString;
 use std::fs;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Output, Stdio};
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use notify::{RecursiveMode, Watcher};
 use process::{made, mycelium};
 
 mod process;
@@ -89,6 +91,28 @@ fn asked(home: &Path, bin: &Path, destination: &str) -> Vec<String> {
     said.lines().map(str::to_owned).collect()
 }
 
+/// Waits up to [`PATIENCE`] for the node in `home` to have said
+/// `words` in its log there, hearing each change in `home`, and gives
+/// back all the log said by then.
+fn says(home: &Path, words: &str) -> String {
+    let (telling, told) = mpsc::channel();
+    let mut watcher = notify::recommended_watcher(telling).expect("a watcher");
+    watcher
+        .watch(home, RecursiveMode::NonRecursive)
+        .expect("the folder is watched");
+    let deadline = Instant::now() + PATIENCE;
+    loop {
+        let so_far = fs::read_to_string(home.join("log")).unwrap_or_default();
+        if so_far.contains(words) {
+            return so_far;
+        }
+        let left = deadline.saturating_duration_since(Instant::now());
+        assert!(!left.is_zero(), "the node never said {words:?}: {so_far}");
+        // A watch that fails or times out has the log read again.
+        let _ = told.recv_timeout(left);
+    }
+}
+
 /// How a node in `home` started with `words` ends, where it does
 /// within [`PATIENCE`], and whether it ran SSH at all: one that runs
 /// on is stopped, and the test fails.
@@ -117,7 +141,48 @@ fn ends(home: &Path, words: &[&str]) -> (Output, bool) {
     (ended.expect("how it ended is read"), dialled)
 }
 
-/// Every dial of a node's says these of itself, before all else.
+/// A file of keys in `home` as `name`, saying `said`, which its user
+/// alone may write, whatever the mask the test runs under would
+/// leave it.
+fn keys(home: &Path, name: &str, said: &str) -> PathBuf {
+    let file = home.join(name);
+    fs::write(&file, said).expect("a file of keys");
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o644))
+        .expect("its user alone may write it");
+    file
+}
+
+/// What a real SSH, the first on this test's own search path, reads
+/// `words` before `destination` as, each option by its name in small
+/// letters: asked what it would do (`ssh -G`), it dials nothing.
+fn read_by_ssh(words: &[String], destination: &str) -> HashMap<String, String> {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let ssh = std::env::split_paths(&path)
+        .map(|folder| folder.join("ssh"))
+        .find(|ssh| ssh.is_file())
+        .expect("a real SSH is on the search path, as the checks give one");
+    let read = std::process::Command::new(&ssh)
+        .arg("-G")
+        .args(words)
+        .args(["--", destination])
+        .stdin(Stdio::null())
+        .output()
+        .expect("SSH runs");
+    assert!(
+        read.status.success(),
+        "{} takes {words:?} as no line of its own: {}",
+        ssh.display(),
+        String::from_utf8_lossy(&read.stderr)
+    );
+    String::from_utf8_lossy(&read.stdout)
+        .lines()
+        .filter_map(|line| line.split_once(' '))
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .collect()
+}
+
+/// Every dial of a node's says these of itself, before all a node
+/// was given.
 const OWN: [&str; 6] = [
     "-o",
     "BatchMode=yes",
@@ -131,19 +196,21 @@ const OWN: [&str; 6] = [
 // no machine of the person's awake (8 and 9 December 2026): the one
 // dial of the machine that keeps copies proves the far end's key
 // itself and takes none but one in the file its word names, said on
-// the command line before anything else the node was given could say
-// otherwise, and no other dial changes. Round
+// the command line before anything else could say otherwise, and no
+// other dial changes. Round
 // council-20261209T001848267-000033 (F1, F2, F15): a connection
 // opened before would prove no key, so the dial rides none; and the
 // same destination named in a file of SSH links too is dialled once,
 // by the held dial, where one spelt another way is dialled as it
-// always was.
+// always was. Round council-20261209T010421702-000035 (F5, F14, F25):
+// that the file's line dials it no second time is read from the
+// node's own word of each line it dials, said in the file's order,
+// not from an instant at which no second run had come yet.
 #[test]
 fn the_dial_of_the_machine_that_keeps_copies_is_held_to_the_file_its_word_names() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
-    let known = home.join("known");
-    fs::write(&known, A_KEY).expect("a file of keys");
+    let known = keys(home, "known", A_KEY);
     let word = format!("mycelium@192.0.2.7={}", known.display());
     let links = home.join("links");
     fs::write(&links, "mycelium@192.0.2.7\nmycelium@192.0.2.9\n").expect("a file of SSH links");
@@ -180,6 +247,8 @@ fn the_dial_of_the_machine_that_keeps_copies_is_held_to_the_file_its_word_names(
 
     let file = format!("UserKnownHostsFile={}", known.display());
     let held = [
+        "-F",
+        "/dev/null",
         "-o",
         "StrictHostKeyChecking=yes",
         "-o",
@@ -193,6 +262,8 @@ fn the_dial_of_the_machine_that_keeps_copies_is_held_to_the_file_its_word_names(
         "-o",
         "UpdateHostKeys=no",
         "-o",
+        "CheckHostIP=no",
+        "-o",
         "NoHostAuthenticationForLocalhost=no",
         "-o",
         "ControlPath=none",
@@ -201,9 +272,9 @@ fn the_dial_of_the_machine_that_keeps_copies_is_held_to_the_file_its_word_names(
     ];
     assert_eq!(
         asked(home, &bin, "mycelium@192.0.2.7"),
-        [OWN.as_slice(), &held, &given].concat(),
-        "the dial of the machine that keeps copies says what holds it to the file \
-         before any option the node was given, which SSH then reads past"
+        [held.as_slice(), &OWN, &given].concat(),
+        "the dial of the machine that keeps copies reads no configuration file and says \
+         what holds it to the file before all else, which SSH then reads past"
     );
     assert_eq!(
         asked(home, &bin, "other@192.0.2.7"),
@@ -215,11 +286,18 @@ fn the_dial_of_the_machine_that_keeps_copies_is_held_to_the_file_its_word_names(
         [OWN.as_slice(), &given].concat(),
         "as does one the file of SSH links names, read by now"
     );
+    let names = |destination: &str| format!("names ssh {destination}, dialled now");
+    let log = says(home, &names("mycelium@192.0.2.9"));
+    assert!(
+        !log.contains(&names("mycelium@192.0.2.7")),
+        "the file's line naming the same destination, read before the one it dialled, \
+         dials it no second time, unheld: {log}"
+    );
     let every = fs::read_to_string(bin.join("all-mycelium@192.0.2.7"))
         .expect("every run of SSH to it is kept");
     assert!(
         every.lines().all(|run| run.contains(&file)),
-        "the file's line naming the same destination dials it no second time, unheld: {every}"
+        "and every run of SSH to it so far was held: {every}"
     );
 }
 
@@ -235,9 +313,9 @@ fn a_node_whose_word_of_copies_it_cannot_keep_does_not_start() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let at = |name: &str| home.join(name).display().to_string();
-    fs::write(at("empty"), "").expect("a file of no keys");
-    fs::write(at("remarks"), "# no key yet\n\n").expect("a file of remarks");
-    fs::write(at("shared"), A_KEY).expect("a file of keys");
+    keys(home, "empty", "");
+    keys(home, "remarks", "# no key yet\n\n");
+    keys(home, "shared", A_KEY);
     fs::set_permissions(at("shared"), fs::Permissions::from_mode(0o664))
         .expect("its group may write it");
     fs::create_dir(at("folder")).expect("a folder");
@@ -386,4 +464,114 @@ fn a_node_given_no_word_of_copies_holds_no_dial_to_a_file() {
         [OWN.as_slice(), &["-o", "IdentitiesOnly=yes"]].concat(),
         "its own three words, then the options it was given"
     );
+}
+
+// The security seat's ruling of 9 December 2026: the dial of the
+// machine that keeps copies reads no configuration file, the
+// account's or the system's, since a file can say what an SSH knows
+// and the node never heard of; the empty file stands in for both,
+// said first of all. Round council-20261209T010421702-000035 (F3,
+// F6, F18, F19, F30): what holds the dial is then the whole of what
+// applies to it, and the far end's address is written into no file.
+#[test]
+fn the_dial_of_the_machine_that_keeps_copies_reads_no_configuration_file() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let known = keys(home, "known", A_KEY);
+    let word = format!("mycelium@192.0.2.7={}", known.display());
+
+    let (_node, bin) = dialling(
+        home,
+        &[
+            "--ssh",
+            "mycelium@192.0.2.7",
+            "--ssh-option",
+            "CheckHostIP=yes",
+            "--ssh-keeps-copies",
+            &word,
+        ],
+    );
+
+    let said = asked(home, &bin, "mycelium@192.0.2.7");
+    assert_eq!(
+        said.get(..2),
+        Some(["-F", "/dev/null"].map(str::to_owned).as_slice()),
+        "it says first of all that it reads no configuration file: {said:?}"
+    );
+    assert_eq!(
+        said.iter().filter(|word| *word == "-F").count(),
+        1,
+        "and names no other after it, which SSH would read instead: {said:?}"
+    );
+    let at = |word: &str| said.iter().position(|one| one == word);
+    assert!(
+        matches!(
+            (at("CheckHostIP=no"), at("CheckHostIP=yes")),
+            (Some(held), Some(given)) if held < given
+        ),
+        "and that the far end's address is kept in no file, before the node's own \
+         option could say otherwise: {said:?}"
+    );
+}
+
+// Round council-20261209T010421702-000035 (F11, F29): what the words
+// come to is asked of a real SSH, not read off a stand-in, with an
+// option of the node's own saying the opposite of each.
+#[test]
+fn a_real_ssh_reads_the_held_dial_as_held_whatever_the_node_was_given() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let known = keys(home, "known", A_KEY);
+    let word = format!("mycelium@192.0.2.7={}", known.display());
+    let against = [
+        "StrictHostKeyChecking=no",
+        "VerifyHostKeyDNS=yes",
+        "KnownHostsCommand=/bin/true",
+        "UserKnownHostsFile=/dev/null",
+        "GlobalKnownHostsFile=/etc/ssh/ssh_known_hosts",
+        "UpdateHostKeys=yes",
+        "CheckHostIP=yes",
+        "NoHostAuthenticationForLocalhost=yes",
+        "ControlPath=/run/master",
+        "ControlMaster=auto",
+    ];
+    let mut words = vec![
+        "--ssh",
+        "mycelium@192.0.2.7",
+        "--ssh-keeps-copies",
+        word.as_str(),
+    ];
+    for option in against {
+        words.extend(["--ssh-option", option]);
+    }
+
+    let (_node, bin) = dialling(home, &words);
+
+    let said = asked(home, &bin, "mycelium@192.0.2.7");
+    let read = read_by_ssh(&said, "mycelium@192.0.2.7");
+    let known = known.display().to_string();
+    let held: [(&str, &[&str]); 8] = [
+        ("stricthostkeychecking", &["true", "yes"]),
+        ("verifyhostkeydns", &["false", "no"]),
+        ("userknownhostsfile", &[known.as_str()]),
+        ("globalknownhostsfile", &["/dev/null"]),
+        ("updatehostkeys", &["false", "no"]),
+        ("checkhostip", &["false", "no"]),
+        ("nohostauthenticationforlocalhost", &["false", "no"]),
+        ("controlmaster", &["false", "no"]),
+    ];
+    for (name, so) in held {
+        let reads = read.get(name).map(String::as_str);
+        assert!(
+            reads.is_some_and(|reads| so.contains(&reads)),
+            "SSH reads {name} as {reads:?}, where the held dial says {so:?}: {said:?}"
+        );
+    }
+    for name in ["controlpath", "knownhostscommand"] {
+        let reads = read.get(name).map(String::as_str);
+        assert!(
+            reads.is_none_or(|reads| reads == "none"),
+            "SSH reads {name} as {reads:?}, where the held dial says none: {said:?}"
+        );
+    }
 }
