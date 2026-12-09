@@ -198,7 +198,12 @@ impl<S: Store> Shared<S> {
 /// Asks the rest of each machine of `said` whose row has said its
 /// link would rest at every look since `pace.apart` before `now`, as
 /// `due` keeps, and says of one that was on its way to a rest and is
-/// kept now what keeps it.
+/// kept now what keeps it. A machine dialled out of its rest is
+/// counted from when whatever names it awaits it no longer
+/// ([`AtRest::awaited`]): its link comes up before its word is read,
+/// and until then its row says what it said before the rest, so a
+/// look between the two let the link rest again under what had it
+/// dialled, where the pace lets a row rest that soon.
 fn rest_due(at_rest: &AtRest, said: &Rests, due: &mut Due, pace: Pace, now: jiff::Timestamp) {
     due.retain(|machine, _| said.machines.iter().any(|one| one.machine == *machine));
     for one in &said.machines {
@@ -210,6 +215,9 @@ fn rest_due(at_rest: &AtRest, said: &Rests, due: &mut Due, pace: Pace, now: jiff
                     one.keeps.join(", ")
                 );
             }
+            continue;
+        }
+        if at_rest.awaited(&one.machine) {
             continue;
         }
         let since = *due.entry(one.machine.clone()).or_insert(now);
