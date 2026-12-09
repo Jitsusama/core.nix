@@ -69,16 +69,51 @@ esac
 "#
 );
 
+/// What a stop says where its resume ran, or only began, between its
+/// two looks for it.
+const LISTED: [&str; 2] = [
+    "the stop's resume ran here as it listed agents' starts, so it refuses none here",
+    "the stop's resume began here as it listed agents' starts, so it refuses none here",
+];
+
+/// A mycelium as [`MEANWHILE`] is, but for when it runs the script
+/// kept meanwhile: the first time it is asked anything, which for a
+/// stop is to list starts, before it answers that they stand open.
+const LISTING: &str = concat!(
+    r#"#!/bin/sh
+echo "$@" >>"$HOME/asked"
+"#,
+    hook!(),
+    r#"case $2 in
+list) echo '{"Ok":{"Starts":{"stopped":false}}}' ;;
+stop) echo '{"Ok":{"Starts":{"stopped":true,"newest":[]}}}' ;;
+*) echo '{"Ok":{"Starts":{"stopped":false,"newest":[]}}}' ;;
+esac
+"#
+);
+
 /// Runs the script for `act` of `said` in `realm`, sent at [`SENT`],
 /// with `inner` run under it as its mycelium is asked to refuse starts
 /// or let them go.
 fn beside(home: &Path, said: &Value, act: &str, realm: Option<&str>, inner: &str) -> Ran {
+    under(home, said, (act, realm), inner, MEANWHILE)
+}
+
+/// Runs the script for `act` of `said` in `realm`, sent at [`SENT`],
+/// with `inner` kept for `mycelium` to run under it.
+fn under(
+    home: &Path,
+    said: &Value,
+    (act, realm): (&str, Option<&str>),
+    inner: &str,
+    mycelium: &str,
+) -> Ran {
     fs::create_dir_all(home).expect("a home");
     for left in ["meanwhile.marks", "meanwhile.said", "meanwhile.ended"] {
         let _ = fs::remove_file(home.join(left));
     }
     fs::write(home.join("meanwhile"), inner).expect("the script run meanwhile");
-    script_bare_with(home, said, act, realm, &[("mycelium", MEANWHILE)])
+    script_bare_with(home, said, act, realm, &[("mycelium", mycelium)])
 }
 
 /// Runs the script for `act` of `said` in `realm`, sent at [`SENT`],
@@ -215,6 +250,69 @@ fn a_stop_that_comes_while_its_resume_still_asks_does_nothing() {
         "and writes nothing, so the record stays resumed"
     );
     let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
+fn a_stop_whose_resume_ran_or_began_while_it_listed_starts_refuses_none() {
+    let (said, resumed) = said_and_resumed();
+    // Sent a minute after its stop, a resume waits for it no longer.
+    let late = SENT + pause::TURN;
+    let ran = scratch("script-turns-listed-ran");
+    let whole = pause::script(&resumed, "resume", None, late);
+    let stop = under(&ran, &said, ("stop", None), &whole, LISTING);
+    let (stood, ended, told) = meanwhile(&ran);
+    assert!(
+        stood.contains(&"stop-all-1.json".to_owned()),
+        "the stop's record stood as it listed its starts: {stood:?}"
+    );
+    assert_eq!(
+        (stop.asked.as_str(), stop.ended, stop.told(), ended, told),
+        ("starts list\n", Some(70), Some(LISTED[0]), Some(0), None),
+        "a resume run whole as its stop lists agents' starts finds none refused \
+         and lets none go, so the stop refuses none after it that nothing sent \
+         later would let go, and says why: {:?}",
+        stop.said
+    );
+    assert_eq!(
+        (kept(&stops(&ran).join("stop-all-1.json")), names(&ran)),
+        (
+            resumed,
+            ["json", "realms-noted", "resumed"]
+                .map(|end| format!("stop-all-1.{end}"))
+                .to_vec()
+        ),
+        "and the record stays as that resume left it, with no mark that starts \
+         were refused"
+    );
+    // A resume that has only left its turn's mark, as one still
+    // running or cut off has.
+    let began = scratch("script-turns-listed-began");
+    let mark = format!("stop-all-1.resuming.{late}.7");
+    let leaves = format!(": >\"$HOME/.local/state/pineapple/stops/{mark}\"\n");
+    let stop = under(&began, &said, ("stop", None), &leaves, LISTING);
+    assert_eq!(
+        (stop.asked.as_str(), stop.ended, stop.told()),
+        ("starts list\n", Some(70), Some(LISTED[1])),
+        "a resume that began as its stop lists agents' starts was sent, whether \
+         or not it has ended, so the stop refuses none: {:?}",
+        stop.said
+    );
+    assert_eq!(
+        (kept(&stops(&began).join("stop-all-1.json")), names(&began)),
+        (
+            said,
+            vec![
+                "stop-all-1.json".to_owned(),
+                "stop-all-1.realms-noted".to_owned(),
+                mark
+            ]
+        ),
+        "and the record stands as the stop wrote it until that resume writes \
+         over it, with its mark left for it"
+    );
+    for home in [ran, began] {
+        let _ = fs::remove_dir_all(&home);
+    }
 }
 
 #[test]
@@ -475,8 +573,8 @@ fn a_resume_whose_turns_mark_cant_be_written_takes_its_turn_unseen_and_fails_on_
         open.said
     );
     // Opened again however the case ends: a run that panics under a
-    // shut folder, as one whose shell can't be started would, leaves
-    // it to be cleared.
+    // shut folder, as one whose shell can no longer be started would,
+    // leaves it to be cleared.
     let _reopens = Reopens(folder.clone());
     shut(0o555).expect("the folder shut");
     // Root writes through a shut folder, so there the shut folder's

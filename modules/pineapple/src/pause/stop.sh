@@ -99,9 +99,10 @@ sweep() {
 # leaves its mark all the same where it can, as each resume that ends
 # well does: each run of a stop is sent before its resume, so one that
 # begins after its resume ran here came late, held up on the way, and
-# nothing sent after it would let go what it refused: a resume sent
-# here again finds this mark and asks nothing, and a record put back
-# is ended again only where one is so sent. Such a stop does nothing:
+# nothing sent after it would let go what it refused: this realm's
+# resume sent here again finds this mark and asks nothing, and a
+# record put back is ended again only where a resume is sent here
+# after. Such a stop does nothing:
 # the record stays as its resume left it, or unwritten, and no start
 # is refused. It ends as
 # a failure of its own and says why, so whoever still listens, as where
@@ -122,7 +123,12 @@ sweep() {
 # record resumed under one not yet written would be put back
 # standing. A stop that finds any mark of its resume's came late, as
 # one that finds that resume's `resumed` mark, and does nothing: its
-# resume was sent, whether or not it has ended.
+# resume was sent, whether or not it has ended. It looks twice: as it
+# begins, before it writes anything, and once its starts are listed,
+# before it refuses or keeps any, since a list may take as long as an
+# ask does. Found at the second look, its resume leaves the stop
+# refusing no start, and the record it wrote stands until that resume
+# writes over it, at once or when it is sent again.
 #
 # A mark is told by when its run was sent and by nothing of the shell
 # that left it, since a run fenced into process numbers of its own
@@ -144,11 +150,14 @@ sweep() {
 # Two things are left open. A stop that still asks `within` seconds
 # after it was said, as one held up on the way and begun that late
 # does from its start, or one whose sender's clock reads the two that
-# far apart, isn't waited for: a resume that crosses it then
-# may let go starts it refuses after, or resume a record it puts back
-# standing, with nothing sent after that lets those starts go, and the
-# record ended again only where a resume is sent here once more, as
-# before there were turns. And
+# far apart, isn't waited for. A resume that then runs whole while it
+# lists agents' starts is found at its second look. One that runs
+# after that look and before its hold is answered has the starts it
+# let go refused after it, and one that finds no record, between the
+# stop's first look and its record's landing, has that record put back
+# standing: nothing sent after lets those starts go, and the record is
+# ended again only where a resume is sent here once more, as before
+# there were turns. And
 # the resume's mark is only where a resume ran: one mycelium says it
 # never ran, after a stop it said it never ran either, isn't sent
 # again, so that stop come late lands as before. One that only went
@@ -417,6 +426,19 @@ resume)
 	# instead let a refusal of Joel's go wherever a second list failed.
 	found
 	l=$("$m" starts list "$@" 2>/dev/null) || l=
+	# The second look for its resume, as late as one can come before
+	# a start is refused or kept.
+	if [ -e "$resumed" ]; then
+		echo "the stop's resume ran here as it listed agents' starts," \
+			"so it refuses none here" >&2
+		exit "${own:?}"
+	fi
+	nearest "$other"
+	if [ -n "$near" ]; then
+		echo "the stop's resume began here as it listed agents' starts," \
+			"so it refuses none here" >&2
+		exit "${own:?}"
+	fi
 	earlier=no
 	if [ -e "$stopped" ]; then
 		earlier=yes
