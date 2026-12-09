@@ -292,6 +292,9 @@ enum Keeping {
     Missed { forgetting: bool },
 }
 
+/// The kit's mark for what's told when what a TV handed can't be kept.
+const UNKEPT_MARK: &str = "caution";
+
 /// Keeps what the TV allowed now, where it differs from what was kept,
 /// answering why it couldn't be. What can't be kept is warned of, since
 /// the TV will ask again, or its certificate is trusted afresh; a refused
@@ -322,7 +325,7 @@ fn keep_now(
     } else {
         format!("{name}'s certificate couldn't be kept, so the next press trusts it afresh")
     };
-    let _ = context.tell("caution", "warning", &format!("{key}{lost}: {error}"));
+    let _ = context.tell(UNKEPT_MARK, "warning", &format!("{key}{lost}: {error}"));
     Err(error.to_string())
 }
 

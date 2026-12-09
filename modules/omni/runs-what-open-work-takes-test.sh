@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
 # The test of runs-what-open-work-takes.sh, against a stand-in open-work
-# that writes its usage as the terminal kit does: a table it takes whole
-# passes, whatever colour the caller asks for; one holding a command it
-# refuses, reads as another, hangs on, or that names a group, fails
-# saying which and where to change it; a last line with no line break is
-# asked too; a program that can't be started is said as that; and an
-# empty table fails, since it asked nothing.
+# that answers help/1 as the terminal kit does: a table it takes whole
+# passes; one holding a command it refuses, reads as another, hangs on
+# whether or not it heeds being told to stop, answers without help/1, or
+# that names a group, fails saying which and where to change it; a
+# command that reads what it is given doesn't swallow the routes after
+# it; a line with no word is passed over and a last line with no line
+# break asked; a program that can't be started ends the asking, with no
+# route blamed; and an empty table fails, since it asked nothing.
 #
-# The stand-in answers `show` with its usage, in colour where it is asked
-# for one; `list` with an argument; `shown` with another command's;
-# `deep` with that of a command under it; `quests` and no word at all
-# as a group; ends `wait` as timeout ends one
-# it stopped; and refuses the rest as the kit does, ending 64.
+# The stand-in answers `show` and `eats` as themselves, `eats` once it
+# has read all it is given; `shown` as `show`; `quests` and no word at
+# all as a group; `old` with a usage line alone and `next` with a record
+# of another kind; sleeps a minute on `wait`, and on `stuck` deaf to
+# being stopped; and refuses the rest as the kit does, ending 64.
 #
 #   runs-what-open-work-takes-test.sh RUNS-WHAT-OPEN-WORK-TAKES
 set -euo pipefail
@@ -19,84 +21,107 @@ set -euo pipefail
 script=$1
 work=$(mktemp -d)
 trap 'rm -rf "${work}"' EXIT
-fail() {
-  echo "FAIL: $1" >&2
-  exit 1
-}
+sleep=$(command -v sleep)
 
 cat > "${work}/open-work" << EOF
 #!${BASH}
+# help/1 for the command named \$1, a group where \$2 is true.
+help() {
+  printf '{"schema":"help/1","name":"%s","group":%s}\n' "\$1" "\${2:-false}"
+}
 case \$1 in
-  show)
-    if [ -n "\${FORCE_COLOR:-}" ]; then
-      printf '\\033[2mUsage:\\033[0m  open-work show\\n'
-    else
-      echo 'Usage:  open-work show'
-    fi
+  show) help 'open-work show' ;;
+  eats)
+    while read -r _; do :; done
+    help 'open-work eats'
     ;;
-  list) echo 'Usage:  open-work list QUEST' ;;
-  deep) echo 'Usage:  open-work deep under [OPTIONS]' ;;
-  shown) echo 'Usage:  open-work show' ;;
-  quests) echo 'Usage:  open-work quests COMMAND' ;;
-  --help) echo 'Usage:  open-work [OPTIONS] COMMAND' ;;
-  wait) exit 124 ;;
+  shown) help 'open-work show' ;;
+  quests) help 'open-work quests' true ;;
+  --help) help 'open-work' true ;;
+  old) echo 'Usage:  open-work old' ;;
+  next) echo '{"schema":"help/2","name":"open-work next","group":false}' ;;
+  wait) exec ${sleep} 60 ;;
+  stuck)
+    trap "" TERM
+    exec ${sleep} 60
+    ;;
   *) echo "no open-work command called \$1" >&2; exit 64 ;;
 esac
 EOF
 chmod +x "${work}/open-work"
 
-# Runs the script on the table in $1 with the program in $2, or the
-# stand-in, keeping what it said and how it ended.
+# Runs the script on the table named $1 with the program in $2, or the
+# stand-in, waiting a second for each answer, keeping what it said and
+# how it ended.
 run() {
   ended=0
-  said=$("${BASH}" "${script}" "${2:-${work}/open-work}" "$1" 2>&1) || ended=$?
+  said=$("${BASH}" "${script}" "${2:-${work}/open-work}" "${work}/$1" 1 2>&1) || ended=$?
 }
 
-# Fails unless the table in $1 ended 1 and said $2, a pattern.
+# Ends the test, saying what was wrong, how the script ended and what it
+# had said.
+wrong() {
+  echo "FAIL: $1: it ended ${ended}, saying: ${said}" >&2
+  exit 1
+}
+
+# Fails unless the table named $1 ended 1, saying the words in $2 and
+# where to change the route.
 refused() {
-  run "${work}/$1"
-  [[ ${ended} == 1 ]] || fail "the $1 table ended ${ended}, not 1: ${said}"
-  # shellcheck disable=SC2053 # the right side is a pattern on purpose
-  [[ ${said} == $2 ]] || fail "the $1 table wasn't said so: ${said}"
-  [[ ${said} == *"Change the route in modules/omni/routes.json, or the command in"* ]] \
-    || fail "the $1 table's failure didn't say where to change it: ${said}"
+  run "$1"
+  [[ ${ended} == 1 ]] || wrong "the $1 table didn't end 1"
+  [[ ${said} == *"$2"* ]] || wrong "the $1 table wasn't said so"
+  [[ ${said} == *"Change the route in modules/omni/routes.json, or the command in"* ]] ||
+    wrong "the $1 table's failure didn't say where to change it"
 }
 
-printf 'open-work show\tshow\nopen-work list\tlist\n' > "${work}/taken"
-run "${work}/taken"
-[[ ${ended} == 0 ]] || fail "a table the stand-in takes ended ${ended}: ${said}"
-export FORCE_COLOR=1
-run "${work}/taken"
-unset FORCE_COLOR
-[[ ${ended} == 0 ]] || fail "a caller's colour reached the usage line: ${said}"
+printf 'open-work show\tshow\nopen-work eats\teats\n' > "${work}/taken"
+run taken
+[[ ${ended} == 0 ]] || wrong "a table the stand-in takes failed"
 
 printf 'open-work show\tshow\nopen-work gone\tgone\n' > "${work}/gone"
-refused gone "*omni's table runs 'open-work gone', which the open-work built here refuses:*"
-[[ ${said} == *"no open-work command called gone"* ]] || fail "the refusal wasn't said: ${said}"
-[[ ${said} != *"'open-work show'"* ]] || fail "a command it takes was said as a fault: ${said}"
+refused gone "omni's table runs 'open-work gone', which the open-work built here refuses:"
+[[ ${said} == *"no open-work command called gone"* ]] || wrong "the refusal wasn't said"
+[[ ${said} != *"'open-work show'"* ]] || wrong "a command it takes was said as a fault"
+
+printf 'open-work eats\teats\nopen-work gone\tgone\n' > "${work}/eaten"
+refused eaten "runs 'open-work gone', which the open-work built here refuses:"
 
 printf 'open-work shown\tshown\n' > "${work}/misread"
-refused misread "*runs 'open-work shown', which the open-work built here reads as: open-work show*"
-
-printf 'open-work deep\tdeep\n' > "${work}/deeper"
-refused deeper "*runs 'open-work deep', which the open-work built here reads as: open-work deep u*"
+refused misread "runs 'open-work shown', which the open-work built here reads as: open-work show"
 
 printf 'open-work quests\tquests\n' > "${work}/group"
-refused group "*runs 'open-work quests', a group of open-work's that runs nothing*"
+refused group "runs 'open-work quests', a group of open-work's, which runs nothing"
 printf 'open-work\n' > "${work}/bare"
-refused bare "*runs 'open-work', a group of open-work's that runs nothing*"
+refused bare "runs 'open-work', a group of open-work's, which runs nothing"
+
+printf 'open-work old\told\n' > "${work}/unsaid"
+refused unsaid "runs 'open-work old', whose help the open-work built here doesn't say as help/1"
+printf 'open-work next\tnext\n' > "${work}/later"
+refused later "runs 'open-work next', whose help the open-work built here doesn't say as help/1"
 
 printf 'open-work wait\twait\n' > "${work}/hung"
-refused hung "*runs 'open-work wait', on whose help the open-work built here hung*"
+refused hung "runs 'open-work wait', on whose help the open-work built here hung"
+# One deaf to being stopped is killed, long before it would end itself.
+printf 'open-work stuck\tstuck\n' > "${work}/deaf"
+began=${SECONDS}
+refused deaf "runs 'open-work stuck', on whose help the open-work built here hung"
+((SECONDS - began < 30)) || wrong "one deaf to being stopped was waited out"
 
-printf 'open-work show\tshow\nopen-work gone\tgone' > "${work}/unended"
-refused unended "*runs 'open-work gone', which the open-work built here refuses:*"
+printf 'open-work show\tshow\n\nopen-work gone\tgone' > "${work}/unended"
+refused unended "runs 'open-work gone', which the open-work built here refuses:"
 
-run "${work}/taken" "${work}/no-such-open-work"
-[[ ${ended} == 1 && ${said} == *"went unasked: ${work}/no-such-open-work couldn't be started"* ]] \
-  || fail "a program that isn't there ended ${ended}: ${said}"
+# One that isn't there, and one that may not be run.
+cp "${work}/open-work" "${work}/barred"
+chmod -x "${work}/barred"
+for program in "${work}/no-such-open-work" "${work}/barred"; do
+  run taken "${program}"
+  [[ ${ended} == 1 && ${said} == *"Nothing was asked: ${program} couldn't be started"* ]] ||
+    wrong "${program}, which can't be started, wasn't said as that"
+  [[ ${said} != *"Change the route"* ]] || wrong "${program} not starting was laid on a route"
+done
 
 : > "${work}/empty"
-refused empty "*runs no open-work command, so nothing was asked*"
+refused empty "runs no open-work command, so nothing was asked"
 
 echo "runs-what-open-work-takes says each command open-work refuses or misreads"

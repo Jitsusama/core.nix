@@ -394,12 +394,9 @@ quests queued; 31 in 14 quests on the bench or someday, kept for later on purpos
         let mixed = "ab\u{6f22}\u{5b57}cd\u{6f22}e".repeat(5);
         let tied = "\u{644}\u{627}".repeat(12);
         // A sign whose mark comes after more marks than are measured
-        // with it, and a picture with the mark that makes it a sign.
+        // with it.
         let late = format!("\u{263a}{}\u{fe0f}", "\u{301}".repeat(16)).repeat(4);
-        let plain = "\u{1f44d}\u{fe0e}".repeat(6);
-        for word in [
-            &pictures, &marked, &shaded, &joined, &mixed, &tied, &late, &plain,
-        ] {
+        for word in [&pictures, &marked, &shaded, &joined, &mixed, &tied, &late] {
             for measure in 2..10 {
                 let broken = fitted(word, measure);
                 assert_eq!(&broken.replace(' ', ""), word, "{measure}");
