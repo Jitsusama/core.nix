@@ -22,23 +22,17 @@ const KEPT_IN: &str = ".copies-named";
 /// Keeps `name` in `store` as the name the node is told, or takes
 /// it away, as the store's verb does.
 fn kept(store: &impl Store, name: Option<&str>) -> io::Result<()> {
-    // The verb comes with the change these tests were written ahead
-    // of; until it does, no name is kept.
-    let _ = (store.machines(), name);
-    Ok(())
+    store.keep_copies_named(name)
 }
 
 /// The name `store` keeps, as the store's verb reads it.
 fn named(store: &impl Store) -> io::Result<Option<String>> {
-    // As above: until the verb comes, none is read.
-    let _ = store.machines();
-    Ok(None)
+    store.copies_named()
 }
 
 /// Has the fake fail each read of the name, or read it again.
 fn unread(store: &memory::Memory, failing: bool) {
-    // The fake's switch comes with the verb.
-    let _ = (store.machines(), failing);
+    store.fail_copies_named(failing);
 }
 
 /// A store over folders of its own, and its claims folder.
