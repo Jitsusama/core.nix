@@ -155,4 +155,25 @@ mod tests {
         drop(first);
         assert!(taken(laying.begins("a", &[])), "once it was given back");
     }
+
+    // What our council (000226) found no test held: which of the
+    // three keeps an arrival inside the count, since the log's
+    // reason is read off it. A quest whose trees run is kept for
+    // that before anything else is asked; one beginning, for that;
+    // and another quest's, for the most.
+    #[test]
+    fn what_keeps_trees_inside_the_count_is_told_apart() {
+        let laying = Arc::new(Laying::default());
+        let running = quests(&["a", "b", "c"]);
+        assert_eq!(laying.begins("a", &running).err(), Some(Kept::Running));
+        let _fourth = laying.begins("d", &running).expect("a fourth");
+        assert_eq!(laying.begins("d", &running).err(), Some(Kept::Beginning));
+        assert_eq!(laying.begins("e", &running).err(), Some(Kept::Most));
+        let all = quests(&["a", "b", "c", "d"]);
+        assert_eq!(
+            laying.begins("d", &all).err(),
+            Some(Kept::Running),
+            "one that runs and begins is said to run"
+        );
+    }
 }
