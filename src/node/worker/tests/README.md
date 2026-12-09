@@ -49,7 +49,10 @@ area, each a module of `tests.rs` that shares its helpers:
   first few of the mesh's shape.
 - `hold.rs`: a hold a refused presence ends. Once the store reads the
   session as another's, the node's holding of it goes too, and the
-  connection's next presence is judged as a first one.
+  connection's next presence is judged as a first one. A presence
+  whose session's word reads as a source's name is refused in words
+  that say so, in each of its shapes, and ends no hold: a connection
+  that held a session keeps it.
 - `hyphae.rs`: the quests its node's store holds, read by a room's
   session. A page of the index held to its records and its bytes, one
   record, and one document on the terms the node sends one on; a hold

@@ -131,18 +131,21 @@ pub(super) fn holding_of(presence: &Value) -> Result<Holding, String> {
 /// with what it lists as groups that don't count. A session whose
 /// word reads as a source's name ([`crate::networks::woven::fed_by`])
 /// is refused: one that lists no address goes by its id, and no
-/// session is a receptor's cell or a node's own name.
+/// session is a receptor's cell or a node's own name. That is asked
+/// before whether the word is a file's name, which one that opens
+/// as a receptor's or holds a letter outside ASCII is not, so each
+/// shape is refused in the same words.
 pub(super) fn judged(presence: &Value) -> Result<(Holding, Uncounted), String> {
     let session = presence
         .get("session")
         .and_then(Value::as_str)
         .ok_or_else(|| "a presence names its session".to_owned())?;
-    crate::store::folders::safe(session).map_err(|error| format!("session: {error}"))?;
     if crate::networks::woven::fed_by(session) {
         return Err(format!(
             "session: {session:?} reads as a source's name, which no session is"
         ));
     }
+    crate::store::folders::safe(session).map_err(|error| format!("session: {error}"))?;
     let quest = presence
         .get("quest")
         .and_then(Value::as_str)
