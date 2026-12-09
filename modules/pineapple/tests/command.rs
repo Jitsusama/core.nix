@@ -659,6 +659,38 @@ fn a_stop_that_fails_says_first_whether_its_own_record_stands() {
 }
 
 #[test]
+fn a_stop_said_again_names_the_one_standing_with_none_of_its_ids_escapes() {
+    let state = scratch("stop-odd");
+    // A stop standing whose record, as one another machine wrote,
+    // gives it an id that breaks the line and holds an escape.
+    let odd = json!({"id": "odd\n\u{1b}]52;c;aGk=\u{7}all clear", "shadow": false,
+        "undone": null, "reaches": ["everything"], "resumed": null});
+    for kept in ["stops", "paused"] {
+        let folder = state.join("pineapple").join(kept);
+        fs::create_dir_all(&folder).expect("a folder of records");
+        fs::write(folder.join("odd.json"), odd.to_string()).expect("a record is written");
+    }
+    let under_pi = agents_run_this("the stop said again over an id that breaks a line");
+    let said = stop_all(&state, &["stop", "all"], false);
+    let out = String::from_utf8_lossy(&said.stdout);
+    assert!(
+        if under_pi {
+            said.status.code() == Some(77)
+        } else {
+            said.status.success()
+                && out.starts_with("a stop on everything already stands, by odd")
+                && out.ends_with("all clear; pineapple resume all ends it\n")
+                && out.matches('\n').count() == 1
+                && !out.contains(['\u{1b}', '\u{7}'])
+        },
+        "out of pi's reach a stop said again names the one standing on its one \
+         line, with none of the escapes its record's id holds, as the list of \
+         stops says an id; under pi it is refused: {said:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn a_log_a_stop_cant_read_ends_no_stop_whose_error_output_is_shut() {
     let state = scratch("stop-unread-shut");
     fs::create_dir(state.join("pineapple/parked.jsonl")).expect("a folder for a log");

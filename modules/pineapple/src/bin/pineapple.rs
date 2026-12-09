@@ -249,6 +249,9 @@ fn stop_all(context: &terminal_kit::Context) -> Result<(), Failure> {
             .try_this("run it at a terminal of your own"));
     }
     if let Some(id) = pause::stands(&state()) {
+        // The id is its record's, which another machine may have
+        // written: said as the list of stops lays out a stop's words.
+        let id = spaced(&id);
         return context
             .say(&format!(
                 "a stop on everything already stands, by {id}; pineapple resume all ends it\n"
