@@ -3915,11 +3915,20 @@ Singleton {
     // refused ends 1 or 64 and would be refused again, a release back to
     // plain pi ends 3, and Ctrl+C on one waiting to try again 130, each
     // his own doing or nothing a Reopen mends, which a row would only
-    // have him clear.
+    // have him clear. And the codes a join ended from outside ends with
+    // count: a signal's, 129 to 192 but his own Ctrl+C's 130, and a
+    // panic's 101. The attach that joins a room now holds a dropped way
+    // itself and tries again for ever, so no join ends 255 by one, and
+    // the window that quits by itself is the one whose attach was ended
+    // under it: killed on Joel's machine at 07:00 and 07:02 on 9
+    // December, two joins ended 143 and 137, their windows shut and
+    // nothing was offered (K205V7's run; KP0L6A [6c55d1a0]). A window he
+    // closes hangs the script up before it can say any code.
     function joinUncut(how, runsElsewhere) {
         if (how === 0)
             return "it didn't end badly";
-        if (how !== 255 && how !== 69)
+        const signalled = how > 128 && how <= 192 && how !== 130;
+        if (how !== 255 && how !== 69 && how !== 101 && !signalled)
             return "no way lost ends a join so";
         return runsElsewhere ? "" : "no machine else runs it";
     }
