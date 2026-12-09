@@ -171,13 +171,21 @@ pub(super) fn faded(since: i64) -> f64 {
 /// A session's own address is the first name its presence lists
 /// that is one, or its id where none is ([`crate::mesh::session`]),
 /// so one whose own is no address has no name folded to it either.
+/// A session's own address names itself whatever another lists, and
+/// a name several list is the first's to list it, as `sessions` come:
+/// a presence lists what it likes, and one listing another cell's
+/// name would have that cell's talk told as its own.
 pub fn aliases<'a>(sessions: impl IntoIterator<Item = &'a Session>) -> HashMap<String, String> {
-    let mut aliases = HashMap::new();
-    for session in sessions {
-        if !forage::is_address(&session.address) {
-            continue;
-        }
-        let address = session.address.to_ascii_uppercase();
+    let named: Vec<(String, &Session)> = sessions
+        .into_iter()
+        .filter(|session| forage::is_address(&session.address))
+        .map(|session| (session.address.to_ascii_uppercase(), session))
+        .collect();
+    let mut aliases: HashMap<String, String> = named
+        .iter()
+        .map(|(address, _)| (address.clone(), address.clone()))
+        .collect();
+    for (address, session) in named {
         let others = session.presence["addresses"]
             .as_array()
             .into_iter()
@@ -185,9 +193,10 @@ pub fn aliases<'a>(sessions: impl IntoIterator<Item = &'a Session>) -> HashMap<S
             .filter_map(Value::as_str)
             .filter(|alias| forage::is_address(alias));
         for alias in others {
-            aliases.insert(alias.to_ascii_uppercase(), address.clone());
+            aliases
+                .entry(alias.to_ascii_uppercase())
+                .or_insert_with(|| address.clone());
         }
-        aliases.insert(address.clone(), address);
     }
     aliases
 }

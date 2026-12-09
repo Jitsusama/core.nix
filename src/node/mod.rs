@@ -11131,10 +11131,14 @@ impl<S: Store> Shared<S> {
 
     /// Each name a cell goes by, by that name, as its ties name it: each
     /// session's addresses its own, and a session that arrived as the
-    /// cell it brought.
+    /// cell it brought. This machine's sessions are read first, so a
+    /// name one of them lists is no other machine's session's to take.
     fn who(&self) -> woven::Who {
         let inner = self.lock();
-        let mut aliases = tie::aliases(inner.state.each_session());
+        let here = |session: &&Session| session.machine == self.machine;
+        let own = inner.state.each_session().filter(here);
+        let far = inner.state.each_session().filter(|session| !here(session));
+        let mut aliases = tie::aliases(own.chain(far));
         self.arrivals
             .alias(inner.state.each_session(), &mut aliases);
         aliases
