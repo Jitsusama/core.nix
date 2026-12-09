@@ -387,3 +387,56 @@ fn steps(
     }
     took
 }
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use serde_json::json;
+
+    use super::{Plan, Reached, Took, Unmarked, reach};
+    use crate::pause::System;
+
+    #[test]
+    fn a_taking_names_its_stop_where_nothing_is_asked_of_any_machine() {
+        let state = std::env::temp_dir().join(format!("pineapple-undoing-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&state);
+        // Neither path runs a program, so nothing is given long to.
+        let mut runs = System {
+            limit: Duration::ZERO,
+        };
+        let plan = Plan::default();
+        let mut paused = json!({"id": "stop-all-1", "undone": 5});
+        let marking = Unmarked::default().undo(&plan, &state, &mut paused, "here", 6, &mut runs);
+        let marked: Vec<(&str, &str)> = marking
+            .iter()
+            .flatten()
+            .map(|one| (one.machine.as_str(), one.stop.as_str()))
+            .collect();
+        let at = Reached {
+            machine: "mac".to_owned(),
+            realm: Some("work".to_owned()),
+            asked: true,
+        };
+        let said = json!({"id": "stop-all-2"});
+        let unreached = reach::elsewhere(&plan, &mut runs, &at, &said, "stop", 1);
+        assert_eq!(
+            (marked, unreached),
+            (
+                vec![("here", "stop-all-1")],
+                Took {
+                    machine: "mac".to_owned(),
+                    failed: vec!["this machine names no mycelium to reach it".to_owned()],
+                    recorded: false,
+                    reached: false,
+                    realm: Some("work".to_owned()),
+                    stop: "stop-all-2".to_owned(),
+                }
+            ),
+            "an undo with only its writing left, and a machine a plan with no mycelium \
+             can't reach, are each taken for the stop they were of, by its id, as every \
+             other taking is"
+        );
+        let _ = std::fs::remove_dir_all(&state);
+    }
+}
