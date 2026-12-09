@@ -79,10 +79,9 @@ pub struct Connection {
     pub reached: Option<String>,
     /// How long the other end has to say hello before the link gives up:
     /// [`HELLO_WITHIN`] for an end that answers at once,
-    /// [`NAMED_HELLO_WITHIN`] for a provider's machine already named, or
-    /// none for a way in that ends itself when it can't reach the other
-    /// end, however long it takes to make it, as a provider's program does
-    /// for a machine not yet named.
+    /// [`NAMED_HELLO_WITHIN`] for a provider's machine already named,
+    /// [`UNNAMED_HELLO_WITHIN`] for one not yet named, or none for an
+    /// end that needs no bound, as a link that came in.
     pub hello_within: Option<Duration>,
 }
 
@@ -98,11 +97,26 @@ pub const HELLO_WITHIN: Duration = Duration::from_secs(30);
 /// stopped machine to be started again first.
 pub const NAMED_HELLO_WITHIN: Duration = Duration::from_secs(300);
 
+/// How long a provider's machine not yet named this run of its node
+/// has to say hello once its program runs. Such a machine may be met
+/// for the first time, its program reading the key it is proved by as
+/// it boots, which takes minutes; but every way of a node just started
+/// is unnamed too, and until 9 December 2026 none of them was bounded,
+/// so a program that wedged silently then was waited on for good and
+/// its machine never dialled again. Fifteen minutes is past every
+/// honest run its keeper could derive (9R6RA6 34ab0aa0: about half a
+/// minute, and five to eight more the once a place's key is first
+/// read), a number reasoned and not measured. A program ended at it
+/// loses nothing: the machine stands and a key once read is kept.
+pub const UNNAMED_HELLO_WITHIN: Duration = Duration::from_secs(900);
+
 /// How long a provider's program that reaches `named` has to say hello:
-/// none while nothing is named, as it may first make the machine, and
+/// [`UNNAMED_HELLO_WITHIN`] while nothing is named, and
 /// [`NAMED_HELLO_WITHIN`] once a machine is.
-fn program_hello_within(named: &OnceLock<String>) -> Option<Duration> {
-    named.get().map(|_| NAMED_HELLO_WITHIN)
+fn program_hello_within(named: &OnceLock<String>) -> Duration {
+    named
+        .get()
+        .map_or(UNNAMED_HELLO_WITHIN, |_| NAMED_HELLO_WITHIN)
 }
 
 /// A way to reach another machine's end of a link.
@@ -532,10 +546,10 @@ impl Dial for Program {
     fn dial(&self, realm: &str) -> impl Future<Output = io::Result<Connection>> + Send {
         let mut program = tokio::process::Command::new(&self.program);
         program.args(["link", "--realm", realm, self.place.as_str()]);
-        // As with SSH, the link's first line is the wait, but as long as
-        // the program runs while no machine is named: it may first make
-        // the machine and put the far end there, which takes minutes, and
-        // it ends when it can't. A machine named is bounded all the same.
+        // As with SSH, the link's first line is the wait, but a longer
+        // one while no machine is named: its program may first read the
+        // key a machine just made is proved by, which takes minutes. A
+        // machine named is bounded sooner.
         let from = format!("link to {}", self.place);
         // A way that books a name is pinned to it before any hello: a
         // pin left for a hello to fill would hold whatever the far end
@@ -545,7 +559,7 @@ impl Dial for Program {
             .booked
             .clone()
             .filter(|booked| self.named.get_or_init(|| booked.clone()) == booked);
-        let hello_within = program_hello_within(&self.named);
+        let hello_within = Some(program_hello_within(&self.named));
         std::future::ready(carried(program, from).map(|connection| Connection {
             releases: true,
             worker: self.worker,

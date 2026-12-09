@@ -471,7 +471,8 @@ impl Budget {
     /// made them. The window is laid on `least` and never on the
     /// half: laid there, as it was for one change of 9 December
     /// 2026, a node of 55 ways drew a wait of eight seconds up to
-    /// 15.2, past the whole of it. A machine a window watches is
+    /// 15.2 where it now draws it to 13.2, and one of sixteen to
+    /// 19.2 where it now stops at sixteen. A machine a window watches is
     /// drawn no such window, the person's own seat going ahead of
     /// the sum. The whole of `wait` where the budget draws nothing.
     #[must_use]
@@ -480,7 +481,7 @@ impl Budget {
             return wait;
         };
         let kept = least.min(wait);
-        let least = (wait / 2).max(kept);
+        let from = (wait / 2).max(kept);
         let ways = self.paced().ways;
         let window = if ways < 2 || self.watched(machine).is_some() {
             Duration::ZERO
@@ -489,10 +490,9 @@ impl Budget {
             Duration::from_secs(1) * diallers / FAR_STARTS_A_SECOND
         };
         let most = wait.max(kept + window);
-        least
-            + most
-                .saturating_sub(least)
-                .mul_f64((part.0)().clamp(0.0, 1.0))
+        from + most
+            .saturating_sub(from)
+            .mul_f64((part.0)().clamp(0.0, 1.0))
     }
 
     /// Whether the move of this machine's addresses counted as

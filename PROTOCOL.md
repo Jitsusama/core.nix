@@ -3940,10 +3940,12 @@ Three seams shape a link:
   it lets the machine go, as its provider destroys a machine it lent;
   a release that fails leaves the machine dialled again, so the
   program keeps its own pace. An end over SSH has 30 seconds to say
-  hello, but a program's is waited on as long as the program runs
-  while its machine is not yet named, since it may first make the
-  machine and put the far end there, and it ends when it can't. Once
-  the machine is named, as one linked before is, its end has 5
+  hello, but a program's has 15 minutes while its machine is not yet
+  named in this run of the node, since it may first read the key a
+  machine just made is proved by, and is dialled afresh if it says
+  none: every way of a node just started is unnamed, and one waited
+  on without end was never dialled again where its program wedged.
+  Once the machine is named, as one linked before is, its end has 5
   minutes to say hello, and is dialled afresh if it doesn't. A node
   keeps one budget of dials (RETRIES.md): no more than four are in
   flight at a time, no two start within half a second of each other,
