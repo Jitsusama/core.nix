@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use super::live::{millis, records, until_a_line_and_a_round, whole};
 use super::{
     PATIENCE, a_stop, answering, decisions, each, home, joel_hears_his_own_alert, joel_resumes,
-    journal, reader, resumed, stand_in, stop_in, until, until_decided,
+    journal, reader, resumed, stand_in, stop_in, until, until_decided, until_marked_anew,
 };
 
 #[test]
@@ -47,12 +47,12 @@ fn joels_own_resume_in_shadow_ends_only_the_shadow_stop_it_names() {
     reading.wait().expect("the reader is gone");
 
     let told = told_of_joels(&home).unwrap_or_default();
-    let left = told.split_once("; it left as they were: ");
+    let left = told.split_once("; it didn't end: ");
     assert_eq!(
         left.map(|(ended, left)| (ended.split(": ").next(), left)),
         Some((Some("<5>a resume, in shadow, of named"), "later, live")),
         "the journal is told the stop it ended and, of those it names, the two it \
-         left, said later or standing for real, and not the stop it doesn't name"
+         didn't, said later or standing for real, and not the stop it doesn't name"
     );
     let said = decisions(&home);
     assert_eq!(each(&said, "verdict"), ["resume"], "Joel's own resume");
@@ -101,27 +101,44 @@ fn joels_resume_that_ends_no_stop_tells_the_journal_what_it_named_and_left() {
     until("Joel's resume was never told", || {
         told_of_joels(&home).is_some()
     });
+    // Two marks on: a whole round began and ended since the line.
+    until_marked_anew(&home, "judged.json");
+    until_marked_anew(&home, "judged.json");
     reading.kill().expect("the reader stops");
     reading.wait().expect("the reader is gone");
-    told_it_ended_none(&home);
+    let named = told_it_ended_none(&home);
+    assert!(
+        named.starts_with("https://example.slack.com/archives/C0ONE00001/p"),
+        "and names the resume by its link: {named}"
+    );
     std::fs::remove_dir_all(&home).expect("the case's home goes");
 }
 
 /// That the journal of `home`, whose stops are a live one on
 /// example/shop#12 and one in shadow elsewhere, was told of a resume
 /// of Joel's on that pull request that it ended no stop, and each
-/// stands.
-pub(super) fn told_it_ended_none(home: &Path) {
+/// stands; and told so once, however many rounds the reader went
+/// since. Answers what the line names the resume by.
+pub(super) fn told_it_ended_none(home: &Path) -> String {
+    const HEAD: &str = "<5>a resume, in shadow, ended no stop (pr:example/shop#12): ";
+    const TAIL: &str = "; it didn't end: live";
     let told = told_of_joels(home).unwrap_or_default();
+    let journal = journal(home);
+    let none = |line: &&str| line.starts_with("<5>a resume, in shadow, ended no stop");
+    let times = whole(&journal).lines().filter(none).count();
+    let named = told
+        .strip_prefix(HEAD)
+        .and_then(|rest| rest.strip_suffix(TAIL));
     assert!(
-        told.starts_with("<5>a resume, in shadow, ended no stop (pr:example/shop#12): ")
-            && told.ends_with("; it left as they were: live")
+        named.is_some()
+            && times == 1
             && resumed(home, "live").is_null()
             && resumed(home, "elsewhere").is_null(),
-        "a resume of Joel's that ends no stop is told all the same, with the pull \
-         request it named and the live stop on it that a reader in shadow leaves, \
-         and never the stop it doesn't name: {told}"
+        "a resume of Joel's that ends no stop is told all the same, once, with the \
+         pull request it named and the live stop on it that a reader in shadow \
+         doesn't end, and never the stop it doesn't name: {times} times: {told}"
     );
+    named.unwrap_or_default().to_owned()
 }
 
 /// What Slack would answer when Joel's resume of a minute ago, as
@@ -227,7 +244,7 @@ fn joels_resume_ends_the_stop_of_its_round_said_before_it_and_not_the_one_said_a
     );
     let told = ends.first().and_then(|at| journal.lines().nth(*at));
     let (ended, left) = told
-        .and_then(|line| line.split_once("; it left as they were: "))
+        .and_then(|line| line.split_once("; it didn't end: "))
         .unwrap_or_default();
     let id = |stop: &Value| stop["id"].as_str().unwrap_or("no id").to_owned();
     assert!(

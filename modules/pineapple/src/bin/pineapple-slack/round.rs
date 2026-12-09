@@ -638,17 +638,12 @@ fn unconfirmed(message: &Message) -> String {
 /// shadow. `at` is when it's heard, in milliseconds, and when it was
 /// said, in microseconds; `named` is what the journal names it by.
 /// The journal is told what each reach came to, one that ended no
-/// stop too (`resume::told`).
+/// stop too, and past a few that ended none only how many more did
+/// (`resume::told_each`).
 fn resume_as_joel(stops: &Path, reaches: &[Target], at: (u64, u128), named: &str, shadow: bool) {
-    let (now, said) = at;
     let shadow = shadow || !SLACK_RESUMES_LIVE;
-    for reach in reaches {
-        let scope = match reach {
-            Target::Everything => "all".to_owned(),
-            named => named.to_string(),
-        };
-        let ends = resume::as_joel(stops, &scope, now, said, shadow);
-        eprintln!("{}", resume::told(&ends, &scope, shadow, named));
+    for line in resume::told_each(stops, reaches, at, shadow, named) {
+        eprintln!("{line}");
     }
 }
 

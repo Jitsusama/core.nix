@@ -25,6 +25,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
+use crate::pause::one_line;
+use crate::scope::Target;
 use crate::slack::micros;
 
 /// Microseconds in a millisecond.
@@ -407,8 +409,9 @@ fn resume_among(
 /// a reader in shadow or one whose resumes aren't let go live, it ends
 /// only stops written in shadow, never one that stands for real. It
 /// answers what it ended and, beside that, what `scope` names that it
-/// left, so whoever journals it can say a resume that ended nothing
-/// was weighed ([`told`]).
+/// didn't, and what of the folder its listing couldn't read, so
+/// whoever journals it can say a resume that ended nothing was
+/// weighed, and against what ([`told`]).
 ///
 /// # Errors
 ///
@@ -420,14 +423,22 @@ pub fn as_joel(
     said: u128,
     only_shadow: bool,
 ) -> io::Result<Ends> {
-    let standing = standing(folder);
+    let (standing, unread) = read(folder);
+    let unread = unread.first().map(|(record, why)| match record {
+        Some(stem) => format!("the record {}: {why}", one_line(stem, " ")),
+        None => format!("their folder: {why}"),
+    });
     let named = standing.iter().filter(|stop| names(stop, scope));
     let named: Vec<String> = named.map(|stop| stop.id.clone()).collect();
     let ended = resume_among(folder, standing, scope, at, "joel", |record| {
         (!only_shadow || record["shadow"] != false) && all_before(record, said)
     })?;
     let left = named.into_iter().filter(|id| !ended.contains(id)).collect();
-    let resumed = Ends { ended, left };
+    let resumed = Ends {
+        ended,
+        left,
+        unread,
+    };
     if !only_shadow {
         // Kept as when it was said, which is what a stop said is
         // weighed against.
@@ -448,39 +459,110 @@ pub struct Ends {
     /// one listing of the folder found them standing: each said,
     /// pressed or widened too late for it, kept with no time to weigh,
     /// standing for real where it ends only stops in shadow, or no
-    /// longer the stop listed once it was read again to be ended.
+    /// longer the stop listed once it was read again to be ended, as
+    /// one another resume ended meanwhile. They are told apart by id,
+    /// so of two records kept under one id, one ended hides the other.
     pub left: Vec<String>,
+    /// What of the stops' folder its listing couldn't read, the first
+    /// of it with why: the folder, or a record by its file's name. A
+    /// stop its scope names may stand there, neither ended nor among
+    /// those it didn't end. None where all of it was read.
+    pub unread: Option<String>,
+}
+
+/// The most reaches of one resume of Joel's, each ending no stop, that
+/// the journal is told of one by one ([`told_each`]). His words may
+/// name as many reaches as they have room for, and where his agents
+/// post as him they may be an agent's: past this many, one line counts
+/// the rest, so one saying can't bury the journal's other lines under
+/// its own. A reach that ended a stop is always told: there are no
+/// more of those than stops standing.
+const QUIET_MOST: usize = 8;
+
+/// Ends, as [`as_joel`] does, the stops each of `reaches` names, for a
+/// resume of Joel's a reader heard at `at.0`, in milliseconds, said at
+/// `at.1`, in microseconds, and answers what the journal is told of
+/// it: a line for each reach ([`told`]), but for those past
+/// [`QUIET_MOST`] that ended no stop, which one last line counts. A
+/// reach that failed is told however many did, as it ever was.
+#[must_use]
+pub fn told_each(
+    folder: &Path,
+    reaches: &[Target],
+    at: (u64, u128),
+    only_shadow: bool,
+    named: &str,
+) -> Vec<String> {
+    let (mut lines, mut quiet) = (Vec::new(), 0_usize);
+    for reach in reaches {
+        let scope = match reach {
+            Target::Everything => "all".to_owned(),
+            named => named.to_string(),
+        };
+        let ends = as_joel(folder, &scope, at.0, at.1, only_shadow);
+        if matches!(&ends, Ok(ends) if ends.ended.is_empty()) {
+            quiet += 1;
+            if quiet > QUIET_MOST {
+                continue;
+            }
+        }
+        lines.push(told(&ends, &scope, only_shadow, named));
+    }
+    if quiet > QUIET_MOST {
+        let whose = if only_shadow {
+            ", in shadow,"
+        } else {
+            " of Joel's"
+        };
+        lines.push(format!(
+            "<5>a resume{whose} ended no stop in {} more of the reaches it names, each \
+             weighed and not told one by one: {named}",
+            quiet - QUIET_MOST
+        ));
+    }
+    lines
 }
 
 /// What the journal is told of what a resume of Joel's came to, as
 /// [`as_joel`] answered for the `scope` it named: the stops it ended,
-/// and beside them those it names that it left as they were, so a
-/// resume that ended none is seen to have been weighed, and against
-/// what. `shadow` is whether it could end only stops in shadow, and
-/// `named` what the journal names the resume by.
+/// beside them those it names that it didn't end, and what of the
+/// stops' folder it couldn't read, so a resume that ended none is
+/// seen to have been weighed, and against what. That none it names
+/// stands is said only where all of the folder was read. `shadow` is
+/// whether it could end only stops in shadow, and `named` what the
+/// journal names the resume by. `scope` comes from the resume's own
+/// words, so it is said on one short line. Where the resume failed,
+/// the line names the scope and the resume and says why, and not what
+/// it ended before it failed, which stays ended.
 #[must_use]
 pub fn told(ends: &io::Result<Ends>, scope: &str, shadow: bool, named: &str) -> String {
+    let scope = one_line(scope, " ");
     let ends = match ends {
         Ok(ends) => ends,
-        Err(why) => return format!("<3>couldn't resume what Joel named: {why}"),
+        Err(why) => {
+            return format!("<3>couldn't resume what Joel named ({scope}): {named}: {why}");
+        }
     };
     let left = if ends.left.is_empty() {
         String::new()
     } else {
-        format!("; it left as they were: {}", ends.left.join(", "))
+        format!("; it didn't end: {}", ends.left.join(", "))
     };
+    let unread = ends.unread.as_ref().map_or_else(String::new, |unread| {
+        format!("; it couldn't read {unread}, where a stop it names may stand")
+    });
     let ended = ends.ended.join(", ");
     match (ends.ended.is_empty(), shadow) {
-        (false, true) => format!("<5>a resume, in shadow, of {ended}: {named}{left}"),
-        (false, false) => format!("<5>Joel resumed {ended}: {named}{left}"),
+        (false, true) => format!("<5>a resume, in shadow, of {ended}: {named}{left}{unread}"),
+        (false, false) => format!("<5>Joel resumed {ended}: {named}{left}{unread}"),
         (true, _) => {
             let whose = if shadow { ", in shadow," } else { " of Joel's" };
-            let none = if left.is_empty() {
+            let none = if left.is_empty() && unread.is_empty() {
                 ", and none it names stands"
             } else {
                 ""
             };
-            format!("<5>a resume{whose} ended no stop ({scope}){none}: {named}{left}")
+            format!("<5>a resume{whose} ended no stop ({scope}){none}: {named}{left}{unread}")
         }
     }
 }

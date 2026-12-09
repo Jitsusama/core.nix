@@ -126,16 +126,10 @@ fn judge(
 /// only those written in shadow until GitHub resumes are let go live.
 /// `at` is when it's heard, in milliseconds, and when it was said, in
 /// microseconds. The journal is told what each reach came to, one that
-/// ended no stop too (`resume::told`), named by `link`.
+/// ended no stop too, named by `link`, and past a few that ended none
+/// only how many more did (`resume::told_each`).
 fn resume_as_joel(stops: &Path, reaches: &[Target], at: (u64, u128), link: &str) {
-    let (now, said) = at;
-    let shadow = !GITHUB_RESUMES_LIVE;
-    for reach in reaches {
-        let scope = match reach {
-            Target::Everything => "all".to_owned(),
-            named => named.to_string(),
-        };
-        let ends = resume::as_joel(stops, &scope, now, said, shadow);
-        eprintln!("{}", resume::told(&ends, &scope, shadow, link));
+    for line in resume::told_each(stops, reaches, at, !GITHUB_RESUMES_LIVE, link) {
+        eprintln!("{line}");
     }
 }
