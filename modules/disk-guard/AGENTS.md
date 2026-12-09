@@ -552,7 +552,12 @@ or launchd, and [`home.nix`][2] the account's.
   (`read`) and what its survey did (`survey_read`), from Linux's count for
   the thread each ran on, or null on a Mac; what a pass hands a thread of
   its own, a command, a Nix delete or an ask of the system daemon, isn't
-  counted, nor are the git commands a survey runs. A read is what a walk
+  counted, nor are the git commands a survey runs. So it says as well
+  what the whole guard read while it ran (`whole_read`), from Linux's
+  count for the process: every thread of it, and each command it ran
+  and had waited for by the pass's end, a Nix delete among them. On 9
+  December three collects said they read 6 MB where their deletes read
+  8 GB. A read is what a walk
   pulled from the disk past the cache, so walks running at once split
   one cost by which came first. The walks no pass takes, measuring what
   holds the disks, marking the builds, and a survey for a clear,

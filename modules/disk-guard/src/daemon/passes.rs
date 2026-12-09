@@ -11,7 +11,7 @@ use crate::band::{Band, Thresholds};
 use crate::clock::Tick;
 use crate::config::Source;
 use crate::decide::{Decision, Fill};
-use crate::disk_reads::{Walk, Walked};
+use crate::disk_reads::{Walk, Walked, read_between, whole_so_far};
 use crate::filesystem::Filesystem;
 use crate::host::{FRESH, Reclaim, Scan};
 use crate::journal::{Journal, Journaled, Line};
@@ -599,7 +599,7 @@ impl Guard {
         self.tell_passing(tick, &path, band, why);
         let candidates: Vec<_> = here.iter().map(|offer| offer.candidate.clone()).collect();
         let started = Instant::now();
-        let walk = Walk::start();
+        let (walk, read_before) = (Walk::start(), whole_so_far());
         let since = self.stepped;
         let gentle = band < Band::NearlyFull;
         let pacer = Rc::new(RefCell::new(self.pacer(&path, band, thresholds)));
@@ -670,6 +670,7 @@ impl Guard {
             surveyed: surveyed.map(|walked| walked.seconds),
             read: walk.end().read,
             survey_read: surveyed.and_then(|walked| walked.read),
+            whole_read: read_between(read_before, whole_so_far()),
         };
         if let Err(error) = self.journal.write(&line) {
             say!("disk-guard: journalling a pass: {error}");
