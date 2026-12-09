@@ -15469,7 +15469,7 @@ forebears say, and in a strict one where it can't tell; an agent too
 where its process runs as one of the machine's agents, may gain no
 privileges the node may or can't be read to say whether it may, or
 sees other mounts; else the person. A node
-started with `--unattended`, as one in a cell lent from a basin is,
+started with `--unattended`, as one may be
 where the person reaches it only over a link, takes no asker for the
 person: one it would tell as the person is a strictly fenced agent
 there, since its node runs as fenced as the agents beside it and
@@ -15555,7 +15555,15 @@ written without it reads as before, by a node built before it too,
 and such a node reads one that says it as one that doesn't.
 That a node is unattended is a flag on its command line rather than
 a word declared, since a file can fail to be read, and its node says
-it to its realm as its machine's `attended`. A
+it to its realm as its machine's `attended`.
+No machine's node is started so yet, a room's among them. A room,
+a machine made from a basin, is told by the record it keeps of the
+machine that made it and by its sessions running as an account of
+their own, never by this flag. So at a room's socket the end of the
+link its maker dialled, a process of the node's own account that
+nothing marks an agent's, is judged the person as any such asker
+is, and what these pages say of a node where no person works holds
+of a room only once its node is started so. A
 `by` the request says only makes it stricter, and an agent runs
 fenced at least. An agent's run goes only where an ordered carry could
 land it (A Carry an Orchestrator Orders): placement is offered only
@@ -15635,6 +15643,7 @@ a worker that keeps which one made it and its link's end says that one
 relayed it ([A Link](#a-link), frame 8), so there it needs that
 machine's launcher too, and a refusal of any start judged so says it
 was, and why. A machine made from a basin is one no person works at,
+where its node is started saying so, which none is yet (above),
 and an offer is screened for `runs` only for an agent's start, so the
 person's start may yet be refused on a machine made and paid for it.
 An agent's run naming no machine that every machine refuses, this one for its
@@ -16134,7 +16143,9 @@ A node that starts again holds what the node before it was handed,
 as old as it was, so one started while no link reaches its lender
 goes on lending: only on a machine no person works on
 (`--unattended`) whose sessions run as another account than its
-node's, as a room's do. Each hand such a node takes it writes whole to
+node's. A room's sessions run so, but its node isn't started so
+yet, so a room's node that starts again holds nothing until it is
+handed again. Each hand such a node takes it writes whole to
 `handed.json` in the `mycelium` folder of its login's runtime folder,
 beside its sockets: a file of mode 600 in a folder of mode 700, its
 account's alone, read once as a node starts. The file holds the key

@@ -13,6 +13,7 @@
 use mycelium::feed::{Desked, Fed, Item, Named, Reason};
 use mycelium::link::too_old;
 use mycelium::node::CORES_TAKEN_NOW;
+use mycelium::node::Processes;
 use mycelium::node::recall_bounds::{
     ID_LONGEST, LINE_LONGEST, LINES_MOST, SESSIONS_MOST, TEXT_MOST, WAITS_LONGEST, WAITS_UNSAID,
     WORD_LONGEST, WORDS_MOST,
@@ -217,4 +218,43 @@ fn what_is_written_of_a_recalls_bounds_is_what_the_node_holds() {
         protocol.contains("A machine's answer holds a mebibyte of text at most"),
         "PROTOCOL.md says a machine's answer holds a mebibyte"
     );
+}
+
+// The document said a room's node is started as one no person works
+// on, twice: of who asks, and of a lend kept through a start. No
+// room's is, and a node is one only where its start says so, so a
+// reader took a room to refuse what it answers and to keep what it
+// drops (the keeper's ruling of 9 December 2026). It says once what
+// tells a room, and says neither of the two again.
+#[test]
+fn what_is_written_of_a_room_is_what_tells_one_and_no_flag_none_is_started_with() {
+    assert!(
+        !Processes::here().is_unattended(),
+        "a node is one no person works on only where its start says so"
+    );
+    assert!(Processes::here().unattended().is_unattended());
+    let protocol = protocol();
+    let written = [
+        "No machine's node is started so yet, a room's among them.",
+        "is told by the record it keeps of the machine that made it and by its sessions \
+         running as an account of their own, never by this flag.",
+        "A room's sessions run so, but its node isn't started so yet, so a room's node \
+         that starts again holds nothing until it is handed again.",
+    ];
+    for written in written {
+        assert_eq!(
+            protocol.matches(written).count(),
+            1,
+            "PROTOCOL.md says once: {written}"
+        );
+    }
+    for unwritten in [
+        "`--unattended`, as one in a cell lent from a basin is",
+        "than its node's, as a room's do",
+    ] {
+        assert!(
+            !protocol.contains(unwritten),
+            "PROTOCOL.md no longer says: {unwritten}"
+        );
+    }
 }
