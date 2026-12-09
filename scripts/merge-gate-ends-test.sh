@@ -56,11 +56,11 @@ unnamed=(0 "passed there, by what ${work}/state/nix-offload/passed keeps. No Mac
 if [[ -e /etc/systemd/system/nix-offload-keep.socket ]]; then
   unnamed=(1 "nothing kept in /var/lib/nix-offload-passed says these passed at")
 fi
-cat > "${work}/unnamed.sh" << EOF
+cat > "${work}/no-folder.sh" << EOF
 unset MERGE_GATE_PASSED
 exec bash "${gate}" "\$@"
 EOF
-XDG_STATE_HOME="${work}/state" gate="${work}/unnamed.sh" ends "${unnamed[@]}" \
+XDG_STATE_HOME="${work}/state" gate="${work}/no-folder.sh" ends "${unnamed[@]}" \
   "with no folder named the gate reads the machine's own, and says which" "${head}"
 XDG_STATE_HOME="${work}/state" MERGE_GATE_PASSED="" ends "${unnamed[@]}" \
   "a folder named as nothing is no folder named" "${head}"

@@ -74,7 +74,7 @@ expect refuses "${head}" "nothing kept in ${MERGE_GATE_PASSED} says" \
 # Main as it landed may be taken, by a lock or a node, only once the checks
 # left for it passed there too.
 gate_flag=--after expect merges "${first}" \
-  "by what ${MERGE_GATE_PASSED} keeps, so a lock or a node may take it. No Mac built it, so" \
+  "by what ${MERGE_GATE_PASSED} keeps, so a lock or a node may take it. No Mac built it, so no Mac takes it until" \
   "main with every check passed there may be taken, though by no Mac yet"
 echo '{"check":"checks.aarch64-darwin.mycelium","dir":null}' \
   >> "${MERGE_GATE_PASSED}/${first}"
