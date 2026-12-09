@@ -35,14 +35,18 @@
 //! first held back of a minute alone. It is told so whether its hold
 //! then lives or not.
 //!
-//! It is told to the orchestrator its last presence names, where that
-//! reads as an address other than its own that another session
-//! answers to; else to the cells the book of starts names as its
-//! hold's starter and owner; else to nobody, and the log says so.
+//! It is told to the cells the book of starts names as its hold's
+//! starter and owner, always, and beside them to the orchestrator
+//! its last presence names, where that reads as an address other
+//! than its own that another session answers to: the book is the
+//! node's own record and the orchestrator is the session's word, so
+//! no orchestrator a seat names keeps the book's cells untold.
+//! Where there is neither, nobody is told, and the log says so.
 //! Where the reading came up short of some presence, who answers to
-//! a name is not known, and both are told, which the log says. The
-//! notice is a finding, never an order, and grants nothing: the orchestrator is the session's own word, as its
-//! title is, and the notice says so, with no more than
+//! a name is not known, and the orchestrator named is told
+//! unchecked, which the log says. The notice is a finding, never an
+//! order, and grants nothing: the orchestrator is the session's own
+//! word, as its title is, and the notice says so, with no more than
 //! [`TITLE_MOST`] characters of the title, in quotes. The node wakes
 //! no program, starts none and ends none by it, and no timer of its
 //! own looks for one.
@@ -79,7 +83,11 @@
 //! told all the same while the store reads a presence of it, and the
 //! book's cells are not. A cell the book names that the seat itself
 //! answered to is told as any other, where its session alone may
-//! read it, and the log and the notice say which. A seat that turns
+//! read it, and the log and the notice say which, as the finding is
+//! written, by the presence its connection said last and the first
+//! address it took: an address it answered to between is not named.
+//! A telling the store took for one cell is spent, though that cell
+//! be one the seat itself answered to. A seat that turns
 //! to another session of its own accord is told as one whose start
 //! came up as another. A finding still held back as the node stops
 //! is told to nobody, and one held back is told to the cells chosen
@@ -308,8 +316,9 @@ pub(super) enum Became<'a> {
 /// Who the cells told of a seat are ([`Present::led_by`]).
 enum By {
     /// The orchestrator its last presence named, which another
-    /// session answers to.
-    Lead,
+    /// session answers to, beside those the book of starts names
+    /// for its hold, `book` where it names any.
+    Lead { book: bool },
     /// That orchestrator and those the book of starts names for its
     /// hold, `book` where it names any: the reading came up short,
     /// so who answers to the first is not known.
@@ -403,10 +412,17 @@ impl Seat<'_> {
         let book = "the starter and owner the book of starts names for its hold";
         // Writing to a string can't fail.
         let _ = match (self.last.is_some(), self.by) {
-            (true, By::Lead) => write!(
+            (true, By::Lead { book: false }) => write!(
                 text,
                 " The address and title are the session's own words, and so is the \
                  orchestrator it named, whom this is told."
+            ),
+            (true, By::Lead { book: true }) => write!(
+                text,
+                " The address and title are the session's own words, and so is the \
+                 orchestrator it named, {lead}. This is told to that orchestrator and, \
+                 since the book of starts is this node's own record, to the starter and \
+                 owner it names for its hold."
             ),
             (true, By::Both { book: true }) => write!(
                 text,
@@ -590,21 +606,25 @@ impl<S: Store> Present<'_, S> {
     }
 
     /// The cells told of a seat whose presence last said `last`, held
-    /// here as `held`, and who they are ([`By`]): the orchestrator it
-    /// named, where that reads as an address another session answers
-    /// to ([`Self::others`]) by a connection or by a presence that
-    /// reads as a session's, and is none of the seat's own, else its
-    /// hold's starter and owner by the book of starts. Its own, by
-    /// which no orchestrator is its own self, are its session's id
-    /// and the first address its connection `seat` took, whatever
-    /// presence it said there after ([`Holding::after`]). Those the
+    /// here as `held`, and who they are ([`By`]): its hold's starter
+    /// and owner by the book of starts, always, and beside them the
+    /// orchestrator it named, where that reads as an address another
+    /// session answers to ([`Self::others`]) by a connection or by a
+    /// presence that reads as a session's, and is none of the seat's
+    /// own. The orchestrator is the session's word and the book is
+    /// this node's own record, so none it names keeps the book's
+    /// cells untold. Its own, by which no orchestrator is its own
+    /// self, are its session's id and the first address its
+    /// connection `seat` took, whatever presence it said there
+    /// after ([`Holding::after`]). Those the
     /// book names are told whatever the seat calls itself: the book
     /// is this node's own record and each name of a seat is the
     /// session's word, so no name it takes keeps its hold's starter
     /// or owner from being told, at worst the seat of itself, which
     /// the log and the notice then say ([`itself`]). A reading that
     /// came up short says nothing of who answers to a name, and the
-    /// orchestrator and the book's are both told.
+    /// orchestrator is told beside the book's all the same, the
+    /// notice saying it is not checked.
     fn led_by(
         &self,
         reading: &Reading,
@@ -627,9 +647,6 @@ impl<S: Store> Present<'_, S> {
         // session answers to it.
         let lead = (said.as_ref())
             .filter(|lead| !own.contains(*lead) && (!whole || others.contains(*lead)));
-        if let Some(lead) = lead.filter(|_| whole) {
-            return (BTreeSet::from([lead.clone()]), By::Lead);
-        }
         let unanswered = lead.is_none() && (said.as_ref()).is_some_and(|lead| !own.contains(lead));
         let starter = shared.starts.starters();
         let named = shared.starts.named();
@@ -641,7 +658,11 @@ impl<S: Store> Present<'_, S> {
         let by = if let Some(lead) = lead {
             let book = !cells.is_empty();
             cells.insert(lead.clone());
-            By::Both { book }
+            if whole {
+                By::Lead { book }
+            } else {
+                By::Both { book }
+            }
         } else {
             By::Book { unanswered }
         };
@@ -673,10 +694,13 @@ impl<S: Store> Present<'_, S> {
 }
 
 /// What a notice told to `cells` says of each that `seat`'s own
-/// connection answered to, by a presence it said or by the first
-/// address it took, which the log says too: such a cell may be
-/// read by nobody but that session started again, which must not
-/// take the notice for another cell's. Nothing where there is none.
+/// connection answered to, by the presence it said last or by the
+/// first address it took, which the log says too: such a cell may
+/// be read by that session started again, which must not take the
+/// notice for another cell's. That it answered there is the
+/// session's word, so the notice says so and reads true for any
+/// other reader too, who is not told it is about itself. Nothing
+/// where there is none.
 fn itself(seat: &Holding, cells: &BTreeSet<String>, of: &str) -> String {
     let names: BTreeSet<String> = (seat.names.iter())
         .chain(seat.first.iter())
@@ -688,12 +712,14 @@ fn itself(seat: &Holding, cells: &BTreeSet<String>, of: &str) -> String {
     }
     let own = own.join(", ");
     said!(
-        "of the cells to be told that {of}, its own connection answered to {own}, where no \
-         other reader may hear it"
+        "of the cells to be told that {of}, its own connection answered to {own}, by the \
+         session's word"
     );
     format!(
-        " Its own connection answered to {own}: read there, this is about an earlier \
-         connection that answered to that address, not about another cell."
+        " By the session's own word its connection answered to {own}. A reader at such an \
+         address that was that session, or is its cell started again, reads here of its \
+         own earlier connection, not of another cell; any other reader there reads of a \
+         session that answered to its address."
     )
 }
 

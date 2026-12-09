@@ -15910,11 +15910,16 @@ finding of that hold comes, saying from when it was held back and
 how many before it were told to nobody, which the log counts,
 naming the first held back of a minute alone. It is told so
 whether its hold then lives or not, and one still held back as the
-node stops is told to nobody. It is told to the orchestrator
-its last presence names as `orchestratedBy`, where that reads as an
-address another session answers to that is none of its own, else to
-the cells the book of starts names as its hold's starter and owner,
-else to nobody, which the log says. Its own, by which no
+node stops is told to nobody. It is told to the cells the book of
+starts names as its hold's starter and owner, always, and beside
+them to the orchestrator its last presence names as
+`orchestratedBy`, where that reads as an address another session
+answers to that is none of its own; where there is neither it is
+told to nobody, which the log says. The book is the node's own
+record and the orchestrator is the session's word, so no
+orchestrator a session names keeps its hold's starter or owner
+from being told: the finding names the orchestrator and says that
+it and the book's cells are told, and why. Its own, by which no
 orchestrator is its own self, are its id and the first address its
 connection took, whatever presence it said there after. The cells
 the book names are told whatever the session calls itself: the
@@ -15922,11 +15927,14 @@ book is the node's own record and each name of a session is that
 session's word, said through the node or past it, so no name it
 takes keeps its hold's starter or owner from being told. Where it
 answered to such a cell by its connection it may be told of
-itself, into a group no other reader may hear: the log says which
-cells those are, and the finding says of each that the session's
-own connection answered to it and that, read there, it is about an
-earlier connection that answered to that address and not about
-another cell. A finding starts no turn there.
+itself: the log says which cells those are, and the finding says
+of each that the session's connection answered to it by the
+session's own word, that a reader there that was that session, or
+is its cell started again, reads of its own earlier connection and
+not of another cell, and that any other reader there reads of a
+session that answered to its address. The cells are those the
+presence its connection said last lists and the first address it
+took. A finding starts no turn there.
 Another session answers to what its connection to this node
 answers to, and to its id and each address its presence lists, by
 a presence the store reads as a session's, on any machine and
