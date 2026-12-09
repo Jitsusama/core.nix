@@ -232,8 +232,8 @@ enum Action {
     /// back from the one machine its sessions run on, as a launcher's
     /// carry does, which only the person's own login may ask. Typed
     /// with no `--why` where this machine's node says its sessions run
-    /// on one other machine, it asks that node the same for whatever
-    /// machine `--to` names, as from one room to the room beside it.
+    /// on one other machine and `--to` names a third, it asks that
+    /// node the same, as from one room to the room beside it.
     /// With `--why`, the quest's orchestrator orders it, and each session
     /// arrives as carried by it for that reason; one that refuses stops
     /// the carry with its own. With `--itself` too, the session asking
@@ -7871,13 +7871,17 @@ fn timings_folder(here: &Here) -> PathBuf {
 /// The one other machine `quest`'s sessions run or are parked on, as
 /// the node at `socket` says the realm's sessions
 /// ([`mycelium::carry::runs_on`]), where the person types a carry of
-/// it to `to` on `here` and `to` is another machine: the one
+/// it to `to` on `here` and `to` is a third machine: the one
 /// [`carry_asked`] has the node carry it from. None where `to` is
 /// `here`, which asks the node no sessions, since that carry is the
 /// node's wherever they run; and none where they run on `here`, on
-/// several machines or on none, or the node's sessions can't be read:
-/// the carry's own steps then run here and say which, as before
-/// 9 December 2026, when they ran here wherever the sessions did.
+/// `to`, on several machines or on none, or the node's sessions
+/// can't be read: the carry's own steps then run here and say
+/// which, as before 9 December 2026, when they ran here wherever
+/// the sessions did. A carry to the machine they run on moves no
+/// session, so its steps here carry what the quest left here; the
+/// node, asked it, would give that machine a seat where it had
+/// none and be refused there at the first step.
 fn carried_from(socket: &Path, quest: &str, here: &str, to: &str) -> Option<String> {
     if to == here {
         return None;
@@ -7888,7 +7892,7 @@ fn carried_from(socket: &Path, quest: &str, here: &str, to: &str) -> Option<Stri
     };
     carry::runs_on(&sessions, quest)
         .ok()
-        .filter(|from| from != here)
+        .filter(|from| from != here && from != to)
 }
 
 /// Carries `quest` to `to` as the person asks where they type it on
