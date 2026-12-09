@@ -246,7 +246,7 @@ git push -q -f origin "${main}:main"
 owed="says checks.x86_64-linux.${suite} passed at the head that brings it"
 unkept "${share}" "${share_tip}"
 pass "${share_tip}"
-expect refuses "${share_tip}" "${share_tip:0:12} changes src/share, and nothing kept in" \
+expect refuses "${share_tip}" "${share_tip:0:12} changes src/share, and nothing kept in ${kept_said} says" \
   "a tip that changes src/share with the tests kept nowhere is refused"
 expect refuses "${share_tip}" "${owed}, ${share:0:12}" \
   "and the refusal names the head that brings the change"
@@ -701,7 +701,7 @@ owed() {
     failed=1
   fi
 }
-none="owes no tests ${MERGE_GATE_PASSED} lacks"
+none="owes no tests ${kept_said} lacks"
 # A tip that changes nothing under src/share owes none, with no check
 # kept at it, and that is no yes: asked whether it merges, the same
 # tip is refused for the checks it lacks.

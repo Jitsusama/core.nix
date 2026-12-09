@@ -20,7 +20,11 @@ trap 'rm -rf "${work}"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=gate GIT_AUTHOR_EMAIL=gate@example.org
 export GIT_COMMITTER_NAME=gate GIT_COMMITTER_EMAIL=gate@example.org
-export MERGE_GATE_PASSED="${work}/passed"
+# The folder the gate is told to read holds a space in its name, so
+# each sentence of the gate's that says the folder is asked for with
+# the space marked: `kept_said` is the folder as the gate says it,
+# spelled here by hand, for the tests that source this.
+export MERGE_GATE_PASSED="${work}/kept here" kept_said="${work}/kept\\ here"
 mkdir "${MERGE_GATE_PASSED}"
 failed=0
 # What a case puts ahead of the commit it asks the gate about, as `--after`.
