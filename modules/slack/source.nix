@@ -14,6 +14,15 @@
 # the person's own sign-in; what it opens and what is read here are held
 # together by the warnings below, said as the machine is built, as is a
 # word or an id said where it can take no effect.
+#
+# Where the machine reads, the harness's sessions are given the workspace's
+# word too, as a setting of the harness's (pi's harness-settings.nix): a
+# session that reads one thread twice asks the node to tell it when the
+# thread moves, by a unit it spells with that word, and the node matches a
+# unit byte for byte. Said here from the one option, the word the daemon
+# reads by and the word sessions sense by can't differ, and nobody types
+# it twice. Where nothing is read no word is given, so a session asks the
+# node for nothing it would never be told.
 {
   config,
   lib,
@@ -26,6 +35,8 @@ let
   said = builtins.fromJSON (builtins.readFile ./senses.json);
   # A home without mycelium's module has no table to say a source in.
   joined = options.jitsusama ? mycelium;
+  # One without pi's has no harness to give the word to.
+  harnessed = options.jitsusama ? pi && options.jitsusama.pi ? harness;
   realm = config.jitsusama.mycelium.realm or null;
   senses = realm != null && senseWorkspace != null;
   table = config.jitsusama.mycelium.senses;
@@ -49,6 +60,11 @@ in
           units = map (shape: [ [ senseWorkspace ] ] ++ shape) said.units;
           inherit (said) fields;
         };
+      };
+    })
+    (lib.optionalAttrs harnessed {
+      jitsusama.pi.harness.settings = lib.mkIf senses {
+        sections.slack-read-interceptor.workspace = senseWorkspace;
       };
     })
     {
