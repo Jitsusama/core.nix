@@ -1832,3 +1832,61 @@ async fn a_failed_carry_told_of_as_it_fails_keeps_why_and_that_it_was_told() {
         "a look after tells its orchestrator nothing more"
     );
 }
+
+// What held before a node started again told of a failed carry left
+// untold, and must hold after: a look tells nobody of a failure a
+// node kept before any kept why, which may have been told of long
+// since; nor of one the record says was told of; nor of one this run
+// of the node keeps failed and is still doing its part of, which is
+// its own to tell of once that is done.
+#[tokio::test]
+async fn a_look_tells_nobody_of_a_failed_carry_told_of_or_kept_before_why_or_still_this_runs() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _session, began) = carried_on(dir.path(), "HARBOR");
+    orchestrated(&mut skiff, dir.path());
+    failed_and_stopped(&skiff, began, None);
+    skiff.settle_carries();
+    assert!(
+        said_to(&skiff, "WCJQSG").is_empty(),
+        "one kept before any kept why is told of by no look"
+    );
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _session, began) = carried_on(dir.path(), "HARBOR");
+    orchestrated(&mut skiff, dir.path());
+    let said = failed_and_stopped(&skiff, began, Some("it failed"));
+    let told = json!({"told": format!("s-harbour:{began}"), "said": said});
+    ordered::keep(&skiff.carries, &told).expect("that it told is kept");
+    skiff.settle_carries();
+    assert!(
+        said_to(&skiff, "WCJQSG").is_empty(),
+        "one the record says was told of is told of by no look"
+    );
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session, began) = carried_on(dir.path(), "HARBOR");
+    orchestrated(&mut skiff, dir.path());
+    let join = joined(dir.path(), "5e551011");
+    let failing = carry_fails(&skiff, (&session, began), "HARBOR", ("share", "it failed"));
+    tokio::pin!(failing);
+    word_seen(&skiff, &mut failing).await;
+    skiff.settle_carries();
+    assert!(
+        said_to(&skiff, "WCJQSG").is_empty(),
+        "one this run keeps failed and still waits on is told of by no look"
+    );
+    let scratch = skiff.scratch.clone().expect("it shares a scratch");
+    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    fs::remove_file(handover.join("s-harbour.carry-failed.json")).expect("its word goes");
+    fs::remove_file(dir.path().join("held").join("5e551011.json")).expect("its hold goes");
+    drop(join);
+    tokio::time::timeout(PATIENCE, failing)
+        .await
+        .expect("it ends once no hold names the session");
+    skiff.settle_carries();
+    assert_eq!(
+        said_to(&skiff, "WCJQSG").len(),
+        1,
+        "its orchestrator is told once, by the carry's own end"
+    );
+}
