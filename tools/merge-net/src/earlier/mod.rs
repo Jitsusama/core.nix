@@ -373,19 +373,20 @@ mod tests {
     fn a_file_git_cant_show_is_taken_as_one_mains_moves_reach() {
         let repo = crate::tests::scratch("judged-unshown");
         // One has a name git says in quotes.
-        for name in ["list", "gone", "left", "qu\"oted"] {
+        for name in ["list", "go\"ne", "left", "qu\"oted"] {
             fs::write(repo.join(name), format!("{name}'s\n")).unwrap();
         }
         git_in(&repo, &["add", "."]);
         git_in(&repo, &["commit", "-qm", "a"]);
         let base = git_in(&repo, &["rev-parse", "HEAD"]);
-        git_in(&repo, &["rm", "-q", "gone"]);
+        git_in(&repo, &["rm", "-q", "go\"ne"]);
         git_in(&repo, &["commit", "-qm", "gated"]);
         let gated = git_in(&repo, &["rev-parse", "HEAD"]);
-        // Main names the path the head took away, and takes another.
+        // Main names the path the head took away, as the tree had it
+        // and as a string of code spells it, and takes another.
         git_in(&repo, &["checkout", "-q", &base]);
-        for name in ["list", "qu\"oted"] {
-            fs::write(repo.join(name), format!("main's {name}, reading gone\n")).unwrap();
+        for (name, spelling) in [("list", "go\"ne"), ("qu\"oted", "go\\\"ne")] {
+            fs::write(repo.join(name), format!("main's, reading {spelling}\n")).unwrap();
         }
         git_in(&repo, &["rm", "-q", "left"]);
         git_in(&repo, &["commit", "-qam", "main's"]);
@@ -410,9 +411,10 @@ mod tests {
         assert_eq!(
             read,
             shares(["list", "qu\"oted"]),
-            "main's files naming a path the head took away didn't each reach the head, \
-             one by a name git says in quotes; or the path main took away, which holds \
-             nothing at main, was taken as unshown"
+            "main's files naming a path the head took away, one as the tree had it and \
+             one as code spells it, didn't each reach the head, one by a name git says \
+             in quotes; or the path main took away, which holds nothing at main, was \
+             taken as unshown"
         );
         assert_eq!(
             unread,

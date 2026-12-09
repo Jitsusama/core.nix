@@ -9,9 +9,12 @@
 //!
 //! A root is known by its stamp, as `crate::sizes` stamps an entry: the
 //! newest change time of the root and of its folders one and two levels
-//! down. A checkout made in a root, or a target made at a checkout's top,
-//! moves it. A target made deeper than the stamp reads, as a crate's own
-//! target three levels below a work tree is, is missed until the walk
+//! down, and for a folder that is a Btrfs subvolume of its own holding no
+//! other, as a work tree is, the last change anywhere in it, which its
+//! record says unread. A checkout made in a root, or a target made at a
+//! checkout's top, moves it. In a folder that is listed, a target made
+//! deeper than the stamp reads, as a crate's own target three levels
+//! below a checkout that is no subvolume is, is missed until the walk
 //! kept is a day old and its turn comes, at the first walk once it is
 //! 34 hours old at most, or an hour old where its disk is nearly full.
 //! The marks walk hourly; a root only surveys walk, as one of installs

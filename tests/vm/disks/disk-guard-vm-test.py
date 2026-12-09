@@ -374,6 +374,54 @@ def test_a_measure_sizes_again_only_the_subvolume_something_was_written_in(
         account.run("rm -rf ~/src/asked")
 
 
+def test_a_tree_that_is_a_subvolume_is_walked_again_for_a_write_at_any_depth(
+    on_test_bands: Account,
+) -> None:
+    """A work tree that is a subvolume holding no other is walked again for a write at any depth.
+
+    The marks walk a folder under a root again only once its stamp moved. One that is a Btrfs
+    subvolume of its own is stamped by that subvolume's record, which any account may ask for
+    and which moves with a write however deep, where a folder's listing shows only what was
+    made two folders down. One holding a subvolume is listed as before, and the one it holds
+    is stamped by its own record, since a write in that one moves only its own. A guard
+    started again marks at once, and walks the root only because a tree's record moved it.
+    The subvolumes go once it's seen.
+    """
+    account, machine = on_test_bands, on_test_bands.machine
+    whole, nesting = "/home/joel/src/whole", "/home/joel/src/nesting"
+    inner, written = f"{nesting}/inner", "a/b/c/written"
+
+    def marked(tree: str, unlike: str) -> list[str]:
+        """Start the guard again; give both trees' stamps in its marks once the tree's is unlike."""
+        account.run("systemctl --user restart disk-guard")
+        stamp = "jq '.trees[] | select(.root == \"{}\") | .stamp' " + f"{STATE}/marks.json"
+        waited = f"test \"$({stamp.format(tree)})\" != '{unlike}'"
+        machine.wait_until_succeeds(f"test -e {STATE}/marks.json && {waited}", timeout=FOLLOWING)
+        return [machine.succeed(stamp.format(each)).strip() for each in (whole, nesting)]
+
+    try:
+        for tree in (whole, nesting, inner):
+            machine.succeed(f"btrfs subvolume create {tree} && chown joel:users {tree}")
+            account.run(f"mkdir -p {tree}/a/b/c && echo one > {tree}/{written}")
+        account.run("sync -f ~/src")
+        before = marked(whole, "")
+        assert all(before), f"the walk that stamped one tree stamped {before}"
+        # Written to where it lies, so no folder's listing changes, and synced, so nothing
+        # stamps it again under the walk.
+        for tree in (whole, nesting):
+            account.run(f"echo two >> {tree}/{written}")
+        account.run("sync -f ~/src")
+        # A write three folders down moves the one's stamp, or this waits in vain.
+        after = marked(whole, before[0])
+        assert after[1] == before[1], "a tree holding a subvolume went by its own record"
+        account.run(f"echo two >> {inner}/{written} && sync -f ~/src")
+        # A write in the subvolume it holds moves it, by that one's record.
+        marked(nesting, before[1])
+    finally:
+        for subvolume in (inner, nesting, whole):
+            machine.succeed(f"! test -e {subvolume} || btrfs subvolume delete {subvolume}")
+
+
 def test_the_machines_guard_says_what_an_accounts_files_take_on_the_disk(account: Account) -> None:
     """The machine's guard says what an account's files take on the disk, and only its own.
 

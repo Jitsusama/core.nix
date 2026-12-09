@@ -618,6 +618,7 @@ fn a_file_a_commit_lacks_holds_nothing_and_one_git_cant_show_is_said() {
     fs::write(repo.join("kept"), "kept's words\n").unwrap();
     // A file named as the mark that ends a command's options.
     fs::write(repo.join("--"), "a mark's\n").unwrap();
+    fs::write(repo.join("dec\u{fffd}y"), "a decoy's\n").unwrap();
     fs::create_dir(repo.join("below")).unwrap();
     fs::write(repo.join("below/held"), "held's words\n").unwrap();
     crate::tests::git_in(&repo, &["add", "."]);
@@ -627,6 +628,8 @@ fn a_file_a_commit_lacks_holds_nothing_and_one_git_cant_show_is_said() {
     // A name read from bytes that are no text has this mark where each
     // was, and so is a name the commit lacks whatever it holds.
     let no_text = text_at(&repo, &at, "caf\u{fffd}");
+    // One truly named with the mark isn't read in such a file's place.
+    let decoy = text_at(&repo, &at, "dec\u{fffd}y");
     // The file's object goes, as from a clone that lacks it.
     let id = crate::tests::git_in(&repo, &["rev-parse", &format!("{at}:kept")]);
     fs::remove_file(repo.join(".git/objects").join(&id[..2]).join(&id[2..])).unwrap();
@@ -648,10 +651,13 @@ fn a_file_a_commit_lacks_holds_nothing_and_one_git_cant_show_is_said() {
         unshown.as_ref().is_err_and(|why| why.contains("kept")),
         "a file the commit has, which git couldn't show, was read as {unshown:?}"
     );
-    assert!(
-        no_text.as_ref().is_err_and(|why| why.contains("no text")),
-        "a file named in bytes that are no text was read as {no_text:?}"
-    );
+    for marked in [no_text, decoy] {
+        assert!(
+            marked.as_ref().is_err_and(|why| why.contains("no text")),
+            "a file named in bytes that are no text, or one truly named as such a name \
+             is read, was read as {marked:?}"
+        );
+    }
     assert!(
         nowhere.is_err(),
         "a file asked for at a commit git doesn't know was read as {nowhere:?}"
@@ -724,3 +730,5 @@ fn a_file_a_partial_clone_cant_fetch_is_said_and_is_no_empty_file() {
         "a path the commit lacks wasn't read as holding nothing in a clone cut without files"
     );
 }
+
+mod named;
