@@ -64,6 +64,10 @@ by its deadline:
   cell's screen holds the key as kitty spells it for a cell that asked for
   its keyboard protocol, pressed and then let go, each ended once, which
   the cell's terminal echoes there since the stand-in reads no keys;
+- after Shift+Escape, [ and b the window is titled by the cell over that
+  one in the finder's list, the one whose turn was the next newer, which
+  takes the cells he goes round being in the list's order: by their names
+  the one before it is another;
 - Shift+Escape, `:q` and Return close the window, and the portal and kitty
   end well.
 
@@ -150,6 +154,12 @@ AGED = ("A Drawer Draws", " 5 h")
 # its keyboard protocol, the escape said as the terminal echoes one.
 PAGE_UP = ("-k", "Prior")
 PAGED = "^[[5~^[[5;1:3~"
+# His keys for the cell before the one shown, and what the window is titled
+# by once they are pressed over the cell chosen: the cell the stand-in node
+# says took a turn next before that one did, which is the row over it in
+# the finder's list. By name the cell before it is the one that needs him.
+BEFORE = "[b"
+OVER_IT = "A Drawer Draws in Time While Joel Types"
 # What the portal's line opens with while the keys are the cell's, and the
 # word that heads the finder's list.
 CELL = "Shift+Esc"
@@ -471,6 +481,14 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     press(*PAGE_UP)
     held(lambda: shows(PAGED), "Page Up hadn't reached the cell as kitty spells it, ended once")
     shot(pictures, "29a-page-up")
+    press(*SHIFT_ESCAPE)
+    held(lambda: opens(NORMAL), "Shift+Escape hadn't taken the keys from the chosen cell")
+    press(BEFORE)
+    held(
+        lambda: [OVER_IT in title for title in titles()] == [True],
+        "[ and b hadn't opened the cell over the chosen one in the finder's list",
+    )
+    shot(pictures, "29b-bracket-b")
     desk.closed()
 
 
