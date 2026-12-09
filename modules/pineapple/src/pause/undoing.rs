@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::io;
 use std::path::Path;
 
 use serde_json::{Value, json};
@@ -10,6 +11,7 @@ use serde_json::{Value, json};
 use super::reach::{self, Reached};
 use super::words::{couldnt, named};
 use super::{Plan, RETRY_MS, Runs, Took, file_of, names, units, write_paused};
+use crate::resume;
 
 /// Undoes what the stop `paused` records paused here and on each
 /// machine it reached, once its record is resumed, and marks what it
@@ -100,8 +102,8 @@ impl Unmarked {
 
     /// Forgets what was minded of the stop `id`, found standing: what
     /// it holds again is owed an undo whole, whatever was undone at a
-    /// look that took it for resumed, as one that couldn't read the
-    /// stop's own record does.
+    /// look that took it for resumed, as one that found its own record
+    /// torn does.
     pub(super) fn forget(&mut self, id: &str) {
         self.0.remove(id);
     }
@@ -124,6 +126,37 @@ fn here(host: &str, failed: Vec<String>) -> Took {
     }
 }
 
+/// What is said of the machines the stop was given to where what is
+/// under the stop's name here is no record of it: gone, torn or
+/// another stop's. Nothing here asks one anything, at this undo or at
+/// a minute's try after it, which reads for the record again, so it
+/// says what ends on such a machine whatever the stop holds there,
+/// and that only the stop's record back here, resumed, ends the
+/// telling. Starts refused there before the stop are none of the
+/// stop's to let go, and its own are of the realm it was given in
+/// (src/pause/stop.sh).
+pub(super) const NO_RECORD: &str = "the stop's record here is gone or is none of its own, so \
+     nothing here can ask a resume there: what the stop holds there holds on until its \
+     record there is resumed and any starts the stop itself refused there are let go, as \
+     mycelium starts resume does for their realm, and it is told here until the stop's \
+     record is back here, resumed";
+
+/// The stop `id`'s own record out of what was `read` under its name,
+/// as a listing would take it: by the id it gives, or else its file's
+/// name, which is this stop's, and so given that id here, since a
+/// machine sent the record names its file by it. Another stop's
+/// record under this one's name is none of this stop.
+fn own(read: &io::Result<String>, id: &str) -> Option<Value> {
+    let mut said: Value = serde_json::from_str(read.as_ref().ok()?).ok()?;
+    if let Some(one) = said.get("id").and_then(Value::as_str) {
+        return (one == id).then_some(said);
+    }
+    if let Some(fields) = said.as_object_mut() {
+        fields.insert("id".to_owned(), json!(id));
+    }
+    Some(said)
+}
+
 /// That a record of what was undone couldn't be written, and `why`.
 fn mark_unwritten(why: &str) -> String {
     couldnt("write down what was undone", why)
@@ -132,6 +165,19 @@ fn mark_unwritten(why: &str) -> String {
 /// Takes each step of the undo of what `paused` records, this machine
 /// first, and leaves in `paused` what its record is to say: that all
 /// was undone at `at`, or what is left and when it is tried again.
+/// It is never all undone while the stop's own record, read here by
+/// its name, can't be read or reads as standing, as it does where
+/// whoever asked couldn't list it: the stop may stand, and a pause
+/// marked undone is held by no look again. That is one more step this
+/// machine couldn't take, so the look that reads the record holds
+/// again where it stands, and finishes the undo where it is resumed:
+/// no machine the stop reached is asked to resume a record that
+/// stands, which it would keep as it stands while it let agents'
+/// starts go, and each is kept to be asked once it reads as resumed.
+/// Nor is one given what is no record of this stop, as another
+/// stop's under its name: with the record gone, torn or another's a
+/// machine can be asked nothing from here, and is said to need its
+/// resume there.
 fn steps(
     plan: &Plan,
     state: &Path,
@@ -165,19 +211,37 @@ fn steps(
         left
     });
     let starts_left = reach::resume_starts(plan, runs, &starts, &mut failed);
+    // What is under the stop's name here decides what each machine
+    // below is: asked to resume with the stop's own record, resumed,
+    // or asked nothing and kept, said with why none could ask it.
+    let read = fs::read_to_string(state.join("stops").join(format!("{}.json", file_of(&id))));
+    let said = own(&read, &id);
+    let stands = said.as_ref().is_some_and(|said| !resume::ended(said));
+    match &read {
+        Err(why) if !resume::reads_as_none(why) => failed.push(couldnt(
+            "read its stop's record, which holds again if it reads as standing",
+            &why.to_string(),
+        )),
+        _ if stands => failed.push(
+            "its stop's record wasn't listed and reads as standing, so it holds again \
+             once listed"
+                .to_owned(),
+        ),
+        _ => {}
+    }
+    let unasked = match &read {
+        _ if stands => "its stop's record here reads as standing",
+        Err(why) if !resume::reads_as_none(why) => "its stop's record here can't be read",
+        _ => NO_RECORD,
+    };
     let mut took = vec![here(host, failed)];
-    // A record here that can't be read is said of each machine below,
-    // which can't be asked without it, and each is kept to try again.
-    let said = fs::read_to_string(state.join("stops").join(format!("{}.json", file_of(&id))))
-        .ok()
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok());
     let mut machines_left = Vec::new();
     for machine in &machines {
         let one = match &said {
-            Some(said) => reach::elsewhere(plan, runs, machine, said, "resume"),
-            None => Took {
+            Some(said) if !stands => reach::elsewhere(plan, runs, machine, said, "resume"),
+            _ => Took {
                 machine: machine.machine.clone(),
-                failed: vec!["its stop's record here can't be read".to_owned()],
+                failed: vec![unasked.to_owned()],
                 recorded: false,
                 reached: true,
                 realm: machine.realm.clone(),
