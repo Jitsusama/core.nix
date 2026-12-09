@@ -2813,21 +2813,20 @@ pub(super) fn started(procs: &Path, pid: i32) -> Option<u64> {
 /// the asker's doing and the second the node's, which only the node's
 /// log can say.
 pub(super) fn start(procs: &Path, pid: i32) -> std::io::Result<Option<u64>> {
-    use rustix::io::Errno;
-    let stat = match fs::read_to_string(procs.join(pid.to_string()).join("stat")) {
+    // Read as bytes: the kernel writes a process's name as it is,
+    // and one that is no text must fail no read, or whoever names
+    // its process so has the node say a failed read as it likes.
+    let stat = match fs::read(procs.join(pid.to_string()).join("stat")) {
         Ok(stat) => stat,
         // A process that ends as its stat is read is no such process.
-        Err(error)
-            if error.kind() == std::io::ErrorKind::NotFound
-                || Errno::from_io_error(&error) == Some(Errno::SRCH) =>
-        {
-            return Ok(None);
-        }
+        Err(error) if gone(&error) => return Ok(None),
         Err(error) => return Err(error),
     };
-    let ticks = stat
-        .rsplit_once(')')
-        .and_then(|(_, after)| after.split_whitespace().nth(19)?.parse().ok());
+    // What follows the name's last bracket is the kernel's own
+    // digits and letters, whatever the name holds.
+    let ticks = (stat.iter().rposition(|byte| *byte == b')'))
+        .and_then(|at| std::str::from_utf8(stat.get(at + 1..)?).ok())
+        .and_then(|after| after.split_whitespace().nth(19)?.parse().ok());
     ticks.map(Some).ok_or_else(|| {
         let shape = "its stat holds no start where one is looked for";
         std::io::Error::new(std::io::ErrorKind::InvalidData, shape)
