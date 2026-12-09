@@ -32,6 +32,13 @@
   an-agents-return-does-its-harmless-act-on-niri = launcherOnNiri {
     name = "an-agents-return-does-its-harmless-act-on-niri";
     tests = ../tests/agents-on-niri-test.py;
+    # Three parts side by side, of about 130 s of cases each by their
+    # times on 9 December (--durations): in one run its 96 cases took
+    # 408 s, the longest build of a gate once the cat's ran in parts.
+    parts = [
+      "test_networks_is_one_row_after_the_tree_its_kinds_under_headings_never_selected"
+      "test_super_s_line_says_a_parked_cell_and_closes_its_line_as_the_cell_goes"
+    ];
     inputs = [
       (pkgs.writeShellScriptBin "xdg-open" ''printf '%s\n' "$@" >> "$XDG_RUNTIME_DIR/opened"'')
     ];
