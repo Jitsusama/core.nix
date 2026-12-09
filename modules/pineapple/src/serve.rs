@@ -463,7 +463,7 @@ impl Shown {
 /// name. Only would-tell.jsonl's lines could tell the two apart, and they
 /// aren't read for it, so no start of this knocks for what stood before
 /// under a name told.json keeps. A row whose notice was still being
-/// tried when the daemon ended is kept there under none, so the next
+/// tried when the daemon ended isn't kept there at all, so the next
 /// start writes it down and knocks for it anew.
 fn read_told(state: &Path) -> BTreeMap<String, Option<Shown>> {
     let kept = fs::read_to_string(state.join("told.json"))

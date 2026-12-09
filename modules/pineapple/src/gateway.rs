@@ -170,7 +170,7 @@ fn listed(results: &str) -> Result<(usize, Vec<Message>, String), String> {
             .strip_prefix(&numbered)
             .ok_or_else(|| format!("its result {at} isn't numbered {at} of {count}"))?;
         let message = message(result)
-            .ok_or_else(|| format!("its result {at} lacks its conversation, writer or time"))?;
+            .ok_or_else(|| format!("its result {at} lacks its conversation, writer or time{AS}"))?;
         found.push(message);
     }
     found.sort_by_key(|message| micros(&message.ts));
@@ -201,6 +201,10 @@ fn stamps(each: &[&str]) -> String {
 /// made of a long one would pass what a file's name may hold, so its
 /// stop's record could never be kept and would be tried every round.
 const NAME_MOST: usize = 40;
+
+/// What a result refused is said with after what it may lack: one of
+/// those, or its thread, may be there and named past [`NAME_MOST`].
+const AS: &str = ", or names one of them or its thread as Slack doesn't";
 
 /// The stamp a `Message_ts:` field opens with, as Slack gives one: its
 /// leading digits and points, and none where it opens with neither,
@@ -237,8 +241,9 @@ fn message(result: &str) -> Option<Message> {
     let stamped = field("Message_ts:").and_then(stamp);
     let ts = stamped.filter(|ts| micros(ts).is_some())?.to_owned();
     let link = field("Permalink:").map_or_else(String::new, link_of);
-    // A thread names its messages' records too, so one past what
-    // names a message is refused with its result, as such a stamp is.
+    // A thread is written down beside each of its messages weighed,
+    // so one past what names a message is refused with its result,
+    // as such a stamp is.
     let thread = thread_of(&link).filter(|thread| *thread != ts);
     if thread
         .as_ref()
