@@ -9836,15 +9836,23 @@ kept home, and none before the session's presence has crossed. A node
 that is another's worker, as a room's is, orders a cell living on
 another machine by that machine's count where it says one, since of
 such a cell a room holds only the talk carried to it; a node that is
-nobody's worker reads no machine's `talked`. A node keeps another
+nobody's worker reads no machine's `talked`, and its end of a link
+keeps none, so a count that moved alone writes no machine's record
+there. A node that is another's worker keeps another
 machine's for that ordering alone and serves it to nobody: no list
 of machines it answers holds one, at its own socket or a worker's.
+It reads a machine's count for a session living on that machine and
+for no other: a count said under an address that a cell of the
+room's own holds, or a cell of a third machine's, is not that
+cell's, which stands by what the room heard or its own machine
+says.
 It is the machine's own
 word of its own cells, as all it says of itself is, and moves nothing
 but where a need is sent first: a machine that says a false count
 puts its own cells first or last among a subject's fits on a room,
 which it could as well do by what those cells declare or by keeping
-them silent. A count that is no number at or above nought, a name
+them silent. A count that is no number at or above nought, as
+minus nothing is none, a name
 that is no address in capitals, and each past 256 are left out, and
 a word that is no such list reads as none, so a newer node's word
 costs a record only this. It is absent from a machine only measured,
@@ -16493,8 +16501,8 @@ as a receptor's cell's name and a node's own do and no cell's
 address does, or that is outside ASCII. So every tie the node itself
 ends is left out, a feeding's or not. The `woven` kind names no such
 end either, since no weaving takes a tie to one nor says a network
-heard by one, and no session goes by a receptor's name in a tie,
-by its own address or by another it lists (the `tie` kind). A fed
+heard by one, and no session goes by a receptor's name, in a tie or
+in a cell's record, by an address it lists (the `tie` kind). A fed
 cell is
 sent its feeding by its own watch of this socket, and what a find
 told a cell is in the cell's tray, which its own lane alone reads.
@@ -17981,9 +17989,15 @@ one. A cell is named by its session's own address wherever it goes by
 another, and otherwise as said, uppercase. A name a presence lists
 that is no address, letters and digits alone, names no cell, so no
 session's talk is told as a receptor's or a receptor's as its own.
-A session's own address, the first name its presence says, is held
-to the same: where it is no address no name is folded to it, and a
-cell it brought by a carry names it by none.
+A session's own address is the first name its presence lists that
+is an address: a name that is none is passed over where the node
+reads the presence, so a session goes by none in a tie, in a cell's
+record or in a network, on its own machine or carried to another. A
+session that lists names and none an address goes by its id, as
+another machine's that lists no name does, and is a session still:
+it is listed and reached by its id, and where that id is no
+address, as none the mesh writes is, no name is folded to it and it
+holds no subject's hub.
 A tie is keyed by its two
 ends sorted and joined, `tie:<A>~<B>`, which alone names them, so a
 cell whose name holds a `~` is no cell: its messages are passed over
