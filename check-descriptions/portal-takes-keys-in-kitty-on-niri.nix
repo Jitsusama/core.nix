@@ -4,7 +4,8 @@
   that cell's lines back at the pointer's wheel turned back over it, the keys taken to Normal to
   read them by, and on to its newest line at the wheel turned as far on, goes
   to Normal at Shift+Escape sent with Shift held, puts the line searched for on the desktop's
-  clipboard after a search, V and y, follows in its finder's preview what the chosen cell does
+  clipboard after a search, V and y, says on the finder's row of a cell how long ago that cell
+  took a turn, follows in its finder's preview what the chosen cell does
   now as the node says it changed with no key pressed, selects three rows of the finder's
   list at V, j and j and puts them on the clipboard at y as they read, each cell's name and
   its address, goes out at - to what the finder lists
@@ -36,7 +37,8 @@
   closes that box alone at z and a and the run it's in at z and c,
   holds the closed fold's lines whole at V and copies them at y, and opens them at z and R,
   gives a cell chosen the keys, its name said over its screen for a moment waited out and
-  pictured where a look at the screen comes within it, and
+  pictured where a look at the screen comes within it, sends that cell Page Up pressed and
+  let go as kitty spells them for a cell that asked for its keyboard protocol, each ended once, and
   closes the window at :q with it and kitty ending well; and opened again with no cell named
   once none needs him, it is on the cell he chose, the keys that cell's and no finder over it;
   the screen after each step is kept as a picture, and no step is held to what one shows

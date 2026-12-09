@@ -22,11 +22,14 @@ by its deadline:
   for, which takes the portal reading Vim's keys and kitty passing on what
   was copied;
 - after Space and f the finder's preview says what the cell that needs Joel
-  does now, and then, no key pressed, what the node says it does next, which
-  takes the portal watching that cell's session;
+  does now, and the row of a cell that took a turn five and a half hours
+  before says so, and then, no key pressed, the preview says what the node
+  says the cell does next, which takes the portal watching that cell's
+  session;
 - after Escape, V, j and j the portal's line says three lines are selected,
   and after y the clipboard holds the list's first three rows as they read,
-  each cell's name and its address, and the line says three lines were
+  each cell's name and its address, the one that needs Joel and then the
+  two whose turns were the newest, and the line says three lines were
   yanked, which takes the list's rows being copied as lines of a buffer;
 - after - the finder names each thing it lists, and after j and
   Return it lists the cell that needs Joel with what that cell asks him;
@@ -57,6 +60,10 @@ by its deadline:
   with no key pressed; it stands a second and a half, which a busy builder
   can miss, so it is pictured where a look comes in time and held to
   nothing else here, the crate's own tests holding it to its moment;
+- after Page Up, pressed and let go while the keys are that cell's, the
+  cell's screen holds the key as kitty spells it for a cell that asked for
+  its keyboard protocol, pressed and then let go, each ended once, which
+  the cell's terminal echoes there since the stand-in reads no keys;
 - Shift+Escape, `:q` and Return close the window, and the portal and kitty
   end well.
 
@@ -125,15 +132,24 @@ LEFT = "\u03c0 - The Steward Keeps What Waits on Joel - core.nix"
 # show, which stands there a moment.
 LARGE = "T h e   S t e w a r d   K e e p s   W h a t   W a i t s   o n   J o e l"
 # What the portal's line says while three rows of the finder's list are
-# selected and once they're copied, and those rows as they read: the first
-# three cells the stand-in node lists, each with its address.
+# selected and once they're copied, and those rows as they read: the cell
+# that needs Joel and the two whose turns the stand-in node says were the
+# newest, each with its address. Then how the row of the cell it says took
+# a turn five and a half hours before it started begins, and what that row
+# says of the turn.
 THREE = "3 lines"
 TOOK = "3 lines yanked"
 ROWS = [
     "The Mirror Builds Every Hour  MIRROR",
-    "A Drawer Draws in Time While Joel Types  DRAWER",
     "Gate on a Room, Run in the Sandbox It Builds  GATE01",
+    "Rooms Link to Rooms  ROOMS1",
 ]
+AGED = ("A Drawer Draws", " 5 h")
+# What the cell's screen holds once Page Up is pressed and let go while the
+# keys are the cell's: the key as kitty spells it for a cell that asked for
+# its keyboard protocol, the escape said as the terminal echoes one.
+PAGE_UP = ("-k", "Prior")
+PAGED = "^[[5~^[[5;1:3~"
 # What the portal's line opens with while the keys are the cell's, and the
 # word that heads the finder's list.
 CELL = "Shift+Esc"
@@ -145,8 +161,8 @@ ASKS = "Which room does it run in?"
 # What the list a level out says of its list of the cells that changed once
 # the choice is on it, and in that list what its title counts and the names
 # of the two cells a window showed before the turn each last took: the
-# stand-in node says the same turn of every cell, and the check says he saw
-# those two an hour before it. The second's session has ended, so Return on
+# check says he saw those two at the year's start, before any turn the
+# stand-in node says. The second's session has ended, so Return on
 # it says this on the portal's line, and the list then counts the first alone.
 CHANGED = "the cells you were in that took a turn since"
 TWO = "2 of 2"
@@ -154,7 +170,7 @@ ONE = "1 of 1"
 SINCE = "Rooms Link to Rooms"
 ENDED = "An Old Room Nobody Has Opened"
 GONE = "OLDONE has nothing to join"
-SEEN = "ROOMS1 2026-12-08T09:00:00\nOLDONE 2026-12-08T09:00:00\n"
+SEEN = "ROOMS1 2026-01-01T09:00:00\nOLDONE 2026-01-01T09:00:00\n"
 # What the list a level out says of its list of quests once the choice is
 # on it, the id of the quest the cell that needs Joel works on, which that
 # quest's preview says, and the address of the one more cell that works on
@@ -452,6 +468,9 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: opens(CELL), "Return in the finder hadn't given the chosen cell the keys")
     held(lambda: not shows(LARGE), "the chosen cell's name was still over its screen")
     shot(pictures, "29-a-cell-chosen")
+    press(*PAGE_UP)
+    held(lambda: shows(PAGED), "Page Up hadn't reached the cell as kitty spells it, ended once")
+    shot(pictures, "29a-page-up")
     desk.closed()
 
 
@@ -666,9 +685,17 @@ def through_what_changed(desk: Desk, pictures: Path) -> None:
 def out_and_in(desk: Desk, pictures: Path) -> None:
     """Float the finder and go through what it lists, picturing each step, and put it away."""
     held, opens, shows = desk.held, desk.opens, desk.shows
+
+    def rows() -> list[str]:
+        return screen(desk.listening).splitlines()
+
     press(" ")
     press("f")
     held(lambda: shows(DOES[0]), "the finder hadn't said what its chosen cell does now")
+    held(
+        lambda: any(all(said in row for said in AGED) for row in rows()),
+        "no row said how long ago its cell took a turn",
+    )
     shot(pictures, "6-space-f")
     held(lambda: shows(DOES[1]), "the finder hadn't followed its chosen cell with no key pressed")
     shot(pictures, "7-no-key-pressed")
