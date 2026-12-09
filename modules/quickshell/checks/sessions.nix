@@ -84,7 +84,8 @@ in
   # reader is said before any handler of its own. No two say one reader,
   # and a node's socket is named in none but a connection, so none goes
   # uncounted under another name; planted shells see the reading refuse
-  # each (#8991's round).
+  # each (#8991's round), a socket handed on beside where it's made up or
+  # asked for among them (#9016's round).
   every-connection-to-a-node-says-who-reads-it =
     let
       qml = lib.fileset.fileFilter (file: file.hasExt "qml") ../.;

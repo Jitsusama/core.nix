@@ -9,12 +9,15 @@
 //!   opens (Sessions.qml's joinEnded and joined), naming only the
 //!   session's address. What's kept is read from the node's own record of
 //!   it, so no ask says the words Reopen runs.
-//! - One is kept until a window joins it again, Joel forgets it, or it
-//!   ends where it runs; never more than `SHUT_MOST`, the oldest let go.
-//! - It's offered by the words its record joins it by now: its machine was
-//!   likely out of reach as its window shut, when the record has none.
+//! - One is kept until a window joins it again, Joel forgets it, or the
+//!   node says it ended where it ran or runs here now (`ended`); never
+//!   more than `SHUT_MOST`, the oldest let go. One the node says nothing
+//!   of is only hidden, since a record may leave with a machine lost.
+//! - It's offered by the words its record joins it by now and no others:
+//!   its machine out of reach, the record has none, and Reopen would run
+//!   words Go To refuses, so it waits unseen until the machine is back.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use serde_json::{Value, json};
 
@@ -32,7 +35,9 @@ impl Kept {
     /// A window here on the session of `record`, the node's record of one
     /// another machine runs, shut under it at `at`: kept as an entry
     /// restore.json would name, by the fields a reopening reads, in place
-    /// of any kept of its address. What Joel forgot stays forgotten, since
+    /// of any kept of its address, but for the words that join it, which
+    /// are read from its record as it's offered and never kept. What Joel
+    /// forgot stays forgotten, since
     /// any program may ask this: reopen.rs offers one whose window shut
     /// whatever he forgot of the file. It goes by pi's id for it where
     /// its presence says one, else by the node's.
@@ -41,21 +46,13 @@ impl Kept {
     pub fn shut(&mut self, record: &Value, at: &str) -> bool {
         let session = Session(record);
         let (address, machine) = (session.address(), session.machine());
-        let keyed = record["key"]
-            .as_str()
-            .and_then(|key| key.strip_prefix("session:"));
-        let id = [Some(session.id()), record["id"].as_str(), keyed]
-            .into_iter()
-            .flatten()
-            .find(|id| !id.is_empty())
-            .unwrap_or("");
+        let id = id_of(record);
         if id.is_empty() || address.is_empty() || machine.is_empty() {
             return false;
         }
         let one = json!({
             "id": id, "address": address, "machine": machine,
             "title": session.named().0, "quest": session.quest(), "cwd": "",
-            "attach": joins_by(record),
             SHUT: {"from": machine, "at": at},
         });
         self.shut.retain(|kept| kept["address"] != address);
@@ -73,11 +70,40 @@ impl Kept {
         self.shut.len() != kept
     }
 
+    /// Lets go each kept whose session the node's `records` say ended
+    /// where it ran, or runs here now, and that no machine else runs:
+    /// nothing is left to join, so it's kept no longer and can't come
+    /// back when its address is said running elsewhere again. Whether
+    /// any went.
+    pub fn ended<'a>(&mut self, records: impl Iterator<Item = &'a Value>) -> bool {
+        if self.shut.is_empty() {
+            return false;
+        }
+        let (mut over, mut far) = (HashSet::new(), HashSet::new());
+        for one in records {
+            let address = Session(one).address();
+            if runs_elsewhere(one) {
+                far.insert(address);
+            } else if one["standing"] == "closed" || Session(one).here() {
+                over.insert(address);
+            }
+        }
+        let kept = self.shut.len();
+        self.shut.retain(|one| {
+            !one["address"]
+                .as_str()
+                .is_some_and(|at| over.contains(at) && !far.contains(at))
+        });
+        self.shut.len() != kept
+    }
+
     /// What's kept, with only those whose window closed that still run on
     /// another machine, `far` the node's record of each that does, by its
-    /// address: one that ended there has nothing left to join. Each is
-    /// given the words its record joins it by now, where it has them, so
-    /// Reopen runs what Go To would.
+    /// address: one that ended there has nothing left to join, and one
+    /// whose address another session has now is not the one kept. Each is
+    /// given the machine and the words its record joins it by now, none
+    /// where it has none, so Reopen runs what Go To would and never words
+    /// kept from before.
     #[must_use]
     pub fn running(&self, far: &HashMap<&str, &Value>) -> Self {
         let mut kept = self.clone();
@@ -85,14 +111,28 @@ impl Kept {
             let Some(record) = one["address"].as_str().and_then(|at| far.get(at)) else {
                 return false;
             };
-            let words = joins_by(record);
-            if !words.is_null() {
-                one["attach"] = words;
+            if one["id"] != id_of(record) {
+                return false;
             }
+            one["attach"] = joins_by(record);
+            one["machine"] = json!(Session(record).machine());
             true
         });
         kept
     }
+}
+
+/// The id one is kept by: pi's for it where the presence of `record` says
+/// one, else the node's.
+fn id_of(record: &Value) -> &str {
+    let keyed = record["key"]
+        .as_str()
+        .and_then(|key| key.strip_prefix("session:"));
+    [Some(Session(record).id()), record["id"].as_str(), keyed]
+        .into_iter()
+        .flatten()
+        .find(|id| !id.is_empty())
+        .unwrap_or("")
 }
 
 /// Whether the node's `record` of a session says another machine runs it.
@@ -181,6 +221,30 @@ mod tests {
         // Forgotten, it goes, and its window closing again offers it again.
         kept.forget("r-skiff", None);
         assert_eq!((kept.shut.len(), kept.forgotten.len()), (0, 0));
+        // One the last boot's file names too goes at the one press, the
+        // file's row with it.
+        let listed = json!({"boot": "the-last", "sessions": [{"id": "r-dory",
+            "address": "DORY02", "machine": "harbour", "cwd": "",
+            "attach": ["mycelium", "attach", "r-dory"]}]});
+        assert!(kept.shut(&dory, "2026-12-09T01:30:00.000Z"), "shut again");
+        let both = |kept: &Kept| {
+            let running = kept.running(&far([&dory].into_iter()));
+            offered(Some(&listed), "this-one", &running, &[])
+        };
+        assert_eq!(ids(&both(&kept)), ["r-dory"], "offered once, as the boot's");
+        kept.forget("r-dory", Some(&listed));
+        assert_eq!(
+            ids(&both(&kept)),
+            Vec::<&str>::new(),
+            "one press forgets the one shut and the file's"
+        );
+        kept.forget("r-skiff", Some(&listed));
+        assert_eq!(
+            kept.forgotten,
+            ["r-dory"],
+            "only what the file names is held"
+        );
+        kept.forgotten.clear();
         kept.forgotten.push("r-skiff".into());
         assert!(
             kept.shut(&skiff, "2026-12-09T02:00:00.000Z"),
@@ -214,16 +278,67 @@ mod tests {
             json!(["zsh", "-lic", "mycelium attach r-skiff"]),
             "one line is run by a login shell, as Go To runs it"
         );
-        // Words kept as its window closed give way to its record's now.
+        // The words it had as its window closed give way to its record's
+        // now, on the machine that runs it now.
         let mut moved = back.clone();
         moved["attach"] = json!(["mycelium", "attach", "r-skiff"]);
+        moved["machine"] = json!("quay");
         assert!(
             kept.shut(&back, "2026-12-09T01:26:00.000Z"),
-            "kept again with the words it had then"
+            "kept again while it had words"
         );
+        let now = offered_of(&kept, &[&moved]);
         assert_eq!(
-            offered_of(&kept, &[&moved])[0]["session"]["attach"],
-            json!(["mycelium", "attach", "r-skiff"])
+            (&now[0]["session"]["attach"], &now[0]["session"]["machine"]),
+            (&json!(["mycelium", "attach", "r-skiff"]), &json!("quay"))
+        );
+        // Out of reach since, its record has none: no words of before run.
+        assert_eq!(
+            ids(&offered_of(&kept, &[&skiff])),
+            Vec::<&str>::new(),
+            "words it had as its window closed are never run"
+        );
+        assert_eq!(kept.shut[0].get("attach"), None, "and none are kept");
+        // Another session at its address is not the one kept.
+        let other = room("r-other", "SKIFF1");
+        assert_eq!(ids(&offered_of(&kept, &[&other])), Vec::<&str>::new());
+    }
+
+    #[test]
+    fn one_that_ended_where_it_ran_is_kept_no_longer() {
+        let mut kept = Kept::default();
+        let skiff = room("r-skiff", "SKIFF1");
+        let dory = room("r-dory", "DORY02");
+        let punt = room("r-punt", "PUNT03");
+        for one in [&skiff, &dory, &punt] {
+            assert!(kept.shut(one, "2026-12-09T01:24:07.000Z"), "each is kept");
+        }
+        // Said as before, or not said at all, each stays: a record may
+        // leave with a machine lost.
+        assert!(!kept.ended([&skiff, &dory].into_iter()), "none ended");
+        assert_eq!(kept.shut.len(), 3);
+        // One closed where it ran goes, as does one that runs here now;
+        // one carried, closed here while another machine runs it, stays.
+        let mut closed = skiff.clone();
+        closed["standing"] = json!("closed");
+        let mut here = dory.clone();
+        here["here"] = json!(true);
+        let mut left = punt.clone();
+        left["standing"] = json!("closed");
+        assert!(
+            kept.ended([&closed, &here, &left, &punt].into_iter()),
+            "two ended"
+        );
+        let still: Vec<&str> = kept
+            .shut
+            .iter()
+            .filter_map(|one| one["id"].as_str())
+            .collect();
+        assert_eq!(still, ["r-punt"]);
+        // Running elsewhere again at its address, it doesn't come back.
+        assert_eq!(
+            ids(&offered_of(&kept, &[&skiff, &dory])),
+            Vec::<&str>::new()
         );
     }
 

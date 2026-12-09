@@ -695,7 +695,10 @@ Singleton {
         watching: ({ place: "agents" })
         answersWhole: true
         // Answering again, it hears the asks it wasn't there for.
-        onTold: root.wantsHeardAgain()
+        onTold: {
+            root.wantsHeardAgain();
+            root.joinsSayAgain();
+        }
     }
     readonly property var offered: {
         void reopenKind.revision;
@@ -908,9 +911,13 @@ Singleton {
         const joined = running.find(one => !one.here && one.address === lost.address
             && (one.window || one.kitty));
         if (joined) {
-            // A window is on it already, so it's offered no longer.
+            // A window is on it already, so it's offered no longer: one
+            // niri lists, never the node's word alone, which may still
+            // name the window of the join just cut, so the row would go
+            // with no window to show for it.
             goTo(joined);
-            reopenKind.ask({ ask: "joined", address: String(lost.address) });
+            if (joined.window && listedNow(joined.window))
+                joinSay("joined", String(lost.address));
             return;
         }
         const joining = `${lost.machine}:${lost.address}`;
@@ -918,10 +925,10 @@ Singleton {
             return;
         attaching = Object.assign({}, attaching, { [joining]: Date.now() });
         const open = there => {
-            root.inSessions("pi-session", (there ? ["--directory", lost.cwd] : [])
+            const named = root.inSessions("pi-session", (there ? ["--directory", lost.cwd] : [])
                 .concat(root.saysItsEnd(lost.address, lost.attach)),
                 quiet === true ? root.opensOn(lost, null, null) : null);
-            root.joined(lost);
+            root.joined(lost, named);
             Report.say(`joined session ${lost.address} on ${lost.machine} again`);
         };
         if (lost.cwd === "")
@@ -3849,9 +3856,9 @@ Singleton {
             return true;
         attaching = Object.assign({}, attaching, { [joining]: Date.now() });
         const command = Array.isArray(words) ? words.map(String) : ["zsh", "-lic", String(words)];
-        root.inSessions("pi-session", root.saysItsEnd(session.address, command),
-            root.goesTo(session));
-        root.joined(session);
+        const named = root.inSessions("pi-session",
+            root.saysItsEnd(session.address, command), root.goesTo(session));
+        root.joined(session, named);
         Report.say(`joined session ${session.address} on ${session.machine}`);
         return true;
     }
@@ -3864,31 +3871,115 @@ Singleton {
     // A window here joins `session`, held on another machine: said to the
     // journal, which named no join before, so which windows he had on
     // other machines' sessions couldn't be read back (2026-12-09), and to
-    // the agents daemon, which offers it to reopen no longer.
-    function joined(session) {
-        console.info(`sessions: joined ${Viewers.idSaid(String(session.address), wordsShown)} `
+    // the agents daemon, which offers it to reopen no longer. The window
+    // is only asked for yet, as `named`: where the session was offered for
+    // its window shutting, that's kept (joinsComing), so a window that
+    // never opens has it offered again (joinUntaken).
+    function joined(session, named) {
+        const address = String(session.address);
+        console.info(`sessions: joined ${Viewers.idSaid(address, wordsShown)} `
             + `on ${Viewers.idSaid(String(session.machine), wordsShown)}`);
-        reopenKind.ask({ ask: "joined", address: String(session.address) });
+        if (offered.some(one => one.way === "shut" && one.session?.address === address))
+            joinsComing = joinComing(String(named), address);
+        joinSay("joined", address);
+    }
+    // The sessions offered for their window shutting whose window was
+    // asked for again, an address by the app id asked for (joined): the
+    // newest `joinsMost`, since a window he closes himself says nothing
+    // that would let its own go.
+    property var joinsComing: ({})
+    readonly property int joinsMost: 32
+    function joinComing(named, address) {
+        const held = Object.assign({}, joinsComing, { [named]: address });
+        for (const old of Object.keys(held).slice(0, -joinsMost))
+            delete held[old];
+        return held;
+    }
+    function joinCome(named) {
+        if (joinsComing[named] === undefined)
+            return joinsComing;
+        const held = Object.assign({}, joinsComing);
+        delete held[named];
+        return held;
+    }
+    // Why a join that ended `how` is no window cut under a session, or
+    // "" where it is one. Only the codes a way lost ends with count
+    // (KP0L6A's reading of mycelium's source, 2026-12-09 [4f23b96a]):
+    // 255 is ssh's own, and 69 its pi host gone or out of reach. A join
+    // refused ends 1 or 64 and would be refused again, a release back to
+    // plain pi ends 3, and Ctrl+C on one waiting to try again 130, each
+    // his own doing or nothing a Reopen mends, which a row would only
+    // have him clear.
+    function joinUncut(how, runsElsewhere) {
+        if (how === 0)
+            return "it didn't end badly";
+        if (how !== 255 && how !== 69)
+            return "no way lost ends a join so";
+        return runsElsewhere ? "" : "no machine else runs it";
+    }
+    // The sessions kitty opened no window for a join asked as `named`
+    // (untaken): the session was offered for its window shutting until
+    // that join was asked, which took it away, so it's offered again
+    // rather than lost with nothing to say which it was. Whatever the
+    // `cause`: a window that comes after all leaves a row one press of
+    // Reopen takes away, where a row gone leaves nothing.
+    function joinUntaken(named, cause) {
+        const address = joinsComing[named];
+        joinsComing = joinCome(named);
+        console.info(`sessions: no window opened to join ${Viewers.idSaid(address, wordsShown)} `
+            + `again${cause === "" ? "" : ` (${cause})`}: the agents daemon is asked to offer `
+            + "it to reopen again");
+        joinSay("join-shut", address);
+    }
+    // Says of a join to the agents daemon, by its session's address: its
+    // window shut under it (`join-shut`) or one joined it (`joined`).
+    // One the daemon wasn't there to hear is held, the latest word of
+    // each address, and said again as it next says anything: it starts
+    // again at each switch, and a cut it never heard of is a window
+    // gone with nothing to say which it was.
+    property var joinsUnheard: ({})
+    function joinSay(ask, address) {
+        reopenKind.ask({ ask: ask, address: address },
+            answer => root.joinHeard(ask, address, answer));
+    }
+    function joinHeard(ask, address, answer) {
+        if (answer !== null)
+            return;
+        joinsUnheard = Object.assign({}, joinsUnheard, { [address]: ask });
+        console.info(`sessions: the agents daemon wasn't there to hear ${ask} of `
+            + `${Viewers.idSaid(address, wordsShown)}: said again once it answers`);
+    }
+    function joinsSayAgain() {
+        const held = joinsUnheard;
+        if (Object.keys(held).length === 0)
+            return;
+        joinsUnheard = ({});
+        for (const address of Object.keys(held))
+            joinSay(held[address], address);
     }
     // A join's words ended by themselves, as join-ends.sh says: `code` how,
-    // and `named` its window's app id. Where they ended badly under a
-    // session another machine still runs, with no other window here on
-    // it, its window shut under it by no key of Joel's, as when the way
-    // to its machine dropped: the agents daemon is told, which offers it
-    // in Sessions to Reopen for as long as it runs there (its shut.rs),
-    // by the node's own record of it, so this names the address alone.
-    // Any program may ask this handler, so each word is held to its shape
-    // and the session to one the node says runs elsewhere; what it can add
-    // is a row offering a join Go To already makes, which Forget It takes
-    // away. Each is said to the journal, offered or not and why.
+    // and `named` its window's app id. Where they ended as a way lost
+    // ends them (joinUncut) under a session another machine still runs,
+    // with no other window here on it, its window shut under it by no key
+    // of Joel's, as when the way to its machine dropped: the agents daemon
+    // is told, which offers it in Sessions to Reopen for as long as it
+    // runs there (its shut.rs), by the node's own record of it, so this
+    // names the address alone. Any program may ask this handler, so the
+    // code is held to its shape and the address to one the node says
+    // another machine runs a session at, which is all that's passed on;
+    // what it can add is a row offering a join Go To already makes, which
+    // Forget It takes away. Each is said to the journal, asked or not and
+    // why.
     function joinEnded(address, code, named) {
         const how = /^[1-9]\d{0,2}$/.test(String(code)) ? Number(code) : 0;
         const said = Viewers.wordsSaid(String(address), wordsShown);
-        const at = /^[A-Za-z0-9]{1,32}$/.test(String(address)) ? String(address) : "";
+        const at = String(address);
         const session = running.find(one => one.here === false && one.address === at);
-        if (how === 0 || session === undefined) {
-            console.info(`sessions: a join of ${said} ended, offered to reopen no more than `
-                + `before: ${how === 0 ? "it didn't end badly" : "no machine else runs it"}`);
+        joinsComing = joinCome(String(named));
+        const unlike = joinUncut(how, session !== undefined);
+        if (unlike !== "") {
+            console.info(`sessions: a join of ${said} ended ${how}, offered to reopen no more `
+                + `than before: ${unlike}`);
             return;
         }
         const other = session.window ?? null;
@@ -3899,8 +3990,8 @@ Singleton {
         }
         console.info(`sessions: the window on ${said} shut under it, its join ending ${how}, `
             + `while ${Viewers.idSaid(String(session.machine), wordsShown)} runs it on: `
-            + "offered to reopen");
-        reopenKind.ask({ ask: "join-shut", address: String(address) });
+            + "the agents daemon is asked to offer it to reopen");
+        joinSay("join-shut", at);
     }
 
     // The words the Portal's entry runs (modules/portal: `portal --hold`), or
@@ -4422,6 +4513,11 @@ Singleton {
     function untaken(named, asked, cause) {
         const given = cause === undefined ? "" : String(cause);
         const portal = aPortalsName(named);
+        // A join's window that never opened: offered again, where it was.
+        if (joinsComing[named] !== undefined) {
+            joinUntaken(named, given);
+            return;
+        }
         if ((!portal && !Viewers.aViewersName(named)) || !/^\d+$/.test(String(asked)))
             return;
         const why = ["", "none", "refused", "unanswered"].includes(given) ? given : "";

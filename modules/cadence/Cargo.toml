@@ -10,6 +10,9 @@ publish = false
 
 [dependencies]
 jiff = "0.2"
+# The flags a look's file is opened with, so neither a link nor a pipe
+# laid in the folder is read (src/looks.rs).
+libc = "0.2"
 # Where merge-net's quarantine list lives and how it reads, one rule for
 # every reader of it.
 quarantine-list = { path = "../quarantine-list" }

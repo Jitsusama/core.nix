@@ -50,10 +50,39 @@ const notConversions = ["5 km in kg", "5 km in km", "100 usd in cad",
     "100 USD in CAD", "255 in hex", "km in mi", "kitty", "4k", "3d", "1st", "100 c",
     "ws 3", "2fa", "5 km + 3 kg", "1 m / 1 cm", "12*7", "5 m"];
 
+// A word every object has a member by is no unit, alone, asked from, asked
+// into or in a sum: the table of names gave Object itself for it while it
+// had a prototype, and a measure alone in it threw.
+const memberWords = ["5 constructor", "5 __proto__", "5 constructor in km",
+    "5 km in constructor", "5 constructor + 3 km", "5 __proto__ + 3 km in m"];
+
+// Each is asked by itself, so a throw is said with the words it came at.
+function membersAsked(failures, Maths) {
+    for (const typed of memberWords) {
+        try {
+            const got = Units.answer(typed, undefined, Maths);
+            if (got) {
+                failures.push(`"${typed}" converted to ${Common.quoted(got.headline)}, `
+                    + "but nothing should");
+            }
+        } catch (error) {
+            failures.push(`"${typed}" threw: ${error}`);
+        }
+    }
+    // Said by its kind, since a function is written out as nothing.
+    const known = ["constructor", "__proto__", " Constructor "]
+        .map(name => Units.lookup(name)).map(unit => unit === null ? "none" : typeof unit);
+    if (known.some(kind => kind !== "none")) {
+        failures.push(`a member's name was looked up as a unit: ${Common.quoted(known)}`);
+    }
+    return memberWords.length + 1;
+}
+
 function run(failures, fromRoot) {
     let asked = 0;
     const Maths = fromRoot.maths;
     const quoted = Common.quoted;
+    asked += membersAsked(failures, Maths);
     for (const typed of Object.keys(conversions)) {
         asked++;
         const got = Units.answer(typed, undefined, Maths);

@@ -497,11 +497,8 @@ fn run(how: &Run) -> Result<(), Failure> {
     let state = state();
     let _held = hold(&state)?;
     let slack = Slack::new(&how.origin);
-    let reader = Reader {
-        origin: how.origin.clone(),
-        words: Words::from_object(REPLIES).unwrap_or_default(),
-        shadow: how.shadow,
-    };
+    let words = Words::from_object(REPLIES).unwrap_or_default();
+    let reader = Reader::new(how.origin.clone(), words, how.shadow);
     let mut judged = begin(&state);
     let waiting = told_in(std::env::var_os("SAFE_WORD_WAITING").as_deref());
     let mut phone = Phone {
@@ -579,11 +576,8 @@ fn hear_through(how: &Run, url: &str, program: &OsStr) -> Result<(), Failure> {
         state()
     };
     let _held = hold(&state)?;
-    let reader = Reader {
-        origin: how.origin.clone(),
-        words: Words::from_object(REPLIES).unwrap_or_default(),
-        shadow: how.shadow,
-    };
+    let words = Words::from_object(REPLIES).unwrap_or_default();
+    let reader = Reader::new(how.origin.clone(), words, how.shadow);
     let mut judged = begin(&state);
     // In shadow, named here rather than as the live reader's is, whose
     // fallback for a name that isn't whole is For You's own row.

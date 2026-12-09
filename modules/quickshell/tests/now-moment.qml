@@ -543,7 +543,10 @@ ShellRoot {
             oneRead();
     }
     // The daemon's answer to a search come, the words it answered.
+    // How many answers the notices said found more.
+    property int saidFound: 0
     function heardFound() {
+        saidFound += 1;
         if (waiting === "notice searched")
             noticeFound();
         else if (waiting === "notice 1 searched")
@@ -813,7 +816,8 @@ ShellRoot {
         if (Object.keys(pastNotices.answers.asking).length > 0)
             return;
         const stage = waiting;
-        if (stage !== "asks refused" && stage !== "an ask refused, typed back from")
+        if (stage !== "asks refused" && stage !== "an ask refused, typed back from"
+            && stage !== "an ask refused once it could search")
             return;
         waiting = "";
         if (stage === "asks refused" && tried(() => {
@@ -827,13 +831,19 @@ ShellRoot {
                 pastNotices.searchless && pastNotices.awaits("parchx") === false
                     && Object.keys(pastNotices.answers.asking).length === 0,
                 JSON.stringify([pastNotices.searchless, pastNotices.answers.asking]));
-            pastNotices.searchlessAt -= pastNotices.searchlessFor + 1;
+            // A stamp ahead of the clock, as one is once the clock is set back, reads as
+            // the minute gone: weighed by the stamp alone, the search went unasked for the
+            // minute and however far the clock had stepped (a council, 2026-12-09).
+            pastNotices.searchlessAt = Date.now() + 3600000;
+            noticesDaemon.refused = ["parchm"];
+            expect("a daemon whose refusal is stamped ahead of the clock is asked",
+                pastNotices.awaits("parchm") === true,
+                JSON.stringify(pastNotices.answers.asking));
             // One refused once typed back from, nothing asked since, is the
             // last a key listed without the notices could wait on, so it's
             // said as left too: it says nothing as dropped, never having come.
-            noticesDaemon.refused = ["parchm"];
             expect("refused words typed back from wait on nothing once typed back",
-                pastNotices.awaits("parchm") === true && pastNotices.awaits("parcel") === false,
+                pastNotices.awaits("parcel") === false,
                 JSON.stringify(pastNotices.answers.asking));
         }))
             waiting = "an ask refused, typed back from";
@@ -841,6 +851,14 @@ ShellRoot {
             expect("an ask refused once typed back from is said as left, none said dropped",
                 leftSaid === 2 && JSON.stringify(dropped) === "[true]",
                 JSON.stringify([leftSaid, dropped]));
+            // Refused again past its minute, the daemon is left unasked for another:
+            // stamped by the first refusal alone, one refusing for good was asked at
+            // every listing from then on (the same council).
+            const link = pastNotices.whole.ready.link;
+            const asksBefore = link.asked;
+            expect("a refusal past the minute begins another",
+                pastNotices.awaits("parchn") === false && link.asked === asksBefore,
+                JSON.stringify([pastNotices.answers.asking, link.asked - asksBefore]));
             noticesDaemon.refused = [];
             // The wanted words' ask ending first, as it does typed on from and back
             // to with both asks out, the one typed over ends last and says nothing
@@ -865,6 +883,44 @@ ShellRoot {
             expect("a daemon that refused is held as searchless till an answer comes",
                 refusedStill && !pastNotices.searchless,
                 JSON.stringify([refusedStill, pastNotices.searchless]));
+            // A daemon gone, its ask ending with nothing, is no daemon that can't search:
+            // taken as one, a daemon restarting left the notices unsearched a minute and
+            // a line in the journal saying it refused. Typed over, so it says nothing.
+            Object.assign(pastNotices.answers.asking, { parqn: 0, parqo: 0 });
+            pastNotices.answers.wanted = "parqo";
+            pastNotices.searchAnswered("parqn", null);
+            delete pastNotices.answers.asking.parqo;
+            expect("a daemon gone isn't held as one that can't search",
+                !pastNotices.searchless, pastNotices.searchless);
+            // Having answered, it's asked inside what was left of the minute, and what
+            // it's asked it refuses, which begins the refusing again: the journal says
+            // so a second time (the check reads the lines, home.nix).
+            noticesDaemon.refused = ["parqa"];
+            expect("a daemon that answered is asked again inside the minute",
+                pastNotices.awaits("parqa") === true && link.asked === asksBefore + 1,
+                JSON.stringify([pastNotices.answers.asking, link.asked - asksBefore]));
+        }))
+            waiting = "an ask refused once it could search";
+        else if (stage === "an ask refused once it could search" && tried(() => {
+            const link = pastNotices.whole.ready.link;
+            const asksBefore = link.asked;
+            expect("a daemon that refuses once it has answered is held as searchless again",
+                leftSaid === 4 && pastNotices.searchless
+                    && pastNotices.awaits("parqb") === false && link.asked === asksBefore,
+                JSON.stringify([leftSaid, pastNotices.searchless, link.asked - asksBefore]));
+            noticesDaemon.refused = [];
+            // A daemon's hello ends the minute: one put in a refusing daemon's place by
+            // a switch went unasked for the rest of the old one's minute, the notices
+            // having nothing of their own to search with meanwhile. The ask it makes is
+            // let go unanswered here, its answer no case's to read.
+            link.told({ id: "hello" });
+            const greeted = !pastNotices.searchless;
+            expect("a daemon's hello ends the minute, and the next search asks it",
+                greeted && pastNotices.awaits("parqb") === true
+                    && link.asked === asksBefore + 1,
+                JSON.stringify([greeted, pastNotices.answers.asking, link.asked - asksBefore]));
+            delete link.awaited[`find-${link.asked}`];
+            delete pastNotices.answers.asking.parqb;
             // A key that starts waiting on an ask already out begins a wait no ending
             // has spoken for. Left as `told` stood, what the wanted words' earlier
             // ending said silenced that ask's own, come once typed back from it, so a
@@ -883,6 +939,27 @@ ShellRoot {
                 waitsAnew === true && keptBack === false
                     && JSON.stringify(dropped.slice(droppedBefore)) === "[true]",
                 JSON.stringify([waitsAnew, keptBack, dropped.slice(droppedBefore)]));
+            // A refresh lists the words last listed, inside the wait of a key typed on
+            // from them. Listed from a kept answer it asks nothing, and the key's words
+            // stay the ones wanted: moved to the refresh's, the key's own answer was
+            // said as dropped, which ends no held key's wait, so the key waited out its
+            // bound with its answer come (a council, 2026-12-09).
+            pastNotices.answers.asking.parx = placed;
+            const heldWaits = pastNotices.awaits("parx");
+            const relisted = pastNotices.search("parcel").rows.length;
+            const foundBefore = saidFound;
+            const droppedThen = dropped.length;
+            pastNotices.searchAnswered("parx", { keys: [] });
+            expect("a refresh listing kept words leaves a held key's answer said as found",
+                heldWaits === true && relisted === 1 && saidFound === foundBefore + 1
+                    && dropped.length === droppedThen,
+                JSON.stringify([heldWaits, relisted, saidFound - foundBefore,
+                    dropped.slice(droppedThen)]));
+            // With no ask of the wanted words out, a listing of kept words is what's
+            // wanted from then, as any search's words are.
+            pastNotices.search("parcel");
+            expect("kept words listed with nothing out are the words wanted",
+                pastNotices.answers.wanted === "parcel", pastNotices.answers.wanted);
         }))
             historyPastPage();
     }

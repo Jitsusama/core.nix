@@ -100,16 +100,17 @@ impl Kept {
 
     /// Joel forgets `id`, keeping only those `restore` still names, so
     /// what's kept never grows past the file. One whose window shut is
-    /// let go itself and not held forgotten, so a window of it shutting
-    /// again is offered again.
+    /// let go itself, and held forgotten only where the file names it
+    /// too, so the one press takes both away: the file's row stood in
+    /// for the one shut, and forgetting let only the hidden one go. A
+    /// window of it shutting again is offered again all the same.
     pub fn forget(&mut self, id: &str, restore: Option<&Value>) {
         let named: HashSet<&str> = entries(restore)
             .filter_map(|one| one["id"].as_str())
             .collect();
         self.forgotten.retain(|one| named.contains(one.as_str()));
-        let kept = self.shut.len();
         self.shut.retain(|one| one["id"] != id);
-        if self.shut.len() == kept && !self.forgotten.iter().any(|one| one == id) {
+        if named.contains(id) && !self.forgotten.iter().any(|one| one == id) {
             self.forgotten.push(id.to_owned());
         }
     }

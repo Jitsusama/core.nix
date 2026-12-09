@@ -198,9 +198,13 @@ const ZEROS_BEFORE_EXPONENT = /\.?0+e/;
 // What groups an amount's digits as it's typed, and is left out to read it.
 const GROUPING = /[,_]/g;
 
-// Every name a unit is typed as, lowercased, to its kind and its row.
+// Every name a unit is typed as, lowercased, to its kind and its row. The
+// table has no prototype, since it's read by what's typed, which can name a
+// member every object has: in a plain one "constructor" read as Object
+// itself, a unit of no kind, and "5 constructor" threw (a council,
+// 2026-12-09).
 const named = (() => {
-    const all = {};
+    const all = Object.create(null);
     for (const [kind, { units }] of Object.entries(kinds)) {
         for (const unit of units) {
             for (const name of [unit.symbol.toLowerCase()].concat(unit.names)) {

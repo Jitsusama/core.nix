@@ -90,9 +90,10 @@ REDRAWN_MS = 2500
 COUNTED = "8 cells, 2 moving, 1 stuck"
 CELLS = 8
 # What the map may cost to open, drawn from the stand-in's cells: its
-# measured cost when this line was last set, 40 files, 750.0 KB and 626
-# elements, once the talk between two rings is gathered into strands by a
-# module of its own (strands.ts), with the layout by quest still carried
+# measured cost when this line was last set, 41 files, 758.8 KB and 626
+# elements, once who a cell's node found asking for it is said and drawn by
+# a module of its own (found.ts), after the talk between two rings was
+# gathered into strands (strands.ts), with the layout by quest still carried
 # beside the layout by cells for the older cases. The files and kilobytes are
 # what any visit loads; the elements are counted on the layout by quest
 # (?by=quests), not the one a visit gets, whose count is the next change's
@@ -106,7 +107,7 @@ CELLS = 8
 # neither moves this file, so a change that grows the map runs this test again
 # at its head over main once main's moves have changed this check's derivation
 # since (local-sites/AGENTS.md).
-BUDGET = Budget(files=44, kilobytes=758, elements=642)
+BUDGET = Budget(files=45, kilobytes=767, elements=642)
 # The twin's size, past which the map once misdrew, and its orchestrations.
 TWIN_CELLS = 10_000
 TWIN_NETWORKS = 200
@@ -5326,6 +5327,72 @@ def test_a_cell_stands_by_the_cell_that_asked_for_it_and_says_so(
             "asked for them", timeout=PACE_MS
         )
         made_node.tell("cell", changed=[{**asked, "made_by": None}])
+    finally:
+        opened.close()
+
+
+# Joel, 5 December 2026: the map shows which cell asked for which. A
+# cell whose record says who its node found asking for it (`asked_by`,
+# read off that node's own book) says so in its drawer, apart from who
+# its start said, and is joined to that cell by a line of its own where
+# it doesn't stand by it on a made line. It stands where it stood, since
+# the node's reading is no proof and the map is laid out by none of it.
+def test_a_cell_says_who_its_node_found_asking_and_stands_where_it_stood(
+    browser: Browser, made_served: Served, made_node: StandIn
+) -> None:
+    root, _ = made_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        body = page.locator("#panel-body")
+        before = seats(page, talk=len(TALKING))
+        found: dict[str, object] = {"key": f"cell:{ON_ITS_OWN}", "asked_by": {"cell": "HERON1"}}
+        made_node.tell("cell", changed=[found])
+        # The reading moves no cell and no made line, and still draws
+        # the map whole: the line appears, in dashes by the canvas's ink.
+        page.wait_for_function(
+            f"(p => p.foundAsking === 1 && p.foundDashed === 1)({PAINTED})", timeout=PACE_MS
+        )
+        assert seats(page, talk=len(TALKING)) == before, "who a node found asking moved a cell"
+        assert page.evaluate(f"{PAINTED}.foundLit") == 0, "a line was lit with no cell chosen"
+        page.evaluate(f"location.hash = '#cell={ON_ITS_OWN}'")
+        the_drawer_is(page, ON_ITS_OWN_TITLE, why=f"{ON_ITS_OWN}'s drawer never opened")
+        # Chosen, the cell lights its line, which keeps its dashes.
+        page.wait_for_function(
+            f"(p => p.foundLit === 1 && p.foundDashed === 1)({PAINTED})", timeout=PACE_MS
+        )
+        said = body.locator("dl.facts > div", has=page.locator("dt", has_text="Found asking"))
+        expect(said, "a cell didn't say which cell its node found asking").to_contain_text(
+            re.compile(
+                "the cell " + re.escape(HEADED["HERON1"]) + ", by its node's book", re.IGNORECASE
+            )
+        )
+        expect(body, "a node's reading was said as the start's word").not_to_contain_text(
+            "as its start said"
+        )
+        # A person found asking is said, and joins the cell to none.
+        made_node.tell("cell", changed=[{**found, "asked_by": "person"}])
+        expect(said, "a person found asking wasn't said").to_contain_text(
+            "you, by its node's book", timeout=PACE_MS
+        )
+        page.wait_for_function(f"{PAINTED}.foundAsking === 0", timeout=PACE_MS)
+        made_node.tell("cell", changed=[{**found, "asked_by": None}])
+        expect(said, "a reading taken back was still said").to_have_count(0, timeout=PACE_MS)
+        # A cell already standing by that cell on a made line says it and
+        # gains no second line (found.test.ts holds each case of that): the
+        # drawer is written by the reading that draws the map whole, so
+        # once it says so the lines are that reading's.
+        stands: dict[str, object] = {"key": "cell:TERN01", "asked_by": {"cell": "SKIFF1"}}
+        made_node.tell("cell", changed=[stands])
+        page.evaluate("location.hash = '#cell=TERN01'")
+        the_drawer_is(page, HEADED["TERN01"], why="TERN01's drawer never opened")
+        expect(
+            said, "a cell standing by its maker didn't say who was found asking"
+        ).to_contain_text("by its node's book", timeout=PACE_MS)
+        painted = page.evaluate(PAINTED)
+        assert painted["foundAsking"] == 0, "a cell hanging from its asker gained a line"
+        assert painted["made"] == len(MADE_BY), "who a node found asking changed the made lines"
+        made_node.tell("cell", changed=[{**stands, "asked_by": None}])
     finally:
         opened.close()
 

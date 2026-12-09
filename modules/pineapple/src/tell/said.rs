@@ -48,6 +48,37 @@ pub(super) fn sayings<'a>(lines: impl Iterator<Item = &'a Value>) -> Sayings<'a>
     said
 }
 
+/// How many stops of its thread among `decisions` were said since the
+/// stop `id`, whose record says it was heard at `heard_at`: each once,
+/// by when a stop line of it was first heard, in shadow or live, so a
+/// stop said before this one and written again after is no repeat.
+/// Stop lines alone are counted: what a later weighing made of a
+/// saying takes no stop line back.
+///
+/// This stop was first heard when its own first stop line says, where
+/// that is before its record does: one whose record couldn't be kept
+/// is written down when it is first weighed and kept rounds after, as
+/// heard then, and a stop said after it while it was tried is a
+/// repeat of it all the same.
+pub(super) fn repeats(decisions: &[Value], id: &str, heard_at: u64) -> usize {
+    let thread = decisions
+        .iter()
+        .find(|line| line["key"] == id)
+        .map(|line| text(line, "thread"));
+    let said = sayings(decisions.iter().filter(|line| {
+        thread.is_some_and(|thread| !thread.is_empty() && line["thread"] == thread)
+            && line["verdict"] == "stop"
+    }));
+    let own = |line: &Value| line["key"] == id;
+    let since = said
+        .iter()
+        .filter(|(line, _)| own(line))
+        .fold(heard_at, |since, (_, first)| since.min(*first));
+    said.iter()
+        .filter(|(line, first)| !own(line) && *first >= since)
+        .count()
+}
+
 /// The sayings among `lines` as a live reader wrote them, and then as
 /// one in shadow did, each by its own lines alone. Nothing in shadow
 /// is served, so a line in shadow is none of a live saying's: it

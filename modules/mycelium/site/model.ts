@@ -34,7 +34,16 @@ import {
   texts,
 } from "../../local-sites/kit/records.ts";
 import { BALANCE_FRESH_MS, type Balance, balanceOf, latestReading, sharesOf } from "./balance.ts";
-import { foragedOf, madeOf, type Split, type Started, splitsOf, startedOf } from "./lineage.ts";
+import {
+  type Found,
+  foragedOf,
+  foundOf,
+  madeOf,
+  type Split,
+  type Started,
+  splitsOf,
+  startedOf,
+} from "./lineage.ts";
 import { tiesByCell, tiesWithin } from "./ties.ts";
 import type { Made } from "./weave.ts";
 import type { Builder } from "./words.ts";
@@ -183,6 +192,11 @@ interface Now {
    * tie, that the map lays its cells out by (weave.ts).
    */
   readonly made: readonly Made[];
+  /**
+   * Who each cell's node found asking for it, read off its own book: said
+   * and drawn apart from `made`, and the map lays nothing out by it.
+   */
+  readonly found: readonly Found[];
   /** What each of this machine's cells split from, as its forage says. */
   readonly split: readonly Split[];
   /** Every cell the forage page lists, by its address. */
@@ -566,6 +580,7 @@ function nowOf(heard: Heard, at: number): Now {
     woven: wovenOf(heard.woven, heard.network.all(), ties),
     started: startedOf(cells, heard.forage),
     made: madeOf(cells, heard.forage),
+    found: foundOf(cells),
     split: splitsOf(heard.forage),
     foraged: foragedOf(heard.forage),
   };

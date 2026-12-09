@@ -69,6 +69,8 @@ export interface ShapeReads {
   readonly home: (cell: ShapedCell) => string;
   /** The network a cell is drawn as belonging to, if any. */
   readonly net: (cell: ShapedCell) => string | undefined;
+  /** The cell a cell's node found asking for it, if it names one. */
+  readonly found: (cell: ShapedCell) => string | undefined;
   /** The machines drawn, by name. */
   readonly machines: readonly string[];
 }
@@ -107,7 +109,11 @@ export const shapeOf = (reading: ShapedReading, reads: ShapeReads): string => {
     const asks = flag(s.standing === "asks");
     const net = reads.net(s) || "";
     const by = s.stem?.by || "";
-    parts.push(JSON.stringify(["c", s.id, s.address, reads.home(s), net, by, asks, also, where]));
+    // Who its node found asking is a line drawn or not, and moves no
+    // cell: a reading that changes that alone still draws whole.
+    const found = reads.found(s) || "";
+    const cell = ["c", s.id, s.address, reads.home(s), net, by, asks, also, where, found];
+    parts.push(JSON.stringify(cell));
   }
   for (const n of reading.shared) {
     // Ties in their own order, never by strength, so a tie growing past

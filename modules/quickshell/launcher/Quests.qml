@@ -529,10 +529,19 @@ Provider {
     // leaves the open ones matched here (`matched`).
     function search(typed) {
         const asked = Fuzzy.words(typed).join(" ");
-        searchedLast = asked;
-        if (ready.searchless || !ready.link)
+        if (ready.searchless || !ready.link) {
+            searchedLast = asked;
             return matched(typed);
+        }
         const answer = ready.search(asked);
+        // A listing from an answer held asks nothing, so it leaves the words
+        // searched last be while an ask is out. The launcher's refresh lists
+        // the words last listed, not a held key's: moved to them, the key's
+        // own answer was said as dropped, which ends no held key's wait, and
+        // the key waited out its bound with its answer come (a council,
+        // 2026-12-09). Typed back to words answered, `awaits` has moved them.
+        if (answer === null || ready.asking === "")
+            searchedLast = asked;
         if (answer !== null)
             return { rows: ready.foundRows(answer), grade: answer.keys.length > 0 ? 0 : 3 };
         const need = Fuzzy.letters(Fuzzy.words(typed));

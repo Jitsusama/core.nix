@@ -8,6 +8,8 @@
 // threw, so stepping in listed nothing (a council on #9032, 2026-12-09).
 // They're asked once and listed as any words are, the first ever stepped
 // into among them, and what one search holds is never read as another's.
+// Each keeping says the list changed, every search kept stays held, and
+// words a replacement reads specially ("$&") are said as typed.
 import qs
 import Quickshell
 import QtQuick
@@ -21,20 +23,28 @@ ShellRoot {
     // a test that throws ends as a failure, rather than leaving qs running.
     Component.onCompleted: Qt.callLater(started)
 
+    // A throw is what the fault this check is for looks like, so it's said
+    // with the case it came in and after the failures gathered before it:
+    // said alone, it named no words and threw those away (a council,
+    // 2026-12-09).
     function started() {
+        const told = { failures: [], during: "nothing yet" };
         try {
-            run();
+            run(told);
         } catch (error) {
-            console.warn(`FAIL the test threw: ${error}`);
+            for (const failure of told.failures)
+                console.warn(`FAIL ${failure}`);
+            console.warn(`FAIL the test threw after "${told.during}": ${error}`);
             Qt.exit(1);
         }
     }
 
-    function run() {
-        const failures = [];
+    function run(told) {
+        const failures = told.failures;
         let held = 0;
         const check = (what, said, meant) => {
             held += 1;
+            told.during = what;
             if (JSON.stringify(said) !== JSON.stringify(meant))
                 failures.push(
                     `${what}: said ${JSON.stringify(said)}, meant ${JSON.stringify(meant)}`);
@@ -50,11 +60,14 @@ ShellRoot {
         const members = ["constructor", "toString", "valueOf", "hasOwnProperty", "__proto__"];
         for (const words of members) {
             const before = SlackSays.asks.length;
+            const changed = search.changes;
             check(`"${words}" stepped into waits on Slack`, keys(search.found(words)), waits);
+            check(`"${words}" asked says the list changed`, search.changes, changed + 1);
             check(`"${words}" is asked of Slack`, askedFor().slice(before), [words]);
             check(`"${words}" still asked isn't asked again`,
                 [keys(search.found(words)), SlackSays.asks.length], [waits, before + 1]);
             answers({ records: [{ key: `found by ${words}` }] });
+            check(`"${words}" answered says so again`, search.changes, changed + 2);
             check(`"${words}" answered lists what was found`,
                 search.found(words).map(one => [one.key, one.steadyAs, one.count]),
                 [[`found by ${words}`, search.first, `found by ${words} by ${words}`]]);
@@ -79,23 +92,37 @@ ShellRoot {
             [keys(ending.verbs()), askedFor().slice(sofar)], [waits, ["Constructor"]]);
         check("nothing typed ends with no row", search.last("  "), null);
 
-        // Every search is still held, and each said its list changed.
-        check("the first search is still held", keys(search.found("constructor")),
-            ["found by constructor"]);
+        // Every search is still held, each keeping since having copied them
+        // all, and reading them asks nothing.
+        const keptSofar = SlackSays.asks.length;
+        check("every search kept is still held, unasked",
+            [members.map(words => keys(search.found(words))), SlackSays.asks.length],
+            [members.map(words => [`found by ${words}`]), keptSofar]);
+        // What's said in the first row's place holds its key, so the light
+        // stays where the placeholder stood.
+        const placed = rows => rows.map(one => [one.key, one.name]);
+        const again = "verb:slack:search:again";
         answers({ records: [] });
-        check("nothing found is said for the words",
-            search.found("Constructor").map(one => one.name),
-            ["nothing found for Constructor"]);
-        check("a search too busy is said over Try Again", (() => {
+        check("nothing found is said for the words, in the first row's place",
+            placed(search.found("Constructor")),
+            [[search.first, "nothing found for Constructor"]]);
+        check("a search too busy is said there, over Try Again", (() => {
             search.found("busy");
             answers({ error: { code: "too-many" } });
-            return search.found("busy").map(one => one.name);
-        })(), ["busy", "verb:slack:search:again"]);
-        check("a daemon gone is said over Try Again", (() => {
+            return placed(search.found("busy"));
+        })(), [[search.first, "busy"], [again, again]]);
+        check("a daemon gone is said there, over Try Again", (() => {
             search.found("gone");
             answers(null);
-            return search.found("gone").map(one => one.name);
-        })(), ["down", "verb:slack:search:again"]);
+            return placed(search.found("gone"));
+        })(), [[search.first, "down"], [again, again]]);
+        // Words a replacement reads specially are said as typed.
+        const special = "$& $$ $' {words}";
+        check("words a replacement reads specially are said as typed", (() => {
+            search.found(special);
+            answers({ records: [] });
+            return placed(search.found(special));
+        })(), [[search.first, `nothing found for ${special}`]]);
 
         if (failures.length > 0) {
             for (const failure of failures)

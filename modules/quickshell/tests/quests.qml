@@ -266,8 +266,14 @@ ShellRoot {
     property var dropped: []
     // How many asks Quests said its daemon left unanswered.
     property int leftSaid: 0
+    // How many answers Quests said found more.
+    property int saidFound: 0
     Connections {
         target: theQuests
+
+        function onFoundMore() {
+            root.saidFound += 1;
+        }
 
         function onLeftUnanswered() {
             root.leftSaid += 1;
@@ -563,13 +569,40 @@ ShellRoot {
                         theQuests.served.leftUnanswered();
                         expect("an ask the rows say was left unanswered is passed on",
                             root.leftSaid === leftBefore + 1, root.leftSaid - leftBefore);
-                        root.acts(laptop, prompt);
+                        root.refreshedInAHold(laptop, prompt);
                     };
                 });
             });
         } catch (error) {
             fail(error.message);
         }
+    }
+
+    // A refresh lists the words last listed, inside the wait of a key typed on from
+    // them. Listed from an answer held it asks nothing, and the key's words stay the
+    // ones searched last: moved to the refresh's, the key's own answer was said as
+    // dropped, which ends no held key's wait, so the key waited out its bound with its
+    // answer come (a council, 2026-12-09).
+    function refreshedInAHold(laptop, prompt) {
+        const foundBefore = root.saidFound;
+        const droppedBefore = root.dropped.length;
+        expect("a key's words wait on the daemon", theQuests.awaits("retune"), "they don't");
+        const relisted = names(theQuests.search("20261003").rows);
+        root.waiting = "a held key's answer";
+        root.pending = { words: "retune", then: () => {
+            root.waiting = "the first cases";
+            expect("a refresh listing answered words leaves a held key's answer said as found",
+                relisted === "Retune the prompt" && root.saidFound === foundBefore + 1
+                    && root.dropped.length === droppedBefore,
+                JSON.stringify([relisted, root.saidFound - foundBefore,
+                    root.dropped.slice(droppedBefore)]));
+            // With nothing asked, a listing of words answered is what was searched last,
+            // as any search's words are.
+            theQuests.search("20261003");
+            expect("answered words listed with nothing asked are the words searched last",
+                theQuests.searchedLast === "20261003", theQuests.searchedLast);
+            root.acts(laptop, prompt);
+        } };
     }
 
     // What Return and the right arrow do on an open quest.

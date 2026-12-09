@@ -8,7 +8,8 @@ ties is kept and which of its ties join its cells, `lineage.test.ts` who started
 each cell and what it split from, `weave.test.ts` which cell each stands by
 and that it keeps standing there while who talks most shifts,
 `asked.test.ts` that a cell stands by the cell its start said asked for it
-where that unseats no other cell, `sow.test.ts`
+where that unseats no other cell, `found.test.ts` that who a cell's
+node found asking is kept apart from that and hangs no cell, `sow.test.ts`
 that a word heard late seats each cell as one heard at once does, and that
 no other reading moves a seated cell, `groups.test.ts` where a cell in no
 network is drawn, `names.test.ts` what each cell is called,
@@ -32,7 +33,7 @@ the link new work hands the Launcher and the cell and machine its line offers,
 judging addresses by `addresses.txt` and machines' names by `machines.txt`,
 `return.test.ts` what Return on that line comes to, and
 `acts.test.ts` what a cell's drawer offers, Go to It first, and its question
-said whole; all twenty-nine run as the site builds (`mycelium-site-holds`).
+said whole; all thirty-two run as the site builds (`mycelium-site-holds`).
 `map-reads-live-test.py` proves the built page reads live through the sites' server in Chromium, from
 the realm in `node.json`, with a key of each kind pressed and the map's own
 page checks in `site-checks.js` (`mycelium-site-reads-live`).
