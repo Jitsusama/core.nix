@@ -342,3 +342,56 @@ async fn a_notice_names_a_cell_told_that_was_the_first_address_the_seat_took() {
         said[0].1
     );
 }
+
+// What a seat's connection answered to is read off its connection,
+// never off the presence the store holds, which is said past the
+// node: a starter the stored presence lists and the connection
+// never answered to reads nothing of that connection (council
+// 000063).
+#[tokio::test(start_paused = true)]
+async fn a_notice_says_nothing_of_a_name_the_stored_presence_alone_lists() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    booked(&shared);
+    lists(&shared, &holdings, &["OAR001"], None);
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    assert_eq!(said.len(), 2, "the starter and the owner: {said:?}");
+    for (to, text) in &said {
+        assert!(
+            !text.contains("connection answered to"),
+            "{to} reads nothing of the seat's connection: {text}"
+        );
+    }
+    assert_eq!(
+        says("its own connection answered to"),
+        0,
+        "and the log says nothing of it"
+    );
+}
+
+// The log's reason whole where a seat names itself as its
+// orchestrator and the book names nobody for its hold: the test
+// that read it whole went with the rule it held (council 000063).
+#[tokio::test(start_paused = true)]
+async fn a_seat_that_names_itself_where_the_book_names_nobody_is_said_so_whole() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    lists(&shared, &holdings, &[], Some("3WRKR5"));
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    assert!(said.is_empty(), "nobody is told: {said:?}");
+    assert_eq!(
+        says(
+            "nobody is told that 05f6, which hung up in the hold 5e551011, was not said \
+             again there: its last presence names no orchestrator but itself and the book \
+             no starter or owner of its hold"
+        ),
+        1,
+        "and the log says why, whole"
+    );
+}
