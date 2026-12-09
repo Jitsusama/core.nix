@@ -446,13 +446,13 @@ fn what_a_quest_left_beside_tmp_is_offered_as_found_on_a_calm_disk_and_not_dated
     use crate::survey::{DAY, find, now, real};
     use crate::survey_spares::{offers_calm, quest_at_work};
     use std::collections::BTreeSet;
-    use std::os::unix::fs::MetadataExt;
     const HOUR: f64 = 3_600.0;
     let home = tempfile::tempdir().unwrap();
     let home = real(home.path());
     let (workspace, config, aged) = quest_at_work(&home);
     let lab = aged(workspace.join("lab"), 2.0 * DAY);
-    let device = fs::metadata(&workspace).unwrap().dev();
+    // As a survey names a disk: its pool, on a Mac an APFS container.
+    let device = disk_guard::pool::pool(&workspace).unwrap();
     let (calm, reached) = (BTreeSet::from([device]), BTreeSet::new());
     let began = now();
     let (found, kept) = offers_calm(&config, began, Sizes::default(), &calm);
@@ -513,12 +513,11 @@ fn a_folder_beside_tmp_offered_as_found_and_written_since_is_kept_at_the_pass() 
     use disk_guard::host::Reclaim;
     use disk_guard::pass::{Outcome, Reclaimer};
     use std::collections::BTreeSet;
-    use std::os::unix::fs::MetadataExt;
     let home = tempfile::tempdir().unwrap();
     let home = real(home.path());
     let (workspace, config, aged) = quest_at_work(&home);
     let lab = aged(workspace.join("lab"), 2.0 * DAY);
-    let calm = BTreeSet::from([fs::metadata(&workspace).unwrap().dev()]);
+    let calm = BTreeSet::from([disk_guard::pool::pool(&workspace).unwrap()]);
     let began = now();
     let (_, kept) = offers_calm(&config, began, Sizes::default(), &calm);
     let (found, _) = offers_calm(&config, began + 3_600.0, kept, &calm);
