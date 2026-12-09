@@ -10185,9 +10185,9 @@ and the code is neither 0 nor 130, it first asks this node's
 the session, and not as `ended` and not parked, it stays: it puts
 the terminal modes back, says `"TITLE" is still listed on MACHINE,
 and its join ended with CODE.`, each quote and backslash of the
-title behind a backslash, then `Return joins it again.` and `Ctrl+C
-closes this window.`, a line each and neither wider than 40 columns,
-so what the keys do reads whole in a window however narrow and
+title behind a backslash, then `Return joins it again.` and `Ctrl+C or
+Ctrl+D closes this window.`, a line each and neither wider than 40
+columns, so what the keys do reads whole in a window however narrow and
 however long the names before them (on 9 December 2026 a window 76
 columns wide, its wrap left off by a join that was killed, showed a
 session's name and neither act, all being one line then). Each line

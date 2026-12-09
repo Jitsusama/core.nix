@@ -482,7 +482,10 @@ fn staying(title: &str, on: &str, code: i32) -> String {
 /// after the line that names its session and none wider than 40
 /// columns: a title and a machine's name run as long as they like,
 /// and what the keys do must read whole in a window however narrow.
-const ACTS: [&str; 2] = ["Return joins it again.", "Ctrl+C closes this window."];
+const ACTS: [&str; 2] = [
+    "Return joins it again.",
+    "Ctrl+C or Ctrl+D closes this window.",
+];
 
 /// Says to the person at `joining` what they may do there.
 fn acts(joining: &mut impl Joining) {
@@ -631,8 +634,9 @@ async fn outlives(joining: &mut impl Joining, settles: Duration) -> Option<Strin
 /// [stays](Joining::stays); and otherwise if the node says the session
 /// ended, or doesn't say, within `waits.settles`. A session still
 /// listed running then keeps the window, which puts the terminal back,
-/// says so and the code, then what Return and Ctrl+C do there, a line
-/// each ([`ACTS`]), and joins again at Return. Ctrl+C there ends
+/// says so and the code, then what Return does there and that Ctrl+C
+/// or Ctrl+D closes it, a line each ([`ACTS`]), and joins again at
+/// Return. Ctrl+C there ends
 /// it with [`INTERRUPTED`] whatever the try ended with, handed over
 /// as a signal or as a key: closing the window is the person's own
 /// choice, and what started the window must not read it as the
@@ -1029,7 +1033,7 @@ mod tests {
     /// What a person may do at a window that stays, said a line each
     /// after either.
     const RETURN: &str = "Return joins it again.";
-    const CTRL_C: &str = "Ctrl+C closes this window.";
+    const CLOSES: &str = "Ctrl+C or Ctrl+D closes this window.";
 
     // Joel (2026-12-09): two windows on sessions in rooms closed
     // themselves, the sessions still running, and nothing was left to
@@ -1051,7 +1055,7 @@ mod tests {
         );
         assert_eq!(
             joining.told,
-            ["(reset)", STAYS, RETURN, CTRL_C],
+            ["(reset)", STAYS, RETURN, CLOSES],
             "saying which session it was and how its join ended, on a terminal put back"
         );
         assert_eq!(
@@ -1079,7 +1083,7 @@ mod tests {
         );
         assert_eq!(
             joining.said,
-            [STAYS, RETURN, CTRL_C],
+            [STAYS, RETURN, CLOSES],
             "having said what it stayed for"
         );
         assert_eq!(joining.tried.len(), 1, "never joining again");
@@ -1115,7 +1119,7 @@ mod tests {
         assert_eq!(ended.expect("it ends"), 7, "as the join there ended");
         assert_eq!(
             joining.said,
-            [STAYS, RETURN, CTRL_C],
+            [STAYS, RETURN, CLOSES],
             "having said what it stayed for"
         );
         assert_eq!(joining.tried.len(), 1, "with nobody left to join it again");
@@ -1166,7 +1170,7 @@ mod tests {
         );
         assert_eq!(
             joining.said,
-            [STAYS, RETURN, CTRL_C],
+            [STAYS, RETURN, CLOSES],
             "saying no more than it stayed for"
         );
         assert_eq!(joining.asked, 6, "at the first ask made as it stays");
@@ -1190,7 +1194,7 @@ mod tests {
         assert_eq!(ended.expect("it ends"), 7, "as the join there ended");
         assert_eq!(
             joining.said,
-            [STAYS, RETURN, CTRL_C, "Harbour work has ended."],
+            [STAYS, RETURN, CLOSES, "Harbour work has ended."],
             "what it stayed for is taken back as soon as the node says otherwise"
         );
         assert_eq!(
@@ -1257,7 +1261,7 @@ mod tests {
         );
         assert_eq!(
             joining.said,
-            [STAYS, RETURN, CTRL_C, UNSAID, RETURN, CTRL_C],
+            [STAYS, RETURN, CLOSES, UNSAID, RETURN, CLOSES],
             "a node started again lists no session of another machine until its link \
              carries it, which closes no window that stays; but a session that ended on \
              another machine is listed no more, so what the window said of it is taken \
@@ -1294,7 +1298,7 @@ mod tests {
         assert_eq!(
             joining.said,
             [
-                STAYS, RETURN, CTRL_C, UNSAID, RETURN, CTRL_C, STAYS, RETURN, CTRL_C,
+                STAYS, RETURN, CLOSES, UNSAID, RETURN, CLOSES, STAYS, RETURN, CLOSES,
             ],
             "the last line it said is true of what the node says now, each said once"
         );
@@ -1324,6 +1328,42 @@ mod tests {
         );
     }
 
+    // A window that stays closes at Ctrl+D as at Ctrl+C, handed over
+    // as a key or as the end of what is typed, and said of Ctrl+C
+    // alone that it closes the window. Ctrl+D is what leaves a shell,
+    // so a person could close a window by a key it never named. Each
+    // line that says what closes it names both, within the 40
+    // columns such a line may take.
+    #[tokio::test(start_paused = true)]
+    async fn a_window_that_stays_names_each_key_that_closes_it() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::new()),
+            unlisted_from: Some(6),
+            ..Scripted::ending(&[(137, 0)])
+        };
+        let pressed = tokio::time::sleep(Duration::from_secs(60));
+
+        rejoin("skiff", &mut joining, Waits::default(), pressed)
+            .await
+            .expect("it ends");
+
+        let closes: Vec<&str> = (joining.said.iter().map(String::as_str))
+            .filter(|line| line.contains("closes this window"))
+            .collect();
+        assert_eq!(
+            closes.len(),
+            2,
+            "said as it stays and as the node no longer says"
+        );
+        for line in closes {
+            assert!(
+                line.contains("Ctrl+C") && line.contains("Ctrl+D"),
+                "each key that closes it is named: {line}"
+            );
+            assert!(line.chars().count() <= 40, "within 40 columns: {line}");
+        }
+    }
+
     // Joel's laptop (2026-12-09): at the 76 columns his windows open
     // at, a window that stayed showed its session's name and none of
     // what Return and Ctrl+C do, which came last in one long line.
@@ -1350,7 +1390,7 @@ mod tests {
         .expect("it ends");
 
         let said: Vec<&str> = joining.said.iter().map(String::as_str).collect();
-        let acts = ["Return joins it again.", "Ctrl+C closes this window."];
+        let acts = ["Return joins it again.", CLOSES];
         assert_eq!(
             said.get(1..3),
             Some(&acts[..]),
@@ -1911,6 +1951,84 @@ mod tests {
         );
     }
 
+    // Our council on the pins before these (000089, F9 and F15): a
+    // number is read whole wherever it stands, and each pin of that
+    // varied the key's code. These are 27 and the code of Ctrl+C in
+    // their last eight bits or their last thirty-two, and no more.
+    #[test]
+    fn a_number_that_only_ends_as_one_read_does_spells_no_close() {
+        for spelling in [
+            &b"283;5;99~"[..],
+            b"4294967323;5;99~",
+            b"27;5;4294967395~",
+            b"4294967395;5u",
+            b"99;4294967301u",
+        ] {
+            let said = String::from_utf8_lossy(spelling);
+            assert_eq!(spelt(spelling), None, "{said} closes nothing");
+        }
+    }
+
+    // The same council (F1, F7 and F16): what a spelling holds
+    // after the fields read is passed over, and a number led by
+    // noughts is read as that number. Each was held only by a test
+    // of how long a spelling is kept, which rested on one and then
+    // the other without naming either.
+    #[test]
+    fn fields_after_those_read_are_passed_over_and_noughts_lead_a_number_unread() {
+        for (spelling, key) in [
+            (&b"99;5;0u"[..], Key::CtrlC),
+            (b"100;5;1;2u", Key::Ended),
+            (b"99:67:99;5:1:9u", Key::CtrlC),
+            (b"27;5;99;0~", Key::CtrlC),
+            (b"27;5;100;;~", Key::Ended),
+            (b"099;5u", Key::CtrlC),
+            (b"0100;05u", Key::Ended),
+            (b"027;005;099~", Key::CtrlC),
+        ] {
+            let said = String::from_utf8_lossy(spelling);
+            assert_eq!(spelt(spelling), Some(key), "{said} is spelt");
+        }
+    }
+
+    // The same council (F18): a joined program can have the
+    // terminal answer into the window's input, and what such a
+    // reply opens with after its escape is not the bracket. The pin
+    // below tries a letter; these are the bytes replies use, each
+    // followed by what would spell Ctrl+C after a bracket.
+    #[test]
+    fn what_a_terminals_reply_opens_with_after_an_escape_opens_no_spelling() {
+        for opens in *b"]P_^OX" {
+            let mut reply = vec![ESCAPE, opens];
+            reply.extend_from_slice(b"[99;5u");
+            assert!(
+                heard_of(&reply).iter().all(Option::is_none),
+                "an escape and {:?} open none",
+                char::from(opens)
+            );
+        }
+    }
+
+    // The same council (F2): the test of how long a spelling is
+    // kept sizes what it types from the bound itself, so it holds
+    // at whatever the bound is. These are written out: 24 bytes
+    // after the escape are kept, and 25 are not.
+    #[test]
+    fn a_spelling_of_24_bytes_is_kept_and_one_of_25_is_not() {
+        let kept = b"\x1b[00000000000000000099;5u";
+        let long = b"\x1b[000000000000000000099;5u";
+        assert_eq!((kept.len(), long.len()), (25, 26), "each with its escape");
+        assert_eq!(
+            heard_of(kept).last(),
+            Some(&Some(Key::CtrlC)),
+            "24 bytes are kept"
+        );
+        assert!(
+            heard_of(long).iter().all(Option::is_none),
+            "25 spell no key this window knows"
+        );
+    }
+
     #[test]
     fn a_key_spelt_out_is_heard_at_the_byte_that_ends_it() {
         let said = heard_of(b"\x1b[99;5u");
@@ -1951,9 +2069,11 @@ mod tests {
     // or not the letter opened a spelling. What follows it here
     // would spell Ctrl+C had it opened one. Our council on these
     // pins (000087, F12) found that held and not that the letter
-    // ends the escape before it: a bracket after the letter opens
-    // no spelling either, and a close as a byte after it is read
-    // for itself.
+    // ends the escape before it, which the bracket after the letter
+    // holds alone: it opens no spelling. A close as a byte after
+    // the letter is read for itself, as a control byte is wherever
+    // it comes, and holds nothing of the escape (000089, F3, F8,
+    // F14 and F21).
     #[test]
     fn a_spelling_cut_short_is_dropped_and_what_cut_it_read_for_itself() {
         assert_eq!(
@@ -2011,7 +2131,7 @@ mod tests {
             heard_of(&long).iter().all(Option::is_none),
             "it is no key this window knows"
         );
-        long.push(super::CTRL_C);
+        long.push(CTRL_C);
         assert_eq!(
             heard_of(&long).last(),
             Some(&Some(Key::CtrlC)),
@@ -2034,7 +2154,7 @@ mod tests {
         assert_eq!(
             saying,
             [
-                (super::CTRL_C, Key::CtrlC),
+                (CTRL_C, Key::CtrlC),
                 (CTRL_D, Key::Ended),
                 (b'\n', Key::Return),
                 (b'\r', Key::Return)

@@ -403,7 +403,7 @@ fn a_window_stays_on_a_session_still_running_whose_join_ended_and_return_joins_i
     assert!(
         window.says(
             "\"Harbour work\" is still listed on skiff, and its join ended with 7.\r\n\
-             \r\u{1b}[KReturn joins it again.\r\n\r\u{1b}[KCtrl+C closes this window.\r\n"
+             \r\u{1b}[KReturn joins it again.\r\n\r\u{1b}[KCtrl+C or Ctrl+D closes this window.\r\n"
         ),
         "the window says which session it was and how its join ended, then what Return \
          and Ctrl+C do, a line each, and stays: {:?}",
@@ -469,7 +469,7 @@ fn ctrl_c_handed_on_as_a_key_closes_a_window_that_stays_as_ctrl_c_does() {
 
     assert!(
         window.says(
-            "its join ended with 7.\r\n\r\u{1b}[KReturn joins it again.\r\n\r\u{1b}[KCtrl+C closes this window."
+            "its join ended with 7.\r\n\r\u{1b}[KReturn joins it again.\r\n\r\u{1b}[KCtrl+C or Ctrl+D closes this window."
         ),
         "the window stays, saying how its join ended: {:?}",
         window.said
@@ -520,7 +520,7 @@ fn a_window_stays_on_a_terminal_left_answering_at_once_and_says_once_its_session
     let mut window = Window::on_a_terminal(words, true);
 
     assert!(
-        window.says("Ctrl+C closes this window."),
+        window.says("Ctrl+C or Ctrl+D closes this window."),
         "the window stays: {:?}",
         window.said
     );
@@ -528,7 +528,7 @@ fn a_window_stays_on_a_terminal_left_answering_at_once_and_says_once_its_session
     assert!(
         window.says(
             "This machine's node no longer says whether \"Harbour work\" runs on skiff; it may \
-             have ended.\r\n\r\u{1b}[KReturn joins it again.\r\n\r\u{1b}[KCtrl+C closes this window.\r\n"
+             have ended.\r\n\r\u{1b}[KReturn joins it again.\r\n\r\u{1b}[KCtrl+C or Ctrl+D closes this window.\r\n"
         ),
         "it is there still, no key read, and takes back what it said: {:?}",
         window.said
@@ -575,7 +575,7 @@ fn ends_as_its_terminal_goes(command: Command) -> Option<std::process::ExitStatu
     let until = Instant::now() + PATIENCE;
     let mut said = String::new();
     let mut some = [0u8; 1024];
-    while !said.contains("Ctrl+C closes this window.") {
+    while !said.contains("Ctrl+C or Ctrl+D closes this window.") {
         let left = until.saturating_duration_since(Instant::now());
         let left = Timespec {
             tv_sec: i64::try_from(left.as_secs()).unwrap_or(0),
@@ -698,7 +698,7 @@ fn a_window_stays_on_a_terminal_left_answering_nothing_where_nothing_is_typed() 
 
     assert!(
         window.says(
-            "its join ended with 7.\r\n\r\u{1b}[KReturn joins it again.\r\n\r\u{1b}[KCtrl+C closes this window."
+            "its join ended with 7.\r\n\r\u{1b}[KReturn joins it again.\r\n\r\u{1b}[KCtrl+C or Ctrl+D closes this window."
         ),
         "the window stays, saying how its join ended: {:?}",
         window.said
@@ -785,7 +785,7 @@ fn a_window_that_stays_on_a_terminal_left_raw_starts_each_line_at_its_left_edge(
 
     let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
 
-    let before = window.said_before("Ctrl+C closes this window.\n");
+    let before = window.said_before("Ctrl+C or Ctrl+D closes this window.\n");
     let before = before.expect("the window stays");
     assert!(
         before.ends_with(
@@ -879,7 +879,7 @@ fn a_return_typed_before_a_window_says_it_stays_joins_nothing() {
     asks.recv_timeout(PATIENCE)
         .expect("the window asks whether its session runs");
     window.press("\r");
-    let before = window.said_before("Ctrl+C closes this window.");
+    let before = window.said_before("Ctrl+C or Ctrl+D closes this window.");
     let before = before.expect("the window stays");
     assert!(
         before.contains("its join ended with 7.") && !before.contains("joined by"),
@@ -905,7 +905,7 @@ fn ctrl_c_spelt_out_as_let_go_closes_no_window_that_stays() {
     let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
 
     assert!(
-        window.says("Ctrl+C closes this window."),
+        window.says("Ctrl+C or Ctrl+D closes this window."),
         "the window stays: {:?}",
         window.said
     );
@@ -917,7 +917,7 @@ fn ctrl_c_spelt_out_as_let_go_closes_no_window_that_stays() {
         window.said
     );
     assert!(
-        window.says("Ctrl+C closes this window."),
+        window.says("Ctrl+C or Ctrl+D closes this window."),
         "it stays again as that join ends: {:?}",
         window.said
     );
@@ -952,7 +952,7 @@ fn ctrl_c_handed_on_as_a_key_before_a_window_says_it_stays_closes_it() {
         window.said
     );
     assert!(
-        !window.said.contains("Ctrl+C closes this window."),
+        !window.said.contains("Ctrl+C or Ctrl+D closes this window."),
         "closed while it found out, it never said it stays: {:?}",
         window.said
     );
@@ -975,7 +975,7 @@ fn ctrl_c_spelt_out_by_a_keyboard_protocol_closes_a_window_that_stays() {
     let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
 
     assert!(
-        window.says("Ctrl+C closes this window."),
+        window.says("Ctrl+C or Ctrl+D closes this window."),
         "the window stays: {:?}",
         window.said
     );
@@ -1002,7 +1002,7 @@ fn ctrl_c_spelt_out_with_its_modifiers_first_closes_a_window_that_stays() {
     let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
 
     assert!(
-        window.says("Ctrl+C closes this window."),
+        window.says("Ctrl+C or Ctrl+D closes this window."),
         "the window stays: {:?}",
         window.said
     );
@@ -1031,7 +1031,7 @@ fn ctrl_c_spelt_out_under_a_lock_closes_a_window_that_stays_and_with_shift_does_
     let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
 
     assert!(
-        window.says("Ctrl+C closes this window."),
+        window.says("Ctrl+C or Ctrl+D closes this window."),
         "the window stays: {:?}",
         window.said
     );
@@ -1043,7 +1043,7 @@ fn ctrl_c_spelt_out_under_a_lock_closes_a_window_that_stays_and_with_shift_does_
         window.said
     );
     assert!(
-        window.says("Ctrl+C closes this window."),
+        window.says("Ctrl+C or Ctrl+D closes this window."),
         "it stays again as that join ends: {:?}",
         window.said
     );
@@ -1072,11 +1072,7 @@ fn ctrl_c_typed_at_a_join_that_never_read_it_closes_no_window_that_stays() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let go = dir.path().join("go");
     // The join waits to be told to end, so the key is typed at it.
-    let join = format!(
-        "stty -isig -icanon -echo\nmkfifo '{go}'\nprintf 'typing'\nread -r end < '{go}' && printf 'told to %s' \"$end\"\nexit 7",
-        go = go.display()
-    );
-    stand_ins_ending(dir.path(), 1, &join);
+    stand_ins_ending(dir.path(), 1, &join_told_to_end(&go));
     let node = dir.path().join("work.sock");
     node_listing_harbour_work(&node);
 
@@ -1086,14 +1082,13 @@ fn ctrl_c_typed_at_a_join_that_never_read_it_closes_no_window_that_stays() {
     window.press("\u{3}");
     let _open = told_to_end(&go);
 
+    // Read from what the window said before it stays, so a join
+    // that went before it was told fails here at once and not after
+    // the wait for words that never come (000089, F20).
+    let before = window.said_before("Ctrl+C or Ctrl+D closes this window.");
     assert!(
-        window.says("told to end"),
-        "the join ran until it was told, past the key: {:?}",
-        window.said
-    );
-    assert!(
-        window.says("Ctrl+C closes this window."),
-        "the window stays: {:?}",
+        (before.as_deref()).is_some_and(|before| before.contains(TOLD_TO_END)),
+        "the join ran until it was told, past the key, and the window stays: {before:?}, {:?}",
         window.said
     );
     window.press("\u{3}");
@@ -1116,7 +1111,7 @@ fn a_spelling_too_long_closes_nothing_and_ctrl_c_as_a_key_inside_one_closes() {
     let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
 
     assert!(
-        window.says("Ctrl+C closes this window."),
+        window.says("Ctrl+C or Ctrl+D closes this window."),
         "the window stays: {:?}",
         window.said
     );
@@ -1128,7 +1123,7 @@ fn a_spelling_too_long_closes_nothing_and_ctrl_c_as_a_key_inside_one_closes() {
         window.said
     );
     assert!(
-        window.says("Ctrl+C closes this window."),
+        window.says("Ctrl+C or Ctrl+D closes this window."),
         "it stays again as that join ends: {:?}",
         window.said
     );
@@ -1152,7 +1147,7 @@ fn ctrl_c_spelt_out_with_hyper_or_meta_held_closes_no_window_that_stays() {
     let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
 
     assert!(
-        window.says("Ctrl+C closes this window."),
+        window.says("Ctrl+C or Ctrl+D closes this window."),
         "the window stays: {:?}",
         window.said
     );
@@ -1166,7 +1161,7 @@ fn ctrl_c_spelt_out_with_hyper_or_meta_held_closes_no_window_that_stays() {
         window.said
     );
     assert!(
-        window.says("Ctrl+C closes this window."),
+        window.says("Ctrl+C or Ctrl+D closes this window."),
         "it stays again as that join ends: {:?}",
         window.said
     );
@@ -1198,7 +1193,7 @@ fn one_key_closes_a_window_that_stays_on_a_terminal_left_waiting_for_three() {
     let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
 
     assert!(
-        window.says("Ctrl+C closes this window."),
+        window.says("Ctrl+C or Ctrl+D closes this window."),
         "the window stays: {:?}",
         window.said
     );
@@ -1228,7 +1223,7 @@ fn ctrl_d_at_a_window_that_stays_on_a_terminal_read_by_the_line_closes_it_as_ctr
     let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
 
     assert!(
-        window.says("Ctrl+C closes this window."),
+        window.says("Ctrl+C or Ctrl+D closes this window."),
         "the window stays: {:?}",
         window.said
     );
@@ -1260,7 +1255,7 @@ fn ctrl_d_handed_on_as_a_key_closes_a_window_that_stays_as_ctrl_c_does() {
     let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
 
     assert!(
-        window.says("Ctrl+C closes this window."),
+        window.says("Ctrl+C or Ctrl+D closes this window."),
         "the window stays: {:?}",
         window.said
     );
@@ -1294,7 +1289,7 @@ fn ctrl_d_spelt_out_by_either_keyboard_protocol_closes_a_window_that_stays() {
         let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
 
         assert!(
-            window.says("Ctrl+C closes this window."),
+            window.says("Ctrl+C or Ctrl+D closes this window."),
             "the window stays: {:?}",
             window.said
         );
@@ -1308,6 +1303,22 @@ fn ctrl_d_spelt_out_by_either_keyboard_protocol_closes_a_window_that_stays() {
         );
         assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
     }
+}
+
+/// What a join that waits to be told to end says once it is told
+/// ([`join_told_to_end`]), in the word [`told_to_end`] writes it.
+const TOLD_TO_END: &str = "told to end";
+
+/// The script of a join that leaves the terminal handing keys on as
+/// bytes, says `typing` and then waits on the fifo `go` it makes,
+/// says what it was told there and ends with 7. It is written here
+/// alone, beside what tells it and what its tests read of it (our
+/// council on these pins, 000089, F6).
+fn join_told_to_end(go: &Path) -> String {
+    format!(
+        "stty -isig -icanon -echo\nmkfifo '{go}'\nprintf 'typing'\nread -r end < '{go}' && printf 'told to %s' \"$end\"\nexit 7",
+        go = go.display()
+    )
 }
 
 /// Tells the join that waits on the fifo `go` to end. The fifo is
@@ -1355,7 +1366,7 @@ fn ctrl_d_handed_on_as_a_key_before_a_window_says_it_stays_closes_it() {
         window.said
     );
     assert!(
-        !window.said.contains("Ctrl+C closes this window."),
+        !window.said.contains("Ctrl+C or Ctrl+D closes this window."),
         "closed while it found out, it never said it stays: {:?}",
         window.said
     );
@@ -1371,11 +1382,7 @@ fn ctrl_d_typed_at_a_join_that_never_read_it_closes_no_window_that_stays() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let go = dir.path().join("go");
     // The join waits to be told to end, so the key is typed at it.
-    let join = format!(
-        "stty -isig -icanon -echo\nmkfifo '{go}'\nprintf 'typing'\nread -r end < '{go}' && printf 'told to %s' \"$end\"\nexit 7",
-        go = go.display()
-    );
-    stand_ins_ending(dir.path(), 1, &join);
+    stand_ins_ending(dir.path(), 1, &join_told_to_end(&go));
     let node = dir.path().join("work.sock");
     node_listing_harbour_work(&node);
 
@@ -1385,14 +1392,13 @@ fn ctrl_d_typed_at_a_join_that_never_read_it_closes_no_window_that_stays() {
     window.press("\u{4}");
     let _open = told_to_end(&go);
 
+    // Read from what the window said before it stays, so a join
+    // that went before it was told fails here at once and not after
+    // the wait for words that never come (000089, F20).
+    let before = window.said_before("Ctrl+C or Ctrl+D closes this window.");
     assert!(
-        window.says("told to end"),
-        "the join ran until it was told, past the key: {:?}",
-        window.said
-    );
-    assert!(
-        window.says("Ctrl+C closes this window."),
-        "the window stays: {:?}",
+        (before.as_deref()).is_some_and(|before| before.contains(TOLD_TO_END)),
+        "the join ran until it was told, past the key, and the window stays: {before:?}, {:?}",
         window.said
     );
     window.press("\u{4}");
@@ -1414,7 +1420,7 @@ fn a_control_byte_that_says_nothing_closes_no_window_that_stays() {
     let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
 
     assert!(
-        window.says("Ctrl+C closes this window."),
+        window.says("Ctrl+C or Ctrl+D closes this window."),
         "the window stays: {:?}",
         window.said
     );
@@ -1426,7 +1432,7 @@ fn a_control_byte_that_says_nothing_closes_no_window_that_stays() {
         window.said
     );
     assert!(
-        window.says("Ctrl+C closes this window."),
+        window.says("Ctrl+C or Ctrl+D closes this window."),
         "it stays again as that join ends: {:?}",
         window.said
     );
