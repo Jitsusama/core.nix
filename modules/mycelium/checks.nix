@@ -6651,7 +6651,11 @@ onLinux {
           # src/node/rested.rs and every file of src/lend
           # are unchanged. src/main.rs changes in the
           # comments of two flags, `--eases-onto` and
-          # `--eases-onto-file`, and no other line.
+          # `--eases-onto-file`, and no other line, so
+          # `held`, `dials` and `given` and each line that
+          # says `rests_links` or `keeps_copies` are the
+          # same; what easing onto a machine means there is
+          # said in the record over `frame Start`.
           # src/link/mod.rs changes above its tests in one
           # line, which names a new file,
           # src/link/too_old.rs, and in the comments of
@@ -6665,14 +6669,21 @@ onLinux {
           # there, find the lines they found at 30b97ba2
           # and no other, and the four lines of
           # src/node/mod.rs above its tests that say
-          # `dialled(` are the same, each the same. So
-          # what is said above of rests and of who a link
-          # lends to stands there as at 30b97ba2, on the
-          # same premise, that no file of core hands a
-          # node `--rests-links` or `--ssh-keeps-copies`,
-          # held by no check. What else that lock changes
-          # is said, as far as it was read, in the record
-          # over `frame Start`. What
+          # `dialled(` are the same, each the same. Every
+          # line of src outside its test files that says
+          # `at_rest` is the same by file and text, 111 at
+          # each lock, so the search for a line that asks a
+          # rest of `at_rest` finds what it found;
+          # `rest_look` and `rest_links` are the same line
+          # for line; and the one line of src/node/mod.rs
+          # that starts `rest_links` is the same. So what
+          # is said above of rests and of who a link lends
+          # to stands there as at 30b97ba2, on the same
+          # premise, that no file of core hands a node
+          # `--rests-links` or `--ssh-keeps-copies`, held
+          # by no check. What else that lock changes is
+          # said, as far as it was read, in the records
+          # over `frame Start` and over `frame Stood`. What
           # else is held is which calls hand the
           # word as true unasked: the test's answer below and the
           # two read after it, each from the last line of the
@@ -10683,13 +10694,22 @@ onLinux {
         # session away to ease its machine leaves out each
         # of the person's own machines outside the cloud,
         # each machine that has not said its room lately
-        # and each cordoned one, where one of the
-        # person's own could take a session before, with
-        # no cloud ground heard, within its limits and
-        # uncordoned; cloud ground that takes one still
-        # goes before any worker. It adds no machine to
-        # those a session
-        # may be carried to. src/node/mod.rs was read in
+        # and each cordoned one. Before, one of the
+        # person's own that took the session went first
+        # where the best cloud ground was unheard,
+        # saturated, over a limit or cordoned, or where
+        # there was none; and cloud ground unheard or
+        # cordoned still took one where none of theirs
+        # went first. What a worker unheard or cordoned
+        # was let before was not read. Cloud ground that
+        # takes one still goes before any worker, and
+        # where neither takes one nothing is carried. It
+        # adds no machine to those a session may be
+        # carried to. Core's words for `easesOnto`, in
+        # modules/mycelium/eases.nix, said the node may
+        # always carry to the realm's own machines; they
+        # change with this record to the realm's own
+        # ground in the cloud. src/node/mod.rs was read in
         # each line it changes above its tests, and what
         # those lines call was not. By the lines read: of
         # `carryFailedSteps` a carry's line keeps only
@@ -10700,8 +10720,9 @@ onLinux {
         # start is asked (`CarryStarts`); an agent's start
         # shaped as the arrival of a session this node
         # kept a carry of, and the arrival of no carry it
-        # kept, names nobody its starter, which the log
-        # and the start's line say
+        # kept, named nobody its starter before and names
+        # nobody now, and the log and the start's line
+        # now say so; no line read refuses such a start
         # (`arrives_matching_no_carry`, with
         # src/node/starts.rs, read the same way); a
         # holder is not told its session never had a
@@ -10718,26 +10739,42 @@ onLinux {
         # src/share/exchange.rs changes, read in each line
         # it changes above its tests, by the lines read
         # for the machine that keeps copies: a file whose
-        # state in the
-        # ledger is not of the text the disk holds,
-        # deleted or written again since, stays home from
-        # it until a look has entered what the disk
-        # holds, which the next look does, hashing the
-        # file whatever its size and time say
-        # (`said_as_it_stands`, `late_entered`);
-        # `a_view_says` goes by the disk alone and no
-        # longer by the ledger.
-        # `least_sent`, `for_keeper` and `body_stays` are
-        # the same line for line, and
-        # src/node/document/mod.rs is unchanged.
-        # src/node/link_end.rs changes, read: the refusal
-        # of a link's end that is not judged the person's
-        # ends with the step that judged it so. Not read:
-        # the tests; the other files that lock changes in
-        # src, those of src/hold, src/node/nowhere and
-        # src/node/worker and src/rejoin.rs among them;
-        # what the runs named here call; and, as before,
-        # whether a harness core builds says
+        # state in the ledger is not of the text the disk
+        # holds, deleted or written again since, stays
+        # home from it until a look has entered what the
+        # disk holds, which the next look does, hashing
+        # the file whatever its size and time say
+        # (`said_as_it_stands`, `late_entered`); which
+        # files wait so is kept with what the node keeps
+        # of that link (`Keeper`).
+        # `a_view_says` no longer reads the ledger: of a
+        # file not on disk it answers that a view says
+        # it, where it did so only once the ledger held
+        # it deleted or held nothing of it, and what the
+        # ledger holds is weighed apart, in
+        # `said_as_it_stands`. `least_sent`, `for_keeper`
+        # and `body_stays` are the same line for line,
+        # and src/node/document/mod.rs is unchanged. As
+        # at 30b97ba2, no file of core names
+        # `--ssh-keeps-copies`, searched again, so no
+        # link of a node core starts is that machine's,
+        # which no check holds. src/node/link_end.rs
+        # changes, read: the refusal of a link's end that
+        # is not judged the person's ends with the step
+        # that judged it so; it refuses where it refused,
+        # reading the listing of processes once more for
+        # the step, and who hears the refusal was not
+        # read. Not read: the
+        # tests; the files that lock changes in src that
+        # no record here names, those of src/hold,
+        # src/node/nowhere and src/node/worker and
+        # src/rejoin.rs among them; what the runs named
+        # here call; how long a file stays home from the
+        # machine that keeps copies, or what a node
+        # started again makes of one that waited; what a
+        # node at another lock makes of a carry's line or
+        # a start's line as this one writes them; and, as
+        # before, whether a harness core builds says
         # `carryFailedSteps`.
         "frame Start"
         "frame Steer"
@@ -10972,7 +11009,11 @@ onLinux {
         # src/link/too_old.rs, a new file read whole, and
         # are the words they were; src/link/beside.rs
         # takes the words of two refusals from there the
-        # same way, read, each as it was. The search for
+        # same way, read, each as it was. In both files
+        # the lines that decide each refusal are
+        # unchanged; one of the three is told whether the
+        # end is in its node, which it read for itself
+        # before. The search for
         # an asker more, made again over both mains,
         # finds at 0e700f48 the lines it found at
         # 30b97ba2, the same by file and text, and no
