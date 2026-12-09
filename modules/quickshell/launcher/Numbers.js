@@ -13,12 +13,17 @@
 // ignores the locale's.
 .pragma library
 
-const bases = {
+// The bases by the names they're asked in. The table has no prototype, since
+// it's read by the word typed after "in", "to" or "as", which can name a
+// member every object has: in a plain one "constructor" read as Object
+// itself, a base of no digits, and "255 in constructor" threw (a council,
+// 2026-12-09).
+const bases = Object.assign(Object.create(null), {
     hex: 16, hexadecimal: 16,
     dec: 10, decimal: 10,
     oct: 8, octal: 8,
     bin: 2, binary: 2
-};
+});
 const prefixes = { 16: "0x", 8: "0o", 2: "0b", 10: "" };
 const names = { 16: "hex", 8: "octal", 2: "binary", 10: "decimal" };
 // The digits the maths gives a whole number in, by base.
