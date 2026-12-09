@@ -82,13 +82,15 @@ How this repository keeps Joel's repository standard:
   must be kept as passed at the pull's own head before it merges,
   built once as `nix-offload there github:Jitsusama/mycelium/HEAD
   checks.x86_64-linux.mycelium-tests-pass-in-dev` with the head's full
-  sha, about 16 minutes on a shared room. Start it at the head before
-  the tip is made, and make the tip once the tests are within a few
-  minutes of their end: a pass of the checks at a tip carries for
-  fifteen minutes, which the tests outlast. The gate says what a tip
-  owes of them before the checks it lacks. A head never changes, so
-  that pass stands however main moves; a folder joins `src/share`
-  there once a red at main is traced to it.
+  sha, about 16 minutes on a shared room. Start it at the head as it
+  is pushed, and make the tip once the tests have passed: a pass of
+  the checks at a tip carries for fifteen minutes, which the tests
+  outlast, and `merge-train.sh make` asks the gate first and makes
+  no train whose head owes them, saying that command, so no check
+  is built at a tip that would wait on them. The gate says what a
+  tip owes of them before the checks it lacks as it lands, too. A
+  head never changes, so that pass stands however main moves; a
+  folder joins `src/share` there once a red at main is traced to it.
   A head that is only `git revert -m 1` of one merge on main's own
   line owes no tests where it leaves `src/share` as main held it
   before that merge and as main came to hold it since the branch
