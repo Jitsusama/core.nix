@@ -3502,14 +3502,22 @@ fn bundled() -> String {
     )
 }
 
-/// The GitHub repository a remote's URL names, `owner/name`.
+/// The GitHub repository a remote's URL names, `owner/name`, each of
+/// letters, digits, `-`, `_` and `.` alone, as GitHub's names are. It
+/// goes unquoted into what a builder's shell runs, and a tree's config
+/// says whatever the tree's writer chose, so a name the shell would read
+/// as more than a name is no repository's.
 fn github_of(url: &str) -> Option<String> {
     let path = url
         .strip_prefix("https://github.com/")
         .or_else(|| url.strip_prefix("git@github.com:"))
         .or_else(|| url.strip_prefix("ssh://git@github.com/"))?;
     let path = path.trim_end_matches('/').trim_end_matches(".git");
-    (path.split('/').count() == 2 && !path.starts_with('/')).then(|| path.to_owned())
+    let named = |part: &str| {
+        let plain = |letter: char| letter.is_ascii_alphanumeric() || "-_.".contains(letter);
+        !part.is_empty() && part.chars().all(plain)
+    };
+    (path.split('/').count() == 2 && path.split('/').all(named)).then(|| path.to_owned())
 }
 
 /// What the caller's environment may say of where a repository's files
@@ -12127,6 +12135,27 @@ mod tests {
         }
         assert_eq!(github_of("https://delta.example/o/r"), None);
         assert_eq!(github_of("https://github.com/o"), None);
+        assert_eq!(
+            github_of("https://github.com/an-owner/.a_name.nix").as_deref(),
+            Some("an-owner/.a_name.nix"),
+            "a name of GitHub's own letters wasn't taken"
+        );
+        // The name goes unquoted into a builder's shell.
+        for url in [
+            "https://github.com/o/r; touch owned",
+            "https://github.com/o/r$(touch owned)",
+            "https://github.com/o/r`id`",
+            "https://github.com/o/r&id",
+            "https://github.com/o /r",
+            "https://github.com//r",
+            "https://github.com/o/r\nid",
+        ] {
+            assert_eq!(
+                github_of(url),
+                None,
+                "a remote a shell would read as more than a name was taken: {url:?}"
+            );
+        }
     }
 
     #[test]
