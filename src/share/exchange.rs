@@ -8714,10 +8714,13 @@ impl Exchange {
     /// time say, and names each in `changed` so this look judges it
     /// again: one written again is said as the disk holds it, and
     /// one come back to what the ledger held is said as it was. One
-    /// that can't be read now is left as it is held, and stays home
-    /// as any such file does. Where the ledger can't be held or kept
-    /// they wait for the next look, and where the quest is shared no
-    /// longer they are let go.
+    /// that can't be read now is left as it is held and is owed to
+    /// the look after, and so until it can. A record that waits to
+    /// move aside is neither read nor said, so none of its files is
+    /// entered and they are let go. Where the ledger can't be held
+    /// or kept they all wait for the next look, and where the quest
+    /// is shared no longer, or stops ([`Self::stopped`]), they are
+    /// let go.
     fn late_entered(
         &mut self,
         ledgers: &Ledgers,
@@ -8729,25 +8732,38 @@ impl Exchange {
         let Some(late) = late else {
             return Ok(ledger);
         };
-        let enter = || -> io::Result<Option<Arc<Ledger>>> {
+        let enter = || -> io::Result<Option<(Arc<Ledger>, BTreeSet<String>)>> {
             let mut held = ledgers.hold(id)?;
             if !ledgers.shares(id) {
                 return Ok(None);
             }
             let quest = self.quest(id, &held.ledger);
-            let mut entered = false;
-            for shared in late.iter().filter_map(|key| shared_of(key)) {
-                let sight = held.ledger.rescan_one(&quest, &shared, &self.machine);
-                entered |= !matches!(sight, Ok(Sight::Same) | Err(_));
+            let (mut entered, mut unread) = (false, BTreeSet::new());
+            for key in &late {
+                let read = shared_of(key)
+                    .filter(|shared| !(held.ledger.aside && shared.place == Place::Record));
+                let Some(shared) = read else {
+                    continue;
+                };
+                match held.ledger.rescan_one(&quest, &shared, &self.machine) {
+                    Ok(Sight::Same) => {}
+                    Ok(_) => entered = true,
+                    Err(_) => {
+                        unread.insert(key.clone());
+                    }
+                }
             }
             if entered {
                 held.keep()?;
             }
-            Ok(Some(Arc::new(held.ledger)))
+            Ok(Some((Arc::new(held.ledger), unread)))
         };
         match enter() {
-            Ok(Some(kept)) => {
+            Ok(Some((kept, unread))) => {
                 changed.extend(late);
+                if let (false, Some(keeper)) = (unread.is_empty(), self.untaken.keeper.as_mut()) {
+                    keeper.late.insert(id.to_owned(), unread);
+                }
                 Ok(kept)
             }
             Ok(None) => Ok(ledger),
@@ -9078,6 +9094,9 @@ impl Exchange {
     /// person stopped here is kept on ([`Exchange::stopped_holds`]).
     fn stopped(&mut self, id: &str, why: &str) {
         self.unsaid.remove(id);
+        if let Some(keeper) = self.untaken.keeper.as_mut() {
+            keeper.late.remove(id);
+        }
         self.too_large.remove(id);
         self.handed.remove(id);
         self.spent_owed.remove(id);
@@ -23274,6 +23293,163 @@ mod tests {
             said(&mut near),
             Some(hash(second)),
             "one come back to what the ledger holds is owed to the next look all the same"
+        );
+    }
+
+    // Our council on the change that owed such a file to the next
+    // look (000049, F1, F18, F23): one that couldn't be read at
+    // that one look dropped out of what was owed, and nothing
+    // hashed it once it could be read.
+    #[test]
+    fn a_file_home_as_parted_that_cannot_be_read_is_owed_until_it_can() {
+        use std::os::unix::fs::PermissionsExt as _;
+        const PLAN: &str = "record/plans/PLAN-20261118-UNREAD.md";
+        let (first, second) = ("# A plan as it was first\n", "# A plan as it now reads\n");
+        let hash = |text: &str| Some(content(text.as_bytes()).hash);
+        let said = |near: &mut Exchange| {
+            let all = states_said(near);
+            all.get(PLAN).map(|state| state.hash.clone())
+        };
+        let (kestrel, wren) = (Machine::new("kestrel"), Machine::new("wren"));
+        kestrel.write("README.md", "# Shared\n");
+        written_long_since(&kestrel, "plans/PLAN-20261118-UNREAD.md", first);
+        share(&kestrel, QUEST);
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        assert_eq!(said(&mut near), Some(hash(first)), "said as first written");
+        written_long_since(&kestrel, "plans/PLAN-20261118-UNREAD.md", second);
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        assert_eq!(said(&mut near), None, "home as parted");
+        let plan = kestrel.places.quests.join(QUEST);
+        let plan = plan.join("plans/PLAN-20261118-UNREAD.md");
+        let moded = |mode: u32| {
+            fs::set_permissions(&plan, fs::Permissions::from_mode(mode)).expect("set");
+        };
+        moded(0o000);
+        assert_eq!(said(&mut near), None, "home while it can't be read");
+        moded(0o644);
+        assert_eq!(
+            said(&mut near),
+            Some(hash(second)),
+            "entered and said at the first look that can read it"
+        );
+    }
+
+    // Our council on the same change (000049, F13, F16, F27): what
+    // was owed outlived a stop of its quest, and the look that paid
+    // it read a record that waits to move aside, which is neither
+    // read nor said, and entered its file as a change made here.
+    #[test]
+    fn a_record_that_waits_to_move_aside_is_not_read_for_a_file_left_home_before() {
+        const PLAN: &str = "record/plans/PLAN-20261118-WAITED.md";
+        let (first, second) = ("# A plan as it was first\n", "# A plan as it now reads\n");
+        let (kestrel, wren) = (Machine::new("kestrel"), Machine::new("wren"));
+        let skiff = Machine::new("skiff");
+        kestrel.write("README.md", "# Live here\n");
+        written_long_since(&kestrel, "plans/PLAN-20261118-WAITED.md", first);
+        share(&kestrel, QUEST);
+        let mut kept = kestrel.exchange(&wren).for_keeper();
+        assert!(states_said(&mut kept).contains_key(PLAN), "said at first");
+        written_long_since(&kestrel, "plans/PLAN-20261118-WAITED.md", second);
+        let mut kept = kestrel.exchange(&wren).for_keeper();
+        assert!(
+            !states_said(&mut kept).contains_key(PLAN),
+            "home as parted, and owed to the next look"
+        );
+        // The quest stops here as a machine stops it, with no look
+        // of that link between, and skiff shares its own of the
+        // name, of which kestrel hears only that it does: kestrel's
+        // record waits.
+        kestrel.places.ledgers().end(QUEST).expect("ended");
+        skiff.write("README.md", "# Shared\n");
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        near.watch.hear_anything();
+        for say in near.look().expect("skiff looks") {
+            if matches!(say, Say::Shares { .. }) {
+                far.hear(say).expect("kestrel hears");
+            }
+        }
+        let waits = kestrel.places.ledgers().read(QUEST).expect("read");
+        assert!(waits.aside, "kestrel's record waits to move aside");
+        states_said(&mut kept);
+        let ledger = kestrel.places.ledgers().read(QUEST).expect("read");
+        let entered = ledger.files.get(PLAN).and_then(|entry| entry.hash.clone());
+        assert_ne!(
+            entered,
+            Some(content(second.as_bytes()).hash),
+            "the record that waits is not read, so its plan is entered as no change made here"
+        );
+    }
+
+    // Our council on the change that owed such a file to the next
+    // look (000049, F10, F21, F29): its test heard a change ahead
+    // of every look, and the look a running node gives such a file
+    // is one that heard nothing, since its size and time say
+    // nothing of it.
+    #[test]
+    fn a_file_home_as_parted_is_entered_and_said_at_a_look_that_heard_nothing() {
+        const PLAN: &str = "record/plans/PLAN-20261118-SILENT.md";
+        let (first, second) = ("# A plan as it was first\n", "# A plan as it now reads\n");
+        let (kestrel, wren) = (Machine::new("kestrel"), Machine::new("wren"));
+        kestrel.write("README.md", "# Shared\n");
+        written_long_since(&kestrel, "plans/PLAN-20261118-SILENT.md", first);
+        share(&kestrel, QUEST);
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        assert!(states_said(&mut near).contains_key(PLAN), "said at first");
+        written_long_since(&kestrel, "plans/PLAN-20261118-SILENT.md", second);
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        assert!(
+            !states_said(&mut near).contains_key(PLAN),
+            "home as parted at the link's first look"
+        );
+        let says = near.look().expect("it looks, having heard nothing");
+        let said = says.into_iter().find_map(|say| match say {
+            Say::Holds { quest, mut files } if quest == QUEST => files.remove(PLAN),
+            _ => None,
+        });
+        assert_eq!(
+            said.and_then(|state| state.hash),
+            Some(content(second.as_bytes()).hash),
+            "the look after says it as the disk holds it, though nothing was heard"
+        );
+    }
+
+    // Our council on the same change (000049, F8, F17): both texts
+    // of its test were ones a view says, so nothing held that a
+    // file entered by the look after is judged again by the disk,
+    // and stays home where its text is one a view keeps.
+    #[test]
+    fn a_file_home_as_parted_and_entered_as_a_text_a_view_keeps_stays_home() {
+        const PLAN: &str = "record/plans/PLAN-20261118-TURNED.md";
+        let password = "clone https://kestrel:hunter2@forge.example/nest\n";
+        let plain = |opens: &str| format!("{opens}{}\n", " ".repeat(password.len() - 9));
+        let (first, second) = (plain("# A plan"), plain("# B plan"));
+        let (kestrel, wren) = (Machine::new("kestrel"), Machine::new("wren"));
+        kestrel.write("README.md", "# Shared\n");
+        written_long_since(&kestrel, "plans/PLAN-20261118-TURNED.md", &first);
+        share(&kestrel, QUEST);
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        assert!(states_said(&mut near).contains_key(PLAN), "said at first");
+        written_long_since(&kestrel, "plans/PLAN-20261118-TURNED.md", &second);
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        assert!(
+            !states_said(&mut near).contains_key(PLAN),
+            "home as parted, and owed to the next look"
+        );
+        written_long_since(&kestrel, "plans/PLAN-20261118-TURNED.md", password);
+        let kept = Some(content(password.as_bytes()).hash);
+        for look in ["the look that enters it", "the look after"] {
+            let said = states_said(&mut near);
+            assert!(
+                !said.contains_key(PLAN) && said.values().all(|state| state.hash != kept),
+                "at {look} it stays home and its hash is said of no file: {said:?}"
+            );
+        }
+        let ledger = kestrel.places.ledgers().read(QUEST).expect("read");
+        assert_eq!(
+            ledger.files.get(PLAN).and_then(|entry| entry.hash.clone()),
+            kept,
+            "though the ledger holds it as the disk does"
         );
     }
 
