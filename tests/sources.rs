@@ -1,9 +1,9 @@
 //! What the crate's sources may not hold, read from the sources alone.
 //!
 //! A test that reads the source alone lives here: it calls no code of
-//! the crate, so it builds in seconds, and the checks a merge waits for
-//! run this file beside the command's tests (nix/checks.nix), where the
-//! library's own tests are left for main.
+//! the crate, so beside a build of the command's tests it adds seconds,
+//! and the checks a merge waits for run this file beside those tests
+//! (nix/checks.nix), where the library's own tests are left for main.
 
 use std::path::{Path, PathBuf};
 
@@ -208,6 +208,9 @@ fn the_guard_reads_the_code_on_both_sides_of_the_tests() {
 
 /// Whether `line`, a line of a source, reads the crate's sources: it
 /// names the folder cargo builds from, or takes a Rust file in as text.
+/// Those two spellings alone, each on one line: a read by a path from
+/// the folder a test runs in, by `file!()`, or by a taking-in whose
+/// path is on the line after, is not seen.
 fn reads_the_source(line: &str) -> bool {
     let takes_in = ["include_str!(", "include_bytes!("];
     line.contains("CARGO_MANIFEST_DIR")
@@ -237,8 +240,10 @@ fn no_test_under_src_reads_the_source() {
         .collect();
     assert!(
         reading.is_empty(),
-        "a test that reads the source alone lives in tests/sources.rs, \
-         which the checks a merge waits for run: {reading:#?}"
+        "these lines under src name the folder cargo builds from or take a \
+         Rust file in as text: a test that reads the source alone lives in \
+         tests/sources.rs, which the checks a merge waits for run: \
+         {reading:#?}"
     );
 }
 

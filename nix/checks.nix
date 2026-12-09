@@ -284,8 +284,12 @@ let
     # library and no other under tests/ runs here: those are left for
     # main as before (scripts/merge-gate.sh). A run in which cargo
     # ran none of either fails, since a run of no test ends as a pass
-    # does, and so does a tree without tests/sources.rs. They find on
-    # their path what the package gives its tests wherever they run.
+    # does, and that refusal says the result lines it read and how
+    # many counted; a tree without tests/sources.rs fails sooner, as
+    # tests that did not build. Each of the two runs though the other
+    # fails, so a red names the tests that failed in both, eight of
+    # them at most, and each one's result line. They find on their
+    # path what the package gives its tests wherever they run.
     # On a Mac it asks to be built
     # outside Nix's sandbox, as every check that runs tests does there
     # (nix/package.nix says what the sandbox refuses); no gate asks a
@@ -310,7 +314,7 @@ let
             if wait "$building"; then
               cat "$built"
               CARGO_TARGET_DIR=$TMPDIR/command-tests CARGO_PROFILE_DEV_DEBUG=0 \
-                cargo test --bin mycelium --test sources --offline 2>&1 | tee "$ran" || tests=1
+                cargo test --bin mycelium --test sources --offline --no-fail-fast 2>&1 | tee "$ran" || tests=1
             else
               cat "$built"
               tests=2
@@ -322,11 +326,16 @@ let
             if [ "$tests" = 2 ]; then
               echo "mycelium-passes-clippy: the command's tests or the sources' did not build, as cargo's lines above say"
             elif [ "$tests" = 1 ]; then
-              grep -E '^test .* \.\.\. FAILED$|^test result: ' "$ran" | sed -n '1,8p' || true
-              echo "mycelium-passes-clippy: the run of the command's tests and the sources' did not end clean; those that failed are named again above"
-            elif [ "$(grep -Ec '^test result: ok\. [1-9][0-9]* passed; 0 failed' "$ran")" != 2 ]; then
-              echo "mycelium-passes-clippy: cargo's result lines do not count a test passed of the command's and one of the sources', which proves nothing of them"
-              tests=1
+              grep -E '^test .* \.\.\. FAILED$' "$ran" | sed -n '1,8p' || true
+              grep -E '^test result: ' "$ran" || true
+              echo "mycelium-passes-clippy: the run of the command's tests and the sources' did not end clean; those that failed, eight at most, and each result line cargo said are said again above"
+            else
+              counted=$(grep -Ec '^test result: ok\. [1-9][0-9]* passed; 0 failed' "$ran" || true)
+              if [ "$counted" != 2 ]; then
+                grep -E '^test result: ' "$ran" || true
+                echo "mycelium-passes-clippy: $counted of cargo's result lines count a test passed, each it said being said again above, where the command's and the sources' make two, which proves nothing of them"
+                tests=1
+              fi
             fi
             if [ "$lints" != 0 ] || [ "$tests" != 0 ]; then
               exit 1
