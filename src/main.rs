@@ -9650,10 +9650,12 @@ fn joined_on(realm: &str, socket: &Path, joined: Far<'_>, waits: rejoin::Waits) 
         };
         ssh.there(&joins)
     } else {
-        // Words a node served before it kept SSH alive itself are kept
-        // alive here, so an open window needs no new words.
-        rejoin::kept_alive(words)
+        words
     };
+    // Words a node served before it kept SSH alive itself are kept
+    // alive here, so an open window needs no new words; and either
+    // is bound in connecting here, which no node serves.
+    let words = rejoin::kept_alive(words);
     let mut over = rejoin::Over {
         words,
         node: socket.to_owned(),

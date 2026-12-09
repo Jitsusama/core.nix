@@ -88,11 +88,22 @@ pub fn served(on: &str, joins: &[String], there: Vec<String>) -> Vec<String> {
         .collect()
 }
 
-/// `words` that join over SSH, with [`KEPT_ALIVE`]'s options given
-/// after `ssh` where the words give none of that name, so a way that
-/// dies unsaid ends within seconds and is joined again, even by words a
-/// node served before it gave them itself. Words that run anything but
-/// `ssh` are as they are.
+/// What bounds how long SSH has to reach a machine and open its
+/// session with it, where the words that join give no bound of their
+/// own: the bound a node's own asks over SSH carry. A try begun while
+/// the way is down then ends as a dropped way does within seconds,
+/// and the next follows it, where it waited as long as the system
+/// lets a connection wait, minutes after the way was back (Joel's
+/// home, 9 December 2026). A machine slower than this to answer is
+/// tried again too, where it was waited for.
+const CONNECTS_WITHIN: &str = "ConnectTimeout=5";
+
+/// `words` that join over SSH, with [`KEPT_ALIVE`]'s options and
+/// [`CONNECTS_WITHIN`] given after `ssh` where the words give none of
+/// that name, so a way that dies unsaid ends within seconds and is
+/// joined again, and a try into a way that is down ends too, even by
+/// words a node served before it gave them itself. Words that run
+/// anything but `ssh` are as they are.
 #[must_use]
 pub fn kept_alive(mut words: Vec<String>) -> Vec<String> {
     let ssh = words.first().is_some_and(|program| {
@@ -115,6 +126,7 @@ pub fn kept_alive(mut words: Vec<String>) -> Vec<String> {
         .collect();
     let adding: Vec<String> = KEPT_ALIVE
         .iter()
+        .chain([&CONNECTS_WITHIN])
         .filter(|option| !given.contains(&named(option)))
         .flat_map(|option| ["-o".to_owned(), (*option).to_owned()])
         .collect();
