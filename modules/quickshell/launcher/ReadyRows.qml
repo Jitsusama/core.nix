@@ -598,9 +598,9 @@ Scope {
     // answer before, so a key costs no round trip behind another; `search` gives only an answer
     // to what's typed now, though one to words typed over is held, as Emoji shows what it found
     // while what's typed on from them is asked. Its words are null until an answer comes, and
-    // again once the rows change or the search ends. The rows it found that the watch never
-    // served come with it, each made as the place makes a row (`foundMade`) and let go with the
-    // answer.
+    // again once the rows change or go undrawn, the search ends or a daemon says hello. The
+    // rows it found that the watch never served come with it, each made as the place makes a
+    // row (`foundMade`) and let go with the answer.
     property var found: Found.foundOf(null, null)
     readonly property var foundMade: ({})
     // The last few answers that aren't `found`, by their words: one `found` gave way to, and
@@ -780,6 +780,11 @@ Scope {
         function onTold(answer) {
             if (answer?.id !== "hello")
                 return;
+            // What was found was the daemon before's finding: one come back that serves the
+            // same rows moves none, so nothing else let its answers go, and words typed
+            // back to were listed from them with the new daemon never asked (a council,
+            // 2026-12-09).
+            ready.letFoundGo();
             // Before what was lost is asked again: held as refusing still, the daemon
             // would be left unasked of it.
             ready.searchesAgain("said hello");
@@ -808,6 +813,16 @@ Scope {
     // typed next is asked anew, inside a row as at home, so an answer to
     // what was typed inside one is let go too (typedAgain).
     function ended() {
+        searchOver();
+        typedAgain();
+    }
+
+    // The search's own half of an ending, which the rows going undrawn bring about by
+    // themselves: Programs, Code and Capture never say their search ended, so what they
+    // found and the answers kept beside it stood for the shell's life, and words typed at a
+    // later opening were listed from them unasked, a file deleted since among them (the
+    // same council).
+    function searchOver() {
         letFoundGo();
         onTheirWay.clear();
         asking = "";
@@ -815,7 +830,6 @@ Scope {
         reasked = "";
         lostTwice = "";
         searchesEnded += 1;
-        typedAgain();
     }
 
     // What was found let go, as rows moving under it ask it again, with the answers kept
@@ -1829,9 +1843,7 @@ Scope {
         }
         saying = {};
         filling = null;
-        lost = null;
-        reasked = "";
-        lostTwice = "";
+        searchOver();
         typedLost = null;
         typedReasked = "";
     }
