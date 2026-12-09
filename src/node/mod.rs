@@ -7781,19 +7781,6 @@ fn made_for_another(to: &str, address: &str) -> String {
     )
 }
 
-/// What a carry `by` made of `address`, to ease its machine, is
-/// refused with where `to` was made for `address` itself and
-/// agent-rooms doesn't name it ([`Shared::carry_floor`]): by the
-/// carry as it is judged, and to its look, which then leaves `to`
-/// out for that session.
-fn made_for_its_own(to: &str, address: &str, by: &str) -> String {
-    format!(
-        "{to} was made for {address} and isn't named in {}, and the start that carries it \
-         there is {by}'s own, which that make wasn't for, so {address} isn't carried there",
-        made::AGENT_ROOMS
-    )
-}
-
 /// Why `address` isn't carried to `there`, where a taint it carries
 /// refuses a carried session's arrival outright: one of effect
 /// `never` that it declares, that its measures give or that this
@@ -16564,8 +16551,8 @@ impl<S: Store> Shared<S> {
     /// more among its machines, each with why, for what its look can't
     /// read in the realm: a quest a person took back from the machine
     /// ([`Self::taken_back_from`]), which is a file read, and a room
-    /// made for one asker, the session's own make among them, that
-    /// agent-rooms doesn't name ([`Self::carry_floor`]). The carry
+    /// made for another asker that agent-rooms doesn't name
+    /// ([`Self::carry_floor`]). The carry
     /// refuses each before it is kept, in these words, so the look is
     /// told and tries the next machine.
     fn eased_to_no_more(&self, (here, machines): &Bound) -> ease::KeptFrom {
@@ -16575,7 +16562,7 @@ impl<S: Store> Shared<S> {
                 let taken = quest
                     .as_deref()
                     .and_then(|quest| self.taken_back_from(quest, to));
-                let why = taken.or_else(|| self.carry_floor(to, address, true).err());
+                let why = taken.or_else(|| self.carry_floor(to, address).err());
                 if let Some(why) = why {
                     kept.entry(id.clone()).or_default().insert(to.clone(), why);
                 }
@@ -18836,7 +18823,7 @@ impl<S: Store> Shared<S> {
         if to == self.machine {
             return Err(format!("{address} already runs on {to}"));
         }
-        let floor = self.carry_floor(to, &address, matches!(for_whom, ForWhom::Itself))?;
+        let floor = self.carry_floor(to, &address)?;
         let ran = self.fence_carried_in(target, for_whom, &address).await?;
         let kind = ran.map(|kind| kind.max(floor));
         let there = self
@@ -20599,14 +20586,17 @@ impl<S: Store> Shared<S> {
     /// machine `asked` names and `asked` is word for word the arrival
     /// of a carry this node kept ([`Self::carries_arriving`], within
     /// [`ARRIVES_PLACED_WITHIN`]), those booked for the address that
-    /// carry's line names, the asker the carry was judged by as it
-    /// was kept ([`Self::carry_fenced_at_least`]), where that machine
+    /// carry's line names, its session's as this node read it at
+    /// the keep, where that machine
     /// is booked for it: a room for agents that another's make
     /// booked is opened by no line. An ordered carry's arrival is
     /// held to the cell its words name, whoever asks it, and never
     /// to the person; the person's only where the person asks
     /// (`persons`), as no ordered one. The log says each start
-    /// placed so.
+    /// that may be placed so, before placement decides, so its line
+    /// can stand before a refusal: said only of a start that is such
+    /// an arrival, names one machine its asker's bookings don't
+    /// take and finds such a line, so once at most a start asked.
     ///
     /// A carry asks its start once the session it carries has ended,
     /// and one the node carries on with no client at all, so who asks
@@ -20656,8 +20646,8 @@ impl<S: Store> Shared<S> {
             return admits;
         };
         said!(
-            "the arrival of {} on {to} is placed as {address}, which the carry this node kept \
-             of it names, since {to} is booked for no start of who asks it",
+            "the arrival of {:?} on {to} may be placed as {address}, which the carry this node \
+             kept of it names, since {to} is booked for no start of who asks it",
             arrives.session
         );
         Admits::Asker(address)
@@ -25240,29 +25230,14 @@ impl<S: Store> Shared<S> {
     }
 
     /// [`Self::carry_fenced_at_least`], or why `to` takes no carry of
-    /// `address`: one asked, or one this node makes to ease `itself`.
-    /// Its own carry is refused, before it is kept, to a room the
-    /// session's own make booked, which an asked carry takes it to
-    /// as it runs, and its look is told the same. It was refused so
-    /// that its start, which the node asks itself as nobody a make
-    /// knows ([`Self::asker_of_a_make`]), wasn't refused there once
-    /// the session had ended here. That start is placed as its
-    /// session now ([`Self::admits_arriving`]), and the refusal
-    /// stands until the node's own carry is shown end to end.
-    fn carry_floor(
-        &self,
-        to: &str,
-        address: &str,
-        itself: bool,
-    ) -> Result<crate::declared::Kind, String> {
-        let floor = self
-            .carry_fenced_at_least(to, address)
-            .ok_or_else(|| made_for_another(to, address))?;
-        let booked = self.lock().booked.contains_key(to);
-        if itself && booked && !self.book.agent_rooms().contains(to) {
-            return Err(made_for_its_own(to, address, &ease::by(&self.machine)));
-        }
-        Ok(floor)
+    /// `address`, one asked or one this node makes to ease itself.
+    /// A room the session's own make booked takes either as it
+    /// runs: the start that arrives there, which a node carrying on
+    /// asks with no client, is placed as that session
+    /// ([`Self::admits_arriving`]).
+    fn carry_floor(&self, to: &str, address: &str) -> Result<crate::declared::Kind, String> {
+        self.carry_fenced_at_least(to, address)
+            .ok_or_else(|| made_for_another(to, address))
     }
 
     /// The fence a session carried to `to` by `address` runs in there at
@@ -37823,16 +37798,158 @@ esac
         );
     }
 
-    // Our council on the head that told the look of the stop (9
-    // December 2026): the start a node asks for its own carry is asked
-    // as nobody a make knows, so placement gives it no machine booked
-    // here but a room agent-rooms names. A room the carried session's
-    // own make booked was taken as its own by the look and the carry
-    // alike, kept and told, and its start then refused: the session
-    // would have ended here and started nowhere. Both refuse it
-    // before the keep; named in agent-rooms, it is chosen.
+    /// Books tern, by a make of `skiff`'s, for HARBOR, and links it as
+    /// [`tern_starting_one`] does, a room that says it takes carries
+    /// and starts them, as a worker lent by a make must to be
+    /// carried to.
+    async fn harbours_own_tern_starting_one(
+        skiff: &Shared<Memory>,
+        dir: &Path,
+    ) -> tokio::task::JoinHandle<()> {
+        let stays = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24 * 40);
+        let mut made = made_by("/usr/bin/lend", "tern", stays);
+        made.asker = Some("HARBOR".to_owned());
+        skiff.book_for(&made);
+        let mut tern = paid_room("tern", &["remote"]);
+        let said = tern.declared.as_mut().expect("declared");
+        said.takes_carries = true;
+        said.starts_carried = crate::declared::StartsCarried::Yes;
+        tern_starting_one(skiff, dir, tern).await
+    }
+
+    /// Has tern say it holds each file of HARBOR's quest that
+    /// `skiff`'s ledger has looked at, as a room's node does once a
+    /// share has crossed. A room a make booked is reached by a
+    /// worker's link, so a carry to it asks no start until it says it
+    /// holds the done file, and the stand-in tern here takes no file.
+    fn tern_says_it_holds_harbours(skiff: &Shared<Memory>) {
+        let places = skiff.shares_to_carry().expect("it shares its quests");
+        let quest = "QEST-20261115-HARBOR";
+        let Ok(mut held) = places.ledgers().hold(quest) else {
+            return;
+        };
+        // Looked at here first, as the node's watch of the quest does.
+        let shared = places.quest(quest, &held.ledger);
+        if held.ledger.scan(&shared, &skiff.hostname).is_err() {
+            return;
+        }
+        let all = held.ledger.states();
+        held.ledger.theirs.insert("tern".to_owned(), all);
+        held.keep().expect("what tern says is kept");
+    }
+
+    /// HARBOR's session leaves its work in `handover`, as its harness
+    /// does once told; the carry `skiff` carries on asks its start of
+    /// tern, whose stand-in in `dir` answers that it began; and it is
+    /// heard standing there, so its carry ends. The start as it was
+    /// relayed to tern.
+    async fn harbour_lands_on_tern(skiff: &Shared<Memory>, dir: &Path, handover: &Path) -> Value {
+        let socket = dir.join("skiff").join("work.sock");
+        writes_since(
+            &handover.join("s-harbour.done.json"),
+            r#"{"session":"s-harbour"}"#,
+        );
+        let relayed = || relayed_to(dir, "tern");
+        comes_of_looking("its start is asked of tern", || {
+            tern_says_it_holds_harbours(skiff);
+            !relayed().is_empty()
+        })
+        .await;
+        comes_of_looking("its start is kept here", || {
+            !starts_written(&socket).is_empty()
+        })
+        .await;
+        let there = json!({"session": "s-harbour", "addresses": ["harbor"], "groups": [],
+                           "busy": true, "state": "working",
+                           "at": jiff::Timestamp::now().to_string()});
+        skiff.store.start_elsewhere("s-harbour", "tern", there);
+        skiff.read_sessions();
+        comes_of_looking("its carry ends", || carry_timed(&socket)).await;
+        relayed()[0]["Relayed"]["start"].clone()
+    }
+
+    // The node owner's term for lifting the refusal of the node's own
+    // carry (9 December 2026), and our council's row that no test
+    // drove it: a session's carry of itself to a room its own make
+    // booked, from the keep to the session standing there. Its line
+    // is kept by the node's own judging, never by a test's hand; its
+    // session leaves; the node, carrying on with no client, asks the
+    // start, which is placed as the address that line names; and the
+    // carry ends with nothing failed.
     #[tokio::test]
-    async fn a_node_easing_itself_carries_none_to_a_room_its_sessions_make_booked() {
+    async fn a_sessions_own_carry_lands_it_in_the_room_its_own_make_booked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (shared, handover) = easing_a_room_beside_a_room(&socket).await;
+        let _stops = Stops(shared.stopped.clone());
+        let _tern = harbours_own_tern_starting_one(&shared, dir.path()).await;
+        let sessions = shared.lock().state.sessions();
+        let target = sessions
+            .iter()
+            .find(|one| easing::id(one) == "s-harbour")
+            .expect("HARBOR's session stands here");
+        let carried = shared
+            .own_carrys_quest(target, "HARBOR")
+            .expect("its quest is read");
+        let vouched = Vouched {
+            by: By::Agent(crate::declared::Kind::Strict),
+            charged: Some("s-harbour".to_owned()),
+            unfenced: None,
+            sprouted_from: None,
+        };
+        let said = json!({"act": ordered::ACT, "to": "tern", "why": "skiff is short of memory"});
+        shared
+            .carry_its_own(
+                (&sessions, target, None),
+                ("HARBOR", &said),
+                carried,
+                vouched,
+                None,
+            )
+            .await
+            .expect("its carry is kept and told");
+        let line = carry_kept(&socket);
+        assert_eq!(
+            (&line["by"], &line["address"], &line["itself"], &line["to"]),
+            (
+                &json!("HARBOR"),
+                &json!("HARBOR"),
+                &json!(true),
+                &json!("tern")
+            ),
+            "kept as carried by itself to tern: {line}"
+        );
+        let start = harbour_lands_on_tern(&shared, dir.path(), &handover).await;
+        let words: Vec<&str> = start["command"]
+            .as_array()
+            .expect("a command")
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        assert_eq!(
+            (&start["work"]["needs"][0], &words[8..]),
+            (
+                &json!({"machine": "tern"}),
+                &["HARBOR", "skiff is short of memory"][..]
+            ),
+            "its arrival is asked of tern as HARBOR's own carry: {start}"
+        );
+        assert_eq!(
+            carries_kept(&socket).len(),
+            1,
+            "nothing failed, so nothing is kept beside its line"
+        );
+    }
+
+    // The node owner's word of 9 December 2026: the node's own carry
+    // to a room its session's own make booked was refused before it
+    // was kept, since its start, asked as nobody a make knows, would
+    // have been refused there. That start is placed as its session
+    // now, so the refusal gave nothing, and a session's own room is
+    // where its move off a loaded machine should go: the look
+    // chooses such a room.
+    #[tokio::test]
+    async fn a_node_easing_itself_chooses_the_room_its_sessions_own_make_booked() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let (shared, _handover) = easing_a_room_beside_a_room(&socket).await;
@@ -37847,31 +37964,57 @@ esac
             said.takes_carries = true;
             said.starts_carried = crate::declared::StartsCarried::Yes;
         };
-        let why = "tern was made for HARBOR and isn't named in agent-rooms, and the start that \
-                   carries it there is node@skiff's own, which that make wasn't for, so HARBOR \
-                   isn't carried there";
-        let none = last_look_beside(&shared, &[], paid).await;
-        let left_out = format!("harbor: \"{why}\"");
-        assert!(
-            none["choice"] == "nothing"
-                && none["why"]
-                    .as_str()
-                    .is_some_and(|said| said.starts_with(&left_out)),
-            "{none}"
-        );
-        let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
-        assert_eq!(
-            (&acted["refused"], &acted["kept"]),
-            (&json!(why), &json!(false)),
-            "refused before anything is kept: {acted}"
-        );
-        assert_eq!(carries_kept(&socket), Vec::<Value>::new(), "none is kept");
-        fs::write(socket.with_file_name(made::AGENT_ROOMS), "tern\n").expect("named");
         let chose = last_look_beside(&shared, &[], paid).await;
         assert_eq!(
-            (&chose["choice"], &chose["to"]),
-            (&json!("carry"), &json!("tern")),
-            "named for agents, it is chosen: {chose}"
+            (&chose["choice"], &chose["to"], &chose["session"]),
+            (&json!("carry"), &json!("tern"), &json!("s-harbour")),
+            "made for HARBOR, it is chosen for HARBOR's session: {chose}"
+        );
+    }
+
+    // The same word: the carry the node makes of a session to the
+    // room that session's own make booked is kept, by the node's own
+    // name, and carried on from the keep to the session standing
+    // there. Its start, asked by the node with no client, is placed
+    // as the address its line names.
+    #[tokio::test]
+    async fn a_nodes_own_carry_lands_a_session_in_the_room_its_own_make_booked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (shared, handover) = easing_a_room_beside_a_room(&socket).await;
+        let _stops = Stops(shared.stopped.clone());
+        let _tern = harbours_own_tern_starting_one(&shared, dir.path()).await;
+        let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
+        assert_eq!(
+            (&acted["would"], &acted["refused"]),
+            (&json!(false), &Value::Null),
+            "the carry is made: {acted}"
+        );
+        let line = carry_kept(&socket);
+        assert_eq!(
+            (&line["by"], &line["address"], &line["to"]),
+            (&json!("node@skiff"), &json!("HARBOR"), &json!("tern")),
+            "kept by the node's own name, of HARBOR, to tern: {line}"
+        );
+        let start = harbour_lands_on_tern(&shared, dir.path(), &handover).await;
+        let words: Vec<&str> = start["command"]
+            .as_array()
+            .expect("a command")
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        assert_eq!(
+            (&start["work"]["needs"][0], &words[8..]),
+            (
+                &json!({"machine": "tern"}),
+                &["node@skiff", "skiff is over"][..]
+            ),
+            "its arrival is asked of tern as the node's own carry: {start}"
+        );
+        assert_eq!(
+            carries_kept(&socket).len(),
+            1,
+            "nothing failed, so nothing is kept beside its line"
         );
     }
 
@@ -37986,8 +38129,8 @@ esac
                 let _stops = Stops(shared.stopped.clone());
                 assert!(
                     matches!(
-                        shared.carry_floor("tern", "HARBOR", false),
-                        Ok(crate::declared::Kind::None)
+                        shared.carry_fenced_at_least("tern", "HARBOR"),
+                        Some(crate::declared::Kind::None)
                     ),
                     "an asked carry of HARBOR there is let through as it runs (booked: {booked:?})"
                 );
@@ -38229,34 +38372,66 @@ esac
     // ordered it, and nothing held them from naming the person, so an
     // agent wording the person's carry's arrival as an ordered one
     // was placed by the person's line, which only the person's own
-    // asking may be.
+    // asking may be. In capitals too, our council (000211) held:
+    // the kept line's match folds case, so the guard must.
     #[tokio::test]
     async fn an_agent_wording_the_persons_carry_as_ordered_is_placed_by_no_line() {
         let agent = By::Agent(crate::declared::Kind::Fence);
-        for arriving in ["s-harbour", HARBOURS_QUEST] {
+        let cases = [
+            ("s-harbour", "person"),
+            (HARBOURS_QUEST, "person"),
+            ("s-harbour", "PERSON"),
+            ("s-harbour", "Person"),
+        ];
+        for (arriving, worded) in cases {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
             let _stops = Stops(shared.stopped.clone());
             keeps_harbours_carry(&shared, "person", "tern", jiff::SignedDuration::ZERO);
-            let answer = harbours_arrival_answered(&shared, agent, Some("person"), arriving).await;
+            let answer = harbours_arrival_answered(&shared, agent, Some(worded), arriving).await;
             assert!(
                 answer.starts_with("refused: nowhere: ")
                     && relayed_to(dir.path(), "tern").is_empty(),
-                "tern takes no start of {arriving} an agent says the person ordered: {answer}"
+                "tern takes no start of {arriving} an agent says {worded} ordered: {answer}"
+            );
+        }
+    }
+
+    // Our council (000211): nothing held the start the tightening
+    // must still place, the person's arrival in a room its line's
+    // own address booked that agent-rooms names too.
+    #[tokio::test]
+    async fn the_persons_arrival_starts_in_its_sessions_own_room_named_for_agents_too() {
+        for arriving in ["s-harbour", HARBOURS_QUEST] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
+            let _stops = Stops(shared.stopped.clone());
+            let socket = dir.path().join("skiff").join("work.sock");
+            fs::write(socket.with_file_name(made::AGENT_ROOMS), "tern\n").expect("named");
+            keeps_harbours_carry(&shared, "person", "tern", jiff::SignedDuration::ZERO);
+            let answer = harbours_arrival_answered(&shared, By::Person, None, arriving).await;
+            assert!(
+                answer.starts_with("Started(") && relayed_to(dir.path(), "tern").len() == 1,
+                "tern, HARBOR's own room though named for agents, takes the start of \
+                 {arriving} the person asks: {answer}"
             );
         }
     }
 
     // Our council (000210): nothing said that a start was placed as
     // another address than its asker's, so nobody reading the log
-    // of a room's start could tell why it was let in.
+    // of a room's start could tell why it was let in. And the next
+    // (000211): the line said «is placed» before placement had
+    // decided, so it stood before a refusal as before a start, and
+    // left its session unquoted; it is said once, and never where
+    // the line found names another address than the booking's.
     #[tokio::test]
-    async fn the_log_says_each_start_placed_as_the_address_its_carry_named() {
+    async fn the_log_says_once_each_arrival_its_carrys_address_may_place() {
         let agent = By::Agent(crate::declared::Kind::Fence);
-        let placed = "the arrival of s-harbour on tern is placed as HARBOR, which the carry \
-                      this node kept of it names, since tern is booked for no start of who \
-                      asks it";
-        for (booked, says) in [(Some("HARBOR"), true), (None, false)] {
+        let placed = "the arrival of \"s-harbour\" on tern may be placed as HARBOR, which the \
+                      carry this node kept of it names, since tern is booked for no start of \
+                      who asks it";
+        for (booked, says) in [(Some("HARBOR"), 1), (Some("QUAY"), 0), (None, 0)] {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let (shared, _tern) = carrying_to_tern(dir.path(), booked).await;
             let _stops = Stops(shared.stopped.clone());
@@ -38264,15 +38439,20 @@ esac
             let before = crate::lines::said().len();
             let answer =
                 harbours_arrival_answered(&shared, agent, Some("HARBOR"), "s-harbour").await;
-            assert!(
+            assert_eq!(
                 answer.starts_with("Started("),
-                "its start is asked: {answer}"
+                booked != Some("QUAY"),
+                "booked for {booked:?}, its start is asked unless another booked tern: {answer}"
             );
             let logged = crate::lines::said();
+            let times = logged[before..]
+                .iter()
+                .filter(|line| line.as_str() == placed);
             assert_eq!(
-                logged[before..].iter().any(|line| line == placed),
+                times.count(),
                 says,
-                "booked for {booked:?}, the log says it only where it placed it so: {:?}",
+                "booked for {booked:?}, the log says it once, only where its line may place \
+                 it: {:?}",
                 &logged[before..]
             );
         }

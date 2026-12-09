@@ -9198,14 +9198,13 @@ still given by it, and one a person narrowed to read there is given
 to write, as by any carry. The look leaves out, for an unfenced
 session, a machine that would refuse its start in the agent fence,
 and for any session a machine its quest was taken back from and a
-room made for one asker that agent-rooms doesn't name, and tries the
+room made for another asker that agent-rooms doesn't name, and tries the
 next; it leaves out every machine for a session whose quest a person
 stopped sharing here, and chooses no carry while the stop of agents'
 starts stands.
-The room a session's own make booked is such a room too, until the
-node's own carry there is shown end to end: it is refused before it
-is kept, though the start of a carry kept there is placed as its
-session.
+The room a session's own make booked is no such room: the node's
+own carry takes its session there as an asked one does, and the
+start it asks there is placed as that session.
 
 The carry-on lives in the node's memory and waits an hour for the
 session to leave. Where the node is stopped by then, or the session
@@ -12136,11 +12135,14 @@ and the person's carry's only where the person asks it. The room a
 session's own make booked so takes the start of that session
 carried there, and of its quest's trees, and no start besides; a
 room for agents that another's make booked is opened by no such
-line. A carry to such a room that the person or an orchestrator
-asks is still refused at its look, before anything is kept, and the
-node's own before it is kept. That places the start alone: a room
+line. A carry to a room its session's own make booked and
+agent-rooms doesn't name, that the person or an orchestrator asks,
+is still refused at its look, before anything is kept; the
+node's own is kept, as the session's own is. That places the start
+alone: a room
 stopped meanwhile is started again, and a machine made, only for
-who asks. The log says each start placed so. The record of carries
+who asks. The log says each start that may be placed so, before
+placement decides. The record of carries
 is the node's own, which any session on its account can write, so
 this fences habit as the booking does.
 `agent-rooms` is written by whatever
