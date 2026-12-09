@@ -1,8 +1,9 @@
-//! What a press that resumes says in the journal of a stop's record
-//! that couldn't be read: no press ends it, and it may stand whatever
-//! the press answers, which the answer of a press that resumed another
-//! stop doesn't say. A press on the unread stop itself is refused,
-//! and its answer says so by a code of its own.
+//! What a press that resumes or widens says in the journal of a
+//! stop's record that couldn't be read: no press ends it, and it may
+//! stand whatever the press answers, which the answer of a press that
+//! resumed another stop doesn't say. A resume or a widen pressed on
+//! the unread stop itself is refused, and its answer says so by a
+//! code of its own; any other verb pressed on it is refused as gone.
 
 use super::*;
 
@@ -185,7 +186,7 @@ fn a_resume_that_couldnt_be_kept_is_said_ahead_of_what_went_unread() {
 }
 
 #[test]
-fn a_press_beside_stops_that_couldnt_be_listed_is_unread_and_says_a_stop_may_stand() {
+fn a_resume_or_a_widen_beside_stops_that_couldnt_be_listed_at_all_says_a_stop_may_stand() {
     let dir = state("unread-folder");
     asked(&dir, &["everything"]);
     fs::remove_dir(dir.join("stops")).expect("the stops' folder taken away");
@@ -222,9 +223,9 @@ fn a_press_beside_stops_that_couldnt_be_listed_is_unread_and_says_a_stop_may_sta
             "a resume or a widen pressed on any key of a stop's shape then finds no \
              row and is refused as unread, by a message naming the row alone, with \
              the journal warned of the folder, whether or not a stop was ever kept \
-             by that key, since any stop's record may be in a folder that didn't \
-             list; every other verb, and a key of no stop's shape, is refused as \
-             gone and warns of nothing: {verb} on {key}"
+             by that key, since any stop's record may be in a folder that gave no \
+             listing at all; every other verb, and a key of no stop's shape, is \
+             refused as gone and warns of nothing: {verb} on {key}"
         );
     }
     let _ = fs::remove_dir_all(&dir);
