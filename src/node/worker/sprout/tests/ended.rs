@@ -299,23 +299,57 @@ async fn a_lane_beside_that_two_sessions_claim_is_sent_to_end_for_no_starter() {
     let ends = room.asks.ending_as("tern", "7e7e7e7e", None);
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
     sprouts(&room, asked).await.expect("it sprouts on tern");
-    lane_present(&room.store, "tern", "7e7e7e7e", false);
-    let mut twin = presence("lane-twin", "TWIN01");
-    twin[crate::mesh::HELD_AS] = json!("7e7e7e7e");
-    room.store.start_elsewhere("lane-twin", "tern", twin);
+    // The rooms' fixture stands the lane's own session on tern.
+    twin_claims_it(&room);
     answers_to(&room, "4UHC5Q");
     let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
-    assert_eq!(
-        ended["Err"],
-        "7e7e7e7e is held on tern, and more than one session there claims it, so this \
-         node's book can't say which of them 4UHC5Q started, and nothing is ended",
-        "{ended}"
-    );
+    assert_eq!(ended["Err"], SHARED, "{ended}");
     assert_eq!(ended_for(&ends), vec![], "and tern is asked nothing");
     assert!(
         !room.lost.end_relayed("tern", "7e7e7e7e"),
         "so no end is noted as relayed"
     );
+}
+
+/// What 4UHC5Q is refused of the lane it sprouted on tern while two
+/// sessions there claim it.
+const SHARED: &str = "7e7e7e7e is held on tern, and more than one session there claims it, so \
+                      this node's book can't say which of them 4UHC5Q started, and nothing is \
+                      ended: only the person ends it, from a machine they work on";
+
+/// Stands a second session on tern in the hold of the lane sprouted
+/// there, beside the one the rooms' fixture stands.
+fn twin_claims_it(room: &Shared<Memory>) {
+    let mut twin = presence("lane-twin", "TWIN01");
+    twin[crate::mesh::HELD_AS] = json!("7e7e7e7e");
+    room.store.start_elsewhere("lane-twin", "tern", twin);
+}
+
+// KP0L6A (f67a8843, 9 December 2026) and our council 000037: a room's
+// cell refused so has only the person left to end that lane, and
+// nothing told the person: the refusal named nobody who could end it
+// and the log said "two claim it" whatever their count, naming none.
+// The refusal names the person, and the log says who asked, from
+// which hold, of which lane and room, and which sessions claim it.
+#[tokio::test]
+async fn a_shared_lanes_refused_end_is_said_in_the_log_with_who_claims_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let ends = room.asks.ending_as("tern", "7e7e7e7e", None);
+    let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
+    sprouts(&room, asked).await.expect("it sprouts on tern");
+    twin_claims_it(&room);
+    answers_to(&room, "4UHC5Q");
+    let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
+    assert_eq!(ended["Err"], SHARED, "{ended}");
+    let line = "4UHC5Q in 5e551011 asked to end 7e7e7e7e on tern, refused: 2 sessions there \
+                claim it (\"lane-tern-7e7e7e7e\", \"lane-twin\"), so only the person ends it";
+    let said = crate::lines::said();
+    assert!(
+        said.iter().any(|said| said.contains(line)),
+        "the log says who asked and who claims it: {said:?}"
+    );
+    assert_eq!(ended_for(&ends), vec![], "and tern is asked nothing");
 }
 
 // Our council 000128, 7 December 2026: the end noted was the machine
