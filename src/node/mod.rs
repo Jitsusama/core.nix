@@ -29889,6 +29889,8 @@ mod tests {
     mod trees_laid;
     // And those trees waiting for a link that dropped.
     mod trees_waited;
+    // And what the log says of trees a room weighed as any start.
+    mod trees_weighed;
     // And that none ever joined a carried session, said and kept.
     mod none_joined;
     // And a line that reached nobody.
