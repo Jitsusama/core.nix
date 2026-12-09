@@ -2463,6 +2463,11 @@ async fn a_session_whose_harness_never_said_it_knows_an_unsent_start_is_started_
     orchestrated(&mut skiff, dir.path());
     started_by(&skiff, "KESTRL");
     harness_believes(&skiff, &["push", "share"]);
+    // Another session's harness knows it, which says nothing of this one's.
+    let other = json!({"session": "s-quay", "addresses": ["QUAY01"], "fence": "none",
+                       "carryFailedSteps": ["push", "share", "start-unsent"]});
+    skiff.store.start_here("s-quay", other, false);
+    skiff.read_sessions();
     let why = arrival_answered(&skiff)
         .await
         .expect_err("skiff knows no tern to start it on");
