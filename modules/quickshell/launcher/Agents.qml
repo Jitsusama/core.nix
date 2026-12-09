@@ -3231,8 +3231,17 @@ Provider {
     // Made of what Sessions offers and how it words each, Not Now's last
     // boot read as it's stepped into.
     readonly property var toReopen: reopenRead ? ownKept("toReopen", [Words.all, provider.weight,
-        Sessions.toReopen, Sessions.reopenRows, Sessions.reopenPlace], toReopenMade)
+        Sessions.toReopen, Sessions.reopenRows, Sessions.reopenPlace, reopenMinute], toReopenMade)
         : madeBefore("toReopen")
+    // The minute the launcher last opened in while a row says when its window was lost, so
+    // its "12 min ago" is said anew at each opening and no clock runs for it while shut; 0
+    // while none says so, when nothing is made again for the time.
+    property int reopenMinute: 0
+    function reopenTimed() {
+        const timed = Object.values(Sessions.reopenRows)
+            .some(row => ReopenTally.lostAt(row) !== null);
+        reopenMinute = timed ? Math.floor(Date.now() / 60000) : 0;
+    }
     function toReopenMade() {
         const lost = Sessions.toReopen;
         if (lost.length === 0)
@@ -3279,13 +3288,26 @@ Provider {
         // be reopened anyway, so d does it at once, though :forget is costly.
         const forget = one => act("forget", { run: () => Sessions.forgetReopen(one),
             costly: false });
-        const worded = (one, fields) => Object.assign({
-            key: `agents:to-reopen:${one.id}`,
-            name: String(rowOf(one).name ?? one.id),
-            side: String(rowOf(one).side ?? ""),
-            note: String(rowOf(one).note ?? ""),
-            glyph: Theme.glyph.agent
-        }, fields, hostOf(one));
+        // One whose window shut says what it worked on and when it was lost before its
+        // machine, the part kept least as the row narrows: its name and a room's whole name
+        // alone didn't tell him which it was (Joel, 2026-12-09: "i don't remember what they
+        // were"). When is worded here, against this clock, as mail says when it came.
+        const times = Object.assign({ date: (date, format) => Qt.formatDate(date, format) },
+            Words.field.times ?? {});
+        const lostSaid = one => {
+            const at = ReopenTally.lostAt(rowOf(one));
+            return at === null ? "" : String(When.came(at, Date.now(), times) ?? "");
+        };
+        const worded = (one, fields) => {
+            const items = ReopenTally.sided(rowOf(one), lostSaid(one));
+            return Object.assign({
+                key: `agents:to-reopen:${one.id}`,
+                name: String(rowOf(one).name ?? one.id),
+                side: ReopenTally.sideSaid(items),
+                note: String(rowOf(one).note ?? ""),
+                glyph: Theme.glyph.agent
+            }, items.length > 1 ? { sideItems: items } : {}, fields, hostOf(one));
+        };
         const unreopened = one => thingRow(worded(one, { alerts: true, hue: "alert" }),
             () => [forget(one)]);
         const closed = one => goneHere(one) ? unreopened(one) : thing(worded(one, {
@@ -3353,6 +3375,7 @@ Provider {
             if (provider.launcher.open) {
                 provider.startPlacesAsked = false;
                 provider.askOffers();
+                provider.reopenTimed();
             }
             // Shut, no drawer shows, so none is watched.
             if (!provider.launcher.open) {

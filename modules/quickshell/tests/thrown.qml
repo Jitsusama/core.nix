@@ -6,7 +6,8 @@
 // asked at each key, so one whose answer throws must cost only its own
 // answer: twice a word every object has a member by, typed where a unit or a
 // base goes, threw in a source and ended the answering of that text for them
-// all (a council, 2026-12-09).
+// all (a council, 2026-12-09). A throw's place under Quickshell's own
+// addresses is held by thrown-in-the-shell.qml, which the check runs after.
 import QtQuick
 import "Beside.js" as Beside
 import "Thrown.js" as Thrown
@@ -48,10 +49,20 @@ QtObject {
             JSON.stringify([Thrown.tried(() => {
                 throw "255 in constructor";
             }, say), said[1]]), JSON.stringify([null, "Error: string thrown"]));
+        const placed = first => Thrown.shown(Object.assign(Object.create(TypeError.prototype),
+            { stack: `${first}\nf@x:1` }));
+        check(failures, "a frame at one of Quickshell's own addresses, which hold an @, keeps"
+            + " its place", placed("answer@qs:@/qs/launcher/Numbers.js:88"),
+            "TypeError: thrown at answer@qs:@/qs/launcher/Numbers.js:88");
+        check(failures, "a first line that is a message is left out, shaped as a frame after"
+            + " a space or not", [placed("TypeError: 255 in constructor"),
+                placed("TypeError: typed@qs:@/qs/x.js:1"), placed("na me@qs:@/qs/x.js:1")].join(),
+            "TypeError: thrown,TypeError: thrown,TypeError: thrown");
     }
 
     // The same words are asked of a source again at every refresh while
-    // they stand, so a throw over them is said once.
+    // they stand, so a throw over them is said once, the last few words
+    // remembered for each source.
     function saying(failures) {
         const told = Object.create(null);
         const sums = "255 in constructor";
@@ -64,29 +75,135 @@ QtObject {
         check(failures, "the next key's words are new for each",
             [Thrown.newlyThrown(told, "calculator", `${sums} `),
                 Thrown.newlyThrown(told, "units", `${sums} `)].join(), "true,true");
-        check(failures, "and the first words, typed again after them, are said again",
-            Thrown.newlyThrown(told, "calculator", sums), true);
+        check(failures, "two words a refresh asks one source in turn are each said once,"
+            + " however many refreshes ask them",
+            [Thrown.newlyThrown(told, "calculator", sums),
+                Thrown.newlyThrown(told, "calculator", `${sums} `),
+                Thrown.newlyThrown(told, "calculator", sums),
+                Thrown.newlyThrown(told, "calculator", `${sums} `)].join(),
+            "false,false,false,false");
+        Thrown.answeredSince(told, "calculator", sums);
+        check(failures, "words answered since are new when thrown over again, once, the"
+            + " source's other words and the other source's still held",
+            [Thrown.newlyThrown(told, "calculator", sums),
+                Thrown.newlyThrown(told, "calculator", sums),
+                Thrown.newlyThrown(told, "calculator", `${sums} `),
+                Thrown.newlyThrown(told, "units", sums)].join(), "true,false,false,false");
+        Thrown.answeredSince(told, "clock", sums);
+        check(failures, "an answer from a source that never threw notes nothing",
+            told.clock, undefined);
+        // Thirty-two words a source: Thrown.js's thrownKept, written down here.
+        const others = [];
+        for (let other = 0; other < 30; other += 1)
+            others.push(Thrown.newlyThrown(told, "calculator", `other ${other}`));
+        check(failures, "a source's words are remembered up to the bound, the oldest"
+            + " still held at it", [others.every(said => said), told.calculator.length,
+                Thrown.newlyThrown(told, "calculator", `${sums} `)].join(),
+            "true,32,false");
+        check(failures, "and one more lets the oldest go, new again when thrown over next",
+            [Thrown.newlyThrown(told, "calculator", "one more"), told.calculator.length,
+                Thrown.newlyThrown(told, "calculator", `${sums} `)].join(),
+            "true,32,true");
+    }
+
+    // Three sources asked in turn as the launcher asks them, the middle one
+    // throwing over words that hold "constructor", the last answering.
+    function sourcesAsked() {
+        const source = (name, answer) => ({ settings: { name: name }, answer: answer });
+        const mended = { now: false };
+        return {
+            mended: mended,
+            all: [
+                source("clock", () => null),
+                source("units", words => {
+                    if (!mended.now && words.includes("constructor"))
+                        return words.none.length;
+                    return null;
+                }),
+                source("calculator", words => ({ headline: words }))
+            ]
+        };
+    }
+
+    // What the launcher's loop over its sources hears for words: the first
+    // answer that isn't nothing (Launcher.qml's answering).
+    function heardFrom(sources, words, told, say) {
+        for (const source of sources) {
+            const said = Thrown.answeredBy(source, words, told, say);
+            if (said)
+                return said.headline;
+        }
+        return null;
+    }
+
+    // The lines the launcher asks a source through, run over stand-in
+    // sources: a throw costs the source its own answer and stops none after
+    // it, and is said once for its words till the source answers them.
+    function answering(failures) {
+        const asked = sourcesAsked();
+        const told = Object.create(null);
+        const said = [];
+        const say = line => said.push(line);
+        const sums = "255 in constructor";
+        const refresh = () => [heardFrom(asked.all, sums, told, say),
+            heardFrom(asked.all, `${sums} `, told, say)].join("|");
+        check(failures, "a source that throws gives no answer and stops none after it",
+            heardFrom(asked.all, sums, told, say), sums);
+        check(failures, "its throw said once by its name, kind and place, never the words",
+            [said.length, /^units's answer threw: TypeError: thrown at \S+:\d+$/.test(said[0]),
+                said.join().includes("255")].join(), "1,true,false");
+        check(failures, "two words asked of it at every refresh are each said once, three"
+            + " refreshes on", [refresh(), refresh(), refresh(), said.length].join(),
+            [`${sums}|${sums} `, `${sums}|${sums} `, `${sums}|${sums} `, 2].join());
+        asked.mended.now = true;
+        check(failures, "mended, it is asked as any other and nothing is said",
+            [refresh(), said.length, told.units.length].join(), `${sums}|${sums} ,2,0`);
+        asked.mended.now = false;
+        check(failures, "and broken again over the same words it is said again, once each",
+            [refresh(), refresh(), said.length].join(),
+            [`${sums}|${sums} `, `${sums}|${sums} `, 4].join());
+    }
+
+    // Every line of the launcher's source that asks an answer of something:
+    // `.answer` called, called if there, called through call, apply or bind,
+    // or read by its name in brackets. Held.js's own `answer` is no
+    // source's. A name read out of a source by its braces is not seen.
+    function bareAsks(source) {
+        const asks = /\.\s*answer\s*(\?\.)?\s*\(|\.\s*answer\s*\.\s*(call|apply|bind)\b/;
+        const named = /\[\s*["'`]answer["'`]\s*\]/;
+        const helds = /(^|[^\w.$])Held\.answer\(/g;
+        return source.split("\n").map((line, at) => `${at + 1}: ${line.trim()}`)
+            .filter(line => !/^\d+: \/\//.test(line))
+            .filter(line => {
+                const rest = line.replace(helds, "$1");
+                return asks.test(rest) || named.test(rest);
+            });
     }
 
     // The launcher's own source, which the check copies beside this file,
     // since no case here runs the launcher itself: its one ask of a source's
-    // answer is made through `tried`, and nothing else in it asks one bare.
+    // answer is made through `answeredBy`, and no line of it asks one bare,
+    // each that does named by its number.
     function wiring(failures) {
-        const view = Beside.viewed(Qt.resolvedUrl("launcher-view.txt"));
-        const wired = "function saysTo(source, words) { return Thrown.tried(() =>"
-            + " source.answer(words), threw => { const name = source.settings.name;"
-            + " if (Thrown.newlyThrown(threwOver, name, words))"
-            + " console.warn(`launcher: ${name}'s answer threw: ${threw}`); }); }";
-        check(failures, "the launcher's source asks a source's answer through tried, saying a"
-            + " throw once by the source's name", view.includes(wired), true);
-        const bare = view.split(".answer(").length - 1 - (view.split("Held.answer(").length - 1);
-        check(failures, "and asks no source's answer anywhere else", bare, 1);
+        const address = Qt.resolvedUrl("launcher-view.txt");
+        const wired = "function saysTo(source, words) { return Thrown.answeredBy(source,"
+            + " words, threwOver, line => console.warn(`launcher: ${line}`)); }";
+        check(failures, "the launcher's source asks a source's answer through answeredBy,"
+            + " its line said in the journal", Beside.viewed(address).includes(wired), true);
+        check(failures, "and no line of it asks an answer bare",
+            bareAsks(Beside.text(address)).join(" ; "), "");
+        check(failures, "a bare ask is seen however it is spelt, Held.js's own left be",
+            bareAsks(["// source.answer(words)", "a = source.answer(words);",
+                "b = source . answer ?.(words);", "c = source.answer.call(source, words);",
+                "d = source[\"answer\"](words);", "e = Held.answer(made);",
+                "f = unHeld.answer(made);", "g = root.answer;"].join("\n")).length, 5);
     }
 
     function run() {
         const failures = [];
         asking(failures);
         saying(failures);
+        answering(failures);
         wiring(failures);
         for (const failure of failures)
             console.warn(failure);

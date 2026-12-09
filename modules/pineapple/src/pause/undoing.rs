@@ -138,10 +138,11 @@ fn here(host: &str, failed: Vec<String>) -> Took {
 /// Nothing is told, either, while the record is back standing: no
 /// undo is tried then, or, where a resume Joel types couldn't list
 /// it, the undo is tried and tells that it reads as standing. Nor is
-/// it told while another stop on everything he said here stands with
-/// what it paused kept, under which no undo is tried; nor at a
-/// minute's look while one of his can't be read, though a resume he
-/// types undoes under that one and this is told. Under a stop on
+/// it told while another stop on everything he said here stands, its
+/// pause here not yet undone, under which no undo is tried; nor at a
+/// minute's look while one of his, not yet undone, can't be read,
+/// though a resume he types undoes under that one and this is told.
+/// Under a stop on
 /// everything with no pause kept here, as one said elsewhere has
 /// none, the undo is tried and this is told.
 /// Starts refused there before the stop are none of the stop's to let
@@ -184,6 +185,98 @@ fn mark_unwritten(why: &str) -> String {
 pub(super) fn only_unwritten(step: &str) -> bool {
     step.strip_prefix("couldn't ")
         .is_some_and(|what| what.starts_with(UNWRITTEN))
+}
+
+/// What an undo couldn't do where its stop's own record couldn't be
+/// read here.
+const UNREAD: &str = "read its stop's record, which holds again if it reads as standing";
+
+/// As [`UNREAD`], which it opens with, where the stops' folder didn't
+/// list that record either, so a look weighs the folder and not the
+/// record ([`resume::Missed::Folder`]).
+const UNREAD_UNLISTED: &str = "read its stop's record, which holds again if it reads as \
+     standing, in a folder that won't list";
+
+/// The step an undo couldn't take where its stop's own record, which
+/// whoever asked couldn't list, reads as standing.
+const UNLISTED: &str =
+    "its stop's record wasn't listed and reads as standing, so it holds again once listed";
+
+/// Why a machine the stop reached is asked nothing while the stop's
+/// record here reads as standing.
+const STANDS_HERE: &str = "its stop's record here reads as standing";
+
+/// Why a machine the stop reached is asked nothing while the stop's
+/// record here can't be read.
+const UNREAD_HERE: &str = "its stop's record here can't be read";
+
+/// What is said of a step no look tries while another stop's record,
+/// or its own where its undo read that by name, holds every undo back.
+pub(super) const HELD_BACK: &str =
+    ", and no look tries again while a stop's record here is unread or reads as standing";
+
+/// What this machine's undo waits on where it couldn't read its
+/// stop's record in a folder that listed it: a look that reads it as
+/// resumed, or one that finds it taken away, which undoes here and
+/// leaves nothing here to ask the machines the stop reached with
+/// ([`NO_RECORD`]). Each wait names the look, since a resume typed
+/// here tries what is left again whatever a look waits on.
+const UNTIL_READ: &str = ", and no look tries again until that record reads as resumed, or is \
+     taken away, which undoes what it holds here alone";
+
+/// What a machine the stop reached waits on while the stop's record
+/// here can't be read: taken away, it would be asked nothing.
+const UNTIL_RESUMED: &str = ", and no look tries again until that record reads as resumed";
+
+/// What this machine's undo waits on whose stop's record wasn't
+/// listed: a look reads a record only through its folder's listing,
+/// so one that can't list it neither undoes a record resumed nor
+/// finds one gone. Once it lists, a record resumed or gone is undone
+/// here and one standing holds again, as its step says.
+const UNTIL_LISTED: &str = ", and no look tries again until the stops' folder lists";
+
+/// What a machine the stop reached waits on while the stop's record
+/// here reads as standing unlisted: found gone once the folder lists,
+/// it would be asked nothing.
+const UNTIL_LISTED_RESUMED: &str =
+    ", and no look tries again until the stops' folder lists and that record reads as resumed";
+
+/// What `step`, one an undo is told it couldn't take, waits on where
+/// it says its stop's own record couldn't be read or reads as
+/// standing, and none for any other step: the stop may stand, so a
+/// look that reads it as standing holds again all it names, and no
+/// look tries the undo again before what is answered. Each is what
+/// the wait needs and not all it may: another stop's record unread
+/// holds the undo back as well.
+pub(super) fn until(step: &str) -> Option<&'static str> {
+    let couldnt = |what: &str| {
+        step.strip_prefix("couldn't ")
+            .is_some_and(|step| step.starts_with(what))
+    };
+    match step {
+        UNLISTED => Some(UNTIL_LISTED),
+        _ if couldnt(UNREAD_UNLISTED) => Some(UNTIL_LISTED),
+        _ if couldnt(UNREAD) => Some(UNTIL_READ),
+        UNREAD_HERE => Some(UNTIL_RESUMED),
+        STANDS_HERE => Some(UNTIL_LISTED_RESUMED),
+        _ => None,
+    }
+}
+
+/// Whether `step` says its stop's own record couldn't be read or
+/// reads as standing ([`until`]).
+pub(super) fn may_stand(step: &str) -> bool {
+    until(step).is_some()
+}
+
+/// What of the stop `paused` records went unread among `unread`, as a
+/// look and a typed resume's line each weigh it.
+pub(super) fn unread_of<'a>(
+    paused: &Value,
+    unread: &'a resume::Unread,
+) -> Option<resume::Missed<'a>> {
+    let id = paused["id"].as_str().unwrap_or_default();
+    unread.of(&file_of(id))
 }
 
 /// Takes each step of the undo of what `paused` records, this machine
@@ -242,20 +335,21 @@ fn steps(
     let said = own(&read, &id);
     let stands = said.as_ref().is_some_and(|said| !resume::ended(said));
     match &read {
-        Err(why) if !resume::reads_as_none(why) => failed.push(couldnt(
-            "read its stop's record, which holds again if it reads as standing",
-            &why.to_string(),
-        )),
-        _ if stands => failed.push(
-            "its stop's record wasn't listed and reads as standing, so it holds again \
-             once listed"
-                .to_owned(),
-        ),
+        Err(why) if !resume::reads_as_none(why) => {
+            // A look reads a record only through its folder's listing.
+            let unread = resume::read(&state.join("stops")).1;
+            let what = match unread_of(paused, &unread) {
+                Some(resume::Missed::Folder(_)) => UNREAD_UNLISTED,
+                _ => UNREAD,
+            };
+            failed.push(couldnt(what, &why.to_string()));
+        }
+        _ if stands => failed.push(UNLISTED.to_owned()),
         _ => {}
     }
     let unasked = match &read {
-        _ if stands => "its stop's record here reads as standing",
-        Err(why) if !resume::reads_as_none(why) => "its stop's record here can't be read",
+        _ if stands => STANDS_HERE,
+        Err(why) if !resume::reads_as_none(why) => UNREAD_HERE,
         _ => NO_RECORD,
     };
     let mut took = vec![here(host, failed)];
