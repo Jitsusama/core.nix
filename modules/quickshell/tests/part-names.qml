@@ -748,6 +748,24 @@ ShellRoot {
             expect(`${table} holds nothing for a member every object has`,
                 found.length === 0, found.join(", "));
         }
+        // The reads the launcher makes of the two by what's typed, as it
+        // titles an answer and says a name had: a member's name titles
+        // nothing and was no name, and the vocabulary's own words read as
+        // the tables hold them.
+        const read = members.map(word =>
+            `${Words.answerTitled(word)} ${JSON.stringify(Words.namesHad(word))}`);
+        expect("a member's name titles no answer and was no thing's name",
+            read.every(one => one === "undefined []"), read.join(", "));
+        const untitled = answering.filter(thing =>
+            thing.answers.some(word => Words.answerTitled(word) !== thing.name));
+        const unsaid = renamed.filter(thing => thing.once.some(old => {
+            const had = Words.namesHad(old.toLowerCase());
+            return had.length !== 1 || had[0] !== old;
+        }));
+        expect("a word that asks an answer titles it as its thing, and a name had is said",
+            untitled.length === 0 && unsaid.length === 0,
+            `untitled ${untitled.map(thing => thing.id).join(", ")},`
+                + ` unsaid ${unsaid.map(thing => thing.id).join(", ")}`);
         const braced = known.find(thing => /\{[a-z]+\}/.test(thing.name));
         const key = /\{([a-z]+)\}/.exec(braced?.name ?? "")?.[1] ?? "";
         const typed = "$& $$ $' $` {" + key + "}";

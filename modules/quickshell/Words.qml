@@ -173,6 +173,20 @@ Singleton {
         return out;
     }
 
+    // What an answer asked by a word is titled, the name of the thing that
+    // word asks, or undefined where it asks none; and the name a word once
+    // was, as written, in the list a row says it by, empty where it was
+    // none. The launcher asks both by what's typed, and asks them here, so
+    // it keeps no read of the tables to get wrong and a case can hold the
+    // very reads it makes (tests/part-names.qml).
+    function answerTitled(asked) {
+        return answerNames[asked];
+    }
+    function namesHad(asked) {
+        const old = oldWords[asked];
+        return old === undefined ? [] : [old];
+    }
+
     // A typed command, by its id: its start, form and the verb Return does
     // it by.
     function command(id) {

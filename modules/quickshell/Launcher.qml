@@ -274,7 +274,7 @@ Scope {
             return null;
         for (const source of sources) {
             const question = source.questions.find(asked => asked.startsWith(text)
-                && !oldWords[asked]);
+                && Words.namesHad(asked).length === 0);
             if (question === undefined)
                 continue;
             const said = started(source, question, fresh);
@@ -297,15 +297,6 @@ Scope {
     function parted(said) {
         return !!said && (said.parted === true || said.rows.length > 0);
     }
-
-    // What each word asking an answer names it, so a step into an answer
-    // is named as the thing it is, not as what was typed, and the names
-    // things had, so a name had asks only whole ("sto" asks nothing of the
-    // disk) and its answer says what it was once called. Both are the
-    // vocabulary's own (Words.qml), which says why they're read safely by
-    // any word typed.
-    readonly property var oldWords: Words.oldWords
-    readonly property var answerNames: Words.answerNames
 
     // The question the answer was asked by when what's typed only starts
     // it, as "batt" starts "battery", or nothing. Its headline is chosen
@@ -541,9 +532,11 @@ Scope {
             plain: true,
             name: said.headline,
             chip: asked,
-            title: said.title ?? answerNames[asked] ?? root.capitalised(asked),
+            // Named as the thing its word asks ("cpu" is Processor), not as
+            // what was typed, by the vocabulary's own read of any word.
+            title: said.title ?? Words.answerTitled(asked) ?? root.capitalised(asked),
             // Asked by a name it had, it says so, as a row found by one does.
-            once: oldWords[asked] ? [oldWords[asked]] : [],
+            once: Words.namesHad(asked),
             glyph: said.glyph ?? first.glyph,
             graph: said.graph,
             warns: said.warns === true,
@@ -760,7 +753,7 @@ Scope {
         reads: answer.reads ?? "",
         note: answer.note ?? "",
         // Asked by a name it had, it says so, as a row found by one does.
-        once: oldWords[Fuzzy.plainly(typed)] ? [oldWords[Fuzzy.plainly(typed)]] : [],
+        once: Words.namesHad(Fuzzy.plainly(typed)),
         copies: answer.run ? "" : KeyActs.answerPut(answer),
         run: answer.run ?? (() => {
             const copy = KeyActs.answerPut(answer);
@@ -1176,7 +1169,9 @@ Scope {
     // so, as the processor's Cores, is found as that answer, never as a
     // second row beside it.
     readonly property var answerWords: {
-        const out = {};
+        // Read by a part's name, which can be a process's: no prototype, so
+        // one named "constructor" is a spot like any other.
+        const out = Object.create(null);
         for (const entry of Object.values(Words.things))
             for (const word of entry.answers ?? [])
                 out[Fuzzy.plainly(word)] = true;
