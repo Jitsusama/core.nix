@@ -497,17 +497,49 @@ QtObject {
             [["f"], ["f"], ["f"], [], [], [], [], [3, null, null, null, null, null]]);
         expect("a look named as a member every object has is answered by nothing kept",
             LookWants.shownAgain([{ id: "constructor", raised: 2 }], {}), []);
+        // Every reader of the answers kept reads them by the id itself, so such a look is
+        // his to answer: read by the id alone it was one whose answer was still out.
+        const named = { id: "constructor", state: "waiting" };
+        const given = { constructor: { label: "Keep It", at: 1, sent: 1 } };
+        expect("a look named as a member every object has is out, failed or answering only"
+            + " by an answer kept under its name",
+            [Looks.awaiting(named, {}), Looks.awaiting(named, given),
+                Looks.answering(named, given, 10),
+                LookWants.keptOf({}, "constructor") === undefined,
+                LookWants.keptOf(given, "constructor").label,
+                LookWants.keptOf(undefined, "f") === undefined,
+                LookWants.dueBack({ waiting: [Object.assign({ shows: true }, named)],
+                    reading: [] }, { constructor: { tries: 0 } }, {}).length],
+            [false, true, "Keep It", true, "Keep It", true, 1]);
         // A press on a row drawn before: a file's look is read as told, a want's as listed.
         const retitled = Object.assign({}, seen, { title: "Another" });
         expect("a row is stale where its file's look is told as another showing, where its"
             + " want's look is no longer listed, and where one that reads otherwise is listed"
-            + " under its id; never while it stands as drawn, nor a file's look told no longer",
+            + " under its id; never while it stands as drawn",
             [LookWants.staleAs(filed(1), [], [filed(2)]),
                 LookWants.staleAs(filed(1), [filed(2)], [filed(1)]),
-                LookWants.staleAs(filed(1), [], []), LookWants.staleAs(filed(null), [], [filed(1)]),
+                LookWants.staleAs(filed(null), [], [filed(1)]),
                 LookWants.staleAs(seen, [], [seen]), LookWants.staleAs(seen, [retitled], []),
                 LookWants.staleAs(seen, [seen], [retitled])],
-            ["again", "", "", "again", "unlisted", "again", ""]);
+            ["again", "", "again", "unlisted", "again", ""]);
+        // A file's look told no longer was settled or ran out since its row was drawn; and
+        // each is found among its own kind, though a file's look may carry a want's id.
+        const filedAsSeen = Object.assign({}, filed(1), { id: seen.id });
+        expect("a row is stale where its file's look is told no longer, and a look of the"
+            + " other kind under its id is none of it",
+            [LookWants.staleAs(filed(1), [filed(1)], []),
+                LookWants.staleAs(seen, [filedAsSeen], [seen]),
+                LookWants.staleAs(filedAsSeen, [filedAsSeen], [seen]),
+                LookWants.staleAs(seen, [filedAsSeen, seen], []),
+                LookWants.staleAs(filedAsSeen, [], [seen, filedAsSeen])],
+            ["unlisted", "unlisted", "unlisted", "", ""]);
+        expect("a stale press is told it's off his list, or shown again: listed as it now"
+            + " reads, or answered since where an answer to that is taken or still out",
+            [LookWants.staleSaid("unlisted", { sent: 1 }), LookWants.staleSaid("again", undefined),
+                LookWants.staleSaid("again", { sent: 1, failed: "untaken" }),
+                LookWants.staleSaid("again", { sent: 1 }),
+                LookWants.staleSaid("again", { sent: 1, taken: true })],
+            ["offList", "shownAgain", "shownAgain", "shownAnswered", "shownAnswered"]);
         expect("its since, its quest, and no file",
             [seen.since, seen.quest, seen.file],
             [Date.parse("2026-11-08T13:00:00.000Z"), "QEST-1-ROOMQS", ""]);

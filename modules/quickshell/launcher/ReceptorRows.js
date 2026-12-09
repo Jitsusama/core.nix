@@ -155,6 +155,17 @@ function stood(record, said) {
     return state === "" ? word(record.state) : filled(said, state);
 }
 
+// What a row is found by beside its name: how it stands, and its realm where
+// two are listed, never what it took in nor when it read. Those move every
+// round, and the launcher makes ready the words a search looks through while
+// it's shut: found by its counts and its minute, a row whose minute turned
+// before the first key had its words made ready on that key (the walk of
+// every place, 4 of 40 runs under load, 2026-12-09).
+function soughtBy(record, place) {
+    return [place.realms > 1 ? word(record.realm) : "", stood(record, place.said)]
+        .filter(part => part !== "").join(" ");
+}
+
 // A row's side, how it stands: the word for it, then when it last read its
 // source, said as the last time where it's failing or off or its node
 // isn't answering.

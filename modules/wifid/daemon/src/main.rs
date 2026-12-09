@@ -71,7 +71,7 @@ mod words;
 mod worse;
 
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::error::Error;
 use std::fs::{self, OpenOptions};
 use std::future;
@@ -556,10 +556,12 @@ type KeepOffs<'a> = (
 
 /// Takes in logind's word that the machine goes to sleep or wakes: as it
 /// wakes, each keep-off is timed again by its warning and every network
-/// is checked again (`asked`); as it goes to sleep, nothing is done. Over
+/// is checked again (`asked`); either way, which cables reached is
+/// forgotten, so none falls across a sleep (`State::slept`). Over
 /// the parts it touches rather than `Wifid`, which holds the buses, so a
 /// test can drive it.
 fn take_sleep(sleep: &PrepareForSleep, keep_offs: KeepOffs<'_>, asked: &watch::Sender<u64>) {
+    change(keep_offs.2, State::slept);
     if wakes(sleep) {
         retime_warnings(keep_offs, clocks_now());
         asked.send_modify(|asked| *asked += 1);
@@ -802,9 +804,19 @@ impl Networks {
     fn follow_all(&mut self, links: Links) -> Vec<String> {
         let Links {
             cards: links,
-            wired,
+            cables,
         } = links;
-        change(&self.state, |state| state.wired(wired));
+        let mut fell = None;
+        change(&self.state, |state| {
+            fell = state.cables(&cables, boot::Instant::now());
+        });
+        if let Some(cable) = fell {
+            println!(
+                "<6>{cable} is still there but its cable no longer reaches beyond the machine, \
+                 so for {} s no card leaves a link it hears well for the echoes it loses",
+                moves::FELL_LATELY.as_secs()
+            );
+        }
         let there: Vec<i32> = links.iter().map(|link| link.index).collect();
         self.followed.retain(|index, _| there.contains(index));
         change(&self.state, |state| state.keep_only(&there));
@@ -2195,11 +2207,11 @@ fn say(link: &Link, verdict: &Verdict) {
     println!("{}", verdict.said(network, &link.name));
 }
 
-/// What networkd describes: every Wi-Fi card's link, and whether a cable
-/// reaches beyond the machine.
+/// What networkd describes: every Wi-Fi card's link, and each cable with
+/// whether it reaches beyond the machine (`link::cables`).
 struct Links {
     cards: Vec<Link>,
-    wired: bool,
+    cables: BTreeMap<String, bool>,
 }
 
 async fn all_links(bus: &Connection) -> Links {
@@ -2215,7 +2227,7 @@ async fn all_links(bus: &Connection) -> Links {
     let Some(described) = json(described) else {
         return Links {
             cards: Vec::new(),
-            wired: false,
+            cables: BTreeMap::new(),
         };
     };
     let links = described["Interfaces"]
@@ -2224,7 +2236,7 @@ async fn all_links(bus: &Connection) -> Links {
         .unwrap_or_default();
     Links {
         cards: links.iter().filter_map(Link::described).collect(),
-        wired: link::wired(links),
+        cables: link::cables(links),
     }
 }
 
@@ -5082,19 +5094,45 @@ mod tests {
         );
     }
 
+    /// logind's word that the machine goes to sleep, or wakes.
+    fn sleep_said(start: bool) -> PrepareForSleep {
+        let message = zbus::Message::signal(
+            "/org/freedesktop/login1",
+            "org.freedesktop.login1.Manager",
+            "PrepareForSleep",
+        )
+        .and_then(|signal| signal.build(&start))
+        .expect("logind's word of sleep couldn't be built");
+        PrepareForSleep::from_message(message).expect("not logind's word of sleep")
+    }
+
+    #[test]
+    fn a_cable_that_reached_before_a_sleep_is_no_fall_as_it_begins_or_ends() {
+        let eth0 = |reaches| BTreeMap::from([("eth0".to_owned(), reaches)]);
+        let folder = tempfile::tempdir().expect("a folder");
+        let warned = RefCell::new(Warned::none(&folder.path().join("warned")));
+        let arrivals = RefCell::new(Arrivals::default());
+        let (state, asked) = (watch::Sender::new(State::default()), watch::Sender::new(0));
+        let now = boot::Instant::now();
+        let fell_across = |start: bool| {
+            let mut fell = None;
+            change(&state, |state| fell = state.cables(&eth0(true), now));
+            take_sleep(&sleep_said(start), (&warned, &arrivals, &state), &asked);
+            change(&state, |state| fell = state.cables(&eth0(false), now));
+            fell
+        };
+
+        assert_eq!(
+            (fell_across(true), fell_across(false)),
+            (None, None),
+            "a cable unplugged as the machine slept, or as it woke, was taken as a fall"
+        );
+    }
+
     #[test]
     fn the_keep_offs_are_timed_again_as_the_machine_wakes_not_as_it_sleeps() {
         const DESK: &str = "02:00:00:00:01:00";
-        let said = |start: bool| {
-            let message = zbus::Message::signal(
-                "/org/freedesktop/login1",
-                "org.freedesktop.login1.Manager",
-                "PrepareForSleep",
-            )
-            .and_then(|signal| signal.build(&start))
-            .expect("logind's word of sleep couldn't be built");
-            PrepareForSleep::from_message(message).expect("not logind's word of sleep")
-        };
+        let said = sleep_said;
         let folder = tempfile::tempdir().expect("a folder");
         let (now, boot) = clocks_now().expect("the boot clock");
         let mut warned = Warned::none(&folder.path().join("warned"));

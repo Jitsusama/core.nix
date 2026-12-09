@@ -334,7 +334,7 @@ function movedOn(one, running, parked) {
 // { [look id]: { label, at, sent, taken, failed } }, for ANSWER_HEARD
 // while the node may yet say it took it, or "".
 function answering(one, answered, now) {
-    const given = answered?.[one.id];
+    const given = Object.keys(answered ?? {}).includes(one.id) ? answered[one.id] : undefined;
     return one.state === "waiting" && given && !given.failed && now - given.at < ANSWER_HEARD
         ? given.label : "";
 }
@@ -347,7 +347,7 @@ function answering(one, answered, now) {
 // later he comes back to it: his choices coming back unsaid left him no
 // way "to in any way follow through" (Joel, 2026-11-22).
 function unanswered(one, answered, now) {
-    const given = answered?.[one.id];
+    const given = Object.keys(answered ?? {}).includes(one.id) ? answered[one.id] : undefined;
     if (one.state !== "waiting" || !given || given.taken) {
         return "";
     }
@@ -365,7 +365,7 @@ function unanswered(one, answered, now) {
 // way to answer until the shell restarts is worse; the side's "yet" says
 // it may still come.
 function awaiting(one, answered) {
-    const given = answered?.[one.id];
+    const given = Object.keys(answered ?? {}).includes(one.id) ? answered[one.id] : undefined;
     return one.state === "waiting" && !!given && !given.taken && !given.failed;
 }
 

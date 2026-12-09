@@ -46,8 +46,9 @@
   cell asking him sends his first answer and refuses a second to that ask, while his answer
   to its next ask, said under the same want, is sent too, naming a talk of its own, and
   reads not delivered once its session says on that talk that it took nothing of it; and a
-  line on Super+S that begins by starting a cell says on its foot that Return starts one of
-  his own, where any other says it goes to the void, and, said over no pi session with no
-  place chosen before, starts nothing and tells the void once that the start failed and why,
-  his words and their window after, never as a line of their own
+  line on Super+S that begins by starting a cell says on its foot what Return would start,
+  drawn there beside the foot's keys too, where any other says it goes to the void, and, the
+  places to start in unlisted, says that nothing would start, starts nothing and tells the
+  void once that the start failed and the agents daemon's own why, his words and their
+  window after, never as a line of their own
 ''

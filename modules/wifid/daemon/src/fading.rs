@@ -135,8 +135,7 @@ pub fn giving_way(
     kept_off: impl Fn(&str) -> bool,
 ) -> Way {
     let own = around.iter().find(|heard| heard.bssid == point);
-    let looked = own.filter(|heard| u64::from(heard.age) <= WINDOW.as_secs());
-    let signal = signal.or_else(|| looked.map(|heard| i32::from(heard.signal)));
+    let signal = heard_lately(point, signal, around);
     let frequency = own.map_or(0, |heard| heard.frequency);
     let lossy = lost >= DROPPED;
     let faint = signal.filter(|signal| *signal < FADED);
@@ -173,6 +172,19 @@ pub fn giving_way(
         (None, Some(signal)) if !lossy => Way::Nowhere(Why::Faint(signal)),
         (None, _) => Way::Nowhere(Why::Lossy(lost)),
     }
+}
+
+/// How loud a card's own `point` was lately heard: as the kernel says
+/// (`signal`), else as a look heard it within `WINDOW`, an older look
+/// saying nothing of a link now.
+pub fn heard_lately(point: &str, signal: Option<i32>, around: &[Heard]) -> Option<i32> {
+    signal.or_else(|| {
+        around
+            .iter()
+            .find(|heard| heard.bssid == point)
+            .filter(|heard| u64::from(heard.age) <= WINDOW.as_secs())
+            .map(|heard| i32::from(heard.signal))
+    })
 }
 
 #[cfg(test)]

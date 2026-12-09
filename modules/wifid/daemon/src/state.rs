@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::net::Ipv4Addr;
 
 use serde::{Deserialize, Serialize};
-use tokio::time::Instant;
+use tokio::time::{Duration, Instant};
 use zlink::introspect::{CustomType, Type};
 
 use crate::air::Heard;
@@ -19,6 +19,13 @@ use crate::link::Link;
 use crate::network::Security as Kind;
 use crate::service::Refused;
 use crate::store;
+
+/// How long after a cable's fall is taken in another isn't: a cable that
+/// falls again and again says nothing of the network each time, and would
+/// otherwise keep a card on a losing link for as long as it did. The
+/// longest a fall holds a card is four minutes (`moves::FELL_LATELY`), so
+/// a cable falling without end holds one under half the time.
+const FALLS_APART: Duration = Duration::from_mins(10);
 
 /// How many of a card's signal reads are kept, as many as a spark draws.
 const SEEN: usize = 20;
@@ -39,6 +46,12 @@ pub struct State {
     heard_when: BTreeMap<String, (boot::Instant, u32)>,
     radio_off: bool,
     wired: bool,
+    /// Each real Ethernet card there is, by name, with whether its cable
+    /// reaches beyond the machine, as last taken in (`cables`).
+    cables: BTreeMap<String, bool>,
+    /// When a cable last fell (`cables`), on the boot clock, so a fall
+    /// before the machine slept isn't read as just before it woke.
+    cable_fell: Option<boot::Instant>,
     /// How many times each card, by name, has begun joining a network,
     /// and which of those its trouble came in, since wpa_supplicant can say
     /// how one attempt went after the next has been asked for.
@@ -347,6 +360,58 @@ impl State {
     /// Takes in whether a cable reaches beyond the machine.
     pub fn wired(&mut self, wired: bool) {
         self.wired = wired;
+    }
+
+    /// Takes in each cable there is at `now` (`link::cables`): whether any
+    /// reaches beyond the machine, and when one fell, naming it where a
+    /// fall is taken in, for the journal. A cable fell where its card
+    /// reached, is still there and reaches no longer: its carrier lost, or
+    /// its address. What it's plugged into is most often the network the
+    /// cards are on, so echoes a card loses about then are likely lost
+    /// past every access point, and no move escapes them. At 12:49:27 on
+    /// 9 Dec 2026 a dock's cable lost its carrier for 18 s, and from that
+    /// second the card's gateway answered none of 44 echoes, its access
+    /// point heard at -41 dBm throughout. A card that's gone is no fall,
+    /// as a dock pulled out takes its card with it, and the laptop may be
+    /// carried off; nor is networkd describing nothing, nor a cable that
+    /// reached before the machine slept (`slept`). A dock pulled out does
+    /// read as one where networkd is asked between its carrier's loss and
+    /// its card's letting go. A fall within `FALLS_APART` of the last
+    /// taken in isn't one.
+    pub fn cables(
+        &mut self,
+        cables: &BTreeMap<String, bool>,
+        now: boot::Instant,
+    ) -> Option<String> {
+        let apart = self
+            .cable_fell
+            .is_none_or(|at| now.saturating_duration_since(at) > FALLS_APART);
+        let fell = self
+            .cables
+            .iter()
+            .find(|(name, reached)| **reached && cables.get(*name) == Some(&false))
+            .map(|(name, _)| name.clone())
+            .filter(|_| apart);
+        if fell.is_some() {
+            self.cable_fell = Some(now);
+        }
+        self.cables.clone_from(cables);
+        self.wired(cables.values().any(|reaches| *reaches));
+        fell
+    }
+
+    /// Takes in that the machine goes to sleep or wakes: which cables
+    /// reached is forgotten, so one unplugged while it slept, the laptop
+    /// carried off, or one whose carrier comes and goes as it wakes, is
+    /// no fall.
+    pub fn slept(&mut self) {
+        self.cables.clear();
+    }
+
+    /// Whether a cable fell within `span` before `now` (`cables`).
+    pub fn cable_fell_within(&self, now: boot::Instant, span: Duration) -> bool {
+        self.cable_fell
+            .is_some_and(|at| now.saturating_duration_since(at) <= span)
     }
 
     /// Says what went wrong on the card of that name, or clears it.
@@ -986,6 +1051,102 @@ mod tests {
 
         assert!(at_first);
         assert!(!state.described().radio);
+    }
+
+    /// The tests' one cable, reaching or not.
+    fn eth0(reaches: bool) -> BTreeMap<String, bool> {
+        BTreeMap::from([("eth0".to_owned(), reaches)])
+    }
+
+    #[test]
+    fn a_cable_still_there_that_stopped_reaching_fell_within_the_span_after_and_no_longer() {
+        let (mut state, now) = (State::default(), boot::Instant::now());
+        let span = Duration::from_secs(120);
+        let unplugged = [false, false].map(|reaches| state.cables(&eth0(reaches), now));
+        let plugged = state.cables(&eth0(true), now);
+        let (before, wired) = (state.cable_fell_within(now, span), state.described().wired);
+
+        let fell = state.cables(&eth0(false), now);
+        let back = state.cables(&eth0(true), now + Duration::from_secs(18));
+
+        assert_eq!(
+            (unplugged, plugged, back),
+            ([None, None], None, None),
+            "a cable that never reached, or came to reach, was taken as fallen"
+        );
+        assert!(!before, "a fall was kept before any cable fell");
+        assert!(wired, "a cable come to reach didn't show as wired");
+        assert_eq!(fell, Some("eth0".into()), "the fall wasn't named");
+        assert!(
+            state.cable_fell_within(now + span, span),
+            "a cable back within the span wasn't taken as fallen in it"
+        );
+        assert!(
+            !state.cable_fell_within(now + span + Duration::from_secs(1), span),
+            "a fall before the span was taken as within it"
+        );
+    }
+
+    #[test]
+    fn a_cable_whose_card_is_gone_is_no_fall_nor_is_nothing_described() {
+        let (mut state, now) = (State::default(), boot::Instant::now());
+        state.cables(&eth0(true), now);
+
+        let gone = state.cables(&BTreeMap::new(), now);
+        let there_again = state.cables(&eth0(false), now);
+
+        assert_eq!(gone, None, "a dock pulled out, its card gone, was a fall");
+        assert_eq!(there_again, None, "a card come back unplugged was a fall");
+        assert!(
+            !state.cable_fell_within(now, Duration::from_secs(120)),
+            "a fall was kept though no cable still there stopped reaching"
+        );
+        assert!(!state.described().wired, "a cable gone still showed wired");
+    }
+
+    #[test]
+    fn a_cable_that_reached_before_the_machine_slept_is_no_fall_after() {
+        let (mut state, now) = (State::default(), boot::Instant::now());
+        state.cables(&eth0(true), now);
+
+        state.slept();
+        let woke = state.cables(&eth0(false), now);
+
+        assert_eq!(woke, None, "a cable unplugged across a sleep was a fall");
+    }
+
+    #[test]
+    fn one_cable_s_fall_is_taken_in_though_another_still_reaches() {
+        let (mut state, now) = (State::default(), boot::Instant::now());
+        let both = |dock: bool| {
+            let cables = [("eth0".to_owned(), true), ("eth1".to_owned(), dock)];
+            BTreeMap::from(cables)
+        };
+        state.cables(&both(true), now);
+
+        let fell = state.cables(&both(false), now);
+
+        assert_eq!(fell, Some("eth1".into()), "the fallen cable wasn't named");
+        assert!(state.described().wired, "a wired machine showed unwired");
+    }
+
+    #[test]
+    fn a_cable_falling_again_and_again_holds_only_from_its_first_fall_in_ten_minutes() {
+        let (mut state, now) = (State::default(), boot::Instant::now());
+        let flap = |state: &mut State, at| {
+            state.cables(&eth0(true), at);
+            state.cables(&eth0(false), at)
+        };
+
+        let first = flap(&mut state, now);
+        let soon = flap(&mut state, now + FALLS_APART);
+        let held = state.cable_fell_within(now + FALLS_APART, Duration::from_secs(240));
+        let later = flap(&mut state, now + FALLS_APART + Duration::from_secs(1));
+
+        assert_eq!(first, Some("eth0".into()), "the first fall wasn't taken in");
+        assert_eq!(soon, None, "a fall ten minutes after the last was taken in");
+        assert!(!held, "a second fall held a card past the first's span");
+        assert_eq!(later, Some("eth0".into()), "a fall past ten minutes wasn't");
     }
 
     #[test]

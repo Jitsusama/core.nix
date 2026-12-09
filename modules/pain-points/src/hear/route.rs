@@ -42,8 +42,8 @@ pub struct Cell {
     /// the one it has now.
     pub before: Vec<String>,
     /// The machine it runs on, where it is a pi of its own, in no pi
-    /// host, that no orchestrator leads and no cell sprouted: a window
-    /// nobody but the person opened.
+    /// host, that no orchestrator leads and no other cell sprouted or
+    /// started: a window nobody but the person opened.
     pub opened_on: Option<String>,
     /// Whether it is the person's own window on the machine the listener
     /// runs on, as `spare` marks it: no pain is sent back into one.
@@ -56,19 +56,51 @@ pub struct Cell {
 /// starts a turn where it lands: at 19:00 UTC on 9 December one sent back
 /// into a window he had opened five minutes before started a turn at his
 /// prompt and drew an error at him. A window an agent started for him,
-/// which an orchestrator leads or a cell sprouted, a conversation in a pi
-/// host and a seat on a room keep their own, where a turn costs him
-/// nothing. One naming no machine is left as it was, and with `here`
-/// unread none is marked, since nothing then says the window is here.
+/// which an orchestrator leads or a cell sprouted or started, a
+/// conversation in a pi host and a seat on a room keep their own, where a
+/// turn costs him nothing. One naming no machine is left as it was, and
+/// with `here` unread none is marked, since nothing then says the window
+/// is here.
 pub fn spare(cells: &mut BTreeMap<String, Cell>, here: &str) {
     for cell in cells.values_mut() {
         cell.his_own = !here.is_empty() && cell.opened_on.as_deref() == Some(here);
     }
 }
 
+/// The hubs as the node names them, each without the holders that are
+/// the person's own windows, which are sent no pain. A hub is asked
+/// nothing itself, so one that is his own window still takes its
+/// subject for the holders left: an orchestrator he starts by hand is
+/// such a hub, and passing it over sent its subjects' pains to the
+/// fallback (#9260's round, F3).
+#[must_use]
+pub fn sparing(
+    hubs: &[subject_hubs::Hub],
+    cells: &BTreeMap<String, Cell>,
+) -> Vec<subject_hubs::Hub> {
+    let spared: BTreeSet<&str> = cells
+        .values()
+        .filter(|cell| cell.his_own)
+        .map(|cell| cell.address.as_str())
+        .collect();
+    hubs.iter()
+        .map(|hub| subject_hubs::Hub {
+            fits: hub
+                .fits
+                .iter()
+                .filter(|fit| !spared.contains(fit.as_str()))
+                .cloned()
+                .collect(),
+            ..hub.clone()
+        })
+        .collect()
+}
+
 /// The machine a session runs on, where its row shows a pi of its own
 /// that nothing but a person at that machine started: in no pi host, led
-/// by no orchestrator and sprouted by no cell.
+/// by no orchestrator, sprouted by no cell and started by no other. One
+/// naming itself as what started it is one he began, as the node wrote a
+/// session's own address there on 9 December.
 fn opened_on(one: &serde_json::Value) -> Option<String> {
     let named = |at: &str| one.pointer(at).is_some_and(|said| !said.is_null());
     let started = [
@@ -79,6 +111,14 @@ fn opened_on(one: &serde_json::Value) -> Option<String> {
         "/presence/lineage/split_from",
     ];
     if started.iter().any(|at| named(at)) {
+        return None;
+    }
+    let own = text(one, "address").unwrap_or_default();
+    let by_another = ["/started_by", "/presence/lineage/started_by"]
+        .iter()
+        .filter_map(|at| one.pointer(at).and_then(serde_json::Value::as_str))
+        .any(|by| !by.eq_ignore_ascii_case(&own));
+    if by_another {
         return None;
     }
     text(one, "machine").filter(|machine| !machine.trim().is_empty())
@@ -310,7 +350,10 @@ pub fn cells(printed: &str) -> BTreeMap<String, Cell> {
 /// live cell, else the fallback when the session ended, is the void or is
 /// the person's own window.
 /// A pain said in a cell kept apart goes to that cell alone, so once its
-/// session has ended it goes to no one.
+/// session has ended it goes to no one. Nor does one typed in his own
+/// window that the routes keep apart go to anyone: the window is told
+/// nothing, having his words already, and what is kept apart leaves its
+/// cell for no one.
 pub fn owner(
     session: &str,
     void: bool,

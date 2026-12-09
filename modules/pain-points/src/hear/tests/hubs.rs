@@ -197,6 +197,40 @@ fn no_pain_is_sent_into_a_window_he_opened_himself() {
     );
 }
 
+/// A hub is never sent the pain, only a holder it names, so a hub that
+/// is a window he opened himself still gives its subject's pains to its
+/// holders: an orchestrator he starts by hand is such a hub, and passing
+/// it over sent every pain of its subjects to the fallback.
+#[test]
+fn a_hub_that_is_his_own_window_still_gives_its_holders_the_pain() {
+    let place = Place::new("hub-is-his-own");
+    place.routes();
+    a_day(&place);
+    let cells = r#"{"Ok":{"Sessions":[
+        {"id":"s-live","address":"ABC123","state":"idle","machine":"room-1",
+         "working_on":"the work in /home/j/src"},
+        {"id":"s-void","address":"VOID01","state":"idle","machine":"home",
+         "orchestrated_by":"ORCH01"},
+        {"id":"s-other","address":"OWN002","state":"idle","machine":"home"},
+        {"id":"s-fit","address":"FIT002","state":"idle","machine":"room-1"},
+        {"id":"s-hub","address":"HUB001","state":"idle","machine":"home"}]}}"#;
+    let ears = ears_with(
+        &place,
+        vec![Hub::new("launcher", "HUB001", &["OWN002", "FIT002"])],
+    );
+    let asked = asked_in(&ears, cells, |_| Sent::Went);
+    assert_eq!(
+        owners_of(&asked, VOIDS),
+        ["FIT002"],
+        "a hub that is his own window was passed over, so its holder went without the pain: \
+         {asked:?}"
+    );
+    assert!(
+        !asked.iter().any(|(to, _)| to == "HUB001" || to == "OWN002"),
+        "a window he opened himself was sent a question: {asked:?}"
+    );
+}
+
 #[test]
 fn a_session_known_to_be_the_void_holds_no_others_pain_though_the_routes_forgot_it() {
     let place = Place::new("hub-void-holder");

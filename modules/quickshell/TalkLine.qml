@@ -27,6 +27,7 @@ import "TalkStarts.js" as Starts
 import "TalkThread.js" as Thread
 import "When.js" as When
 import "launcher/Cloud.js" as Cloud
+import "launcher/Sprouting.js" as Sprouting
 
 Scope {
     id: root
@@ -350,12 +351,39 @@ Scope {
         if (!starts)
             return;
         agents()?.askOffers();
-        agents()?.askPlaces();
+        agents()?.askPlaces(true);
+    }
+    // The place a start said over `over` (a line's session, or null) begins at, "" for
+    // none (TalkStarts.js's placeOf): where that session works, else where he last
+    // started work from Start New Work.
+    function placeFor(over) {
+        const door = agents();
+        if (door === null)
+            return "";
+        const session = over === null ? null : door.heldAt(over.to)?.presence ?? null;
+        return Starts.placeOf(session, door.sproutsMade,
+            Cloud.wheres(door.startWheres(), door.startPlaces));
+    }
+    // What the foot says over a line that begins a start: that Return starts it and
+    // where, since the place is worked out and none of it typed, and said over a session
+    // working in no place listed it's the one he last started work in, which the foot
+    // never named (a council, 2026-12-09); with the places still on their way, that it
+    // starts; and with none to begin at, that nothing would and whether for want of
+    // the places' list, before he presses (TalkStarts.js's saidAhead).
+    readonly property string startsSaid: {
+        const door = agents();
+        if (!starts || door === null)
+            return "";
+        const listed = door.startPlaces.length > 0;
+        return Starts.saidAhead(placeFor(session), { listed, coming: door.startPlacesAsking
+            || (!listed && door.startPlacesUnlisted === "") }, said);
     }
     // The start Returned on the line, until the void is told how it went: `{ to, since,
-    // sent, over, asked }`, whom it's told, when he said it, his words with what went with
-    // them, the pi session he said it over and whether Agents was asked yet; null while
-    // none is. One at a time, as Agents starts one at a time.
+    // sent, seed, over, asked, held }`, whom it's told, when he said it, his words with
+    // what went with them as the void is told them and as the cell is seeded with them,
+    // the pi session he said it over, whether Agents was asked yet and the hold it
+    // started under, "" until it has; null while none is. One at a time, as Agents
+    // starts one at a time.
     property var start: null
 
     // Return on a line that begins a start: his words leave the line and stand under it
@@ -370,13 +398,20 @@ Scope {
             return;
         }
         const since = Date.now();
-        start = { to: hears, since, sent, over: session, asked: false };
+        // The cell is his own, so what a window or a page wrote of itself goes into its
+        // seed as plain words and only where he saw it go: the rows shown above the line,
+        // each line of one without the characters that are never seen, as a link's
+        // offered words are read (Sprouting.offered). The void is still told every row,
+        // as it was sent them (a council, 2026-12-09).
+        const plain = line => Sprouting.uncontrolled(Sprouting.unformatted(line));
+        const seed = Said.said(text, Starts.seedRows(shownRows, plain));
+        start = { to: hears, since, sent, seed, over: session, asked: false, held: "" };
         saidHere = [Object.assign(Said.begun(hears.to, text, sent, since),
             { said: Starts.STARTING })].concat(saidHere);
         registers = [];
         prompt.clear();
         agents()?.askOffers(true);
-        agents()?.askPlaces();
+        agents()?.askPlaces(true);
         startPatience.restart();
         askStart();
     }
@@ -385,7 +420,9 @@ Scope {
     // or `anyway` once its patience ran out, where Agents says in its own words which
     // hasn't come: asked at once, a Return in the shell's first moments was refused for
     // offers still on their way, his words already gone from the line. It starts at the
-    // place TalkStarts.js's placeOf names, and with none it isn't asked, which says why.
+    // place TalkStarts.js's placeOf names, and with none it isn't asked, which says why:
+    // Agents' own why where the places weren't listed, which said over a session's
+    // window was told as "say which repository: over a session's window".
     // Agents answers a start it refuses unasked by counting no sprout, its why on the
     // act's key; one it asks is told as it stands (startStood).
     function askStart(anyway) {
@@ -398,15 +435,15 @@ Scope {
             return;
         startPatience.stop();
         start = Object.assign({}, start, { asked: true });
-        const over = start.over === null ? null : door.heldAt(start.over.to)?.presence ?? null;
-        const place = Starts.placeOf(over, door.sproutsMade,
-            Cloud.wheres(door.startWheres(), door.startPlaces));
+        const place = placeFor(start.over);
         if (place === "") {
-            started({ started: false, why: said.startUnplaced ?? "" });
+            const unlisted = door.startPlaces.length === 0 ? door.startPlacesUnlisted : "";
+            started({ started: false, why: unlisted === "" ? said.startUnplaced ?? ""
+                : String(said.startUnlisted ?? "").replace("{why}", () => unlisted) });
             return;
         }
         const before = door.sprouts;
-        door.sprout(Starts.KEY, start.sent, place, "cloud");
+        door.sprout(Starts.KEY, start.seed, place, "cloud");
         if (door.sprouts === before)
             started({ started: false, why: door.sproutSaid[Starts.KEY] ?? "" });
     }
@@ -437,13 +474,17 @@ Scope {
     // How Agents says the start stands (its sproutStood): started, it's journalled by
     // its hold and its machine, never his words, so the node's record of it can be found
     // before its session has an address (KP0L6A [67191f00]); and once it's up, refused
-    // or lost, the void is told (TalkStarts.js's stood).
+    // or lost, the void is told (TalkStarts.js's stood). Only the start asked here is
+    // heard: every start typed on the line is asked on one key, so an earlier one's
+    // session come up late is told by its hold (TalkStarts.js's mine).
     function startStood(how) {
-        if (start === null)
+        if (start === null || !Starts.mine(how, start.held))
             return;
-        if (how?.started === true && how.up !== true)
+        if (how?.started === true && how.up !== true) {
             console.info(`talk line: a start typed here is held ${JSON.stringify(how.held)}`
                 + ` on ${JSON.stringify(how.machine)}`);
+            start = Object.assign({}, start, { held: String(how.held ?? "") });
+        }
         const stands = Starts.stood(how, said);
         if (stands !== null)
             started(stands);
@@ -983,20 +1024,25 @@ Scope {
                 // :take offered (docs/design.md: a run gives way whole, never to an ellipsis).
                 // A Ctrl+] refused says why here instead, in the alert colour, and then it's
                 // the keys that give way to it (`offer`); wider than the card's own room it
-                // ends in an ellipsis, never over the keys or past the card.
+                // ends in an ellipsis, never over the keys or past the card. So do the words
+                // over a line that begins a start: they are the only telling that Return
+                // starts a cell, and giving way to Tab and :take beside a line he could take
+                // back they'd have gone unsaid (`leads`; a council, 2026-12-09).
                 Text {
                     id: foot
+                    readonly property bool leads: root.refused !== "" || root.starts
                     x: body.textAt
                     // At the frame's foot, as the launcher's status line is, whatever stands
                     // above it; lower only when what's typed outgrows the frame.
                     y: Math.max((body.talking ? body.talksEnd : body.talksFrom) + body.pitch
                         + body.beat, body.framed) - baselineOffset
                     width: (offer.visible ? offer.x - Theme.space.rung.groups : parent.width) - x
-                    visible: root.refused !== "" || implicitWidth <= width
+                    visible: leads || implicitWidth <= width
                     // Who hears it alone: what goes with it is its own rows above. Over a
-                    // line that begins a start, that Return starts it instead (starts).
+                    // line that begins a start, that Return starts it instead, and where
+                    // (startsSaid).
                     text: root.refused !== "" ? root.refused : root.hears === null ? ""
-                        : root.starts ? root.said.starts ?? "" : root.said.hearer ?? ""
+                        : root.starts ? root.startsSaid : root.said.hearer ?? ""
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     color: root.refused !== "" ? Theme.alert : Theme.muted
@@ -1017,7 +1063,7 @@ Scope {
                         threadOpen: root.thread !== null, typing: prompt.mode === "insert",
                         follows: root.follows !== null,
                         takes: (root.talk?.undo ?? "") !== "" ? root.takes : "" }, root.said),
-                        root.refused === "" ? parent.width : Math.max(0, parent.width - foot.x
+                        !foot.leads ? parent.width : Math.max(0, parent.width - foot.x
                             - foot.implicitWidth - Theme.space.rung.groups),
                         (key, word) => offer.advance(key, word), offer.spacing)
                 }
