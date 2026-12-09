@@ -8418,9 +8418,22 @@ mod tests {
         let stands = dir.path().join("stands");
         fs::write(&stands, "").expect("a file elsewhere");
         std::os::unix::fs::symlink(&stands, handover.join(".s-stands.carry-held")).expect("a link");
+        // Locked by this test, so a hold asked of it through the link
+        // is told another has it, where one never asked of it errs.
+        let locked = fs::File::open(&stands).expect("it opens");
+        locked.try_lock().expect("this test alone locks it");
         assert!(
             hold_asked(&handover, "s-stands").is_err(),
-            "nor is a link to a file that stands, which is never locked"
+            "nor is a link to a file that stands, which is never asked for its lock"
+        );
+        drop(locked);
+        // A second name of a file elsewhere is that file, which
+        // others may lock for themselves (council 000007 of 9
+        // December 2026).
+        fs::hard_link(&stands, handover.join(".s-twin.carry-held")).expect("a second name");
+        assert!(
+            hold_asked(&handover, "s-twin").is_err(),
+            "nor is a second name of a file that stands elsewhere"
         );
         fs::create_dir(handover.join(".s-folder.carry-held")).expect("a folder");
         assert!(
@@ -8449,6 +8462,158 @@ mod tests {
         assert!(
             hold_asked(&handover, "s-pipe").is_err(),
             "nor is a pipe somebody reads"
+        );
+    }
+
+    /// Asks for the hold as [`hold_asked`] does, for `within`.
+    fn hold_asked_within(
+        handover: &Path,
+        session: &str,
+        within: Duration,
+    ) -> std::io::Result<Option<fs::File>> {
+        // Tells nothing yet: a hold is asked for half a second alone.
+        let _ = (handover, session, within);
+        Ok(None)
+    }
+
+    // A hold just let go lingers a moment, which is what a hold is
+    // asked for again for, and no test let one go as it was asked
+    // for: one that gave up at the first ask passed them all (council
+    // 000007 of 9 December 2026).
+    #[test]
+    fn a_hold_let_go_while_it_is_asked_for_is_given() {
+        let quest = "QEST-20261115-HARBOR";
+        let (_dir, places) = places_holding(quest);
+        let handover = hands_over(&places, quest).handover.clone();
+        fs::create_dir_all(&handover).expect("its handover");
+        let first = hold_asked(&handover, "s-told")
+            .expect("it is asked")
+            .expect("nothing held it before");
+        assert!(
+            matches!(
+                hold_asked_within(&handover, "s-told", Duration::ZERO),
+                Ok(None)
+            ),
+            "asked once, it is another's"
+        );
+        let (begun, hears) = std::sync::mpsc::channel();
+        let asked_in = handover.clone();
+        let asking = std::thread::spawn(move || {
+            let _ = begun.send(());
+            hold_asked_within(&asked_in, "s-told", Duration::from_secs(60))
+        });
+        hears.recv().expect("the ask begins");
+        // No wait this test rests on: let go sooner, the ask is given
+        // the hold all the same, and this only lets it be refused once
+        // first, as one that asks once would then answer.
+        std::thread::sleep(Duration::from_millis(100));
+        drop(first);
+        let given = asking.join().expect("the ask ends").expect("it is asked");
+        assert!(given.is_some(), "let go as it was asked for, it is given");
+    }
+
+    // The file is another account's to hold too, whatever its maker's
+    // umask; this shows the mode asked for, and not that a tighter
+    // umask is overridden, which is the whole process's to set.
+    #[test]
+    fn a_hold_is_by_a_file_every_account_may_read() {
+        let quest = "QEST-20261115-HARBOR";
+        let (_dir, places) = places_holding(quest);
+        let handover = hands_over(&places, quest).handover.clone();
+        fs::create_dir_all(&handover).expect("its handover");
+        let _held = hold_asked(&handover, "s-told").expect("it is asked");
+        let mode = fs::metadata(handover.join(".s-told.carry-held"))
+            .expect("its file is made")
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o644, "read by all, written by its maker");
+    }
+
+    // A carry kept every hold until it ended, through its waits for
+    // its sessions to close here and run there, long after each done
+    // file's mark kept every carry from it: a carry taken meanwhile
+    // of a session carried again, or of the whole quest, failed at
+    // its push (council 000007 of 9 December 2026).
+    #[test]
+    fn a_carry_lets_a_done_file_go_once_its_start_is_marked() {
+        let quest = "QEST-20261115-HARBOR";
+        let (_dir, places) = places_holding(quest);
+        let mut hands = hands_over(&places, quest);
+        let handover = hands.handover.clone();
+        fs::create_dir_all(&handover).expect("its handover");
+        fs::write(
+            handover.join("s-told.done.json"),
+            r#"{"session": "s-told"}"#,
+        )
+        .expect("a done file");
+        assert_eq!(
+            held_alone(&mut hands, &["s-told", "s-rested"]),
+            Vec::<String>::new(),
+            "it holds both"
+        );
+        let done = super::Done {
+            session: "s-told".to_owned(),
+            started_before: None,
+        };
+        super::Hands::started(&mut hands, &done, "tern").expect("its start is marked");
+        assert!(
+            hold_asked(&handover, "s-told")
+                .expect("it is asked")
+                .is_some(),
+            "one marked as started from is let go: its mark keeps every carry from it"
+        );
+        assert!(
+            hold_asked(&handover, "s-rested")
+                .expect("it is asked")
+                .is_none(),
+            "and one it has yet to start from is held still"
+        );
+    }
+
+    // The mark counted for good, and then for any time yet to come:
+    // one dated ahead by a writer of the handover kept a done file
+    // from every carry until its date (a reader's row of 9 December
+    // 2026). And nothing held the five minutes to five.
+    #[test]
+    fn a_mark_a_session_was_brought_back_by_counts_five_minutes_either_way() {
+        let quest = "QEST-20261115-HARBOR";
+        let (_dir, places) = places_holding(quest);
+        let handover = hands_over(&places, quest).handover.clone();
+        fs::create_dir_all(&handover).expect("its handover");
+        let done = handover.join("s-back.done.json");
+        fs::write(&done, r#"{"session": "s-back"}"#).expect("a done file");
+        brought_back(&handover, "s-back");
+        let minute = Duration::from_secs(60);
+        let now = SystemTime::now();
+        let dated = |file: &Path, at: SystemTime| {
+            fs::File::options()
+                .write(true)
+                .open(file)
+                .and_then(|file| file.set_modified(at))
+                .expect("its time is set");
+        };
+        dated(&done, now - minute * 10);
+        let mark = handover.join("s-back.carry-back");
+        let none = Vec::<String>::new();
+        dated(&mark, now - minute * 4);
+        assert_eq!(super::unstarted_in(&handover), none, "kept four minutes on");
+        dated(&mark, now - minute * 6);
+        assert_eq!(
+            super::unstarted_in(&handover),
+            ["s-back"],
+            "and a carry's again six minutes on"
+        );
+        dated(&mark, now + minute * 4);
+        assert_eq!(
+            super::unstarted_in(&handover),
+            none,
+            "kept where the clock reads a little behind its writing"
+        );
+        dated(&mark, now + minute * 6);
+        assert_eq!(
+            super::unstarted_in(&handover),
+            ["s-back"],
+            "and a carry's where it is dated further ahead than it could count"
         );
     }
 
@@ -8514,14 +8679,19 @@ mod tests {
             ["s-rested"],
             "one its session runs here again from is no carry's to start"
         );
+        assert!(
+            handover.join("s-back.carry-back").exists(),
+            "its mark stands, to be set back"
+        );
         // Carried again, it writes its done file afresh, newer than
         // the mark, which is set back so no clock's grain hides it.
-        let before = SystemTime::now() - Duration::from_secs(10);
-        fs::File::options()
+        if let Ok(mark) = fs::File::options()
             .write(true)
             .open(handover.join("s-back.carry-back"))
-            .and_then(|mark| mark.set_modified(before))
-            .expect("its mark's time is set back");
+        {
+            let before = SystemTime::now() - Duration::from_secs(10);
+            mark.set_modified(before).expect("its time is set back");
+        }
         write("s-back");
         assert_eq!(
             super::unstarted_in(&handover),

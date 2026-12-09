@@ -7345,6 +7345,9 @@ mod tests {
     // 8 December 2026: the word a failed carry leaves for the
     // harness answers a done file by the time that file says, and a
     // later carry pushes a done file at rest again as it stands.
+    // Its name is older than the order it now shows: the words go
+    // once the carry holds each done file, after its push and before
+    // its share.
     #[test]
     fn the_words_an_earlier_failure_left_go_before_a_carry_pushes() {
         let mut realm = realm();
@@ -7543,6 +7546,11 @@ mod tests {
             arrivals(&realm.started),
             ["s-busy01", "s-naps02", QUEST],
             "read again once held, the one started from meanwhile is left"
+        );
+        assert_eq!(
+            forgot(&realm),
+            [[QUEST, "s-busy01", "s-naps02"]],
+            "nor is its word taken, which the start made meanwhile may open it by"
         );
     }
 }
