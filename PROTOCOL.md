@@ -9180,7 +9180,12 @@ session on NAME is one a look may choose, each of the N it chose
 within the day being passed over`. Where the node makes no carry,
 one it chose never left, so a look still puts it to sleep as any
 waiting session, and chooses it to carry no more within the day; a
-node that makes its carries hands a look none it chose. Rooms and
+node that makes its carries hands a look none it chose since it
+started. A node remembers what its looks chose only while it runs.
+Started again, it hands a look each session still here as any
+other; of one its lines of the day say it chose, a carry made or
+only said, a look weighing it says `ADDRESS moved within 24 hours`,
+unless they say the carry was refused before it was kept. Rooms and
 workers alike are
 ranked as placement
 ranks machines it heard: within its limits, then over one, then
