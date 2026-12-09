@@ -5914,6 +5914,31 @@ def answered_again(shell: Shell, inbox: Path, before: set[Path], wants: Json) ->
     return [cast("Json", json.loads(one.read_text())) for one in later]
 
 
+def untaken_says_so(shell: Shell, inbox: Path, steer: Json) -> Path:
+    """Have the cell say it took nothing of his answer, and wait for its Talk to say so.
+
+    The node says an answer is put as its steer is written, so its Talk read answered though
+    its session, reading it after, took nothing of one to an ask it had raised again. The
+    steer names a talk of its own, and the session says how it went on that talk's file, as
+    pi does. Gives the file, to be taken away.
+    """
+    talk = str(steer.get("id", ""))
+    assert talk.startswith("answer-"), f"his answer's steer names no talk of its own: {steer}"
+    said = inbox / "replies" / f"{talk}.jsonl"
+    said.parent.mkdir(parents=True, exist_ok=True)
+    at = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    failed = {"stage": "failed", "why": "nothing here waits for it any more", "at": at}
+    said.write_text(json.dumps(failed) + "\n")
+    untaken = "not delivered \u00b7 it had asked again or moved on before reading it"
+    shell.launcher_until(
+        lambda shown: any(
+            (one.get("line"), str(one.get("stands", "")).replace("\xa0", " ")) == ("Left", untaken)
+            for one in cast("list[Json]", shown["talks"] or [])
+        )
+    )
+    return said
+
+
 def test_a_talk_to_an_asking_cell_shows_its_question_and_answers_it_from_return(
     shell: Shell,
 ) -> None:
@@ -5987,6 +6012,7 @@ def test_a_talk_to_an_asking_cell_shows_its_question_and_answers_it_from_return(
         assert [(one["value"], one["want"]) for one in later] == [("left", f"question@{since}")], (
             later
         )
+        untaken_says_so(shell, inbox, later[0]).unlink()
     finally:
         (PRESENCE / "choose.json").unlink(missing_ok=True)
         for one in set(inbox.glob("*.json")) - steered:

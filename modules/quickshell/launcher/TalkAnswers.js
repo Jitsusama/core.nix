@@ -384,6 +384,31 @@ function put(one, went, why, unsaid) {
         : { stage: "failed", why: String(why ?? "") });
 }
 
+// The id of the talk an answer said at `atMs` names to the agents daemon, the `ordinal`-th
+// this shell named, which tells two of one moment apart: its session says how the answer
+// went on that talk's lines, and the daemon serves that back by this id
+// (modules/agents/src/receipts.rs, which takes only an id that begins so).
+function receiptId(atMs, ordinal) {
+    return `answer-${Math.round(atMs)}-${ordinal}`;
+}
+
+// A session's answers (`list`) once it has said what came of them (`receipts`, the agents
+// daemon's `{ id, stage, why }`, by the talk each answer named): one it took nothing of is
+// not delivered, `why`, whatever the node said of putting it, since the node says an answer
+// is put as its steer is written and its session reads it after, taking nothing of one to
+// an ask it has raised again or lowered by then. Let go already, so its words are never
+// given back to answer what it asks since. `list` itself where none of them turns.
+function receipted(list, receipts, why) {
+    const untaken = (receipts ?? []).filter(one => one?.stage === "failed").map(one => one.id);
+    const turns = one => one.talk !== undefined && untaken.includes(one.talk)
+        && one.untaken !== true;
+    if (!(list ?? []).some(turns)) {
+        return list;
+    }
+    return list.map(one => (turns(one) ? Object.assign({}, one, { stage: "failed",
+        why: String(why ?? ""), letGo: true, untaken: true }) : one));
+}
+
 // How an answer of his reads under the field: his words, with when at their right; sent
 // until the node puts it; then, breathing, working while the session `working` works on, else
 // answered; or not delivered, and why; or not known to have arrived.

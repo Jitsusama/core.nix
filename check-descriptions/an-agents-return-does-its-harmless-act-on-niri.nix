@@ -44,5 +44,6 @@
   launcher left as they were, a tell too long for the foot is drawn within its room, and an
   orchestration's drawer names its own acts and none of the lines said to it; and a Talk on a
   cell asking him sends his first answer and refuses a second to that ask, while his answer
-  to its next ask, said under the same want, is sent too
+  to its next ask, said under the same want, is sent too, naming a talk of its own, and
+  reads not delivered once its session says on that talk that it took nothing of it
 ''

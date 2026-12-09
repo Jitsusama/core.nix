@@ -34,6 +34,7 @@ use crate::kept_places::KeptPlaces;
 use crate::landed::{self, Reading};
 use crate::network_drawer;
 use crate::networks;
+use crate::receipts;
 use crate::recent;
 use crate::reopen::{self, Kept};
 use crate::row::{self, Known, Row, Shown, Words};
@@ -951,11 +952,21 @@ impl Inputs {
             &joel_can,
             (&self.put_off, now_ms),
         ))
-        .with_talks(inboxes::records(
-            &talks::by_address(self.talks.records().map(|(_, one)| one)),
-            &self.unsent,
-        ))
+        .with_talks(self.talks_served())
         .with_starts(self.starts.records())
+    }
+
+    /// Each session's talks as served, with how its answers went beside
+    /// them (receipts.rs).
+    fn talks_served(&self) -> Vec<Value> {
+        receipts::joined(
+            inboxes::records(
+                &talks::by_address(self.talks.records().map(|(_, one)| one)),
+                &self.unsent,
+            ),
+            &receipts::by_address(self.talks.records().map(|(_, one)| one)),
+            &inboxes::named,
+        )
     }
 
     /// Each session's drawer, the facts of a talk it answered, or of one
