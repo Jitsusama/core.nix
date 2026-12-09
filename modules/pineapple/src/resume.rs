@@ -405,7 +405,10 @@ fn resume_among(
 /// press, not by the saying it is of, and one he widened, or pressed
 /// where it stood, by that too ([`all_before`]). With `only_shadow`, as
 /// a reader in shadow or one whose resumes aren't let go live, it ends
-/// only stops written in shadow, never one that stands for real.
+/// only stops written in shadow, never one that stands for real. It
+/// answers what it ended and, beside that, what `scope` names that it
+/// left, so whoever journals it can say a resume that ended nothing
+/// was weighed ([`told`]).
 ///
 /// # Errors
 ///
@@ -416,10 +419,15 @@ pub fn as_joel(
     at: u64,
     said: u128,
     only_shadow: bool,
-) -> io::Result<Vec<String>> {
-    let resumed = resume_only(folder, scope, at, "joel", |record| {
+) -> io::Result<Ends> {
+    let standing = standing(folder);
+    let named = standing.iter().filter(|stop| names(stop, scope));
+    let named: Vec<String> = named.map(|stop| stop.id.clone()).collect();
+    let ended = resume_among(folder, standing, scope, at, "joel", |record| {
         (!only_shadow || record["shadow"] != false) && all_before(record, said)
     })?;
+    let left = named.into_iter().filter(|id| !ended.contains(id)).collect();
+    let resumed = Ends { ended, left };
     if !only_shadow {
         // Kept as when it was said, which is what a stop said is
         // weighed against.
@@ -431,6 +439,52 @@ pub fn as_joel(
     Ok(resumed)
 }
 
+/// What a resume of Joel's that a reader heard came to ([`as_joel`]).
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Ends {
+    /// The stops it ended, by id.
+    pub ended: Vec<String>,
+    /// The stops its scope names that it didn't end, by id, as its
+    /// one listing of the folder found them standing: each said,
+    /// pressed or widened too late for it, kept with no time to weigh,
+    /// standing for real where it ends only stops in shadow, or no
+    /// longer the stop listed once it was read again to be ended.
+    pub left: Vec<String>,
+}
+
+/// What the journal is told of what a resume of Joel's came to, as
+/// [`as_joel`] answered for the `scope` it named: the stops it ended,
+/// and beside them those it names that it left as they were, so a
+/// resume that ended none is seen to have been weighed, and against
+/// what. `shadow` is whether it could end only stops in shadow, and
+/// `named` what the journal names the resume by.
+#[must_use]
+pub fn told(ends: &io::Result<Ends>, scope: &str, shadow: bool, named: &str) -> String {
+    let ends = match ends {
+        Ok(ends) => ends,
+        Err(why) => return format!("<3>couldn't resume what Joel named: {why}"),
+    };
+    let left = if ends.left.is_empty() {
+        String::new()
+    } else {
+        format!("; it left as they were: {}", ends.left.join(", "))
+    };
+    let ended = ends.ended.join(", ");
+    match (ends.ended.is_empty(), shadow) {
+        (false, true) => format!("<5>a resume, in shadow, of {ended}: {named}{left}"),
+        (false, false) => format!("<5>Joel resumed {ended}: {named}{left}"),
+        (true, _) => {
+            let whose = if shadow { ", in shadow," } else { " of Joel's" };
+            let none = if left.is_empty() {
+                ", and none it names stands"
+            } else {
+                ""
+            };
+            format!("<5>a resume{whose} ended no stop ({scope}){none}: {named}{left}")
+        }
+    }
+}
+
 /// Whether a resume of Joel's said at `said`, in microseconds on its
 /// platform's clock, came after `record`'s stop was said, and after
 /// each time Joel pressed or widened it, so that it may end it. A stop
@@ -440,10 +494,11 @@ pub fn as_joel(
 /// on the resume's clock where both were said on one platform, and on
 /// another's, with nothing allowed between the two, where a resume said
 /// on one is weighed against a stop said on the other. Nor is it always
-/// a platform's: for a Slack message no second ask agreed with, whose
-/// stamp isn't earlier than this machine's now, the reader writes this
-/// machine's clock there, to the second (`weigh` in
-/// src/bin/pineapple-slack/round.rs), and that is weighed as written
+/// a platform's: for a Slack message no second ask agreed with, the
+/// reader writes this machine's clock there, to the second, unless the
+/// stamp its one ask gave reads as earlier than that second, which it
+/// then keeps, agreed with by nothing (`weigh` in
+/// src/bin/pineapple-slack/round.rs). Either is weighed as written
 /// too. When such a stop
 /// was heard isn't weighed beside it: one said before the resume and
 /// heard after it is ended. A stop Joel

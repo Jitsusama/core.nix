@@ -125,7 +125,8 @@ fn judge(
 /// Ends the stops Joel's own "pineapple resume" names (src/resume.rs),
 /// only those written in shadow until GitHub resumes are let go live.
 /// `at` is when it's heard, in milliseconds, and when it was said, in
-/// microseconds.
+/// microseconds. The journal is told what each reach came to, one that
+/// ended no stop too (`resume::told`), named by `link`.
 fn resume_as_joel(stops: &Path, reaches: &[Target], at: (u64, u128), link: &str) {
     let (now, said) = at;
     let shadow = !GITHUB_RESUMES_LIVE;
@@ -134,11 +135,7 @@ fn resume_as_joel(stops: &Path, reaches: &[Target], at: (u64, u128), link: &str)
             Target::Everything => "all".to_owned(),
             named => named.to_string(),
         };
-        match resume::as_joel(stops, &scope, now, said, shadow) {
-            Ok(ids) if ids.is_empty() => {}
-            Ok(ids) if shadow => eprintln!("<5>a resume, in shadow, of {}: {link}", ids.join(", ")),
-            Ok(ids) => eprintln!("<5>Joel resumed {}: {link}", ids.join(", ")),
-            Err(error) => eprintln!("<3>couldn't resume what Joel named: {error}"),
-        }
+        let ends = resume::as_joel(stops, &scope, now, said, shadow);
+        eprintln!("{}", resume::told(&ends, &scope, shadow, link));
     }
 }
