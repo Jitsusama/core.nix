@@ -785,6 +785,20 @@ Item {
             mode,
             text: input.text
         });
+        // A modifier pressed alone, as the Ctrl of a chord or the Shift
+        // before a capital, ends here, said as alone and as acting on
+        // nothing: it's no key taken, wakes no caret and goes no further
+        // than the line. Run on, a frame of the launcher's followed each,
+        // and its chord's key, heard while that frame was being drawn,
+        // waited it out: in one loaded run of seven steps into Recent, 80
+        // to 115 ms in the four where the key met the frame against 28 to
+        // 43 in the three where it had been swapped. Ended here, no frame
+        // followed in seven of seven, 25 to 37 ms; accepted only after the
+        // count, or left uncounted to the field beneath, one still did.
+        if (keyAlone) {
+            event.accepted = true;
+            return;
+        }
         // A press is a key taken as it comes; a repeat only once it's
         // known to do something (QueryKeys.heldDoes, below).
         if (!event.isAutoRepeat)

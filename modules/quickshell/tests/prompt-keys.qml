@@ -32,6 +32,11 @@ Item {
     // How often it asked whether Ctrl+Y leaves a place, and what it was told.
     property int fillAsked: 0
     property bool leaving: false
+    // How many presses the line left for what holds it, as it leaves a key
+    // that isn't its own.
+    property int passedOn: 0
+
+    Keys.onPressed: root.passedOn += 1
 
     Prompt {
         id: line
@@ -318,6 +323,24 @@ Item {
             keyPress(Qt.Key_Shift);
             verify(!line.keyActed, "Shift alone, though the ask takes every key");
             keyRelease(Qt.Key_Shift);
+        }
+
+        // Counted as a key, or left to the field beneath the line, Ctrl's
+        // press drew a frame of the launcher's, and the key of its chord
+        // waited that frame out.
+        function test_aModifierAloneIsNoKeyTakenAndGoesNoFurtherThanTheLine() {
+            const before = root.passedOn;
+            const taken = line.keysTaken;
+            keyPress(Qt.Key_Control);
+            keyRelease(Qt.Key_Control);
+            toNormal();
+            keyPress(Qt.Key_Control);
+            keyRelease(Qt.Key_Control);
+            keyPress(Qt.Key_Shift);
+            keyRelease(Qt.Key_Shift);
+            compare(root.passedOn, before, "a modifier alone, on the find and in normal");
+            // toNormal's own key is the one counted between.
+            compare(line.keysTaken, taken + 1, "a modifier alone is no key taken");
         }
 
         function test_aColonOpeningTheCommandLineActs() {
