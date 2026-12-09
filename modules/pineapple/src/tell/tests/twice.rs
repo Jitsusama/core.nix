@@ -1,6 +1,8 @@
 //! A saying written down twice, as a round weighed again writes it, is
 //! one saying: shown as last written, and heard since its lines last
-//! came to make of it what that does.
+//! came to make of it what that does. What a reader in shadow wrote
+//! and what a live one did are told apart, and a live row is made of
+//! the live lines alone.
 
 use super::*;
 
@@ -150,60 +152,29 @@ fn a_stops_repeats_are_counted_by_its_threads_stop_lines_alone() {
 #[test]
 fn an_alert_written_down_again_is_shown_as_it_was_last_written() {
     let first = line("slack:C1:2.0", "slack:C1:0.5", "waved:joke", 20);
-    let shadowed = with(first.clone(), "shadow", json!(true));
-    let live = with(
+    let later = with(
         line("slack:C1:2.0", "slack:C1:0.5", "waved:joke", 38),
         "text",
         json!("pineapple, said another way"),
     );
     let mut kept = Kept {
-        decisions: vec![shadowed.clone(), live.clone()],
+        decisions: vec![first.clone(), later.clone()],
         ..Kept::default()
     };
     let now = rows(&kept, 40, &words());
     assert!(
-        now.len() == 1
-            && now[0]["shadow"] == false
-            && now[0]["words"] == "pineapple, said another way"
-            && now[0]["since"] == 38,
-        "a saying a reader in shadow wrote down, weighed again by one gone live, is \
-         served with the words the later weighing heard, which Joel's press takes, and \
-         is heard when it was written live, since nothing in shadow is served: {now:?}"
+        now.len() == 1 && now[0]["words"] == "pineapple, said another way" && now[0]["since"] == 20,
+        "a saying weighed again is shown with the words the later weighing heard, \
+         which Joel's press takes, and is heard no later for it: {now:?}"
     );
     // The other way about, as a clock set back between them leaves it:
     // the line written last is the one heard first.
-    kept.decisions = vec![live.clone(), shadowed];
+    kept.decisions = vec![later, first];
     let now = rows(&kept, 40, &words());
     assert!(
-        now.len() == 1
-            && now[0]["shadow"] == true
-            && now[0]["words"] == "pineapple override jk"
-            && now[0]["since"] == 20,
+        now.len() == 1 && now[0]["words"] == "pineapple override jk" && now[0]["since"] == 20,
         "it is the line written last that is shown, and not the one heard latest: \
          {now:?}"
-    );
-    // Live, then written again by a reader in shadow: no later than it was.
-    kept.decisions = vec![first, with(live, "shadow", json!(true))];
-    let now = rows(&kept, 40, &words());
-    assert!(
-        now.len() == 1
-            && now[0]["shadow"] == true
-            && now[0]["words"] == "pineapple, said another way"
-            && now[0]["since"] == 20,
-        "a live saying written again in shadow is shown as that, and is heard no \
-         later for it: {now:?}"
-    );
-    // So it is not its thread's latest, and takes no live row from Joel.
-    kept.decisions
-        .insert(1, line("slack:C1:3.0", "slack:C1:0.5", "waved:joke", 30));
-    let now = rows(&kept, 40, &words());
-    assert!(
-        now.len() == 1
-            && now[0]["shadow"] == false
-            && now[0]["saying"] == "slack:C1:3.0"
-            && now[0]["count"] == 2,
-        "a live joke heard after it stays the row's saying, served, though the \
-         earlier one was written again in shadow since: {now:?}"
     );
 
     // Weighed again as something else: what it now is decides its row.
@@ -218,6 +189,75 @@ fn an_alert_written_down_again_is_shown_as_it_was_last_written() {
         now.len() == 1 && now[0]["what"] == "asked" && now[0]["saying"] == "slack:C1:2.0",
         "an alert only the later weighing found is shown, and one it no longer finds \
          isn't: {now:?}"
+    );
+}
+
+#[test]
+fn a_line_in_shadow_takes_nothing_from_a_live_row_and_adds_nothing_to_it() {
+    let thread = "slack:C1:0.5";
+    let shadowed =
+        |key: &str, at: u64| with(line(key, thread, "waved:joke", at), "shadow", json!(true));
+    let live = [
+        line("slack:C1:1.5", thread, "nothing", 10),
+        line("slack:C1:2.0", thread, "waved:joke", 20),
+        line("slack:C1:3.0", thread, "waved:joke", 30),
+    ];
+    let mut kept = Kept {
+        decisions: live.to_vec(),
+        ..Kept::default()
+    };
+    let served = rows(&kept, 40, &words());
+    assert!(
+        served.len() == 1
+            && served[0]["shadow"] == false
+            && served[0]["saying"] == "slack:C1:3.0"
+            && served[0]["count"] == 2
+            && served[0]["since"] == 30,
+        "two live jokes are one row, served: {served:?}"
+    );
+    // What a reader in shadow may write after them: the round weighed
+    // again, each of its lines or the latest alone; the latest with
+    // other words; a message that was nothing found a joke; and a joke
+    // said since.
+    let after: [&[Value]; 5] = [
+        &[shadowed("slack:C1:2.0", 38), shadowed("slack:C1:3.0", 39)],
+        &[shadowed("slack:C1:3.0", 39)],
+        &[with(
+            shadowed("slack:C1:3.0", 39),
+            "text",
+            json!("pineapple, said another way"),
+        )],
+        &[shadowed("slack:C1:1.5", 38)],
+        &[shadowed("slack:C1:4.0", 39)],
+    ];
+    for written in after {
+        kept.decisions = [live.as_slice(), written].concat();
+        kept.acted.clear();
+        let now = rows(&kept, 40, &words());
+        assert_eq!(
+            now, served,
+            "a live row Joel hasn't answered is as it was, still served, with its own \
+             words and count, whatever a reader in shadow wrote after: {written:?}"
+        );
+        kept.acted
+            .push(json!({"at": 35, "act": "dismiss", "key": served[0]["key"]}));
+        let left = rows(&kept, 40, &words());
+        assert!(
+            left.iter().all(|row| row["shadow"] == true),
+            "and once he dismissed it, nothing written in shadow since brings a live \
+             row back: {left:?} {written:?}"
+        );
+    }
+
+    // Only ever written in shadow: a row in shadow, which is never served.
+    kept = Kept {
+        decisions: vec![shadowed("slack:C1:2.0", 20)],
+        ..Kept::default()
+    };
+    let only = rows(&kept, 40, &words());
+    assert!(
+        only.len() == 1 && only[0]["shadow"] == true && only[0]["count"] == 1,
+        "what was only written in shadow is a row in shadow: {only:?}"
     );
 }
 
@@ -269,8 +309,8 @@ fn a_saying_gone_live_is_heard_when_it_did() {
         shown.len() == 1
             && shown[0]["shadow"] == false
             && shown[0]["saying"] == "slack:C1:3.0"
-            && shown[0]["count"] == 2,
-        "the live joke is served, its row counting the one in shadow: {shown:?}"
+            && shown[0]["count"] == 1,
+        "the live joke is served alone, the one in shadow no saying of its row: {shown:?}"
     );
     kept.acted
         .push(json!({"at": 35, "act": "dismiss", "key": shown[0]["key"]}));
@@ -284,8 +324,8 @@ fn a_saying_gone_live_is_heard_when_it_did() {
             && now[0]["shadow"] == false
             && now[0]["since"] == 38,
         "a joke only ever written in shadow when Joel dismissed its thread's row, \
-         which counted it and offered neither its words nor a press on it, is shown \
-         once a reader gone live writes it: {now:?}"
+         which offered neither its words nor a press on it, is shown once a reader \
+         gone live writes it: {now:?}"
     );
     // Dismissed as live, and its round weighed again: gone for good.
     kept.acted
@@ -297,6 +337,17 @@ fn a_saying_gone_live_is_heard_when_it_did() {
         gone.is_empty(),
         "and dismissed once live it stays dismissed, though written down again \
          after: {gone:?}"
+    );
+    // The reader back in shadow, and live again: live once, it is no
+    // later for the line in shadow between.
+    kept.decisions.push(shadowed(47));
+    kept.decisions
+        .push(line("slack:C1:2.0", thread, "waved:joke", 49));
+    let gone = rows(&kept, 50, &words());
+    assert!(
+        gone.is_empty(),
+        "nor does a line in shadow between two live ones make the later a first \
+         live line, to bring back what he dismissed: {gone:?}"
     );
 
     // In shadow for more than a week, then live: offered from then.
@@ -313,6 +364,15 @@ fn a_saying_gone_live_is_heard_when_it_did() {
         now.len() == 1 && now[0]["since"] == late,
         "one in shadow for more than a week is offered its week from when it was \
          written live: {now:?}"
+    );
+    // Live, in shadow, and live again a week on: its week isn't begun again.
+    kept.decisions
+        .insert(0, line("slack:C1:2.0", thread, "waved:joke", 19));
+    let past = rows(&kept, late + 1, &words());
+    assert!(
+        past.is_empty(),
+        "one written live, its week run out, isn't offered another for a line in \
+         shadow before it was written live again: {past:?}"
     );
 }
 

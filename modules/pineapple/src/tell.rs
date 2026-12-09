@@ -15,10 +15,11 @@
 //!
 //! A row stays until it's acted on, its stop resumed, or its alert a
 //! week old; an alert acted on comes back only for a saying heard
-//! since, as one is that a weighing since found an alert, or wrote
-//! live, where the weighing before it didn't.
+//! since, as one is that a weighing since found an alert where the
+//! one before it didn't, or first wrote live.
 //! Each row says whether it's in shadow, which the server never serves
-//! and only writes down (src/serve.rs).
+//! and only writes down (src/serve.rs): an alert's row is made of what
+//! was written live, and of what was in shadow only where none was.
 //!
 //! Resume and Approve are served costly, so the launcher asks once
 //! before either: each undoes someone's safe word, which Joel counts as
@@ -41,7 +42,7 @@ use crate::vocabulary::Words;
 
 mod said;
 
-use said::{alert_anew, sayings};
+use said::{Sayings, live_and_shadow, sayings};
 
 /// The kind of every record the server keeps.
 pub const KIND: &str = "pineapple";
@@ -242,7 +243,7 @@ fn stop_row(stop: &Standing, kept: &Kept, words: &Words) -> Value {
             && line["verdict"] == "stop"
             && line["key"] != stop.id.as_str()
     });
-    let repeats = sayings(stops, |_, _| false)
+    let repeats = sayings(stops)
         .into_iter()
         .filter(|(_, first)| *first >= heard_at)
         .count();
@@ -293,35 +294,39 @@ fn alert_rows(kept: &Kept, now: u64, words: &Words) -> Vec<Value> {
             .filter_map(|line| line["at"].as_u64())
             .max()
     };
-    let mut groups: BTreeMap<String, Vec<(&Value, u64)>> = BTreeMap::new();
-    for (line, heard_at) in sayings(kept.decisions.iter(), alert_anew) {
-        let Some((what, _)) = alerted(text(line, "verdict")) else {
-            continue;
-        };
-        // Only his own account's words that didn't open with the phrase
-        // are shown to him, since they may have been his stop.
-        let his = line["by_joel"] == true && what != "unopened";
-        if his || heard_at.saturating_add(OFFERED_FOR) < now {
-            continue;
+    // Each row's sayings, those written live and then those in shadow.
+    let mut groups: BTreeMap<String, [Sayings<'_>; 2]> = BTreeMap::new();
+    for (world, said) in live_and_shadow(&kept.decisions).into_iter().enumerate() {
+        for (line, heard_at) in said {
+            let Some((what, _)) = alerted(text(line, "verdict")) else {
+                continue;
+            };
+            // Only his own account's words that didn't open with the
+            // phrase are shown to him, since they may have been his stop.
+            let his = line["by_joel"] == true && what != "unopened";
+            if his || heard_at.saturating_add(OFFERED_FOR) < now {
+                continue;
+            }
+            let thread = match text(line, "thread") {
+                "" => text(line, "key"),
+                thread => thread,
+            };
+            let row = groups.entry(format!("{KIND}:{what}:{thread}")).or_default();
+            row[world].push((line, heard_at));
         }
-        let thread = match text(line, "thread") {
-            "" => text(line, "key"),
-            thread => thread,
-        };
-        groups
-            .entry(format!("{KIND}:{what}:{thread}"))
-            .or_default()
-            .push((line, heard_at));
     }
     groups
         .into_iter()
-        .filter_map(|(key, mut said)| {
-            if let Some(acted) = last_act(&key) {
-                said.retain(|(_, heard_at)| *heard_at > acted);
-            }
-            said.sort_by_key(|(_, heard_at)| *heard_at);
-            let latest = *said.last()?;
-            Some(alert_row(&key, latest, said.len(), words))
+        .filter_map(|(key, worlds)| {
+            let acted = last_act(&key);
+            // The live sayings he hasn't answered are the row, and
+            // those in shadow only where none is live.
+            worlds.into_iter().find_map(|mut said| {
+                said.retain(|(_, heard_at)| acted.is_none_or(|acted| *heard_at > acted));
+                said.sort_by_key(|(_, heard_at)| *heard_at);
+                let latest = *said.last()?;
+                Some(alert_row(&key, latest, said.len(), words))
+            })
         })
         .collect()
 }

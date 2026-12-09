@@ -12,7 +12,8 @@
 //!   stop said there would have, as if the safe word had been said.
 //! - `approve` resumes what someone else's resume reaches.
 //! - `dismiss` only hides the row, until something is heard there
-//!   since: said new, or found an alert, or live, by a later weighing.
+//!   since: said new, found an alert by a later weighing, or first
+//!   written live.
 //!
 //! Every press is written to acted.jsonl, which hides what it answered.
 
@@ -113,13 +114,13 @@ pub fn press(state: &Path, said: &Value, now: u64, words: &Words) -> Result<Valu
 }
 
 /// What the alert's saying `id` said, whole, as the reader heard it: its
-/// newest decision line's text, since the row shows only its gist; the
-/// row's words where no line names it.
+/// newest live decision line's text, as its row is made of, since the
+/// row shows only its gist; the row's words where no line names it.
 fn said_whole(kept: &tell::Kept, id: &str, row: &Value) -> Value {
     kept.decisions
         .iter()
         .rev()
-        .find(|line| line["key"] == id)
+        .find(|line| line["key"] == id && line["shadow"] == false)
         .map_or_else(|| row["words"].clone(), |line| line["text"].clone())
 }
 
@@ -301,6 +302,10 @@ mod tests {
             &dir,
             &line("pineapple override, really", "quest:QEST-A", 15),
         );
+        // And weighed once more by a reader in shadow, edited again.
+        let mut shadowed = line("pineapple override, in shadow", "quest:QEST-B", 18);
+        shadowed["shadow"] = json!(true);
+        decision(&dir, &shadowed);
         let words = Words::default();
         press(
             &dir,
@@ -314,8 +319,9 @@ mod tests {
             made.len() == 1
                 && made[0].record["words"] == "pineapple override, really"
                 && made[0].record["reaches"] == json!(["quest:QEST-A"]),
-            "the stop Joel's press makes says and reaches what the saying's last written \
-             line does, as its row showed, and nothing of the line before it: {:?}",
+            "the stop Joel's press makes says and reaches what the saying's last live \
+             line does, as its row showed, and nothing of the line before it, nor of one \
+             a reader in shadow wrote after: {:?}",
             made.iter().map(|stop| &stop.record).collect::<Vec<_>>()
         );
     }
