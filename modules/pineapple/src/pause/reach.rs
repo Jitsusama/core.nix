@@ -670,17 +670,22 @@ mod tests {
             "a machine is named as it is, its realm in brackets where it has one"
         );
         assert_eq!(
-            named("mac\n<3>forged", Some("work\u{1b}[2K\r")),
-            "mac <3>forged (in work [2K)",
+            named("mac\n<3>for\u{202e}ged", Some("work\u{1b}[2K\r")),
+            "mac <3>for ged (in work [2K)",
             "what would break the line or turn it around, in the name or the realm, is \
-             told as a blank"
+             told as a blank within it and as nothing at its end"
         );
-        let long = "\u{e9}".repeat(SAID_MOST + 1);
-        let cut = named(&long, Some(&long));
-        assert!(
-            cut.chars().count() < 2 * SAID_MOST + 20 && cut.ends_with("\u{e9})"),
-            "and each is cut to a short line's length, the brackets kept: {} characters",
-            cut.chars().count()
+        let long = "\u{e9}".repeat(3 * SAID_MOST);
+        let short = format!(
+            "{} ... {}",
+            "\u{e9}".repeat(SAID_MOST - 100),
+            "\u{e9}".repeat(100)
+        );
+        assert_eq!(
+            named(&long, Some(&long)),
+            format!("{short} (in {short})"),
+            "and each, three times a short line's length, is cut to its start and its \
+             last hundred characters, the brackets kept"
         );
     }
 

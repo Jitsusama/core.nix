@@ -89,7 +89,8 @@ pub struct Beside {
 /// left is made plain, as the machines [`said`](super::said) names are. An id is
 /// kept short as theirs are; a thing left is a whole list, of units
 /// or of machines, so it is said whole, as it was before it was made
-/// plain. Starts a given stop refused in a realm are let go by hand
+/// plain, each machine's name in it already kept short where the
+/// list is built (`Reached::named`). Starts a given stop refused in a realm are let go by hand
 /// with that realm named, as its script names it (src/pause/stop.sh);
 /// the line names the realm as its mark does, a file's name.
 #[must_use]

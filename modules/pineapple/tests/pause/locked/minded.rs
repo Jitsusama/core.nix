@@ -403,7 +403,6 @@ fn a_daemon_that_minded_none_of_a_typed_undo_left_unmarked_takes_the_whole_of_it
         here.asked
     );
     fs::remove_dir(&way).expect("the way cleared");
-    here.asked.clear();
     let (told, asks) = minded(&mut Tending::default(), &state, 7 + 60_000, &mut here);
     assert!(
         told == ["resuming every session on here and mac"]
