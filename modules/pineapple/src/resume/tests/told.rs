@@ -209,7 +209,7 @@ fn a_resume_naming_many_reaches_tells_a_few_that_ended_none_and_counts_the_rest(
 }
 
 #[test]
-fn each_reach_is_told_as_it_is_weighed_and_those_past_the_quiet_ones_keep_what_they_left() {
+fn a_reach_that_ended_a_stop_or_failed_is_told_as_weighed_and_the_counted_keep_what_they_left() {
     const AT: &str = "a-link";
     let records = [
         said("after", "pr:example/shop#20", "99.000100"),
@@ -276,6 +276,17 @@ fn a_resumes_line_keeps_each_stops_id_and_its_scope_short_and_on_the_line() {
          blank, and what wasn't ended is said before what couldn't be read"
     );
     let many: Vec<String> = (0..45).map(|at| format!("s{at}")).collect();
+    let all = Ok(Ends {
+        ended: many.clone(),
+        ..Ends::default()
+    });
+    let failed = Err(io::Error::other("the disk\n<3>is full"));
+    assert!(
+        told(&all, "all", true, AT).ends_with(&format!(", s39 and 5 more: {AT}"))
+            && told(&failed, "all", true, AT).ends_with(&format!("{AT}: the disk <3>is full")),
+        "of more stops ended than a line names, the rest are counted too, and why a \
+         resume failed is told on one line"
+    );
     let none = Ok(Ends {
         ended: Vec::new(),
         left: many,

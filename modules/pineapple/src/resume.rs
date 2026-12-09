@@ -483,12 +483,13 @@ const QUIET_MOST: usize = 8;
 /// resume of Joel's a reader heard at `at.0`, in milliseconds, said at
 /// `at.1`, in microseconds, and gives `tell` what the journal is told
 /// of it: a line for each reach ([`told`]), as soon as that reach is
-/// weighed, so a reader stopped part-way leaves untold only the reach
-/// it was weighing. Of the reaches past [`QUIET_MOST`] that ended no
-/// stop, one last line tells together: how many they were, the stops
-/// they name that weren't ended, and the first thing one of them
-/// couldn't read. A reach that failed is told however many did, as
-/// it ever was.
+/// weighed, so a reader stopped part-way has told each stop it ended.
+/// Of the reaches past [`QUIET_MOST`] that ended no stop, one last
+/// line tells together, once every reach is weighed: how many they
+/// were, the stops they name that weren't ended, and the first thing
+/// one of them couldn't read. A reader stopped before that line
+/// leaves those reaches untold. A reach that failed is told however
+/// many did, as it ever was.
 pub fn told_each(
     folder: &Path,
     reaches: &[Target],
@@ -564,14 +565,16 @@ fn beside(left: &[String], unread: Option<&str>) -> String {
 /// journal names the resume by. `scope` comes from the resume's own
 /// words, so it is said on one short line, and so is each stop's id
 /// ([`beside`]). Where the resume failed,
-/// the line names the scope and the resume and says why, and not what
-/// it ended before it failed, which stays ended.
+/// the line names the scope and the resume and says why, on one short
+/// line too, and not what it ended before it failed, which stays
+/// ended.
 #[must_use]
 pub fn told(ends: &io::Result<Ends>, scope: &str, shadow: bool, named: &str) -> String {
     let scope = one_line(scope, " ");
     let ends = match ends {
         Ok(ends) => ends,
         Err(why) => {
+            let why = one_line(&why.to_string(), " ");
             return format!("<3>couldn't resume what Joel named ({scope}): {named}: {why}");
         }
     };
