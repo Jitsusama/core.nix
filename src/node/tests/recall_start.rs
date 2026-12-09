@@ -119,3 +119,68 @@ async fn a_start_the_nodes_own_read_failed_at_is_said_in_its_log() {
         "the ask says it no second time: {since:?}"
     );
 }
+
+// The unread words are said only once both judgements have passed:
+// said ahead of them, an agent's process on such a connection would
+// be told to connect again, which mends nothing for it.
+#[tokio::test]
+async fn an_agents_process_whose_start_was_never_read_is_refused_as_an_agents() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (_node, socket) = skiff_read(dir.path()).await;
+    fs::remove_file(stat_of(&socket)).expect("its stat is taken away");
+    let mut late = Speaking::greeted(&socket).await;
+
+    asks_below(&socket, P7003);
+    let refused = recalls(&mut late, json!([seeks("s-a")])).await;
+    assert_eq!(
+        refused["error"],
+        json!({"code": "refused", "message":
+            "this asks from mycelium-pi-f3d9.scope, an agent's, so it can't recall what \
+             sessions wrote: only the person's own login does"}),
+        "an agent is refused as one, its start read or not"
+    );
+}
+
+// A process that had gone as its connection was taken up is no fault
+// of the node's, and a client that leaves early is an everyday thing:
+// the log says nothing of its start.
+#[tokio::test]
+async fn a_start_gone_as_its_connection_was_taken_up_is_not_said_in_the_log() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (_node, socket) = skiff_read(dir.path()).await;
+    fs::remove_file(stat_of(&socket)).expect("its stat is taken away");
+
+    let before = crate::lines::said().len();
+    let mut late = Speaking::greeted(&socket).await;
+    let refused = recalls(&mut late, json!([seeks("s-a")])).await;
+    assert_eq!(
+        refused["error"]["code"],
+        json!("refused"),
+        "its recall is refused: {refused}"
+    );
+    let said = crate::lines::said().split_off(before);
+    let opens = unread_opens();
+    assert!(
+        !said.iter().any(|line| line.starts_with(&opens)),
+        "a start there was none of to read is no failed read: {said:?}"
+    );
+}
+
+// A connection the kernel names no process of is refused before any
+// start is weighed, in the first judgement's words: there is no
+// number to hold a start to, and connecting again changes nothing.
+#[tokio::test]
+async fn a_recall_the_kernel_names_no_process_of_is_refused_in_the_first_judgements_words() {
+    let mut shared = listening_here(&[]);
+    (shared.client, shared.client_started) = (None, None);
+
+    let refused = shared
+        .recall(&json!({"sessions": [seeks("s-a")]}))
+        .await
+        .expect_err("nothing names who asks");
+    assert_eq!(
+        refused,
+        "nothing names the process that asks, so it can't recall what sessions wrote: only \
+         the person's own login does"
+    );
+}
