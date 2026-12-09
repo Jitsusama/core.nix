@@ -8389,6 +8389,37 @@ fn runs_pi(words: &[String], agent: &str) -> bool {
     true
 }
 
+/// Whether how a hold `ended` says that `session`, whose presence
+/// names it, never had a terminal joined: it counted none joined, and
+/// either no time, as only a holder told so says, having last run
+/// this very session; or the very time the hold began, so none
+/// joined that hold either, where the session's id says it began in
+/// that hold's life ([`ended::seats::begun`]), so it had no hold
+/// before it, and the hold last ran it or a command naming none, as
+/// one that begins a session does. A terminal that left, even before
+/// pi made its id, says a later time than the hold's start; an id
+/// that tells no time proves nothing beside a time; and one that
+/// says it began after the hold was over is no id of a session that
+/// ran there. It rests on the presence's word of its hold, the id's
+/// of its time and the hold's command as last started: a hold told
+/// so and later named an older session, with nobody joined since,
+/// still says none for it, which is the holder's to mend.
+fn says_none_joined(ended: &hold::outcome::Outcome, session: &str) -> bool {
+    let Some(counted) = (ended.counted.as_ref()).filter(|counted| counted.joined == 0) else {
+        return false;
+    };
+    let its_own = ended::seats::names(&ended.command, session);
+    let Some(since) = &counted.unjoined_since else {
+        return its_own;
+    };
+    let time = |said: &str| said.parse::<jiff::Timestamp>().ok();
+    let born_in_it = (time(&ended.since).zip(ended::seats::begun(session)))
+        .zip(time(&ended.at))
+        .is_some_and(|((began, born), over)| began <= born && born <= over);
+    let names_none = hold::turn::resumed(&ended.command).is_none();
+    *since == ended.since && born_in_it && (its_own || names_none)
+}
+
 /// Whether `arguments`, opening with `--fork`, fork a session as the
 /// node's own fork starts pi (KP0L6A, 28 November): `--fork` naming the
 /// copy the node made for the new session, as [`crate::fork::copied_here`]
@@ -24578,8 +24609,61 @@ impl<S: Store> Shared<S> {
         }
     }
 
+    /// Whether the session `command` starts never had a terminal joined
+    /// to it, as far as this node can tell, so that its holder is told
+    /// so and says no time a last one left: a time later than its
+    /// session began reads as a window lost, which on 9 December 2026
+    /// was every session a node took up again, whether or not it had
+    /// one (Joel: two sessions closed their windows, and nothing said
+    /// which). So of this node's own fork, a session made as it starts
+    /// ([`forks_pi`], its `--fork` the word after the person's pi);
+    /// and of a session that ended on this machine and is brought
+    /// back by its id alone ([`starts::brings_back`]), where how the
+    /// hold it ended in ended says so ([`says_none_joined`]). That
+    /// hold is the one its presence's wake file names, its own word
+    /// where sessions have no seats, as the count is the word of a
+    /// folder they write; where they have, only its seat's. Anything
+    /// else is not told, and its holder says its start as before, so
+    /// the session is listed rather than hidden (KP0L6A, 9 December):
+    /// a hold that ended with a terminal joined, one too old to
+    /// count, an outcome a week or a reboot gone or unread, a session
+    /// whose id begins another's, one that ended elsewhere, one
+    /// started by other words than its id alone, and a carry's
+    /// arrival, whose count is the machine's it left.
+    async fn never_joined(&self, command: &[String]) -> bool {
+        let forks = (command.iter().position(|word| word == "--fork"))
+            .filter(|at| (at.checked_sub(1)).is_some_and(|pi| starts::persons_pi(&command[pi])))
+            .and_then(|at| forks_pi(&command[at..], &self.logs));
+        if forks == Some(true) {
+            return true;
+        }
+        // Only a command that names a session brings one back, and
+        // most starts name none, so nothing is read for them.
+        if !command.iter().any(|word| word.starts_with("--session")) {
+            return false;
+        }
+        let sessions = self.lock().state.sessions();
+        let Some(one) = starts::brings_back(command, &sessions)
+            .filter(|one| one.machine == self.machine)
+            .filter(|one| !starts::begins_another(one, &sessions))
+            .filter(|one| self.launches_as.is_none() || self.sits(one))
+        else {
+            return false;
+        };
+        let Some(hold) = Self::seat_of(one).map(str::to_owned) else {
+            return false;
+        };
+        let (folder, named) = (self.held.clone(), hold.clone());
+        let kept = tokio::task::spawn_blocking(move || hold::outcome::read(&folder, &named)).await;
+        let Ok(Ok(Some(ended))) = kept else {
+            return false;
+        };
+        ended.id == hold && says_none_joined(&ended, &one.id)
+    }
+
     /// Has `starter` hold `command` within `within`, begun in `begins`,
-    /// entered `exactly` as it was judged where that is so, and answers
+    /// entered `exactly` as it was judged where that is so, told where
+    /// its session never had a terminal ([`Self::never_joined`]), and answers
     /// the hold's id and, where the holder is this node's own child, its
     /// process and when that started, where this machine's tools list
     /// it ([`asker::started_as`]), read before anything waits for the
@@ -24597,6 +24681,10 @@ impl<S: Store> Shared<S> {
     ) -> Result<(String, Option<(u32, Option<String>)>), String> {
         let realm = self.realm.clone();
         let resumes = hold::turn::resumed(&command).is_some();
+        let how = start::How {
+            exactly,
+            never_joined: self.never_joined(&command).await,
+        };
         let processes = self.processes.clone();
         // Through the login shell, each start of it: the holder has only
         // the node's environment, where a woken `pi` wouldn't be found.
@@ -24607,7 +24695,7 @@ impl<S: Store> Shared<S> {
                     .and_then(|holder| asker::started_as(&processes, holder));
                 (holder, since)
             };
-            starter.start_telling(&realm, &begins, (&within, &command), true, exactly, reads)
+            starter.start_telling(&realm, &begins, (&within, &command), true, how, reads)
         })
         .await
         .map_err(|error| format!("its start stopped: {error}"))?

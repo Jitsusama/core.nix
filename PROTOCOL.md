@@ -9884,7 +9884,24 @@ from another machine doesn't. While that is 0 it says
 the last terminal left; a holder started as one whose session never
 had a terminal joined (`holder --never-joined`) says none until one
 has joined and left, as its own start, later than the session's,
-would read as when a last one left. Its own machine's node reads both
+would read as when a last one left. A node starts a holder so in two
+cases alone: its own fork, a session made as it starts; and a
+session that ended on its machine and is brought back by its id
+alone (`pi --session ID`), where how the hold it ended in ended
+(`counted`) says none was ever joined. That is none joined and no
+time, in a hold whose command last named that session; or none
+joined since the very time that hold began, where the session's id
+says it began within that hold's life and the hold's command named
+it or no session. The hold is the one its presence names, its seat
+where sessions have seats, and the time is its id's: the node's own
+reading, resting on those words. A hold that ended with a terminal
+joined or after one left, one that kept no count or whose outcome is
+gone, as after a week or a reboot, an id that tells no time beside a
+count that has one, a session started by other words, one that ended
+on another machine and a carry's arrival are started as before, so
+such a session reads as having lost a window rather than as never
+having had one: where the node
+can't tell, it is listed. Its own machine's node reads both
 from the
 holder's record, and a link carries them with its presence (A Link,
 above), so another machine's node says them of a session that

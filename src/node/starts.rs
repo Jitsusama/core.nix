@@ -543,7 +543,8 @@ pub fn begins_another(session: &Session, sessions: &[Session]) -> bool {
 
 /// Whether `program` is the person's pi: named bare, as the person's
 /// login finds it, or by a path in [`PIS_FOLDERS`].
-fn persons_pi(program: &str) -> bool {
+#[must_use]
+pub fn persons_pi(program: &str) -> bool {
     let persons = program == PI
         || (PIS_FOLDERS.iter().any(|folder| program.starts_with(folder))
             && !program.contains("/../"));

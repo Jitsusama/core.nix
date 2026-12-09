@@ -102,7 +102,7 @@ pub struct Held {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub joined: Option<u32>,
     /// Since when no terminal is joined to it, as an RFC 3339 time: its
-    /// start, or when the last one left. Said only while `joined` is 0.
+    /// start or when the last left; only at `joined` 0, none if none ever was.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unjoined_since: Option<String>,
     /// The windows joined to it that said which they are, the latest
