@@ -412,3 +412,33 @@ async fn a_join_of_a_hold_whose_holder_counts_makes_no_mark() {
     joining.abort();
     holding.abort();
 }
+
+// KP0L6A on #2037: where no time can be written, a wait that ends
+// must start no wait that failed before it, or two marks whose waits
+// fail at once start each other without end, a thread and a telling
+// each turn, until the folder can be written.
+#[tokio::test]
+async fn waits_that_fail_start_none_again_while_the_folder_stands_unchanged() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = dir.path();
+    holds(dir, "ab12", 0);
+    let (_watcher, mut told) = super::watch(dir).expect("it is watched");
+    let (first, _) = joins(dir, "ab12", "n1");
+    let (second, _) = joins(dir, "ab12", "n2");
+    counts_once(dir, "ab12", |said| said.0 == Some(2));
+    // Nothing can be written there now, and nothing there changes.
+    fs::set_permissions(dir, fs::Permissions::from_mode(0o500)).expect("it is shut");
+    drop((first, second));
+    // Each wait's end tells once; told of until nothing more is.
+    let quiet = Duration::from_millis(500);
+    let mut tellings = 0;
+    while tellings <= 64 && matches!(tokio::time::timeout(quiet, told.recv()).await, Ok(Some(()))) {
+        tellings += 1;
+    }
+    fs::set_permissions(dir, fs::Permissions::from_mode(0o700)).expect("it is opened");
+    assert!(
+        tellings <= 64,
+        "the waits went on starting each other with nothing changed"
+    );
+}
