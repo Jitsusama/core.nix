@@ -37810,6 +37810,85 @@ esac
         );
     }
 
+    // Our council (000210) and our placement reader: the address a
+    // kept line names was tried against the rooms made for agents
+    // too, so the person's own start, the arrival of a carry kept,
+    // was placed in a room another agent's make booked, which the
+    // person's starts are held from whatever agent-rooms names. A
+    // carry's arrival is placed by its line only on a machine booked
+    // for the address that line names.
+    #[tokio::test]
+    async fn the_persons_arrival_opens_no_room_for_agents_that_another_booked() {
+        for arriving in ["s-harbour", HARBOURS_QUEST] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (shared, _tern) = carrying_to_tern(dir.path(), Some("QUAY")).await;
+            let _stops = Stops(shared.stopped.clone());
+            let socket = dir.path().join("skiff").join("work.sock");
+            fs::write(socket.with_file_name(made::AGENT_ROOMS), "tern\n").expect("named");
+            keeps_harbours_carry(&shared, "person", "tern", jiff::SignedDuration::ZERO);
+            let answer = harbours_arrival_answered(&shared, By::Person, None, arriving).await;
+            assert!(
+                answer.starts_with("refused: nowhere: ")
+                    && relayed_to(dir.path(), "tern").is_empty(),
+                "tern, a room for agents that QUAY's make booked, takes no start of \
+                 {arriving} the person asks: {answer}"
+            );
+        }
+    }
+
+    // Our council (000210): an ordered arrival's words name who
+    // ordered it, and nothing held them from naming the person, so an
+    // agent wording the person's carry's arrival as an ordered one
+    // was placed by the person's line, which only the person's own
+    // asking may be.
+    #[tokio::test]
+    async fn an_agent_wording_the_persons_carry_as_ordered_is_placed_by_no_line() {
+        let agent = By::Agent(crate::declared::Kind::Fence);
+        for arriving in ["s-harbour", HARBOURS_QUEST] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
+            let _stops = Stops(shared.stopped.clone());
+            keeps_harbours_carry(&shared, "person", "tern", jiff::SignedDuration::ZERO);
+            let answer = harbours_arrival_answered(&shared, agent, Some("person"), arriving).await;
+            assert!(
+                answer.starts_with("refused: nowhere: ")
+                    && relayed_to(dir.path(), "tern").is_empty(),
+                "tern takes no start of {arriving} an agent says the person ordered: {answer}"
+            );
+        }
+    }
+
+    // Our council (000210): nothing said that a start was placed as
+    // another address than its asker's, so nobody reading the log
+    // of a room's start could tell why it was let in.
+    #[tokio::test]
+    async fn the_log_says_each_start_placed_as_the_address_its_carry_named() {
+        let agent = By::Agent(crate::declared::Kind::Fence);
+        let placed = "the arrival of s-harbour on tern is placed as HARBOR, which the carry \
+                      this node kept of it names, since tern is booked for no start of who \
+                      asks it";
+        for (booked, says) in [(Some("HARBOR"), true), (None, false)] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (shared, _tern) = carrying_to_tern(dir.path(), booked).await;
+            let _stops = Stops(shared.stopped.clone());
+            keeps_harbours_carry(&shared, "HARBOR", "tern", jiff::SignedDuration::ZERO);
+            let before = crate::lines::said().len();
+            let answer =
+                harbours_arrival_answered(&shared, agent, Some("HARBOR"), "s-harbour").await;
+            assert!(
+                answer.starts_with("Started("),
+                "its start is asked: {answer}"
+            );
+            let logged = crate::lines::said();
+            assert_eq!(
+                logged[before..].iter().any(|line| line == placed),
+                says,
+                "booked for {booked:?}, the log says it only where it placed it so: {:?}",
+                &logged[before..]
+            );
+        }
+    }
+
     // The probe the node owner set for the look (9 December 2026): a
     // room a make of this node booked for another asker, one that
     // stays and says it takes carries, was chosen by the look each
