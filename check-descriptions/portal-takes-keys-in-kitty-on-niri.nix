@@ -8,7 +8,7 @@
   took a turn, follows in its finder's preview what the chosen cell does
   now as the node says it changed with no key pressed, selects three rows of the finder's
   list at V, j and j and puts them on the clipboard at y as they read, each cell's name and
-  its address, goes out at - to what the finder lists
+  its address, selects those rows again at g and v, goes out at - to what the finder lists
   and in at Return to the cell that needs him with what it asks, and out and in again to the
   two cells he was in that took a turn since, where Return on the one that ended says it has
   nothing to join and takes it off that list, to the
@@ -29,6 +29,7 @@
   its door takes, the line saying it is being brought back and its row returns once it runs, its row
   returning and the line saying it is back once the node says it runs, and at 2 and u
   hands over the cells of two closes at once, the line saying both are back once they run,
+  asks at a dot whether to close the cell the last close took, as that close asked, and keeps it at Escape,
   lists at F1 every key it takes under where each works, finds by words of what they do
   the two that close the window and no place but theirs, says at Return on one that it
   opens nothing and where that key is pressed, puts the list away at :q, and lists the
@@ -52,7 +53,8 @@
   closes that box alone at z and a and the run it's in at z and c,
   holds the closed fold's lines whole at V and copies them at y, and opens them at z and R,
   gives a cell chosen the keys, its name said over its screen for a moment waited out and
-  pictured where a look at the screen comes within it, sends that cell Page Up pressed and
+  pictured where a look at the screen comes within it, and again once niri has gone to the
+  workspace below and come back, sends that cell Page Up pressed and
   let go as kitty spells them for a cell that asked for its keyboard protocol, each ended once,
   opens at [ and b the cell over that one in the finder's list, and
   closes the window at :q with it and kitty ending well; and opened again with no cell named

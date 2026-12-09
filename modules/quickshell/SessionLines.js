@@ -215,6 +215,32 @@ function freshDecides(id, shown) {
         + "was never saved, so its decider says where it starts";
 }
 
+// A hand-over's word to open no window, left for `why`, the shell's own:
+// "parked", its session parked here and woken as it is, or "realm", no
+// realm here to hold it in (SessionStarts.js's wordBecomes).
+function wordUnkept(id, why, shown) {
+    return `sessions: ${Viewers.idSaid(id, shown)} was handed over to open no window, but `
+        + (why === "parked" ? "it's parked here, so it's woken as it is, its window with it"
+            : "no realm here holds it, so it opens one");
+}
+
+// One of a list joining the walk that the walk queued or began already
+// another way, so what the list asked of its window is left, for `why`,
+// the shell's own (SessionStarts.js's leftByWalk).
+function walkLeaves(id, why, shown) {
+    const said = Viewers.idSaid(id, shown);
+    if (why === "held") {
+        return `sessions: ${said} was asked for in a window, but it's queued to reopen with `
+            + "none already, so that's left";
+    }
+    if (why === "windowed") {
+        return `sessions: ${said} was to open no window, but it's queued to reopen in one `
+            + "already, so that's left";
+    }
+    return `sessions: ${said} was handed over to open no window, but this walk began it `
+        + "already, so that's left";
+}
+
 // A viewer no kitty took, waited on no more, for the shell's own `why`,
 // one of its fixed sayings, never an outside word, which is said bare.
 function viewerGivenUp(id, why, shown) {

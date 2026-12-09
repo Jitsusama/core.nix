@@ -1015,8 +1015,9 @@ Scope {
             // change makes it whole as it closes.
             // One its source had said nothing of is never the same once
             // it can be made, whatever its stamp, or it would stay owed
-            // and be made again at each answer (spotsOwedBy).
-            const late = before?.unsaid === true && root.resolved(id) !== null;
+            // and be made again at each answer (spotsOwedBy; Spots.js's
+            // late).
+            const late = Spots.late(before, one => root.resolved(one) !== null);
             const same = before !== undefined && !late && (freshening
                 ? (shape === null || before.shape === shape)
                     && (shape === null && !own || before.figures === stamp)
@@ -1094,18 +1095,21 @@ Scope {
     // while closed as a closing's are. Only such a place does, so a source
     // that answers each second makes nothing more under his keys.
     function spotsOwedBy(name) {
-        if (!spotsMade || spotsDue)
-            return;
-        if (spotsSlicing || spotsClosedSlicing) {
-            if (!spotsOwedWhile.includes(name))
-                spotsOwedWhile = spotsOwedWhile.concat([name]);
-            return;
-        }
-        const owed = Object.values(spotsKept).some(one => one.unsaid === true
-            && one.from === name && resolved(one.id) !== null);
-        if (!owed)
+        // A making under way is asked first (Spots.js's owes): the shell's
+        // first and an opening's both run before the spots are made or
+        // while they're due, and a source answering in one was let go
+        // unweighed, its place passed already (round 000087).
+        const owes = Spots.owes({ under: spotsSlicing || spotsClosedSlicing,
+            stands: spotsMade && !spotsDue }, Object.values(spotsKept), name,
+            one => resolved(one) !== null);
+        if (owes === "after" && !spotsOwedWhile.includes(name))
+            spotsOwedWhile = spotsOwedWhile.concat([name]);
+        if (owes !== "now")
             return;
         Report.say(`spots owed by ${name}`);
+        // In the journal too, since a report is said only under a test.
+        console.info(`launcher: ${name} first said a place after the details were made,`
+            + " so they're made again");
         spotsDue = true;
         if (open || opening) {
             spotsSearchedEarly = true;

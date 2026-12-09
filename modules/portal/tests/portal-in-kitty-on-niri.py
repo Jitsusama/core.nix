@@ -31,6 +31,8 @@ by its deadline:
   each cell's name and its address, the one that needs Joel and then the
   two whose turns were the newest, and the line says three lines were
   yanked, which takes the list's rows being copied as lines of a buffer;
+  after g and v the line says three lines are selected again, and Escape
+  ends that selection;
 - after - the finder names each thing it lists, and after j and
   Return it lists the cell that needs Joel with what that cell asks him;
   after -, j and Return it lists the two cells the check says a window of
@@ -63,7 +65,9 @@ by its deadline:
   line says it is back, no key pressed; d twice and Return close it once
   more, and after the name of another close that one, each its own close,
   and 2 and u have the line say both are being brought back, and that both
-  are back once the stand-in node says they run; and `:q` and
+  are back once the stand-in node says they run; a dot then has the line
+  ask whether to close the cell the last close took, as that close asked,
+  and Escape keeps it; and `:q` and
   Return put the finder away;
 - after F1 the finder lists the portal's keys, the first place they work
   in over the key pressed there; after / and words of what a key does the
@@ -85,6 +89,10 @@ by its deadline:
   with no key pressed; it stands a second and a half, which a busy builder
   can miss, so it is pictured where a look comes in time and held to
   nothing else here, the crate's own tests holding it to its moment;
+- after niri is told to go to the workspace below and back, the name is
+  pictured again where a look comes in time, the window having heard the
+  desktop's focus come back to it, and is gone with no key pressed, the
+  keys still the cell's;
 - after Page Up, pressed and let go while the keys are that cell's, the
   cell's screen holds the key as kitty spells it for a cell that asked for
   its keyboard protocol, pressed and then let go, each ended once, which
@@ -292,6 +300,8 @@ ALSO_HAS_CLOSED = "closed The Steward Keeps"
 BRINGING_BOTH = "bringing 2 cells back"
 BOTH_RETURN = "their rows return once they run"
 BOTH_BACK = "2 cells are back"
+# How the line asks again of that second cell at a dot, as its close asked.
+ALSO_CLOSE = "close The Steward Keeps"
 # The first place the list of the portal's keys names, and what the key
 # pressed there does; words of what the two keys that close the window do,
 # and what the line says of the first of them at Return.
@@ -549,6 +559,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: opens(CELL), "Return in the finder hadn't given the chosen cell the keys")
     held(lambda: not shows(LARGE), "the chosen cell's name was still over its screen")
     shot(pictures, "29-a-cell-chosen")
+    away_and_back(desk, pictures)
     press(*PAGE_UP)
     held(lambda: shows(PAGED), "Page Up hadn't reached the cell as kitty spells it, ended once")
     shot(pictures, "29a-page-up")
@@ -561,6 +572,16 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     )
     shot(pictures, "29b-bracket-b")
     desk.closed()
+
+
+def away_and_back(desk: Desk, pictures: Path) -> None:
+    """Take the desktop's focus from the window and give it back, which names its cell again."""
+    held, opens, shows = desk.held, desk.opens, desk.shows
+    niri("action", "focus-workspace-down")
+    niri("action", "focus-workspace-up")
+    glimpsed(desk, pictures, "29-focus-come-back", LARGE)
+    held(lambda: not shows(LARGE), "the cell's name was still over it once he had come back")
+    held(lambda: opens(CELL), "the keys weren't the cell's once he had come back to its window")
 
 
 def by_the_wheel(desk: Desk, pictures: Path) -> None:
@@ -861,6 +882,7 @@ def out_and_in(desk: Desk, pictures: Path) -> None:
     across_what_cells_say(desk, pictures)
     a_cell_closed(desk, pictures)
     two_closes_taken_back(desk, pictures)
+    a_close_asked_again(desk, pictures)
     press(":q")
     press("-k", "Return")
     held(lambda: not shows(SAYS_IT), ":q and Return hadn't put the finder away")
@@ -868,7 +890,7 @@ def out_and_in(desk: Desk, pictures: Path) -> None:
 
 
 def rows_copied(desk: Desk, pictures: Path) -> None:
-    """Select the finder's first three rows as lines of a buffer, and copy them as they read."""
+    """Select the finder's first three rows, copy them as they read, and select them again."""
     held, opens, shows = desk.held, desk.opens, desk.shows
     press("Vjj")
     held(lambda: opens(LINES) and shows(THREE), "V, j and j hadn't selected three rows")
@@ -879,6 +901,14 @@ def rows_copied(desk: Desk, pictures: Path) -> None:
     )
     held(lambda: opens(NORMAL) and shows(TOOK), "y hadn't ended the selection and said how many")
     shot(pictures, "7b-y")
+    press("gv")
+    held(
+        lambda: opens(LINES) and shows(THREE) and not shows(TOOK),
+        "g and v hadn't selected again the three rows y copied",
+    )
+    shot(pictures, "7c-g-v")
+    press("-k", "Escape")
+    held(lambda: opens(NORMAL), "Escape hadn't ended the selection g and v made")
 
 
 def to_the_receptors(desk: Desk, pictures: Path) -> None:
@@ -1015,6 +1045,19 @@ def two_closes_taken_back(desk: Desk, pictures: Path) -> None:
     held(lambda: shows(ALSO_ROW), "the second cell wasn't listed once the node said it runs")
     held(lambda: shows(BOTH_BACK), "the line hadn't said both cells are back once they ran")
     shot(pictures, "17h2-no-key-pressed")
+
+
+def a_close_asked_again(desk: Desk, pictures: Path) -> None:
+    """Have a dot ask again as the last close asked, on the cell it took, and keep that cell."""
+    held, shows = desk.held, desk.shows
+    press(".")
+    held(lambda: shows(ALSO_CLOSE), "a dot hadn't asked whether to close, as the last close asked")
+    shot(pictures, "17h3-dot")
+    press("-k", "Escape")
+    held(
+        lambda: not shows(ALSO_CLOSE) and shows(ALSO_ROW),
+        "Escape hadn't kept the cell a dot asked about, asking no more",
+    )
 
 
 def back_in(desk: Desk, pictures: Path, left: str) -> None:

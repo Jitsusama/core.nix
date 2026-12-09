@@ -45,7 +45,11 @@ onLinux {
   # apart; names a quest by its folder whatever its README claims; says of
   # a quest that keeps its documents home, by any word or by front matter
   # that can't be read, only how much it leaves open; withholds a title,
-  # heading or line shaped like a secret; takes a box inside a fence as no
+  # heading or line shaped like a secret, and a title or line of more of
+  # a terminal's control codes than are weighed or showing as nothing
+  # for longer than is gone through, saying which and counting each, a
+  # heading of as many codes left blank and one whose line ends in a
+  # carriage's return read as any; takes a box inside a fence as no
   # open line; lists what fits of a quest larger than a part and counts
   # the rest; lists the sessions its record calls active, a room's laid
   # over the README's; lays parts no larger than a part may be, named by
@@ -73,15 +77,22 @@ onLinux {
   # own, its words cut where they run long, and counts under why, with
   # nothing of it written, one said to no quest, to one kept home or to
   # one ended or not listed; withholds words shaped like a secret, one
-  # that straddles the cut or hides behind what shows as nothing among
-  # them; counts what is no record of the harness's, by any field's
-  # shape, and sends nothing of it; sends half a pair of marks as what
-  # can't be read; sends a file's newest two thousand and a pass's
-  # newest six thousand and counts the rest, a day at its most read in
-  # the unit's memory; reads a pass's twelve newest files; counts a day
+  # that straddles the cut, hides behind what shows as nothing, is
+  # joined to a word by it, stands against one of a terminal's control
+  # codes or is one in any reading of its codes among them, and words
+  # of more such codes than a word in a colour takes or showing as
+  # nothing for longer than is gone through, each saying which;
+  # counts what is no record of the harness's, by any field's shape, and
+  # sends nothing of it; sends half a pair of marks as what can't be
+  # read and a byte that is no text as that; sends a
+  # file's newest two thousand and a pass's newest six thousand and
+  # counts the rest, a day at its most read in the unit's memory
+  # whatever it says; reads a pass's twelve newest files; counts a day
   # that is a link, a folder, too large or dated further ahead, and a
-  # file under no day's name, and reads the others; and says that no
-  # record is there yet, following no link to one, without failing
+  # file under no day's name, reads the others, and lists as days only
+  # those it read; says that no record is there yet without failing;
+  # and says a folder that is a link, can't be listed or holds more
+  # names than a pass goes through as that, counted
   # (tests/own-lines-test.py), as the command itself, built.
   open-quests-lists-what-the-person-said =
     pkgs.runCommandLocal "open-quests-lists-what-the-person-said"

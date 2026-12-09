@@ -593,7 +593,9 @@ group = "finder/list"
 # row, or as many as the count before it says, and V selects from the
 # chosen row, the keys that move the choice then taking the selection's
 # end with it, until y or Ctrl+C copies what's selected. A row has no letters to
-# choose among, so v is V, and either ends what either began. What's
+# choose among, so v is V, and either ends what either began; g v
+# selects again the rows last selected in that list, from the row the
+# selection began on to the one it ended on. What's
 # copied is each row as it reads, lit a moment as his editor lights what
 # it yanked, and nothing the list holds is changed by it.
 
@@ -616,6 +618,13 @@ chord = "v"
 does = "Select rows, from the one chosen"
 when = "in the finder's list"
 act = "select"
+group = "finder/rows"
+
+[[key]]
+chord = "g v"
+does = "Select again the rows last selected"
+when = "in the finder's list"
+act = "reselect"
 group = "finder/rows"
 
 [[key]]
@@ -649,7 +658,10 @@ group = "finder/rows"
 # his editor's u takes back one change, and after a count that many
 # closes at once: the desktop's shell reopens each cell they closed that
 # ran here, with no window of its own, once it has ended, and its row
-# returns.
+# returns. A dot asks again as the last close asked, from the chosen
+# row, as his editor's does its last change again: over as many rows as
+# that close took, or as the count before it says, and closes nothing
+# until Return either.
 
 [[key]]
 chord = "d d"
@@ -683,6 +695,13 @@ chord = "u"
 does = "Bring back the cells last closed here"
 when = "in the finder's list"
 act = "undo"
+group = "finder/rows"
+
+[[key]]
+chord = "."
+does = "Ask to close as many rows again as the last close took"
+when = "in the finder's list"
+act = "again"
 group = "finder/rows"
 
 [[key]]

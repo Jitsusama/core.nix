@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Reads what the shell said running tests/sessions.qml, given as $1, since no case in Qt's
+# engine reads console lines: one begun held with no window says whose word that was, its
+# hand-over's or the boot's, once each, where the spawn alone read the same for both; one
+# handed over again in a window while the walk has it queued to open none is said left as
+# the walk has it; and one handed over to open no window that's parked here is said woken
+# as it is, its window with it. Every count that's off is said before the log, and a log
+# that can't be read fails as that, not as an empty count.
+set -euo pipefail
+said=$1
+off=0
+
+# $1 names what's counted, $2 is how often it's wanted, and $3 is the line as written, or
+# the part of it every such line holds. grep's
+# own 1 says none matched, its count said all the same; anything past it says the log
+# wasn't read.
+heard() {
+  local times unread=0
+  times=$(grep -a -c -F -- "$3" "$said") || unread=$?
+  if [ "$unread" -gt 1 ]; then
+    echo "what the shell said can't be read, counting $1: $said"
+    exit 1
+  fi
+  if [ "$times" != "$2" ]; then
+    echo "$1 is said $times times, wanted $2: $3"
+    off=1
+  fi
+}
+
+heard "one begun held by its hand-over's word" 1 \
+  "sessions: reopening s-windowless without a window, since it was handed over to open none"
+heard "one begun held as the boot kept no window for it" 1 \
+  "sessions: reopening s-unkept without a window, since the boot kept none for it"
+left="sessions: s-unkept was asked for in a window, but it's queued to reopen with none "
+heard "one handed over again while queued to open none" 1 "${left}already, so that's left"
+woken="sessions: s-DOZER4 was handed over to open no window, but it's parked here, so it's "
+heard "one parked here handed over to open none" 1 "${woken}woken as it is, its window with it"
+heard "a hand-over's word to open none left, for the one above and no other" 1 \
+  "was handed over to open no window, but"
+
+if [ "$off" != 0 ]; then
+  echo "what the shell said:"
+  grep -a 'sessions:' "$said" || true
+  exit 1
+fi

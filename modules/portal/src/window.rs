@@ -478,14 +478,19 @@ impl<Out: Write> Window<Out> {
     /// The window's terminal couldn't be written to.
     pub fn hear(&mut self, told: Told) -> io::Result<Option<Ended>> {
         // A window he comes back to is where he is again, though the
-        // keys never left its cell while he was in another.
-        let came_back = matches!(told, Told::Terminal(Event::FocusGained, _));
+        // keys never left its cell while he was in another, and it
+        // names its cell again: he types as he arrives.
+        let came_back = match &told {
+            Told::Terminal(Event::FocusGained, at) => Some(*at),
+            _ => None,
+        };
         let ended = self.heard(told);
         if matches!(ended, Ok(Some(Ended::Went { .. }))) {
             self.where_he_was.forget(&self.cell.address);
         } else {
-            if came_back {
+            if let Some(at) = came_back {
                 self.where_he_was.taken();
+                self.names_the_cell(at);
             }
             self.keeps_where_he_is();
         }
@@ -585,10 +590,12 @@ impl<Out: Write> Window<Out> {
                         Does::Select(span) => self.selects(span, selecting),
                         Does::Yank => self.yanks()?,
                         Does::Pick => self.picks(),
+                        Does::Repick => self.picks_again(),
                         Does::Copy(count) => self.copies(count)?,
                         Does::End(count) => self.ends(count),
                         Does::Close => self.closes(),
                         Does::Undo(closes) => self.undoes(closes),
+                        Does::Again(rows) => self.ends_again(rows),
                         Does::Leave => return Ok(Some(Ended::Left)),
                         Does::Choose(step) => self.choose(step),
                         Does::Open => self.open_chosen(),
@@ -7461,6 +7468,69 @@ mod tests {
     }
 
     #[test]
+    fn a_dot_asks_again_over_as_many_rows_as_the_last_close_took_and_closes_nothing() {
+        let (mut opened, _) = over_three_cells_in(160);
+        let keys = turned("KEYS02", "Keys for Rooms", "quiet", 9);
+        let links = turned("LINKS3", "Links Carry It", "quiet", 8);
+        let ports = turned("PORTS4", "Ports Open Late", "quiet", 7);
+        let doors = turned("DOORS5", "Doors Stay Shut", "quiet", 6);
+        node_says(&mut opened, &[keys, links, ports, doors]);
+        // With no close yet there is nothing to do again, whatever
+        // the count, and an ask Escape kept was no close.
+        opened.type_in("2.");
+        assert_eq!(line_says(&opened), "no close here yet to do again");
+        opened.type_in("2dd");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in(".");
+        assert_eq!(line_says(&opened), "no close here yet to do again");
+        // A count of three over the last two rows closes those two,
+        // and the count is what a dot asks over again, whole.
+        closes_with(&mut opened, "jjjjj3dd", works_here);
+        node_lets_go(&mut opened, "PORTS4");
+        node_lets_go(&mut opened, "DOORS5");
+        // The last close is the window's, as what `u` brings back
+        // is: a finder put away and floated again asks as it asked.
+        opened.type_in("ZZ");
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("gg.");
+        let asks = |opened: &Opened| {
+            let says = line_says(opened);
+            says.split(" \u{b7} ").next().unwrap_or_default().to_owned()
+        };
+        assert_eq!(asks(&opened), "close 3 cells?");
+        assert_eq!(opened.closes(), [""; 0], "asking again closed them");
+        // A count before it takes that count's place, and Escape
+        // keeps the cells: an ask kept is no close to do again.
+        opened.type_in("2.");
+        assert_eq!(asks(&opened), "close 2 cells?");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("gg.");
+        assert_eq!(asks(&opened), "close 3 cells?");
+        // It asks from the chosen row, over what rows the list has.
+        opened.type_in("jjj.");
+        assert_eq!(asks(&opened), "close 2 cells?");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // Return on a dot's ask closes what it named, and the count
+        // that took its place is what the next dot asks over.
+        opened.type_in("gg1.");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(opened.closes(), ["MIRROR"]);
+        node_lets_go(&mut opened, "MIRROR");
+        opened.type_in(".");
+        assert_eq!(asks(&opened), "close Gate on a Room?");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // Rows selected are as many as they are.
+        closes_with(&mut opened, "ggVjd", works_here);
+        node_lets_go(&mut opened, "GATE01");
+        node_lets_go(&mut opened, "ROOMS1");
+        opened.type_in("gg.");
+        assert_eq!(asks(&opened), "close 2 cells?");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(opened.closes(), ["KEYS02 LINKS3"]);
+    }
+
+    #[test]
     fn a_cell_nothing_here_reopens_is_said_with_why_and_one_the_shell_refuses_is_kept() {
         let (mut opened, _) = over_three_cells_in(160);
         let in_a_room = |_: &str| json!({"here": false, "machine": "kestrel"});
@@ -7643,6 +7713,85 @@ mod tests {
         let wrote = handed_since(&opened, before);
         assert!(wrote.contains(LAST_TWO), "not the rows chosen: {wrote:?}");
         assert!(opened.rested_on().contains("Gate on a Room"), "it moved");
+    }
+
+    #[test]
+    fn g_v_selects_again_the_rows_last_selected_from_where_they_began_to_where_they_ended() {
+        let (mut opened, top) = over_three_cells_in(160);
+        let lit = |opened: &Opened| rows_looking(opened, top, Looks::INVERSE);
+        // With no rows selected yet in this finder the line says so,
+        // and the keys are the list's still, with none selected.
+        opened.type_in("gv");
+        assert_eq!(
+            sides(&opened.rows()[23]),
+            (" NOR", "no rows selected here yet")
+        );
+        assert_eq!(lit(&opened), [0]);
+        // Rows selected from the gate's down to the rooms' and let go.
+        opened.type_in("j");
+        opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
+        opened.type_in("j");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("gg");
+        assert_eq!(lit(&opened), [0]);
+        // g v selects them again, the choice on the row it ended on.
+        opened.type_in("gv");
+        assert_eq!(lit(&opened), [1, 2]);
+        assert_eq!(sides(&opened.rows()[23]), (" V-L", "2 lines"));
+        assert!(opened.rested_on().contains("Rooms Link"), "not its end");
+        // y copies them and leaves the choice on the first, and g v
+        // then ends where the selection did all the same.
+        opened.type_in("y");
+        assert_eq!(sides(&opened.rows()[23]).0, " NOR", "y left rows selected");
+        assert!(
+            opened.rested_on().contains("Gate on a Room"),
+            "not the first"
+        );
+        opened.type_in("gv");
+        assert_eq!(lit(&opened), [1, 2]);
+        assert!(opened.rested_on().contains("Rooms Link"), "not its end");
+        // The choice moved takes the selection's end with it, above
+        // the row it began on too, and that is then the last.
+        opened.type_in("kk");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("Ggv");
+        assert_eq!(lit(&opened), [0, 1]);
+        assert!(
+            opened.rested_on().contains("The Mirror Builds"),
+            "not its end"
+        );
+        opened.type_in("jj");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // A cell that comes to need him is listed above the gate's
+        // row and the rooms', and g v selects from the row he began
+        // on to the one he ended on, not the rows where those stood.
+        let keys = turned("KEYS02", "Keys for Rooms", "needs-you", 11);
+        node_says(&mut opened, &[keys]);
+        opened.type_in("gggv");
+        assert_eq!(lit(&opened), [2, 3]);
+        assert_eq!(sides(&opened.rows()[23]), (" V-L", "2 lines"));
+        assert!(opened.rested_on().contains("Rooms Link"), "not the row");
+        // Over rows selected the pair is no key, and they stay.
+        opened.type_in("gv");
+        assert_eq!(
+            line_says(&opened),
+            "2 lines \u{b7} g v not here \u{b7} i types \u{b7} :q closes"
+        );
+        assert_eq!(lit(&opened), [2, 3]);
+        // The list of the portal's keys is another list, and so is a
+        // finder floated again: neither has rows selected before.
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in(":help");
+        opened.returns(Instant::now());
+        opened.type_in("gv");
+        assert_eq!(line_says(&opened), "no rows selected here yet");
+        opened.type_in("Vj");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("ZZ");
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("gv");
+        assert_eq!(line_says(&opened), "no rows selected here yet");
     }
 
     #[test]
@@ -7846,6 +7995,41 @@ mod tests {
         assert!(frames.owed, "it came down in no frame the window owes");
         let stood = heard.elapsed();
         assert!(stood >= Duration::from_millis(1500), "it stood {stood:?}");
+    }
+
+    #[test]
+    fn a_window_he_comes_back_to_names_its_cell_again_for_its_moment() {
+        let (mut opened, _) = come_to_the_rooms((60, 14));
+        let until = opened.window.wakes().expect("it's to be woken");
+        opened.window.hear(Told::Woke(until)).expect("it hears");
+        assert_eq!(rows_named(&opened), [0u16; 0], "it stands past its moment");
+        // Leaving the window names nothing: he isn't there to read it.
+        let left = Told::Terminal(Event::FocusLost, Instant::now());
+        opened.window.hear(left).expect("it hears");
+        assert_eq!(rows_named(&opened), [0u16; 0], "it's named as he leaves");
+        assert_eq!(opened.window.wakes(), None, "a window left is to be woken");
+        // Coming back names the cell as coming to it did, from when
+        // the window heard he was back and for the same moment.
+        let back = Instant::now();
+        let came = Told::Terminal(Event::FocusGained, back);
+        opened.window.hear(came).expect("it hears");
+        let named = "R o o m s   L i n k   t o   R o o m s";
+        assert_eq!(opened.rows()[5].trim(), named);
+        assert_eq!(opened.rows()[6].trim(), "ROOMS1");
+        assert_eq!(rows_named(&opened), [4, 5, 6, 7]);
+        let over = back + Duration::from_millis(1500);
+        assert_eq!(opened.window.wakes(), Some(over));
+        opened.window.hear(Told::Woke(over)).expect("it hears");
+        assert_eq!(rows_named(&opened), [0u16; 0], "it stands past its moment");
+        // Under the finder it isn't drawn, as no name is, and stands
+        // where the finder is put away within its moment.
+        opened.finds();
+        let again = Told::Terminal(Event::FocusGained, Instant::now());
+        opened.window.hear(again).expect("it hears");
+        assert_eq!(rows_named(&opened), [0u16; 0], "it shows beside the finder");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("ZZ");
+        assert_eq!(rows_named(&opened), [4, 5, 6, 7]);
     }
 
     #[test]

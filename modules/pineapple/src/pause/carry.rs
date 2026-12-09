@@ -667,15 +667,17 @@ fn unnoted(name: &str, gift: Gift, error: &io::Error) -> Carried {
 
 /// Each live stop kept in `stops`, by its file name, beside its record:
 /// none in shadow, none of Joel's stops on everything, none carried in
-/// from another machine, and none under a name no reader keeps one under.
-/// A record that can't be read is left out, as it is wherever stops are
-/// acted on.
+/// from another machine, none under a name no reader keeps one under, and
+/// none that can't be read, as wherever stops are acted on. Each is without
+/// the mark of Joel's press where it stood, which is weighed here alone.
 fn live(stops: &Path) -> Vec<(String, Value)> {
     let mut found: Vec<(String, Value)> = names(stops)
         .into_iter()
         .filter_map(|name| {
             let text = fs::read_to_string(stops.join(format!("{name}.json"))).ok()?;
-            Some((name, serde_json::from_str::<Value>(&text).ok()?))
+            let mut record = serde_json::from_str::<Value>(&text).ok()?;
+            record.as_object_mut()?.remove("pressed");
+            Some((name, record))
         })
         .filter(|(name, record)| {
             record["shadow"] == false

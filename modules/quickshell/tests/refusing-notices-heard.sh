@@ -4,12 +4,15 @@
 # answer, then a hello, a refusal and an answer: each refusing is said once, by the
 # daemon's code and how many letters its words held, and once more where it refuses after
 # a hello, each ending once, by the answer that ended it and how long the refusing stood,
-# and each hello once, as having the daemon asked again. The cases set each refusing
-# to have begun 42 s back, so a line measured from anything but that beginning, a hello
-# among them, is counted as none. Three searches left unanswered are asked again past their
+# and each hello once, as having the daemon asked again, one said twice running said once.
+# Each refusing is set to have begun 42 s back, the first by ageing the notices' own stamp,
+# so a line measured from anything but that beginning, a hello among them, is counted as
+# none. Three searches left unanswered are asked again past their
 # bound, two once and one twice, each said as made, and the two of them searched once the
 # ask made again went unanswered too are each said as left, once, however often they're
-# searched meanwhile. Every count that's off is said before
+# searched meanwhile, as is the ask made a minute on for one of them: each by an age of
+# ten seconds and some, the bound its case aged it by, where any number passed a line
+# measured from another ask's making, or by another clock. Every count that's off is said before
 # the log, where one run named only the first, and a log that can't be read fails as that,
 # not as an empty count.
 set -euo pipefail
@@ -46,8 +49,11 @@ heard "a refusing notices daemon's hello or end, each counted above" 5 -E \
   "launcher: the notices daemon .* first refused"
 heard "a notices' ask made again" 4 -E \
   "launcher: the notices' search went unanswered, asked [0-9]+ ms ago, and is asked again"
-left="launcher: the notices' search went unanswered a second time, asked [0-9]+ ms ago, "
-heard "a notices' ask made again and left, once each" 2 -E "${left}and is left a minute from then"
+left="launcher: the notices' search went unanswered a second time, asked 1[0-9]{4} ms ago, "
+heard "a notices' ask made again and left, and one made a minute on, once each" 3 -E \
+  "${left}and is left a minute from then"
+heard "a notices' ask left, each counted above" 3 -F \
+  "launcher: the notices' search went unanswered a second time"
 
 if [ "$off" != 0 ]; then
   echo "what the launcher said:"

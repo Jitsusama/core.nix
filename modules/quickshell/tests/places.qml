@@ -2222,6 +2222,67 @@ QtObject {
             SessionLines.freshDecides("s-2", 80),
             "sessions: s-2 was handed over to open no window, but it was never saved, so its "
             + "decider says where it starts");
+        // What becomes of the word as the walk takes its session up: kept
+        // where a realm holds it, and left, said so, where its session is
+        // parked here or no realm holds starts. With no word given nothing
+        // is said, whatever the boot kept.
+        const toOpenNone = { window: false, home: true, asked: true };
+        expect("a hand-over's word is kept where a realm holds it, and left for one parked "
+            + "here or with no realm",
+            [SessionStarts.wordBecomes(toOpenNone, null, true),
+                SessionStarts.wordBecomes(toOpenNone, "stale", true),
+                SessionStarts.wordBecomes(toOpenNone, "parked", true),
+                SessionStarts.wordBecomes(toOpenNone, "parked", false),
+                SessionStarts.wordBecomes(toOpenNone, null, false)],
+            ["kept", "kept", "parked", "parked", "realm"]);
+        expect("and with no word given there's none to become anything",
+            [{ window: false, home: true }, byWalk, { asked: "true" }, null, undefined]
+                .map(back => [SessionStarts.wordBecomes(back, "parked", true),
+                    SessionStarts.wordBecomes(back, null, false)].join()),
+            [",", ",", ",", ",", ","]);
+        expect("a word left for one parked here, or for no realm, says which",
+            [SessionLines.wordUnkept("s-5", "parked", 80),
+                SessionLines.wordUnkept("s-5", "realm", 80)],
+            ["sessions: s-5 was handed over to open no window, but it's parked here, so it's "
+                + "woken as it is, its window with it",
+                "sessions: s-5 was handed over to open no window, but no realm here holds it, "
+                + "so it opens one"]);
+        // One of a list joining a walk that the walk queued already the
+        // other way stays as the queue has it, and is named with how that
+        // is; one the walk began already is named where it was handed over
+        // to open none. Queued the same way, whoever's word it was, nothing
+        // is left; nor for one the walk takes; nor for one begun with no
+        // word of its hand-over's, though its id be a name every object has.
+        const entryOf = (id, back) => ({ one: { id }, back });
+        const bootKeptNone = { window: false, home: true };
+        const walkHas = [entryOf("s-a", byWalk), entryOf("s-b", toOpenNone),
+            entryOf("s-c", bootKeptNone), entryOf("s-d", byWalk)];
+        const listBrings = [entryOf("s-a", toOpenNone), entryOf("s-b", byWalk),
+            entryOf("s-c", toOpenNone), entryOf("s-d", { window: true, home: true }),
+            entryOf("s-e", toOpenNone), entryOf("constructor", byWalk),
+            entryOf("s-b", undefined), entryOf("s-f", toOpenNone), entryOf("s-g", byWalk),
+            entryOf("s-h", bootKeptNone)];
+        // As Reopening.js's queuedOnce joins them, the last four begun.
+        const walkTakes = Reopening.queuedOnce(walkHas, listBrings,
+            ["constructor", "s-f", "s-g", "s-h"], { begun: {}, handedBack: {} });
+        expect("the walk takes only those it neither queued nor began",
+            walkTakes.slice(walkHas.length).map(one => one.one.id), ["s-e"]);
+        expect("one the walk queued the other way, or began, is named with why its word is left",
+            SessionStarts.leftByWalk(walkHas, listBrings, walkTakes),
+            [{ id: "s-a", why: "windowed" }, { id: "s-b", why: "held" },
+                { id: "s-b", why: "held" }, { id: "s-f", why: "begun" }]);
+        expect("and with nothing joining, or all of it taken, none is",
+            [SessionStarts.leftByWalk(walkHas, [], walkHas),
+                SessionStarts.leftByWalk([], listBrings, listBrings)],
+            [[], []]);
+        expect("what a walk leaves of a list's word says how the walk has that one",
+            ["held", "windowed", "begun"].map(why => SessionLines.walkLeaves("s-6", why, 80)),
+            ["sessions: s-6 was asked for in a window, but it's queued to reopen with none "
+                + "already, so that's left",
+                "sessions: s-6 was to open no window, but it's queued to reopen in one "
+                + "already, so that's left",
+                "sessions: s-6 was handed over to open no window, but this walk began it "
+                + "already, so that's left"]);
         if (failures.length > 0) {
             for (const failure of failures)
                 console.warn(failure);

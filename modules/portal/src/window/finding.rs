@@ -71,6 +71,9 @@ pub(super) struct Finding {
     /// as the choice is, by its row and not by where it stood, so a
     /// list the node lays again selects the rows he chose.
     picked: Option<Choice>,
+    /// The rows the last selection began and ended on, kept so too,
+    /// which `g v` selects again (finding/rows.rs).
+    repicks: Option<(Choice, Choice)>,
     /// The first and last of the rows last copied, while they're lit.
     copied: Option<(usize, usize)>,
     /// What is held of cells he said to close (finding/ending.rs).
