@@ -1745,6 +1745,40 @@ pub(crate) mod tests {
         assert!(folder(asked(None, Path::new("/tmp")), &pull, &unknown).is_err());
     }
 
+    // A checkout was taken as the link's by its origin holding the
+    // host's name followed by a slash anywhere, and ending in the owner
+    // and name: so one fetching from a host whose name merely ends in
+    // the link's, or from another host's path holding it, was taken.
+    #[test]
+    fn an_origin_is_the_links_by_its_host_whole() {
+        let pull = link("https://example.org/owner/skiff/pull/7");
+        let begun = |origin: &str| {
+            let disk = Held::default().fetching("/home/kestrel/src/skiff", origin);
+            folder(asked(None, Path::new("/home/kestrel")), &pull, &disk)
+        };
+        for other in [
+            "https://evilexample.org/owner/skiff.git",
+            "https://example.org.evil/owner/skiff",
+            "git@notexample.org:owner/skiff.git",
+            "https://mirror/example.org/owner/skiff",
+            "example.org/owner/skiff",
+        ] {
+            assert!(begun(other).is_err(), "{other} isn't the link's");
+        }
+        for same in [
+            "ssh://git@example.org:22/owner/skiff.git",
+            "https://user@Example.org/owner/skiff",
+            "git@example.org:owner/skiff",
+            "https://example.org/owner/skiff/",
+        ] {
+            assert_eq!(
+                begun(same),
+                Ok(PathBuf::from("/home/kestrel/src/skiff")),
+                "{same} is the link's"
+            );
+        }
+    }
+
     #[test]
     fn a_link_whose_parts_walk_out_of_src_has_no_checkout() {
         let disk = Held::of(&["/home/kestrel/src/example.org/owner/.."], &[]);
