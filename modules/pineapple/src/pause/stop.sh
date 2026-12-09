@@ -366,11 +366,13 @@ resume)
 	# starts the stop never refused, though it reached another: only a
 	# stop made before each noted its realms says nothing of which it
 	# refused, and is let go whole. A refused resume writes no mark and
-	# is asked again. Starts the stop itself refused are let go whatever
-	# says they were refused before it: a stop run here twice, as one
-	# whose plan named this machine twice was, found on its second run
-	# the starts its first had refused, and a script before this one
-	# kept those as refused before the stop.
+	# is asked again. Both marks together, the stop's own and the one
+	# that keeps starts as refused before it, are what a script before
+	# this one left where a stop ran here twice, as one whose plan
+	# named this machine twice was: its second run found the starts its
+	# first had refused, and kept them. They are let go. The same two
+	# were left where its first run kept a refusal of Joel's and its
+	# second's list didn't say, which nothing here tells from that.
 	if [ -e "$resumed" ] ||
 		{ [ ! -e "$stopped" ] && { [ -e "$kept" ] || [ -e "$noted" ]; }; }; then
 		: >"$resumed"
@@ -390,21 +392,38 @@ resume)
 	# Starts refused before the stop are kept so through its resume. A
 	# list's own complaint is dropped, since its failing is read as a
 	# list that doesn't say, and starts that aren't said refused are
-	# asked refused, which is harmless twice. Where this stop's own mark
-	# is there it ran here before, and the starts it finds refused are
-	# the ones it refused then: nothing is kept, and it ends well as it
-	# is.
+	# asked refused, which is harmless twice.
+	#
+	# A stop run here a second time writes neither mark beside the
+	# other. Where its own mark is there it asked before, and starts it
+	# finds refused are taken as the ones it asked refused then, as a
+	# single run's are whose list didn't say: nothing is kept, and it
+	# ends well as it is. Where it kept starts as refused before it and
+	# their list now says they stand open, they were let go since, and
+	# what it refuses now is its own. Where that list doesn't say, they
+	# stay kept: the hold is asked, harmless twice, and no mark of its
+	# own is left, so its resume leaves them as the stop found them.
 	found
+	earlier=no
+	if [ -e "$stopped" ]; then
+		earlier=yes
+	fi
 	l=$("$m" starts list "$@" 2>/dev/null) || l=
 	says true "$l"
 	if [ "$said" = yes ]; then
-		if [ -e "$stopped" ]; then
+		if [ "$earlier" = yes ]; then
 			exit 0
 		fi
 		: >"$kept"
 		exit 0
 	fi
-	: >"$stopped"
+	says false "$l"
+	if [ "$said" = yes ]; then
+		rm -f "$kept"
+	fi
+	if [ ! -e "$kept" ]; then
+		: >"$stopped"
+	fi
 	ask stop "$@"
 	says true "$a"
 	if [ "$said" = yes ]; then
@@ -416,7 +435,9 @@ resume)
 	# unless the list said the starts stood open and, asked once more,
 	# doesn't say they still do. Where it says they stand refused after
 	# all the stop took, and the script ends well; where it no longer
-	# says, the hold is kept and the stop told failed.
+	# says, the hold is kept and the stop told failed. A mark an earlier
+	# run of this stop left stays where the list never said: that run's
+	# hold may stand, and only its resume lets it go.
 	refused "$a"
 	if [ "$said" = yes ]; then
 		says false "$l"
@@ -432,6 +453,9 @@ resume)
 			fi
 			rm -f "$stopped"
 		else
+			if [ "$earlier" = yes ]; then
+				untold "agents' starts weren't refused again, nor listed, so a resume asks" "$a"
+			fi
 			rm -f "$stopped"
 			untold "agents' starts weren't refused, nor listed before, so a resume leaves them" "$a"
 		fi
