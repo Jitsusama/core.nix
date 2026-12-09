@@ -742,7 +742,9 @@
         "unread": "its refusal couldn't be read",
         "unasked": "its row named no carry to send",
         "already": "its quest is already being carried home",
-        "outside": "a quest is carried only from your own Return in the launcher"
+        "outside": "a quest is carried only from your own Return in the launcher",
+        "unoffered": "the link named a session with no Carry Home",
+        "unofferedWhy": "its row offers one only while it runs on another machine in reach, on a quest"
       }
     },
     {

@@ -1820,6 +1820,31 @@ Provider {
         return { name, rows: rows.includes(null) ? [] : rows };
     }
 
+    // The rows a walk into Agents takes to the Carry Home of the session `said` names, as `qs
+    // ipc call launcher carryTo` asks it (Launcher.qml's carryTo): each row above its own as
+    // the top level made it, its own last, and `spot`, the act's row a step into that one,
+    // keyed as every row of the act is (topCarryBack). Only the first word said names one
+    // (TalkTo.js), by its address in either case. `session` is null for nobody here, and
+    // `rows` is empty where its row serves no Carry Home (CarryBack.walkedTo), as one that
+    // runs on this machine, or where the daemon serves no top level. Nothing is carried or
+    // asked: the rows are only made.
+    function carryWalk(said) {
+        const session = heldAt(TalkTo.named(said).toUpperCase());
+        if (session === null)
+            return { session: null, rows: [], spot: "" };
+        const rows = CarryBack.walkedTo(session.address, top.place, key => top.served(key))
+            .map(key => top.rowAt(key));
+        return { session, rows: rows.includes(null) ? [] : rows,
+            spot: KeysServed.keyServed("verb:agent:carry", top.servedBy) };
+    }
+
+    // What the foot says when carryTo names a session whose row offers no Carry Home: that
+    // the link named one with none, and when a row offers it, in the act's own words.
+    function carryless() {
+        const said = Words.of("verb:agent:carry").said ?? {};
+        return { what: said.unoffered ?? "", why: said.unofferedWhy ?? "" };
+    }
+
     // What the foot says when talkTo names a network: that it didn't talk, and why, since a
     // network has no one lead to say anything to (VKCF3Z, [e1eb0ebe]).
     function leadless() {

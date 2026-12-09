@@ -160,6 +160,33 @@ function servedWith(rowActs, key) {
     return (Array.isArray(rowActs) ? rowActs : []).find(one => one?.key === key)?.ask;
 }
 
+// The act a session's row serves its Carry Home by (row.rs's act).
+const HOME = "verb:agent:carry";
+
+// The keys of the rows a walk takes to the Carry Home of the session at `address`, as `qs ipc
+// call launcher carryTo` asks it (Launcher.qml's carryTo), the way the realm's map offers
+// Carry It Home on a cell a room holds: from the top of `place`, the agents daemon's top
+// level, down to the session's own row, last, each the `parent` of the one after as
+// `served(key)` gives a row or null. None where its row serves no Carry Home, as one that
+// runs here, where the place serves no row of it, or where a row above it isn't served or
+// names one below it as its parent, so a walk never stops short on a row that isn't its own.
+// It reads rows and nothing more: the walk steps into them, and the carry is his own
+// Return's on the act's row (carry).
+function walkedTo(address, place, served) {
+    const own = `row:${place}:${address}`;
+    if (address === "" || servedWith(served(own)?.acts, HOME) === undefined) {
+        return [];
+    }
+    const keys = [];
+    for (let key = own; key !== ""; key = served(key).parent ?? "") {
+        if (served(key) === null || keys.includes(key)) {
+            return [];
+        }
+        keys.unshift(key);
+    }
+    return keys;
+}
+
 // The node's ask `served` names, or null for anything but a carry of a
 // quest to a machine.
 function asked(served) {

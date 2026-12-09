@@ -1767,6 +1767,57 @@ Scope {
         return { done: true, said: String(going.session.title ?? "") };
     }
 
+    // Opens Agents on the Carry Home of the session `said` names, selected, as `qs ipc call
+    // launcher carryTo` asks, the way Carry It Home on a room's cell on the realm's map does
+    // (mycelium-link's `carry` step): stepped into its row as Return on each row above would
+    // step, so - climbs back out the same way. It carries nothing: the act is his own Return's
+    // on that row, which what a link opens holds until he's typed a key (Prompt.qml's linked)
+    // and which carries only from him (CarryBack.carry's own), so a page can put the act
+    // under his hand and no more. Only the first word said names one (Agents' carryWalk). A
+    // session no longer here opens Agents saying so, as goToCell does, and so does one whose
+    // row offers no Carry Home, as one running here, in the act's own words, never the
+    // link's, so his click never goes nowhere unsaid. Like talkTo, it does nothing over a
+    // launcher in use. Says what it did as JSON, as talkTo does.
+    function carryTo(said) {
+        const agents = collections.find(one => one.settings.name === "agents") ?? null;
+        console.info("launcher: asked from outside to show the carry home of "
+            + Presented.typedShown(String(said ?? ""), Options.reports));
+        if (inUse())
+            return inUseSaid;
+        const walk = agents ? agents.carryWalk(said) : { session: null, rows: [], spot: "" };
+        if (walk.session === null) {
+            const gone = Words.of("verb:notice:goTo").said ?? {};
+            toldGone();
+            return { done: false, said: `${gone.gone ?? ""}: ${gone.why ?? ""}` };
+        }
+        if (walk.rows.length === 0) {
+            const none = agents.carryless();
+            toldThat(none.what, none.why);
+            intoAgentsToTell();
+            prompt.linked();
+            return { done: false, said: `${none.what}: ${none.why}` };
+        }
+        // Walked as showNetwork walks, since Agents makes the rows a step finds only while
+        // the launcher is open or walked from outside.
+        const trail = ["collection:agents"].concat(walk.rows.map(row => steadyId(row)));
+        cataloguing = true;
+        try {
+            freshen();
+            open = true;
+            goTo({ trail: trail, spot: walk.spot });
+        } finally {
+            cataloguing = false;
+        }
+        prompt.linked();
+        const named = walk.rows.map(row => row.name).join(" \u203a ");
+        if (!Reached.reached(held.map(step => steadyId(step.row)), trail))
+            return { done: false, said: `${named} didn't open` };
+        // The act's row may come a read later, so the cursor lands on it then.
+        landOn = row => steadyId(row) === walk.spot;
+        landed();
+        return { done: true, said: `opened ${named} \u203a ${Words.name("verb:agent:carry")}` };
+    }
+
     // Opens the launcher on Agents to say what's held for its next opening, a Go To's why it
     // couldn't go (Sessions.goTo, said by Agents' refusedGoing), with Joel's first keys held back,
     // as toldGone does: every act shuts the launcher before it runs, and a link comes with it
@@ -1814,7 +1865,7 @@ Scope {
     }
 
     // Whether Joel has the launcher or the void's line up, which a mycelium: link, asking
-    // talkTo, goToCell, showNetwork, showMachine, showCode or showLook, never opens over: what he's
+    // talkTo, goToCell, carryTo, showNetwork, showMachine, showCode or showLook, never opens over: what he's
     // typed, and where he is, stay as they are, and the link opens nothing (ISXEG8's ruling,
     // 2026-11-15 [dd375f5e]). A link opens either only from closed, holding his first keys
     // back (Prompt.qml's linked). One still opening counts, since open is set only once its
@@ -9865,6 +9916,12 @@ Scope {
         // as Switch on its row does (root's goTo).
         function goTo(address: string): string {
             return JSON.stringify(root.goToCell(address));
+        }
+
+        // Opens Agents on a session's Carry Home by its address, selected
+        // for Joel's own Return, which alone carries (root's carryTo).
+        function carryTo(address: string): string {
+            return JSON.stringify(root.carryTo(address));
         }
 
         // Opens Start New Work's From a Link with a link's words in its
