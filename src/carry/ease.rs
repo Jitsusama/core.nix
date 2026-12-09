@@ -5132,8 +5132,10 @@ pub(super) mod tests {
         let history = hot_for(&realm, 11);
         assert_eq!(
             why_not(&chose(&realm, &[cell("s1")], &history)),
-            "S1: \"tern is a Mac, where a fenced session brought back held would run \
-             outside any fence\""
+            "\"tern is a Mac, where a fenced session brought back held would run outside \
+             any fence: this node, which asks its start, shows no session unfenced, and \
+             starts it fenced at the least\"",
+            "no session at all goes there, so it is left out before any is asked"
         );
         // Less room than the Mac, but room: under a quarter's stall.
         realm.push(machine("osprey", 20.0));
@@ -5172,10 +5174,15 @@ pub(super) mod tests {
         );
     }
 
-    // Joel's sessions mostly run unfenced, and one unfenced here runs no
-    // looser unfenced on a Mac, so the Mac with the most room takes it.
+    // Joel's sessions mostly run unfenced. The node asks the start of a
+    // carry it makes itself, and shows no session unfenced, so it starts
+    // one that ran unfenced in the agent fence, which a Mac whose node
+    // fences no held start can't hold. The look once sent an unfenced
+    // session to such a Mac, and the carry then refused it each time it
+    // was asked (our council 000205, F1): the look passes that Mac over
+    // for an unfenced session as for a fenced one, and takes the next.
     #[test]
-    fn an_unfenced_session_goes_to_a_mac_with_room_and_a_fenced_one_doesnt() {
+    fn an_unfenced_session_goes_to_no_mac_whose_node_fences_no_held_start() {
         let mut realm = vec![
             machine("skiff", 86.0),
             machine("tern", 4.6),
@@ -5191,22 +5198,67 @@ pub(super) mod tests {
         unfenced.fence = Some(Kind::None);
         assert_eq!(
             carries(&chose(&realm, &[unfenced.clone()], &history)),
-            Some(("s1", "tern")),
-            "the Mac takes an unfenced session"
+            Some(("s1", "osprey")),
+            "an unfenced session goes to the next machine with room"
         );
         assert_eq!(
             carries(&chose(&realm, &[cell("s2")], &history)),
             Some(("s2", "osprey")),
-            "but a fenced one goes to the next machine with room"
+            "as a fenced one does"
         );
-        // With the Mac alone beside it, the fenced session stays and the
-        // unfenced one goes.
+        // With the Mac alone beside it, neither goes.
         realm.pop();
         let history = hot_for(&realm, 11);
+        let stays = chose(&realm, &[cell("s2"), unfenced.clone()], &history);
+        assert!(
+            why_not(&stays).contains(
+                "this node, which asks its start, shows no session unfenced, and starts it \
+                 fenced at the least"
+            ),
+            "{stays:?}"
+        );
+        // A Mac whose node fences a held start holds the agent fence.
+        realm[1].fences_held = true;
+        let history = hot_for(&realm, 11);
         assert_eq!(
-            carries(&chose(&realm, &[cell("s2"), unfenced], &history)),
+            carries(&chose(&realm, &[unfenced], &history)),
             Some(("s1", "tern")),
-            "the unfenced session is carried past the fenced one"
+            "and takes the unfenced session, to start fenced"
+        );
+    }
+
+    // The start the node asks is in the agent fence, so a session that
+    // ran unfenced would land looser on a machine that runs no fenced
+    // session than it starts. The carry refuses that before its keep,
+    // and nothing held the look to it (our council 000206, F20): the
+    // look passes such a machine over too, and takes the next.
+    #[test]
+    fn an_unfenced_session_goes_to_no_machine_that_runs_no_fenced_one() {
+        let mut realm = vec![
+            machine("skiff", 86.0),
+            machine("tern", 4.6),
+            machine("osprey", 20.0),
+        ];
+        for one in &mut realm {
+            one.declared = Some(declaring(&[Kind::None, Kind::Fence]));
+        }
+        realm[1].declared = Some(declaring(&[Kind::None]));
+        let history = hot_for(&realm, 11);
+        let mut unfenced = cell("s1");
+        unfenced.fence = Some(Kind::None);
+        assert_eq!(
+            carries(&chose(&realm, &[unfenced.clone()], &history)),
+            Some(("s1", "osprey")),
+            "it goes to the next machine with room"
+        );
+        realm.pop();
+        let history = hot_for(&realm, 11);
+        let stays = chose(&realm, &[unfenced], &history);
+        assert!(
+            why_not(&stays).contains("tern runs no fenced session")
+                && why_not(&stays)
+                    .contains("this node, which asks its start, shows no session unfenced"),
+            "{stays:?}"
         );
     }
 
