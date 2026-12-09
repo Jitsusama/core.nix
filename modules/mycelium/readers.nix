@@ -233,6 +233,12 @@ in
           "CHANGES_GITHUB_THROUGH_GH=${lib.concatStringsSep "," changes.githubThroughGh}"
           "CHANGES_GITHUB_GH=${lib.getExe config.programs.gh.package}"
         ];
+        # Where a machine names none, a word of either left in the user
+        # manager's own environment never reaches the reader.
+        UnsetEnvironment = lib.optionals (changes.githubThroughGh == [ ]) [
+          "CHANGES_GITHUB_THROUGH_GH"
+          "CHANGES_GITHUB_GH"
+        ];
         # A node takes what was found only from the person's own login,
         # outside every slice agents run in, so this is the account's
         # daemons' slice. Its programs sign in as the person does, so
