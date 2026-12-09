@@ -2274,7 +2274,7 @@ ShellRoot {
         expect("a press on the first's row once a second is heard under its id says it was"
             + " shown again",
             staleSaid === JSON.stringify([["it was shown again since, so nothing was sent \u00b7"
-                + " answer it as it now reads", ""]]), staleSaid);
+                + " it's listed as it now reads", ""]]), staleSaid);
         if (next !== null)
             now.answerLook(next, seen);
         expect("a second look its session raised under the first's id is his to read, his"
@@ -3527,9 +3527,43 @@ ShellRoot {
         expect("a press on a row drawn before its look was shown again sends nothing and"
             + " says so",
             JSON.stringify(stalePress) === JSON.stringify([1, false,
-                [["it was shown again since, so nothing was sent \u00b7 answer it as it now"
-                    + " reads", ""]]]),
+                [["it was shown again since, so nothing was sent \u00b7 it's listed as it"
+                    + " now reads", ""]]]),
             JSON.stringify(stalePress));
+        // His answer to the look as it now reads is taken, which takes it off his list. The
+        // row drawn at its first showing still answers nothing, and lays nothing over the
+        // answer kept for the second: asked of his list, it found no look there and sent
+        // (#9209's round).
+        const drawnTwice = now.looksSplit.waiting.find(one => one.id === "w");
+        now.answerLook(drawnTwice, queue);
+        const steersTwice = Sessions.steered.length;
+        theLauncher.said = [];
+        now.answerLook(drawnOnce, queue);
+        const staleOver = [Sessions.steered.length - steersTwice,
+            now.lookAnswers.w?.raised ?? null, now.lookAnswers.w?.taken === true,
+            theLauncher.said.length];
+        theLauncher.said = footShown;
+        expect("a press on a row of an older showing, once the newer is answered, sends"
+            + " nothing, keeps the newer's answer and says so",
+            JSON.stringify(staleOver) === JSON.stringify([0, 2, true, 1]),
+            JSON.stringify(staleOver));
+        // An answer that failed, or is still on its way, as its look is shown again is let
+        // go as a taken one is, so the look is his again either way.
+        const keptShown = Object.assign({}, now.lookAnswers);
+        delete keptShown.w;
+        now.lookAnswers = { w: { label: "Queue It", at: 1, sent: 0, failed: "untaken",
+            raised: 2 } };
+        told(showing(3, "Because."));
+        const failedLetGo = ["w" in now.lookAnswers, waitsShown()];
+        now.lookAnswers = { w: { label: "Queue It", at: 1, sent: 0, raised: 3 } };
+        told(showing(4, "Because."));
+        const outLetGo = ["w" in now.lookAnswers, waitsShown()];
+        expect("an answer failed or still out as its look is shown again is let go too",
+            JSON.stringify([failedLetGo, outLetGo])
+                === JSON.stringify([[false, true], [false, true]]),
+            JSON.stringify([failedLetGo, outLetGo]));
+        // The cases after read the answers as they stood before this look.
+        now.lookAnswers = keptShown;
         now.lookTexts = textsShown;
         // A look a cloud room's session raised as its want (LookWants.js): answered through
         // answerKept, naming the want it was read from, and once; one answerKept refuses keeps
@@ -3601,14 +3635,16 @@ ShellRoot {
         theLauncher.said = [];
         if (wantLook !== null)
             now.answerLook(wantLook, mergeIt);
-        const takenBackSaid = JSON.stringify(theLauncher.said);
+        const unlistedSaid = JSON.stringify(theLauncher.said);
         theLauncher.said = footListed;
+        // Only that it's off his list, which is all that's known: its session lowering it,
+        // its machine going out of reach and his putting it off all leave it unlisted.
         expect("a room's look For You no longer lists isn't answered, and the foot says so",
             agents.answered.length === answeredListed && !(wantLook?.id in now.lookAnswers)
-                && takenBackSaid === JSON.stringify(
-                    [["its session took it back, so nothing was sent", ""]]),
+                && unlistedSaid === JSON.stringify(
+                    [["it isn't on your list any more, so nothing was sent", ""]]),
             JSON.stringify([agents.answered.slice(answeredListed), now.lookAnswers,
-                takenBackSaid]));
+                unlistedSaid]));
         // Once the node took the first answer, none is on its way (Looks.js's awaiting), and
         // a second is still held: by the want's own "answered already", and by For You's
         // moving the look to History, which leaves it unlisted, either alone enough.

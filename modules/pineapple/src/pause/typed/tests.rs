@@ -27,6 +27,7 @@ fn took(machine: &str, failed: &[&str]) -> Took {
         recorded: true,
         reached: true,
         realm: None,
+        stop: String::new(),
     }
 }
 

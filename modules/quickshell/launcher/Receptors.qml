@@ -154,7 +154,11 @@ Provider {
     // Return does nothing on and a terminal's show leaves out (#9219's
     // round). Its drawer is worked out as it's asked for, or as he steps
     // in, once a day: a row is kept while what it says stands, which for
-    // one off may be days, and the drawer says its moments by their day.
+    // one off may be days, and the drawer says its moments by their day. It
+    // says it is a thing, since the drawer goes by kind and never by what
+    // a row holds (Launcher.qml's detailed): without that word its drawer
+    // was never shown, and the walk of every row named it as holding one
+    // for nothing.
     function made(record, place, said) {
         let drawn = null;
         let drawnOn = "";

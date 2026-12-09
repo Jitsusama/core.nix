@@ -15,6 +15,10 @@
 //! What each close took is kept, for `u` to bring back
 //! (bringing.rs), and how many rows the last one was over, for `.`
 //! to ask over as many again from the chosen row.
+//!
+//! Over the list of buffers the same keys close nothing: a row there
+//! is a buffer, and deleting it takes it off the list as `:bd` does
+//! (buffers.rs), with nothing asked, since its cell runs on.
 
 use std::io::Write;
 
@@ -25,7 +29,7 @@ use terminal_kit::layout::cut;
 use super::NAMED;
 use super::bringing::Shuts;
 use crate::cells::{self, Cell, Standing};
-use crate::finder::Found;
+use crate::finder::{Found, Lists};
 use crate::reach::Ended;
 use crate::window::Window;
 
@@ -130,6 +134,10 @@ impl<Out: Write> Window<Out> {
     /// list have nothing to close, and rows that hold no cell at all
     /// are said to.
     pub(in crate::window) fn ends(&mut self, count: u32) {
+        if self.finding.lists == Lists::Buffers {
+            self.unlists_rows(count);
+            return;
+        }
         let selected = self.finding.picked.is_some();
         let taken = self.rows_taken(count);
         let cells = taken.map_or_else(Vec::new, |rows| self.cells_on(rows));
@@ -177,7 +185,7 @@ impl<Out: Write> Window<Out> {
 
     /// The cells on the rows of the finder's list from the first of
     /// `rows` to the last, as the list has them now.
-    fn cells_on(&self, (first, last): (usize, usize)) -> Vec<Cell> {
+    pub(super) fn cells_on(&self, (first, last): (usize, usize)) -> Vec<Cell> {
         let rows = self.finding.found.get(first..=last).unwrap_or_default();
         let cell = |row: &Found| match row {
             Found::Cell(cell) => Some(cell.clone()),

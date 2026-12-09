@@ -518,10 +518,17 @@ fn read_realms(
     measures.push(measures::carried(&sessions, &answers, &here));
     measures.push(measures::world_here(&sessions, &answers, &here));
     let (mut less, mut with) = (kept.cell_less.clone(), kept.with_cells.clone());
+    let rosters = Mesh {
+        root: state_home.join("pi/agentic-harness.pi"),
+    }
+    .rostered(now);
     measures.extend(measures::cells_since(
         &sessions,
         quests.as_deref(),
-        &here,
+        &measures::Here {
+            name: &here,
+            rosters: &rosters,
+        },
         &TimeZone::system(),
         now,
         fallback,

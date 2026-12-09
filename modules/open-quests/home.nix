@@ -117,8 +117,10 @@ let
         # stay in the kernel's cache against this unit; the program itself
         # holds what it writes, a few megabytes.
         MemoryHigh = "256M";
-        # A pass takes seconds; one still running after five minutes is
-        # stuck, and the next hour starts over.
+        # A pass takes seconds. One that is dear stops reading afresh at
+        # two minutes and weighing what was said at three and a half,
+        # counts what it left and lays its list; one still running after
+        # five is stuck, and the next hour starts over.
         RuntimeMaxSec = "5min";
       };
     };
