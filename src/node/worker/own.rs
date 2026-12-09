@@ -460,6 +460,28 @@ pub(super) struct Started {
     /// The machine whose node relayed it here, where one did.
     #[serde(skip_serializing_if = "Option::is_none")]
     relayed_from: Option<String>,
+    /// Who the node that relayed it says asked it, where the book
+    /// keeps that of it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    asked: Option<SaidAsked>,
+}
+
+/// Who asked a start at the socket of the node that counted it, as
+/// that node said relaying it here and this node's book keeps
+/// ([`crate::node::starts::Kept::asked`]): only of a start this node
+/// took as its maker's, so on the word of the machine that made this
+/// one, over a link whose key proved it.
+#[derive(Debug, serde::Serialize)]
+struct SaidAsked {
+    /// Who asked: `"person"`, or `{"cell": ADDRESS}`.
+    by: crate::wire::Maker,
+    /// When that node counted it, in milliseconds since the epoch.
+    at: i64,
+    /// The SHA-256 of its seed's words and link as that node received
+    /// them ([`crate::sprout::seed_hash`]), in lowercase hex.
+    words: String,
+    /// The machine whose node said so, the one that made this one.
+    from: String,
 }
 
 /// Who asked a start, as far as this node may say.
@@ -486,8 +508,10 @@ enum Starter {
 /// otherwise: enough to count a start by, too little to tell a session
 /// the person asked it, which only a node on a machine of the person's
 /// own may say, on proof (the desk's ruling of 7 December); and the node
-/// that relays a start doesn't yet say who asked it in words this one
-/// keeps. It writes nothing, and the log says nothing of a read.
+/// that relays a start says who asked it at its own socket, which this
+/// one keeps only of its maker's relay and answers as `asked`, beside
+/// a `by` that says of such a start what it always did. It writes
+/// nothing, and the log says nothing of a read.
 pub(super) fn started<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Reply {
     let held = asker_hold(&shared.held, client, &shared.processes)?;
     let kept = shared.starts.started(&held, &shared.machine);
@@ -496,11 +520,21 @@ pub(super) fn started<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) 
         .filter(|one| matches!(one.by, crate::wire::By::Agent(_)))
         .and_then(|one| one.started_by.clone())
         .map_or(Starter::Unknown, Starter::Cell);
+    let asked = kept.as_ref().and_then(|one| {
+        let said = one.asked.clone()?;
+        Some(SaidAsked {
+            by: said.by,
+            at: said.at,
+            words: said.words,
+            from: one.relayed_from.clone()?,
+        })
+    });
     Ok(Said::StartedOwn(Started {
         held,
         by,
         at: kept.as_ref().map(|one| one.at),
         relayed_from: kept.and_then(|one| one.relayed_from),
+        asked,
     }))
 }
 

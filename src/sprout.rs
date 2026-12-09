@@ -512,6 +512,49 @@ const SEED_VERSION: u8 = 1;
 /// rather than a seed the session would drop whole.
 const SEED_MOST: usize = 4000;
 
+/// The hash a node that counts the start of `command` says of its seed
+/// ([`crate::wire::Asked`]): the SHA-256, in lowercase hex, of the
+/// seed's `words`, a line feed, then its `link`, each as JSON decodes
+/// it and empty where the seed has none. It leaves the seed's `told`
+/// out, so what a node tells the session after moves nothing, and a
+/// harness handed the seed hashes the same two and tells whether its
+/// words are those that were asked. None where the command says no
+/// seed or more than one, since `env` would hand its session the last;
+/// where the seed is no JSON object of the one shape there is, its `v`
+/// 1; or where either is said and isn't text.
+#[must_use]
+pub fn seed_hash(command: &[String]) -> Option<String> {
+    use sha2::Digest as _;
+    use std::fmt::Write as _;
+    let mut seeds = command
+        .iter()
+        .filter_map(|word| word.strip_prefix(SEED_VARIABLE)?.strip_prefix('='));
+    let (Some(seed), None) = (seeds.next(), seeds.next()) else {
+        return None;
+    };
+    let serde_json::Value::Object(data) = serde_json::from_str(seed).ok()? else {
+        return None;
+    };
+    if data.get("v")?.as_u64()? != u64::from(SEED_VERSION) {
+        return None;
+    }
+    let text = |key: &str| match data.get(key) {
+        None => Some(""),
+        Some(serde_json::Value::String(said)) => Some(said.as_str()),
+        Some(_) => None,
+    };
+    let (words, link) = (text("words")?, text("link")?);
+    let mut hash = sha2::Sha256::new();
+    hash.update(words);
+    hash.update(b"\n");
+    hash.update(link);
+    let mut said = String::new();
+    for byte in hash.finalize() {
+        let _ = write!(said, "{byte:02x}");
+    }
+    Some(said)
+}
+
 /// A sprout's seed as it goes to its session, and what it leaves out.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Seeded {
@@ -1392,6 +1435,7 @@ pub fn start(
         once: None,
         zone: None,
         made_by: None,
+        asked: None,
     };
     if let Some(note) = note {
         told_too(&mut start.command, note, &mut left_out);

@@ -1645,6 +1645,7 @@ mod tests {
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         let run = Run {
             work: wanting_gcloud(),
@@ -1695,6 +1696,7 @@ mod tests {
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         let mut answered = Vec::new();
         for machine in ["tern", "kestrel"] {
@@ -1751,6 +1753,7 @@ mod tests {
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         let leading = ["sh", "-c", "touch led", "attach", "5e55"];
         let following = ["mycelium", "attach", "5e55", "--", "sh", "-c", "touch led"];
@@ -1814,6 +1817,7 @@ mod tests {
             once: None,
             zone: None,
             made_by: None,
+            asked: None,
         };
         let asks = Asks::in_realm("work");
         let (mut asked, _reaching) = asks.reach("kestrel", asks.way("kestrel"));
@@ -1988,6 +1992,7 @@ mod tests {
             once: once.map(str::to_owned),
             zone: None,
             made_by: None,
+            asked: None,
         }
     }
 

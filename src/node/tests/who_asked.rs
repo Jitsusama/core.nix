@@ -1,0 +1,243 @@
+//! The tests of who a room keeps as having asked a start relayed to
+//! it: what its maker's node says, kept only of a relay the room reads
+//! for itself as its maker's, and nothing of an asker it can't read.
+
+use super::makers::{BESIDE, Keeps, MAKER, a_room, booked_last, declaring_none, relayed_as};
+use super::*;
+
+/// When the node that relays the starts below says it counted them,
+/// in milliseconds since the epoch.
+const ASKED_AT: i64 = 1_795_000_000_000;
+
+/// `start` as a relaying node sends it, saying `asked` of who asked
+/// it: written and read as the link's line is, so it says whatever a
+/// node may be sent there.
+fn saying_asked(start: &Start, asked: &Value) -> Start {
+    let mut said = serde_json::to_value(start).expect("a start is JSON");
+    said["asked"] = asked.clone();
+    serde_json::from_value(said).expect("a start reads, whatever it says of who asked")
+}
+
+/// What the newest line of the book of starts in `dir` keeps of who
+/// its relaying node said asked it: null where it keeps nothing.
+fn asked_last(dir: &Path) -> Value {
+    let book = fs::read_to_string(dir.join("starts.jsonl")).expect("a book");
+    let line: Value =
+        serde_json::from_str(book.lines().last().expect("a line")).expect("the book's line");
+    line["asked"].clone()
+}
+
+// A harness cell's ask, 8 December 2026: three times that day the
+// person typed a sprout at their own shell, each made a seat on a
+// room, and each seat's finished work was held for a second yes,
+// since whoever starts a session can set the words it is handed and
+// its room's node could say of no start that the person asked it. The
+// node that counted the start at its own socket says who asked, and a
+// room keeps that only as it keeps its maker's other words: of a
+// start it takes as its maker's, over a link whose key proved it.
+#[tokio::test]
+async fn a_room_keeps_who_its_makers_node_says_asked_a_start() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let none = declaring_none(&fenced);
+    let asked = json!({"by": "person", "at": ASKED_AT, "words": "c0".repeat(32)});
+    let said = saying_asked(&none, &asked);
+    assert_eq!(
+        relayed_as(&link, dir.path(), (MAKER, true, true), said.clone()).await,
+        Ok("FENCED=fence"),
+        "its maker's relay begins as the person's"
+    );
+    assert_eq!(
+        asked_last(dir.path()),
+        asked,
+        "kept as its maker's node said"
+    );
+    let by_a_cell = json!({"by": {"cell": "OSPREY"}, "at": ASKED_AT, "words": "0a".repeat(32)});
+    let cells = saying_asked(&none, &by_a_cell);
+    assert_eq!(
+        relayed_as(&link, dir.path(), (MAKER, true, true), cells).await,
+        Ok("FENCED=fence"),
+        "and one its maker's node says a cell asked"
+    );
+    assert_eq!(asked_last(dir.path()), by_a_cell, "kept as said, a cell's");
+    // Of no other relay: a room beside's, one no key proved, or a
+    // carry's arrival, never weighed by its maker's word.
+    let arriving = Start {
+        carries: true,
+        ..said.clone()
+    };
+    for (marked, start) in [
+        ((BESIDE, true, false), said.clone()),
+        ((MAKER, false, true), said.clone()),
+        ((MAKER, true, true), arriving),
+    ] {
+        assert_eq!(
+            relayed_as(&link, dir.path(), marked, start).await,
+            Ok("FENCED=strict"),
+            "{marked:?} is an agent's start"
+        );
+        assert_eq!(
+            asked_last(dir.path()),
+            Value::Null,
+            "and {marked:?} keeps nothing of who asked"
+        );
+    }
+}
+
+// The same ask: what a room can't read of who asked costs the start
+// that word alone, as a later build may say it otherwise, and a word
+// that could be no node's is kept as none: a cell that could be no
+// address, a hash that is no SHA-256 in lowercase hex, a time before
+// any, a key left out.
+#[tokio::test]
+async fn a_room_keeps_nothing_of_an_asker_it_cant_read_and_starts_all_the_same() {
+    let hash = "c0".repeat(32);
+    for unfit in [
+        json!("person"),
+        json!({"by": "person", "at": ASKED_AT}),
+        json!({"by": "person", "words": hash}),
+        json!({"at": ASKED_AT, "words": hash}),
+        json!({"by": "nobody", "at": ASKED_AT, "words": hash}),
+        json!({"by": {"cell": "no address"}, "at": ASKED_AT, "words": hash}),
+        json!({"by": "person", "at": -1, "words": hash}),
+        json!({"by": "person", "at": "then", "words": hash}),
+        json!({"by": "person", "at": ASKED_AT, "words": "C0".repeat(32)}),
+        json!({"by": "person", "at": ASKED_AT, "words": "c0".repeat(31)}),
+        json!({"by": "person", "at": ASKED_AT, "words": 7}),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+        let said = saying_asked(&declaring_none(&fenced), &unfit);
+        assert_eq!(
+            relayed_as(&link, dir.path(), (MAKER, true, true), said).await,
+            Ok("FENCED=fence"),
+            "its maker's relay begins, whatever {unfit} says"
+        );
+        assert_eq!(
+            asked_last(dir.path()),
+            Value::Null,
+            "{unfit} is kept as none"
+        );
+    }
+    // One key more than this build knows is passed over.
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let asked = json!({"by": "person", "at": ASKED_AT, "words": hash});
+    let mut more = asked.clone();
+    more["later"] = json!(["a word of a later build"]);
+    let said = saying_asked(&declaring_none(&fenced), &more);
+    assert_eq!(
+        relayed_as(&link, dir.path(), (MAKER, true, true), said).await,
+        Ok("FENCED=fence"),
+        "its maker's relay begins"
+    );
+    assert_eq!(
+        asked_last(dir.path()),
+        asked,
+        "kept, less what it doesn't know"
+    );
+}
+
+// The council on this change (F1, F2 and F18): a room keeps who asked
+// only of a relay it reads for itself as its maker's, whoever works
+// there. Where a person works a machine takes as its maker's whatever
+// an asker judged the person's says that maker made, of any machine
+// it names, which was sized to start as the person's as it always
+// did; and a machine that keeps no maker takes a proven relay as the
+// person's. Either begins as it did, and neither keeps who asked,
+// since a session is told it. Nor is it kept of an asker that speaks
+// for no link, or where sessions run as the node's own account and
+// any of them may open its socket (the second council, F1, F7 and
+// F12): each names the true maker, begins as before, and the log
+// says which reading held.
+#[tokio::test]
+async fn a_room_keeps_who_asked_of_no_relay_it_doesnt_read_as_its_makers() {
+    let asked = json!({"by": "person", "at": ASKED_AT, "words": "c0".repeat(32)});
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, fenced) = a_room(dir.path(), Keeps::AsAWorker, true);
+    let said = saying_asked(&declaring_none(&fenced), &asked);
+    assert_eq!(
+        relayed_as(&link, dir.path(), (MAKER, true, true), said.clone()).await,
+        Ok("FENCED=fence"),
+        "where a person works its maker's relay begins as the person's"
+    );
+    assert_eq!(
+        asked_last(dir.path()),
+        asked,
+        "kept, as its record names it"
+    );
+    // The id its asker connected by was another's by the time it was
+    // read, then sessions that run as the node's own account.
+    let began = link.client_started;
+    link.client_started = Some(311);
+    let unlinked = "isn't kept: the asker that relayed it speaks for no link, since its process id \
+                    was taken again";
+    let together = "isn't kept: sessions here run as this node's own account";
+    // Only where sessions run apart is a start in no fence raised to
+    // the agent fence, so where they don't it begins in none.
+    for (unkept, begins) in [(unlinked, "FENCED=fence"), (together, "unfenced")] {
+        assert_eq!(
+            relayed_as(&link, dir.path(), (MAKER, true, true), said.clone()).await,
+            Ok(begins),
+            "its maker's relay begins as the person's all the same, where {unkept:?}"
+        );
+        assert_eq!(
+            (booked_last(dir.path()).1, asked_last(dir.path())),
+            (json!(MAKER), Value::Null),
+            "booked as relayed from it, keeping nothing of who asked"
+        );
+        let logged = crate::lines::said();
+        assert!(
+            logged.iter().any(|line| line.contains(unkept)),
+            "the log says {unkept:?}: {logged:?}"
+        );
+        (link.client_started, link.starts_apart) = (began, false);
+    }
+    link.starts_apart = true;
+    assert_eq!(
+        relayed_as(&link, dir.path(), (BESIDE, true, true), said.clone()).await,
+        Ok("FENCED=fence"),
+        "and so does one its asker says a room beside made"
+    );
+    assert_eq!(
+        (booked_last(dir.path()).1, asked_last(dir.path())),
+        (json!(BESIDE), Value::Null),
+        "booked as relayed from it, keeping nothing of who asked"
+    );
+    let unkept = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_room(unkept.path(), Keeps::None, true);
+    let said = saying_asked(&declaring_none(&fenced), &asked);
+    assert_eq!(
+        relayed_as(&link, unkept.path(), (MAKER, true, true), said).await,
+        Ok("FENCED=fence"),
+        "a machine keeping no maker takes a relay as the person's"
+    );
+    assert_eq!(
+        (booked_last(unkept.path()).1, asked_last(unkept.path())),
+        (json!(MAKER), Value::Null),
+        "booked as relayed from it, keeping nothing of who asked"
+    );
+}
+
+// The council on this change (F3): a carry's arrival home is taken as
+// the person's only where it is the start that carry asked, word for
+// word, and one that says who asked it differs by that word, though
+// what an ask says there is never read. So it is judged as one that
+// says nothing, and its line keeps none of it.
+#[tokio::test]
+async fn an_arrival_home_saying_who_asked_it_is_the_persons_as_one_saying_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let store = Memory::default();
+    let _held = a_room_made_by_tern(&store, &socket).await;
+    let told = steered(&socket, "HARBOR", carried_to("tern"), true).await;
+    assert!(told.is_ok(), "the carry home is told: {told:?}");
+    let asked = json!({"by": "person", "at": ASKED_AT, "words": "c0".repeat(32)});
+    let saying = saying_asked(&arrival_of("s-harbour", "tern"), &asked);
+    let (_, booked) = asked_and_booked(&socket, saying, "home").await;
+    assert_eq!(
+        (&booked["by"], booked.get("asked")),
+        (&json!("Person"), None),
+        "its arrival is the person's, keeping nothing of who it says asked: {booked}"
+    );
+}

@@ -233,6 +233,52 @@ async fn a_rooms_node_says_of_no_start_that_the_person_asked_it() {
     }
 }
 
+// A harness cell's ask, 8 December: the node that counted a start at
+// its own socket says who asked it as it relays the start, and a room
+// keeps that of its maker's relay alone. A seat is told it as the
+// book keeps it, with the machine that said so, beside a `by` that
+// says of the person's start what it always did. A line that names no
+// machine relaying it tells none, since nobody is left to have said
+// so.
+#[tokio::test]
+async fn a_rooms_seat_is_told_who_its_makers_node_said_asked_its_start() {
+    let asked = json!({"by": "person", "at": AT - 40, "words": "c0".repeat(32)});
+    let relayed = json!({
+        "at": AT,
+        "by": "Person",
+        "started_by": null,
+        "relayed_from": "kestrel",
+        "asked": asked,
+    });
+    let mut told_asked = asked.clone();
+    told_asked["from"] = json!("kestrel");
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let relaying = room(dir.path(), None);
+    booked(&relaying, relayed.clone(), "skiff", "5e551011");
+    assert_eq!(
+        told(&relaying).await,
+        json!({"Ok": {"StartedOwn": {
+            "held": "5e551011",
+            "by": "unknown",
+            "at": AT,
+            "relayed_from": "kestrel",
+            "asked": told_asked,
+        }}}),
+        "who asked, as its maker's node said, and which machine said so"
+    );
+
+    let mut unrelayed = relayed;
+    unrelayed["relayed_from"] = Value::Null;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let naming_none = room(dir.path(), None);
+    booked(&naming_none, unrelayed, "skiff", "5e551011");
+    assert_eq!(
+        told(&naming_none).await,
+        json!({"Ok": {"StartedOwn": {"held": "5e551011", "by": "unknown", "at": AT}}}),
+        "a line naming no machine that relayed it tells of no asker"
+    );
+}
+
 // The hold is the one the kernel shows the asker below, while it is
 // still the process that connected: one below none is told of none,
 // and one that took the asker's number is told nothing of its hold.

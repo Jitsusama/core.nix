@@ -11835,7 +11835,9 @@ JSON line, `{"at", "by", "started_by", "folder", "program",
 "resumes", "reopens", "carried", "machine", "held",
 "relayed_from", "relay_proven", "failed", "refused", "title",
 "owner", "quest",
-"sprouted_from", "made_by"}`: `at` in milliseconds, `sprouted_from` the hold
+"sprouted_from", "made_by", "asked"}`: `at` in milliseconds, `asked` who
+its maker's node said asked it, kept of that machine's relay alone (see
+`"Start"`), `sprouted_from` the hold
 here whose session sprouted it through the worker socket (The Worker
 Socket),
 `started_by` null for the person's, `relayed_from` the machine whose
@@ -12064,6 +12066,43 @@ in that proved it, which is a key a hand pinned alone, and `given`,
 the ways passed on, the `proven` a link says of a carry and the
 `made` it says of a start or a run rest on it, where `made_by` is
 an asker's word for one cell and nothing rests on it.
+
+A start a node relays carries `asked`, who asked it as that node read
+its asker at its own socket: `{"by": "person" | {"cell": ADDRESS},
+"at": MILLISECONDS, "words": HASH}`. `by` is the person, or the cell
+whose session claims the asking process, a claim that session writes
+itself, so it tells which cell and proves none; `at` is when that node
+counted the start; `words` is the SHA-256, in 64 lowercase hex digits,
+of the bytes of its seed's `words`, one line feed, then its seed's
+`link`, each as JSON decodes it and empty where the seed has none. The
+seed is the value of the one word of its command that begins
+`QUEST_WORKFLOW_SPROUT=`, and its `told`, which a node adds to, is
+left out of the hash, as are the program its command runs and that
+program's flags: the hash holds the seed's `words` and `link` alone.
+It is never an asker's word: the node that
+counts a start drops whatever `asked` a client or a worker's session
+handed it and says its own. It says none where the start was relayed
+to it, where an agent's start has no cell, where its command has no
+such word or more than one, where that word's value is no JSON object
+whose `v` is 1, or where `words` or `link` is said and isn't text. The
+node a start is relayed to keeps it on its line as `"asked"` only of a
+start it takes as its maker's: relayed by the machine its `made-by`
+names, over a link whose key proved that machine. It holds that for
+itself, whoever works there: its sessions must run as an account of
+their own, so none of them opens its socket, the asker that relayed it
+must speak for a link, as no session or fenced process there does, and
+the node's own record, laid as the machine was made, must name that
+machine its maker; where one of the three fails of a start it took as
+its maker's, its log says why once. Of every other relay
+it drops it: a room beside's, one over a link no key proved, a carry's
+arrival where no person works, and any on a machine that keeps no
+maker. An `asked` that isn't this shape, or says one of its three keys
+twice, is read as none, as a `made_by` is, and a key it doesn't know is
+passed over. One left out says nothing: a node older than `asked`
+relays a start without it and passes over it on one relayed to it, so
+between a newer node and an older one a start begins as it did and no
+session is told who asked. A session reads it by `StartedOwn` (The
+Worker Socket).
 
 A start may carry `zone`, where within the checkout it was asked in its
 work lies, as `home/someone/dotfiles`: a sprout a `prefers_in` rule
@@ -15731,10 +15770,18 @@ start of, which has no `at` either, an agent's start no session
 claimed, and any the book keeps as the person's, relayed or asked
 here. The book's word for the person is what a node read of its
 asker's process where nothing said otherwise, enough to count a
-start by and too little to tell a session the person asked it, and
-a relayed start doesn't yet carry who asked it. So no answer says
-the person yet, and a reader takes anything it doesn't know there as
-it takes `"unknown"`. It is answered `{"Err": "why"}` where the
+start by and too little to tell a session the person asked it, so
+`by` never says the person, and a reader takes anything it doesn't
+know there as it takes `"unknown"`. Where the book's line keeps who
+the node that relayed the start said asked it (a start's `asked`,
+kept of its maker's relay alone), the answer says it too, as
+`"asked": {"by": "person" | {"cell": "<address>"}, "at":
+<milliseconds>, "words": "<hash>", "from": "<machine>"}`: `by`, `at`
+and `words` as that node said them, `at` by its own clock, and `from`
+the machine that said so, the one that made this one. It is left out
+of every other answer, a node from before `asked` leaves it out of
+all, and one that reads no `asked` knows nothing of who asked. It is
+answered `{"Err": "why"}` where the
 process runs in no hold here or in more than one, or can't be told
 from one that took its number. It may open a connection, which it
 then ends, or be asked on the one that holds a presence, which goes
