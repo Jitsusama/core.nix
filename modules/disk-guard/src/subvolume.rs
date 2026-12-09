@@ -59,6 +59,16 @@ impl Stamp {
         }
     }
 
+    /// Whether it names a subvolume and a change. Btrfs numbers no
+    /// subvolume 0 and no transaction 0, so a record with either is one
+    /// the kernel left unfilled, which would read as a subvolume at rest
+    /// for good, or one of a subvolume it never noted a change in, which
+    /// holds little to walk.
+    #[must_use]
+    pub fn named(&self) -> bool {
+        self.id != 0 && self.transaction != 0
+    }
+
     /// Whether the change it names was long enough before `now`, in wall
     /// seconds, that another since would have moved it. One ahead of now,
     /// the clock set back since, never is.
@@ -104,7 +114,7 @@ pub fn stamp(dir: &std::os::fd::OwnedFd) -> Option<Stamp> {
     // Only -1 is a refusal. For any subvolume but the filesystem's first,
     // Linux 6.18 answers 1 with the record filled: what its search for
     // the subvolume's name returned, for a key no item is exactly at.
-    Some(Stamp::read(&info)).filter(|stamp| asked >= 0 && stamp.settled(now))
+    Some(Stamp::read(&info)).filter(|stamp| asked >= 0 && stamp.named() && stamp.settled(now))
 }
 
 /// Anywhere else nothing says when a folder's whole tree last changed.
@@ -168,5 +178,18 @@ mod tests {
             ..stamp
         };
         assert!(!never.settled(changed), "a time no clock reaches");
+    }
+
+    #[test]
+    fn a_record_the_kernel_never_filled_names_no_subvolume() {
+        let stamp = Stamp::read(&record());
+        assert!(stamp.named(), "a subvolume and the change it was last at");
+        assert!(!Stamp { id: 0, ..stamp }.named(), "no subvolume is 0");
+        let unchanged = Stamp {
+            transaction: 0,
+            ..stamp
+        };
+        assert!(!unchanged.named(), "no change is at transaction 0");
+        assert!(!Stamp::read(&[0u8; INFO]).named(), "a record left as zeros");
     }
 }

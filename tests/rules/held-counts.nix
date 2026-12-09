@@ -113,8 +113,13 @@
 # again only once its Btrfs subvolume changed: that a write stamps its
 # subvolume at once, unsynced, and never the one it is nested in, which
 # only a booted kernel's own Btrfs shows. Its first run failed on what
-# that kernel answers the asking with, 1 where its source reads 0, which
-# would have kept every nested subvolume unstamped on a workstation.
+# that kernel answers the asking with: 1, the record filled, for any
+# subvolume but the filesystem's first, where the guard took only 0 for
+# an answer, which would have kept each of those unstamped on a
+# workstation, then by 17 on 9 December for that test showing a file
+# grown, cut short or removed moves the stamp as a new one does: it
+# showed a new file alone, and a size kept through any of the others
+# would be wrong until something else was written there.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -131,11 +136,11 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 46583;
+    vm-test-lines = 46600;
   };
   setOn = {
     duplicated-lines = "2026-12-07";
     suppressions = "2026-11-30";
-    vm-test-lines = "2026-12-08";
+    vm-test-lines = "2026-12-09";
   };
 }
