@@ -358,9 +358,9 @@ impl Arrivals {
     /// address, and every alias of it, naming the cell it arrived with
     /// instead, as `sessions` say each session's address. A session
     /// whose address is none ([`forage::is_address`]) is passed over,
-    /// as [`tie::aliases`] passes over it: its address is the first
-    /// name its presence says, and one that said a receptor's would
-    /// have that receptor's ties told as the cell it brought.
+    /// as [`tie::aliases`] passes over it: one that lists no name
+    /// that is an address goes by its id ([`crate::mesh::session`]),
+    /// which is no name a cell's ties are told by.
     pub(super) fn alias<'a>(
         &self,
         sessions: impl IntoIterator<Item = &'a Session>,

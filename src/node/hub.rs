@@ -17,6 +17,7 @@
 //! sends all its needs to fewer cells than its holders could share them
 //! among.
 
+use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::hash::BuildHasher;
 
@@ -111,6 +112,42 @@ pub fn holders_by(sessions: Vec<Session>, heard: impl Fn(&Session) -> f64) -> Ve
         })
         .filter(|holder| !holder.subjects.is_empty())
         .collect()
+}
+
+/// `sessions` with one for an address, in whatever case: where
+/// several go by one, this machine's own (`here`), whatever its
+/// state, else the first by its machine and then by its id. A fit is
+/// an address and no more, so two holders by one name would send a
+/// need to whichever cell that address finds, on the word of the
+/// machine that said the other. Each of this machine's own is kept,
+/// and where none lives elsewhere nothing is looked at.
+#[must_use]
+pub fn one_each(mut sessions: Vec<Session>, here: &str) -> Vec<Session> {
+    if sessions.iter().all(|session| session.machine == here) {
+        return sessions;
+    }
+    let rank = |one: &Session| (one.machine != here, one.machine.clone(), one.id.clone());
+    // By address in capitals, where the session that keeps it stands.
+    let mut keeps: HashMap<String, usize> = HashMap::new();
+    for (at, session) in sessions.iter().enumerate() {
+        match keeps.entry(session.address.to_ascii_uppercase()) {
+            Entry::Vacant(free) => {
+                free.insert(at);
+            }
+            Entry::Occupied(mut held) => {
+                if rank(session) < rank(&sessions[*held.get()]) {
+                    held.insert(at);
+                }
+            }
+        }
+    }
+    let mut at = 0;
+    sessions.retain(|session| {
+        at += 1;
+        session.machine == here
+            || keeps.get(&session.address.to_ascii_uppercase()) == Some(&(at - 1))
+    });
+    sessions
 }
 
 /// How much each of `own` talked, as its machine says it with its

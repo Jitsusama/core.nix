@@ -9906,16 +9906,25 @@ kept home, and none before the session's presence has crossed. A node
 that is another's worker, as a room's is, orders a cell living on
 another machine by that machine's count where it says one, since of
 such a cell a room holds only the talk carried to it; a node that is
-nobody's worker reads no machine's `talked`, and its end of a link
-keeps none, so a count that moved alone writes no machine's record
-there. A node that is another's worker keeps another
+nobody's worker reads no machine's `talked`, and the end of a link
+that node keeps itself keeps none in the machine's record; an end
+another machine dialled keeps it as said. The record is written as
+often as before all the same, each time the machine says itself
+measured anew, a minute apart while the link stands. A node that is
+another's worker keeps another
 machine's for that ordering alone and serves it to nobody: no list
 of machines it answers holds one, at its own socket or a worker's.
 It reads a machine's count for a session living on that machine and
 for no other: a count said under an address that a cell of the
 room's own holds, or a cell of a third machine's, is not that
 cell's, which stands by what the room heard or its own machine
-says.
+says. A session another machine only tells of, a stub, is kept
+without its time and so reads as no session: it holds no subject and
+no count is read for it. And where sessions of two machines go by
+one address, in whatever case, one of them holds it for the hubs:
+this machine's own, else the first by its machine's name and then by
+its id. So no machine stands a name among a subject's fits that a
+cell of this machine's answers to.
 It is the machine's own
 word of its own cells, as all it says of itself is, and moves nothing
 but where a need is sent first: a machine that says a false count
@@ -18080,7 +18089,15 @@ session that lists names and none an address goes by its id, as
 another machine's that lists no name does, and is a session still:
 it is listed and reached by its id, and where that id is no
 address, as none the mesh writes is, no name is folded to it and it
-holds no subject's hub.
+holds no subject's hub. An id is the presence's own word as well,
+which a worker's socket and the store hold to a file's name, an `@`
+among its letters: one that reads as a source's name, by holding an
+`@` or by a letter outside ASCII, is no name to go by, and a session
+left with that alone is none. A make's asker and the orderer of a
+carry are still told by the first name a presence lists, and only
+where that is an address: a session that lists another first is told
+to a provider as unknown, holds no grant by a later name, and is
+told how its carry ended at the address it claimed by alone.
 A tie is keyed by its two
 ends sorted and joined, `tie:<A>~<B>`, which alone names them, so a
 cell whose name holds a `~` is no cell: its messages are passed over

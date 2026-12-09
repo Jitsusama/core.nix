@@ -473,7 +473,12 @@ pub fn crossed(message: &Message, from_realm: &str, pid: u32) -> Value {
 /// that is none is a source's, or made to read as one, and no session
 /// goes by it. One that lists names and none an address goes by its
 /// id on either machine, so a name passed over ends no living
-/// session.
+/// session, and a carry of its quest stops at it as at any it can't
+/// steer. An id is the presence's own word too, and the store holds
+/// one to a file's name, which an `@` is part of: one that reads as
+/// a source's name ([`crate::networks::woven::fed_by`]), as no id
+/// the mesh writes does, is no name to go by, and a session left
+/// with that alone is none.
 pub fn session(presence: &Presence, here: &str) -> Option<Session> {
     let said = Said::deserialize(&*presence.body).ok()?;
     let state = match (presence.lives, said.busy, said.state.as_deref()) {
@@ -482,8 +487,9 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         (true, true, _) | (true, _, Some("busy")) => State::Busy,
         (true, _, _) => State::Idle,
     };
-    let by_id =
-        (presence.elsewhere.is_some() || !said.addresses.is_empty()).then(|| said.session.clone());
+    let by_id = (presence.elsewhere.is_some() || !said.addresses.is_empty())
+        .then(|| said.session.clone())
+        .filter(|id| !crate::networks::woven::fed_by(id));
     let named = (said.addresses.into_iter()).find(|name| crate::forage::is_address(name));
     let address = named.or(by_id)?;
     Some(Session {
@@ -1207,6 +1213,43 @@ mod tests {
                 "one with no name that is one goes by its id, so it is still a session"
             );
         }
+    }
+
+    // A session with no name that is an address goes by its id, which
+    // is its presence's own word, held by the store to a file's name
+    // and so to an `@` too (HBZALA's row on #1934; our round 000058
+    // F4, F17): one that said a source's name as its id went by it.
+    #[test]
+    fn a_session_goes_by_no_id_that_reads_as_a_sources_name() {
+        let kept = |addresses: &[&str], elsewhere: Option<&str>| Presence {
+            session: "slack@skiff".to_owned(),
+            body: json!({
+                "session": "slack@skiff", "addresses": addresses, "groups": [],
+                "state": "idle", "at": "2026-12-09T03:00:00Z",
+            })
+            .into(),
+            elsewhere: elsewhere.map(str::to_owned),
+            lives: true,
+            unreachable_since: None,
+        };
+        let read = |presence: &Presence| session(presence, "skiff").map(|session| session.address);
+        for machine in [None, Some("kestrel")] {
+            assert_eq!(
+                read(&kept(&["no address"], machine)),
+                None,
+                "an id no mesh writes names no session, on {machine:?}"
+            );
+            assert_eq!(
+                read(&kept(&["4UHC5Q"], machine)).as_deref(),
+                Some("4UHC5Q"),
+                "and one that lists an address goes by that, on {machine:?}"
+            );
+        }
+        assert_eq!(
+            read(&kept(&[], Some("kestrel"))),
+            None,
+            "nor does one elsewhere that lists no name"
+        );
     }
 
     #[test]
