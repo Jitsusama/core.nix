@@ -1185,7 +1185,7 @@ async fn a_record_of_carries_that_cant_be_read_is_told_as_that_and_starts_nothin
 fn holds_done(skiff: &Shared<Memory>, session: &str) -> Option<fs::File> {
     let scratch = skiff.scratch.as_ref().expect("it shares a scratch");
     let handover = through::handover(scratch, QUEST, &skiff.hostname);
-    through::held(&handover, session).expect("its hold is asked")
+    through::held(&handover, session, through::HELD_ASKED).expect("its hold is asked")
 }
 
 // Two carries gathered one done file and nothing kept one from the

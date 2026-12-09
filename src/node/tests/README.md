@@ -225,9 +225,11 @@ areas sharing one would hide one from a reader:
   and the word taken back from one that may run elsewhere; each back
   here is asked once to go on. A failure is kept against the carry
   that failed, never one ordered since. One whose done file another
-  carry holds has no word left and is started by nobody, and one
-  brought back has its done file marked, so no later carry starts
-  from it.
+  carry holds has no word left and is started by nobody; the node
+  holds the done file until its own start is answered, and goes on
+  without the hold where it can't be asked for. One that runs here
+  again, by that start or its own holder, has its done file marked,
+  so no carry starts from it as its log opens.
   A wait judges the sessions as it starts and ends, at no look
   between. At its
   start it starts nothing and says so.

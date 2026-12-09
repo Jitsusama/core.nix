@@ -885,7 +885,7 @@ fn rest<F: FnMut(&Value)>(
             )?;
         }
     }
-    let holding = held_alone(hands, quest, &done, sessions);
+    let holding = held_alone(hands, (quest, whole), &done, sessions);
     let done = said.or_failed(Step::Push, holding)?;
     // A done file at rest here from a carry that failed is started
     // from as it stands, so the word that failure left for it goes
@@ -975,16 +975,21 @@ fn rest<F: FnMut(&Value)>(
 /// One another carry holds is left to that carry. The rest are read
 /// again, since a look made before the hold says nothing of a start
 /// made since: one started from meanwhile is left too, and one
-/// written afresh is carried as written.
+/// written afresh is carried as written. That look is the carry's
+/// last, so what it lost is judged as the gather's was
+/// ([`none_lost`]).
 ///
 /// # Errors
 ///
 /// Where another holds the done file of a session this carry told,
-/// which ended here for it, so the carry can't go on without it;
-/// where the handover can't be read again; and where nothing is left.
+/// which ended here for it, or `quest`'s own where the carry is
+/// `whole`, which names the trees no session held, so the carry
+/// can't go on without it; where the handover can't be read again or
+/// that look left out one this carry counts on; and where nothing is
+/// left.
 fn held_alone(
     hands: &mut impl Hands,
-    quest: &str,
+    (quest, whole): (&str, bool),
     done: &[Done],
     sessions: &[Session],
 ) -> Result<Vec<Done>, String> {
@@ -1000,11 +1005,19 @@ fn held_alone(
             session.address
         ));
     }
+    if whole && elsewhere.iter().any(|one| one == quest) {
+        return Err(format!(
+            "{quest}'s own done file, which names the trees no session held, is held by \
+             another carry, so this carry goes no further rather than be said whole \
+             without them"
+        ));
+    }
     let held: Vec<Done> = hands
         .done()?
         .into_iter()
         .filter(|one| gathered.contains(&one.session.as_str()) && !elsewhere.contains(&one.session))
         .collect();
+    none_lost(hands, (quest, whole), sessions)?;
     if held.is_empty() {
         return Err(format!(
             "nothing of {quest} was here to carry that no other carry holds or has started"
@@ -3312,6 +3325,8 @@ mod tests {
             self.worded.iter().any(|one| one == session)
         }
         fn hold(&mut self, sessions: &[&str]) -> Vec<String> {
+            let spoils = std::mem::take(&mut self.spoils_as_held);
+            self.spoil(spoils);
             for (one, started) in &mut self.handover {
                 if self.started_as_held.contains(&one.session) {
                     *started = true;

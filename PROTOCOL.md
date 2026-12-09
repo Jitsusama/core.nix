@@ -7530,9 +7530,15 @@ in order and says each step:
    and never taken away. One another carry holds is left to that
    carry, and the handover is read again once held, so one started
    from meanwhile is left too. Where the one another holds is of a
-   session this carry told, its `push` step fails saying so. A hold
+   session this carry told, or is the quest's own in a carry of the
+   whole quest, its `push` step fails saying so, as it does where
+   that second look leaves out a done file the carry counts on. The
+   hold's file is opened never through a link nor waiting on a pipe,
+   a plain file alone, and is made readable by every account. A hold
    that can't be asked for is logged, and the carry goes on without
-   it. The mark holds a line each: the session's
+   it. The hold keeps out only who asks for it: a carry or a node of
+   an older mycelium asks for none and reads no `.carry-back`. The
+   mark holds a line each: the session's
    id, the machine it started on as the realm names it, and the hash
    of the done file as the carry read it here, before the handover
    crossed. The session there starts from the done file as it arrived,
@@ -7737,10 +7743,17 @@ is started. Seen on another machine or started from, the session
 has its word taken back, which would answer its done file still.
 And where the word itself is gone by then, a carry took it once it
 held the done file, and starts that file where it goes or fails
-saying so, so nothing is started either. The node makes those looks and asks its
-start holding the done file as a carry does, so they are one act:
-where another carry holds it by then, nothing is started and the
-word is taken back. Once its start is answered the node writes
+saying so, so nothing is started either. The node writes its word holding the
+done file as a carry does, and holds it again from the end of its
+wait until its start is answered, so its looks at the done file and
+the word are one act with that start; what it sees of other
+machines is as its sessions were last judged. Where another carry
+holds the done file by then, nothing is started and the word is
+taken back. The node asks for the hold for five seconds where a
+carry asks for half of one, and where it can't be asked for at all
+the log says so and the node goes on without it, as a carry does.
+Once its start is answered, or the session runs here again by its
+own holder, the node writes
 `<session>.carry-back` beside the done file, the session's id and
 this machine on a line each, which a carry reads as it reads
 `<session>.started` for five minutes from its writing: none starts

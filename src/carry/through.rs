@@ -1102,7 +1102,7 @@ impl Hands for Through {
                 continue;
             }
             let shown = escaped_and_cut(session, STRAY_NAMED);
-            match held(&self.handover, session) {
+            match held(&self.handover, session, HELD_ASKED) {
                 Ok(Some(hold)) => {
                     self.holding.insert((*session).to_owned(), hold);
                 }
@@ -2504,12 +2504,51 @@ pub fn forget_failed(handover: &Path, of: &BTreeSet<&str>) -> Result<Vec<String>
 /// and the session's id ([`held`]).
 pub const CARRY_HELD: &str = ".carry-held";
 
-/// How long [`held`] asks again for a hold another has, and how often.
-/// A hold just let go lingers a moment where its holder was starting
-/// a program as it held: the child has what its parent had open until
+/// How long a carry asks again for a hold another has ([`held`]). A
+/// hold just let go lingers a moment where its holder was starting a
+/// program as it held: the child has what its parent had open until
 /// it runs that program. A carry holds for minutes, so a hold not let
 /// go in this long is one.
-const HELD_ASKED: (Duration, Duration) = (Duration::from_millis(500), Duration::from_millis(25));
+pub const HELD_ASKED: Duration = Duration::from_millis(500);
+
+/// How often a hold another has is asked for again ([`held`]).
+const HELD_EVERY: Duration = Duration::from_millis(25);
+
+/// Opens the file at `path` that a done file is held by ([`held`]),
+/// made where none stands: never through a link and without waiting
+/// on a pipe's other end, as a done file is opened ([`opened`]), and
+/// a plain file alone. The handover is the sessions' to write too,
+/// so what stands at the name may be a link to a file elsewhere or a
+/// pipe nobody reads: followed or waited on, a carry or the node
+/// would make and lock a file outside the handover, or wait for good
+/// (council 000006 of 9 December 2026). One it makes is readable by
+/// every account whatever its maker's umask, since another account's
+/// carry, or the node, holds it as read where it can't write it.
+fn hold_file(path: &Path) -> io::Result<fs::File> {
+    use rustix::fs::{Mode, OFlags};
+    use rustix::io::Errno;
+    let plain = OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
+    let readable = Mode::from_raw_mode(0o644);
+    let making = plain | OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL;
+    let hold = match rustix::fs::open(path, making, readable) {
+        Ok(made) => {
+            rustix::fs::fchmod(&made, readable)?;
+            made
+        }
+        Err(Errno::EXIST) => match rustix::fs::open(path, plain | OFlags::WRONLY, Mode::empty()) {
+            // Another account's, made before: it is held as read.
+            Err(Errno::ACCESS) => rustix::fs::open(path, plain | OFlags::RDONLY, Mode::empty())?,
+            stands => stands?,
+        },
+        Err(error) => return Err(error.into()),
+    };
+    let hold = fs::File::from(hold);
+    if !hold.metadata()?.is_file() {
+        let why = "what stands at its name is no plain file";
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, why));
+    }
+    Ok(hold)
+}
 
 /// Holds `session`'s done file in `handover` for the caller alone: a
 /// carry from its gather to its end, and this machine's node while it
@@ -2517,39 +2556,33 @@ const HELD_ASKED: (Duration, Duration) = (Duration::from_millis(500), Duration::
 /// the hold, let go as it is dropped or its process ends, or none
 /// where another has it. The hold is the system's lock on a file
 /// beside the done file, named for the session behind a dot, made
-/// where none stands and never taken away, so a carry killed part way
-/// leaves nothing to clear. Where another has it, it is asked for
-/// again for a moment ([`HELD_ASKED`]) before none is answered.
+/// where none stands ([`hold_file`]) and never taken away, so a carry
+/// killed part way leaves nothing to clear. Where another has it, it
+/// is asked for again for `asked_for` before none is answered: a
+/// moment for a carry ([`HELD_ASKED`]), which leaves the done file to
+/// its holder, and longer for the node, whose session comes back by
+/// nothing else. It keeps out only who asks for it: a carry or a node
+/// of a build before this one asks for none.
 ///
 /// # Errors
 ///
 /// Where `session` is no name a file beside its done file could have,
-/// the file can't be opened or locked, or it was taken away and made
-/// anew each time it was asked for.
-pub fn held(handover: &Path, session: &str) -> io::Result<Option<fs::File>> {
+/// the file can't be opened or locked or is no plain file, or it was
+/// taken away and made anew each time it was asked for.
+pub fn held(handover: &Path, session: &str, asked_for: Duration) -> io::Result<Option<fs::File>> {
     use std::os::unix::fs::MetadataExt as _;
     if !names_a_mark(session) {
         let why = "it is no name a file beside a done file could have";
         return Err(io::Error::new(io::ErrorKind::InvalidInput, why));
     }
     let path = handover.join(format!(".{session}{CARRY_HELD}"));
-    let (asked_for, every) = HELD_ASKED;
     let began = Instant::now();
     loop {
-        let made = fs::OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(&path);
-        let hold = match made {
-            // Another account's, made before: it is held as read.
-            Err(error) if error.kind() == io::ErrorKind::PermissionDenied => fs::File::open(&path)?,
-            made => made?,
-        };
+        let hold = hold_file(&path)?;
         match hold.try_lock() {
             Ok(()) => {
                 // A hold on a file no longer at its name keeps nobody out.
-                let (has, named) = (hold.metadata()?, fs::metadata(&path));
+                let (has, named) = (hold.metadata()?, fs::symlink_metadata(&path));
                 if named.is_ok_and(|named| (named.dev(), named.ino()) == (has.dev(), has.ino())) {
                     return Ok(Some(hold));
                 }
@@ -2566,7 +2599,7 @@ pub fn held(handover: &Path, session: &str) -> io::Result<Option<fs::File>> {
             }
             Err(fs::TryLockError::Error(error)) => return Err(error),
         }
-        thread::sleep(every);
+        thread::sleep(HELD_EVERY);
     }
 }
 
@@ -8360,10 +8393,7 @@ mod tests {
     /// carry or the node does, and answers it, or none where another
     /// has it.
     fn hold_asked(handover: &Path, session: &str) -> std::io::Result<Option<fs::File>> {
-        // Tells nothing yet: a hold is asked for through a carry's
-        // hands alone.
-        let _ = (handover, session);
-        Ok(None)
+        super::held(handover, session, super::HELD_ASKED)
     }
 
     // The file a done file is held by stands in a handover the
