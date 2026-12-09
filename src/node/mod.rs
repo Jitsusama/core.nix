@@ -37390,6 +37390,69 @@ esac
         }
     }
 
+    // What that placing opens: nothing but the one room the newest
+    // carry this node kept of the session names, for the session that
+    // line names and its quest's own trees. A start no kept carry
+    // stands behind, one whose carry went elsewhere, was asked by
+    // another or is hours old, an agent's start said as the arrival
+    // of the person's carry, and a room another's make booked are
+    // each refused as before.
+    #[tokio::test]
+    async fn an_arrival_takes_no_booked_room_but_the_one_its_kept_carry_was_judged_for() {
+        let agent = By::Agent(crate::declared::Kind::Fence);
+        let now = jiff::SignedDuration::ZERO;
+        let hours = jiff::SignedDuration::from_hours(3);
+        let cases = [
+            ("HARBOR", None, Some("HARBOR"), "no carry is kept"),
+            (
+                "HARBOR",
+                Some(("HARBOR", "osprey", now)),
+                Some("HARBOR"),
+                "its carry went elsewhere",
+            ),
+            (
+                "HARBOR",
+                Some(("WCJQSG", "tern", now)),
+                Some("HARBOR"),
+                "another ordered its carry",
+            ),
+            (
+                "HARBOR",
+                Some(("HARBOR", "tern", hours)),
+                Some("HARBOR"),
+                "its carry is hours old",
+            ),
+            (
+                "HARBOR",
+                Some(("person", "tern", now)),
+                None,
+                "the person's carry, an agent asking",
+            ),
+            (
+                "QUAY",
+                Some(("HARBOR", "tern", now)),
+                Some("HARBOR"),
+                "the room is another's",
+            ),
+        ];
+        for (booked, kept, asked_by, what) in cases {
+            for arriving in ["s-harbour", HARBOURS_QUEST] {
+                let dir = tempfile::tempdir().expect("a temporary folder");
+                let (shared, _tern) = carrying_to_tern(dir.path(), Some(booked)).await;
+                let _stops = Stops(shared.stopped.clone());
+                if let Some((by, to, ago)) = kept {
+                    keeps_harbours_carry(&shared, by, to, ago);
+                }
+                let answer = harbours_arrival_answered(&shared, agent, asked_by, arriving).await;
+                assert!(
+                    answer.starts_with("refused: nowhere: ")
+                        && relayed_to(dir.path(), "tern").is_empty(),
+                    "{what}, so tern takes no start of {arriving}: {answer}"
+                );
+            }
+        }
+    }
+
     // The probe the node owner set for the look (9 December 2026): a
     // room a make of this node booked for another asker, one that
     // stays and says it takes carries, was chosen by the look each
