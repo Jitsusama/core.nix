@@ -9,14 +9,14 @@ use super::shown_alone::home;
 use super::*;
 
 /// The rooms a node here links, in the order of their names.
-const ROOMS: [&str; 5] = ["gull", "heron", "kestrel", "tern", "wren"];
+pub(super) const ROOMS: [&str; 5] = ["gull", "heron", "kestrel", "tern", "wren"];
 
 /// Skiff's node holding the claim of each of `names` as a link of its
 /// own process would, each a worker that just said itself: no program
 /// held, no run in hand, each naming every other, and a room of its
 /// own with more memory free the earlier its name, so the first three
 /// are ground. What is answered second holds the claims.
-fn linking(dir: &Path, names: &[&str]) -> (Shared<Memory>, Vec<store::Claim>) {
+pub(super) fn linking(dir: &Path, names: &[&str]) -> (Shared<Memory>, Vec<store::Claim>) {
     let shared = made_for(dir, &[]);
     let mut claims = Vec::new();
     for (place, name) in names.iter().enumerate() {
@@ -35,7 +35,7 @@ fn linking(dir: &Path, names: &[&str]) -> (Shared<Memory>, Vec<store::Claim>) {
 }
 
 /// What `shared` says of `machine` among the links it would let rest.
-fn row(shared: &Shared<Memory>, machine: &str) -> Value {
+pub(super) fn row(shared: &Shared<Memory>, machine: &str) -> Value {
     let said = shared.rests();
     let row = said.machines.iter().find(|one| one.machine == machine);
     serde_json::to_value(row.expect("a row of it")).expect("a row said")
