@@ -42,34 +42,6 @@ fn asked_of_a_node_answering(
     (ran, move || node.join().expect("the node answered"))
 }
 
-// The answer is read back as the node's words are, and printed whole:
-// a machine something keeps, and one whose link would rest.
-#[test]
-fn rests_asks_the_node_by_a_word_of_its_own_and_prints_what_it_answers() {
-    let home = tempfile::tempdir().expect("a home");
-    let answer = "{\"Ok\":{\"Rests\":{\"says\":\"two\",\"weighs\":[\"sessions\",\"ground\"],\
-                  \"machines\":[{\"machine\":\"tern\",\"keeps\":[\"sessions\"]},\
-                  {\"machine\":\"wren\",\"named_by\":2}]}}}";
-
-    let (ran, asked) = asked_of_a_node_answering(home.path(), answer);
-
-    let (printed, said) = (
-        String::from_utf8_lossy(&ran.stdout),
-        String::from_utf8_lossy(&ran.stderr),
-    );
-    assert_eq!(ran.status.code(), Some(0), "it ends well: {said}");
-    assert_eq!(
-        asked().trim_end(),
-        "\"Rests\"",
-        "it asks for this alone, by its own word"
-    );
-    assert_eq!(
-        printed.trim_end(),
-        answer,
-        "and prints the node's answer as one line"
-    );
-}
-
 // A later node may weigh what this build reads none of. Printed
 // through this build's words, a machine kept by that alone would read
 // as one whose link would rest, the one thing this answer is read

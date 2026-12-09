@@ -9358,30 +9358,45 @@ its link, by these names in this order: `lasting`, it is no worker of
 the node's, and nothing else is weighed of it; `sessions`, the node
 holds a session there that hasn't ended; `parked`, it holds one that
 ended and stands still; `unheard`, the machine's own `Machine` wasn't
-measured within the three minutes before, or it is out of reach;
-`holds`, that `Machine` says its node holds a program running, or
-doesn't say; `unnamed`, no room beside it names it in `stands`; and
-`ground`, it is one of the three rooms nothing else keeps that are
-kept linked so work placed from the node has a room whose word is
-fresh, those that say they have room, under their limits and not
-saturated, first, then those with the most memory free, then by name.
-`keeps` is left out of a machine nothing weighed keeps: the one whose
-link would rest. `named_by` counts the rooms that name the machine in
+measured within the three minutes before, was measured more than a
+minute ahead of the node's clock, or it is out of reach; `holds`, that
+`Machine` says its node holds a program running, or doesn't say;
+`runs`, that `Machine` says a room whose harness has a heavy run
+running or waiting, or says none of its harness's runs, which is not
+told and never none; `leaving`, its `Machine`, however old, declares a
+leaving before the year 3000, since one from then on is a provider's
+word that it keeps the machine for good; `tells`, it tells the node of
+a session on a machine the node's own process links none of, a row
+that hangs on its link; `unnamed`, no room whose own link is kept
+names it in `stands`; and `ground`, it is one of the three rooms
+nothing on them keeps that are kept linked, named or not, so work
+placed from the node has a room whose word is fresh, those that say
+they have room, under their limits and not saturated, first, then
+those with the most memory free, then by name. `keeps` is left out of
+a machine nothing weighed keeps, and `rests` is true of that machine
+and left out of each other: the verdict is said, never read from a
+word left out. `named_by` counts the rooms that name the machine in
 `stands`, left out where none does: only a worker of the node's that
-the node links itself counts, by a `Machine` of its own measured
-within the six minutes before, since a room's names are its reading of
-its own marks and only such a room's way in is the node's own. What a
-room names decides nothing but this: no session, readiness or fact of
-the room named is read from the room that names it. `weighs` names
-what the node weighed, by the names of `keeps`: a start or a run on
-its way to the machine, a quest shared with it, the sessions it tells
-of rooms beside it and a leaving it declares are not weighed yet, and
-no link rests until they are. `says` is the whole in one line. The
+the node links itself counts, by a `Machine` of its own that is not
+`unheard`, since a room's names are its reading of its own marks, only
+such a room's way in is the node's own, and a room unheard for minutes
+may have dropped each link it named; and only where the node keeps
+that room's own link, for what is on it or as ground, since a room
+whose link would rest takes its word with its link, so two empty rooms
+that name only each other are both kept. A room that declares its
+leaving names still, until it goes. What a room names decides nothing
+but this: no session, readiness or fact of the room named is read from
+the room that names it. `weighs` names what the node weighed, by the
+names of `keeps`: a start on its way to the machine, a run the node
+handed on to it, a quest shared with it and a program its node holds
+parked are not weighed yet, and no link rests until they are. `says`
+is the whole in one line, which names what is not weighed yet. The
 reply is made apart from the node's one thread. `mycelium rests`
 prints it, and fails, printing no machine, as `mycelium business`
 does: where the node refuses the word, where the answer names nothing
-in `weighs`, and where `weighs` names what its own build reads none
-of.
+in `weighs`, where `weighs` names what its own build reads none of,
+and where it names less than its own build weighs, as a node started
+on an older build does, saying to restart it.
 
 A `Present` connection counts the process at its other end, as the
 kernel names it, present until the connection closes; then every session

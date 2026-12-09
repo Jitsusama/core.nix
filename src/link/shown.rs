@@ -119,6 +119,22 @@ impl Shown {
         }
     }
 
+    /// How many sessions `teller` tells of now on a machine that is
+    /// none of `linked`, those a link of this node's own reaches: the
+    /// rows that hang on its link alone, and go as that link ends. A
+    /// row of a machine linked since it was told stays kept, and is
+    /// listed no longer ([`Self::beside`]), so it is none of them.
+    #[must_use]
+    pub fn told_by(&self, teller: &str, linked: &BTreeSet<String>) -> usize {
+        let told = self.told();
+        let rows = told
+            .tellers
+            .get(teller)
+            .into_iter()
+            .flat_map(|tells| tells.rows.values());
+        rows.filter(|row| !linked.contains(&row.machine)).count()
+    }
+
     /// The rows to list after `held`, the sessions the node on `here`
     /// holds: each a session no row before it named, on a machine that
     /// isn't `here`, that isn't among those `linked` gives nor tells
