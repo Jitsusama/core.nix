@@ -54,6 +54,7 @@ use crate::keys;
 use crate::last::Last;
 use crate::line::{self, Says};
 use crate::modes::{Does, Mode, Modes, Span, Step};
+use crate::mouse;
 use crate::node::Heard;
 use crate::reach::{self, Answered, Asked, Reach};
 use crate::seen::Seen;
@@ -203,6 +204,9 @@ pub struct Window<Out: Write> {
     last: Option<Frame>,
     /// What the window's terminal is asked to report of its keys now.
     asked: KeyboardEnhancementFlags,
+    /// How much of the mouse the window's terminal is asked to say
+    /// now: none of it until the first frame asks.
+    pointer: mouse::Asked,
     /// The code the join's program ended with.
     went: Option<i32>,
     /// Which join this is of the window's, counted from its first, so
@@ -351,6 +355,7 @@ impl<Out: Write> Window<Out> {
             rows,
             last: None,
             asked: keys::asked_of_terminal(alacritty_terminal::term::TermMode::empty()),
+            pointer: mouse::Asked::Nothing,
             went: None,
             join: 0,
             tell,
@@ -486,6 +491,9 @@ impl<Out: Write> Window<Out> {
             }
             Told::Terminal(event, at) if self.nobody_s(&event, at) => {}
             Told::Terminal(event, at) => {
+                let Some(event) = mouse::over(event, self.joined.size().rows) else {
+                    return Ok(None);
+                };
                 self.moved_on(&event);
                 // What Joel does, and not what the terminal says of its
                 // focus, which the cell shown may or may not ask for.
@@ -849,6 +857,11 @@ impl<Out: Write> Window<Out> {
             )?;
             self.asked = wanted;
         }
+        let pointer = mouse::asked_of_terminal(self.joined.mode());
+        if pointer != self.pointer {
+            queue!(self.out, pointer)?;
+            self.pointer = pointer;
+        }
         let frame = self.frame();
         frame.draw_over(self.last.as_ref(), &mut self.out)?;
         self.last = Some(frame);
@@ -907,7 +920,8 @@ impl Command for OwnTitle {
 /// The window's terminal, taken for as long as this is held: raw, on its
 /// other screen, saying pastes, focus and keys apart, its title kept
 /// for it while the window sets its own; and given back as it was when
-/// this is dropped, however the window ends.
+/// this is dropped, however the window ends, saying nothing of the
+/// mouse, which the window's first frame asks it for.
 struct Terminal;
 
 impl Terminal {
@@ -953,6 +967,7 @@ impl Terminal {
             EndSynchronizedUpdate,
             ResetColor,
             PopKeyboardEnhancementFlags,
+            mouse::Asked::Nothing,
             DisableFocusChange,
             DisableBracketedPaste,
             EnableLineWrap,
@@ -1243,7 +1258,9 @@ impl Frames {
 mod tests {
     use std::sync::mpsc;
 
-    use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    use crossterm::event::{
+        KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+    };
     use serde_json::{Value, json};
     use test_pace::Timed;
 
@@ -3780,8 +3797,10 @@ mod tests {
             "the terminal wasn't given the cell's title first"
         );
         parked.takes();
+        // The first frame asks for the mouse as it begins.
         let frame = parked.given();
-        assert!(frame.starts_with(b"\x1b[?2026h"), "no frame followed it");
+        let begins = b"\x1b[?1003l\x1b[?1002l\x1b[?1000h\x1b[?1006h\x1b[?2026h";
+        assert!(frame.starts_with(begins), "no frame followed it");
     }
 
     #[test]
@@ -5968,6 +5987,125 @@ mod tests {
         assert_eq!(
             rows[0], "asked got[13;2u",
             "Shift+Return wasn't spelt apart"
+        );
+    }
+
+    impl Opened {
+        /// Has the mouse do `kind` at the fifth column of a row, as the
+        /// window's terminal says it.
+        fn points(&mut self, kind: MouseEventKind, row: u16) {
+            let mouse = MouseEvent {
+                kind,
+                column: 4,
+                row,
+                modifiers: KeyModifiers::NONE,
+            };
+            let pointed = Told::Terminal(Event::Mouse(mouse), Instant::now());
+            let ended = self.window.hear(pointed).expect("it hears");
+            assert_eq!(ended, None, "{kind:?} ended the window");
+        }
+    }
+
+    /// A cell that asks its terminal for the mouse as pi does, and
+    /// says each `long` bytes it's sent after their escape's own: a
+    /// wheel at a column and a row under ten is ten bytes long, and a
+    /// button there nine.
+    fn pointed_at(long: usize) -> String {
+        format!(
+            "stty -echo; printf '\\033[?1000h\\033[?1006h'; printf asked; \
+            while IFS= read -r -s -n {long} sent; do printf ' got%s' \"${{sent#?}}\"; done"
+        )
+    }
+
+    #[test]
+    fn a_wheel_scrolls_a_cell_s_own_lines_and_the_keys_are_the_window_s() {
+        let mut opened = opened("seq 40; echo ready; sleep 30");
+        opened.until("ready");
+        opened.points(MouseEventKind::ScrollUp, 2);
+        assert_eq!(
+            opened.window.joined.back(),
+            3,
+            "the wheel didn't scroll three lines back"
+        );
+        assert_eq!(
+            opened.window.modes.mode,
+            Mode::Normal,
+            "lines scrolled back are read with the cell's keys"
+        );
+        opened.points(MouseEventKind::ScrollDown, 2);
+        assert_eq!(
+            opened.window.joined.back(),
+            0,
+            "the wheel didn't scroll on to the newest"
+        );
+    }
+
+    #[test]
+    fn a_wheel_over_a_cell_that_asked_for_the_mouse_is_sent_to_it_where_it_turned() {
+        let mut opened = opened(&pointed_at(10));
+        opened.until("asked");
+        opened.points(MouseEventKind::ScrollUp, 2);
+        let (rows, _) = opened.until("got");
+        assert_eq!(rows[0], "asked got[<64;5;3M", "the wheel wasn't the cell's");
+        // The window's own line is under the cell's last row, where a
+        // wheel turned on it is read as turned.
+        opened.points(MouseEventKind::ScrollDown, 7);
+        let (rows, _) = opened.until("7M");
+        assert_eq!(
+            rows[0], "asked got[<64;5;3M got[<65;5;7M",
+            "a wheel on the window's line wasn't turned on the cell's last row"
+        );
+        assert_eq!(opened.window.modes.mode, Mode::Cell, "the keys moved");
+        assert_eq!(opened.window.joined.back(), 0, "the window scrolled too");
+    }
+
+    #[test]
+    fn a_button_on_the_window_s_own_line_is_nobody_s() {
+        let mut opened = opened(&pointed_at(9));
+        opened.until("asked");
+        let left = MouseEventKind::Down(MouseButton::Left);
+        opened.points(left, 7);
+        opened.points(left, 1);
+        let (rows, _) = opened.until("got");
+        assert_eq!(
+            rows[0], "asked got[<0;5;2M",
+            "the cell wasn't sent the button pressed on it alone"
+        );
+    }
+
+    #[test]
+    fn the_terminal_is_asked_for_the_mouse_and_for_drags_once_the_cell_asks_for_them() {
+        let script = "printf first; read -r go; printf '\\033[?1002h'; printf asked; sleep 30";
+        let mut opened = opened(script);
+        opened.until("first");
+        opened.window.draw().expect("it draws");
+        let written = String::from_utf8_lossy(&opened.window.out).into_owned();
+        for asks in ["\u{1b}[?1000h", "\u{1b}[?1006h"] {
+            assert!(
+                written.contains(asks),
+                "the window's terminal wasn't asked {asks:?}: {written:?}"
+            );
+        }
+        assert!(
+            !written.contains("\u{1b}[?1002h"),
+            "drags were asked for a cell that asked for none: {written:?}"
+        );
+        // What it has asked already it doesn't ask with each frame.
+        let drawn = opened.window.out.len();
+        opened.window.draw().expect("it draws");
+        let again = String::from_utf8_lossy(&opened.window.out[drawn..]).into_owned();
+        assert!(
+            !again.contains("\u{1b}[?1000h"),
+            "the mouse was asked for again with nothing changed: {again:?}"
+        );
+        let drawn = opened.window.out.len();
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        opened.until("asked");
+        opened.window.draw().expect("it draws");
+        let written = String::from_utf8_lossy(&opened.window.out[drawn..]).into_owned();
+        assert!(
+            written.contains("\u{1b}[?1002h"),
+            "the cell's drags were never asked of the terminal: {written:?}"
         );
     }
 
