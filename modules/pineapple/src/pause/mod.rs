@@ -465,8 +465,9 @@ pub fn recorded(took: &[Took]) -> Vec<&str> {
 /// and together, so its words are said once however many they are,
 /// and without the minute's try: the stop's record is read for again
 /// each minute, and those words say themselves what ends the wait.
-/// Each is named once for each realm it was reached in, though two
-/// stops with no record reached it there, and its realm is said in
+/// Each is named once for each realm it was reached in, with for how
+/// many stops where more than one with no record reached it there,
+/// since each one's record is owed back, and its realm is said in
 /// brackets by its name, so one named with a realm isn't read as
 /// lending it to those named before it.
 #[must_use]
@@ -500,12 +501,13 @@ fn said_held(act: &str, took: &[Took], sessions: Option<usize>, held: bool) -> S
         || took
             .iter()
             .any(|one| one.failed.iter().any(|step| undoing::may_stand(step)));
-    let mut unasked: Vec<(&str, Option<&str>)> = Vec::new();
+    let mut unasked: Vec<((&str, Option<&str>), usize)> = Vec::new();
     for one in took.iter().filter(|one| !one.failed.is_empty()) {
         if one.failed == [undoing::NO_RECORD] {
             let at = (one.machine.as_str(), one.realm.as_deref());
-            if !unasked.contains(&at) {
-                unasked.push(at);
+            match unasked.iter_mut().find(|(named, _)| *named == at) {
+                Some((_, stops)) => *stops += 1,
+                None => unasked.push((at, 1)),
             }
             continue;
         }
@@ -531,11 +533,14 @@ fn said_held(act: &str, took: &[Took], sessions: Option<usize>, held: bool) -> S
     if !unasked.is_empty() {
         let unasked: Vec<String> = unasked
             .iter()
-            .map(|(machine, realm)| {
+            .map(|((machine, realm), stops)| {
                 let machine = one_line(machine, " ");
-                match realm {
-                    Some(realm) => format!("{machine} (in {})", one_line(realm, " ")),
-                    None => machine,
+                let realm = realm.map(|realm| format!("in {}", one_line(realm, " ")));
+                let stops = (*stops > 1).then(|| format!("for each of {stops} stops"));
+                match (realm, stops) {
+                    (Some(realm), Some(stops)) => format!("{machine} ({realm}, {stops})"),
+                    (Some(one), None) | (None, Some(one)) => format!("{machine} ({one})"),
+                    (None, None) => machine,
                 }
             })
             .collect();

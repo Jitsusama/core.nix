@@ -42,6 +42,23 @@ const UNTIL_LISTS: &str = ", and no look tries again until the stops' folder lis
 /// What a machine the stop reached is said to wait on beyond that.
 const AND_RESUMED: &str = " lists and that record reads as resumed";
 
+/// The stop on everything that stands under `state` once a resume
+/// typed there took `took`, and that resume's line.
+fn typed_after(state: &Path, took: &[Took]) -> (Option<String>, String) {
+    let (stands, beside) = pause::typed::after(state);
+    let line = pause::typed::line(&pause::typed::Typed {
+        resumed: &[],
+        undone: took,
+        left: &[],
+        unplanned: None,
+        refused: &[],
+        stands: stands.as_deref(),
+        beside: &beside,
+        unkept: None,
+    });
+    (stands, line)
+}
+
 /// Whether the Mac among `took` is said to hold on, asked nothing.
 fn held_on(took: &[Took]) -> bool {
     took.iter()
@@ -315,17 +332,7 @@ fn an_undo_that_read_neither_its_record_nor_its_folder_is_said_to_wait_on_the_fo
     fs::remove_dir_all(state.join("stops")).expect("the stops' folder taken away");
     fs::write(state.join("stops"), "").expect("a file in the folder's place");
     let took = pause::settle(&plan(), &state, "here", 2, &mut here).expect("settles");
-    let (stands, beside) = pause::typed::after(&state);
-    let line = pause::typed::line(&pause::typed::Typed {
-        resumed: &[],
-        undone: &took,
-        left: &[],
-        unplanned: None,
-        refused: &[],
-        stands: stands.as_deref(),
-        beside: &beside,
-        unkept: None,
-    });
+    let (_, line) = typed_after(&state, &took);
     let waits = "here couldn't read its stop's record, which holds again if it reads as \
                  standing, in a folder that won't list: Not a directory (os error 20), and \
                  no look tries again until the stops' folder lists; ";
@@ -359,6 +366,54 @@ fn an_undo_that_read_neither_its_record_nor_its_folder_is_said_to_wait_on_the_fo
         tried,
         "and the look that lists it, no folder holding no stop, tries the undo again \
          and takes this machine's step: {lists:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_stop_with_no_record_is_undone_under_a_stop_on_everything_that_paused_nothing_here() {
+    let (state, mut here) = stopped("owed-under-heard");
+    fs::remove_file(state.join(RECORD)).expect("the record taken away");
+    // A stop on everything said elsewhere and given to this machine:
+    // its record stands here, and nothing is kept paused for it.
+    let heard = serde_json::json!({"id": "stop-all-9", "reaches": ["everything"], "shadow": false});
+    fs::write(state.join("stops/stop-all-9.json"), heard.to_string()).expect("a stop heard");
+    here.asked.clear();
+    let took = pause::settle(&plan(), &state, "here", 2, &mut here).expect("settles");
+    let typed = (
+        asked_with(&here, "thaw").len(),
+        asked_with(&here, "machine=mac").len(),
+    );
+    let (stands, line) = typed_after(&state, &took);
+    assert!(
+        typed == (1, 0) && held_on(&took) && stands.as_deref() == Some("stop-all-9"),
+        "a resume typed under a stop on everything that paused nothing here tries the \
+         undo of the stop whose record is gone: this machine's work is thawed, and \
+         the Mac, asked nothing, is said to hold on: {took:?} {stands:?} {:?}",
+        here.asked
+    );
+    assert_eq!(
+        line,
+        format!(
+            "thawing every session on here; mac {HOLDS_ON}; stop-all-9 still stands, so \
+             agents stay stopped at least until it is resumed too\n"
+        ),
+        "and its line says so under the stop that stands, with no minute's try and no \
+         agent said to carry on"
+    );
+    let looked = tended(&plan(), &state, 2 + 60_000, &mut here);
+    let paused = json(&state.join("paused/stop-all-1.json"));
+    assert!(
+        looked.took.len() == 1
+            && looked.took[0].0 == "stop-all-1"
+            && held_on(&looked.took[0].1)
+            && here.asked.is_empty()
+            && paused["undone"].is_null(),
+        "a look a minute on tries it under that stop too, which holds no undo back as \
+         one kept paused here would: with this machine's work thawed already it asks \
+         nothing, and says the Mac holds on still, the pause not marked undone: \
+         {looked:?} {paused} {:?}",
+        here.asked
     );
     let _ = fs::remove_dir_all(&state);
 }
