@@ -40,6 +40,9 @@ in
         sessions it would put to sleep while this machine is over its room
         and another has some, rather than only saying so. The harness parks
         one only once its own rule holds, and it wakes on its next message.
+        Where the node has acted on no carry, as with `easesCarry` off, a
+        session a look chose to carry is put to sleep with the rest by the
+        looks after it, and is chosen to carry no more within the day.
         Off, the node only writes what it would do.
       '';
     };
