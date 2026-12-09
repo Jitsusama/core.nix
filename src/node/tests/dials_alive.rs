@@ -55,6 +55,12 @@ impl Dial for Unnamed {
 /// each keeps the name its machine says or doesn't, as `keeps`
 /// says.
 async fn out_a_minute_on(keeps: bool) -> usize {
+    out_after(keeps, Duration::from_secs(60)).await
+}
+
+/// How many of those forty ways a node has dialled `on` after it
+/// began.
+async fn out_after(keeps: bool, on: Duration) -> usize {
     let began = tokio::time::Instant::now();
     let mut node = keeping(0, Fails::Unheard, Bringing::default());
     for number in 0..40 {
@@ -65,7 +71,7 @@ async fn out_a_minute_on(keeps: bool) -> usize {
             dialled,
         });
     }
-    tokio::time::sleep(Duration::from_secs(60)).await;
+    tokio::time::sleep(on).await;
     let out: BTreeSet<usize> = (node.dialled(began).iter())
         .map(|(room, _)| *room)
         .collect();
@@ -136,10 +142,16 @@ async fn a_dial_that_has_named_no_machine_yet_is_counted_until_it_ends() {
 #[tokio::test(start_paused = true)]
 async fn a_dial_of_a_way_that_keeps_no_name_is_counted_thirty_seconds() {
     assert_eq!(
+        out_after(false, Duration::from_secs(28)).await,
+        32,
+        "four go each three seconds, so 32 are out inside twenty-four, and the other \
+         eight wait while the first is still counted, two seconds short of its thirty"
+    );
+    assert_eq!(
         out_a_minute_on(false).await,
         40,
-        "32 are out inside sixteen seconds, and from thirty the first are counted no \
-         longer, so all forty are dialled inside the minute"
+        "and from thirty seconds the first are counted no longer, so all forty are \
+         dialled inside the minute"
     );
 }
 

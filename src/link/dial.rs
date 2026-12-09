@@ -1084,6 +1084,39 @@ mod tests {
         );
     }
 
+    // Councils 000002 and 000003 of 9 December 2026 (F1, F8, F27,
+    // F32, F40, F46): the node counts a dial among those out unheard
+    // by what its way answers here, and nothing read the answer off
+    // a way a node is given, only off a stand-in's.
+    #[test]
+    fn a_way_says_whether_it_keeps_its_machines_name_before_any_link_said_one() {
+        let ssh = |named: Option<Arc<OnceLock<String>>>| Ssh {
+            destination: "mycelium@tern".to_owned(),
+            options: Vec::new(),
+            command: "mycelium".to_owned(),
+            named,
+            held: None,
+        };
+        let program = Program::parse("reach:place-1").expect("a program and a place");
+        assert!(
+            program.names() && program.machine().is_none(),
+            "a provider's program keeps the name its machine says, and has none yet"
+        );
+        assert!(
+            ssh(Some(Arc::default())).names() && ssh(Some(Arc::default())).machine().is_none(),
+            "a line of a file pins the name its machine says, and has none yet"
+        );
+        assert!(
+            !ssh(None).names(),
+            "a destination the node was started with keeps no name"
+        );
+        assert!(
+            Way::Program(program).names() && Way::Ssh(ssh(Some(Arc::default()))).names(),
+            "and a way answers as what it holds does"
+        );
+        assert!(!Way::Ssh(ssh(None)).names(), "for one that keeps none too");
+    }
+
     #[test]
     fn a_word_is_quoted_alike_for_a_posix_shell_and_fish() {
         assert_eq!(quoted("h1"), "h1", "a plain word as it is");
