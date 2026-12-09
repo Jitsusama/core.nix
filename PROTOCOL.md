@@ -16351,11 +16351,18 @@ there reads of a session that answered to its address; that one
 that can't tell its own hold reads only that a session, which may
 be its own earlier one, answered to its address, as every reader
 does where the hold is no id the node repeats; and where a reader
-has its own hold: a held program in `MYCELIUM_HELD`, and a session
-on a room, which a fence passes none, as the id of the record
-`mycelium holds` prints first, which its node answers. The hold is
+has its own hold: in `MYCELIUM_HELD`, where its holder told it;
+where it is left none and is named a worker socket in
+`MYCELIUM_WORKER_SOCKET`, as a session on a room is, since a fence
+passes it no hold, as the id of the record `mycelium holds` prints
+first, which its node answers, such a reader being one that can't
+tell its own hold where that command says the hold it runs in
+wasn't read of its node, since the record it then prints first is
+another hold's; and that a reader left neither runs in no hold it
+was told of and is any other reader. The hold a finding names is
 the node's own reading, which no session shapes, and each session
-its program makes shares it. The
+its program makes shares it; where a reader has its own is what
+its holder or its node told it. The
 cells are those the
 presence its connection said last lists and the first address it
 took. A finding starts no turn there. What the store refuses of a
@@ -16387,10 +16394,14 @@ or alone where the book names no other cell to tell, the finding
 naming the orchestrator and saying that this node did not check a
 session answers to it, and who is told, and the log saying at each
 such telling that the reading was short and the orchestrator
-unchecked. Where the book names the orchestrator a session named
-and no other cell, on a whole reading as on a short one, the
-finding says that the book, the node's own record, names that
-address for its hold too. The finding names
+unchecked. Where the orchestrator a session named is told as one
+and the book names it and no other cell, on a whole reading where
+a session answers to it as on a short one, the finding names it
+and says that the book, the node's own record, names it for its
+hold too, as its starter or owner, by the address the session that
+asked for its start went by or named: a session's word as well.
+On a whole reading where no session answers to it the finding says
+that instead, and that the book's cells are told. The finding names
 the session's address, no more than 80 characters of its title,
 its hold and when its connection closed, says that the address, the
 title and a named orchestrator are the session's own words, and

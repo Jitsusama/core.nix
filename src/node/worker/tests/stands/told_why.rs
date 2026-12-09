@@ -499,8 +499,13 @@ async fn a_notice_says_on_whose_word_a_seat_answered_to_the_cells_it_is_told() {
                  reader there reads of a session that answered to its address, and one \
                  that can't tell its own hold reads only that a session, which may be its \
                  own earlier one, answered to its address. A reader there reads its own \
-                 hold in `MYCELIUM_HELD` or, on a room, where a fence passes it none, as \
-                 the id of the record `mycelium holds` prints first."
+                 hold in `MYCELIUM_HELD`. One left none there and named a worker socket \
+                 in `MYCELIUM_WORKER_SOCKET`, as a room's session is, since a fence \
+                 passes it no hold, reads it as the id of the record `mycelium holds` \
+                 prints first; where that command says `the hold this runs in wasn't \
+                 read of its node`, the record it prints first is another hold's, and \
+                 that reader can't tell its own. One left neither runs in no hold it \
+                 was told of and is any other reader."
             ),
             "{to} reads whose word it is, and what it reads of: {text}"
         );
@@ -678,7 +683,7 @@ async fn a_lead_that_is_the_books_only_cell_is_told_alone_on_a_short_reading() {
     assert!(
         said[0].1.contains(
             "whom alone this is told: the book of starts, this node's own record, names \
-             that address for its hold and no other cell."
+             LEAD01 alone for its hold, as its starter or owner,"
         ),
         "the notice says it is told alone, and by the book too: {}",
         said[0].1
@@ -740,8 +745,8 @@ async fn a_lead_that_is_the_books_only_cell_is_told_the_book_names_it_too() {
     assert_eq!(to, ["peer.lead01"], "the one cell, once");
     assert!(
         said[0].1.contains(
-            "and so is the orchestrator it named, whom this is told; the book of starts, \
-             this node's own record, names that address for its hold too."
+            "and so is the orchestrator it named, LEAD01, whom this is told; the book of \
+             starts, this node's own record, names LEAD01 for its hold too,"
         ),
         "the notice says both its grounds: {}",
         said[0].1

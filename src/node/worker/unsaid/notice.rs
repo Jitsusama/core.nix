@@ -152,6 +152,10 @@ impl Seat<'_> {
             .and_then(address)
             .unwrap_or_default();
         let book = "the starter and owner the book of starts names for its hold";
+        // What the book's word of a cell rests on: each is a
+        // session's word too, of itself or of another.
+        let rests = "as its starter or owner, by the address the session that asked for its \
+                     start went by or named";
         // Writing to a string can't fail.
         let _ = match (self.last.is_some(), self.by) {
             (
@@ -167,8 +171,8 @@ impl Seat<'_> {
             (true, By::Lead { book: Names::Same }) => write!(
                 text,
                 " The address and title are the session's own words, and so is the \
-                 orchestrator it named, whom this is told; the book of starts, this \
-                 node's own record, names that address for its hold too."
+                 orchestrator it named, {lead}, whom this is told; the book of starts, \
+                 this node's own record, names {lead} for its hold too, {rests}."
             ),
             (
                 true,
@@ -212,8 +216,8 @@ impl Seat<'_> {
                 " The address and title are the session's own words, and so is the \
                  orchestrator it named, {lead}. This node could not read every presence, so \
                  it did not check that a session answers to that orchestrator, whom alone \
-                 this is told: the book of starts, this node's own record, names that \
-                 address for its hold and no other cell."
+                 this is told: the book of starts, this node's own record, names {lead} \
+                 alone for its hold, {rests}."
             ),
             (true, By::Book { unanswered: true }) => write!(
                 text,
@@ -261,12 +265,16 @@ impl Seat<'_> {
     /// not. A hold is shared by each session its program makes, so
     /// a reader in that hold reads of a connection made from it,
     /// its own or another's there, which may be another cell's,
-    /// and the notice says where a reader has its hold: a held
-    /// program in [`crate::hold::HELD_SAID`], and a room's
-    /// session, which a fence passes none, of its node. A
-    /// reader that can't tell its own hold, as none can where the
-    /// hold is no id the node repeats, reads only that a session,
-    /// which may be its own, answered to its address. Nothing where
+    /// and the notice says where a reader has its hold: in
+    /// [`crate::hold::HELD_SAID`], where its holder told it; left
+    /// none and named a worker socket, as a room's session is,
+    /// which a fence passes no hold, of its node, by the record
+    /// `mycelium holds` prints first; and left neither, in no hold
+    /// it was told of, so it is any other reader. A reader that
+    /// can't tell its own hold, as none can where the hold is no
+    /// id the node repeats or where its node answered it none,
+    /// which the command says, reads only that a session, which
+    /// may be its own, answered to its address. Nothing where
     /// there is none.
     pub(super) fn itself(&self, seat: &Holding, cells: &BTreeSet<String>, of: &str) -> String {
         let names: BTreeSet<String> = (seat.names.iter())
@@ -298,9 +306,15 @@ impl Seat<'_> {
              made from its own hold, its own earlier one or that of another session its \
              hold ran, which may be another cell's; any other reader there reads of a \
              session that answered to its address, and one that can't tell its own hold \
-             {unknown} A reader there reads its own hold in `{}` or, on a room, where a \
-             fence passes it none, as the id of the record `mycelium holds` prints first.",
-            crate::hold::HELD_SAID
+             {unknown} A reader there reads its own hold in `{}`. One left none there and \
+             named a worker socket in `{}`, as a room's session is, since a fence passes \
+             it no hold, reads it as the id of the record `mycelium holds` prints first; \
+             where that command says `the hold this runs in wasn't read of its node`, \
+             the record it prints first is another hold's, and that reader can't tell \
+             its own. One left neither runs in no hold it was told of and is any other \
+             reader.",
+            crate::hold::HELD_SAID,
+            crate::hold::start::WORKER_SOCKET_SAID
         )
     }
 }
@@ -384,8 +398,9 @@ mod tests {
         for part in [
             "its own earlier one or that of another session its hold ran, which may be \
              another cell's;",
-            "A reader there reads its own hold in `MYCELIUM_HELD` or, on a room, where a \
-             fence passes it none, as the id of the record `mycelium holds` prints first.",
+            "A reader there reads its own hold in `MYCELIUM_HELD`. One left none there",
+            "since a fence passes it no hold, reads it as the id of the record `mycelium \
+             holds` prints first;",
         ] {
             assert!(said.contains(part), "it says {part:?}: {said}");
         }
