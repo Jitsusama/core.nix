@@ -10,9 +10,11 @@
 // its realm only with two realms; its side says how it stands in the
 // node's own word and when it last read; the drawer says each figure
 // once and leaves out what no node said; the count says how many stand
-// each way, every one listed among them; and a field holding what no node
-// should say there is read as nothing said. It exits 0 once every case
-// holds, and otherwise 1, saying which didn't.
+// each way, every one listed among them, then each realm whose node isn't
+// answering with no receptor held to say so on, by its realm where there's
+// more than one; and a field holding what no node should say there is read
+// as nothing said. It exits 0 once every case holds, and otherwise 1, saying
+// which didn't.
 import QtQuick
 import "Expect.js" as Expect
 import "ReceptorRows.js" as Receptors
@@ -30,7 +32,7 @@ QtObject {
         on: "on {realm} \u00b7 receptor", "count:failing": "{count} failing",
         "count:off": "{count} off", "count:reading": "{count} reading",
         "count:quiet": "{count} quiet", "count:silent": "{count} not answering",
-        "count:other": "{count} other"
+        "count:other": "{count} other", realmSilent: "{realm} not answering"
     })
 
     // A part's name, as the vocabulary's receptors: parts are named, and its
@@ -94,6 +96,7 @@ QtObject {
         rowsSaid();
         drawers();
         counting();
+        unheardRealms();
         silence();
         strangeFields();
     }
@@ -167,6 +170,26 @@ QtObject {
             + " counts every one listed, one standing a way it doesn't know among the others",
             Receptors.counted(records, said), "1 failing, 1 off, 3 reading, 1 quiet, 1 other");
         Expect.same("with none listed it says nothing", Receptors.counted([], said), "");
+    }
+
+    // A realm whose node isn't answering and holds no receptor has no row
+    // to say so on, so the count says it: read only where nothing was
+    // listed at all, a node that was never there went unsaid as soon as
+    // another realm listed one.
+    function unheardRealms() {
+        Expect.same("a silent realm holding no receptor is unheard; one holding any isn't",
+            [Receptors.unheard(["absent", "work"], records), Receptors.unheard([], records)],
+            [["absent"], []]);
+        Expect.same("the one realm this machine runs, unheard, says only that",
+            Receptors.counted([], said, { unheard: ["absent"], realms: 1 }), "not answering");
+        Expect.same("one of two says which, after what the other lists",
+            Receptors.counted(records, said, { unheard: ["absent"], realms: 2 }),
+            "1 failing, 1 off, 3 reading, 1 quiet, 1 other, absent not answering");
+        Expect.same("two of two say each",
+            Receptors.counted([], said, { unheard: ["absent", "away"], realms: 2 }),
+            "absent not answering, away not answering");
+        Expect.same("and none unheard says nothing more",
+            Receptors.counted([], said, { unheard: [], realms: 2 }), "");
     }
 
     // A realm whose node isn't answering: its records are held as they last

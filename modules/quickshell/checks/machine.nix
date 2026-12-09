@@ -97,8 +97,8 @@
 
   # Receptors lists the realm's receptors over a stand-in for its node,
   # the one failing first, makes again only the row a change moves, none
-  # for a reading in the same minute, and says a node gone as not
-  # answering, its rows held
+  # for a reading in the same minute, says a node gone as not answering,
+  # its rows held, and a node never there at home's right and inside
   # (modules/quickshell/tests/receptors-rows.qml), with the launcher stood
   # in.
   receptors-are-listed-as-their-node-says-them =
@@ -114,6 +114,7 @@
         "Daemon.qml"
         "Words.qml"
         "launcher/Receptors.qml"
+        "launcher/PlaceRow.js"
         "launcher/Provider.qml"
         "launcher/words.json"
       ]}

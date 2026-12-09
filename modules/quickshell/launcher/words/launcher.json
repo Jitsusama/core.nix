@@ -613,7 +613,13 @@
         "count:reading": "{count} reading",
         "count:quiet": "{count} quiet",
         "count:silent": "{count} not answering",
-        "count:other": "{count} other"
+        "count:other": "{count} other",
+        "realmSilent": "{realm} not answering"
+      },
+      "states": {
+        "silent": {
+          "empty": "Not answering."
+        }
       },
       "parts": [
         "receptors:state",
