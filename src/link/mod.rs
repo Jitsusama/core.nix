@@ -44152,6 +44152,109 @@ mod tests {
         assert_eq!(kept.stands, Vec::<String>::new(), "in reach, and unsaid");
     }
 
+    // Council 000005 (F1, F10, F24): the test of the minute's word
+    // never looked at what is said between a link's move and the
+    // minute, so it held as well had every move read the marks anew.
+    // As `links` move the machine is said again at once, as last
+    // measured: the names are the last reading's, a dropped link's
+    // among them, until the minute's word.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_whose_links_move_says_the_names_it_last_read_until_the_minutes_word() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        linked_since(&skiff, "wren", (1_000, 1_000));
+        linked_since(&skiff, "gull", (1_000, 1_000));
+        skiff.mark_worker("wren", true);
+        let room = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let both = Some(vec!["gull".to_owned(), "wren".to_owned()]);
+        heard_until(&mut lines, |frame| stands_said(frame) == both).await;
+
+        skiff.mark_ended("gull", now()).expect("gull's drop marked");
+        skiff
+            .put_presence("wren01", "wren", &wrens_seat())
+            .expect("wren's session kept");
+        let wren = Some(vec!["wren".to_owned()]);
+        let heard = heard_until(&mut lines, |frame| links_said(frame) == wren).await;
+
+        assert_eq!(
+            heard.last().and_then(stands_said),
+            both,
+            "said for the move, it names what it last read: {heard:?}"
+        );
+        tokio::time::advance(KEEP_EVERY).await;
+        heard_until(&mut lines, |frame| stands_said(frame) == wren).await;
+    }
+
+    // The same council (F4, F11, F23): a link let in lately whose
+    // mark of standing is old, as every link made again is until its
+    // catch-up has stood, is named by when it was let in.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_names_a_machine_let_in_lately_whose_mark_of_standing_is_old() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        linked_since(&skiff, "gull", (1_000, 6 * 60_000));
+        let room = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+
+        let gull = Some(vec!["gull".to_owned()]);
+        heard_until(&mut lines, |frame| stands_said(frame) == gull).await;
+    }
+
+    // The same council (F11): what a room names is bounded where it
+    // is said too, at the most a link is told of machines, the first
+    // by name.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_names_no_more_machines_than_a_link_is_told_of() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let names: Vec<String> = (0..=stubs::MOST)
+            .map(|nth| format!("room-{nth:03}"))
+            .collect();
+        for name in &names {
+            linked_since(&skiff, name, (1_000, 1_000));
+        }
+        let room = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+
+        let heard = heard_until(&mut lines, |frame| {
+            stands_said(frame).is_some_and(|said| !said.is_empty())
+        })
+        .await;
+
+        assert_eq!(
+            heard.last().and_then(stands_said).as_deref(),
+            Some(&names[..stubs::MOST]),
+            "the first as many by name, and not the last"
+        );
+    }
+
+    // The same council (F21): each end shown to be told none was one
+    // no key proved. A key proves a name, and not that the end made
+    // this room: a desk and a room beside it, each proved, are told
+    // none either.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_names_them_to_no_end_a_key_proved_that_never_made_it() {
+        for far in [DESK, SIBLING] {
+            let far = Far {
+                proved: true,
+                ..far
+            };
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let skiff = Memory::default();
+            linked_since(&skiff, "gull", (1_000, 1_000));
+            let room = dir.path().join("room");
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), far).await;
+            let heard = said_before(&skiff, &mut lines, "tide01").await;
+            let said: Vec<Vec<String>> = heard.iter().filter_map(stands_said).collect();
+            assert!(
+                !said.is_empty() && said.iter().all(Vec::is_empty),
+                "{} hears skiff's machine, naming none: {heard:?}",
+                far.machine
+            );
+        }
+    }
+
     /// Skiff's end with kestrel, a room it made, on a skiff that tells
     /// stubs and whose own links reach wren and tern, a session of
     /// each held as its machine says it: heard up to its saying which
