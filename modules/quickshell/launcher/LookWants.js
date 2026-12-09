@@ -167,6 +167,34 @@ function openAnswers(one) {
     return one.want !== undefined && one.shows === true ? Shows.SEEN : null;
 }
 
+// `held`, what Joel gave each look he read while its session's machine was out of reach, by
+// the look's id (Now.qml's looksSeenAway), with `choice` kept for `id`, or `id` let go where
+// `choice` is null. One whose want was lowered meanwhile is named by no look again and stays
+// held until the shell next starts: a few words for each such look, as often as a machine
+// drops away.
+function readAway(held, id, choice) {
+    const next = Object.assign({}, held);
+    delete next[id];
+    if (choice !== null) {
+        next[id] = { value: choice.value, label: choice.label };
+    }
+    return next;
+}
+
+// `found`, as looks gives them, less those `held` names (readAway): read while their machine
+// was away, they're on his list no longer, though their sessions' wants are looks still.
+function unseen(found, held) {
+    if (Object.keys(held).length === 0) {
+        return found;
+    }
+    const left = one => held[one.id] === undefined;
+    return {
+        waiting: found.waiting.filter(left),
+        reading: found.reading.filter(left),
+        addresses: found.addresses
+    };
+}
+
 // The looks of `split`, Looks.js's, with `wanted`'s beside them (looks), so Joel's answer to
 // one moves it to History as it moves a look from a file (Looks.js's taken).
 function joined(split, wanted) {
