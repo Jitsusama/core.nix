@@ -138,6 +138,26 @@ function leftTakes(held, late, source) {
     return { left: took.late, lateLeft: took.lateLeft, waiting: took.waiting };
 }
 
+// What an answer taken or an ask left does next about the key held for
+// answers (`held`, or null), given what that ending leaves it waiting on
+// (answerTakes' and leftTakes' `waiting`, null where it changes nothing),
+// as { held, sources, lists }: whether a key is held at all, which the
+// launcher's handler reads to list nothing more itself while one is; the
+// sources it now waits on, or null where they stand as they were; and
+// whether it's listed now, which is once it waits on none. Worked out
+// here, where cases reach it: in the launcher no case held the listing,
+// so with it gone every held key waited out its whole bound and every
+// check stayed green (a council, 2026-12-09).
+function heldTakes(held, waiting) {
+    if (held === null) {
+        return { held: false, sources: null, lists: false };
+    }
+    if (waiting === null) {
+        return { held: true, sources: null, lists: false };
+    }
+    return { held: true, sources: waiting, lists: waiting.length === 0 };
+}
+
 // What the end of one of a source's asks says to whoever waits on that
 // source, where several may be out at once and only the words searched
 // last are wanted (PastNotices.qml's searchAnswered), as { says, told }:

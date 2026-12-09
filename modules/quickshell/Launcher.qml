@@ -7299,19 +7299,16 @@ Scope {
     // waiting on (answerTakes' and leftTakes' `waiting`, null where it
     // changes nothing): the key is listed once it waits on none. Says
     // whether a key was held. One place for both, where each had a copy, so
-    // the two can't come apart (a council, 2026-12-09). No case holds the
-    // listing itself: without it the key lists at its bound,
-    // answersWaitedFor on, and the niri check, which times no hold, stays
-    // green (shown so, 2026-12-09).
+    // the two can't come apart (a council, 2026-12-09). What it does is
+    // Awaited.heldTakes', where cases hold it; here only what that says is
+    // done.
     function heldWaitsOn(waiting) {
-        if (answersAwaited === null)
-            return false;
-        if (waiting !== null) {
-            answersAwaited.sources = waiting;
-            if (waiting.length === 0)
-                searchAwaited();
-        }
-        return true;
+        const takes = Awaited.heldTakes(answersAwaited, waiting);
+        if (takes.sources !== null)
+            answersAwaited.sources = takes.sources;
+        if (takes.lists)
+            searchAwaited();
+        return takes.held;
     }
 
     // An answer come late to a key listed without it (answerTakes' `late`,
