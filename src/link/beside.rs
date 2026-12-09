@@ -45,7 +45,7 @@
 //! left out ([`named_by_no_room`], council 000173;
 //! [`passed_by_no_room`], council 000177).
 
-use super::{Asked, End, Frame, Here, Homed, Housed, Refused, There};
+use super::{Asked, End, Frame, Here, Homed, Housed, Refused, There, too_old};
 use crate::store::Store;
 
 /// Why a take of mycelium `other`, a room beside `here`, asked is
@@ -391,29 +391,11 @@ impl<S: Store> End<S> {
             ));
         }
         if !self.said.stays {
-            return Some(format!(
-                "{other}'s mycelium is too old to be asked a build by a room beside it: it \
-                 hands on no brake, so nothing but a hand at {other} could hold it there"
-            ));
+            return Some(too_old::hands_on_no_brake(other));
         }
-        (!self.said.brakes).then(|| {
-            // What renews the other end goes by who dialled: one
-            // this node dialled is a process the other machine's way
-            // in started, which only a dial replaces, and one that
-            // dialled here is its node's own (council 000191, F15).
-            let renewed = match self.housed {
-                Housed::InItsNode => {
-                    format!("{other}'s way in starts a newer build and {here} dials it again")
-                }
-                Housed::ApartFromItsNode => format!("{other}'s node runs a newer build"),
-            };
-            format!(
-                "{other}'s end of its link with {here} is too old to be asked a build by a \
-                 room beside it: it doesn't say it holds every take that names it as one \
-                 passed on, so one it heard before it heard what {here} is could pass its \
-                 mark. Ask at {other} itself, or again once {renewed}"
-            )
-        })
+        // An end in its node is one this node dialled.
+        let dialled = self.housed == Housed::InItsNode;
+        (!self.said.brakes).then(|| too_old::says_no_hold(here, other, dialled))
     }
 }
 

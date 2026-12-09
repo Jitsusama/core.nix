@@ -471,13 +471,7 @@ impl Carries {
         // 000191, F4).
         let by_name = matches!(&carried.0, Carried::Take { take, .. } if take.named);
         if by_name && !self.0.contains(&Newer::Braked) {
-            return Err(format!(
-                "{machine}'s link here is too old to be handed a build asked of it by name: \
-                 its end would ask one of a room that doesn't say it holds it. It runs \
-                 the build this machine's way in started it as when {machine} dialled, \
-                 and is renewed as {machine} dials again once that way in starts a newer \
-                 build"
-            ));
+            return Err(super::too_old::handed_none_by_name(machine));
         }
         Ok(carried)
     }
