@@ -772,6 +772,21 @@ when = "in the finder's list"
 act = "command-line"
 group = "finder/leaving"
 
+# Vim's own key for the buffer he was in before leaves a list for it, as
+# it leaves a folder's listing there, and after a count for the buffer of
+# that number. Where there's none to open the list stays and says so.
+[[key]]
+chord = "Ctrl+^"
+does = "Leave the list for the cell shown before; after a count, the buffer of that number"
+when = "in the finder's list"
+group = "finder/leaving"
+
+[[key]]
+chord = "Ctrl+6"
+does = "Leave the list for the cell shown before; after a count, the buffer of that number"
+when = "in the finder's list"
+group = "finder/leaving"
+
 [[key]]
 chord = "Z Z"
 does = "Close the finder, leaving the window on its cell"

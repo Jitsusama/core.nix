@@ -61,7 +61,8 @@
   workspace below and come back, sends that cell Page Up pressed and
   let go as kitty spells them for a cell that asked for its keyboard protocol, each ended once,
   opens at [ and b the buffer before that one's, the cell the window started on,
-  lists the two at :ls as his editor lists two buffers, takes the second off the list at
+  lists the two at :ls as his editor lists two buffers, leaves that list at Ctrl and 6 for
+  the cell shown before and comes back by the same key, takes the second off the list at
   d and d on its row, nothing asked, and finds it still among every cell at :Ex, and
   closes the window at :q with it and kitty ending well; and opened again with no cell named
   once none needs him, it is on the cell he chose, the keys that cell's and no finder over it,
