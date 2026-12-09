@@ -38295,14 +38295,18 @@ esac
 
     // Our council (000210): nothing said that a start was placed as
     // another address than its asker's, so nobody reading the log
-    // of a room's start could tell why it was let in.
+    // of a room's start could tell why it was let in. And the next
+    // (000211): the line said «is placed» before placement had
+    // decided, so it stood before a refusal as before a start, and
+    // left its session unquoted; it is said once, and never where
+    // the line found names another address than the booking's.
     #[tokio::test]
-    async fn the_log_says_each_start_placed_as_the_address_its_carry_named() {
+    async fn the_log_says_once_each_arrival_its_carrys_address_may_place() {
         let agent = By::Agent(crate::declared::Kind::Fence);
-        let placed = "the arrival of s-harbour on tern is placed as HARBOR, which the carry \
-                      this node kept of it names, since tern is booked for no start of who \
-                      asks it";
-        for (booked, says) in [(Some("HARBOR"), true), (None, false)] {
+        let placed = "the arrival of \"s-harbour\" on tern may be placed as HARBOR, which the \
+                      carry this node kept of it names, since tern is booked for no start of \
+                      who asks it";
+        for (booked, says) in [(Some("HARBOR"), 1), (Some("QUAY"), 0), (None, 0)] {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let (shared, _tern) = carrying_to_tern(dir.path(), booked).await;
             let _stops = Stops(shared.stopped.clone());
@@ -38310,15 +38314,20 @@ esac
             let before = crate::lines::said().len();
             let answer =
                 harbours_arrival_answered(&shared, agent, Some("HARBOR"), "s-harbour").await;
-            assert!(
+            assert_eq!(
                 answer.starts_with("Started("),
-                "its start is asked: {answer}"
+                booked != Some("QUAY"),
+                "booked for {booked:?}, its start is asked unless another booked tern: {answer}"
             );
             let logged = crate::lines::said();
+            let times = logged[before..]
+                .iter()
+                .filter(|line| line.as_str() == placed);
             assert_eq!(
-                logged[before..].iter().any(|line| line == placed),
+                times.count(),
                 says,
-                "booked for {booked:?}, the log says it only where it placed it so: {:?}",
+                "booked for {booked:?}, the log says it once, only where its line may place \
+                 it: {:?}",
                 &logged[before..]
             );
         }
