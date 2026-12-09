@@ -27411,6 +27411,9 @@ mod tests {
     mod rests_weighed;
     // And the links it lets rest, and dials again.
     mod at_rest;
+    // And what keeps a rest honest: it goes with its way, none is
+    // taken under an ask, and a start dials one though it dropped.
+    mod rest_kept;
     // And which machine a node says made its own.
     mod says_its_maker;
     // And a claim kept while its session is woken.

@@ -289,6 +289,10 @@ areas sharing one would hide one from a reader:
   with none; what it weighed; only machines a link of its own process
   carries, in the order of their names; and answered apart from the
   node's one thread.
+- `rest_kept.rs`: what keeps a rest honest. A rest goes with the way
+  that waited on it, none is taken while something is asked of its
+  machine, and a start dials a machine at rest though its link also
+  ended lately.
 - `rests.rs`: the rooms a rest's tests play, each saying its own
   machine as the test has it, and that a room with a session or a
   program its node holds is kept linked.
