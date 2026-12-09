@@ -963,6 +963,60 @@ async fn a_desks_feeding_that_couldnt_be_said_stays_held() {
     );
 }
 
+// The changes held for a desk's cell ride beside its start as fyis, and
+// a cell's harness reads an fyi as context only, to act on nothing: so
+// a desk told of three asks within ten minutes reviewed the last alone,
+// and polled its host to find the others (T1HE7S, 9 December). The
+// start names each said beside it, so the turn it starts takes them.
+#[tokio::test]
+async fn a_desks_start_names_each_change_said_beside_it() {
+    let stood = desk_alone();
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    let by = Some("osprey-dev");
+    stood.asked(
+        &[
+            ("jsama/tern", 12, by),
+            ("jsama/tern", 13, by),
+            ("jsama/tern", 14, by),
+        ],
+        now,
+    );
+    let items = feed::read(&stood.receptors, receptor::Source::Github, "work", now)
+        .expect("its items are sound");
+    let mut starts = Vec::new();
+    let mut feeder = feed::Feeder::default();
+    feeder.feed_desks(
+        &items,
+        table.desks(),
+        &[held(DESK, "DESK01", true, &[])],
+        "work",
+        now,
+        |each| {
+            if each.starts {
+                starts.push(each.words(receptor::Source::Github));
+            }
+            each.fed.item.named().claim() != "jsama/tern#13"
+        },
+    );
+
+    let [start] = starts.as_slice() else {
+        panic!("one start: {starts:?}");
+    };
+    assert!(
+        start.contains("on jsama/tern#14."),
+        "it is the last's: {start}"
+    );
+    assert!(
+        start.contains("each as much your desk's as this: jsama/tern#12."),
+        "it names the fyi said beside it: {start}"
+    );
+    assert!(
+        !start.contains("jsama/tern#13"),
+        "and never one that couldn't be said, held for the next start: {start}"
+    );
+}
+
 #[tokio::test]
 async fn a_desks_cell_fed_a_change_isnt_fed_it_again_once_its_quest_claims_it() {
     let stood = desk_alone();
