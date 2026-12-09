@@ -3260,7 +3260,10 @@ async fn a_session_whose_done_file_another_program_holds_is_brought_back_without
     let procs = processes_in(&mut skiff, dir.path());
     let _other = holds_done(&skiff, "s-harbour").expect("another holds it");
     let listed = lock_listed(4242, hold_stands(&skiff));
-    locks_listed(&procs, &listed, &[(4242, "sleep")]);
+    // This node's own program runs under a name of its own here,
+    // which the holder's is not either.
+    let programs = [(4242, "sleep"), (std::process::id(), "heron")];
+    locks_listed(&procs, &listed, &programs);
     let failing = carry_fails(&skiff, (&session, began), "WCJQSG", ("push", "it failed"));
     let (given, _let_go) = given_and_held(dir.path(), Box::pin(failing)).await;
     assert_eq!(
