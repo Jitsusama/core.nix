@@ -447,10 +447,13 @@ fn a_join_that_is_its_holds_program_joins_as_a_window_opens_and_ends_as_the_last
 
     drop(first);
     waits("the join waits for a window again");
-    assert!(
-        !runs(below.trim()),
-        "what SSH started has ended before the join waits again"
-    );
+    // The join hangs up its whole group at once and waits only for
+    // the words it ran itself: what those started behind them is
+    // hung up with them and gone a moment after, once whoever it
+    // fell to has let it go, which a loaded machine makes longer.
+    until("what SSH started has ended", || {
+        (!runs(below.trim())).then_some(())
+    });
     assert_eq!(
         lines_of(&home.path().join("asked"), "run"),
         1,
