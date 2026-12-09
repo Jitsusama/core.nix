@@ -126,6 +126,30 @@ function droppedTakes(held, late, source, came) {
     };
 }
 
+// What the end of one of a source's asks says to whoever waits on that
+// source, where several may be out at once and only the words searched
+// last are wanted (PastNotices.qml's searchAnswered), as { says, told }:
+// "found" for an answer to the wanted words, "dropped" for one to other
+// words, "left" for one that never came, its daemon gone or refusing, or
+// null. The ask is { wanted, asked, out, told }: the words wanted, those
+// this ask was for, how many asks are still out, and the wanted words an
+// ending has spoken for since an ask was last made, given back as `told`
+// now stands. The wanted words' own ending always speaks. Another's speaks
+// only as the last out, and only where the wanted words' own hasn't:
+// typed on from and back to with both asks out, each ending spoke, and one
+// wait was ended twice (a council, 2026-12-08).
+function endSays(ask, came) {
+    const own = ask.wanted === ask.asked;
+    if (!own && (ask.out > 0 || ask.told === ask.wanted)) {
+        return { says: null, told: ask.told };
+    }
+    const told = own ? ask.wanted : ask.told;
+    if (!came) {
+        return { says: "left", told };
+    }
+    return { says: own ? "found" : "dropped", told };
+}
+
 // What a held key whose bound ran out leaves late, so each source still to
 // answer says how late it came: what was typed, those sources and when
 // they were asked. Null where the launcher closed first, since closing

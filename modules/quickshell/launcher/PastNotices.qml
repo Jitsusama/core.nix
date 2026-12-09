@@ -22,6 +22,7 @@ import qs
 import Quickshell
 import QtQuick
 import "../Fuzzy.js" as Fuzzy
+import "Awaited.js" as Awaited
 import "Notice.js" as Notice
 
 Provider {
@@ -579,7 +580,10 @@ Provider {
     // made of them; the words being asked, with theirs; and the words
     // searched last, the only ones an answer is worth searching again for.
     // The last few, so typing back over what was typed finds it at once.
-    readonly property var answers: ({ kept: [], asking: Object.create(null), wanted: "" })
+    // `told` is the wanted words an ending has spoken for since an ask was
+    // last made (Awaited.js's endSays), or null.
+    readonly property var answers: ({ kept: [], asking: Object.create(null), wanted: "",
+        told: null })
     readonly property int answersKept: 8
 
     // Asks the daemon what `asked` finds, unless it's being asked already,
@@ -592,6 +596,7 @@ Provider {
         if (!link || link.wire === null)
             return false;
         answers.asking[asked] = mixed.placings;
+        answers.told = null;
         link.find({ ask: "search", words: asked }, answer => provider.searchAnswered(asked, answer));
         return true;
     }
@@ -606,22 +611,26 @@ Provider {
     // searched last, or was typed back from with nothing asked since, so a
     // key held for it or listed without it waits on it no longer
     // (Launcher.qml's leftUnanswered): unsaid, the mark stood till the
-    // daemon next answered anything, which was then called late.
+    // daemon next answered anything, which was then called late. Which
+    // ending says what, and that one wait is ended once, is Awaited.js's
+    // endSays, where cases hold it.
     function searchAnswered(asked, answer) {
         const at = answers.asking[asked];
         delete answers.asking[asked];
-        if (!Array.isArray(answer?.keys)) {
-            if (answers.wanted === asked || Object.keys(answers.asking).length === 0)
-                provider.leftUnanswered();
-            return;
-        }
-        answers.kept = answers.kept.filter(one => one.words !== asked)
-            .concat([{ words: asked, keys: answer.keys, rows: answer.rows ?? {}, made: {},
-                found: answer.found ?? answer.keys.length, at: at }]).slice(-answersKept);
-        if (answers.wanted === asked)
+        const came = Array.isArray(answer?.keys);
+        if (came)
+            answers.kept = answers.kept.filter(one => one.words !== asked)
+                .concat([{ words: asked, keys: answer.keys, rows: answer.rows ?? {}, made: {},
+                    found: answer.found ?? answer.keys.length, at: at }]).slice(-answersKept);
+        const ends = Awaited.endSays({ wanted: answers.wanted, asked,
+            out: Object.keys(answers.asking).length, told: answers.told }, came);
+        answers.told = ends.told;
+        if (ends.says === "found")
             provider.foundMore(false);
-        else if (Object.keys(answers.asking).length === 0)
+        else if (ends.says === "dropped")
             provider.answerDropped(true);
+        else if (ends.says === "left")
+            provider.leftUnanswered();
     }
 
     function everything() {

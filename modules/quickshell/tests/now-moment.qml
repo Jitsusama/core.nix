@@ -834,6 +834,19 @@ ShellRoot {
                 leftSaid === 2 && JSON.stringify(dropped) === "[true]",
                 JSON.stringify([leftSaid, dropped]));
             noticesDaemon.refused = [];
+            // The wanted words' ask ending first, as it does typed on from and back
+            // to with both asks out, the one typed over ends last and says nothing
+            // more: one wait is ended once. Ended here by hand, in that order, since
+            // an ending that says nothing gives no stage a turn to read it in
+            // (Awaited.js's endSays holds every order; this holds that it's asked).
+            Object.assign(pastNotices.answers.asking, { parq: 0, parqu: 0 });
+            pastNotices.answers.wanted = "parq";
+            pastNotices.answers.told = null;
+            pastNotices.searchAnswered("parq", null);
+            pastNotices.searchAnswered("parqu", null);
+            expect("two asks left, the wanted one ending first, are said as left once",
+                leftSaid === 3 && Object.keys(pastNotices.answers.asking).length === 0,
+                JSON.stringify([leftSaid, pastNotices.answers.asking]));
         }))
             historyPastPage();
     }

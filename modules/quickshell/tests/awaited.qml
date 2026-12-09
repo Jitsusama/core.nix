@@ -179,6 +179,32 @@ QtObject {
         Expect.same("another source's going leaves the mark standing and the held key waiting",
             [Awaited.droppedTakes(heldGr, lateG, slow, false).lateLeft === lateG,
                 Awaited.droppedTakes(heldGr, lateG, slow, false).waiting], [true, null]);
+        // A daemon gone inside a key's hold finds no mark yet: the key is let go of
+        // that source there, or its bound ran out, marked it late for a source with
+        // nothing on its way, and the hello's answer was said late by the restart.
+        Expect.same("a key held for two sources, one gone unmarked, waits on the other alone",
+            Awaited.droppedTakes({ text: "fo", sources: [slow, emoji] }, null, emoji, false),
+            { late: null, left: null, lateLeft: null, waiting: [slow] });
+
+        // What the end of one of a source's asks says, several being out at once and
+        // only the words searched last wanted: one wait is ended once.
+        const endOf = (wanted, asked, out, told, came) =>
+            Awaited.endSays({ wanted, asked, out, told }, came);
+        Expect.same("the wanted words' answer is found, and spoken for",
+            endOf("ab", "ab", 1, null, true), { says: "found", told: "ab" });
+        Expect.same("their ask the daemon went from is left, and spoken for",
+            endOf("ab", "ab", 0, null, false), { says: "left", told: "ab" });
+        Expect.same("an ending for words typed over says nothing, an ask still out",
+            [endOf("abc", "ab", 1, null, true), endOf("abc", "ab", 1, null, false)],
+            [{ says: null, told: null }, { says: null, told: null }]);
+        Expect.same("one for words typed back from, the last out, is dropped or left",
+            [endOf("a", "ab", 0, null, true), endOf("a", "ab", 0, null, false)],
+            [{ says: "dropped", told: null }, { says: "left", told: null }]);
+        Expect.same("the last out says nothing once the wanted words' own ending spoke",
+            [endOf("ab", "abc", 0, "ab", true), endOf("ab", "abc", 0, "ab", false)],
+            [{ says: null, told: "ab" }, { says: null, told: "ab" }]);
+        Expect.same("but speaks where an ending spoke for other words than those wanted now",
+            endOf("a", "abc", 0, "ab", false), { says: "left", told: "ab" });
 
         // A key is counted from what the field read before it, a held key's
         // text too, though it isn't searched yet: from what was last
