@@ -2337,3 +2337,185 @@ async fn a_look_that_finds_nothing_to_do_here_says_the_session_may_rest_closed()
         "no holder is given anything to start"
     );
 }
+
+/// What skiff's node answers the start that arrives HARBOR's session
+/// at tern, asked of it as a carry it carries on asks each start.
+async fn arrival_answered(skiff: &Shared<Memory>) -> Result<Response, String> {
+    let one = crate::carry::Done {
+        session: "s-harbour".to_owned(),
+        started_before: None,
+    };
+    let start = crate::carry::arriving(QUEST, "skiff", "tern", &one, None);
+    match answered(skiff, Ok(Request::Start(start))).await {
+        Answer::Ok(response) => Ok(response),
+        Answer::Err(why) => Err(why),
+        Answer::Refused(refused) => Err(refused.why),
+    }
+}
+
+/// Has HARBOR's session's last presence say which steps of a failed
+/// carry's word its harness believes, the step of a start that never
+/// left the machine among them, as a harness that knows that word
+/// says in every presence it publishes.
+fn harness_knows_unsent(skiff: &Shared<Memory>) {
+    let ended = json!({"session": "s-harbour", "addresses": ["HARBOR"], "fence": "none",
+                       "carryFailedSteps": ["push", "share", "start-unsent"]});
+    skiff.store.start_here("s-harbour", ended, false);
+    skiff.read_sessions();
+}
+
+/// What skiff's placement answers a start at tern, a machine it
+/// knows none of, opens with.
+const NOWHERE: &str = "nowhere: skiff isn't tern";
+
+/// What whoever is told hears of HARBOR's session where its carry's
+/// start never left skiff and its harness never said it opens a log
+/// on the word of that.
+const UNOPENED: &str = " Nothing was started on tern, and HARBOR doesn't run again here, on \
+                        skiff: the harness it last ran under here never said it opens a log \
+                        on the word of a start that never left this machine, so starting it \
+                        would only be refused; the word stays in its handover for a harness \
+                        that knows it.";
+
+// A room stopped after a carry's share and before its start's answer
+// (a reader's read of 9 December 2026): the sending node's own
+// placement answered the start nowhere, nothing went off the machine,
+// and the carry stood failed at its start step, by which a start may
+// have been asked, so its session rested closed here and started
+// nowhere. The node counts what became of each start the carry asked
+// of it, and where each was answered nowhere here it brings the
+// session back as it does after a push or a share that failed.
+#[tokio::test]
+async fn a_carry_whose_every_start_this_node_answered_nowhere_brings_its_session_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    harness_knows_unsent(&skiff);
+    let why = arrival_answered(&skiff)
+        .await
+        .expect_err("skiff knows no tern to start it on");
+    assert!(why.starts_with(NOWHERE), "by its own placement: {why}");
+    let why = format!("HARBOR didn't start on tern: {why}");
+    let failing = carry_fails(&skiff, (&session, began), "WCJQSG", ("start", &why));
+    let (given, _let_go) = given_and_held(dir.path(), Box::pin(failing)).await;
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "its holder is given pi's bare resume of it: {given:?}"
+    );
+    let word = word_left(&skiff, "s-harbour").expect("the word is left before any start");
+    assert_eq!(
+        (&word["session"], &word["to"], &word["step"]),
+        (&json!("s-harbour"), &json!("tern"), &json!("start-unsent")),
+        "by the one step a harness believes of a start that never left: {word}"
+    );
+    assert_eq!(
+        stands_as(&skiff),
+        (json!("failed"), json!("start-unsent")),
+        "its carry stands failed, at that step"
+    );
+    let told = told_orderer(&skiff);
+    for words in [
+        "failed at its start step",
+        NOWHERE,
+        "Nothing was started on tern, so HARBOR runs again here, on skiff, and was asked \
+         to go on.",
+    ] {
+        assert!(told.contains(words), "{words}: {told}");
+    }
+    let said = said_to(&skiff, "HARBOR");
+    let [asked] = said.as_slice() else {
+        panic!("it is asked once: {said:?}");
+    };
+    assert_eq!(asked.intent, Some(Intent::Question), "so its turn starts");
+    assert!(
+        asked
+            .text
+            .contains("failed at its start step, with nothing started on tern"),
+        "in the carry's own step: {}",
+        asked.text
+    );
+    assert!(
+        !skiff
+            .carried_away()
+            .expect("its carries read")
+            .contains("s-harbour"),
+        "and it is no longer away"
+    );
+}
+
+// A harness that doesn't know the step refuses the session's log as
+// carried away, and the node sees only that its start was held: it
+// would say the session runs again and tell nobody else, with the
+// session closed (a lead's term of 9 December 2026). So it starts
+// one only where the session's last presence says its harness
+// believes the step, and tells everyone otherwise why none started.
+#[tokio::test]
+async fn a_session_whose_harness_never_said_it_knows_an_unsent_start_is_started_by_nobody() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session, began) = carried_on(dir.path(), "OSPREY");
+    orchestrated(&mut skiff, dir.path());
+    started_by(&skiff, "KESTRL");
+    let why = arrival_answered(&skiff)
+        .await
+        .expect_err("skiff knows no tern to start it on");
+    let why = format!("HARBOR didn't start on tern: {why}");
+    carry_fails(&skiff, (&session, began), "OSPREY", ("start", &why)).await;
+    assert!(
+        !dir.path().join("given").exists(),
+        "no holder is given a start its harness would refuse"
+    );
+    for cell in ["OSPREY", "WCJQSG", "KESTRL"] {
+        let said = said_to(&skiff, cell);
+        let [told] = said.as_slice() else {
+            panic!("{cell} is told once: {said:?}");
+        };
+        assert!(
+            told.text.contains("failed at its start step") && told.text.ends_with(UNOPENED),
+            "{cell} hears that nothing started and why none starts here: {}",
+            told.text
+        );
+    }
+    let word = word_left(&skiff, "s-harbour").expect("the word stays for a harness that knows it");
+    assert_eq!(word["step"], json!("start-unsent"), "{word}");
+    assert_eq!(
+        stands_as(&skiff),
+        (json!("failed"), json!("start-unsent")),
+        "and its carry stands failed at the step nothing left by"
+    );
+}
+
+// A stop between such a failure and the start that brings its session
+// back: the node started again reads the step it kept, and brings back
+// the session of its own carry as it does one whose push failed.
+#[tokio::test]
+async fn a_start_kept_as_unsent_across_a_stop_brings_its_session_back_at_the_look() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _session, began) = carried_on(dir.path(), "node@skiff");
+    runs_commands(&mut skiff, dir.path());
+    declares_agent_fence(&skiff.declared, |_| {});
+    harness_knows_unsent(&skiff);
+    let failure = json!({"failed": format!("s-harbour:{began}"), "step": "start-unsent",
+                         "said": jiff::Timestamp::now().to_string(),
+                         "why": "HARBOR didn't start on tern: nowhere: tern is stopped"});
+    ordered::keep(&skiff.carries, &failure).expect("its failure is kept");
+    skiff.settle_carries();
+    let (given, _let_go) = given_and_held(dir.path(), Box::pin(told_of(&skiff, began))).await;
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "its holder is given pi's bare resume of it: {given:?}"
+    );
+    let word = word_left(&skiff, "s-harbour").expect("the word is left");
+    assert_eq!(word["step"], json!("start-unsent"), "{word}");
+    let said = said_to(&skiff, "HARBOR");
+    let [asked] = said.as_slice() else {
+        panic!("its session is asked once: {said:?}");
+    };
+    assert!(
+        asked
+            .text
+            .contains("failed at its start step, with nothing started on tern"),
+        "in the carry's own step: {}",
+        asked.text
+    );
+}

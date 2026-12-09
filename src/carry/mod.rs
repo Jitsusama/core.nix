@@ -7618,4 +7618,75 @@ mod tests {
             "nor is its word taken, which the start made meanwhile may open it by"
         );
     }
+
+    // A lead's row of 9 December 2026: a failed step's words that end
+    // in no full stop, as a failed pi-carry's do in a path, ran into
+    // what the node says after them («… it failed Nothing was started
+    // on tern …»).
+    #[test]
+    fn a_failed_steps_words_end_in_a_stop_before_what_is_said_after_them() {
+        let places = (QUEST, "BUSY01", "tern");
+        for (said, ends) in [
+            ("it failed", "it failed."),
+            ("it failed.", "it failed."),
+            ("did it fail?", "did it fail?"),
+            ("", "it said nothing of why."),
+        ] {
+            let failed = ("push".to_owned(), said.to_owned());
+            let ends = format!("carries it no further: {ends}");
+            for told in [
+                ended_said(places, Err(Some(&failed))),
+                super::orchestrator_said(places, "WCJQSG", Some(&failed)),
+                super::starter_said(places, "WCJQSG", Some(&failed)),
+            ] {
+                assert!(told.ends_with(&ends), "{said:?} ends {ends:?}: {told}");
+            }
+        }
+        let asked = super::back_here_said((QUEST, "skiff", "tern"), "push", "it failed.");
+        assert!(
+            asked.contains("with nothing started on tern: it failed. You run again here"),
+            "words that end in a stop gain no second: {asked}"
+        );
+        let not = [("BUSY01".to_owned(), "its hold stands.".to_owned())];
+        let after = super::failed_here_said(("skiff", "tern"), (&[], &not), false);
+        assert!(
+            after.ends_with("on skiff: its hold stands."),
+            "nor does why a session doesn't run again: {after}"
+        );
+    }
+
+    // A reader's read of 9 December 2026: a room stopped after the
+    // share had its carry's start answered nowhere by the sending
+    // node's own placement, with nothing sent off the machine, and
+    // the carry stood failed at a step by which a start may have
+    // been asked. The node keeps such a failure by a step of its
+    // own, which asked none, and says it to a cell as the start step
+    // it is.
+    #[test]
+    fn a_start_this_node_proved_unsent_asked_none_and_is_said_as_the_start_step() {
+        assert!(
+            super::asked_no_start("start-unsent"),
+            "nothing of it runs where it went"
+        );
+        assert!(
+            !super::asked_no_start("start"),
+            "a start that may have been asked still says otherwise"
+        );
+        let failed = (
+            "start-unsent".to_owned(),
+            "nowhere: tern is stopped".to_owned(),
+        );
+        let places = (QUEST, "BUSY01", "tern");
+        for told in [
+            ended_said(places, Err(Some(&failed))),
+            super::orchestrator_said(places, "WCJQSG", Some(&failed)),
+            super::starter_said(places, "WCJQSG", Some(&failed)),
+            super::back_here_said((QUEST, "skiff", "tern"), &failed.0, &failed.1),
+        ] {
+            assert!(
+                told.contains("failed at its start step"),
+                "a cell reads the carry's own step: {told}"
+            );
+        }
+    }
 }
