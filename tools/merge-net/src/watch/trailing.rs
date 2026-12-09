@@ -122,14 +122,16 @@ pub fn hand(
 }
 
 /// What a round that passed at `head` says, naming each test that goes
-/// on behind it.
-pub fn said(head: &str, behind: &[String]) -> String {
+/// on behind it, and each of `elsewhere`, its tests with a run counted
+/// from another machine, with the machine (`elsewhere.rs`).
+pub fn said(head: &str, behind: &[String], elsewhere: &[(String, String)]) -> String {
     let passed = format!("{} passed every check it changed", short(head));
+    let elsewhere = crate::elsewhere::said(elsewhere);
     if behind.is_empty() {
-        return passed;
+        return passed + &elsewhere;
     }
     format!(
-        "{passed} in the round; running long, these go on behind it: {}",
+        "{passed} in the round; running long, these go on behind it: {}{elsewhere}",
         behind.join(", ")
     )
 }
@@ -142,9 +144,14 @@ pub fn said(head: &str, behind: &[String]) -> String {
 /// the round being past it. So the line says where the round goes on
 /// still, with what it compares, as the round's own first line does.
 /// It names no head as passed: the state keeps only the head the next
-/// round compares with, which a round that failed sets too.
-fn passed(state: &State, test: &str, (base, head): (&str, &str)) -> String {
-    let said = format!("{test} passed at {}, behind its round", short(head));
+/// round compares with, which a round that failed sets too. A pass
+/// counted from another machine names it, as its round's line would.
+fn passed(state: &State, test: &str, (base, head): (&str, &str), on: Option<&str>) -> String {
+    let said = format!(
+        "{test} passed at {}, behind its round{}",
+        short(head),
+        on.map_or_else(String::new, |machine| format!(", on {machine}"))
+    );
     if state.under_way().as_deref() != Some(head) {
         return said;
     }
@@ -179,7 +186,10 @@ pub fn run(
     let owner = || owner_of(world, base, head, test, beside);
     match outcome {
         Outcome::Passed => {
-            state.say(&passed(state, test, (base, head)));
+            let elsewhere = world.elsewhere(head);
+            let on = elsewhere.iter().find(|(ran, _)| ran == test);
+            let on = on.map(|(_, machine)| machine.as_str());
+            state.say(&passed(state, test, (base, head), on));
             // A hold made since the test was handed is cleared as a
             // round's own pass clears one.
             if state.hold_of(test).is_some() {

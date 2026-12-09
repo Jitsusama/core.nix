@@ -65,6 +65,7 @@ mod candidates;
 mod command;
 mod comments;
 mod earlier;
+mod elsewhere;
 mod gated;
 mod gits;
 mod going;

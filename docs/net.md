@@ -710,6 +710,19 @@ known to have built nothing, leaving out any that took under a third of the
 longest of its newest fifty. A round begins its tests longest first by the same
 figure.
 
+A test named in `elsewhere.json`, in the net's state folder, has one run at
+each commit built on another machine, where the net's machine keeps folders
+that runs are asked through. The net lays a `run.sh` there, pinned to a
+machine the file names, and counts what comes back only where the run says
+the commit, the check, the machine, its exit, its log's hash and the
+derivation it evaluated, and each agrees with what the net asked and
+evaluated itself. A run not back within twice the quiet seconds the file
+gives its test, or one that says less, is built on the net's own machine as
+before. So is every other run of the test at that commit, so a failure that
+came back is confirmed where the net runs. The net's log says each of these,
+and a round's line names the machine each such run was counted from. With no
+file, nothing is sent.
+
 Up to four such tests run at once, over the count a round runs at, and a round
 leaves no more than have a place there, the longest first of those new to it.
 A test with a run already behind a round keeps its place, and a further long
