@@ -540,10 +540,11 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         } = word;
         // Proved apart from the node's one thread and before its
         // lock is taken: it is files, as many as the asker opened.
-        let process = match self.judged_charging().await {
-            Ok((by, claims, _)) => {
+        let process = match self.judged_noting().await {
+            Ok(((by, claims, _), unlisted)) => {
                 let (shared, with) = (self.clone(), machine.clone());
-                tokio::task::spawn_blocking(move || shared.says_as_end_of(&with, by, &claims))
+                let says = move || shared.says_as_end_of(&with, by, &claims, unlisted.as_ref());
+                tokio::task::spawn_blocking(says)
                     .await
                     .unwrap_or_else(|error| Err(format!("couldn't be judged: {error}")))
             }
@@ -613,13 +614,25 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// ([`Self::carries_for`]): it isn't held to the machine it
     /// names, and a process that left the session that started it
     /// is judged the person's too. Where no person works there
-    /// every asker is judged an agent's, so none says.
+    /// every asker is judged an agent's, so none says. A `machine`
+    /// that is no mesh name is no link's, there as where a claim is
+    /// read, so the ends kept are of machines a link could be with.
     ///
     /// # Errors
     ///
     /// Why it may not, in words that follow «the process that said
-    /// how lines fare with a machine».
-    fn says_as_end_of(&self, machine: &str, by: By, claims: &[String]) -> Result<Ender, String> {
+    /// how lines fare with a machine»: there with the step that
+    /// judged it no person's. Where nothing marks it an agent's as
+    /// it is listed again, that is `unlisted`, what the judging kept
+    /// of a listing that told nothing or a hold remembered by an id
+    /// alone, or else a hold or a listing, unnamed.
+    fn says_as_end_of(
+        &self,
+        machine: &str,
+        by: By,
+        claims: &[String],
+        unlisted: Option<&asker::Unlisted>,
+    ) -> Result<Ender, String> {
         if matches!(self.processes.kernel(), Processes::Folder(_)) {
             return (self.ends_link_with(machine, claims))
                 .map(|(pid, ticks)| Ender::Claiming(pid, ticks))
@@ -629,10 +642,22 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                         .to_owned()
                 });
         }
+        if machine.len() > NAME_MOST || store::folders::safe(machine).is_err() {
+            return Err("ends no link, since none is with a machine so named".to_owned());
+        }
         let listed = "as the end of a link an ssh login runs is where the kernel's own folder \
                       tells no process";
         let Some(pid) = self.client.filter(|_| asker::relays(self.client, by)) else {
             let step = link_end::not_the_persons_because(self.client, &self.processes, claims);
+            // Listed again, it is marked no agent's: what judged it
+            // one is what the judging itself kept, or a hold.
+            let step = match unlisted {
+                _ if step != link_end::TOLD_NOTHING => step,
+                Some(unlisted) => unlisted.to_string(),
+                None => "nothing marks it an agent's as it is listed now, so a hold it runs \
+                         in judged it one, or its listing told nothing of it as it asked"
+                    .to_owned(),
+            };
             return Err(format!("isn't judged the person's, {listed}: {step}"));
         };
         (asker::started_as(&self.processes, pid))
@@ -678,14 +703,17 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// ([`Self::says_as_end_of`]): one that holds the claim holds it
     /// now, and one a listing told runs yet, started when it had, as
     /// `starts` tells each process's start, listed once however many
-    /// ends are asked of.
+    /// ends are asked of. A listing that tells nothing is no word
+    /// that the end left: its word counts on, for as long as a word
+    /// does, since a Mac under load would else tell a sender early
+    /// of a line its link holds back.
     pub(super) fn ends_yet(&self, machine: &str, process: &Ender, starts: &Starts) -> bool {
         match process {
             Ender::Claiming(pid, ticks) => self.still_ends(machine, (*pid, *ticks)),
             Ender::Listed(pid, started) => starts
                 .get_or_init(|| asker::started_now(&self.processes))
                 .as_ref()
-                .is_some_and(|starts| starts.get(pid) == Some(started)),
+                .is_none_or(|starts| starts.get(pid) == Some(started)),
         }
     }
 

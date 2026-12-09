@@ -1824,13 +1824,15 @@ The lines are:
    tells that process from the next to take its id by its start, as
    `ps` lists it, and refuses one whose start isn't listed. That
    says less than a claim: the process isn't held to the machine it
-   names. Any other is refused, there with the step that judged it
-   no person's, and the node's
+   names, though a word naming no mesh name is refused there too.
+   Any other is refused, there with the step that judged it no
+   person's, which where no person works is that, and the node's
    log says so once an hour at most. It notes a line sent or there
    as a link of its own would, and takes the link as its own for a
    line that end said it held back within two minutes, while the
    process that said so holds the claim still and started when it
-   had, or on a Mac is listed still with the start it had: so the
+   had, or on a Mac is listed still with the start it had, or its
+   listing tells nothing just then: so the
    sender of a line the end held back is told as above,
    by what else the node knows. An end that sends a line it said it
    held back, or hears its far end holds it, writes `.apart` before
