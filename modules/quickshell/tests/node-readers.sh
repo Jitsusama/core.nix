@@ -16,8 +16,9 @@
 set -euo pipefail
 
 cd "$1"
-# shellcheck disable=SC2016 # An awk program, whose $0 is awk's to read.
-find . -name '*.qml' -print0 | sort -z | xargs -0 awk '
+shopt -s globstar nullglob
+files=(./**/*.qml)
+awk '
   FNR == 1 { inside = 0; made = -1 }
   /Daemon \{[ \t]*$/ { inside = 1; node = 0; named = 0; said = ""; at = FILENAME ":" FNR; next }
   inside && /nodePath|\/mycelium\// { node = 1 }
@@ -44,4 +45,4 @@ find . -name '*.qml' -print0 | sort -z | xargs -0 awk '
   END {
     print count + 0 " connections to a node, " unnamed + 0 " naming no reader"
     exit unnamed > 0 || twice > 0 || strayed > 0 || count == 0
-  }'
+  }' "${files[@]}" </dev/null
