@@ -113,6 +113,26 @@ const WAYS: [(&str, &str, &str); 3] = [
     ),
 ];
 
+/// What ends the wait on a record a look couldn't read, as its
+/// warning says it: a look that reads it, or finds it taken away.
+const UNTIL_READ: &str = "until a look reads it, or finds it taken away as one that will \
+                          never read has to be, which undoes it here alone: each machine it \
+                          reached holds on until its record there is resumed and agents' \
+                          starts are let go there";
+
+/// What ends the wait on a folder a look couldn't list, where a record
+/// taken away is never found gone.
+const UNTIL_LISTED: &str = "until a look lists the folder, which taking the record away \
+                            meanwhile doesn't bring about";
+
+/// What a machine the stop reached is said to need where nothing here
+/// is a record of the stop to ask it with.
+const HOLDS_ON: &str = "its stop's record here is gone or is none of its own, so nothing \
+                        here can ask it to resume: it holds on until its record there is \
+                        resumed and agents' starts are let go there, as mycelium starts \
+                        resume does, and is told here until the stop's record is back here, \
+                        resumed";
+
 /// Leaves the record of the stop under `state` unread, in the `way`
 /// [`WAYS`] names, until what this answers is dropped; none where a
 /// mode shuts nothing, as for root.
@@ -154,6 +174,11 @@ fn a_look_that_cant_read_a_stops_record_neither_holds_nor_undoes_what_it_paused(
         };
         let looked = tended(&plan(), &state, 2, &mut here);
         let whys: Vec<&str> = looked.unheld.iter().map(|one| one.why.as_str()).collect();
+        let until = if way == "stops" {
+            UNTIL_LISTED
+        } else {
+            UNTIL_READ
+        };
         assert!(
             looked.took.is_empty()
                 && here.asked.is_empty()
@@ -162,22 +187,20 @@ fn a_look_that_cant_read_a_stops_record_neither_holds_nor_undoes_what_it_paused(
                 && looked.left_unread
                 && whys.len() == 1
                 && whys[0].starts_with(couldnt)
-                && whys[0].ends_with(
+                && whys[0].ends_with(&format!(
                     "; whether it stands is not known, so what it paused is left as it \
                      is: nothing agents start meanwhile is paused for it, and nothing a \
-                     stop paused is undone, until a look reads it, or finds it taken \
-                     away as one that will never read has to be, which undoes it here \
-                     alone and leaves each machine it reached to be resumed there; \
-                     meanwhile a pineapple \
+                     stop paused is undone, {until}; meanwhile a pineapple \
                      resume typed here, whatever it names, undoes what this stop paused \
                      on this machine unless another stands, and ends no stop it can't \
                      read: one that then reads as standing holds again until resumed"
-                )
+                ))
                 && looked.unheld[0].what == "stop's record",
             "{name}: a look that can't read a stop's own record asks nothing of systemd \
              or mycelium, so it neither undoes what the stop paused nor holds what \
              started since, and says which it couldn't read, the record or its \
-             folder's listing, as what it couldn't hold: {:?} {:?} {:?}",
+             folder's listing, and what ends the wait for that one, as what it \
+             couldn't hold: {:?} {:?} {:?}",
             looked.took,
             here.asked,
             looked.unheld
@@ -215,8 +238,8 @@ fn a_look_that_cant_read_a_stops_record_neither_holds_nor_undoes_what_it_paused(
 type Spoils = fn(&Path);
 
 #[test]
-fn a_stops_record_gone_or_torn_was_read_and_is_undone_as_one_resumed() {
-    let spoils: [(&str, Spoils); 6] = [
+fn a_stops_record_gone_or_torn_was_read_and_is_undone_here_and_asks_no_machine_it_reached() {
+    let spoils: [(&str, Spoils); 7] = [
         ("unread-no-folder", |record| {
             let stops = record.parent().expect("the folder stops are kept in");
             fs::remove_dir_all(stops).expect("the folder taken away");
@@ -236,6 +259,10 @@ fn a_stops_record_gone_or_torn_was_read_and_is_undone_as_one_resumed() {
         }),
         ("unread-anothers", |record| {
             fs::write(record, r#"{"id": "stop-all-9"}"#).expect("another stop's record");
+        }),
+        ("unread-anothers-resumed", |record| {
+            let anothers = r#"{"id": "stop-all-9", "resumed": {"at": 1, "by": "joel"}}"#;
+            fs::write(record, anothers).expect("another stop's record, resumed");
         }),
     ];
     // A stop that reached no other machine: nothing but what is in its
@@ -261,19 +288,15 @@ fn a_stops_record_gone_or_torn_was_read_and_is_undone_as_one_resumed() {
             here.asked
         );
         let paused = json(&state.join("paused/stop-all-1.json"));
-        let there = |one: &Took| {
-            one.machine == "mac"
-                && one.failed.len() == 1
-                && one.failed[0].starts_with("its stop's record here is gone or is none of its")
-                && one.failed[0].ends_with(": it is resumed there")
-        };
+        let there = |one: &Took| one.machine == "mac" && one.failed == [HOLDS_ON];
         assert!(
             asked_with(&here, "machine=mac").is_empty()
                 && looked.took[0].1.iter().any(there)
                 && paused["undone"].is_null(),
             "{name}: the Mac it reached is asked nothing, since nothing here is a \
-             record of the stop to resume it with, another stop's least of all, and \
-             is said to need its resume there: {looked:?} {paused} {:?}",
+             record of the stop to resume it with, another stop's least of all, \
+             resumed or not, and is said to hold on until resumed there: {looked:?} \
+             {paused} {:?}",
             here.asked
         );
         let _ = fs::remove_dir_all(&state);
@@ -283,7 +306,7 @@ fn a_stops_record_gone_or_torn_was_read_and_is_undone_as_one_resumed() {
         spoil(&state.join(RECORD));
         let looked = tended(&alone, &state, 2, &mut here);
         let paused = json(&state.join("paused/stop-all-1.json"));
-        let after = tended(&alone, &state, 3, &mut here);
+        let after = tended(&alone, &state, 3 + 60_000, &mut here);
         assert!(
             looked.took.len() == 1
                 && looked.took[0].1.iter().all(|one| one.failed.is_empty())
@@ -291,8 +314,8 @@ fn a_stops_record_gone_or_torn_was_read_and_is_undone_as_one_resumed() {
                 && after.took.is_empty(),
             "{name}: and that undo is whole where the stop reached this machine \
              alone: what is in the record's place is no step left to take, so the \
-             pause is marked undone and no look tries it again: {looked:?} {paused} \
-             {after:?}"
+             pause is marked undone and no look tries it again, the minute a try \
+             would wait gone by: {looked:?} {paused} {after:?}"
         );
         let _ = fs::remove_dir_all(&state);
     }
@@ -500,6 +523,37 @@ fn a_record_left_unread_isnt_said_to_read_by_a_look_that_cant_read_its_pause_eit
         read.iter().any(|line| line == READ_AGAIN),
         "the look that reads both says so: {read:?}"
     );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_record_told_unread_and_then_taken_away_is_undone_here_and_its_end_said() {
+    let (state, mut here) = stopped("unread-taken-away");
+    let mut tending = Tending::default();
+    let swapped = Swapped::of(&state, RECORD);
+    let warned = minded(&mut tending, &state, 2, &mut here);
+    assert!(
+        warned.len() == 1 && warned[0].contains(UNTIL_READ),
+        "the record unread is told, with what ends the wait: {warned:?}"
+    );
+    fs::remove_dir(state.join(RECORD)).expect("what is in the record's place taken away");
+    here.asked.clear();
+    let read = minded(&mut tending, &state, 4, &mut here);
+    let mac = format!("; mac {HOLDS_ON}");
+    let held_on: Vec<&String> = read.iter().filter(|line| line.contains(&mac)).collect();
+    assert!(
+        !asked_with(&here, "thaw").is_empty()
+            && asked_with(&here, "machine=mac").is_empty()
+            && held_on.len() == 1
+            && !held_on[0].contains(&format!("{mac}, tried again each minute"))
+            && read.iter().any(|line| line == READ_AGAIN),
+        "the look that finds it taken away, as the warning said, undoes the stop on \
+         this machine, asks the Mac nothing, says what the Mac holds on for without \
+         a minute's try that asks it nothing, and says no record is left unread: \
+         {read:?} {:?}",
+        here.asked
+    );
+    drop(swapped);
     let _ = fs::remove_dir_all(&state);
 }
 

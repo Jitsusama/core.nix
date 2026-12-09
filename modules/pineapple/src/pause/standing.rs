@@ -12,16 +12,17 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 mod lists;
+mod unread;
 
 pub(super) use lists::{Beside, kept, note_parted, part_shown, unlisted_at_stop};
 use lists::{note_shown, shown_again, unkept, unlisted, unnoted};
+pub(super) use unread::unread;
 
 use super::system::unanswered;
 use super::{
-    Plan, RETRY_MS, Runs, Tended, Unheld, couldnt, file_of, named, names, one_line, place_paused,
-    reach, units, write_paused,
+    Plan, RETRY_MS, Runs, Tended, Unheld, couldnt, named, names, place_paused, reach, units,
+    write_paused,
 };
-use crate::resume::Missed;
 
 /// What holding agents' work and timers again, while a stop stands,
 /// came to.
@@ -550,39 +551,6 @@ fn note(
 /// own record at a look, which then took it neither for standing nor
 /// for resumed. Each such stop tells its own under this.
 const UNREAD: &str = "stop's record";
-
-/// The stop `id`, of whose own record a look `missed` the record or
-/// the folder's listing, as what that look couldn't hold: which of
-/// the two, where it is kept, and what a resume typed meanwhile does
-/// and doesn't do, as [`settle`] has it.
-///
-/// [`settle`]: super::settle
-pub(super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
-    let (id, kept) = (one_line(id, " "), one_line(&file_of(id), "-"));
-    let kept = format!("stops/{kept}.json in pineapple's state folder");
-    let told = match missed {
-        Missed::Record(why) => couldnt(
-            &format!("read the record of the stop {id}, {kept}"),
-            &why.to_string(),
-        ),
-        Missed::Folder(why) => couldnt(
-            &format!("list the folder the record of the stop {id} is kept in, as {kept}"),
-            &why.to_string(),
-        ),
-    };
-    Unheld {
-        what: UNREAD.to_owned(),
-        why: format!(
-            "{told}; whether it stands is not known, so what it paused is left as it is: nothing \
-             agents start meanwhile is paused for it, and nothing a stop paused is undone, until \
-             a look reads it, or finds it taken away as one that will never read has to be, \
-             which undoes it here alone and leaves each machine it reached to be resumed there; \
-             meanwhile a pineapple resume typed here, whatever it names, undoes what this stop \
-             paused on this machine unless another stands, and ends no stop it can't read: one \
-             that then reads as standing holds again until resumed"
-        ),
-    }
-}
 
 /// Whether what was told of `what` is kept once none of the last
 /// look's stops stands, where the rest is told afresh: so of a stop's

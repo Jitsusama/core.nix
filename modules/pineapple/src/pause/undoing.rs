@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::io;
 use std::path::Path;
 
 use serde_json::{Value, json};
@@ -127,8 +128,29 @@ fn here(host: &str, failed: Vec<String>) -> Took {
 
 /// What is said of a machine the stop reached where what is under the
 /// stop's name here is no record of it: gone, torn or another stop's.
-const NO_RECORD: &str = "its stop's record here is gone or is none of its own, so nothing \
-                         here can ask it to resume: it is resumed there";
+/// Nothing here asks it anything, at this undo or at a minute's try
+/// after it, so it says what ends the stop on that machine, and that
+/// only the stop's record back here, resumed, ends the telling.
+pub(super) const NO_RECORD: &str = "its stop's record here is gone or is none of its own, so \
+     nothing here can ask it to resume: it holds on until its record there is resumed and \
+     agents' starts are let go there, as mycelium starts resume does, and is told here \
+     until the stop's record is back here, resumed";
+
+/// The stop `id`'s own record out of what was `read` under its name,
+/// as a listing would take it: by the id it gives, or else its file's
+/// name, which is this stop's, and so given that id here, since a
+/// machine sent the record names its file by it. Another stop's
+/// record under this one's name is none of this stop.
+fn own(read: &io::Result<String>, id: &str) -> Option<Value> {
+    let mut said: Value = serde_json::from_str(read.as_ref().ok()?).ok()?;
+    if let Some(one) = said.get("id").and_then(Value::as_str) {
+        return (one == id).then_some(said);
+    }
+    if let Some(fields) = said.as_object_mut() {
+        fields.insert("id".to_owned(), json!(id));
+    }
+    Some(said)
+}
 
 /// That a record of what was undone couldn't be written, and `why`.
 fn mark_unwritten(why: &str) -> String {
@@ -187,14 +209,7 @@ fn steps(
     // A record here that can't be read is said of each machine below,
     // which can't be asked without it, and each is kept to try again.
     let read = fs::read_to_string(state.join("stops").join(format!("{}.json", file_of(&id))));
-    // The stop's own as a listing would take it: by the id it gives,
-    // or else its file's name, which is this stop's. Another stop's
-    // record under this one's name is none of this stop.
-    let said = read
-        .as_ref()
-        .ok()
-        .and_then(|text| serde_json::from_str::<Value>(text).ok())
-        .filter(|said| said["id"].as_str().is_none_or(|one| one == id));
+    let said = own(&read, &id);
     let stands = said.as_ref().is_some_and(|said| !resume::ended(said));
     match &read {
         Err(why) if !resume::reads_as_none(why) => failed.push(couldnt(

@@ -234,7 +234,8 @@ pub fn id(at: u64) -> String {
 /// nothing by that: its pause is never marked undone while its
 /// record can't be read, so once that reads as standing it holds
 /// again. A record that is gone, torn or no text was read: it stands
-/// for no stop, and is undone. It holds this machine
+/// for no stop, and is undone on this machine, each machine it
+/// reached asked nothing. A look holds this machine
 /// alone: one the stop reached keeps nothing a look there reads, so
 /// its starts are asked refused at the stop and by nothing after. A
 /// record that can't be written is told as what the look couldn't hold
@@ -451,7 +452,8 @@ pub fn recorded(took: &[Took]) -> Vec<&str> {
 
 /// The one line Joel is told of a stop or its resume, `act` as
 /// "stopping" or "resuming": how many sessions, on which machines, and
-/// each step a machine couldn't take, with why.
+/// each step a machine couldn't take, with why. A machine nothing here
+/// can ask is said without the minute's try, which asks it nothing.
 #[must_use]
 pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
     let reached = recorded(took);
@@ -471,7 +473,9 @@ pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
         ""
     };
     for one in took.iter().filter(|one| !one.failed.is_empty()) {
-        let so = if one.recorded || act == "resuming" {
+        let so = if one.failed == [undoing::NO_RECORD] {
+            ""
+        } else if one.recorded || act == "resuming" {
             after
         } else if !one.reached {
             ", so its agents run on"
