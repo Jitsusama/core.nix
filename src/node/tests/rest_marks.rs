@@ -253,3 +253,42 @@ fn a_record_that_cant_be_read_is_no_mark() {
         "nothing read says it is out of reach"
     );
 }
+
+// Council 000026 (F46, F49, F58): the test of two ways above pins
+// the dial alone. That each way marks as it drops, whichever took
+// the rest, could be taken out with every test green, since the way
+// that takes the rest there may be the one that carries. Here the
+// rest is taken before either way hears it, so both drop having
+// taken none, and the mark is the one each way makes as it drops.
+#[tokio::test(start_paused = true)]
+async fn each_way_marks_as_it_drops_where_neither_took_the_rest() {
+    for carries in ["the first", "another"] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (two, refusals) = Ways::over(dir.path(), &["the first", "another"]);
+        let other = two.over.iter().find(|way| way.way != carries);
+        let other = Arc::clone(other.expect("the other way"));
+        other
+            .broken
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        let mut two = two.kept(dir.path(), &refusals);
+        let minute = Duration::from_secs(60);
+        let first = two.dialled_within(minute).await;
+        assert!(first.contains(&carries), "{carries} is dialled: {first:?}");
+        other
+            .broken
+            .store(false, std::sync::atomic::Ordering::SeqCst);
+        two.dialled_within(minute * 10).await;
+        assert_eq!(two.wren(), Some(Readiness::Ready), "its link stands");
+
+        assert!(two.at_rest.ask("wren", WHY), "its rest is asked");
+        (two.at_rest.taken("wren", 7)).expect("and taken before a way hears of it");
+        let dialled = two.dialled_within(minute).await;
+        assert_eq!(dialled, Vec::<&str>::new(), "neither way dials it");
+        assert_eq!(
+            two.wren(),
+            Some(Readiness::Unreachable),
+            "it reads out of reach, where {carries} carried it: {:?}",
+            crate::lines::said()
+        );
+    }
+}
