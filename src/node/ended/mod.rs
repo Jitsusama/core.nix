@@ -38,7 +38,9 @@
 //! orchestrator hears only of a quest served here.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::sync::{Mutex, PoisonError};
+use std::path::Path;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::{fs, io};
 
 use serde_json::{Value, json};
 
@@ -340,9 +342,28 @@ fn no_end(machine: &str, held: &str) -> String {
     format!("{machine} answered the end of {held} with no end")
 }
 
+/// What this node keeps of a session it saw running here, on a
+/// machine whose sessions have no seats ([`Ran`]).
+#[derive(Debug, Clone)]
+struct Sight {
+    /// The latest look that saw it running.
+    at: jiff::Timestamp,
+    /// The leaving a look since then saw of it, beside its newest
+    /// carry's order ([`every::Leaving::beside`]).
+    went: Option<every::Left>,
+    /// The latest look that left unread something that could say
+    /// it left ([`every::Leaving::unread`]), where one did.
+    unread: Option<jiff::Timestamp>,
+    /// The quest its presence here last named, under which it
+    /// hands over as it leaves: where to look once that presence
+    /// is gone.
+    quest: Option<String>,
+}
+
 /// When this node last saw each session running here at all, on a
-/// machine whose sessions have no seats. There a hold's end names
-/// the session last seen running in it ([`lost::Telling::seen_in`]),
+/// machine whose sessions have no seats, and what its looks since
+/// saw of that session's leaving. There a hold's end names the
+/// session last seen running in it ([`lost::Telling::seen_in`]),
 /// and until 8 December 2026 that end was taken as when the session
 /// last said anything. A hold may outlive the session it ran: one
 /// carried away whose hold ended past its carry's hour was noted
@@ -357,35 +378,127 @@ fn no_end(machine: &str, held: &str) -> String {
 /// time of the latest look stands, whatever one before it said, so
 /// a look by a clock that ran ahead or behind stands only until the
 /// next that sees the session.
+///
+/// A session seen running past its carry's hour that then left was
+/// still noted ended with a hold that outlived it, once what said
+/// it left was cleared away (the security seat's row of 9 December
+/// 2026): only the look that judged the end read its leaving. So
+/// each look takes what it sees of the leaving of every session
+/// kept here ([`took`](Self::took)), as a seat's line keeps it
+/// where sessions have seats ([`seats::Seats::leaves`]), and an end
+/// is judged by that too ([`with_left`](Self::with_left)). A
+/// session is watched where every look that could have seen it
+/// leave read all it needed. What says a session left counts from
+/// [`every::LEFT_WITHIN`] before the node last saw it running,
+/// since a session writes its done file while it still runs; so
+/// the node's first look, its latest look that couldn't read
+/// ([`blind`](Self::blind)) or came long after the one before it,
+/// and the latest that left that session's own done file or
+/// start's mark unread must each be earlier than that. An end
+/// judged of one that is says
+/// [`every::LEAVING`], and of any other, one this node never saw
+/// running among them, does not. The quest its presence last named
+/// is kept too ([`works_on`](Self::works_on)), since a session hands
+/// over under its quest and its presence may be gone by the look
+/// that reads the handover. What is kept of a session is let go
+/// once it neither runs here, nor has a presence here, nor is the
+/// last a hold here ran.
 #[derive(Debug, Default)]
-pub struct Ran(Mutex<HashMap<String, jiff::Timestamp>>);
+pub struct Ran(Mutex<Memo>);
+
+/// How far apart two looks may be and both still watch: a node looks
+/// each minute, and one that didn't for longer than this, stalled,
+/// starved or asleep with its machine, read nothing meanwhile.
+const LOOKS_APART: jiff::SignedDuration = jiff::SignedDuration::from_mins(5);
+
+/// What [`Ran`] keeps.
+#[derive(Debug, Default)]
+struct Memo {
+    /// Each session seen running here, and what is kept of it.
+    sights: HashMap<String, Sight>,
+    /// This node's first look, once it has looked.
+    began: Option<jiff::Timestamp>,
+    /// Its latest look that couldn't read all it needed
+    /// ([`Ran::blind`]), where one couldn't, or that came further
+    /// from the look before it than [`LOOKS_APART`].
+    dark: Option<jiff::Timestamp>,
+    /// Its latest look.
+    last: Option<jiff::Timestamp>,
+}
+
+impl Memo {
+    /// Whether the session of `sight` is watched: this node's first
+    /// look, its latest that couldn't read and the latest that left
+    /// something of that session unread were each more than
+    /// [`every::LEFT_WITHIN`] before it last saw the session
+    /// running, so every look that could have seen it leave read
+    /// all it needed.
+    fn watches(&self, sight: &Sight) -> bool {
+        let Ok(from) = sight.at.checked_sub(every::LEFT_WITHIN) else {
+            return false;
+        };
+        let read = |dark: Option<jiff::Timestamp>| dark.is_none_or(|dark| dark < from);
+        self.began.is_some_and(|began| began <= from) && read(self.dark) && read(sight.unread)
+    }
+}
 
 impl Ran {
+    fn lock(&self) -> MutexGuard<'_, Memo> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// Takes in each of `running`, the sessions seen running here
     /// at `now`, and lets none go: what a look does that
-    /// can't tell which session each hold last ran.
+    /// can't tell which session each hold last ran, or whose
+    /// reading of the presences came up short. A look further
+    /// from the one before it than [`LOOKS_APART`] is taken as
+    /// one that couldn't read ([`blind`](Self::blind)): what said
+    /// a session left may have come and gone in between.
     pub fn saw<'a>(&self, running: impl Iterator<Item = &'a str>, now: jiff::Timestamp) {
-        let mut seen = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut kept = self.lock();
+        kept.began.get_or_insert(now);
+        // A node that stopped looking read nothing meanwhile.
+        if (kept.last).is_some_and(|last| now.duration_since(last) > LOOKS_APART) {
+            kept.dark = Some(now);
+        }
+        kept.last = Some(now);
         for session in running {
-            seen.insert(session.to_owned(), now);
+            let fresh = Sight {
+                at: now,
+                went: None,
+                unread: None,
+                quest: None,
+            };
+            kept.sights.entry(session.to_owned()).or_insert(fresh).at = now;
         }
     }
 
     /// Takes in each of `running` as [`saw`](Self::saw) does, and
-    /// lets go each that neither runs so nor is among `last`, the
-    /// sessions the holds here last ran.
+    /// lets go each that neither runs so nor is among `kept`: the
+    /// sessions the holds here last ran, and those with a presence
+    /// here, however it stands.
     pub fn look<'a>(
         &self,
         running: impl Iterator<Item = &'a str> + Clone,
-        last: &HashSet<&str>,
+        kept: &HashSet<&str>,
         now: jiff::Timestamp,
     ) {
         self.saw(running.clone(), now);
         let runs: HashSet<&str> = running.collect();
-        let mut seen = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        seen.retain(|session, _| {
-            runs.contains(session.as_str()) || last.contains(session.as_str())
+        self.lock().sights.retain(|session, _| {
+            runs.contains(session.as_str()) || kept.contains(session.as_str())
         });
+    }
+
+    /// Marks the look at `now` as one that couldn't read all it
+    /// needed: what said a session left may have come and gone
+    /// unseen, so no session is watched that this node last saw
+    /// running before this look, at it, or within
+    /// [`every::LEFT_WITHIN`] after it.
+    pub fn blind(&self, now: jiff::Timestamp) {
+        let mut kept = self.lock();
+        kept.began.get_or_insert(now);
+        kept.dark = Some(now);
     }
 
     /// When this node last saw `session` running here, where a
@@ -393,9 +506,112 @@ impl Ran {
     /// ([`every::Gone::spoke`]).
     #[must_use]
     pub fn spoke(&self, session: &str) -> Option<jiff::Timestamp> {
-        let seen = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        seen.get(session).copied()
+        self.lock().sights.get(session).map(|sight| sight.at)
     }
+
+    /// Takes in the quest each of `working` names in its presence
+    /// here, a session and its quest, where that session is kept
+    /// here: a session hands over under its quest as it leaves, and
+    /// its presence, which names that quest, may be gone by the
+    /// look that reads the handover.
+    pub fn works_on<'a>(&self, working: impl Iterator<Item = (&'a str, &'a str)>) {
+        let mut kept = self.lock();
+        for (session, quest) in working {
+            if let Some(sight) = kept.sights.get_mut(session) {
+                sight.quest = Some(quest.to_owned());
+            }
+        }
+    }
+
+    /// The quest `session` last named in its presence here, where
+    /// it is kept here and named one.
+    #[must_use]
+    pub fn quest(&self, session: &str) -> Option<String> {
+        self.lock().sights.get(session)?.quest.clone()
+    }
+
+    /// The sessions kept here that are none of `judged`, those a
+    /// look judges gone and so reads the leaving of anyway: what is
+    /// left for that look to take the leaving of.
+    #[must_use]
+    pub fn unjudged(&self, judged: &[every::Gone]) -> Vec<String> {
+        let judged: HashSet<&str> = judged.iter().map(|one| one.session.as_str()).collect();
+        (self.lock().sights.keys())
+            .filter(|session| !judged.contains(session.as_str()))
+            .cloned()
+            .collect()
+    }
+
+    /// Keeps what the look at `now` saw of the leaving of `session`,
+    /// where it is kept here: what says it left beside its newest
+    /// carry's order, where a session leaving by that could still
+    /// have been running when this node last saw it so, and no
+    /// later than a session leaving at this look could say. One
+    /// kept before that still stands is kept as it is, with where
+    /// it started once that is marked, as a seat's is
+    /// ([`seats::Seats::leaves`]); one that stands no more, since
+    /// the session ran here after it, is let go. Where the look
+    /// left unread something that could say it left
+    /// ([`every::Leaving::unread`]), that is kept too: the
+    /// session is watched no more, until it is seen running long
+    /// enough after.
+    pub fn took(&self, session: &str, seen: &every::Leaving, now: jiff::Timestamp) {
+        use every::{LEFT_WITHIN, Left, by};
+        let mut kept = self.lock();
+        let Some(sight) = kept.sights.get_mut(session) else {
+            return;
+        };
+        if seen.unread {
+            sight.unread = Some(now);
+        }
+        let at = sight.at;
+        let was = sight.went.take().filter(|went| went.until >= at);
+        let left = (seen.beside.as_ref()).filter(|left| left.until >= at);
+        sight.went = match (left, was) {
+            (Some(left), Some(went)) => Some(Left {
+                until: went.until,
+                to: went.to.or_else(|| seats::named(left.to.as_ref())),
+            }),
+            (Some(left), None) => Some(Left {
+                until: left.until.min(by(now, LEFT_WITHIN)),
+                to: seats::named(left.to.as_ref()),
+            }),
+            (None, was) => was,
+        };
+    }
+
+    /// `seen`, what a look sees of the leaving of `session`, with
+    /// what is kept of it here: the later of what says it left and
+    /// what an earlier look kept, and whether it is watched, which
+    /// one not kept here is not.
+    #[must_use]
+    pub fn with_left(&self, session: &str, mut seen: every::Leaving) -> every::Leaving {
+        let kept = self.lock();
+        let Some(sight) = kept.sights.get(session) else {
+            return seen;
+        };
+        seen.watched = kept.watches(sight);
+        if let Some(went) = (sight.went.as_ref()).filter(|went| went.until >= sight.at) {
+            let said = seen.left.take();
+            let until = (said.as_ref()).map_or(went.until, |left| left.until.max(went.until));
+            let to = said.and_then(|left| left.to).or_else(|| went.to.clone());
+            seen.left = Some(every::Left { until, to });
+        }
+        seen
+    }
+}
+
+/// Whether a look that read no file of `session` in `handover`
+/// whose name ends in `ending`, its done file's or its start's
+/// mark's, left one unread there: something stands at that name,
+/// as a folder does or a file this account can't open, or whether
+/// anything does can't be told. Nothing there at all is read: no
+/// such file.
+#[must_use]
+pub fn unread_at(handover: &Path, session: &str, ending: &str) -> bool {
+    let named = handover.join(format!("{session}{ending}"));
+    fs::symlink_metadata(named)
+        .map_or_else(|error| error.kind() != io::ErrorKind::NotFound, |_| true)
 }
 
 /// The records `ended` makes, by key.

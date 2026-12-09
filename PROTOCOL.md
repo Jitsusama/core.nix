@@ -18378,18 +18378,38 @@ hosted session stays joined to does, so a session carried away that
 the node last saw running before what says it left ran out is kept
 as having left though its hold ends hours on; one seen running after
 that is noted ended with its hold, as before. The time is the node's
-own clock at the latest look that saw it so, kept in memory alone
-and taken in at every look, one that notes no end or can't read the
-carries among them. An end that says `own` alone
-was noted by a node older than `seen`, which took the hold's end as
-the session's last word, and is kept and told as it was noted:
-whoever purges by `own` asks for `seen` beside it. An end a node older
-than these noted says no `by`. `{"is": "unknown"}` is everything else:
-an id of no session here, another machine's session, one that left
-with no start marked, one that ended before the record began or less
-than ten minutes ago, and any session ended here where the node's last
-look couldn't read all the `end` kind needs, or while it can't read
-which sessions are parked as this is asked.
+own clock at the latest look that saw it so, kept in memory alone and
+taken in at every look, one that notes no end or can't read the
+carries among them. Such an end says `leaving` after those two only of
+a session the node watched: it saw the session running, and every look
+that could have seen it leave read all the `end` kind needs. What says
+a session left counts from a quarter of an hour before the node last
+saw it running, since a session writes its done file while it still
+runs; so the node's first look, its latest look that couldn't read or
+that came more than five minutes after the one before it, and the
+latest that found a done file or a start's mark of that session it
+couldn't read, must each be earlier than that. Each look that reads
+all of that takes what it sees of the leaving of every session it
+keeps that time of, a done file, the mark of a start elsewhere or
+another machine's word of it, and keeps it in memory with the time,
+for as long as the session runs there, has a presence there or is the
+last a hold there ran, and looks for a done file under the quest the
+session's presence last named once that presence is gone; so one that
+left after its carry's hour is kept as having left though what said so
+is cleared away before its hold ends. An end of any other session, one
+the node never saw running among them, says `own` and `seen` alone,
+judged by what the look that noted it could still read, as does every
+end a node that shares no quests notes, which reads no handover. An
+end that says `own` alone was noted by a node older than `seen`, which
+took the hold's end as the session's last word, and is kept and told
+as it was noted: whoever purges by `own` asks for `seen` and `leaving`
+after it. An end a node older than these noted says no `by`. `{"is":
+"unknown"}` is everything else: an id of no session here, another
+machine's session, one that left with no start marked, one that ended
+before the record began or less than ten minutes ago, and any session
+ended here where the node's last look couldn't read all the `end` kind
+needs, or while it can't read which sessions are parked as this is
+asked.
 
 What stands here is answered before what the record keeps, so a
 session that came back runs or is parked. Whoever purges what was held

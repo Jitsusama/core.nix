@@ -185,7 +185,7 @@ const TO_MOST: usize = 64;
 /// machine's name and no longer than one: the mark is a file any
 /// program of the seat's account writes, so nothing else of it is
 /// kept.
-fn named(to: Option<&String>) -> Option<String> {
+pub(super) fn named(to: Option<&String>) -> Option<String> {
     to.filter(|to| to.len() <= TO_MOST && crate::store::folders::safe(to).is_ok())
         .cloned()
 }
