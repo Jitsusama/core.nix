@@ -689,3 +689,93 @@ fn a_first_look_exactly_a_quarter_hour_before_the_sighting_watches_nothing() {
     ran.saw(["0e97"].into_iter(), minutes_on(16));
     assert!(watched(&ran, "0e97"), "a minute on it was");
 }
+
+/// `ran` after a look every four minutes from `from` minutes on to
+/// `to`, each seeing `running`.
+fn looks_on(ran: &Ran, running: &[&str], from: i64, to: i64) {
+    for minutes in (from..=to).step_by(4) {
+        ran.saw(running.iter().copied(), minutes_on(minutes));
+    }
+}
+
+// Our round on the word `leaving`
+// (council-20261209T033502624-000038, F12 and F26): the rule of
+// times at its edges, by times said here and not a clock's. A look
+// that couldn't read, or left the session's done file unread, takes
+// the word where it was no earlier than a quarter of an hour before
+// the sighting, and not a millisecond before that.
+#[test]
+fn a_session_is_watched_only_past_a_quarter_hour_from_what_went_unread() {
+    let milli = jiff::SignedDuration::from_millis(1);
+    let dark = |at: jiff::Timestamp| {
+        let ran = Ran::default();
+        looks_on(&ran, &[], -60, 12);
+        ran.blind(at);
+        ran.saw(["0e9d"].into_iter(), minutes_on(15));
+        watched(&ran, "0e9d")
+    };
+    assert!(
+        !dark(minutes_on(0)),
+        "a look that couldn't read, a quarter hour before"
+    );
+    assert!(dark(minutes_on(0) - milli), "one a millisecond earlier");
+
+    let unread = every::Leaving {
+        unread: true,
+        ..every::Leaving::default()
+    };
+    let left = |at: jiff::Timestamp| {
+        let ran = Ran::default();
+        looks_on(&ran, &["0e9d"], -60, 12);
+        ran.took("0e9d", &unread, at);
+        ran.saw(["0e9d"].into_iter(), minutes_on(15));
+        watched(&ran, "0e9d")
+    };
+    assert!(
+        !left(minutes_on(0)),
+        "a done file unread, a quarter hour before"
+    );
+    assert!(left(minutes_on(0) - milli), "one a millisecond earlier");
+    assert!(
+        !watched(&Ran::default(), "0e9d"),
+        "nor a session never seen"
+    );
+}
+
+// The same round: two looks five minutes apart both watch, and a
+// look a millisecond further from the one before it read nothing
+// meanwhile.
+#[test]
+fn a_look_more_than_five_minutes_after_the_one_before_it_watched_nothing_meanwhile() {
+    let seen = |late: i64| {
+        let ran = Ran::default();
+        looks_on(&ran, &["0e9e"], -60, 16);
+        let then = minutes_on(21) + jiff::SignedDuration::from_millis(late);
+        ran.saw(std::iter::empty(), then);
+        watched(&ran, "0e9e")
+    };
+    assert!(seen(0), "a look five minutes after the one before");
+    assert!(!seen(1), "one a millisecond later than that");
+}
+
+// The same round (F13): what is kept of a session is let go once
+// nothing names it, a look that left its done file unread among it,
+// so one seen running again is watched afresh from that sighting:
+// what the node knew against it before is not kept. The protocol
+// says so beside the word.
+#[test]
+fn a_session_let_go_and_seen_again_is_watched_afresh() {
+    let ran = Ran::default();
+    looks_on(&ran, &[], -80, -60);
+    ran.look(["0e9f"].into_iter(), &HashSet::new(), minutes_on(-56));
+    let unread = every::Leaving {
+        unread: true,
+        ..every::Leaving::default()
+    };
+    ran.took("0e9f", &unread, minutes_on(-52));
+    assert!(!watched(&ran, "0e9f"), "its done file unread");
+    ran.look(std::iter::empty(), &HashSet::new(), minutes_on(-52));
+    assert_eq!(ran.spoke("0e9f"), None, "let go once nothing names it");
+    ran.look(["0e9f"].into_iter(), &HashSet::new(), minutes_on(-48));
+    assert!(watched(&ran, "0e9f"), "seen again, and watched from then");
+}

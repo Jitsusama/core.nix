@@ -55,7 +55,8 @@ fn stand_in(path: &Path) -> Arc<Mutex<Vec<Value>>> {
 /// reads, `0c70` by `own`, `seen` then `leaving`, as a node says of
 /// a session it watched, `0c71` by `own` then `seen` and no more,
 /// as it says of one it didn't, `0c72` so as this is asked, `0c73`
-/// by `own` then `leaving`, any other as
+/// by `own` then `leaving`, `0c74` by `own`, `seen` then a word
+/// that is no rule of these, any other as
 /// not known, `0c9a` left out of its answer, and an ask naming
 /// `0bad` or `0zad` refused.
 fn node(asked: &Value) -> Value {
@@ -109,6 +110,7 @@ fn node(asked: &Value) -> Value {
                 "0c71" => json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen"]}),
                 "0c72" => json!({"is": "ended", "since": now, "by": ["own", "seen"]}),
                 "0c73" => json!({"is": "ended", "since": LONG_AGO, "by": ["own", "leaving"]}),
+                "0c74" => json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen", "later"]}),
                 ended if ended.starts_with("0f") => {
                     json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen", "leaving"]})
                 }
@@ -346,6 +348,7 @@ fn one_session_that_keeps_among_ended_ones_keeps_the_tree() {
         ("0c5d", "rules"),
         ("0c5e", "rules"),
         ("0c5f", "rules"),
+        ("0c74", "rules"),
         ("0c99", "unknown"),
         ("0c9a", "unknown"),
     ];
@@ -372,7 +375,7 @@ fn one_session_that_keeps_among_ended_ones_keeps_the_tree() {
     let counts = lines.pop().expect("the counts");
     assert_eq!(
         (&counts["claims"], &counts["free"], &counts["lesser"]),
-        (&json!(49), &json!(1), &json!(3))
+        (&json!(52), &json!(1), &json!(3))
     );
     for line in lines {
         let claim = line["claim"].as_str().expect("its claim");
