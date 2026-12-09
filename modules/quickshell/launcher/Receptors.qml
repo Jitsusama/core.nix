@@ -32,9 +32,11 @@ Provider {
     what: Words.of("receptors").what
 
     // With nothing listed because no node answers, the place stepped into
-    // says that, rather than that no receptor is listed.
+    // says that, rather than that no receptor is listed; and with some not
+    // answering, that none is listed by those that do, so its drawer at
+    // home never says there are none flat beside a side naming a node gone.
     collection: Words.collection("receptors",
-        unheardAll ? { empty: Words.of("receptors", "silent").empty } : {})
+        emptyState === "" ? {} : { empty: Words.of("receptors", emptyState).empty })
 
     // The realms this machine's nodes run, as its mycelium configuration
     // names them (home.nix), each node's socket by its realm's name.
@@ -220,18 +222,27 @@ Provider {
     // so on (ReceptorRows.js's unheard), a line each: a string, which says
     // it changed only as the realms do, where a list would at every record.
     readonly property string unheard: Listed.unheard(silentRealms, records).join("\n")
-    // Whether that's every realm this machine runs, so nothing is listed.
-    readonly property bool unheardAll: realms.length > 0
-        && unheard.split("\n").length === realms.length && unheard !== ""
+    // Those realms as a list, made again only as that string changes.
+    readonly property var unheardRealms: unheard === "" ? [] : unheard.split("\n")
+    // Which sentence for holding none that leaves the place saying
+    // (ReceptorRows.js's emptyState).
+    readonly property string emptyState: Listed.emptyState(unheardRealms.length, realms.length)
     // Home's row says it again as a node goes or answers with none listed.
     onUnheardChanged: changed()
+    // What the head says of Receptors while it's entered, where a find's
+    // count is (Launcher.qml reads it), as Windows says its daemon isn't
+    // answering: the realms no row speaks for. Beside a realm that lists
+    // any, nothing inside said a node was gone, which home's row had just
+    // said (a council, 2026-12-09).
+    readonly property string pressing: Listed.unheardSaid(
+        { unheard: unheardRealms, realms: realms.length }, Words.of("receptors").said ?? {})
 
     // "1 failing, 5 reading, 1 quiet", those that want a look first, then
     // each realm whose node isn't answering with no row to say so on.
     function counted() {
         const said = Words.of("receptors").said ?? {};
         const told = Listed.counted(provider.records, said, {
-            unheard: unheard === "" ? [] : unheard.split("\n"), realms: realms.length });
+            unheard: unheardRealms, realms: realms.length });
         return told !== "" ? told : "empty";
     }
 
@@ -239,8 +250,9 @@ Provider {
     // right: a place's count gives way to its word for holding none while
     // it holds nothing (PlaceRow.js's side), so said only where it's asked
     // how many it holds, a realm whose node was never there still read
-    // "none" on the screen (a council, 2026-12-09).
+    // "none" on the screen (a council, 2026-12-09). None listed is no row
+    // made, so a record naming no source, which makes none, doesn't count.
     function homeSays() {
-        return records.length === 0 && unheard !== "" ? counted() : null;
+        return !records.some(Listed.sourced) && unheard !== "" ? counted() : null;
     }
 }
