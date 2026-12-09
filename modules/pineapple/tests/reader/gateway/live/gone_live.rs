@@ -47,8 +47,8 @@ fn gone_live(home: &Path, shadowed: u64, live: u64) {
 
 /// Whether a live reader, over twelve more asks of the gateway with an
 /// alert gone live a minute ago, which is some rounds past the one that
-/// sends, sent Joel's phone once and kept two lines of it, the one
-/// in shadow unsent and then the live one sent; and what it sent, kept
+/// sends, sent Joel's phone once and left two lines kept of it, the one
+/// in shadow unsent and then the live one sent; and what was sent, kept
 /// and said. With `unkept`, no line was kept of it in shadow before, as
 /// where no reader was there then, so the reader meets both untold.
 fn told_the_live_one_alone(unkept: bool) -> (bool, String) {

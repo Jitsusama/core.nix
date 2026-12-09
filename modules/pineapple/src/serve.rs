@@ -3,9 +3,10 @@
 //! serves them on its socket in the shell's daemon interface
 //! (docs/daemons.md), for Needs You; it takes Joel's presses back as
 //! asks (src/acts.rs), only from his shell (src/peer.rs); and as a row
-//! first appears, it sends a notice that knocks even in a call, and
-//! closes it once the row stops standing, resumed or left, so Joel's
-//! alarm doesn't outlive what it was about. A notice that couldn't be
+//! first appears, or goes live where it stood in shadow, it sends a
+//! notice that knocks even in a call, and closes it once the row stops
+//! standing, resumed or left or gone back into shadow, so Joel's alarm
+//! doesn't outlive what it was about. A notice that couldn't be
 //! sent, as while the notices server starts again, is sent again every
 //! few looks for two minutes, so a stop said then still knocks.
 //!
@@ -20,9 +21,11 @@
 //! sessions there too; a machine slow to answer never holds up a row.
 //!
 //! While the safe word is in shadow, every stop and alert is too, and
-//! the daemon serves none of them and sends no notice: it writes each row
-//! it would have shown, once, to would-tell.jsonl, with the message it
-//! would send to Joel's own Slack, which nothing sends yet either.
+//! the daemon serves none of them and sends no notice. It writes each
+//! row down in would-tell.jsonl as it first appears, in shadow or live,
+//! and again as it goes from one to the other, with the message for
+//! Joel's own Slack, which a live reader tells his phone of a live row
+//! from (src/bin/pineapple-slack/alerts.rs).
 //!
 //! Long because the cases of a notice tried again drive its private look
 //! with a clock of their own, so they live beside it, as does the case of
