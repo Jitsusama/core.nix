@@ -3,8 +3,10 @@
 //! says of it to the machine it relays an arrival to, and what the
 //! node an arrival is relayed to keeps of it in its own book; and
 //! what a node keeps of a word no proof stands behind, where its own
-//! carry of that session says the same.
+//! carry of that session says the same; and what a node names of a
+//! session it brings back itself once its carry failed.
 
+use super::carry_failed::{carried_on, carry_fails};
 use super::far::{skiff_asking_tern, tern_keeping_what_it_is_asked};
 use super::makers::{BESIDE, Keeps, MAKER, a_room, declaring_none, relayed_as};
 use super::*;
@@ -420,4 +422,42 @@ async fn a_room_keeps_an_unproved_starter_its_own_carry_kept_and_a_proved_ends_o
             "a proved end's word stands over the room's own line: {left}"
         );
     }
+}
+
+// A session this node brings back itself, once the carry it carried
+// on failed with nothing started where it went, ran here again in a
+// hold booked as a new start, the starter its carry's line kept read
+// by nothing: its next carry left naming none, or the cell that
+// asked the failed one.
+#[tokio::test]
+async fn a_session_brought_back_after_its_carry_failed_keeps_the_starter_it_left_with() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "HARBOR");
+    // Its carry's line as this node kept it, naming who started the
+    // hold the session ran in here then.
+    let kept = fs::read_to_string(&skiff.carries).expect("its carries are kept");
+    let mut line: Value = serde_json::from_str(kept.trim()).expect("one carry's line");
+    line["starter"] = json!("OSPREY");
+    fs::write(&skiff.carries, format!("{line}\n")).expect("its carries are kept");
+    let failing = carry_fails(&skiff, (&session, began), "HARBOR", ("push", "it failed"));
+    tokio::pin!(failing);
+    let given = holder_given(dir.path(), &mut failing).await;
+    let held = given_after(&given, "--id").to_owned();
+    let mut let_go = LetGo::default();
+    let (holder, program) = holds_for_real(&dir.path().join("held"), &held);
+    let_go.0.extend([holder, program]);
+    tokio::time::timeout(PATIENCE, failing)
+        .await
+        .expect("it ends once its start is held");
+    let (_, relayed, left) = left_last(dir.path(), &mut 0);
+    assert_eq!(
+        (relayed, left),
+        (Value::Null, json!("OSPREY")),
+        "the start that brings it back is booked naming the starter its carry's line kept"
+    );
+    assert_eq!(
+        skiff.starts.starters().of(&skiff.machine, &held),
+        Some("OSPREY"),
+        "so the book names that cell the starter of the hold it runs in again"
+    );
 }
