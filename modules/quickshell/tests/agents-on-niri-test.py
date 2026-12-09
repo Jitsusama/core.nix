@@ -5885,6 +5885,35 @@ def answered_once(shell: Shell, inbox: Path, steered: set[Path]) -> list[Path]:
     return told
 
 
+def answered_again(shell: Shell, inbox: Path, before: set[Path], wants: Json) -> list[Json]:
+    """Raise the cell's next ask under the first's id and answer it, giving what reached it.
+
+    The harness keeps a want's id through every ask of its kind, so an ask raised while the
+    first stood is said under the first's id: his answer to it goes, where it was refused as
+    his second to the first.
+    """
+    again = {**cast("Json", wants["ask"]), "question": "Which now?"}
+    next_wants = {**wants, "said": "Which now?", "ask": again}
+    lay("CHOOSE", "Choosing Quest", {"state": "listening", "busy": False, "wants": next_wants})
+    shell.launcher_until(
+        lambda shown: (
+            shown["asking"]
+            and "Which now?" in "".join((shown["talks"] or [{}])[0].get("answers") or [])
+        )
+    )
+    shell.send_chars("left")
+    shell.launcher_until(lambda shown: shown["typed"] == "left")
+    shell.send_key("ret")
+    deadline = time.monotonic() + 10
+    while not (later := sorted(set(inbox.glob("*.json")) - before)):
+        assert time.monotonic() < deadline, (
+            f"his answer to its next ask under the same id never reached its inbox,"
+            f" the foot {shell.showing()['footer']!r}"
+        )
+        time.sleep(0.1)
+    return [cast("Json", json.loads(one.read_text())) for one in later]
+
+
 def test_a_talk_to_an_asking_cell_shows_its_question_and_answers_it_from_return(
     shell: Shell,
 ) -> None:
@@ -5954,6 +5983,10 @@ def test_a_talk_to_an_asking_cell_shows_its_question_and_answers_it_from_return(
         said = json.loads(told[0].read_text())
         assert (said["act"], said["value"], said["from"]) == ("answer", "right", "joel"), said
         assert said["want"] == f"question@{since}", said
+        later = answered_again(shell, inbox, steered | set(told), wants)
+        assert [(one["value"], one["want"]) for one in later] == [("left", f"question@{since}")], (
+            later
+        )
     finally:
         (PRESENCE / "choose.json").unlink(missing_ok=True)
         for one in set(inbox.glob("*.json")) - steered:
