@@ -16257,6 +16257,7 @@ fn begins(command: &[String]) -> String {
 #[cfg(test)]
 mod tests {
     // The tests past this file's, by area, a file each.
+    mod copies_alone;
     mod other_words_narrowed;
     mod other_words_paced;
 
