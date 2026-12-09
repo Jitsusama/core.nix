@@ -213,3 +213,29 @@ async fn a_telling_on_a_whole_reading_says_nothing_of_a_short_one_in_the_log() {
         "the log says nothing of a short reading"
     );
 }
+
+// A short reading whose lead a session the node did read answers
+// to lost its one test with the notice's old words (council
+// 000061). The lead alone is told, as one the node did not check.
+#[tokio::test(start_paused = true)]
+async fn a_lead_a_read_session_answers_to_on_a_short_reading_is_told_as_unchecked() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    shared
+        .store
+        .start_here("0c28", presence("0c28", "LEAD01"), true);
+    short(&shared, &holdings);
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
+    assert_eq!(to, ["peer.lead01"], "the lead it named, alone");
+    assert!(
+        said[0]
+            .1
+            .contains("so it did not check that a session answers to that orchestrator"),
+        "it says what it left undone: {}",
+        said[0].1
+    );
+}
