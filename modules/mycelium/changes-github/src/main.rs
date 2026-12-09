@@ -9,10 +9,12 @@
 //! GitHub broker, at its socket in the runtime folder, and ends itself
 //! inside the minute the reader gives it (the library's asking.rs). The
 //! changes of an owner `CHANGES_GITHUB_THROUGH_GH` names, a comma or a
-//! space between each, are asked after with gh's own sign-in instead, as repos asks
-//! after the repositories GitHub's App can't see: gh is the one
-//! `CHANGES_GITHUB_GH` names, or the `gh` on its path, asked afresh each
-//! reading, its token held in memory alone.
+//! space between each, are asked after with gh's own sign-in instead,
+//! as repos asks after the repositories GitHub's App can't see: gh is
+//! the one `CHANGES_GITHUB_GH` names, or the `gh` on its path, asked
+//! afresh each reading, its token held in memory alone. Where both ask,
+//! the broker has half the reading's time, so a slow broker never costs
+//! gh's units theirs.
 //!
 //! It takes the shape every command of ours does (docs/commands.md),
 //! through the terminal kit.
@@ -24,7 +26,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Instant;
 
-use changes_github::asking::{Asker, LEAST, TIME};
+use changes_github::asking::{Asker, LEAST, NO_GH_TOKEN_IN_TIME, TIME};
 use changes_github::ending::ending;
 use changes_github::open::Open;
 use changes_github::read::{Reading, read};
@@ -140,20 +142,23 @@ fn reading() -> Result<(), Failure> {
     let (by_gh, by_app): (Vec<Unit>, Vec<Unit>) =
         units.into_iter().partition(|unit| owned(unit, &owners));
     let asked_app = !by_app.is_empty() || by_gh.is_empty();
-    let mut app = Asker::new(socket, TIME, LEAST);
+    // Where gh asks too, the broker's asking leaves it half the time.
+    let app_time = if by_gh.is_empty() { TIME } else { TIME / 2 };
+    let mut app = Asker::new(socket, app_time, LEAST);
     let mut reading = Reading::default();
     if asked_app {
         reading = reading_of(by_app, &Open::file(&state), &mut app);
     }
     if !by_gh.is_empty() {
         let gh = env::var_os("CHANGES_GITHUB_GH").unwrap_or_else(|| "gh".into());
-        // The broker's asking may have spent some of the reading's time.
+        // The broker's asking may have spent up to half the reading's time.
         let mut signed_in = Asker::through(
             move || gh::token(gh::command(&gh)).map_err(NoToken::elsewhere),
             |token, query| github::post(github::GRAPHQL, token, query),
             TIME.saturating_sub(began.elapsed()),
             LEAST,
-        );
+        )
+        .untokened(NO_GH_TOKEN_IN_TIME);
         let kept = state.join("open-through-gh.json");
         reading = reading.and(reading_of(by_gh, &kept, &mut signed_in));
     }

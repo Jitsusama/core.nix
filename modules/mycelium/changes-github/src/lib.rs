@@ -17,9 +17,10 @@
 //! for every ten units (query.rs). A repository the
 //! App isn't installed on answers as one that isn't there, and its unit
 //! is refused as such, unless its owner is one the machine reads with
-//! gh's own sign-in instead (main.rs), as repos reads those. The asking keeps to a time of its own inside the
-//! minute the reader gives the program (asking.rs), so a GitHub that is
-//! slow costs the units still unasked and never those it answered.
+//! gh's own sign-in instead (main.rs), as repos reads those. The asking
+//! keeps to a time of its own inside the minute the reader gives the
+//! program (asking.rs), so a GitHub that is slow costs the units still
+//! unasked and never those it answered.
 //!
 //! A line says only what mycelium keeps of a change (change.rs): where
 //! it stands, never its title, its words or who wrote them. What is said
