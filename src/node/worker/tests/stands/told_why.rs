@@ -504,7 +504,7 @@ async fn a_notice_says_on_whose_word_a_seat_answered_to_the_cells_it_is_told() {
                  passes it no hold, reads it as the id of the record `mycelium holds` \
                  prints first; where that command says `the hold this runs in wasn't \
                  read of its node`, which it says on its error output and still ends \
-                 well, any record it prints is another hold's, and that reader can't \
+                 well, any record it prints may be another hold's, and that reader can't \
                  tell its own. One left neither was told of no hold and can't tell \
                  its own either."
             ),
@@ -760,8 +760,8 @@ async fn a_lead_that_is_the_books_only_cell_is_told_the_book_names_it_too() {
 // seat's own, so it read as the node's record vouching for a name
 // the session took. The notice names the orchestrator, on a whole
 // reading as on a short one, and says what the book's word rests
-// on: an address the session that asked for the start went by or
-// named, which is a session's word too.
+// on: the word of whoever asked for the start, a session or the
+// person, or what a carry of its session kept (000085).
 #[tokio::test(start_paused = true)]
 async fn a_notice_names_the_orchestrator_the_book_names_and_what_the_book_rests_on() {
     for cut in [false, true] {

@@ -275,8 +275,10 @@ impl Seat<'_> {
     /// hold, so it can't tell its own. A reader that can't, as
     /// none can where the hold is no id the node repeats or where
     /// its node was asked none or answered it none, which the
-    /// command says on its error output, ending well and printing
-    /// only other holds, reads only that a session, which may be
+    /// command says on its error output, ending well, what it then
+    /// prints being other holds or, where the account that asks is
+    /// its node's own, its own among them unmarked, reads only that
+    /// a session, which may be
     /// its own, answered to its address. Nothing where there is
     /// none.
     pub(super) fn itself(&self, seat: &Holding, cells: &BTreeSet<String>, of: &str) -> String {
@@ -314,8 +316,8 @@ impl Seat<'_> {
              it no hold, reads it as the id of the record `mycelium holds` prints first; \
              where that command says `the hold this runs in wasn't read of its node`, \
              which it says on its error output and still ends well, any record it prints \
-             is another hold's, and that reader can't tell its own. One left neither was \
-             told of no hold and can't tell its own either.",
+             may be another hold's, and that reader can't tell its own. One left neither \
+             was told of no hold and can't tell its own either.",
             crate::hold::HELD_SAID,
             crate::hold::start::WORKER_SOCKET_SAID
         )
@@ -416,6 +418,8 @@ mod tests {
     // said the first record it then prints is another's: it
     // prints none where the account holds nothing, and nothing said
     // its words come on the error output of a run that ends well.
+    // It said after that each record then printed is another's,
+    // which our council on it (000088) found untrue off a room.
     #[test]
     fn a_reader_is_told_where_the_command_says_its_hold_was_not_read_and_what_it_prints() {
         let said = of_itself("5e551011");
@@ -424,9 +428,28 @@ mod tests {
             said.contains(
                 "where that command says `the hold this runs in wasn't read of its node`, \
                  which it says on its error output and still ends well, any record it \
-                 prints is another hold's, and that reader can't tell its own."
+                 prints may be another hold's, and that reader can't tell its own."
             ),
             "it says where the words come and what is printed then: {said}"
+        );
+    }
+
+    // Our council on those words (000088, F1, F15 and F17): the
+    // command says them off a room too, where the account that
+    // asks is its node's own and the folder it lists holds the
+    // reader's own hold, so a record printed under them may be
+    // the reader's own, and the notice said each is another's.
+    #[test]
+    fn a_record_printed_where_the_hold_was_not_read_may_be_the_readers_own() {
+        let said = of_itself("5e551011");
+
+        assert!(
+            said.contains("any record it prints may be another hold's, and that reader"),
+            "it says what may be, not what is: {said}"
+        );
+        assert!(
+            !said.contains("is another hold's"),
+            "and of no record that it is another's: {said}"
         );
     }
 
