@@ -152,6 +152,77 @@ function placeOf(session, made, wheres) {
     return "";
 }
 
+// What may round a place's name in his words and is no part of it.
+const ROUND_PLACE = /^[("'`[<]+|[)\]>"'`.,;:!?]+$/gu;
+
+// A zone's //path as he may type one: its steps plain and two or more, so a
+// comment's "//TODO" in his words names none.
+const ZONE_SAID = /^\/\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)+$/u;
+
+// The word a repository's name would be, after the "in" at `at` of `words`.
+function inWhat(words, at) {
+    const next = String(words[at + 1] ?? "");
+    return next.toLowerCase() === "the" ? String(words[at + 2] ?? "") : next;
+}
+
+// The most places the shell lists (launcher/Wheres.js's MOST_PLACES): a list
+// that long may be cut short of the zone he names, so the node is left to
+// say whether it's one.
+const MOST_LISTED = 2000;
+
+// A zone's //path's last step, which the node also takes for its name.
+function lastStep(zone) {
+    return String(zone).split("/").pop();
+}
+
+// What his words name as the place a start begins at, `{ place, named, near
+// }`: `named` what they said, "" for nothing; `place` the one of `wheres`
+// (Cloud.js's wheres, each `{ start }`) that is, "" where none is; and
+// `near`, where none is, the one zone listed that ends as his does, "" for
+// none or several. His words name the first of them that is a zone's
+// //path, wherever it stands, else a repository of `wheres` right after
+// "in", since a plain word is a place's name only by that list. The node
+// starts only at a place it lists (KP0L6A [9aba57d9]), a zone never checked
+// out here among them, so a //path not among `wheres` is no place, unless
+// they are as many as are ever `listed` and may be cut short of it. Said
+// over Slack, a start whose words named its zone's //path outright was told
+// to say which repository (Joel's, 2026-12-09 22:58Z).
+function placeSaid(text, wheres, listed) {
+    const words = String(text ?? "").trim().split(BETWEEN)
+        .map(word => word.replace(ROUND_PLACE, ""));
+    const starts = (Array.isArray(wheres) ? wheres : []).map(row => String(row.start));
+    const zone = words.find(word => word.startsWith("//")
+        && (ZONE_SAID.test(word) || starts.includes(word)));
+    if (zone !== undefined) {
+        if (starts.includes(zone) || listed >= MOST_LISTED) {
+            return { place: zone, named: zone, near: "" };
+        }
+        const alike = starts.filter(one => one.startsWith("//")
+            && lastStep(one) === lastStep(zone));
+        return { place: "", named: zone, near: alike.length === 1 ? alike[0] : "" };
+    }
+    const repos = starts.filter(one => !one.startsWith("//"));
+    for (let at = 0; at < words.length; at += 1) {
+        const said = words[at].toLowerCase() === "in" ? inWhat(words, at).toLowerCase() : "";
+        const repo = repos.find(one => said !== "" && one.toLowerCase() === said);
+        if (repo !== undefined) {
+            return { place: repo, named: repo, near: "" };
+        }
+    }
+    return { place: "", named: "", near: "" };
+}
+
+// The place a start begins at, as placeSaid gives one: the one his words
+// name, his choice said outright; where they name none, the one placeOf
+// works out from the `session` it's said over and the starts he `made`; and
+// where they name one that's no place listed, none, never somewhere else he
+// didn't say.
+function placeBy({ text, session, made }, wheres, listed) {
+    const said = placeSaid(text, wheres, listed);
+    return said.named !== "" ? said
+        : { place: placeOf(session, made, wheres), named: "", near: "" };
+}
+
 // Where a session works as it stood when read, `{ cwd, repo }` of its
 // `presence`, null for none: kept at his Return, since a session writes its
 // own presence and one that moved between his Return and the ask chose which
@@ -178,14 +249,17 @@ function failed(ahead) {
 // through an ask that fails). They are `coming` while asked for or never yet
 // asked, and `none` once an ask is answered with no place: read as coming for
 // good, the foot said a cell starts where nothing would (a council,
-// 2026-12-09).
-function aheadOf(place, over, { places, asking: stillAsked, asked, unlisted }) {
+// 2026-12-09). With no place, it keeps what his words `named` that isn't one
+// and the listed zone `near` it (placeSaid's).
+function aheadOf(place, over, { places, asking: stillAsked, asked, unlisted, named, near }) {
     const listed = places > 0;
     const why = listed ? "" : String(unlisted ?? "");
     const unheard = !listed && why === "";
     const coming = stillAsked === true || (unheard && asked !== true);
-    return { place: String(place ?? ""), over: over === true, listed, coming,
-        none: unheard && !coming, unlisted: why };
+    const at = String(place ?? "");
+    return { place: at, over: over === true, listed, coming,
+        none: unheard && !coming, unlisted: why,
+        named: at === "" ? String(named ?? "") : "", near: at === "" ? String(near ?? "") : "" };
 }
 
 // What a start goes by where nothing says how the places stood: no place, and
@@ -239,7 +313,10 @@ function askedAt(kept, { offers, anyway }, now) {
 // over a session's window while he was over one, he had nothing left to try
 // (Joel's first start, 2026-12-09, over a hosted session, whose folder is his
 // home).
-function saidAhead(place, { coming, listed, over, none }, words) {
+// Where his words named a place that's none listed, it says that, and the
+// listed zone near it where there's one, ahead of anything about a session:
+// he said where, so what he needs is the name that would have worked.
+function saidAhead(place, { coming, listed, over, none, named, near }, words) {
     if (place !== "") {
         return String(words?.startsIn ?? "").replace("{place}", () => place);
     }
@@ -249,7 +326,18 @@ function saidAhead(place, { coming, listed, over, none }, words) {
     if (!listed) {
         return String((none ? words?.startsNone : words?.startsUnlisted) ?? "");
     }
+    if (String(named ?? "") !== "") {
+        return unlistedSaid(words?.startsUnknown, words?.startsUnknownNear, { named, near });
+    }
     return String((over ? words?.startsUnread : words?.startsNowhere) ?? "");
+}
+
+// That the place his words `named` is none listed, in `plain`, or in
+// `offering` where a listed zone is `near` it.
+function unlistedSaid(plain, offering, { named, near }) {
+    const close = String(near ?? "");
+    return String((close === "" ? plain : offering) ?? "")
+        .replace("{place}", () => String(named)).replace("{near}", () => close);
 }
 
 // Why a start with no place to begin at didn't start, as the void is told it,
@@ -257,9 +345,10 @@ function saidAhead(place, { coming, listed, over, none }, words) {
 // that none is listed where the node answered with `none`, that they weren't
 // heard in time where they were still `coming` as its patience ran out (said
 // over a session, it blamed a session weighed against no list: a council,
-// 2026-12-09), else, said `over` a session, that it works in no place listed,
-// else that it was said over none.
-function whyNowhere({ over, unlisted, none, coming }, words) {
+// 2026-12-09), that the place his words `named` is none listed, and which
+// zone is `near` it, else, said `over` a session, that it works in no place
+// listed, else that it was said over none.
+function whyNowhere({ over, unlisted, none, coming, named, near }, words) {
     if (String(unlisted ?? "") !== "") {
         return String(words?.startUnlisted ?? "").replace("{why}", () => String(unlisted));
     }
@@ -268,6 +357,9 @@ function whyNowhere({ over, unlisted, none, coming }, words) {
     }
     if (coming) {
         return String(words?.startUnheard ?? "");
+    }
+    if (String(named ?? "") !== "") {
+        return unlistedSaid(words?.startUnknown, words?.startUnknownNear, { named, near });
     }
     return String((over ? words?.startUnread : words?.startUnplaced) ?? "");
 }

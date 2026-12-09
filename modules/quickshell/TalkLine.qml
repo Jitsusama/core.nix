@@ -393,15 +393,17 @@ Scope {
     function worksAt(over) {
         return Starts.worked(over === null ? null : agents()?.heldAt(over.to)?.presence);
     }
-    // The place a start said over a session working at `worked` (worksAt's, or null)
-    // begins at, "" for none (TalkStarts.js's placeOf): where that session works, else
-    // where he last started work from Start New Work.
-    function placeFor(worked) {
+    // The place a start of the words `text`, said over a session working at `worked`
+    // (worksAt's, or null), begins at (TalkStarts.js's placeBy, `{ place, named, near
+    // }`): the one his words name, else where that session works, else where he last
+    // started work from Start New Work; none where his words name one that isn't
+    // listed, kept with the listed zone near it.
+    function placeFor(worked, text) {
         const door = agents();
         if (door === null)
-            return "";
-        return Starts.placeOf(worked, door.sproutsMade,
-            Cloud.wheres(door.startWheres(), door.startPlaces));
+            return { place: "", named: "", near: "" };
+        return Starts.placeBy({ text, session: worked, made: door.sproutsMade },
+            Cloud.wheres(door.startWheres(), door.startPlaces), door.startPlaces.length);
     }
     // What the foot says over a line that begins a start: that Return starts it and
     // where, since the place is worked out and none of it typed, and said over a session
@@ -414,16 +416,17 @@ Scope {
     readonly property string startsSaid: startAhead === null ? ""
         : Starts.saidAhead(startAhead.place, startAhead, said)
     readonly property var startAhead: starts && agents() !== null
-        ? aheadFor(session, worksAt(session)) : null
-    // What the foot goes by for a start said over `over`, a session working at `worked`
-    // (TalkStarts.js's aheadOf): its place and how the places stand as Agents holds them
-    // now. They count as asked once the line has heard an ask of them answered
+        ? aheadFor(session, worksAt(session), prompt.text) : null
+    // What the foot goes by for a start of the words `text` said over `over`, a session
+    // working at `worked` (TalkStarts.js's aheadOf): its place and how the places stand
+    // as Agents holds them now. They count as asked once the line has heard an ask of them answered
     // (placesAnswered), and as asked for only where the ask isn't the foot's own again
     // over a failure (placesRetried).
-    function aheadFor(over, worked) {
+    function aheadFor(over, worked, text) {
         const door = agents();
-        return Starts.aheadOf(placeFor(worked), over !== null, {
-            places: door.startPlaces.length,
+        const at = placeFor(worked, text);
+        return Starts.aheadOf(at.place, over !== null, {
+            named: at.named, near: at.near, places: door.startPlaces.length,
             asking: door.startPlacesAsking && !placesRetried,
             asked: door.startPlacesAsked || placesAnswered,
             unlisted: door.startPlacesUnlisted });
@@ -455,11 +458,11 @@ Scope {
         }
     }
     // The start Returned on the line, until the void is told how it went: `{ to, since,
-    // sent, seed, over, worked, ahead, asked, held, machine }`, whom it's told, when he
-    // said it, his words with what went with them as the void is told them and as the
-    // cell is seeded with them, the pi session he said it over and where that worked as
-    // he pressed (worksAt), what the foot went by then (startAhead), whether Agents was
-    // asked yet, and the hold it started under
+    // text, sent, seed, over, worked, ahead, asked, held, machine }`, whom it's told, when
+    // he said it, his words as typed, which may name its place, and with what went with
+    // them as the void is told them and as the cell is seeded with them, the pi session
+    // he said it over and where that worked as he pressed (worksAt), what the foot went
+    // by then (startAhead), whether Agents was asked yet, and the hold it started under
     // and the machine that holds it, "" until it has; null while none is. One at a time,
     // as Agents starts one at a time.
     property var start: null
@@ -482,7 +485,8 @@ Scope {
         // link's offered words are read. The void is still told every row, as it was
         // sent them (a council, 2026-12-09).
         const seed = Said.said(text, Starts.seedRows(shownRows));
-        start = { to: hears, since, sent, seed, over: session, worked: worksAt(session),
+        start = { to: hears, since, text, sent, seed, over: session,
+            worked: worksAt(session),
             ahead: startAhead, asked: false, held: "", machine: "" };
         saidHere = [Object.assign(Said.begun(hears.to, text, sent, since),
             { said: Starts.STARTING })].concat(saidHere);
@@ -515,7 +519,7 @@ Scope {
             return;
         const at = Starts.askedAt(start.ahead, {
             offers: door.cloudOffersAt > 0 || door.cloudUnoffered !== "",
-            anyway: anyway === true }, aheadFor(start.over, start.worked));
+            anyway: anyway === true }, aheadFor(start.over, start.worked, start.text));
         if (at === null)
             return;
         startPatience.stop();
