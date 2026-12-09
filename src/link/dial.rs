@@ -803,39 +803,54 @@ impl Ssh {
     /// for SSH.
     fn spawn_through(&self, program: &str, realm: &str) -> io::Result<Connection> {
         let mut ssh = tokio::process::Command::new(program);
-        if let Some(held) = &self.held {
-            // No configuration file is read, the empty one standing
-            // in for the account's and the system's, and what holds
-            // the dial comes before all else it is told.
-            ssh.args(["-F", "/dev/null"]);
-            for option in held.options() {
-                ssh.args(["-o", option.as_str()]);
-            }
-        }
-        // Never a prompt, and a dead link found within 45 seconds.
-        ssh.args([
-            "-o",
-            "BatchMode=yes",
-            "-o",
-            "ServerAliveInterval=15",
-            "-o",
-            "ServerAliveCountMax=3",
-        ]);
-        for option in &self.options {
-            ssh.args(["-o", option]);
-        }
-        // Nothing after `--` is read as an option, whatever its name.
-        ssh.arg("--").arg(&self.destination).args([
-            self.command.as_str(),
-            "link",
-            "--realm",
-            realm,
-        ]);
+        ssh.args(self.dialled(realm));
         carried(ssh, self.source()).map(|connection| Connection {
             named: self.named.clone(),
             reached: Some(self.address().to_owned()),
             ..connection
         })
+    }
+
+    /// The words SSH is run with for this dial into `realm`, whole and
+    /// in the order SSH reads them, its own name apart. They are one
+    /// list, and the dial runs no other, so what a held dial says
+    /// first is proved by a test that reads the list, where a merge
+    /// waits, and not only by one that runs the command.
+    #[must_use]
+    pub fn dialled(&self, realm: &str) -> Vec<String> {
+        let mut words = Vec::new();
+        if let Some(held) = &self.held {
+            // No configuration file is read, the empty one standing
+            // in for the account's and the system's, and what holds
+            // the dial comes before all else it is told.
+            words.extend(["-F".to_owned(), "/dev/null".to_owned()]);
+            for option in held.options() {
+                words.extend(["-o".to_owned(), option]);
+            }
+        }
+        // Never a prompt, and a dead link found within 45 seconds.
+        let own = [
+            "BatchMode=yes",
+            "ServerAliveInterval=15",
+            "ServerAliveCountMax=3",
+        ];
+        for option in own {
+            words.extend(["-o".to_owned(), option.to_owned()]);
+        }
+        for option in &self.options {
+            words.extend(["-o".to_owned(), option.clone()]);
+        }
+        // Nothing after `--` is read as an option, whatever its name.
+        let link = [
+            "--",
+            self.destination.as_str(),
+            self.command.as_str(),
+            "link",
+            "--realm",
+            realm,
+        ];
+        words.extend(link.map(str::to_owned));
+        words
     }
 
     /// The address SSH dials: the destination past any user it names.

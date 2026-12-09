@@ -10765,6 +10765,25 @@ mod tests {
         }
     }
 
+    /// The words a dial over SSH into the realm `harbour` is run
+    /// with: `first`, then each of `options` behind `-o`, then the
+    /// machine at 192.0.2.`last` and the link's command.
+    fn dial_says(first: &[&str], options: &[&str], last: u8) -> Vec<String> {
+        let machine = format!("mycelium@192.0.2.{last}");
+        (first.iter().copied())
+            .chain(options.iter().copied().flat_map(|option| ["-o", option]))
+            .chain([
+                "--",
+                machine.as_str(),
+                "mycelium",
+                "link",
+                "--realm",
+                "harbour",
+            ])
+            .map(str::to_owned)
+            .collect()
+    }
+
     // Round council-20261209T001848267-000033 (F12, F14): what holds
     // the dial of the machine that keeps copies is proved where a
     // merge waits for it, the words a window's join runs among it,
@@ -10773,7 +10792,11 @@ mod tests {
     // (F7, F13, F21, F23): the dial carries what holds it as a mark of
     // its own, apart from the options the node was given, which is
     // what a link is known by; and a join reads the terminal's own
-    // configuration, where the dial reads none.
+    // configuration, where the dial reads none. Round
+    // council-20261209T052250294-000040 (F2, F7, F13): the words the
+    // dial itself runs are read whole here, the empty file first,
+    // since the mark and the join alone would pass with the dial's
+    // own line built some other way.
     #[test]
     fn the_dial_of_the_machine_that_keeps_copies_and_its_join_open_with_what_holds_them() {
         use mycelium::link::dial::{Dial as _, Held, Ssh, Way};
@@ -10808,12 +10831,9 @@ mod tests {
             "ControlMaster=no",
         ];
         let given = ["IdentityAgent=/run/agent", "ControlPath=/run/master"];
-        let over_ssh = |way: Way| {
-            if let Way::Ssh(ssh) = way {
-                Some(ssh)
-            } else {
-                None
-            }
+        let over_ssh = |way: Way| match way {
+            Way::Ssh(ssh) => Some(ssh),
+            Way::Program(_) => None,
         };
         let dials: Vec<Ssh> = node.dials().into_iter().filter_map(over_ssh).collect();
         let [keeper, other] = dials.as_slice() else {
@@ -10836,6 +10856,22 @@ mod tests {
             (other.held.as_ref(), other.options.as_slice()),
             (None, given.map(str::to_owned).as_slice()),
             "and no other dial carries it"
+        );
+        let own = [
+            "BatchMode=yes",
+            "ServerAliveInterval=15",
+            "ServerAliveCountMax=3",
+        ];
+        assert_eq!(
+            keeper.dialled("harbour"),
+            dial_says(&["-F", "/dev/null"], &[&held[..], &own, &given].concat(), 7),
+            "the dial names the empty file first of all, then what holds it, then its \
+             own three, then what the node was given"
+        );
+        assert_eq!(
+            other.dialled("harbour"),
+            dial_says(&[], &[&own[..], &given].concat(), 8),
+            "and any other dial says its three and what the node was given, no more"
         );
         let opens: Vec<String> = ["ssh", "-t"]
             .into_iter()
