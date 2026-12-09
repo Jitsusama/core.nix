@@ -21,6 +21,18 @@
 # commit that won't revert cleanly, a tree that doesn't compile, a test
 # ignored or never named, or results of one name that disagree.
 #
+#   red-first.sh --reads COMMIT
+#
+# Asked so, it runs no test and judges no change: it reads COMMIT's
+# Rust as it reads main's code for the files Rust names for the
+# compiler, and says each line that names one with no string where it
+# looks for one. Such a line sets every pin of every change aside for
+# as long as main holds it, and on 9 December 2026 one landed unseen:
+# a change that adds no pin ends before the reader is reached, so
+# nothing its writer ran said so. It ends 1 where there is such a
+# line, and 0, saying so, where there is none. A check a merge waits
+# for asks it of the tree it builds (nix/checks.nix).
+#
 # Where CARGO_TARGET_DIR names a build folder, main's code is laid and
 # built in a place kept under it, `red-first-kept` and a number: the
 # tree at its `tree`, the build in its `built`. The compiler keeps its
@@ -221,7 +233,7 @@ if [[ -n ${shell_hands} ]]; then
     "git reads the settings its files hold." >&2
 fi
 
-usage="red-first.sh BASE HEAD"
+usage="red-first.sh BASE HEAD | red-first.sh --reads COMMIT"
 asked_in=${PWD}
 no_top=0
 top=$(git rev-parse --show-toplevel) || no_top=$?
@@ -238,8 +250,17 @@ if [[ -n ${shell_names} && ${named_at} != "${read_at}" ]]; then
   echo "red-first: the shell names a repository, ${shell_names}, which is set aside:" \
     "this reads the one it is asked in, ${top}." >&2
 fi
-base=$(git rev-parse --verify "${1:?Name the base: ${usage}}^{commit}")
-head=$(git rev-parse --verify "${2:?Name the head: ${usage}}^{commit}")
+# Asked only what a commit's Rust names, it is both BASE and HEAD: no
+# test is added between them, and none is looked for.
+reads=""
+if [[ ${1:-} == --reads ]]; then
+  reads=$(git rev-parse --verify "${2:?Name the commit: ${usage}}^{commit}")
+  base=${reads}
+  head=${reads}
+else
+  base=$(git rev-parse --verify "${1:?Name the base: ${usage}}^{commit}")
+  head=$(git rev-parse --verify "${2:?Name the head: ${usage}}^{commit}")
+fi
 cargo=${RED_FIRST_CARGO:-cargo}
 
 if ! git merge-base --is-ancestor "${base}" "${head}"; then
@@ -310,7 +331,7 @@ if grep -qx '?' <<< "${found}"; then
   exit 2
 fi
 names=$(sort -u <<< "${found}" | sed '/^$/d')
-if [[ -z ${names} ]]; then
+if [[ -z ${names} && -z ${reads} ]]; then
   # A commit that says it pins is said all the same: until the change
   # after 7 December 2026 a range of such commits alone ended here
   # with nothing said of them, and read as pins counted.
@@ -724,6 +745,153 @@ changed_since() {
   done <<< "${files}"
 }
 
+# The files Rust in main's code names for the compiler to read, each
+# by its path from the top: the string after `include_str!`,
+# `include_bytes!`, `include!` or `#[path =`, on its line or one of
+# the two under it, read from the naming file's folder, or from the
+# top where it opens with `/`, as one after cargo's name for the
+# crate's folder does. Until the
+# change after 7 December 2026 any string at HEAD that began `../`
+# was taken for one, which made a README a link names stand in every
+# pin's way and missed a file named otherwise or in code HEAD dropped.
+# Those that code names are kept apart from those a test's own lines
+# name: a file under a `tests` folder or named `tests.rs`, one built
+# for tests alone, a file's tests module, or the line straight under
+# a `#[cfg(test)]` at the margin. A naming file git can't show stops
+# the run, where all but the last were passed in silence until a
+# council of that day; and a name with no string on its line or
+# the two under it is said, and sets every pin aside, since the file
+# it names could be one a `test` commit here touches. So is one whose
+# file ends first, and one with another name under it before any
+# string, which took the first name's place unsaid until the second
+# change after that day, as one beside it on its own line did until
+# the third; a string that stands before the second name on its line
+# is the first's. A name in a comment names nothing, as
+# the compiler reads none: until the third change after that day a
+# mention in prose, with no string after it, set every pin aside,
+# and a file only a comment named was taken for one code reads.
+#
+# Read of `main_code`, a tree or a commit, each naming file laid in
+# the folder `red` to be read. What Rust names is left in
+# `read_by_rust`, what code names in `read_by_code` as well, and each
+# name with no string in `unread`, as its file and its line.
+read_by_rust="" read_by_code="" unread=""
+names_read() {
+  local found=0 naming file whose for_tests its_tests named_here by path
+  naming=$(git -c core.quotePath=false grep --no-color -l -E 'include(_str|_bytes)?!|#!?\[path' \
+    "${main_code}" -- '*.rs') || found=$?
+  if ((found > 1)); then
+    echo "Can't judge: git couldn't search main's code for the files its Rust reads" \
+      "(it ended ${found}), so a file a pin passes by could go unseen."
+    exit 2
+  fi
+  read_by_rust="" read_by_code="" unread=""
+  while IFS= read -r file; do
+    [[ -n ${file} ]] || continue
+    file=${file#"${main_code}":}
+    if ! git show "${main_code}:${file}" > "${red}/naming"; then
+      echo "Can't judge: git couldn't read ${file} as main's code holds it, so a file it" \
+        "names for the compiler could go unseen."
+      exit 2
+    fi
+    whose=code
+    case ${file} in
+      tests/* | */tests/* | tests.rs | */tests.rs) whose=tests ;;
+      *)
+        for_tests=$(for_tests_alone "${main_code}" "${file}")
+        [[ -z ${for_tests} ]] || whose=tests
+        ;;
+    esac
+    its_tests=$(tests_of "${main_code}" "${file}")
+    named_here=$(awk -v from="${file}" -v whose="${whose}" -v bounds="${its_tests}" "${reads_rust}"'
+      function from_top(path,    part, kept, n, m, i, out) {
+        if (path !~ /^\//) path = dir "/" path
+        n = split(path, part, "/")
+        m = 0
+        for (i = 1; i <= n; i++) {
+          if (part[i] == "" || part[i] == ".") continue
+          if (part[i] == "..") { if (m) m--; continue }
+          kept[++m] = part[i]
+        }
+        out = ""
+        for (i = 1; i <= m; i++) out = out (i > 1 ? "/" : "") kept[i]
+        return out
+      }
+      BEGIN {
+        dir = from
+        if (!sub(/\/[^\/]*$/, "", dir)) dir = ""
+        split(bounds, bound, " ")
+      }
+      {
+        open = left_open($0, open)
+        line = bare
+        while (line != "") {
+          named = match(line, /include(_str|_bytes)?![[:space:]]*[[({]|#!?\[path[[:space:]]*=/)
+          from_name = RSTART
+          to_name = RSTART + RLENGTH
+          if (waits && named && !(match(line, /"[^"]*"/) && RSTART < from_name)) {
+            print "?\t" at
+            waits = 0
+          }
+          if (!waits) {
+            if (!named) break
+            line = substr(line, to_name)
+            waits = 3
+            at = NR
+            by = whose
+            if (under || (bounds != "" && NR >= bound[1] + 0 && NR <= bound[2] + 0)) by = "tests"
+            continue
+          }
+          if (!match(line, /"[^"]*"/)) break
+          path = substr(line, RSTART + 1, RLENGTH - 2)
+          line = substr(line, RSTART + RLENGTH)
+          if (path == "CARGO_MANIFEST_DIR") continue
+          print by "\t" from_top(path)
+          waits = 0
+        }
+        if (waits && !--waits) print "?\t" at
+        under = /^#\[cfg\(test\)\]$/
+      }
+      END { if (waits) print "?\t" at }
+    ' "${red}/naming")
+    while IFS=$'\t' read -r by path; do
+      case ${by} in
+        '') ;;
+        '?') unread+="${file} line ${path}"$'\n' ;;
+        code)
+          read_by_code+="${path}"$'\n'
+          read_by_rust+="${path}"$'\n'
+          ;;
+        *) read_by_rust+="${path}"$'\n' ;;
+      esac
+    done <<< "${named_here}"
+  done <<< "${naming}"
+}
+
+# Asked only what a commit's Rust names: each line that names a file
+# with no string is said, with what it costs every change for as long
+# as main holds it, and nothing else is read, laid or run.
+if [[ -n ${reads} ]]; then
+  red=$(mktemp -d)
+  trap 'rm -rf "${red}"' EXIT
+  main_code=${reads}
+  names_read
+  if [[ -z ${unread} ]]; then
+    echo "No line of Rust at ${reads:0:12} names a file for the compiler with no string on" \
+      "that line or the two under it, so none sets a pin aside."
+    exit 0
+  fi
+  while read -r where; do
+    [[ -n ${where} ]] || continue
+    echo "${where} names a file for the compiler with no string on that line or the" \
+      "two under it, so this can't say which file, and for as long as main holds the" \
+      "line every pin of every change is judged as any test is. Put the file's name" \
+      "within those lines; or, where the line spells such a name and takes nothing" \
+      "in, spell the name short of its bracket."
+  done <<< "${unread}"
+  exit 1
+fi
+
 # Main's code: HEAD with every commit in the range but its tests' own
 # reverted, in a clone of its own, and the tree that makes, which is
 # what a pin runs in. Until the change after 7 December 2026 what a
@@ -899,121 +1067,8 @@ while read -r sha subject; do
   fi
 done <<< "${changes}"
 main_code=$(git write-tree)
-
-# The files Rust in main's code names for the compiler to read, each
-# by its path from the top: the string after `include_str!`,
-# `include_bytes!`, `include!` or `#[path =`, on its line or one of
-# the two under it, read from the naming file's folder, or from the
-# top where it opens with `/`, as one after cargo's name for the
-# crate's folder does. Until the
-# change after 7 December 2026 any string at HEAD that began `../`
-# was taken for one, which made a README a link names stand in every
-# pin's way and missed a file named otherwise or in code HEAD dropped.
-# Those that code names are kept apart from those a test's own lines
-# name: a file under a `tests` folder or named `tests.rs`, one built
-# for tests alone, a file's tests module, or the line straight under
-# a `#[cfg(test)]` at the margin. A naming file git can't show stops
-# the run, where all but the last were passed in silence until a
-# council of that day; and a name with no string on its line or
-# the two under it is said, and sets every pin aside, since the file
-# it names could be one a `test` commit here touches. So is one whose
-# file ends first, and one with another name under it before any
-# string, which took the first name's place unsaid until the second
-# change after that day, as one beside it on its own line did until
-# the third; a string that stands before the second name on its line
-# is the first's. A name in a comment names nothing, as
-# the compiler reads none: until the third change after that day a
-# mention in prose, with no string after it, set every pin aside,
-# and a file only a comment named was taken for one code reads.
-found=0
-naming=$(git -c core.quotePath=false grep --no-color -l -E 'include(_str|_bytes)?!|#!?\[path' \
-  "${main_code}" -- '*.rs') || found=$?
-if ((found > 1)); then
-  echo "Can't judge: git couldn't search main's code for the files its Rust reads" \
-    "(it ended ${found}), so a file a pin passes by could go unseen."
-  exit 2
-fi
-read_by_rust="" read_by_code="" unread=""
-while IFS= read -r file; do
-  [[ -n ${file} ]] || continue
-  file=${file#"${main_code}":}
-  if ! git show "${main_code}:${file}" > "${red}/naming"; then
-    echo "Can't judge: git couldn't read ${file} as main's code holds it, so a file it" \
-      "names for the compiler could go unseen."
-    exit 2
-  fi
-  whose=code
-  case ${file} in
-    tests/* | */tests/* | tests.rs | */tests.rs) whose=tests ;;
-    *)
-      for_tests=$(for_tests_alone "${main_code}" "${file}")
-      [[ -z ${for_tests} ]] || whose=tests
-      ;;
-  esac
-  its_tests=$(tests_of "${main_code}" "${file}")
-  named_here=$(awk -v from="${file}" -v whose="${whose}" -v bounds="${its_tests}" "${reads_rust}"'
-    function from_top(path,    part, kept, n, m, i, out) {
-      if (path !~ /^\//) path = dir "/" path
-      n = split(path, part, "/")
-      m = 0
-      for (i = 1; i <= n; i++) {
-        if (part[i] == "" || part[i] == ".") continue
-        if (part[i] == "..") { if (m) m--; continue }
-        kept[++m] = part[i]
-      }
-      out = ""
-      for (i = 1; i <= m; i++) out = out (i > 1 ? "/" : "") kept[i]
-      return out
-    }
-    BEGIN {
-      dir = from
-      if (!sub(/\/[^\/]*$/, "", dir)) dir = ""
-      split(bounds, bound, " ")
-    }
-    {
-      open = left_open($0, open)
-      line = bare
-      while (line != "") {
-        named = match(line, /include(_str|_bytes)?![[:space:]]*[[({]|#!?\[path[[:space:]]*=/)
-        from_name = RSTART
-        to_name = RSTART + RLENGTH
-        if (waits && named && !(match(line, /"[^"]*"/) && RSTART < from_name)) {
-          print "?\t" at
-          waits = 0
-        }
-        if (!waits) {
-          if (!named) break
-          line = substr(line, to_name)
-          waits = 3
-          at = NR
-          by = whose
-          if (under || (bounds != "" && NR >= bound[1] + 0 && NR <= bound[2] + 0)) by = "tests"
-          continue
-        }
-        if (!match(line, /"[^"]*"/)) break
-        path = substr(line, RSTART + 1, RLENGTH - 2)
-        line = substr(line, RSTART + RLENGTH)
-        if (path == "CARGO_MANIFEST_DIR") continue
-        print by "\t" from_top(path)
-        waits = 0
-      }
-      if (waits && !--waits) print "?\t" at
-      under = /^#\[cfg\(test\)\]$/
-    }
-    END { if (waits) print "?\t" at }
-  ' "${red}/naming")
-  while IFS=$'\t' read -r by path; do
-    case ${by} in
-      '') ;;
-      '?') unread+="${file} line ${path}"$'\n' ;;
-      code)
-        read_by_code+="${path}"$'\n'
-        read_by_rust+="${path}"$'\n'
-        ;;
-      *) read_by_rust+="${path}"$'\n' ;;
-    esac
-  done <<< "${named_here}"
-done <<< "${naming}"
+# What Rust in main's code names for the compiler, read of that tree.
+names_read
 
 # The pins: tests a `test` commit that says it pins adds, where it
 # touches tests alone, no other commit adds the name, and HEAD holds

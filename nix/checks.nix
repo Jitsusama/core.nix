@@ -46,6 +46,11 @@ let
   # weighs a rise, and the check reads Rust, with whatever awk its host has.
   # On Linux the red-first check's cases have util-linux's flock, so the two
   # of a place another shell really holds run there; a Mac's say they didn't.
+  # The tree's own Rust is asked of the red-first check's reader as well,
+  # under each awk, laid in a repository of its own since the tree built
+  # here is none: a line there that names a file for the compiler with no
+  # string sets every pin of every change aside, and on 9 December 2026 one
+  # landed with nothing a merge waits for saying so.
   gateTools = [
     pkgs.git
     pkgs.shellcheck
@@ -73,6 +78,13 @@ let
       [[ $(PATH="$TMPDIR/bwk:$PATH" awk --version) == "awk version "* ]]
       PATH="$TMPDIR/bwk:$PATH" bash scripts/merge-gate-rise-test.sh scripts/merge-gate.sh
       PATH="$TMPDIR/bwk:$PATH" bash scripts/red-first-test.sh scripts/red-first.sh
+      cp -r . "$TMPDIR/read"
+      git -C "$TMPDIR/read" init -q -b main
+      git -C "$TMPDIR/read" add -A
+      git -C "$TMPDIR/read" -c user.name=check -c user.email=check@localhost \
+        -c commit.gpgsign=false commit -q -m 'the tree as it is built'
+      (cd "$TMPDIR/read" && bash scripts/red-first.sh --reads HEAD)
+      (cd "$TMPDIR/read" && PATH="$TMPDIR/bwk:$PATH" bash scripts/red-first.sh --reads HEAD)
       ${pkgs.lib.optionalString (static != null) ''
         waits=$(bash scripts/merge-gate.sh --asks)
         leaves=$(bash scripts/merge-gate.sh --asks --after)

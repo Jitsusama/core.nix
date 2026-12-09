@@ -239,6 +239,12 @@ Programs run beside the repository rather than built into the command:
   commit goes with that commit, so where every test did, nothing is
   built. Where it can't judge for a tree that doesn't compile or a
   run that names no test, its last line says what to do next.
+  Asked as `red-first.sh --reads COMMIT` it runs no test: it says each
+  line of that commit's Rust that names a file for the compiler with
+  no string on that line or the two under it, and fails where there is
+  one. Such a line on main sets every pin of every change aside, and a
+  change that adds no pin never reaches the reader, so
+  `merge-gate-holds` asks it of the tree it builds, under each awk.
 - `red-first-test.sh`: its cases, with a stand-in cargo and flock, which
   `merge-gate-holds` runs, and runs again under the one true awk
 - `merge-gate-test.sh`: the gate's cases, each in a repository made for
