@@ -17,7 +17,7 @@ fn socket_in(dir: &Path) -> PathBuf {
 }
 
 /// Skiff's node in `dir`, and a client of it that has said hello and
-/// asks as the person's own login.
+/// asks as the person's own login, begun at 4242 by the kernel's word.
 async fn skiff(dir: &Path) -> (Speaking, Node) {
     skiff_keeping(dir, &Memory::default()).await
 }
@@ -27,9 +27,21 @@ async fn skiff_keeping(dir: &Path, store: &Memory) -> (Speaking, Node) {
     let socket = socket_in(dir);
     let dials = Vec::<Piped>::new();
     let node = node_sharing(store, "skiff", dials, None, &socket, None);
-    let client = Speaking::greeted(&socket).await;
+    // Ahead of the hello: when its asker began is read as the node
+    // takes its connection up.
     asks_as_the_person(&socket);
+    began(&socket, 4242);
+    let client = Speaking::greeted(&socket).await;
     (client, node)
+}
+
+/// Has the kernel say, beside `socket`, that the asker, this process,
+/// began at `ticks`.
+fn began(socket: &Path, ticks: u64) {
+    let pid = std::process::id();
+    let stat = format!("{pid} (mycelium) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 {ticks} 0 0\n");
+    fs::write(procs_of(socket).join(pid.to_string()).join("stat"), stat)
+        .expect("its stat is written");
 }
 
 /// Leaves skiff's node in `dir` a reader, before it starts: one that
@@ -133,6 +145,52 @@ async fn only_the_persons_own_login_recalls_what_sessions_wrote() {
         answered["recalled"],
         json!([{"id": "s-a", "lines": [line(4, "the tide turns")], "older": 0}]),
         "the person is: {answered}"
+    );
+}
+
+// Our council on the recall (9 December 2026): both judgements read
+// the asker by its number as it is when it asks, so a process that
+// took the number of a login that connected and went was answered
+// what sessions wrote as that login.
+#[tokio::test]
+async fn a_recall_from_a_process_that_took_its_askers_number_is_refused() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let said = json!({"recalled": [{"id": "s-a", "lines": [line(4, "the tide turns")],
+                                    "older": 0}], "unread": []});
+    reader_saying(dir.path(), &said.to_string());
+    let (mut client, _node) = skiff(dir.path()).await;
+    let socket = socket_in(dir.path());
+    let answered = recalls(&mut client, json!([seeks("s-a")])).await;
+    assert_eq!(
+        answered["unread"],
+        json!([]),
+        "the process that connected is answered: {answered}"
+    );
+    let asked = dir.path().join("skiff").join("asked");
+    fs::remove_file(&asked).expect("what the reader was handed");
+
+    let taken = json!({"code": "refused", "message":
+        "the process that asked can't be told from one that took its number since"});
+    began(&socket, 4243);
+    let refused = recalls(&mut client, json!([seeks("s-a")])).await;
+    assert_eq!(
+        refused["error"], taken,
+        "one that began at another time is not"
+    );
+
+    // One the node read no start of as it connected had gone by then.
+    let stat = procs_of(&socket).join(std::process::id().to_string());
+    fs::remove_file(stat.join("stat")).expect("its stat is taken away");
+    let mut late = Speaking::greeted(&socket).await;
+    began(&socket, 4242);
+    let refused = recalls(&mut late, json!([seeks("s-a")])).await;
+    assert_eq!(
+        refused["error"], taken,
+        "nor is one whose start was never read"
+    );
+    assert!(
+        !asked.exists(),
+        "and the reader is handed nothing for either"
     );
 }
 
