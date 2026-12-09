@@ -466,3 +466,12 @@ over the list `:ls` floats leaves the list for the cell shown
 before, the keys still the window's. From the kept check as it
 stands at that commit, run once. Its own README has the table,
 the keys and what the run doesn't show.
+
+## alternate-2
+
+Core's branch `jitsusama/portal-alternate-kept` at f8cdb0237a04:
+a second window of the realm marks `#` in `:ls` the cell the
+window before showed last, and Ctrl+^, said by this terminal as
+Ctrl+6, opens it. From the kept check as it stands at that
+commit, run once. Its own README has the table, the keys and
+what the run doesn't show.
