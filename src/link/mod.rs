@@ -44053,6 +44053,39 @@ mod tests {
         }
     }
 
+    // Council 000007 (F2, F9): no test let a link a key proved in
+    // after one let in on its hello's word alone, so nothing held
+    // that the machine is named again from then.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_names_a_machine_a_key_proves_after_its_word_alone_let_it_in() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let first = dir.path().join("first");
+        let (ended, _heard, writing) = skiff_linking(&skiff, (&first, true), SIBLING).await;
+        drop(writing);
+        assert!(
+            ended.await.is_ok(),
+            "the link wren's word let in ran and ended"
+        );
+        // A drop stamped at the millisecond the next link is let in
+        // reads as one since it, so the clock moves past the drop.
+        let dropped = now();
+        while now() == dropped {
+            tokio::task::yield_now().await;
+        }
+        let keyed = Far {
+            proved: true,
+            ..SIBLING
+        };
+        let again = dir.path().join("again");
+        let _wrens = skiff_linking(&skiff, (&again, true), keyed).await;
+        let room = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+
+        let wren = Some(vec!["wren".to_owned()]);
+        heard_until(&mut lines, |frame| stands_said(frame) == wren).await;
+    }
+
     // The same council (F8, F20): a mark was fresh if it was no older
     // than five minutes, with no bound the other way, so one laid
     // while the clock ran ahead kept a dead link named for as long as
