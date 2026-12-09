@@ -18,6 +18,7 @@ use crate::modes::{Mode, Move, Step};
 use crate::reach::Asked;
 
 mod answers;
+mod ending;
 mod levels;
 mod rows;
 
@@ -71,6 +72,8 @@ pub(super) struct Finding {
     picked: Option<Choice>,
     /// The first and last of the rows last copied, while they're lit.
     copied: Option<(usize, usize)>,
+    /// What is held of cells he said to close (finding/ending.rs).
+    ends: ending::Ends,
 }
 
 /// The most squares of a cell's name a note says, so the note's first

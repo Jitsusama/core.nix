@@ -132,6 +132,7 @@ mod tests {
     const LINES: &str = "typing in the finder, or on the command or search line";
     const SELECTING: &str = "while selecting";
     const ROWS: &str = "while selecting rows";
+    const ASKING: &str = "while the line asks whether to close";
     const MENU: &str = "in the command line's menu";
 
     /// What's typed where a key is tried on a line: two words in the
@@ -281,6 +282,15 @@ mod tests {
         modes
     }
 
+    /// The finder's list with the line asking whether to close a
+    /// cell, as the window asks once a key of the list's said to.
+    fn asking() -> Modes {
+        let mut modes = finder_list();
+        modes.asks_to_end(&["close Gate on a Room?", "Return closes it"]);
+        assert!(modes.asks_an_end(), "the line asks nothing");
+        modes
+    }
+
     fn search_line() -> Modes {
         on_a_line("/", SOUGHT)
     }
@@ -301,17 +311,21 @@ mod tests {
             LINES => vec![finder(), command_line(), search_line()],
             SELECTING => vec![selecting()],
             ROWS => vec![selecting_rows()],
+            ASKING => vec![asking()],
             MENU => vec![menu()],
             other => panic!("a key works {other}, which is nowhere the tests know"),
         }
     }
 
-    /// Whether the note says a key isn't the portal's.
+    /// Whether the note says a key isn't the portal's, or isn't yet:
+    /// `u` over the finder's list says in words of its own that it
+    /// brings no closed cell back yet.
     fn refused(modes: &Modes) -> bool {
         modes.note.iter().flatten().any(|part| {
             part.ends_with("not here")
                 || part.ends_with("does nothing")
                 || part.starts_with("no command")
+                || part.ends_with("back yet")
         })
     }
 
@@ -374,6 +388,13 @@ mod tests {
                     let did = pressed(&mut modes, keys);
                     !refused(&modes) && did.is_empty() && !modes.selects_rows()
                 }
+                // At an ask its work is that nothing is asked after,
+                // and nothing closed.
+                (ASKING, "Escape") => {
+                    let mut modes = asking();
+                    let did = pressed(&mut modes, keys);
+                    !refused(&modes) && did.is_empty() && !modes.asks_an_end()
+                }
                 // Putting the menu away has work only once the menu
                 // wrote on the line: the line is then as typed again.
                 (MENU, "Ctrl+E") => {
@@ -423,6 +444,11 @@ mod tests {
                 return Some((vec![Does::Copy(1)], Mode::Listed(typed.to_owned())));
             }
             "out" => return Some((vec![Does::Out], Mode::Listed(typed.to_owned()))),
+            // One row at d d, and the rows selected at d: the window
+            // is to ask, and nothing is closed.
+            "ending" | "delete-motion" => {
+                return Some((vec![Does::End(1)], Mode::Listed(typed.to_owned())));
+            }
             _ => return None,
         };
         Some((vec![Does::Choose(step)], Mode::Listed(typed.to_owned())))

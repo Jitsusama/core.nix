@@ -3,11 +3,13 @@
 //! once and heard again, one session got by its id, one of several
 //! cells asked in a row told apart from a node that isn't answering,
 //! since when the cells that need Joel have, read from its sessions,
-//! what every cell keeps above its prompt, read from them too, and
-//! one session watched while its cell is looked at and no longer.
+//! what every cell keeps above its prompt, read from them too,
+//! one session watched while its cell is looked at and no longer,
+//! and a cell closed by the steer only its person sends.
 
 mod support;
 
+use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixListener;
 use std::path::Path;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
@@ -555,6 +557,77 @@ fn what_every_cell_keeps_above_its_prompt_is_read_from_the_node_s_sessions() {
         json!({"key": "session:id-GATE01", "unlisted": true}),
     );
     assert_eq!(node::lines(&node_of(&unlisting)), None, "no list at all");
+}
+
+/// A node that answers the hello and then whatever is asked after it
+/// as `answers` says, handing the test each thing so asked. It lives
+/// as long as the folder given with it.
+fn answering(answers: fn(&Value) -> Value) -> (Folder, Node, Receiver<Value>) {
+    let folder = Folder::new();
+    let socket = folder.0.join("node.sock");
+    let listener = UnixListener::bind(&socket).expect("a socket to stand in on");
+    let (tell, told) = mpsc::channel();
+    thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { break };
+            let asks = BufReader::new(stream.try_clone().expect("its other end"));
+            for ask in asks.lines().map_while(Result::ok) {
+                let asked: Value = serde_json::from_str(&ask).expect("an ask is JSON");
+                let answer = if asked["ask"] == "hello" {
+                    json!({"id": asked["id"], "version": 1, "domain": "node"})
+                } else {
+                    // A test that reads no asks has let this go.
+                    let _ = tell.send(asked.clone());
+                    answers(&asked)
+                };
+                if writeln!(stream, "{answer}").is_err() {
+                    break;
+                }
+            }
+        }
+    });
+    let node = Node {
+        socket,
+        realm: None,
+    };
+    (folder, node, told)
+}
+
+#[test]
+fn a_cell_is_closed_by_its_person_s_steer_and_a_refusal_is_said_in_the_node_s_words() {
+    let (_folder, node, told) =
+        answering(|asked| json!({"id": asked["id"], "steered": {"machine": "skiff"}}));
+    node::close(&node, "gate01").expect("the node hands it on");
+    // The steer his launcher's Close sends, to the address as the
+    // node spells one, and from nobody but him.
+    assert_eq!(
+        heard(&told, "the steer"),
+        json!({"id": 2, "ask": "steer", "address": "GATE01",
+            "steer": {"act": "close", "from": "joel"}})
+    );
+    let (_folder, node, _told) = answering(|asked| {
+        daemon_serve::asks::error(&asked["id"], "refused", "only its person closes it")
+    });
+    let refused = node::close(&node, "GATE01").expect_err("the node refused it");
+    assert_eq!(
+        refused.code(),
+        Exit::Refused.code(),
+        "a node that answered no was taken for one not answering"
+    );
+    assert_eq!(refused.what, "the node refused to close GATE01");
+    assert_eq!(
+        refused.why.as_deref(),
+        Some("it answered: only its person closes it")
+    );
+    // A node that isn't there has closed nothing, and is said as
+    // one not answering, which a refusal isn't.
+    let folder = Folder::new();
+    let nowhere = Node {
+        socket: folder.0.join("node.sock"),
+        realm: None,
+    };
+    let silent = node::close(&nowhere, "GATE01").expect_err("nothing listens there");
+    assert_eq!(silent.code(), Exit::Unavailable.code());
 }
 
 #[test]

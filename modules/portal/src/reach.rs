@@ -5,7 +5,9 @@
 //! them; and what every cell's session keeps above its prompt, which
 //! a search across them reads. Each waits on the node's socket, so
 //! they are asked on threads of their own and answered to the window
-//! as they come, and a key never waits on the node.
+//! as they come, and a key never waits on the node. The cells Joel
+//! said to close are closed on a thread of their own too, each one
+//! asked: what's asked there gives way to nothing.
 
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -155,6 +157,13 @@ pub enum Answered {
     /// The node's sessions, each with the lines it keeps above its
     /// prompt, or nothing where the node didn't say.
     Lines(Option<Vec<Value>>),
+    /// What became of cells Joel said to close: each the node was
+    /// asked to, with why not where it wasn't closed, and those it
+    /// was never asked to, the node having stopped answering.
+    Closed {
+        asked: Vec<(Cell, Result<(), Failure>)>,
+        unasked: Vec<Cell>,
+    },
 }
 
 /// Starts the thread that watches the session of the cell the
@@ -204,6 +213,50 @@ fn answering(
         }
     });
     asked
+}
+
+/// Starts the thread that closes cells, and gives where to send the
+/// cells Joel said to close. Every one sent is closed, in the order
+/// sent: he was asked about each and answered, so none gives way to
+/// what's sent after it, however slow the node. The thread ends when
+/// the window drops what this gives.
+pub fn closing(reach: Reach, answer: impl Fn(Answered) + Send + 'static) -> Sender<Vec<Cell>> {
+    each(move |cell| node::close(&reach.node, &cell.address), answer)
+}
+
+/// The thread itself, over whatever closes one cell.
+fn each(
+    close: impl Fn(&Cell) -> Result<(), Failure> + Send + 'static,
+    answer: impl Fn(Answered) + Send + 'static,
+) -> Sender<Vec<Cell>> {
+    let (said, closes) = mpsc::channel::<Vec<Cell>>();
+    thread::spawn(move || {
+        for cells in closes {
+            answer(closed(&close, cells));
+        }
+    });
+    said
+}
+
+/// Closes `cells` in turn, and says what became of each. A node that
+/// doesn't answer for one isn't asked for those after it: each would
+/// wait as long to hear the same, and they are said as never asked,
+/// which is not what the one it didn't answer for is.
+fn closed(close: impl Fn(&Cell) -> Result<(), Failure>, cells: Vec<Cell>) -> Answered {
+    let mut asked = Vec::new();
+    let mut cells = cells.into_iter();
+    for cell in cells.by_ref() {
+        let ended = close(&cell);
+        let silent = matches!(&ended, Err(failure) if failure.exit == Exit::Unavailable);
+        asked.push((cell, ended));
+        if silent {
+            break;
+        }
+    }
+    Answered::Closed {
+        asked,
+        unasked: cells.collect(),
+    }
 }
 
 /// The next thing to answer: the last of what's waiting; none once
@@ -275,6 +328,80 @@ mod tests {
     }
 
     #[test]
+    fn every_cell_he_said_to_close_is_closed_in_turn_however_slow_the_node() {
+        let (started, starts) = mpsc::channel();
+        let (release, released) = mpsc::channel::<()>();
+        let (answer, answers) = mpsc::channel();
+        // Slow over the first cell alone, as the node standing in for
+        // what's asked is below: here nothing gives way while it is.
+        let close = move |cell: &Cell| {
+            if cell.address == "FIRST1" {
+                started.send(()).expect("the test waits");
+                released.recv().expect("the test lets it go");
+            }
+            Ok(())
+        };
+        let said = each(close, move |answered| {
+            let Answered::Closed { asked, unasked } = answered else {
+                panic!("not what became of cells closed: {answered:?}");
+            };
+            let closed: Vec<String> = asked.into_iter().map(|(cell, _)| cell.address).collect();
+            let heard = (closed.join(" "), unasked.len());
+            answer.send(heard).expect("the test hears");
+        });
+        said.send(vec![cell("FIRST1")]).expect("it's said");
+        starts.recv().expect("the first is asked of the node");
+        for later in [vec![cell("SECOND")], vec![cell("THIRD1"), cell("FOURTH")]] {
+            said.send(later).expect("it's said");
+        }
+        drop(said);
+        release.send(()).expect("the node is let go");
+        let closed: Vec<(String, usize)> = answers.iter().collect();
+        assert_eq!(
+            closed,
+            [
+                ("FIRST1".to_owned(), 0),
+                ("SECOND".to_owned(), 0),
+                ("THIRD1 FOURTH".to_owned(), 0)
+            ],
+            "a cell he said to close gave way to one said after it"
+        );
+    }
+
+    #[test]
+    fn a_node_that_stops_answering_is_asked_to_close_no_cell_after_that_one() {
+        let close = |cell: &Cell| match cell.address.as_str() {
+            "REFUSE" => Err(Failure::new(Exit::Refused, "the node refused")),
+            "SILENT" => Err(Failure::new(Exit::Unavailable, "the node isn't answering")),
+            _ => Ok(()),
+        };
+        let said = ["TAKEN1", "REFUSE", "SILENT", "AFTER1", "AFTER2"].map(cell);
+        let Answered::Closed { asked, unasked } = closed(close, said.to_vec()) else {
+            panic!("not what became of cells closed");
+        };
+        // A refusal is that cell's alone, and the next is asked.
+        let became: Vec<(&str, Option<Exit>)> = asked
+            .iter()
+            .map(|(cell, ended)| {
+                (
+                    cell.address.as_str(),
+                    ended.as_ref().err().map(|no| no.exit),
+                )
+            })
+            .collect();
+        assert_eq!(
+            became,
+            [
+                ("TAKEN1", None),
+                ("REFUSE", Some(Exit::Refused)),
+                ("SILENT", Some(Exit::Unavailable))
+            ]
+        );
+        let after: Vec<&str> = unasked.iter().map(|cell| cell.address.as_str()).collect();
+        assert_eq!(after, ["AFTER1", "AFTER2"], "asked of a silent node");
+    }
+
+    #[test]
     fn what_s_asked_gives_way_to_what_s_asked_after_it_while_the_node_is_slow() {
         let (started, starts) = mpsc::channel();
         let (release, released) = mpsc::channel::<()>();
@@ -298,6 +425,7 @@ mod tests {
                 Answered::Words(cell, _) => format!("words {}", cell.address),
                 Answered::Waited(..) => "waits".to_owned(),
                 Answered::Lines(_) => "lines".to_owned(),
+                Answered::Closed { .. } => "closed".to_owned(),
             };
             answer.send(said).expect("the test hears");
         });

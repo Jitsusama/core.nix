@@ -35,6 +35,7 @@ use crate::language;
 use crate::verbs;
 
 mod command;
+mod ending;
 mod rows;
 mod selecting;
 mod wheel;
@@ -245,6 +246,12 @@ pub enum Does {
     /// selected, or with none selected the chosen one and as many
     /// after it as make the count.
     Copy(u32),
+    /// Joel is asked whether to close the cells among rows of the
+    /// finder's list: those selected, or with none selected the
+    /// chosen one and as many after it as make the count.
+    End(u32),
+    /// The cells he was asked about are closed: Return answered.
+    Close,
     /// The window closes; the cell runs on.
     Leave,
     /// The finder's choice moves, over what's now typed.
@@ -369,6 +376,9 @@ pub struct Modes {
     rows: bool,
     /// Until when what was last copied stays lit, where it still is.
     flash: Option<Instant>,
+    /// What the line asks while it asks whether to close cells, until
+    /// his next key answers it or lets it go (modes/ending.rs).
+    ending: Option<Vec<String>>,
 }
 
 impl Default for Modes {
@@ -392,6 +402,7 @@ impl Default for Modes {
             selects: None,
             rows: false,
             flash: None,
+            ending: None,
         }
     }
 }
@@ -448,7 +459,10 @@ impl Modes {
                 .collect();
         };
         let pressed = key.kind != KeyEventKind::Release;
-        // What a copy left lit is put out by the next key pressed.
+        // What a copy left lit is put out by the next key pressed,
+        // and that key alone answers an ask to close cells: the line
+        // asks it, and every key pressed takes the line's words.
+        let answers = self.asks_an_end();
         if pressed {
             self.flash = None;
         }
@@ -462,7 +476,10 @@ impl Modes {
             Mode::Command(_) => self.command(key, now),
             Mode::Search { .. } => self.search(key, now),
             Mode::Find(_) => self.find(key, now),
-            Mode::Listed(_) => self.listed(key, now),
+            Mode::Listed(_) => match self.answers_an_end(answers, key, now) {
+                Some(does) => does,
+                None => self.listed(key, now),
+            },
         };
         self.selected_on(None);
         does
@@ -1141,8 +1158,10 @@ impl Modes {
     /// where one is typed, and the keys that begin typing there go
     /// back to the prompt. Every row answers what was typed, so `n`
     /// and `N` go to the next and the one before, round the ends.
-    /// Escape closes nothing here either: `:q` and `Z Z` close the
-    /// finder, as they close a window of his editor's.
+    /// `dd`, and `d` over rows selected, have the window ask whether
+    /// to close the cells among them. Escape closes nothing here
+    /// either: `:q` and `Z Z` close the finder, as they close a
+    /// window of his editor's.
     fn listed(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
         self.note = None;
         let count = self.count.take();
@@ -1168,6 +1187,7 @@ impl Modes {
                 return vec![];
             }
             (Some('y'), KeyCode::Char('y')) if plain => return self.copies(now, count),
+            (Some('d'), KeyCode::Char('d')) if plain => return self.ends(count),
             (Some('g'), KeyCode::Char('g')) if plain => row(i32::MIN),
             (Some('Z'), KeyCode::Char('Z')) if plain => {
                 // Held, it would go on to close the window, which the
@@ -1185,6 +1205,8 @@ impl Modes {
             // it does over a selection anywhere.
             (_, KeyCode::Char('y')) if plain && self.rows => return self.copies(now, None),
             (_, KeyCode::Char('c')) if control && self.rows => return self.copies(now, None),
+            (_, KeyCode::Char('d')) if plain && self.rows => return self.ends(None),
+            (_, KeyCode::Char('u')) if plain => return self.brings_nothing_back(),
             // A row has no letters to choose among, so `v` is `V`:
             // either begins selecting at the chosen row, and either
             // ends it.
@@ -1192,9 +1214,9 @@ impl Modes {
                 self.rows = !self.rows;
                 return if self.rows { vec![Does::Pick] } else { vec![] };
             }
-            (_, KeyCode::Char(pair @ ('g' | 'Z' | 'y'))) if plain => {
-                // A count waits with `g` or `y` for the pair's second
-                // key, and goes with `Z`, which takes none.
+            (_, KeyCode::Char(pair @ ('g' | 'Z' | 'y' | 'd'))) if plain => {
+                // A count waits with `g`, `y` or `d` for the pair's
+                // second key, and goes with `Z`, which takes none.
                 let count = count.filter(|_| pair != 'Z');
                 let said = count.map_or_else(String::new, |count| count.to_string());
                 self.pair = Some((pair, now));
