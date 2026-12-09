@@ -23080,6 +23080,76 @@ mod tests {
         }
     }
 
+    // Our council on #2028 (000046, F2, F16, F17, F25): a look says
+    // that machine a file by the ledger's state, judged by the
+    // disk's text. A file replaced by one of its size under the time
+    // it had is entered under the hash it had, so the hash of a text
+    // kept home for what it held was said once a text a view says
+    // stood in its place.
+    #[test]
+    fn the_machine_that_keeps_copies_is_said_no_hash_of_a_text_no_look_judged() {
+        const PLAN: &str = "record/plans/PLAN-20261116-PASSED.md";
+        let password = "clone https://kestrel:hunter2@forge.example/nest\n";
+        let harmless = format!("# A plan{}\n", " ".repeat(password.len() - 9));
+        let (kestrel, wren) = (Machine::new("kestrel"), Machine::new("wren"));
+        kestrel.write("README.md", "# Shared\n");
+        kestrel.write("plans/PLAN-20261116-PASSED.md", password);
+        let plan = kestrel.places.quests.join(QUEST);
+        let plan = plan.join("plans/PLAN-20261116-PASSED.md");
+        // Long enough past to stand as read, and the same for both.
+        let long_since = std::time::SystemTime::now() - Duration::from_secs(3600);
+        let written = |text: &str| {
+            fs::write(&plan, text).expect("written");
+            let file = fs::File::options().write(true).open(&plan).expect("opened");
+            file.set_modified(long_since).expect("timed");
+        };
+        written(password);
+        share(&kestrel, QUEST);
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        let readme = BTreeSet::from([README.to_owned()]);
+        assert_eq!(
+            holds_said(&mut near),
+            readme,
+            "the plan stays home for its text"
+        );
+        let before = crate::lines::said().len();
+        written(&harmless);
+        // A link of its own, so the quest is said anew and the one
+        // line a link says of what is kept is still unsaid.
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        near.watch.hear_anything();
+        let says = near.look().expect("it looks");
+        let said: BTreeMap<String, State> = says
+            .into_iter()
+            .filter_map(|say| match say {
+                Say::Holds { quest, files } if quest == QUEST => Some(files),
+                _ => None,
+            })
+            .flatten()
+            .collect();
+        assert!(
+            said.contains_key(README),
+            "the quest is said anew: {said:?}"
+        );
+        let kept = content(password.as_bytes()).hash;
+        assert!(
+            said.values()
+                .all(|state| state.hash.as_ref() != Some(&kept)),
+            "the hash of the text that stayed home is said of no file"
+        );
+        assert!(
+            !said.contains_key(PLAN),
+            "the plan stays home until a look enters what the disk holds"
+        );
+        let lines = crate::lines::said();
+        assert!(
+            !lines[before..]
+                .iter()
+                .any(|line| line.contains("stays home from wren")),
+            "and is none of those the log says are kept for what they hold"
+        );
+    }
+
     // Our council on #1997 (000043, F7, F15): only plans asked whole
     // were tried against what a view keeps. A journey and a README
     // are held to it too, at the bound itself, and a document of
