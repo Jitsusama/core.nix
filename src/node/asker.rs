@@ -798,6 +798,50 @@ pub fn shown_fence(
     logs: &Path,
     session: &str,
 ) -> Result<Kind, String> {
+    shown_fence_by(claims, processes, hosts, logs, session).map(|shown| shown.fence)
+}
+
+/// What one look proved as it told a session's fence
+/// ([`shown_fence_by`], [`held_fence`]): one proof, so whoever needs
+/// more than the fence reads all of it of one moment.
+#[derive(Debug)]
+pub struct Shown {
+    /// The fence the session runs in.
+    pub fence: Kind,
+    /// The process proved to own the session, which that fence was
+    /// read of.
+    pub pid: i32,
+    /// The processes the same proof proved to own the other sessions
+    /// here.
+    pub beside: Vec<i32>,
+}
+
+impl Shown {
+    /// What the look proved: `fence`, read of the process `owners`
+    /// names as owning `session`, `pid`.
+    fn of(fence: Kind, pid: i32, owners: &[(String, i32)], session: &str) -> Self {
+        let others = owners.iter().filter(|(owned, _)| owned != session);
+        Self {
+            fence,
+            pid,
+            beside: others.map(|(_, pid)| *pid).collect(),
+        }
+    }
+}
+
+/// The fence [`shown_fence`] tells of `session`, with the rest that
+/// one proof proved ([`Shown`]).
+///
+/// # Errors
+///
+/// Wherever [`shown_fence`] says.
+pub fn shown_fence_by(
+    claims: &[Claim],
+    processes: &Processes,
+    hosts: &Path,
+    logs: &Path,
+    session: &str,
+) -> Result<Shown, String> {
     let unproved = || {
         format!("who owns {session} can't be proved here, so the fence it runs in can't be told")
     };
@@ -818,6 +862,7 @@ pub fn shown_fence(
         lines: RefCell::default(),
     };
     told_fence(procs, hosts, &beside, session, pid)
+        .map(|fence| Shown::of(fence, pid, &owners, session))
 }
 
 /// The fence each session here shows it runs in, as [`shown_fence`] tells
@@ -933,6 +978,9 @@ pub struct HoldStarted {
 /// fence told is the one pi was told to keep, not one that holds pi,
 /// as on Linux.
 ///
+/// With the fence it gives the rest its one proof proved
+/// ([`Shown`]), as [`shown_fence_by`] does where the kernel is read.
+///
 /// # Errors
 ///
 /// Off such a machine, where [`shown_fence`] reads the kernel. Where
@@ -951,7 +999,7 @@ pub fn held_fence(
     logs: &Path,
     holds: &[HoldStarted],
     session: &str,
-) -> Result<Kind, String> {
+) -> Result<Shown, String> {
     let unproved = || {
         format!("who owns {session} can't be proved here, so the fence it runs in can't be told")
     };
@@ -972,6 +1020,7 @@ pub fn held_fence(
                 "its process {pid} runs in no hold this node remembers starting"
             ))
         })
+        .map(|fence| Shown::of(fence, pid, &owners, session))
 }
 
 /// The fences [`judge`] is told stand above process `asker`: those
@@ -6597,6 +6646,7 @@ mod tests {
             holds,
             "s-own",
         )
+        .map(|shown| shown.fence)
     }
 
     /// Pi 58 below holder 41, which the node 30 started, and a holder
@@ -6791,6 +6841,7 @@ mod tests {
             &[hold_started(41, Kind::None)],
             "s-own",
         )
+        .map(|shown| shown.fence)
     }
 
     #[test]

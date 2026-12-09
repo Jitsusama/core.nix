@@ -6146,6 +6146,74 @@ fn runs_in(
     }
 }
 
+/// The one hold among `holds` process `pid` runs in ([`runs_in`]), by
+/// its id: the one whose program it is, where it is the program of
+/// just one, as of a session started held; else the only one it runs
+/// below, as where a launcher or a fence stands between. `beside` are
+/// the processes proved to own the other sessions here. A process
+/// that owns another session too, as a pi host does, runs in no
+/// hold of one session's. A hold another of them runs in too is
+/// this process's own only where that one runs below it, as a pi
+/// a held session started does: a hold is the session's it was
+/// started for, and a carry makes its starter the starter of no
+/// other.
+///
+/// # Errors
+///
+/// Where it runs in none, as far as its forebears can be read; runs
+/// below several and is the program of none or of more than one, so
+/// its nearest isn't known; owns another session too; or another
+/// session's process runs in that hold and not below it.
+fn hold_run_in(
+    holds: &[hold::Held],
+    (pid, beside): (i32, &[i32]),
+    processes: &Processes,
+) -> Result<String, String> {
+    let within = |pid: i32, one: &hold::Held| runs_in(holds, &one.id, pid, processes).is_ok();
+    let around: Vec<&hold::Held> = holds.iter().filter(|one| within(pid, one)).collect();
+    let nearest = match around.as_slice() {
+        [] => return Err(format!("its process {pid} runs in no hold here")),
+        [one] => Some(*one),
+        several => {
+            let mut its_own = several
+                .iter()
+                .filter(|one| i32::try_from(one.pid).ok() == Some(pid));
+            its_own.next().filter(|_| its_own.next().is_none()).copied()
+        }
+    };
+    let found = nearest.ok_or_else(|| {
+        format!(
+            "its process {pid} runs in more than one hold here, and which is its own can't \
+             be told"
+        )
+    })?;
+    if beside.contains(&pid) {
+        return Err(format!(
+            "its process {pid} owns another session here too, so {} is no hold of one \
+             session's",
+            found.id
+        ));
+    }
+    let shares = |other: &i32| within(*other, found) && !processes.runs_below(*other, pid);
+    if beside.iter().any(shares) {
+        return Err(format!(
+            "another session's process runs in {} and not below its process {pid}, so \
+             that hold isn't known to be its own",
+            found.id
+        ));
+    }
+    Ok(found.id.clone())
+}
+
+/// What a carry's own look proved of the hold the session it carries
+/// runs in ([`Shared::shown_owned`]): the one hold here that the
+/// process proved to own the session runs in ([`hold_run_in`]), or
+/// why none is known to be its own. That process is the one its
+/// presence names as its owner, once proved its own
+/// ([`asker::proved`]); nothing else its presence says is read for
+/// it, of a host or a wake file least of all.
+type Owned = Result<String, String>;
+
 /// `folder`, which a node keeps its `kind` in, as it says it to a
 /// process standing elsewhere: whole, from the root, as this node reads
 /// it from where it stands, with no link followed.
@@ -17172,8 +17240,11 @@ impl<S: Store> Shared<S> {
     /// who asks. Where the machine tells of its processes by its tools,
     /// no process shows one, and it is the fence this node started the
     /// session's hold in, by the holds it remembers starting
-    /// ([`asker::held_fence`]).
-    async fn shown_fence(&self, session: &str) -> Result<crate::declared::Kind, String> {
+    /// ([`asker::held_fence`]). With it, what the same proof says of
+    /// the hold the session runs in ([`Owned`]): one look, so the
+    /// fence and the hold are read of one process, and that hold of
+    /// what is held here just after.
+    async fn shown_owned(&self, session: &str) -> Result<(crate::declared::Kind, Owned), String> {
         let claims = self.claims();
         let (processes, hosts, logs, session) = (
             self.processes.clone(),
@@ -17181,13 +17252,17 @@ impl<S: Store> Shared<S> {
             self.logs.clone(),
             session.to_owned(),
         );
-        let holders = Arc::clone(&self.holders);
+        let (holders, folder) = (Arc::clone(&self.holders), self.held.clone());
         tokio::task::spawn_blocking(move || {
-            if matches!(processes.kernel(), Processes::Listed(_)) {
+            let shown = if matches!(processes.kernel(), Processes::Listed(_)) {
                 let holds = holders.all()?;
-                return asker::held_fence(&claims, &processes, &hosts, &logs, &holds, &session);
-            }
-            asker::shown_fence(&claims, &processes, &hosts, &logs, &session)
+                asker::held_fence(&claims, &processes, &hosts, &logs, &holds, &session)?
+            } else {
+                asker::shown_fence_by(&claims, &processes, &hosts, &logs, &session)?
+            };
+            let proved = (shown.pid, shown.beside.as_slice());
+            let hold = hold_run_in(&hold::held(&folder), proved, &processes);
+            Ok((shown.fence, hold))
         })
         .await
         .map_err(|error| format!("the fence it runs in couldn't be told: {error}"))?
@@ -20194,13 +20269,16 @@ impl<S: Store> Shared<S> {
     /// says, or one it was seen in, still holds; a looser one loosens
     /// nothing; and one it says that this build can't read is taken
     /// as strict, as the node says of the hold of a presence that
-    /// says one ([`worker`]), never as no claim.
+    /// says one ([`worker`]), never as no claim. With it, for any
+    /// other carry, what the look at its process proved of the hold
+    /// it runs in ([`Owned`]); none for such a seat, whose process
+    /// isn't read.
     async fn fence_carried_in(
         &self,
         target: &Session,
         for_whom: ForWhom,
         address: &str,
-    ) -> Result<Option<crate::declared::Kind>, String> {
+    ) -> Result<(Option<crate::declared::Kind>, Option<Owned>), String> {
         let session = easing::id(target);
         let claimed = target
             .presence
@@ -20215,10 +20293,11 @@ impl<S: Store> Shared<S> {
             } else {
                 claimed.unwrap_or(started)
             };
-            return Ok(Some(started.max(seen).max(claimed)));
+            return Ok((Some(started.max(seen).max(claimed)), None));
         }
-        let shown = self.shown_fence(session).await?.max(seen);
-        ground::as_shown(claimed, shown, address)
+        let (shown, owned) = self.shown_owned(session).await?;
+        let ran = ground::as_shown(claimed, shown.max(seen), address)?;
+        Ok((ran, Some(owned)))
     }
 
     /// Carries `target`, a session standing here by `address` in capitals,
@@ -20283,7 +20362,7 @@ impl<S: Store> Shared<S> {
             return Err(format!("{address} already runs on {to}"));
         }
         let floor = self.carry_floor(to, &address)?;
-        let ran = self.fence_carried_in(target, for_whom, &address).await?;
+        let (ran, owned) = self.fence_carried_in(target, for_whom, &address).await?;
         let kind = ran.map(|kind| kind.max(floor));
         let there = self
             .as_carried(self.others())
@@ -20422,7 +20501,7 @@ impl<S: Store> Shared<S> {
             extra.retain(|word, _| !own(word));
             kept.extend(extra);
             kept.extend(held.map(|held| ("held".to_owned(), held.as_str().into())));
-            kept.extend(self.starter_left(&told));
+            kept.extend(self.starter_kept(&told, owned.as_ref()));
         }
         Ok((steer, told, kept))
     }
@@ -22008,11 +22087,57 @@ impl<S: Store> Shared<S> {
     /// it goes is booked as that cell's
     /// ([`Self::started_what_it_carries`]).
     fn starter_left(&self, leaving: &Session) -> Option<(String, serde_json::Value)> {
-        let held = own_hold(leaving)?;
+        self.starter_of(own_hold(leaving)?)
+    }
+
+    /// The `starter` a carry's line keeps of a session leaving the
+    /// hold `held` here: the cell this node's book names as starting
+    /// it, and nothing where it names none, as of one the person
+    /// started or one two sessions claim.
+    fn starter_of(&self, held: &str) -> Option<(String, serde_json::Value)> {
         let sessions = self.lock().state.sessions();
         let starters = self.starts.starters().but_shared(claims(&sessions));
         let starter = starters.of(&self.machine, held)?;
         Some(("starter".to_owned(), starter.into()))
+    }
+
+    /// What a carry's line keeps of who started `leaving` where the
+    /// carry's own look proved which process owns it, `owned`: the
+    /// starter of the hold that process runs in ([`Owned`]),
+    /// whatever its presence says of a host or a wake file. The
+    /// session writes its presence, and by it could leave with no
+    /// starter kept, so that the cell that started it is named
+    /// nowhere it lands, or with the starter of another's hold.
+    /// Nothing where that proof names no hold of its own, whatever
+    /// hold its presence names, and the log says why. Where the two
+    /// name different holds, the log says which the line went by.
+    /// With nothing proved, as of a room's seat, it is read as
+    /// [`Self::starter_left`] reads it.
+    fn starter_kept(
+        &self,
+        leaving: &Session,
+        owned: Option<&Owned>,
+    ) -> Option<(String, serde_json::Value)> {
+        let Some(owned) = owned else {
+            return self.starter_left(leaving);
+        };
+        let named = own_hold(leaving);
+        let (session, by_presence) = (
+            easing::id(leaving).escape_debug(),
+            named.unwrap_or("no hold of its own"),
+        );
+        match owned {
+            Ok(held) if Some(held.as_str()) != named => said!(
+                "the carry of {session} reads its starter of {held}, the hold its process \
+                 runs in, where its presence names {by_presence}"
+            ),
+            Ok(_) => {}
+            Err(why) => said!(
+                "the carry of {session} keeps no starter, where its presence names \
+                 {by_presence}: {why}"
+            ),
+        }
+        self.starter_of(owned.as_ref().ok()?)
     }
 
     /// The session `asked` carries away and the cell that started
@@ -66709,7 +66834,7 @@ exec sleep 30 >/dev/null 2>&1
         );
         fs::write(&kept, "[{").expect("the file is spoiled");
         link.holders = Arc::new(fences::Holds::at(kept));
-        let told = link.shown_fence("s-own").await;
+        let told = link.shown_owned("s-own").await.map(|(fence, _)| fence);
         assert!(
             told.as_ref()
                 .is_err_and(|why| why.contains("the holds this node started can't be told")),

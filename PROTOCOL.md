@@ -22815,7 +22815,15 @@ cell ends those so. A carry moves a session and starts none. As a
 node keeps a carry of a session from its machine, the person's or
 one ordered, it keeps on the carry's line, as `starter`, the cell its
 book names as starting the hold of its own that session runs in
-then. Of the start that brings the session in where it goes, where
+then. An ordered carry, and one a node makes to ease its machine,
+read that hold of the process its presence names as its owner, once
+they prove it so, whatever its presence says of a host or a wake
+file, and keep no starter where that process owns another session
+too, runs in no one hold as far as its forebears can be read, or
+shares that hold with another session's proved process not below
+it; the person's carry, and a room's seat's carry of itself, read
+it as the session's presence names it. Of the start that brings the
+session in where it goes, where
 it is that carry's arrival, the book names that cell, in place of
 the cell that asked the carry; where the line keeps none, as of a
 session the person started, the arrival's own line says so

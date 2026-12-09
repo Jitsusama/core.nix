@@ -433,9 +433,9 @@ async fn seats_fence(
     store.start_here(id, says, true);
     room.read_sessions();
     let seat = ForWhom::ASeat(None, started);
-    room.fence_carried_in(&listed(room, id), seat, address)
-        .await
-        .expect("its fence is judged")
+    let leaving = listed(room, id);
+    let judged = room.fence_carried_in(&leaving, seat, address).await;
+    judged.expect("its fence is judged").0
 }
 
 // Our round on the change that proved a seat by its hold (000102):
