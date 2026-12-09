@@ -228,6 +228,25 @@ def test_a_disk_that_isnt_btrfs_is_refused_before_anything_is_kept_for_it(
     assert laid_out.succeed("ls /var/lib/disk-guard/account | wc -l").strip() == "1"
 
 
+def test_a_count_asked_for_while_a_balance_moves_the_disk_is_told_to_try_again(
+    laid_out: BaseMachine,
+) -> None:
+    """A count asked for while a balance moves the disk ends at once, and one after it counts."""
+    counted(laid_out)
+    # One balance after another, since a small disk's is over in a moment. A unit's own path
+    # names no program, so each is named whole.
+    balance = "$(command -v btrfs) balance start --full-balance /home"
+    balancing = f'$(command -v sh) -c "while {balance}; do :; done"'
+    laid_out.succeed(f"systemd-run --unit=moves-the-disk {balancing}")
+    refused = f"{GUARD} account --count /home > /run/refused 2>&1; test $? -eq {TRY_AGAIN}"
+    laid_out.wait_until_succeeds(refused, timeout=SOON)
+    said = laid_out.succeed("cat /run/refused")
+    assert "balance is moving what a count reads" in said, said
+    laid_out.succeed("systemctl is-active moves-the-disk.service")
+    laid_out.succeed("systemctl stop moves-the-disk.service")
+    counted(laid_out)
+
+
 def test_the_accounts_guard_keeps_the_days_most_swap_in_use(laid_out: BaseMachine) -> None:
     """The account's guard keeps the day's most swap in use, which its account then says."""
     laid_out.wait_for_unit("disk-guard.service", "joel")

@@ -109,6 +109,10 @@ pub(super) fn count(env: &Env, path: &Path) -> Result<(), Failure> {
         )
         .try_this("sudo disk-guard account --count"));
     }
+    if let Some(operation) = crate::counting::moving(path) {
+        let moved = format!("the disk's {operation} is moving what a count reads");
+        return Err(Failure::new(Exit::TryAgain, moved).try_this("count it once that ends"));
+    }
     let config = super::read_config(&env.system_config)?;
     // A machine that swaps to no file has none to place.
     let listed = std::fs::read_to_string(env.processes.join("swaps")).unwrap_or_default();

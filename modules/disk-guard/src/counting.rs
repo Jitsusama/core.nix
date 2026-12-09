@@ -98,6 +98,32 @@ pub fn may_go(hours: Option<&crate::hours::Hours>, now: f64, held: bool) -> bool
     !held && hours.is_none_or(|hours| hours.hold_at(now))
 }
 
+/// The operation a Btrfs disk's own line names, where it is one that
+/// moves the disk's blocks or changes its devices: a balance, or a
+/// device added, removed, replaced or resized. None where nothing is
+/// under way or a balance is paused, which moves nothing until it is
+/// taken up again.
+#[must_use]
+pub fn operation(said: &str) -> Option<&str> {
+    match said.trim() {
+        "" | "none" | "balance paused" => None,
+        operation => Some(operation),
+    }
+}
+
+/// The operation moving the Btrfs disk `path` is on, as the kernel
+/// names it in the disk's `exclusive_operation`. A count beside one
+/// would count a run at the place it was moved from and again where it
+/// went, so none begins or goes on until it ends.
+#[must_use]
+pub fn moving(path: &Path) -> Option<String> {
+    let pool = crate::pool::btrfs_sysfs(path).ok()??;
+    // A kernel before 5.10 names no operation, and a disk taken away
+    // has none: neither is one to wait for.
+    let said = fs::read_to_string(pool.join("exclusive_operation")).ok()?;
+    operation(&said).map(str::to_owned)
+}
+
 /// Whether a count is due at `now`, the last one that ran to its end
 /// having begun at `last`.
 #[must_use]

@@ -5,9 +5,9 @@
 use super::Guard;
 
 #[cfg(target_os = "linux")]
-pub use by_night::Counter;
-#[cfg(target_os = "linux")]
 pub(super) use by_night::Counts;
+#[cfg(target_os = "linux")]
+pub use by_night::{Counter, Moving};
 
 impl Guard {
     /// Reads what the guard reads of its disks by itself, each on a
@@ -53,6 +53,10 @@ mod by_night {
             + Sync,
     >;
 
+    /// What names the operation moving the disk a path is on, where one
+    /// is, as `crate::counting::moving` does.
+    pub type Moving = Arc<dyn Fn(&Path) -> Option<String> + Send + Sync>;
+
     /// The guard's counts of its disks.
     #[derive(Default)]
     pub struct Counts {
@@ -68,6 +72,8 @@ mod by_night {
         looked: bool,
         /// What counts a disk, where a case gave its own.
         counter: Option<Counter>,
+        /// What says a disk is being moved, where a case gave its own.
+        moving: Option<Moving>,
     }
 
     /// Counts the disk each of the `classes`' roots is on, once each,
@@ -142,14 +148,34 @@ mod by_night {
             self.counts.counter = Some(counter);
         }
 
+        /// Has `moving` say whether a disk is being moved in place of the
+        /// kernel's own line for it: what a case hands a guard to prove
+        /// what a count waits out.
+        pub fn moving_with(&mut self, moving: Moving) {
+            self.counts.moving = Some(moving);
+        }
+
+        /// The operation moving a disk one of the `classes`' roots is on,
+        /// where one is.
+        fn moved(&self, classes: &BTreeMap<String, Class>) -> Option<String> {
+            let roots = classes.values().flat_map(|class| &class.roots);
+            match &self.counts.moving {
+                Some(moving) => roots.into_iter().find_map(|root| moving(root)),
+                None => roots
+                    .into_iter()
+                    .find_map(|root| crate::counting::moving(root)),
+            }
+        }
+
         /// Starts a count of the disks its classes' roots are on, when the
         /// machine declares classes, the night's hours hold, no writers' hold
         /// stands, the last count is most of a day old, the machine is
         /// `powered`, on the charger or well charged and not saving power,
-        /// and no disk is nearly full, since a count keeps its runs on one;
-        /// one under way is stopped as a hold begins or the
-        /// hours end, and goes on from the subvolumes it finished the next
-        /// time one may start.
+        /// no disk is nearly full, since a count keeps its runs on one, and
+        /// none is being moved, as by a balance; one under way is stopped
+        /// as a hold or such an operation begins or the hours end, and
+        /// goes on from the subvolumes it finished the next time one may
+        /// start.
         pub(super) fn count_disks(&mut self, now: f64, powered: bool) {
             let asked = &self.config.account;
             if self.config.scope != Scope::System || asked.classes.is_empty() {
@@ -160,10 +186,15 @@ mod by_night {
             if let Some(thread) = &self.counts.thread
                 && !thread.is_finished()
             {
-                if !may && !self.counts.stop.swap(true, Ordering::Relaxed) {
+                let why = match self.moved(&classes) {
+                    Some(operation) => format!("the disk's {operation}, which moves what it reads"),
+                    None if may => return,
+                    None => "a writers' hold or the end of its hours".to_owned(),
+                };
+                if !self.counts.stop.swap(true, Ordering::Relaxed) {
                     say!(
-                        "disk-guard: the count of the disks for their account stands down, for \
-                         a writers' hold or the end of its hours, keeping what it read"
+                        "disk-guard: the count of the disks for their account stands down for \
+                         {why}, keeping what it read"
                     );
                 }
                 return;
@@ -180,6 +211,10 @@ mod by_night {
             }
             let roomy = self.worst_band() < Band::NearlyFull;
             if !may || !powered || !roomy || !crate::counting::due(self.counts.last, now) {
+                return;
+            }
+            // Asked last, and only of a count that would begin.
+            if self.moved(&classes).is_some() {
                 return;
             }
             let state = self.state().to_owned();

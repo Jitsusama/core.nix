@@ -25,7 +25,7 @@ mod swapping;
 mod wont_run;
 
 #[cfg(target_os = "linux")]
-pub use counting::Counter;
+pub use counting::{Counter, Moving};
 
 use crate::band::{Band, Space};
 use crate::config::{Config, GARBAGE, Source};

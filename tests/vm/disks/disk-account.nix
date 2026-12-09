@@ -15,8 +15,9 @@
 # read again, and one written to is. The runs kept are root's alone, and
 # an account may neither count nor read them; the count kept stays any
 # account's to read when the machine's guard starts again. A count asked
-# for while another is under way is told to try again, and one of a disk
-# that isn't Btrfs is refused before anything is kept. The account's
+# for while another is under way is told to try again, as is one asked
+# for while a balance moves the disk, and one of a disk that isn't Btrfs
+# is refused before anything is kept. The account's
 # guard keeps the day's most swap in use.
 # Each turns on Btrfs's own trees, runs shared by reference and stamps,
 # so only a mounted Btrfs disk shows them. The tests are
