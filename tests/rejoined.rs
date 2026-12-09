@@ -309,16 +309,22 @@ impl Window {
     /// Whether the window says `words`, past whatever it was last
     /// waited to say, before it ends or [`PATIENCE`] does.
     fn says(&mut self, words: &str) -> bool {
+        self.said_before(words).is_some()
+    }
+
+    /// What the window said before `words`, past whatever it was
+    /// last waited to say, or none where it ends or [`PATIENCE`]
+    /// does before it says them.
+    fn said_before(&mut self, words: &str) -> Option<String> {
         let until = Instant::now() + PATIENCE;
         loop {
             if let Some(at) = self.said.find(words) {
+                let before = self.said[..at].to_owned();
                 self.said.drain(..at + words.len());
-                return true;
+                return Some(before);
             }
             let left = until.saturating_duration_since(Instant::now());
-            let Ok(more) = self.heard.recv_timeout(left) else {
-                return false;
-            };
+            let more = self.heard.recv_timeout(left).ok()?;
             self.said.push_str(&String::from_utf8_lossy(&more));
         }
     }
@@ -384,10 +390,11 @@ fn a_window_stays_on_a_session_still_running_whose_join_ended_and_return_joins_i
 
     assert!(
         window.says(
-            "\"Harbour work\" is still listed on skiff, and its join ended with 7. Return \
-             joins it again, Ctrl+C closes this window."
+            "\"Harbour work\" is still listed on skiff, and its join ended with 7.\r\n\
+             \rReturn joins it again.\r\n\rCtrl+C closes this window.\r\n"
         ),
-        "the window says which session it was and how its join ended, and stays: {:?}",
+        "the window says which session it was and how its join ended, then what Return \
+         and Ctrl+C do, a line each, and stays: {:?}",
         window.said
     );
     assert_eq!(
@@ -449,7 +456,9 @@ fn ctrl_c_handed_on_as_a_key_closes_a_window_that_stays_as_ctrl_c_does() {
     let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
 
     assert!(
-        window.says("its join ended with 7. Return joins it again, Ctrl+C closes this window."),
+        window.says(
+            "its join ended with 7.\r\n\rReturn joins it again.\r\n\rCtrl+C closes this window."
+        ),
         "the window stays, saying how its join ended: {:?}",
         window.said
     );
@@ -499,7 +508,7 @@ fn a_window_stays_on_a_terminal_left_answering_at_once_and_says_once_its_session
     let mut window = Window::on_a_terminal(words, true);
 
     assert!(
-        window.says("Return joins it again, Ctrl+C closes this window."),
+        window.says("Ctrl+C closes this window."),
         "the window stays: {:?}",
         window.said
     );
@@ -507,7 +516,7 @@ fn a_window_stays_on_a_terminal_left_answering_at_once_and_says_once_its_session
     assert!(
         window.says(
             "This machine's node no longer says whether \"Harbour work\" runs on skiff; it may \
-             have ended. Return joins it again, Ctrl+C closes this window."
+             have ended.\r\n\rReturn joins it again.\r\n\rCtrl+C closes this window.\r\n"
         ),
         "it is there still, no key read, and takes back what it said: {:?}",
         window.said
@@ -649,7 +658,9 @@ fn a_window_stays_on_a_terminal_left_answering_nothing_where_nothing_is_typed() 
     let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
 
     assert!(
-        window.says("its join ended with 7. Return joins it again, Ctrl+C closes this window."),
+        window.says(
+            "its join ended with 7.\r\n\rReturn joins it again.\r\n\rCtrl+C closes this window."
+        ),
         "the window stays, saying how its join ended: {:?}",
         window.said
     );
@@ -673,4 +684,78 @@ fn a_window_stays_on_a_terminal_left_answering_nothing_where_nothing_is_typed() 
         2,
         "joined once more, as Return was pressed once"
     );
+}
+
+/// A node at `socket` that lists the session Harbour work, held as
+/// 5e55 on skiff and running.
+fn node_listing_harbour_work(socket: &Path) {
+    node_listing(
+        socket,
+        &serde_json::json!([{
+            "id": "0e50",
+            "address": "HARBOR",
+            "machine": "skiff",
+            "title": "Harbour work",
+            "groups": [],
+            "state": "idle",
+            "held": "5e55",
+            "at": "2026-11-16T10:00:00Z",
+        }]),
+    );
+}
+
+// Joel's laptop (2026-12-09): a window that stayed, 76 columns wide,
+// showed its session's name and none of what Return and Ctrl+C do.
+// The program joined had turned off the terminal's wrap at its last
+// column and its join, killed, never turned it on again, so each
+// character past that column was written over it. No terminal made
+// here keeps such a mode, so what is held is what the window writes:
+// the control that turns wrap on, before the line that says it
+// stays.
+#[test]
+fn a_window_that_stays_turns_its_terminals_wrap_on_before_it_says_so() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "exit 7");
+    let node = dir.path().join("work.sock");
+    node_listing_harbour_work(&node);
+
+    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
+
+    let before = window.said_before("\"Harbour work\" is still listed on skiff");
+    let before = before.expect("the window stays");
+    assert!(
+        before.contains("\u{1b}[?7h"),
+        "wrap is turned on before the line is said: {before:?}"
+    );
+    // Ctrl+C as the terminal hands it on: a signal to what runs there.
+    window.press("\u{3}");
+    assert_eq!(window.ends(), Some(130), "as a shell says Ctrl+C");
+}
+
+// The same window: a join that was killed leaves the terminal as it
+// set it, where a new line goes down and not back to the left edge,
+// so what Return and Ctrl+C do would start wherever the line before
+// ended. Each line the window says starts at the left edge all the
+// same, which is what gives each a line of its own.
+#[test]
+fn a_window_that_stays_on_a_terminal_left_raw_starts_each_line_at_its_left_edge() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "stty -opost\nexit 7");
+    let node = dir.path().join("work.sock");
+    node_listing_harbour_work(&node);
+
+    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
+
+    let before = window.said_before("Ctrl+C closes this window.\n");
+    let before = before.expect("the window stays");
+    assert!(
+        before.ends_with(
+            "\r\"Harbour work\" is still listed on skiff, and its join ended with 7.\n\
+             \rReturn joins it again.\n\r"
+        ),
+        "each line starts with a return to the left edge: {before:?}"
+    );
+    // Ctrl+C as the terminal hands it on: a signal to what runs there.
+    window.press("\u{3}");
+    assert_eq!(window.ends(), Some(130), "as a shell says Ctrl+C");
 }

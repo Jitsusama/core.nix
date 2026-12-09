@@ -793,15 +793,18 @@ mod tests {
     }
 
     /// What a window says as it stays on a session still running whose
-    /// join ended with 7.
-    const STAYS: &str = "\"Harbour work\" is still listed on skiff, and its join ended with \
-                         7. Return joins it again, Ctrl+C closes this window.";
+    /// join ended with 7, before it says what the person may do.
+    const STAYS: &str = "\"Harbour work\" is still listed on skiff, and its join ended with 7.";
 
     /// What a window that stays says once the node no longer says
-    /// whether its session runs.
+    /// whether its session runs, before it says what the person may do.
     const UNSAID: &str = "This machine's node no longer says whether \"Harbour work\" runs \
-                          on skiff; it may have ended. Return joins it again, Ctrl+C closes \
-                          this window.";
+                          on skiff; it may have ended.";
+
+    /// What a person may do at a window that stays, said a line each
+    /// after either.
+    const RETURN: &str = "Return joins it again.";
+    const CTRL_C: &str = "Ctrl+C closes this window.";
 
     // Joel (2026-12-09): two windows on sessions in rooms closed
     // themselves, the sessions still running, and nothing was left to
@@ -823,7 +826,7 @@ mod tests {
         );
         assert_eq!(
             joining.told,
-            ["(reset)", STAYS],
+            ["(reset)", STAYS, RETURN, CTRL_C],
             "saying which session it was and how its join ended, on a terminal put back"
         );
         assert_eq!(
@@ -849,7 +852,11 @@ mod tests {
             INTERRUPTED,
             "as a shell says Ctrl+C"
         );
-        assert_eq!(joining.said, [STAYS], "having said what it stayed for");
+        assert_eq!(
+            joining.said,
+            [STAYS, RETURN, CTRL_C],
+            "having said what it stayed for"
+        );
         assert_eq!(joining.tried.len(), 1, "never joining again");
     }
 
@@ -881,7 +888,11 @@ mod tests {
         let ended = rejoin("skiff", &mut joining, Waits::default(), never()).await;
 
         assert_eq!(ended.expect("it ends"), 7, "as the join there ended");
-        assert_eq!(joining.said, [STAYS], "having said what it stayed for");
+        assert_eq!(
+            joining.said,
+            [STAYS, RETURN, CTRL_C],
+            "having said what it stayed for"
+        );
         assert_eq!(joining.tried.len(), 1, "with nobody left to join it again");
     }
 
@@ -903,7 +914,7 @@ mod tests {
             INTERRUPTED,
             "as a shell says Ctrl+C, whatever its join ended with"
         );
-        assert_eq!(joining.said.len(), 1, "having said what it stayed for");
+        assert_eq!(joining.said.len(), 3, "having said what it stayed for");
         assert_eq!(joining.tried.len(), 1, "and never joined again");
     }
 
@@ -928,7 +939,11 @@ mod tests {
             INTERRUPTED,
             "as a shell says Ctrl+C, though the node then says it ended"
         );
-        assert_eq!(joining.said, [STAYS], "saying no more than it stayed for");
+        assert_eq!(
+            joining.said,
+            [STAYS, RETURN, CTRL_C],
+            "saying no more than it stayed for"
+        );
         assert_eq!(joining.asked, 6, "at the first ask made as it stays");
     }
 
@@ -950,7 +965,7 @@ mod tests {
         assert_eq!(ended.expect("it ends"), 7, "as the join there ended");
         assert_eq!(
             joining.said,
-            [STAYS, "Harbour work has ended."],
+            [STAYS, RETURN, CTRL_C, "Harbour work has ended."],
             "what it stayed for is taken back as soon as the node says otherwise"
         );
         assert_eq!(
@@ -1017,7 +1032,7 @@ mod tests {
         );
         assert_eq!(
             joining.said,
-            [STAYS, UNSAID],
+            [STAYS, RETURN, CTRL_C, UNSAID, RETURN, CTRL_C],
             "a node started again lists no session of another machine until its link \
              carries it, which closes no window that stays; but a session that ended on \
              another machine is listed no more, so what the window said of it is taken \
@@ -1053,7 +1068,9 @@ mod tests {
         );
         assert_eq!(
             joining.said,
-            [STAYS, UNSAID, STAYS],
+            [
+                STAYS, RETURN, CTRL_C, UNSAID, RETURN, CTRL_C, STAYS, RETURN, CTRL_C,
+            ],
             "the last line it said is true of what the node says now, each said once"
         );
     }
@@ -1080,6 +1097,55 @@ mod tests {
             said.starts_with(r#""Harbour\" has ended. Press Return. \"" is still listed on "#),
             "each quote of its own is escaped: {said}"
         );
+    }
+
+    // Joel's laptop (2026-12-09): at the 76 columns his windows open
+    // at, a window that stayed showed its session's name and none of
+    // what Return and Ctrl+C do, which came last in one long line.
+    // What a person may do is said after each line that names the
+    // session, a line each that fits 40 columns however long the
+    // names before it.
+    #[tokio::test(start_paused = true)]
+    async fn what_a_person_may_do_at_a_window_that_stays_is_said_a_line_each_within_40_columns() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::new()),
+            titled: Some("A title as long as a session gives itself, longer than its window"),
+            unlisted_from: Some(6),
+            ..Scripted::ending(&[(137, 0)])
+        };
+        let pressed = tokio::time::sleep(Duration::from_secs(60));
+
+        rejoin(
+            "a-room-whose-name-runs-long-1796442698",
+            &mut joining,
+            Waits::default(),
+            pressed,
+        )
+        .await
+        .expect("it ends");
+
+        let said: Vec<&str> = joining.said.iter().map(String::as_str).collect();
+        let acts = ["Return joins it again.", "Ctrl+C closes this window."];
+        assert_eq!(
+            said.get(1..3),
+            Some(&acts[..]),
+            "after the line that says it stays: {said:?}"
+        );
+        assert_eq!(
+            said.get(4..6),
+            Some(&acts[..]),
+            "and after the line that says the node no longer says: {said:?}"
+        );
+        let wide: Vec<&&str> = (said.iter().enumerate())
+            .filter(|(at, line)| ![0, 3].contains(at) && line.chars().count() > 40)
+            .map(|(_, line)| line)
+            .collect();
+        assert_eq!(
+            wide,
+            Vec::<&&str>::new(),
+            "no line but the two that name the session is wider than 40 columns"
+        );
+        assert_eq!(said.len(), 6, "and it says no more: {said:?}");
     }
 
     #[tokio::test(start_paused = true)]
