@@ -246,8 +246,8 @@ pub trait Joining {
 
     /// Drops what was typed at the try that ended, which was meant for
     /// the program joined, and answers what hears the person's next
-    /// key that says anything ([`Key`]): Ctrl+C where the terminal
-    /// hands it over as a key, the end of what is typed, that the
+    /// key that says anything ([`Key`]): Ctrl+C or Ctrl+D where the
+    /// terminal hands it over as a key, the end of what is typed, that the
     /// terminal has gone, as an answer that never comes is read too,
     /// or Return, which joins again, but only once `returns` says
     /// the person was asked: a Return typed before answers nothing.
@@ -450,7 +450,7 @@ fn typed(returns: &AtomicBool) -> Key {
 
 /// What `key`, heard at a window that stays on a join that ended
 /// with `ended`, ends the command with: none at Return, which joins
-/// again; 130 at Ctrl+C and at the end of what is typed, each the
+/// again; 130 at Ctrl+C and at Ctrl+D, each the
 /// person's own close and no failure of the join; and the join's
 /// own code where the terminal has gone.
 fn closes(key: Key, ended: u8) -> Option<u8> {
@@ -463,7 +463,7 @@ fn closes(key: Key, ended: u8) -> Option<u8> {
 
 /// `title` between quotes, each quote and backslash of its own behind
 /// a backslash: it is the session's own word, so none of it may read
-/// as this window's (HBZALA dd4ad858).
+/// as this window's.
 fn quoted(title: &str) -> String {
     let mut quoted = String::from('"');
     for letter in title.chars() {
@@ -1040,7 +1040,7 @@ async fn outlives(joining: &mut impl Joining, settles: Duration) -> Option<Strin
 /// same. A terminal that has gone ends it with the code,
 /// where the hang-up signal it sends as it goes has not ended the
 /// command first. A key is heard from
-/// the moment the try has ended, so Ctrl+C closes the window while
+/// the moment the try has ended, so Ctrl+C or Ctrl+D closes the window while
 /// it still finds out whether the session runs, though a Return
 /// typed then joins nothing; it is heard while the node is asked
 /// as between asks, before the node's answer where both come
@@ -2169,8 +2169,27 @@ mod tests {
 
     #[test]
     fn an_empty_read_of_a_terminal_whose_other_end_went_is_no_end_of_what_is_typed() {
+        use rustix::event::{PollFd, PollFlags, Timespec, poll};
         let (other_end, terminal) = pty_process::blocking::open().expect("a terminal");
         drop(other_end);
+        // A program another test starts while this pair stands holds
+        // the other end too until it is under way, and the terminal
+        // has not gone until then (seen once, in a gate under load).
+        // The terminal is waited on until it says it went, as a
+        // window waits on its own, so such a program delays this test
+        // and fails nothing.
+        let mut waited = [PollFd::new(&terminal, PollFlags::IN)];
+        let within = Timespec {
+            tv_sec: 60,
+            tv_nsec: 0,
+        };
+        while let Err(error) = poll(&mut waited, Some(&within)) {
+            assert_eq!(error, rustix::io::Errno::INTR, "the terminal is waited on");
+        }
+        assert!(
+            waited[0].revents().intersects(gone()),
+            "the terminal says it went within a minute of its other end dropped"
+        );
         assert!(
             !ended(&terminal),
             "a terminal gone is not the person's own close, though it was read by the line"
@@ -2371,10 +2390,14 @@ mod tests {
     // The same council: of the modifiers only the six keys held are
     // read, so a number past the two locks is read by its last six
     // bits, as one with a lock is, and one past what a number holds
-    // is read as none said. No terminal sends either; they are
-    // pinned as they are, so a change to one is seen.
+    // closes nothing. No terminal sends either; they are pinned as
+    // they are, so a change to one is seen. Our council on this pin
+    // (000093): one of its rows ended in thirty-two noughts, which
+    // closes nothing however it is read, and its name said how a
+    // number too long is read, which no assert here can tell. Each
+    // row now ends as Control alone does.
     #[test]
-    fn modifiers_are_read_by_the_six_keys_held_and_past_a_number_as_none_said() {
+    fn modifiers_are_read_by_the_six_keys_held_and_one_too_long_closes_nothing() {
         assert_eq!(
             (spelt(b"99;261u"), spelt(b"100;517u"), spelt(b"27;261;99~")),
             (Some(Key::CtrlC), Some(Key::Ended), Some(Key::CtrlC)),
@@ -2382,11 +2405,34 @@ mod tests {
         );
         for spelling in [
             &b"99;4294967301u"[..],
-            b"100;4294967296u",
+            b"100;4294967301u",
             b"27;4294967301;99~",
         ] {
             let said = String::from_utf8_lossy(spelling);
             assert_eq!(spelt(spelling), None, "{said} closes nothing");
+        }
+    }
+
+    // The same council (F2 and F13): the event, the fourth number
+    // read, was named by no pin. It is read whole, and only a 3, a
+    // key let go, closes nothing: a number that ends as 3 does, or
+    // one too long to hold, is a key pressed. No terminal sends
+    // either; they are pinned as they are, toward closing.
+    #[test]
+    fn an_event_is_read_whole_and_only_a_key_let_go_closes_nothing() {
+        assert_eq!(
+            (spelt(b"99;5:3u"), spelt(b"100;5:03u"), spelt(b"27;5:3;99~")),
+            (None, None, None),
+            "a key let go closes nothing, noughts before its 3 or none"
+        );
+        for (spelling, key) in [
+            (&b"99;5:259u"[..], Key::CtrlC),
+            (b"100;5:4294967299u", Key::Ended),
+            (b"27;5:259;99~", Key::CtrlC),
+            (b"27;5:4294967299;100~", Key::Ended),
+        ] {
+            let said = String::from_utf8_lossy(spelling);
+            assert_eq!(spelt(spelling), Some(key), "{said} is a key pressed");
         }
     }
 
