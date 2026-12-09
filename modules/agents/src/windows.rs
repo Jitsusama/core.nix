@@ -15,17 +15,22 @@
 //! kitty's one window apart, as `shown`, whether or not it has a window of
 //! its own: said nowhere, `tell` named nobody for the portal's window, and
 //! a line said over it went to the void with no session beside it (Joel,
-//! 2026-12-09 21:02Z). The node takes a join's window off as the join
-//! ends, so one shown no longer says none. It's said only of a window
-//! that's no session's own and that no other is shown in, so it's true as
-//! served and its readers need no rule of their own. For a hosted session
+//! 2026-12-09 21:02Z). By the node's seat's reading of its source, run
+//! by nobody here (KP0L6A, 2026-12-09), the node takes a join's window
+//! off as the join ends, so one shown no longer says none. It's said only
+//! of a window that's no session's own and that no other is shown in, so
+//! it's true as served; `tell` holds the same of what it reads, and the
+//! shell's talk line keeps a rule of its own for a window the daemon
+//! names nobody for (TalkOver.js). For a hosted session
 //! it's no `window`: the portal stays a window of Joel's in Windows' fold
 //! and Programs' count, and no place is kept for the session by it.
 //!
 //! Not every cell a portal shows is said so. A held session with no app id
 //! takes the one window its kitty draws as its own, by the rule above. A
 //! portal the launcher opens passes its window's app id to each join inside
-//! it, so the cell it shows takes that window as its own too. And a cell on
+//! it, by the same reading of the node, so the cell it shows would take
+//! that window as its own too; TalkOver.js reads that cell as never opened
+//! with the window's app id, and no row here holds either. And a cell on
 //! another machine has no window in the node's word, so none is said.
 
 use std::collections::{HashMap, HashSet};
@@ -438,6 +443,8 @@ mod tests {
             "app_id": "pi-spawned.7"});
         let mut kedge = held("KEDGE", &hosted("s-kedge"), &pane(11));
         kedge["standing"] = json!("parked");
+        let mut ketch = held("KETCH", &hosted("s-ketch"), &pane(19));
+        ketch["standing"] = json!("parked");
         let made = made(
             &[
                 held("REEF", &hosted("s-reef"), &pane(7)),
@@ -448,9 +455,11 @@ mod tests {
                 kedge,
                 held("JETTY", &hosted("s-jetty"), &pane(13)),
                 held("WEIR", &hosted("s-weir"), &pane(13)),
-                held("SLOOP", &json!({}), &sloops),
                 held("QUAY", &hosted("s-quay"), &pane(15)),
+                held("SLOOP", &json!({}), &sloops),
                 held("DORY", &json!({}), &pane(17)),
+                ketch,
+                held("YAWL", &hosted("s-yawl"), &pane(19)),
             ],
             &[
                 window(2, 7, "kitty"),
@@ -464,6 +473,7 @@ mod tests {
                 window(18, 13, "kitty"),
                 window(20, 15, "pi-spawned.7"),
                 window(22, 17, "kitty"),
+                window(24, 19, "kitty"),
             ],
         );
         let told: Vec<(&str, &Value, Value)> = made
@@ -489,9 +499,11 @@ mod tests {
                 ("KEDGE", &none, json!(null)),
                 ("JETTY", &none, json!(null)),
                 ("WEIR", &none, json!(null)),
-                ("SLOOP", &own.1, json!(null)),
                 ("QUAY", &none, json!(null)),
+                ("SLOOP", &own.1, json!(null)),
                 ("DORY", &own.2, json!(null)),
+                ("KETCH", &none, json!(null)),
+                ("YAWL", &none, json!("window:24")),
             ],
             "each by its address, its own window, and the one it's shown in: a hosted one the \
              node says is in a pane of a window opened by hand says its kitty's one window \
@@ -499,7 +511,8 @@ mod tests {
              where its kitty draws two (ATOLL), where it was told with an app id of its own \
              (SKIFF), where only its own record says the pane (BUOY), where it's parked \
              (KEDGE), where two say the one window (JETTY, WEIR), or where that window is \
-             a session's own, another's (QUAY in SLOOP's) or its own (DORY)"
+             a session's own, another's told after it (QUAY in SLOOP's) or its own (DORY); \
+             and a parked one in its pane counts for nothing against it (YAWL beside KETCH)"
         );
         assert_eq!(
             made.iter().filter(|one| one.get(UNTOLD).is_some()).count(),
