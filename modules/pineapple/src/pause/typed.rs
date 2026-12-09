@@ -16,8 +16,9 @@
 use std::fs;
 use std::path::Path;
 
+use super::told::said_held;
 use super::words::{and, one_line, plain};
-use super::{Took, file_of, said_held, undoing};
+use super::{Took, file_of, undoing};
 use crate::resume;
 
 /// What a resume Joel typed came to, as [`line`] says it.
