@@ -754,3 +754,43 @@ async fn a_carrys_second_ask_of_its_trees_is_answered_as_its_first_was() {
         "the second is answered as the first was"
     );
 }
+
+/// Whether the log says the trees of `quest` tern relayed were
+/// weighed as any start for `why`.
+fn said_weighed(quest: &str, why: &str) -> bool {
+    let line = format!("the trees of {quest} that tern relayed are weighed as any start: {why}");
+    crate::lines::said().iter().any(|said| said.contains(&line))
+}
+
+// What our council (000224) found: where the bound weighed an
+// arrival as any start, the room said only that it was full, so
+// nothing told a carry that failed for it from one that met a full
+// room, nor which hold stood in its way. The log says each arrival
+// the bound weighed so: the hold that runs that quest's trees
+// already, or how many run.
+#[tokio::test]
+async fn a_room_says_what_kept_a_quests_trees_inside_its_count() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_room_filled_holding(dir.path());
+    runs_the_trees_of(&link, "hharbor", QUEST);
+    let refused = trees_relayed(&link, dir.path(), &fenced, QUEST).await;
+    assert!(
+        refused.is_err()
+            && said_weighed(QUEST, "hold hharbor runs an arrival of its trees already"),
+        "the log names the hold in its way: {refused:?}, {:?}",
+        crate::lines::said()
+    );
+    for (at, quest) in OTHERS[..3].iter().enumerate() {
+        runs_the_trees_of(&link, &format!("hwharf{at}"), quest);
+    }
+    let refused = trees_relayed(&link, dir.path(), &fenced, OTHERS[3]).await;
+    assert!(
+        refused.is_err() && said_weighed(OTHERS[3], "4 trees' arrivals run here"),
+        "the log says how many run: {refused:?}, {:?}",
+        crate::lines::said()
+    );
+    assert!(
+        !said_weighed(OTHERS[3], "hold "),
+        "and names no hold of another quest as that quest's"
+    );
+}

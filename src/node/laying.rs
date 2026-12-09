@@ -119,4 +119,18 @@ mod tests {
         assert!(!taken(laying.begins("a", &quests(&["a"]))));
         assert!(taken(laying.begins("b", &quests(&["a"]))));
     }
+
+    // The node owner's row on the bound: the room asked the quest
+    // against those running alone, and left a second arrival of one
+    // quest's trees asked as the first begins to another refusal.
+    // The bound stands by itself: a quest beginning is begun no
+    // second time until its count is given back.
+    #[test]
+    fn a_quest_beginning_is_begun_no_second_time() {
+        let laying = Arc::new(Laying::default());
+        let first = laying.begins("a", &[]).expect("the first");
+        assert!(!taken(laying.begins("a", &[])), "no second as it begins");
+        drop(first);
+        assert!(taken(laying.begins("a", &[])), "once it was given back");
+    }
 }
