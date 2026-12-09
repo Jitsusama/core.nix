@@ -314,9 +314,10 @@ def test_a_measure_sizes_again_only_the_subvolume_something_was_written_in(
     Each tree the work broker clones is a Btrfs subvolume, and Btrfs stamps a subvolume's own
     record with every change in it, in memory, before any commit. So a folder that is one is
     sized from what the last measure kept while its stamp holds: a write in a subvolume nested
-    in it moves only that one's, and a write in it, not yet synced, moves it at once. The
-    test's config has a budget /home is always past, so the holders are measured on a healthy
-    disk. The subvolumes go once it's seen.
+    in it moves only that one's, and a write in it, not yet synced, moves it at once, as a
+    file there grown, cut short or removed does. The test's config has a budget /home is
+    always past, so the holders are measured on a healthy disk. The subvolumes go once it's
+    seen.
     """
     account, machine = on_test_bands, on_test_bands.machine
     still, moved = "/home/joel/src/still", "/home/joel/src/moved"
@@ -351,6 +352,22 @@ def test_a_measure_sizes_again_only_the_subvolume_something_was_written_in(
         assert after[still] == before[still], "a write in one subvolume moved another's stamp"
         assert after[moved][0] != before[moved][0], "an unsynced write left the stamp as it was"
         assert after[moved][1] >= before[moved][1] + (NOISE << 20), (before[moved], after[moved])
+
+        # A kept size is wrong for as long as its stamp holds, so each way a file's room
+        # changes has to move it. Synced, so nothing stamps it again under the measure.
+        changes = (
+            ("grown", f"head -c {NOISE}M /dev/urandom >> {moved}/more", NOISE),
+            ("cut short", f"truncate -s 0 {moved}/more", -2 * NOISE),
+            ("removed", f"rm {moved}/noise", -NOISE),
+        )
+        for what, change, mebibytes in changes:
+            was = kept()[moved]
+            account.run(f"{change} && sync -f ~/src")
+            measured_again(account)
+            now = kept()[moved]
+            assert now[0] != was[0], f"a file {what} left its subvolume's stamp as it was"
+            # Within a mebibyte of what the change took or gave back.
+            assert abs(now[1] - was[1] - (mebibytes << 20)) < 1 << 20, (what, was, now)
     finally:
         for subvolume in (nested, moved, still):
             machine.succeed(f"! test -e {subvolume} || btrfs subvolume delete {subvolume}")

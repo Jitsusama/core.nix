@@ -245,7 +245,8 @@ pub struct Sized {
 /// read; any other is walked, and kept by the stamp read before its walk,
 /// so a change during the walk moves the stamp past the one kept. A place
 /// no stamp is told for, or whose walk failed, is kept no longer, and
-/// neither is one no longer named.
+/// neither is one no longer named, nor one whose walk a fault cut into,
+/// as `keeps` says.
 ///
 /// None once `stop` says yes at a folder on the way, as a writers' hold
 /// beginning has it say: the walk ends there, `kept` taking what was
@@ -267,24 +268,41 @@ pub fn measure(
         };
         let stamped = stamp(&place.path, &dir);
         let known = kept.places.get(&place.path);
+        let mut counted = Counted::default();
         let bytes = match stamped.zip(known) {
             Some((now, &(then, bytes))) if now == then => {
                 spared += 1;
                 Ok(bytes)
             }
-            _ => dir.size_until(&mut Counted::default(), stop),
+            _ => dir.size_until(&mut counted, stop),
         };
         if matches!(&bytes, Err(error) if error.kind() == io::ErrorKind::Interrupted) {
             kept.places.extend(sized);
             return None;
         }
-        if let (Some(stamped), Ok(bytes)) = (stamped, &bytes) {
-            sized.insert(place.path.clone(), (stamped, *bytes));
+        if let Some(keep) = keeps(stamped, &bytes, &counted) {
+            sized.insert(place.path.clone(), keep);
         }
         measured.push((place, bytes.unwrap_or(0)));
     }
     kept.places = sized;
     Some((measured, spared))
+}
+
+/// What a place's size is kept as: by the stamp read before its walk,
+/// where one was told and the walk gave a size, unless a fault had the
+/// walk leave something out, as `counted` says. Short by a folder a failed
+/// read hid, the size would be taken again for as long as the subvolume
+/// rests, which moves no stamp when the fault passes.
+fn keeps(
+    stamped: Option<Stamp>,
+    bytes: &io::Result<u64>,
+    counted: &Counted,
+) -> Option<(Stamp, u64)> {
+    let bytes = *bytes.as_ref().ok()?;
+    stamped
+        .filter(|_| !counted.missed())
+        .map(|stamp| (stamp, bytes))
 }
 
 /// Each place's size and how many were spared the walk, or none once
@@ -310,7 +328,10 @@ pub fn measure_kept(
     kept.boot = boot;
     let measured = measure(places, &mut kept, stamp, stop);
     // Sizes that won't save cost the next measure its spares, no more.
-    if let Err(error) = crate::state::save(&file, &kept) {
+    // Flushed by nobody: they need only outlive the guard, as another
+    // boot's are let go, and a measure runs on a disk short of room, where
+    // a flush waits behind whatever is filling it.
+    if let Err(error) = crate::state::save_unflushed(&file, &kept) {
         say!("disk-guard: keeping what each holder took: {error}");
     }
     measured
@@ -575,5 +596,38 @@ fn called(owner: &Owner, path: &Path, home: Option<&Path>) -> String {
         Kind::Cache => format!("The {} cache", owner.name),
         Kind::Containers => "Container storage".to_owned(),
         Kind::Other => tilde(path, home),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::keeps;
+    use crate::anchor::Counted;
+    use crate::subvolume::Stamp;
+    use std::io::Error;
+
+    #[test]
+    fn a_size_a_fault_cut_into_is_kept_by_no_stamp() {
+        let stamp = Stamp {
+            id: 258,
+            transaction: 40,
+            seconds: 1_796_688_000,
+            nanos: 0,
+        };
+        let mut whole = Counted::default();
+        assert_eq!(
+            keeps(Some(stamp), &Ok(7), &whole),
+            Some((stamp, 7)),
+            "a size that left nothing out, by the stamp told"
+        );
+        assert_eq!(keeps(None, &Ok(7), &whole), None, "no stamp was told");
+        let failed = Err(Error::from_raw_os_error(libc::EIO));
+        assert_eq!(keeps(Some(stamp), &failed, &whole), None, "the walk failed");
+        whole.miss(&Error::from_raw_os_error(libc::EIO));
+        assert_eq!(
+            keeps(Some(stamp), &Ok(7), &whole),
+            None,
+            "short of what a failed read hid, it would be taken again at this stamp"
+        );
     }
 }
