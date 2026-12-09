@@ -86,6 +86,7 @@ mod glyph;
 mod hub;
 mod hyphae;
 mod idle;
+mod joins;
 mod laying;
 pub use hub::{
     Holder as HubHolder, KIND as HUB_KIND, holders as hub_holders, records as hub_records,
@@ -7753,6 +7754,9 @@ struct Inner {
     /// connection another replaced says nothing when it closes.
     present: HashMap<i32, u64>,
     next_present: u64,
+    /// The windows here that joins of sessions elsewhere say they run
+    /// in, each for as long as its connection stands ([`joins`]).
+    joins: joins::Standing,
     /// The sessions told this machine leaves.
     told: Told,
     /// The sessions told this machine runs low on its battery.
@@ -8073,23 +8077,31 @@ impl Judgements {
     /// presences that say one session the later stands.
     fn set(
         &self,
-        state: &mut State,
+        (state, joins, here): (&mut State, &joins::Standing, &str),
         presences: &[store::Presence],
         judged: Vec<(Arc<KeptSession>, bool)>,
         last: &KeptSessions,
     ) -> Vec<Event> {
         let sessions = || judged.iter().filter_map(|(one, _)| one.session.as_ref());
+        let placed = |session: &Session| {
+            let mut session = session.clone();
+            joins.place(&mut session, here);
+            session
+        };
         let mut ids = HashSet::new();
         let apart = sessions().all(|session| ids.insert(session.id.as_str()));
-        let events = if apart && last.apart && last.set == state.sessions_set() {
+        // The sessions kept stand only in the windows the joins said
+        // when they were set.
+        let unjoined = last.joins == joins.changed();
+        let events = if apart && last.apart && unjoined && last.set == state.sessions_set() {
             let moved: Vec<Session> = (judged.iter().filter(|(_, moved)| *moved))
-                .filter_map(|(one, _)| one.session.clone())
+                .filter_map(|(one, _)| one.session.as_ref().map(placed))
                 .collect();
             #[cfg(test)]
             judged_tally::compared(moved.len());
             state.set_moved(|id| ids.contains(id), moved)
         } else {
-            let all: Vec<Session> = sessions().cloned().collect();
+            let all: Vec<Session> = sessions().map(placed).collect();
             #[cfg(test)]
             judged_tally::compared(all.len());
             state.set_sessions(all)
@@ -8101,6 +8113,7 @@ impl Judgements {
         judged_tally::keeps(by_presence.len());
         let kept = KeptSessions {
             set: state.sessions_set(),
+            joins: joins.changed(),
             apart,
             by_presence: Arc::new(by_presence),
         };
@@ -8118,6 +8131,10 @@ struct KeptSessions {
     /// them, so a judgement kept from it knows whether the state still
     /// holds what it set.
     set: u64,
+    /// How many times the joins here had changed once it set them, so
+    /// a judgement kept from it knows whether each session it kept is
+    /// in the window the joins say now.
+    joins: u64,
     /// Whether no two of its presences made a session of one id.
     apart: bool,
     /// What it made of each presence, by the session the presence is
@@ -10278,7 +10295,9 @@ impl<S: Store> Shared<S> {
             .collect();
         let mut inner = self.lock();
         let presences = &reading.presences;
-        let events = (self.judgements).set(&mut inner.state, presences, judged, &last);
+        let within = &mut *inner;
+        let placing = (&mut within.state, &within.joins, self.machine.as_str());
+        let events = (self.judgements).set(placing, presences, judged, &last);
         self.ends.heard(reading.whole && !reading.left_out);
         // Said while the sessions it set are still held, so a look
         // at what a room's seats are owed reads them with this
@@ -14487,6 +14506,7 @@ impl<S: Store> Shared<S> {
             Request::Cross(_) => Err("a crossing is answered by `take`".to_owned()),
             Request::Watch { .. } => Err("a watch is answered by `watch`".to_owned()),
             Request::Present => Err("being present is answered by `be_present`".to_owned()),
+            Request::Joined { .. } => Err("a join's window is answered by `be_joined`".to_owned()),
             Request::Start(_) => Err("a start is answered by `start`".to_owned()),
             Request::Takes(_) => {
                 Err("whether a start is taken is answered by `would_take`".to_owned())
@@ -28399,6 +28419,18 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             be_present(&shared, process, lines, writing).await;
             return;
         }
+        if let Ok(Request::Joined {
+            on,
+            held,
+            host,
+            conversation,
+            window,
+        }) = request
+        {
+            let joins = joins::Joins::named(held, host, conversation);
+            be_joined(&shared, (on, joins, window), lines, writing).await;
+            return;
+        }
         if let Ok(Request::Turn { session }) = request {
             take_turn(&shared, &session, false, lines, writing).await;
             return;
@@ -29933,6 +29965,47 @@ async fn be_present<S: Store>(
     // failing, is its end.
     while let Ok(Some(_)) = lines.next_line().await {}
     shared.gone(pid, connection);
+}
+
+/// Keeps the window a join here says it runs in, of the session it joins
+/// on another machine, until the join hangs up, judging the sessions
+/// again as it comes and as it goes. Only the person's own login says
+/// one: an agent names no window of the person's.
+async fn be_joined<S: Store>(
+    shared: &Shared<S>,
+    (on, joins, window): (String, Result<joins::Joins, String>, crate::record::Window),
+    mut lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
+    mut writing: tokio::net::unix::OwnedWriteHalf,
+) {
+    let (client, processes) = (shared.client, shared.processes.clone());
+    let asked = tokio::task::spawn_blocking(move || {
+        asker::persons_own(client, &processes, "say which window a join is in")
+    });
+    let judged = match asked.await {
+        Ok(judged) => judged.and(joins),
+        Err(error) => Err(format!("who asks couldn't be told: {error}")),
+    };
+    let judged = judged.and_then(|joins| joins::bounded(&on, &joins, &window).map(|()| joins));
+    let key = judged
+        .and_then(|joins| (shared.lock().joins).join(on, joins, window, jiff::Timestamp::now()));
+    let key = match key {
+        Ok(key) => key,
+        Err(refused) => {
+            // A join that hung up already hears nothing either way.
+            let _ = write(&mut writing, &Reply::Err(refused)).await;
+            return;
+        }
+    };
+    shared.judge_sessions_apart();
+    if write(&mut writing, &Reply::Ok(Response::Joined))
+        .await
+        .is_ok()
+    {
+        // A join says nothing more; its hanging up is its end.
+        while let Ok(Some(_)) = lines.next_line().await {}
+    }
+    shared.lock().joins.leaves(key);
+    shared.judge_sessions_apart();
 }
 
 /// Whether `request` only reads what the node keeps and is answered
@@ -50048,6 +50121,7 @@ exec sleep 30 >/dev/null 2>&1
                 id: "7".to_owned(),
                 within: None,
                 app_id: Some("pi-session.7".to_owned()),
+                joined_at: None,
             }],
         };
         let session = session_held(&presence, "skiff", &[another]).expect("a session here");
@@ -50275,6 +50349,7 @@ exec sleep 30 >/dev/null 2>&1
             id: "7".to_owned(),
             within: None,
             app_id: Some("pi-session.7".to_owned()),
+            joined_at: None,
         };
         let hold = |id: &str, command: &[&str]| hold::Held {
             id: id.to_owned(),

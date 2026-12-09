@@ -531,6 +531,7 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
                 id: terminal.value,
                 within: terminal.scope,
                 app_id: None,
+                joined_at: None,
             }),
         // Its own machine's holders are read where they run; a link writes
         // the id one keeps a session elsewhere by into its presence.
@@ -1403,6 +1404,7 @@ mod tests {
                 id: "13".to_owned(),
                 within: Some("unix:@kitty-6753".to_owned()),
                 app_id: None,
+                joined_at: None,
             }),
             "a session here says the window it runs in"
         );
@@ -1816,6 +1818,7 @@ mod tests {
                 id: "4".to_owned(),
                 within: None,
                 app_id: Some("pi-spawned.9".to_owned()),
+                joined_at: None,
             }],
             ..held("685a586d", 0)
         };

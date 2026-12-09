@@ -2506,8 +2506,9 @@ impl Record {
     }
 
     /// Adds a joined terminal's window, the latest, answering its key.
-    fn joined(&self, window: Window) -> u64 {
+    fn joined(&self, mut window: Window) -> u64 {
         let mut key = 0;
+        window.joined_at = Some(jiff::Timestamp::now());
         self.changes(|kept| {
             key = kept.next;
             kept.next += 1;
@@ -3368,6 +3369,7 @@ mod tests {
                 id: id.to_owned(),
                 within: None,
                 app_id: None,
+                joined_at: None,
             })
         };
         let mut typing = Joined::join(socket(&dir, &held.id), WINDOW, kitty("21"));
@@ -3451,6 +3453,7 @@ mod tests {
                 id: id.to_owned(),
                 within: Some("unix:@kitty-6753".to_owned()),
                 app_id: None,
+                joined_at: None,
             })
         };
         let size = WINDOW;
@@ -3668,6 +3671,7 @@ mod tests {
             id: "7".to_owned(),
             within: None,
             app_id: None,
+            joined_at: None,
         };
         let command = ["pi".to_owned()];
         let changes: [(&str, &dyn Fn()); 7] = [

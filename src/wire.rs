@@ -20,7 +20,7 @@ use crate::flow::{Crossing, Refusal};
 use crate::group::{Group, Pattern};
 use crate::offer::Offer;
 use crate::placement::{Need, Placement, Work};
-use crate::record::{Intent, Message, Session};
+use crate::record::{Intent, Message, Session, Window};
 
 /// How a session stands on the machine asked, as its node can say
 /// it of an id: exactly one of these. Whoever reads it purges what
@@ -540,6 +540,27 @@ pub enum Request {
     /// ends. The process is the one the kernel says is at the other end, so
     /// no process can speak for another. It says nothing more.
     Present,
+    /// A join from this machine's word that the session it joins on `on`,
+    /// held there as `held` or hosted there by `host` as `conversation`,
+    /// runs in `window` here, kept for as long as the connection stays
+    /// open: until it closes, the node lists that session in that window,
+    /// unless a later join's word stands in the same one. Taken only from
+    /// the person's own login, and said nothing more.
+    Joined {
+        /// The machine the joined session runs on.
+        on: String,
+        /// Its held id there, for a held session.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        held: Option<String>,
+        /// The key of the pi host there, for a hosted conversation.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        host: Option<String>,
+        /// The conversation's id, with `host`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        conversation: Option<String>,
+        /// The window here the join runs in.
+        window: Window,
+    },
     /// A pi host's word that its child `pid`, started `started` clock
     /// ticks after boot as the host read it before handing it any command,
     /// is the pi-spawner it started for `session`, so a command asking
@@ -2128,6 +2149,8 @@ pub enum Response {
     Watching,
     /// The process is counted present until it hangs up.
     Present,
+    /// The join's window is said until it hangs up.
+    Joined,
     /// The spawner said, registered for its session.
     Spawned,
     /// Asks follow, one per line, each to be answered on a line back.

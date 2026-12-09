@@ -362,6 +362,11 @@ pub struct Window {
     /// several windows and its own ids mean nothing to the compositor.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub app_id: Option<String>,
+    /// When the window was joined to what it shows, where whoever keeps
+    /// it said so: a holder of the terminals joined to its hold, or a
+    /// node of the joins here of sessions elsewhere.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub joined_at: Option<jiff::Timestamp>,
 }
 
 /// How a session stands.

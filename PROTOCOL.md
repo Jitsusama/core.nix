@@ -9815,6 +9815,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Cross": {"message", "from_realm"}}` | `{"Sent": message}`, or refused |
 | `{"Watch": {"groups", "recent"}}` | `"Watching"`, then events; no `groups`, no messages |
 | `"Present"` | `"Present"`, then held open while its process runs |
+| `{"Joined": {"on", "held"?, "host"?, "conversation"?, "window"}}` | `"Joined"`, then held open while the join runs, from the person's own login |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
 | `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
@@ -10011,6 +10012,25 @@ close ends nothing. A process no longer there, or one that is present
 again, is let go of. A node that can't tell which process connected
 refuses.
 
+A `Joined` connection is a join's word, from a terminal here, that the
+session it joins on machine `on`, held there as `held` or a
+conversation `conversation` of pi host `host` there, runs in `window`
+here (`terminal`, `id`, `within`, `app_id`). Until the connection
+closes, the node lists that session in that window, with `joined_at`
+as when the word came; of two joins standing in one window, the same
+`terminal`, `within` and `id`, only the later puts its session there,
+and the earlier's is in it again once the later goes. Only the
+person's own login says one, so an agent's is refused, as is one
+naming neither a held id nor a host and conversation, one with a
+word or a window written past 65535 bytes, and one past the 256 joins
+a node keeps. It says nothing more. `mycelium attach --on` and
+`--through` say it as they join, from kitty's `KITTY_WINDOW_ID`,
+`KITTY_LISTEN_ON` and `MYCELIUM_APP_ID`, while the join runs, saying
+it again after the node comes back, after a second doubling to thirty,
+and nothing more where the node refuses it; a hold's program says
+none, since its holder says the windows joined to it. A window
+joined to a holder says `joined_at` too.
+
 A `Carry` connection is how the end of a link another machine dialled
 carries what its node asks of that machine. Whoever carries them is
 handed every ask the node makes of that machine and answers each as
@@ -10194,8 +10214,12 @@ is left out), and the `window` it
 runs in (`terminal`, `id`, `within`, such as a kitty window's id and
 kitty's socket, and `app_id`, the app id its window was opened with,
 where its opener said so in `MYCELIUM_APP_ID`, which names the same
-window in the compositor's list). Only a session of this machine's has a
-`window`, since a window is gone to on its own machine. A session a
+window in the compositor's list, and `joined_at`, an RFC 3339 time,
+where whoever keeps the window says when it was joined). A window is
+gone to on its own machine, so a session of another machine's has a
+`window` only where a join from this one says it runs in it (`Joined`,
+in The Socket): the window of the newest join of it standing here that
+no later join stands in, or none. A session a
 holder keeps, as one started with `mycelium holds add -- pi` is, says
 `held`: the id `mycelium holds ID attach` takes it up by on its
 machine. It is

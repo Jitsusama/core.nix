@@ -55,7 +55,7 @@ use tokio::sync::{mpsc, oneshot};
 use crate::client::Client;
 use crate::hold;
 use crate::link::dial::{KEPT_ALIVE, named};
-use crate::record::{Session, State};
+use crate::record::{Session, State, Window};
 use crate::wire::{Event, Reply, Request, Response};
 
 /// The code SSH ends with when it couldn't connect or its connection
@@ -1421,6 +1421,92 @@ pub enum Takes {
     Never,
 }
 
+/// This machine's node told, by a join here, which window it is in,
+/// for as long as this is kept: let go, the word goes with it.
+pub struct Told(tokio::task::JoinHandle<()>);
+
+impl Drop for Told {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+/// Tells the node at `node` that a join of `target` on `on` runs in
+/// `window`, on a connection kept open for as long as the [`Told`]
+/// answered is kept, as the node keeps the word only while that
+/// connection stands. A node that goes is told again once it is
+/// back, after a wait of `waits.first` doubling to `waits.most`, and
+/// a part of a second more that this process's number sets, so the
+/// joins of a node started again don't all ask it at once. A node
+/// that refuses the word, or is too old to know it, is told nothing
+/// more. It runs on the runtime this is called within.
+#[must_use]
+pub fn tells(node: PathBuf, on: &str, target: &Target, window: Window, waits: Waits) -> Told {
+    let (held, host, conversation) = match target.clone() {
+        Target::Held(id) => (Some(id), None, None),
+        Target::Hosted { host, conversation } => (None, Some(host), Some(conversation)),
+    };
+    let ask = Request::Joined {
+        on: on.to_owned(),
+        held,
+        host,
+        conversation,
+        window,
+    };
+    let apart = Duration::from_millis(u64::from(std::process::id() % 1000));
+    Told(tokio::spawn(async move {
+        let mut wait = waits.first;
+        loop {
+            match told_to(&node, &ask).await {
+                Heard::Kept(mut lines, _asked) => {
+                    wait = waits.first;
+                    // The node says nothing more; its going ends this.
+                    while let Ok(Some(_)) = lines.next_line().await {}
+                }
+                Heard::Refused => return,
+                Heard::Unreached => {}
+            }
+            tokio::time::sleep(wait + apart).await;
+            wait = (wait * 2).min(waits.most);
+        }
+    }))
+}
+
+/// How a node took a join's word of its window.
+enum Heard {
+    /// It keeps it while the connection stands: what it says from
+    /// then, which is nothing, and the half the word was written to,
+    /// which held keeps the connection open.
+    Kept(Says, tokio::net::unix::OwnedWriteHalf),
+    /// It refused it, or answered otherwise.
+    Refused,
+    /// It couldn't be reached.
+    Unreached,
+}
+
+/// What the node at `node` makes of `ask`.
+async fn told_to(node: &Path, ask: &Request) -> Heard {
+    let Ok(stream) = tokio::net::UnixStream::connect(node).await else {
+        return Heard::Unreached;
+    };
+    let (reading, mut writing) = stream.into_split();
+    let Ok(mut line) = serde_json::to_vec(ask) else {
+        return Heard::Refused;
+    };
+    line.push(b'\n');
+    if writing.write_all(&line).await.is_err() {
+        return Heard::Unreached;
+    }
+    let mut lines = tokio::io::BufReader::new(reading).lines();
+    let Ok(Some(first)) = lines.next_line().await else {
+        return Heard::Unreached;
+    };
+    match serde_json::from_str::<Reply>(&first) {
+        Ok(Ok(Response::Joined)) => Heard::Kept(lines, writing),
+        _ => Heard::Refused,
+    }
+}
+
 /// A join run from this terminal by `words`, asking the node at `node`
 /// whether the session `target` still runs on `on`.
 pub struct Over {
@@ -1455,6 +1541,10 @@ pub struct Over {
     /// How far it takes the words said at `node`, where it would
     /// else run the words it was given at every try.
     pub takes: Takes,
+    /// This machine's node told which window here the join is in, for
+    /// as long as it stands ([`tells`]); none where its terminal says
+    /// no window, as a hold's program's never does.
+    pub told: Option<Told>,
 }
 
 impl Over {
@@ -3094,6 +3184,7 @@ mod tests {
             returns_within: Waits::default().most,
             reached: None,
             takes: Takes::AtEachTry,
+            told: None,
         };
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()

@@ -766,12 +766,11 @@ mod tests {
             }),
             Said::Typed(b"echo hi\r".to_vec()),
             Said::Typed(long.clone()),
-            Said::Window(Window {
-                terminal: "kitty".to_owned(),
-                id: "13".to_owned(),
-                within: Some("unix:@kitty-6753".to_owned()),
-                app_id: Some("pi-session.4".to_owned()),
-            }),
+            Said::Window(
+                serde_json::from_value(serde_json::json!({"terminal": "kitty", "id": "13",
+                    "within": "unix:@kitty-6753", "app_id": "pi-session.4"}))
+                .expect("a window reads"),
+            ),
         ];
         let sent: Vec<u8> = said.iter().flat_map(Said::encode).collect();
         let mut reading = sent.as_slice();
