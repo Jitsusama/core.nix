@@ -8752,16 +8752,19 @@ where the passages on those say each is kept.
 
 The steer says too, as `takes`, what the machine it goes to takes:
 the line that machine declares as `carry_takes` (The Socket), copied
-as it is, or `"unsaid"` where it declares none or this node holds no
-record of it, whatever the client gave. A
-machine's record is kept only off the link that is that machine, so
-the line is only ever its own word. It is for the session's harness,
-which may refuse a machine that would refuse its tree before anything
-is packed; a steer with no `takes` was written by a node from before
-the field. Only an ordered carry carries `takes`, and only as a
-string: a steer of another act that names it, or one naming anything
-else as it, is refused. Every carry a node tells a session says it,
-ordered, eased or a session's of itself.
+as it is, or `"unsaid"` where it declares none, whatever the client
+gave as it and in whatever shape. The line is that machine's word as
+this node last kept it off the link that is that machine, so it may
+be older than the machine's file: what a machine last declared
+stands for up to ten minutes while its node declares nothing, and
+the record a link keeps is a file a session of this account may
+write. It is for the session's harness, which may refuse a machine
+that would refuse its tree before anything is packed; an ordered
+carry with no `takes` was written by a node from before the field.
+Only an ordered carry carries `takes`, always as a string: a steer
+of another act that names it is refused, so the person's `carry`
+never says it. Every ordered carry a node tells a session says it,
+asked, eased or a session's of itself.
 
 `mycelium carry QEST-... --to <machine> --why <reason>`, run from the
 orchestrator's own session, takes the steps above with the steer
@@ -11451,15 +11454,20 @@ whose `cut` is no whole path, is left out, and the machine cuts none.
 Where given, `carry_takes` says what the program that lays a carried
 session's work down on this machine takes, as the one line that
 program prints of itself: a string of one line, its ends trimmed, with
-something in it, 400 bytes at most and no control character. A file
-named `takes` beside the configuration file says the same line and
-stands over the configuration's own word, so whoever lays that program
-writes it anew with nothing else touched: it is read each time the
-configuration is, through no link, and no further than such a line
-runs. A word or a file that is no such line is left out, as is a
-missing file, and spoils nothing else. A node that orders a carry to
-this machine copies the line to the session it tells (A Carry an
-Orchestrator Orders).
+something in it, 400 bytes at most and no control character, line
+or paragraph separator or format character. A file named `takes`
+beside the configuration file says the same line and, where one
+stands there, stands over the configuration's own word, so whoever
+lays that program writes it anew with nothing else touched, by
+renaming a whole file into place: it is read each time the
+configuration is, through no link and waiting on no pipe, and a file
+past 402 bytes is no line whatever it opens with. A word in the
+configuration that is no such line is left out and spoils nothing
+else. A file that stands there and is no such line, a link and a
+pipe among them, leaves nothing said, the configuration's own word
+neither, and the node's log names it with why at each reading. A
+node that orders a carry to this machine copies the line to the
+session it tells (A Carry an Orchestrator Orders).
 Where true, `takes_carries` says a worker takes carried sessions, as
 one made to take load off the person's machines does: a carry to a
 worker that doesn't say so is refused (Carrying a Quest), and one of
