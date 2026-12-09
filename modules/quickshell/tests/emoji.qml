@@ -283,7 +283,7 @@ ShellRoot {
                     && served.typing.words === "gr",
                 JSON.stringify([root.dropped, root.fresh, served.typing.words]));
             // One let go that the history went from, never answering, is said as not come,
-            // which the launcher takes as an ask left unanswered (Awaited.js's droppedTakes).
+            // which ends a key's mark as an ask left unanswered (Awaited.js's droppedTakes).
             // Said as come, the history's going was journalled as an answer come late.
             root.dropped = [];
             root.ended = [];
@@ -297,6 +297,20 @@ ShellRoot {
                 JSON.stringify(root.dropped) === "[false]" && root.ended.length === 0
                     && link.asked === asked + 3,
                 JSON.stringify([root.dropped, root.ended, link.asked - asked]));
+            // One the history refused is no answer come either, and Emoji passes that on as
+            // ReadyRows says it. The case above answers with nothing, which read as not come
+            // before a refusal did, so it stood with a refusal said as an answer come late.
+            root.dropped = [];
+            row.awaits("grc");
+            row.awaits("gr");
+            const refusedAsk = `find-${asked + 4}`;
+            const refuses = link.awaited[refusedAsk];
+            delete link.awaited[refusedAsk];
+            refuses({ id: refusedAsk, error: { code: "unknown-ask", message: "no" } });
+            Expect.expect("an ask let go that the history refused is said dropped, as not come",
+                JSON.stringify(root.dropped) === "[false]" && root.ended.length === 0
+                    && link.asked === asked + 4,
+                JSON.stringify([root.dropped, root.ended, link.asked - asked]));
             // The history going from asks that are out is passed on as left unanswered,
             // nothing else telling the launcher those asks ended: a key held for one ran
             // out its bound, and the mark that left stood till the history next answered.
@@ -308,12 +322,12 @@ ShellRoot {
             theEmoji.search("grabs");
             link.gone();
             Expect.expect("the history going from asks out is passed on as left, its rows after",
-                leftIn === true && link.asked === asked + 5
+                leftIn === true && link.asked === asked + 6
                     && JSON.stringify(root.ended) === '["left","found","left"]',
                 JSON.stringify([leftIn, link.asked - asked, root.ended]));
             link.wire = null;
             Expect.expect("the history gone, letters typed in a group wait on nothing, unasked",
-                row.awaits("gri") === false && link.asked === asked + 5, root.said());
+                row.awaits("gri") === false && link.asked === asked + 6, root.said());
         });
     }
 }

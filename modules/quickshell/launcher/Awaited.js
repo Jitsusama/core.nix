@@ -90,8 +90,9 @@ function awaitedOf(steps, sources, text) {
 // answer that source gave since the key, which inside a row is the next
 // key's where the late one's was typed over by words asked in their turn.
 // An answer the source doesn't take ends the mark the same way
-// (droppedTakes). `waiting` is the sources the held key still waits on,
-// or null where none is held or it doesn't wait on this one.
+// (droppedTakes), as an ask left unanswered does (leftTakes). `waiting` is
+// the sources the held key still waits on, or null where none is held or
+// it doesn't wait on this one.
 function answerTakes(held, late, source) {
     const came = late?.sources.includes(source) === true;
     const still = came ? late.sources.filter(one => one !== source) : [];
@@ -104,26 +105,37 @@ function answerTakes(held, late, source) {
     };
 }
 
-// What an answer the source doesn't take does about the same two keys, as
-// { late, left, lateLeft, waiting }: one it dropped as it came (`came`),
-// its words typed over or typed back from, or one that never came, its
-// daemon gone or refusing. Either ends the mark of a key listed without
-// that source. One that came is `late` to that key, as one taken is, and
-// leaves a key held be, which waits on its own answer, not on that one.
-// One that never came is late for nothing: the marked key is given as
-// `left`, to be said as an ask left unanswered, and a key held for that
-// source waits on it no longer (`waiting`), no answer of its being on its
-// way. Chosen here, where a case reaches it: in the launcher's handler no
-// case held a daemon's going from being journalled as an answer come late
-// (a council, 2026-12-08).
-function droppedTakes(held, late, source, came) {
-    const took = answerTakes(came ? null : held, late, source);
+// What the end of an ask the source let go does about the key listed
+// without that source, as { late, left, lateLeft }: its words were typed
+// over or typed back from, and its answer came and was dropped (`came`),
+// or never came, its daemon gone or refusing it. Either ends the mark. One
+// that came is `late` to that key, as one taken is. One that never came is
+// late for nothing: the marked key is given as `left`, to be said as an
+// ask left unanswered. Neither reads a key held: it waits on its own ask,
+// never on one let go, and that ask's own ending speaks for it. Let go of
+// here by one that never came, a key held on the place's search was listed
+// as a live daemon refused an older ask made inside a row, without the
+// answer still coming and again with it, the two frames a hold is there to
+// prevent (a council, 2026-12-09). Chosen here, where a case reaches it: in
+// the launcher's handler no case held a daemon's going from being
+// journalled as an answer come late (a council, 2026-12-08).
+function droppedTakes(late, source, came) {
+    const took = answerTakes(null, late, source);
     return {
         late: came ? took.late : null,
         left: came ? null : took.late,
         lateLeft: took.lateLeft,
-        waiting: took.waiting,
     };
+}
+
+// What an ask left unanswered does about both keys, as { left, lateLeft,
+// waiting }: the ask for what's typed, its daemon gone or refusing it. No
+// answer of its being on its way, a key held for that source waits on it
+// no longer (`waiting`), and a key listed without it is given as `left`,
+// late for nothing.
+function leftTakes(held, late, source) {
+    const took = answerTakes(held, late, source);
+    return { left: took.late, lateLeft: took.lateLeft, waiting: took.waiting };
 }
 
 // What the end of one of a source's asks says to whoever waits on that

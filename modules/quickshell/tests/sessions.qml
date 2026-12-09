@@ -171,6 +171,8 @@ ShellRoot {
                 ended();
             else if (stage === "shut")
                 shut();
+            else if (stage === "cut")
+                cut();
             else if (stage === "lost")
                 lost();
         } catch (error) {
@@ -1670,43 +1672,112 @@ ShellRoot {
         expect("and the one passed over is placed anew by the change taken after it",
             find("NOWIN6").presence.step === "edit", JSON.stringify(find("NOWIN6").presence));
         // A window here joins the one elsewhere, as the node says once its
-        // join is up: niri's, opened as pi-session.7.
+        // join is up: niri's, opened as pi-session.7. And the node names
+        // a window of another's that niri lists none of, as it may for
+        // the moment after a join is cut.
         stage = "shut";
         shutBefore = joinsAsked.length;
         tell({ changed: [{ key: "session:r-far", told: "0000000000000004", window: {
-            terminal: "kitty", id: "2", within: "unix:@kitty-600", app_id: "pi-session.7" } }] });
+            terminal: "kitty", id: "2", within: "unix:@kitty-600", app_id: "pi-session.7" } },
+        { key: "session:r-shw", told: "0000000000000005", window: {
+            terminal: "kitty", id: "3", within: "unix:@kitty-600", app_id: "pi-session.8" } }] });
     }
     property int shutBefore: 0
+    // Whether the daemon standing in offers one whose join was cut, and
+    // lets it go once joined, as the agents daemon does.
+    property bool joinsTold: false
 
     // A join that ended badly while another window here is still on its
-    // session offers nothing: he has it. The window's own join ending
-    // does, though niri still lists it for the moment it takes to close.
-    // A join said after both is the last the daemon hears, so what came
-    // before it is all that was asked (lost).
+    // session offers nothing: he has it. Nor does one that ended as no
+    // way lost ends it: refused, released, or stopped by his own key.
+    // The window's own join ending as a way lost does, by ssh's code or
+    // its host's, though niri still lists it for the moment it takes to
+    // close. The daemon then offers it (cut).
     function shut() {
         const far = find("FARAWY");
-        if (!far?.window)
+        if (!far?.window || !find("OUTSHW")?.kitty)
             return;
         expect("the node's window of a join is niri's by its app id",
             far.window.opened === "pi-session.7", JSON.stringify(far.window));
+        expect("and one niri lists none of is the node's word alone",
+            !find("OUTSHW").window, JSON.stringify(find("OUTSHW").window));
         Sessions.joinEnded("FARAWY", "255", "pi-session.9");
+        for (const code of ["1", "3", "64", "130"])
+            Sessions.joinEnded("FARAWY", code, "pi-session.7");
+        joinsTold = true;
         Sessions.joinEnded("FARAWY", "255", "pi-session.7");
-        Sessions.joined(far);
+        Sessions.joinEnded("FARAWY", "69", "pi-session.7");
+        stage = "cut";
+    }
+
+    // One offered for its window shutting is let go as its join is asked
+    // for, and offered again where no window opened for that join, the
+    // give-up heard twice as the script's fallback sends it. A join the
+    // daemon wasn't there to hear is held, its latest word, and said once
+    // it speaks. Reopen of one a window here is on says it's joined only
+    // where niri lists that window, never on the node's word alone. A
+    // join said after all is the last the daemon hears, so what came
+    // before it is all that was asked (lost).
+    function cut() {
+        if (!Sessions.offered.some(one => one.way === "shut"))
+            return;
+        const far = find("FARAWY");
+        Sessions.joined(far, "pi-session.41");
+        expect("a join asked of one offered for its window shutting is kept by its window",
+            JSON.stringify(Sessions.joinsComing) === '{"pi-session.41":"FARAWY"}',
+            JSON.stringify(Sessions.joinsComing));
+        Sessions.untaken("pi-session.41", String(Date.now()), "none");
+        Sessions.untaken("pi-session.41", String(Date.now()));
+        Sessions.joined(find("NOWIN6"), "pi-session.42");
+        expect("and kept no longer once it's given up, nor for one not offered so",
+            JSON.stringify(Sessions.joinsComing) === "{}", JSON.stringify(Sessions.joinsComing));
+        Sessions.joinHeard("join-shut", "UNHERD", null);
+        Sessions.joinHeard("joined", "UNHERD", null);
+        expect("a join the daemon wasn't there to hear is held, the latest word of it",
+            JSON.stringify(Sessions.joinsUnheard) === '{"UNHERD":"joined"}',
+            JSON.stringify(Sessions.joinsUnheard));
+        const entry = address => ({ address: address, machine: "lighthouse", cwd: "",
+            attach: ["ssh", "-t", "lighthouse", "mycelium", "attach", address] });
+        Sessions.rejoin(entry("OUTSHW"));
+        Sessions.rejoin(entry("FARAWY"));
+        Sessions.joinSay("joined", "LASTLY");
         stage = "lost";
         node.active = false;
         root.answering.connected = false;
     }
 
     // A node lost leaves what it said shown, never a moment with none.
+    // The join the daemon didn't hear is said as it answers the asks
+    // before, so after the last of them: it's given three asks more to
+    // come by, each sent as the one before is heard, and then read
+    // whether or not it came, so one never said fails by its own name.
+    property int nudges: 0
     function lost() {
         expect("a node lost leaves what it said", addresses() === "FARAWY NOWIN6 OUTRCH OUTSHW",
             addresses());
-        const shut = joinsAsked.slice(shutBefore).map(one => `${one.ask} ${one.address}`);
+        const all = joinsAsked.slice(shutBefore).map(one => `${one.ask} ${one.address}`);
+        const again = all.filter(one => one === "joined UNHERD").length;
+        const nudged = all.filter(one => one.startsWith("joined NUDGE")).length;
+        const shut = all.filter(one => one !== "joined UNHERD"
+            && !one.startsWith("joined NUDGE"));
         if (Sessions.node?.state !== "not answering" || drawnAsked
-            || shut[shut.length - 1] !== "joined FARAWY")
+            || !shut.includes("joined LASTLY"))
             return;
-        expect("a join cut says so once, for its own window and not while another is on it",
-            JSON.stringify(shut) === '["join-shut FARAWY","joined FARAWY"]', JSON.stringify(shut));
+        if (again === 0 && nudged < 3) {
+            if (nudged === nudges) {
+                nudges += 1;
+                Sessions.joinSay("joined", `NUDGE${nudges}`);
+            }
+            return;
+        }
+        expect("a join cut says so once, for its own window and not while another is on it, "
+            + "one given up is offered again, and only a window niri lists says it's joined",
+            JSON.stringify(shut) === JSON.stringify(["join-shut FARAWY", "join-shut FARAWY",
+                "joined FARAWY", "join-shut FARAWY", "joined NOWIN6", "joined FARAWY",
+                "joined LASTLY"]), JSON.stringify(shut));
+        expect("and the join the daemon didn't hear is said once it speaks, once",
+            again === 1 && JSON.stringify(Sessions.joinsUnheard) === "{}",
+            JSON.stringify([all, Sessions.joinsUnheard]));
         drawnAsked = true;
         drawn();
         console.log("a session is known by its own record");
@@ -3845,6 +3916,19 @@ ShellRoot {
     // machines run: each joined, and each whose join was cut.
     property var joinsAsked: []
     onJoinsAskedChanged: Qt.callLater(check)
+    // What the agents daemon says as it hears `ask` of a join: one cut is
+    // offered, by the way "shut", and one joined is offered no more.
+    function shutTold(ask) {
+        const at = "2026-12-09T01:24:07.000Z";
+        const one = { id: "r-far", address: ask.address, title: "Far Away", cwd: "",
+            machine: "lighthouse", shut: { from: "lighthouse", at: at },
+            attach: ["ssh", "-t", "lighthouse", "mycelium", "attach", "r-far"] };
+        return ask.ask === "joined"
+            ? { id: "all", changed: [], gone: ["reopen:agents:r-far"] }
+            : { id: "all", changed: [{ key: "reopen:agents:r-far", kind: "reopen",
+                order: 9 * 1024, way: "shut", from: "lighthouse", at: at, session: one }],
+                gone: [] };
+    }
     // What the shell told the daemon of the places kept, apart from what
     // Joel says of the sessions to reopen.
     property var placesAsked: []
@@ -3945,7 +4029,8 @@ ShellRoot {
                     }
                     if (ask.ask === "joined" || ask.ask === "join-shut") {
                         root.joinsAsked = root.joinsAsked.concat([ask]);
-                        said([{ id: ask.id, [ask.ask]: ask.address }]);
+                        said([{ id: ask.id, [ask.ask]: ask.address }].concat(
+                            root.joinsTold ? [root.shutTold(ask)] : []));
                         return;
                     }
                     // An ask Joel puts off, answered as the daemon does and

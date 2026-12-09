@@ -440,6 +440,8 @@ onLinux {
   # Search Slack asks and keeps words naming a member every object has as
   # it does any, by SlackSearch.qml itself in offscreen Quickshell beside a
   # stand-in daemon, Provider, words and message row (tests/search.qml).
+  # The case says how many it held as it ends, and that line is read: an
+  # exit of 0 from a shell that ran no case would pass without it.
   slack-search-keeps-any-words =
     pkgs.runCommandLocal "slack-search-keeps-any-words" { }
       # Kept in Nix because each line copies a file Nix gives it beside the
@@ -461,6 +463,8 @@ onLinux {
         timeout 60 ${lib.getExe' graphical.pkgs.quickshell "qs"} -p shell.qml > ../said 2>&1 \
           || { cat ../said; exit 1; }
         cat ../said
+        grep -q "Search Slack kept any words: [1-9][0-9]* held" ../said \
+          || { echo "the case never said it ran"; exit 1; }
         touch $out
       '';
 }
