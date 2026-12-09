@@ -2906,9 +2906,18 @@ async fn a_carry_judged_the_persons_left_untold_across_a_stop_brings_its_session
     assert_eq!(asked.intent, Some(Intent::Question), "so its turn starts");
 }
 
+/// What a node started again adds for whoever it tells of a carry of
+/// HARBOR's session beside whose failure its record keeps something
+/// of who asked that doesn't read as the node writes it.
+const UNREAD: &str = " Nothing was started on tern, and HARBOR doesn't run again here, on \
+                      skiff: this machine's node was stopped before it brought it back, and \
+                      what its record keeps of who asked its carry doesn't read as this node \
+                      writes it.";
+
 // What the node keeps of who asked is read whole or not at all: a
 // line it can't read as a judgement it wrote brings none back, as
-// one kept before any was, and whoever is told hears why.
+// one kept before any was, and whoever is told hears that it is
+// kept and doesn't read, not that none is kept.
 #[tokio::test]
 async fn a_kept_judgement_the_node_cant_read_brings_none_back_at_the_look() {
     for asked in [
@@ -2928,7 +2937,7 @@ async fn a_kept_judgement_the_node_cant_read_brings_none_back_at_the_look() {
         let [told] = told.as_slice() else {
             panic!("its orderer is told once of {asked}: {told:?}");
         };
-        assert!(told.text.ends_with(UNBROUGHT), "of {asked}: {}", told.text);
+        assert!(told.text.ends_with(UNREAD), "of {asked}: {}", told.text);
         assert!(
             !dir.path().join("given").exists(),
             "no holder is given anything to start of {asked}"
@@ -3124,4 +3133,35 @@ async fn a_cells_line_that_names_no_quest_brings_none_back_whatever_judgement_is
         !dir.path().join("given").exists(),
         "no holder is given anything to start"
     );
+}
+
+// An agent's is said as an agent's, with the fence it was judged in
+// and whether it was shown unfenced: what a reader of the log needs
+// to tell a start in no fence from one in a fence.
+#[tokio::test]
+async fn a_look_says_an_agents_fence_and_whether_it_was_shown_unfenced_in_its_log() {
+    for (asked, as_whom) in [
+        (
+            json!({"by": {"Agent": "fence"}, "charged": "s-osprey"}),
+            "back as an agent fenced, as its record",
+        ),
+        (
+            json!({"by": {"Agent": "strict"},
+                   "unfenced": [["s-osprey", "QEST-20261120-KESTRL"]]}),
+            "back as an agent strictly fenced, shown unfenced, as its record",
+        ),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut skiff, _session, began) = carried_on(dir.path(), "OSPREY");
+        runs_commands(&mut skiff, dir.path());
+        declares_agent_fence(&skiff.declared, |_| {});
+        asked_and_stopped(&skiff, began, &asked);
+        skiff.settle_carries();
+        let said = crate::lines::said();
+        assert!(
+            (said.iter()).any(|line| line.contains("\"s-harbour\"") && line.contains(as_whom)),
+            "{as_whom}: {said:?}"
+        );
+        let (_given, _let_go) = given_and_held(dir.path(), Box::pin(told_of(&skiff, began))).await;
+    }
 }
