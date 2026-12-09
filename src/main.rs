@@ -7883,6 +7883,7 @@ fn start_asked(asked: Starting) -> io::Result<Start> {
                 .then_some(mycelium::wire::Maker::Person),
         },
         asked: None,
+        starter: None,
     })
 }
 

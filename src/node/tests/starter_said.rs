@@ -1,0 +1,311 @@
+//! The tests of the starter a carried session left with, as the node
+//! that carries it says on the start that brings it in: what a node
+//! says of it to the machine it relays an arrival to, and what the
+//! node an arrival is relayed to keeps of it in its own book.
+
+use super::far::{skiff_asking_tern, tern_keeping_what_it_is_asked};
+use super::makers::{BESIDE, Keeps, MAKER, a_room, declaring_none, relayed_as};
+use super::*;
+
+/// The quest the sessions these tests carry are in.
+const QUEST: &str = "QEST-20261107-HARBOR";
+
+/// Why the carries these tests order were ordered.
+const WHY: &str = "to spread load";
+
+/// `start` as a relaying node sends it, or as an ask says it, saying
+/// `starter` of the session it carries: written and read as a line
+/// is, so it says whatever a node may be sent there.
+fn saying_starter(start: &Start, starter: &Value) -> Start {
+    let mut said = serde_json::to_value(start).expect("a start is JSON");
+    said["starter"] = starter.clone();
+    serde_json::from_value(said).expect("a start reads, whatever it says of a starter")
+}
+
+/// The arrival at skiff of `session`, carried from `from` in [`QUEST`]
+/// by the order of `by` or by nobody's, declaring what `fenced` does.
+fn arriving(fenced: &Start, session: &str, from: &str, by: Option<&str>) -> Start {
+    let ordered = by.map(|by| crate::carry::Ordered {
+        by: by.to_owned(),
+        why: WHY.to_owned(),
+    });
+    let one = crate::carry::Done {
+        session: session.to_owned(),
+        started_before: None,
+    };
+    let asked = crate::carry::arriving(QUEST, from, "skiff", &one, ordered.as_ref());
+    Start {
+        command: asked.command,
+        ..fenced.clone()
+    }
+}
+
+/// Whether the newest line of the book of starts in `dir` is booked
+/// as the person's, the machine it says relayed it, and the starter
+/// it says its session left with, null where it says none: of a book
+/// grown past `lines`, which is then set to how many it holds, so
+/// each start is read off a line of its own.
+fn left_last(dir: &Path, lines: &mut usize) -> (bool, Value, Value) {
+    let book = fs::read_to_string(dir.join("starts.jsonl")).expect("a book");
+    let had = *lines;
+    *lines = book.lines().count();
+    assert!(*lines > had, "the start is booked on a line of its own");
+    let line: Value =
+        serde_json::from_str(book.lines().last().expect("a line")).expect("the book's line");
+    (
+        line["by"] == json!("Person"),
+        line["relayed_from"].clone(),
+        line["left_started_by"].clone(),
+    )
+}
+
+/// Stands the link's end that asks `room`, made in `dir` by [`a_room`]
+/// with that end as process 31, as holding the node's claim on
+/// `machine`, as the end of the link `machine` dialled does while it
+/// runs: the claim's file open and locked whole, under a state folder
+/// in `dir` that the node is made to say it keeps.
+fn ends_link_with(room: &mut Shared<Memory>, dir: &Path, machine: &str) {
+    use std::os::unix::fs::MetadataExt;
+    let state = dir.join("state");
+    let mut keeps = (*room.keeps).clone().expect("it says its folders");
+    keeps.state.clone_from(&state);
+    room.keeps = Arc::new(Ok(keeps));
+    let claims = state.join("claims");
+    fs::create_dir_all(&claims).expect("the claims' folder is made");
+    let claim = claims.join(format!("{machine}.lock"));
+    fs::write(&claim, "").expect("the claim's file is made");
+    let process = dir.join("proc").join("31");
+    for folder in ["fd", "fdinfo"] {
+        fs::create_dir_all(process.join(folder)).expect("its folder is made");
+    }
+    let numbered = fs::metadata(&claim).expect("the claim is read").ino();
+    std::os::unix::fs::symlink(&claim, process.join("fd").join(machine)).expect("it is open");
+    fs::write(
+        process.join("fdinfo").join(machine),
+        format!(
+            "pos:\t0\nflags:\t0100001\nmnt_id:\t29\nino:\t{numbered}\n\
+             lock:\t1: FLOCK  ADVISORY  WRITE 31 00:1d:{numbered} 0 EOF\n"
+        ),
+    )
+    .expect("its lock is written");
+}
+
+// The owner seat's order of 9 December 2026 (d965d80e): a seat a carry
+// took to a room kept its starter only in the book of the node it
+// left, so the room named none in its own and a seat carried on from
+// the room left with none. The node that carries a session says its
+// starter on the arrival it relays, and the node that takes the
+// arrival keeps it by the proof it counts a relay beside its
+// machine's alone by.
+#[tokio::test]
+async fn a_room_books_the_starter_a_proved_end_says_a_carried_session_left_with() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    ends_link_with(&mut link, dir.path(), MAKER);
+    ends_link_with(&mut link, dir.path(), BESIDE);
+    let said = |cell: &str| json!({ "cell": cell });
+    // An order's arrival, an agent's where it left, comes as its
+    // maker's relay and is booked the person's; the person's carry's,
+    // marked, is looked at and so an agent's; and a room beside's is
+    // an agent's always. Each says a cell of its own.
+    let heron = arriving(&fenced, "s-heron", MAKER, Some("WCJQSG"));
+    let ordered = saying_starter(&heron, &said("OSPREY"));
+    let persons = Start {
+        carries: true,
+        ..saying_starter(
+            &arriving(&fenced, "s-harbour", MAKER, None),
+            &said("KESTRL"),
+        )
+    };
+    let besides = saying_starter(&arriving(&fenced, "s-wren", BESIDE, None), &said("HARBOR"));
+    let mut lines = 0;
+    for (marked, by_person, cell, start) in [
+        ((MAKER, true, true), true, "OSPREY", ordered),
+        ((MAKER, true, true), false, "KESTRL", persons),
+        ((BESIDE, true, false), false, "HARBOR", besides),
+    ] {
+        let began = relayed_as(&link, dir.path(), marked, start).await;
+        assert!(began.is_ok(), "{marked:?} begins: {began:?}");
+        assert_eq!(
+            left_last(dir.path(), &mut lines),
+            (by_person, json!(marked.0), json!(cell)),
+            "{marked:?} is booked as relayed, naming the starter its node said"
+        );
+    }
+}
+
+// The same order: whatever reads the room's book takes the word as a
+// session's starter, so it is kept of nothing but a carry's arrival
+// from the machine relaying it, word for word, asked by the end
+// holding this node's claim on that machine over a link a key proved.
+// Each of the rest begins as it did and is booked naming none.
+#[tokio::test]
+async fn a_room_books_no_starter_said_of_any_other_relay() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    ends_link_with(&mut link, dir.path(), MAKER);
+    let osprey = json!({"cell": "OSPREY"});
+    let said = |session: &str, from: &str| {
+        saying_starter(&arriving(&fenced, session, from, None), &osprey)
+    };
+    let mut shaped = said("s-crane", MAKER);
+    shaped.command.push("one word more".to_owned());
+    let unfit = |session: &str, starter: Value| {
+        saying_starter(&arriving(&fenced, session, MAKER, None), &starter)
+    };
+    // The room keeps the word of this end's own arrival, so each of
+    // the rest is kept from it by the one thing it lacks.
+    let rook = said("s-rook", MAKER);
+    let began = relayed_as(&link, dir.path(), (MAKER, true, true), rook).await;
+    assert!(began.is_ok(), "the proved end's begins: {began:?}");
+    let mut lines = 0;
+    assert_eq!(
+        left_last(dir.path(), &mut lines),
+        (true, json!(MAKER), json!("OSPREY")),
+        "the proved end's is booked as relayed, naming the starter it said"
+    );
+    // Each with whether it is booked the person's, as its maker's
+    // relay over a link a key proved is.
+    let auk = said("s-auk", MAKER);
+    let wren = said("s-wren", BESIDE);
+    let kite = said("s-kite", BESIDE);
+    let trees = said(QUEST, MAKER);
+    let nothing = saying_starter(&declaring_none(&fenced), &osprey);
+    let tern = unfit("s-tern", json!("person"));
+    let no_address = unfit("s-teal", json!({"cell": "no address"}));
+    let swan = unfit("s-swan", json!(7));
+    for (what, marked, by_person, start) in [
+        ("no key proved", (MAKER, false, true), false, auk),
+        ("no claim held on", (BESIDE, true, false), false, wren),
+        ("it leaves another than", (MAKER, true, true), true, kite),
+        ("only shaped as one from", (MAKER, true, true), true, shaped),
+        ("its own trees from", (MAKER, true, true), true, trees),
+        ("no arrival from", (MAKER, true, true), true, nothing),
+        ("the person said of", (MAKER, true, true), true, tern),
+        ("no address said of", (MAKER, true, true), true, no_address),
+        ("a number said of", (MAKER, true, true), true, swan),
+    ] {
+        let began = relayed_as(&link, dir.path(), marked, start).await;
+        assert!(began.is_ok(), "{what} {marked:?} begins: {began:?}");
+        assert_eq!(
+            left_last(dir.path(), &mut lines),
+            (by_person, json!(marked.0), Value::Null),
+            "{what} {marked:?} is booked as relayed, naming no starter"
+        );
+    }
+    // An asker that speaks for no link, then sessions that run as the
+    // node's own account, any of which may open its socket.
+    let began_at = link.client_started;
+    link.client_started = Some(311);
+    for session in ["s-gull", "s-dove"] {
+        let began = relayed_as(&link, dir.path(), (MAKER, true, true), said(session, MAKER)).await;
+        assert!(began.is_ok(), "{session}'s arrival begins: {began:?}");
+        assert_eq!(
+            left_last(dir.path(), &mut lines),
+            (false, json!(MAKER), Value::Null),
+            "{session}'s is booked as relayed, naming no starter"
+        );
+        (link.client_started, link.starts_apart) = (began_at, false);
+    }
+    // And its maker's relay, the person's and proved by a key, asked
+    // by an end that holds no claim on its maker: the person's line
+    // asks the claim itself.
+    let bare = tempfile::tempdir().expect("a temporary folder");
+    let (unclaimed, fenced) = a_room(bare.path(), Keeps::AsAWorker, false);
+    let start = saying_starter(&arriving(&fenced, "s-lark", MAKER, None), &osprey);
+    let began = relayed_as(&unclaimed, bare.path(), (MAKER, true, true), start).await;
+    assert!(began.is_ok(), "an unclaimed end's begins: {began:?}");
+    assert_eq!(
+        left_last(bare.path(), &mut 0),
+        (true, json!(MAKER), Value::Null),
+        "an end holding no claim on its maker is booked the person's, naming no starter"
+    );
+}
+
+// The same order: what a node says afar of the starter is what its
+// own book read of the carry it kept, and never what the ask said,
+// which any session may say of any session.
+#[tokio::test]
+async fn an_arrival_sent_afar_says_the_starter_this_node_read_and_never_as_the_ask_says() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let mut skiff = skiff_asking_tern(dir.path(), &store, &[]).await;
+    let relayed = tern_keeping_what_it_is_asked(dir.path());
+    skiff.carries = dir.path().join("carries.jsonl");
+    // Two carries this node kept to tern, each of a session its book
+    // said OSPREY started: one WCJQSG ordered, one the person's.
+    let now = jiff::SignedDuration::ZERO;
+    let mut ferrys = carry_line(QUEST, "s-ferry", "tern", ("WCJQSG", WHY), now);
+    let mut kelps = carry_line(QUEST, "s-kelp", "tern", ("person", ""), now);
+    (ferrys["starter"], kelps["starter"]) = (json!("OSPREY"), json!("OSPREY"));
+    fs::write(&skiff.carries, format!("{ferrys}\n{kelps}\n")).expect("its carries are kept");
+    let forged = json!({"cell": "KESTRL1"});
+    let agents = || {
+        let by = By::Agent(crate::declared::Kind::None);
+        (by, Some("s-asker".to_owned()))
+    };
+    let arrival = |session: &str| {
+        let one = crate::carry::Done {
+            session: session.to_owned(),
+            started_before: None,
+        };
+        Start {
+            once: None,
+            ..crate::carry::arriving(QUEST, "skiff", "tern", &one, None)
+        }
+    };
+    let ferry = saying_starter(
+        &ordered_start(QUEST, "s-ferry", ("skiff", "tern"), WHY),
+        &forged,
+    );
+    let unkept = saying_starter(
+        &ordered_start(QUEST, "s-gull", ("skiff", "tern"), WHY),
+        &forged,
+    );
+    let kelp = saying_starter(&arrival("s-kelp"), &forged);
+    let unsaid = saying_starter(&arrival("s-kelp"), &forged);
+    for (by, start) in [
+        (agents(), ferry),
+        (agents(), unkept),
+        ((By::Person, None), kelp),
+        (agents(), unsaid),
+    ] {
+        let began = skiff.counted(by, start, 0, Whither::Placed, None).await;
+        assert!(
+            began.is_ok(),
+            "tern's node answers it as started: {began:?}"
+        );
+    }
+    let relayed = relayed.lock().expect("no test panicked holding it").clone();
+    let said: Vec<Option<&Value>> = relayed.iter().map(|one| one.get("starter")).collect();
+    let osprey = json!({"cell": "OSPREY"});
+    assert_eq!(
+        said,
+        [Some(&osprey), None, Some(&osprey), None],
+        "an ordered carry's arrival and the person's say the starter their lines kept; \
+         one of no carry kept, and an agent's ask of the person's, say none: {relayed:?}"
+    );
+}
+
+// The same order: on the wire the word is a cell, and anything else
+// reads as none, costing the start that word alone.
+#[test]
+fn a_start_says_a_starter_as_a_cell_and_reads_anything_else_as_none() {
+    let start = start_of_skiff();
+    let read = |starter: Value| {
+        let said = serde_json::to_value(saying_starter(&start, &starter)).expect("JSON");
+        said.get("starter").cloned()
+    };
+    let osprey = json!({"cell": "OSPREY"});
+    assert_eq!(read(osprey.clone()), Some(osprey), "a cell is said again");
+    for unfit in [
+        json!("person"),
+        json!("OSPREY"),
+        json!({"cell": "no address"}),
+        json!({"cell": 7}),
+        json!(7),
+        Value::Null,
+    ] {
+        assert_eq!(read(unfit.clone()), None, "{unfit} is read as none");
+    }
+}

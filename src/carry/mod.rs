@@ -2324,6 +2324,7 @@ pub(crate) fn arriving(
         zone: None,
         made_by: None,
         asked: None,
+        starter: None,
     }
 }
 

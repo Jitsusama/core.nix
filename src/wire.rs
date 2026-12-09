@@ -784,6 +784,26 @@ pub struct Start {
         deserialize_with = "Asked::or_none"
     )]
     pub asked: Option<Asked>,
+    /// The cell the book of the machine it left names the starter of
+    /// the session this start carries in, where it is a carry's
+    /// arrival: `{"cell": ADDRESS}`, as the node that carries the
+    /// session read its own book of starts of the hold the session
+    /// left, which of a session a carry brought to it is the word it
+    /// kept of the node before. Never the asker's word: a node drops
+    /// whatever a client or a worker's session hands it here and
+    /// says its own, or none, and a node it is relayed to keeps it
+    /// only of a carry's arrival from the machine that relayed it,
+    /// asked by the end holding its claim on that machine over a
+    /// link whose key proved that one. One left out says nothing, as
+    /// a node from before it says nothing, and anything but a cell
+    /// that could be an address is read as none, costing the start
+    /// this word alone.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "Maker::a_cell_or_none"
+    )]
+    pub starter: Option<Maker>,
 }
 
 /// Who asked a [`Start`], as the node that counted it at its own socket
@@ -960,6 +980,20 @@ impl Maker {
     /// a start knows is that is said twice.
     pub fn or_none<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Self>, D::Error> {
         Ok(said.deserialize_any(Said)?.and_then(Self::fit))
+    }
+
+    /// What a start says of the cell that started the session it
+    /// carries in ([`Start::starter`]): read as [`Self::or_none`]
+    /// reads a maker, and none where that says the person, since a
+    /// starter is a cell.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::or_none`] says.
+    pub fn a_cell_or_none<'de, D: serde::Deserializer<'de>>(
+        said: D,
+    ) -> Result<Option<Self>, D::Error> {
+        Ok(Self::or_none(said)?.filter(|said| matches!(said, Self::Cell(_))))
     }
 }
 
