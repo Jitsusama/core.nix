@@ -39,6 +39,7 @@ use std::time::Duration;
 use std::{fmt, io};
 
 use tokio::sync::watch;
+use tokio::time::Instant;
 
 pub use self::minding::{Minding, WORD_WITHIN};
 
@@ -114,14 +115,14 @@ fn sends_from(near: IpAddr, far: IpAddr) -> io::Result<Option<IpAddr>> {
 }
 
 /// How often this machine's addresses have moved to where it has one
-/// to send from, since its node started. One for the node: every
-/// copy counts and reads the same.
+/// to send from, since its node started, and when they last did. One
+/// for the node: every copy counts and reads the same.
 #[derive(Debug, Clone)]
-pub struct Moved(Arc<watch::Sender<u64>>);
+pub struct Moved(Arc<(watch::Sender<u64>, watch::Sender<Option<Instant>>)>);
 
 impl Default for Moved {
     fn default() -> Self {
-        Self(Arc::new(watch::channel(0).0))
+        Self(Arc::new((watch::channel(0).0, watch::channel(None).0)))
     }
 }
 
@@ -129,7 +130,13 @@ impl Moved {
     /// The count of moves, which whoever holds it is woken by.
     #[must_use]
     pub fn moves(&self) -> watch::Receiver<u64> {
-        self.0.subscribe()
+        self.0.0.subscribe()
+    }
+
+    /// When the last move was counted ([`super::budget::STOOD_STILL`]).
+    #[must_use]
+    pub fn last(&self) -> Option<Instant> {
+        *self.0.1.borrow()
     }
 
     /// Watches this machine's addresses until what is returned is
@@ -158,7 +165,7 @@ impl Moved {
         sends: impl Fn(Sends) -> Sends + Send + 'static,
         every: Duration,
     ) -> Watching {
-        let moved = self.0.clone();
+        let moved = Arc::clone(&self.0);
         let mut from = sends(Sends::default());
         Watching(tokio::spawn(async move {
             said!("this machine's own addresses are watched: it sends from {from}");
@@ -175,7 +182,8 @@ impl Moved {
                      sent from {from}"
                 );
                 if now != Sends::default() {
-                    moved.send_modify(|moves| *moves += 1);
+                    moved.1.send_replace(Some(Instant::now()));
+                    moved.0.send_modify(|moves| *moves += 1);
                 }
                 from = now;
             }

@@ -400,6 +400,30 @@ pub enum Request {
         /// The machine asked.
         machine: String,
     },
+    /// A turn to dial `machine`, asked by what dials it otherwise than
+    /// as the node's own link: a window's join, after its connection
+    /// dropped and before it dials again. The node answers how long
+    /// from now the dial starts ([`DialTurn::In`]), counted against
+    /// its one budget of dials (RETRIES.md); or, where it keeps a way
+    /// to the machine and its own link there is down,
+    /// [`DialTurn::NotYet`]. With `within` over nothing the ask is
+    /// held while that link is down, for that many seconds at the
+    /// most and no more than a minute: answered as the link stands,
+    /// its turn after the link's, so the asker waits on the node's
+    /// word and not on a tick. An asker that hangs up leaves the
+    /// wait. It changes nothing but the budget's count and that the
+    /// machine is one a window watches, whose link goes ahead of
+    /// others as the network returns. The session's own turn to
+    /// resume is [`Self::Turn`], which this is no kin of.
+    DialTurn {
+        /// The machine to dial.
+        machine: String,
+        /// How long to hold the ask while the node's link to the
+        /// machine is down, in seconds; left out or nothing for an
+        /// answer at once.
+        #[serde(default)]
+        within: u32,
+    },
     /// Lay the mark that keeps `machine` on the build it runs,
     /// whatever the rooms beside it pass on, or `lift` it, and say
     /// what stands there after ([`crate::take::passed::STAYS`]). A
@@ -2116,6 +2140,9 @@ pub enum Response {
     Health(Option<crate::own_health::Health>),
     /// The session asked about may start now.
     Turn,
+    /// When what asked may dial the machine it asked a turn at
+    /// ([`Request::DialTurn`]).
+    DialTurn(DialTurn),
     /// The turn asked for waits in the node's queue: said to a holder
     /// that asked to be told, and again for as long as it waits.
     Waits,
@@ -2203,6 +2230,21 @@ impl Linked {
     /// other name, so one that prints it again checks the node
     /// weighed none but these first.
     pub const WEIGHS: [&'static str; 3] = ["sessions", "parked", "lasting"];
+}
+
+/// A node's answer to what asks its turn to dial a machine
+/// ([`Request::DialTurn`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DialTurn {
+    /// Dial once this long has passed.
+    In {
+        /// How long from the answer, in milliseconds.
+        millis: u64,
+    },
+    /// The node's own link to the machine is down, so a dial now
+    /// would reach nothing the node could carry: ask again, held
+    /// (`within`), to be told as it stands.
+    NotYet,
 }
 
 /// Which of the machines a node links itself it would let its link

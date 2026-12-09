@@ -1,0 +1,58 @@
+//! A turn to dial a machine, asked at a node's socket by what dials
+//! it otherwise than as the node's own link
+//! ([`crate::wire::Request::DialTurn`]): a window's join. The node's
+//! one budget of dials answers it (RETRIES.md), so a window and the
+//! link it rides beside never reach a far end together, and a
+//! window waits for the link on the node's word.
+
+use std::time::Duration;
+
+use super::Shared;
+use crate::store::Store;
+use crate::wire::DialTurn;
+
+/// The longest an ask for a turn is held while the node's link to
+/// its machine is down, whatever it asks: a minute, the most a link
+/// that came up waits before it is dialled again.
+pub(super) const HELD_MOST: Duration = super::REDIAL_MOST;
+
+impl<S: Store> Shared<S> {
+    /// When what asks may dial `machine`, held up to `within` seconds
+    /// and no longer than [`HELD_MOST`] while this node keeps a way
+    /// to it and no link here carries it, or while as many dials of
+    /// it as may ended before their login
+    /// ([`crate::link::budget::UNHEARD_MOST`]). Asking marks the
+    /// machine as one a window watches
+    /// ([`crate::link::budget::Budget::watch`]).
+    pub(super) async fn dial_turn(&self, machine: &str, within: u32) -> DialTurn {
+        let budget = self.bringing.budget();
+        budget.watch(machine);
+        let mut stood = budget.stood();
+        let held = Duration::from_secs(within.into()).min(HELD_MOST);
+        let until = tokio::time::Instant::now() + held;
+        loop {
+            let down =
+                self.bringing.reaches(machine) && !self.store.claimed_here().contains(machine);
+            let spent = budget.spent(machine);
+            if !down && spent.is_none() {
+                let millis = budget.counted(machine).as_millis();
+                return DialTurn::In {
+                    millis: u64::try_from(millis).unwrap_or(u64::MAX),
+                };
+            }
+            // A link that is down is waited on first: the count of a
+            // machine's dead dials is looked at again once it stands.
+            let clears = async {
+                match spent.filter(|_| !down) {
+                    Some(spent) => tokio::time::sleep(spent).await,
+                    None => std::future::pending().await,
+                }
+            };
+            tokio::select! {
+                _ = stood.changed(), if down => {}
+                () = clears => {}
+                () = tokio::time::sleep_until(until) => return DialTurn::NotYet,
+            }
+        }
+    }
+}

@@ -3,8 +3,9 @@
 //! addresses, and a path whose near address left dies unsaid: on 8
 //! December 2026 a laptop lifted off its dock reached no room for
 //! about seven minutes, each of its links standing until three
-//! minutes of silence gave it up. Time stands still in each but for
-//! what the test waits on.
+//! minutes of silence gave it up. A move is acted on once the
+//! addresses have stood four seconds since it was counted. Time
+//! stands still in each but for what the test waits on.
 
 use std::sync::{Mutex, OnceLock};
 
@@ -345,10 +346,10 @@ async fn a_way_that_fails_waits_its_time_out_while_the_addresses_stand_or_go() {
         "its wait runs out at its own time all the same: {again:?}"
     );
     *way.sends.lock().expect("what it sends from") = at(9);
-    let back = tokio::time::timeout(Duration::from_secs(4), way.dials.recv()).await;
+    let back = tokio::time::timeout(Duration::from_secs(6), way.dials.recv()).await;
     assert!(
         matches!(back, Ok(Some(_))),
-        "and the address come back is a move as any other: {back:?}"
+        "and the address come back is a move as any other, once it has stood: {back:?}"
     );
 }
 
@@ -362,10 +363,10 @@ async fn a_way_never_reached_is_dialled_as_the_addresses_move() {
         "no link to wren ever came up, so its waits doubled past a minute, to ten"
     );
     *way.sends.lock().expect("what it sends from") = at(5);
-    let again = tokio::time::timeout(Duration::from_secs(2), way.dials.recv()).await;
+    let again = tokio::time::timeout(Duration::from_secs(6), way.dials.recv()).await;
     assert!(
         matches!(again, Ok(Some(_))),
-        "it is dialled as the move is seen, with eight minutes of its wait left: {again:?}"
+        "it is dialled once the addresses have stood, eight minutes of its wait left: {again:?}"
     );
 }
 
@@ -377,10 +378,11 @@ async fn a_way_that_fails_is_dialled_again_as_the_machines_addresses_move() {
     let again = tokio::time::timeout(Duration::from_secs(60), way.dials.recv()).await;
     let again = again.ok().flatten();
     let after = again.map(|dialled| dialled - moved_at);
+    let stood = Duration::from_secs(4)..=Duration::from_secs(5);
     assert!(
-        after.is_some_and(|after| after <= Duration::from_secs(2)),
-        "another network may reach wren, so it is dialled as the move is seen, where it was \
-         after {after:?}"
+        after.is_some_and(|after| stood.contains(&after)),
+        "another network may reach wren, so it is dialled once the addresses have stood \
+         four seconds since the move was counted, where it was after {after:?}"
     );
     let mut last = again;
     for wait in [2, 4, 8] {
@@ -420,15 +422,16 @@ async fn a_wait_a_move_ends_is_no_shorter_than_the_first() {
     let mut way = kept(Fails::Dialling(Duration::ZERO));
     // The sixth dial comes at 62 seconds, and the address moves half
     // a second after it, to be counted a second into the wait that
-    // dial's failing started: at no instant anything else is due.
+    // dial's failing started and acted on four seconds on.
     tokio::time::sleep(Duration::from_millis(62_500)).await;
     assert_eq!(way.dialled(), 6, "the sixth dial was half a second ago");
     *way.sends.lock().expect("what it sends from") = at(5);
     let seventh = tokio::time::timeout(Duration::from_secs(5), way.dials.recv()).await;
     assert_eq!(
         seventh.ok().flatten().map(|dialled| dialled - began),
-        Some(Duration::from_secs(64)),
-        "what the last dial started is given its two seconds to end, however soon the move"
+        Some(Duration::from_secs(67)),
+        "the move ends the wait once the addresses have stood four seconds since it was \
+         counted, which is past the two seconds what the last dial started is given to end"
     );
 }
 
@@ -468,16 +471,18 @@ fn said_out_of_hurries() -> Vec<String> {
 #[tokio::test(start_paused = true)]
 async fn a_move_that_shortens_no_wait_spends_no_hurry() {
     let began = tokio::time::Instant::now();
-    let mut way = kept(Fails::Dialling(Duration::ZERO));
-    for millis in [500, 16_500, 33_500, 50_500] {
+    // Each dial hangs six seconds, so the first move has stood its
+    // four by the time the first dial fails, in a wait of two.
+    let mut way = kept(Fails::Dialling(Duration::from_secs(6)));
+    for millis in [500, 39_500, 69_500, 99_500] {
         moves_at(&way, began, millis).await;
     }
-    tokio::time::sleep_until(began + Duration::from_millis(51_500)).await;
+    tokio::time::sleep_until(began + Duration::from_millis(104_500)).await;
     assert_eq!(
         dialled_at(&mut way, began),
-        [0, 2, 6, 14, 17, 19, 23, 31, 34, 36, 40, 48, 51],
-        "the move in the first two seconds changes no wait, and each of the three after it \
-         has the way dialled as it is seen, its waits started over"
+        [0, 8, 18, 32, 44, 52, 62, 74, 82, 92, 104],
+        "the move acted on in the first wait of two seconds changes no wait, and each of the \
+         three after has the way dialled four seconds after it is counted, its waits over"
     );
 }
 
@@ -496,20 +501,20 @@ async fn a_move_hurries_a_way_three_times_in_ten_minutes_and_no_more() {
     assert_eq!(
         dialled_at(&mut way, began),
         [
-            251, 253, 257, 265, 268, 270, 274, 282, 285, 287, 291, 299, 315, 347, 407, 467, 527,
-            587, 647, 707, 767, 827
+            255, 257, 261, 269, 272, 274, 278, 286, 289, 291, 295, 303, 319, 351, 411, 471, 531,
+            591, 651, 711, 771, 831
         ],
-        "three moves each have it dialled as they are seen, and the fourth hurries nothing, \
-         then or after: its waits go on doubling to a minute"
+        "three moves each have it dialled four seconds after they are counted, and the \
+         fourth hurries nothing, then or after: its waits go on doubling to a minute"
     );
     moves_at(&way, began, 852_500).await;
-    let again = tokio::time::timeout(Duration::from_secs(2), way.dials.recv()).await;
+    let again = tokio::time::timeout(Duration::from_secs(6), way.dials.recv()).await;
     assert_eq!(
         again
             .ok()
             .flatten()
             .map(|dialled| (dialled - began).as_secs()),
-        Some(853),
+        Some(857),
         "the first of the three is ten minutes past, so a move hurries the way again"
     );
 }
@@ -553,11 +558,10 @@ async fn an_address_that_flaps_on_has_a_way_dialled_little_more_than_its_waits_l
     tokio::time::sleep_until(began + Duration::from_millis(591_500)).await;
     assert_eq!(
         way.dialled(),
-        18,
-        "a move each three seconds for ten minutes hurries the way three times, so it is \
-         dialled eighteen times where its waits alone dial it ten: a count and no list, \
-         since the move counted at seven seconds meets the end of a wait, and either \
-         order of the two gives eighteen at other times"
+        9,
+        "a move each three seconds for ten minutes never lets the addresses stand four, \
+         so none is taken as the network's return and the way is dialled as its waits \
+         alone dial it, once a minute"
     );
 }
 
@@ -575,11 +579,11 @@ async fn an_address_that_flaps_each_seventeen_seconds_has_a_way_dialled_twenty_t
     assert_eq!(
         dialled_at(&mut way, began),
         [
-            251, 253, 257, 265, 268, 270, 274, 282, 285, 287, 291, 299, 315, 347, 407, 467, 527,
-            587, 647, 707, 767, 827
+            255, 257, 261, 269, 272, 274, 278, 286, 289, 291, 295, 303, 319, 351, 411, 471, 531,
+            591, 651, 711, 771, 831
         ],
-        "twenty-two in the ten minutes from its first hurry: the thirty-three moves \
-         after the third change no wait"
+        "twenty-two in the ten minutes from its first hurry, each hurry four seconds \
+         after its move is counted: the thirty-three moves after the third change no wait"
     );
 }
 
@@ -592,12 +596,12 @@ async fn a_way_never_reached_is_dialled_once_at_a_move_and_keeps_a_wait_under_a_
     let began = tokio::time::Instant::now();
     let mut way = kept(Fails::Unheard);
     moves_at(&way, began, 40_500).await;
-    tokio::time::sleep_until(began + Duration::from_secs(138)).await;
+    tokio::time::sleep_until(began + Duration::from_secs(142)).await;
     assert_eq!(
         dialled_at(&mut way, began),
-        [0, 2, 6, 14, 30, 41, 73, 137],
-        "its wait had grown to 32 seconds: the move has it dialled once as it is seen, and \
-         it waits the 32 from that dial, neither started over nor doubled, and 64 after"
+        [0, 2, 6, 14, 30, 45, 77, 141],
+        "its wait had grown to 32 seconds: the move has it dialled once, four seconds after it \
+         is counted, and waits the 32 from that dial, neither started over nor doubled, then 64"
     );
 }
 
@@ -614,7 +618,7 @@ async fn a_way_never_reached_is_hurried_thrice_in_ten_minutes_however_its_addres
     assert_eq!(
         dialled_at(&mut way, began),
         [
-            0, 2, 6, 14, 30, 62, 126, 254, 510, 1022, 1101, 1112, 1123, 1183, 1303, 1543
+            0, 2, 6, 14, 30, 62, 126, 254, 510, 1022, 1105, 1116, 1127, 1187, 1307, 1547
         ],
         "a move each eleven seconds for ten minutes has it dialled three times, each once, \
          and then a minute, three and seven after the last"
@@ -634,10 +638,10 @@ async fn a_way_never_reached_waits_a_minute_after_a_hurry_and_doubles_from_there
     assert_eq!(
         dialled_at(&mut way, began),
         [
-            0, 2, 6, 14, 30, 62, 126, 254, 510, 1022, 1101, 1161, 1281, 1521
+            0, 2, 6, 14, 30, 62, 126, 254, 510, 1022, 1105, 1165, 1285, 1525
         ],
-        "its wait had grown to ten minutes: the move has it dialled as it is seen, and again \
-         a minute, three and seven after"
+        "its wait had grown to ten minutes: the move has it dialled four seconds after it \
+         is counted, and again a minute, three and seven after"
     );
 }
 
@@ -652,9 +656,9 @@ async fn a_way_never_reached_hurried_in_a_wait_of_four_minutes_waits_a_minute_af
     tokio::time::sleep_until(began + Duration::from_secs(490)).await;
     assert_eq!(
         dialled_at(&mut way, began),
-        [0, 2, 6, 14, 30, 62, 126, 254, 301, 361, 481],
-        "its wait had grown to 256 seconds: the move has it dialled as it is seen, and again \
-         a minute and three after, not left the 256"
+        [0, 2, 6, 14, 30, 62, 126, 254, 305, 365, 485],
+        "its wait had grown to 256 seconds: the move has it dialled four seconds after it \
+         is counted, and again a minute and three after, not left the 256"
     );
 }
 
@@ -673,11 +677,11 @@ async fn a_way_never_reached_is_dialled_nine_times_in_ten_minutes_by_moves_minut
     assert_eq!(
         dialled_at(&mut way, began),
         [
-            0, 2, 6, 14, 30, 62, 126, 254, 510, 1022, 1101, 1161, 1281, 1302, 1362, 1482, 1503,
-            1563, 1683, 1704, 1764, 1884, 1905, 1965, 2085, 2106, 2166, 2286
+            0, 2, 6, 14, 30, 62, 126, 254, 510, 1022, 1105, 1165, 1285, 1306, 1366, 1486, 1507,
+            1567, 1687, 1708, 1768, 1888, 1909, 1969, 2089, 2110, 2170, 2290
         ],
-        "each move is a hurry, three in any ten minutes, and each has it dialled as it is \
-         seen and a minute and three after: nine dials in each ten minutes"
+        "each move is a hurry, three in any ten minutes, and has it dialled four seconds after \
+         it is counted and a minute and three after: nine dials in each ten minutes"
     );
 }
 
@@ -691,14 +695,14 @@ async fn a_way_out_of_hurries_says_so_once_in_ten_minutes() {
     for millis in [250_500, 267_500, 284_500, 852_500, 870_500] {
         moves_at(&way, began, millis).await;
     }
-    tokio::time::sleep_until(began + Duration::from_secs(872)).await;
+    tokio::time::sleep_until(began + Duration::from_secs(876)).await;
     assert_eq!(
         said_out_of_hurries().len(),
         1,
-        "the first two of its three came back and were spent, with the line said 587 seconds ago"
+        "the first two of its three came back and were spent, with the line said 586 seconds ago"
     );
     moves_at(&way, began, 888_500).await;
-    tokio::time::sleep_until(began + Duration::from_secs(890)).await;
+    tokio::time::sleep_until(began + Duration::from_secs(894)).await;
     assert_eq!(
         said_out_of_hurries().len(),
         2,
@@ -754,8 +758,8 @@ async fn a_way_that_fails_is_dialled_twenty_four_times_in_ten_minutes_by_moves_m
     assert_eq!(
         dialled_at(&mut way, began),
         [
-            251, 253, 257, 265, 281, 313, 373, 433, 452, 454, 458, 466, 482, 514, 574, 634, 653,
-            655, 659, 667, 683, 715, 775, 835
+            255, 257, 261, 269, 285, 317, 377, 437, 456, 458, 462, 470, 486, 518, 578, 638, 657,
+            659, 663, 671, 687, 719, 779, 839
         ],
         "three moves 201 seconds apart each have its waits start over and run in full: \
          eight dials each in the ten minutes from the first"
@@ -775,18 +779,18 @@ async fn a_way_never_reached_is_dialled_ten_times_in_ten_minutes_that_open_on_a_
         dialled.get(10..),
         Some(
             &[
-                1101, 1161, 1281, 1521, 1523, 1583, 1703, 1705, 1765, 1885, 1887, 1947, 2067
+                1105, 1165, 1285, 1525, 1527, 1587, 1707, 1709, 1769, 1889, 1891, 1951, 2071
             ][..]
         ),
-        "each of the last three moves is counted a second after a dial of its waits, and \
-         has it dialled a second on"
+        "each of the last three moves is counted three seconds before a dial of its waits, \
+         and has it dialled two seconds after that dial"
     );
     let within = |from: u64| {
         let dials = dialled.iter();
         dials.filter(|at| (from..from + 600).contains(*at)).count()
     };
     assert_eq!(
-        (within(1521), within(1523)),
+        (within(1525), within(1527)),
         (10, 9),
         "nine in the ten minutes from the first of three hurries, and ten in those \
          that open on the dial two seconds before it"

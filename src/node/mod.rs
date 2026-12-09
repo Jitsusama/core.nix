@@ -105,6 +105,7 @@ pub mod recall_bounds {
         WAITS_UNSAID, WORD_LONGEST, WORDS_MOST,
     };
 }
+mod dial_turn;
 mod rested;
 mod rests;
 mod stood;
@@ -3754,33 +3755,45 @@ fn reached_by(dial: &impl Dial, store: &impl Store) -> Vec<String> {
     (dial.machine()).map_or_else(|| kept().unwrap_or_default(), |machine| vec![machine])
 }
 
-/// Takes a turn for the way `dial` before it is dialled, where its
-/// dial starts a provider's program ([`Dial::takes_a_turn`]), waiting
-/// for one where all are held; none for any other way, which is
-/// dialled at once. The turn is held apart from the link, so it is
-/// given back at the first of three: the way's machine is claimed
-/// here, which a link does as it admits the hello, looked at every
-/// [`TURN_LOOKED_EVERY`]; what is returned is dropped, as the link
-/// ends; or [`refused::BROUGHT_UP_WITHIN`] has passed, so a program
-/// that hangs holds one turn that long and no longer. It is taken
-/// after a way has given way or rested, so one that waits on another
-/// link holds none.
+/// The name the node's budget of dials counts the way `dial` by: the
+/// first machine it reaches as far as the node knows
+/// ([`reached_by`]), or what describes the way where it knows none
+/// yet.
+fn dialled_as(dial: &impl Dial, store: &impl Store) -> String {
+    let reached = reached_by(dial, store).into_iter().next();
+    reached.unwrap_or_else(|| dial.describe())
+}
+
+/// Takes a turn for the way `dial` before it is dialled, whatever its
+/// dial starts, from the node's one budget of dials
+/// ([`link::budget::Budget`]), waiting for one where as many are in
+/// flight as may be or the last started too lately. The turn is held
+/// apart from the link, so it is given back at the first of three:
+/// the way's machine is claimed here, which a link does as it admits
+/// the hello, looked at every [`TURN_LOOKED_EVERY`], and the budget
+/// is told then that a link stands, so its dial is none that ended
+/// before its login ([`link::budget::UNHEARD_MOST`]); what is
+/// returned is dropped, as
+/// the link ends; or [`refused::BROUGHT_UP_WITHIN`] has passed, so a
+/// dial that hangs holds one turn that long and no longer. It is
+/// taken after a way has given way or rested, so one that waits on
+/// another link holds none. Until the change after 9 December 2026
+/// a way over SSH took none.
 async fn taking_a_turn(
     dial: &Arc<impl Dial>,
     store: &impl Store,
     bringing: &refused::Bringing,
-) -> Option<HeldTurn> {
-    if !dial.takes_a_turn() {
-        return None;
-    }
+) -> HeldTurn {
     // Kept from before the wait to when the turn is given back, so
     // nobody is told meanwhile that the machine is out of reach
     // ([`nowhere`]).
     let first = bringing.first_turn(reached_by(&**dial, store));
-    let held = bringing.turn(&dial.describe()).await;
+    let held = bringing
+        .turn(&dialled_as(&**dial, store), &dial.describe())
+        .await;
     let (dial, store) = (Arc::clone(dial), store.clone());
-    Some(HeldTurn(tokio::spawn(async move {
-        let (_held, _first) = (held, first);
+    HeldTurn(tokio::spawn(async move {
+        let (mut held, _first) = (held, first);
         let said_hello = || {
             let machine = dial.machine();
             machine.is_some_and(|machine| store.claimed_here().contains(&machine))
@@ -3789,7 +3802,10 @@ async fn taking_a_turn(
         while !said_hello() && tokio::time::Instant::now() < until {
             tokio::time::sleep(TURN_LOOKED_EVERY).await;
         }
-    })))
+        if said_hello() {
+            held.stands();
+        }
+    }))
 }
 
 /// Keeps a link up for as long as the node runs, dialling again after each
@@ -3805,9 +3821,9 @@ async fn taking_a_turn(
 /// may still come, isn't released as it hands over but dialled again, so
 /// what keeps it lets it go once it has stood empty. A way to a room
 /// beside this one whose name sorts first isn't dialled while a link
-/// here carries that room ([`resting_on_its_dial`]). A way whose dial
-/// starts a provider's program is dialled in its turn
-/// ([`taking_a_turn`]).
+/// here carries that room ([`resting_on_its_dial`]). Every way is
+/// dialled in its turn ([`taking_a_turn`]), and waits a drawn part
+/// of its wait before it is dialled again ([`Hurried::waited`]).
 async fn linking(
     dial: Arc<impl Dial>,
     store: impl Store,
@@ -3819,7 +3835,7 @@ async fn linking(
     let words = dial.there(&[]);
     rested_before(&*dial, &store, (&refusals, &words), whose).await;
     let (mut wait, mut ever_up, mut carrying) = (REDIAL_FIRST, false, None);
-    let (mut hurried, mut ran_out) = (Hurried::by(&refusals.moved), RanOut::default());
+    let (mut hurried, mut ran_out) = (Hurried::by(&refusals), RanOut::default());
     let here = membership.hello().machine;
     loop {
         // Held from before the dial, so no other way of this node's to
@@ -3922,7 +3938,7 @@ async fn linking(
             ),
         }
         let (now, next) = redial_waits(wait, started.elapsed(), up, ever_up);
-        wait = hurried.waited((now, next), ever_up, &*dial).await;
+        wait = (hurried.waited((now, next), ever_up, (&*dial, &store))).await;
     }
 }
 
@@ -4032,21 +4048,35 @@ impl RanOut {
 /// this machine's addresses to where it has one to send from, as the
 /// way last saw them counted, when a move hurried it, each time in
 /// the last [`HURRIED_WITHIN`], the oldest first, and when it last
-/// said in the log that it had none left.
+/// said in the log that it had none left. With them, the node's
+/// budget of dials, which draws each wait and counts the way among
+/// those the node keeps for as long as this is held.
 struct Hurried {
+    moved: link::moved::Moved,
     counted: watch::Receiver<u64>,
     spent: VecDeque<tokio::time::Instant>,
     told: Option<tokio::time::Instant>,
+    /// When the last move seen is taken as the network's return,
+    /// where it has not been yet: kept through a dial of the way's
+    /// waits, which is no dial for the move.
+    stands: Option<tokio::time::Instant>,
+    budget: link::budget::Budget,
+    _way: link::budget::Way,
 }
 
 impl Hurried {
-    /// What hurries a way that has seen every move `moved` counted
-    /// until now.
-    fn by(moved: &link::moved::Moved) -> Self {
+    /// What hurries a way of a node keeping `refusals`, that has seen
+    /// every move of its machine's addresses counted until now.
+    fn by(refusals: &Refusals) -> Self {
+        let budget = refusals.bringing.budget().clone();
         Self {
-            counted: moved.moves(),
+            moved: refusals.moved.clone(),
+            counted: refusals.moved.moves(),
             spent: VecDeque::new(),
             told: None,
+            stands: None,
+            _way: budget.way(),
+            budget,
         }
     }
 
@@ -4098,31 +4128,85 @@ impl Hurried {
     /// once. Ten minutes that open on a dial of its waits a few
     /// seconds before the first of three hurries hold one more.
     ///
-    /// A way whose dial starts a provider's program still
-    /// takes its turn ([`taking_a_turn`]), so a move starts no more
-    /// of those at once than that lets.
+    /// Every way still takes its turn ([`taking_a_turn`]), so a
+    /// move starts no more dials at once, and none closer together,
+    /// than the node's budget lets: the ways a move wakes are spread
+    /// by it, the machines a window watches first.
+    ///
+    /// A way comes back in pieces, so a move is taken as the
+    /// network's return only once the addresses have stood
+    /// [`link::budget::STOOD_STILL`] since the last was counted, and
+    /// one counted while the ways the last return woke are still
+    /// being dialled wakes none again and starts no wait over
+    /// ([`link::budget::Budget::opens`]). Until the change after 9
+    /// December 2026 each move was acted on as it was counted, and
+    /// woke every waiting way of a node in one instant.
+    ///
+    /// The wait is drawn, where the budget draws
+    /// ([`link::budget::Budget::drawn`]): evenly from
+    /// [`REDIAL_FIRST`], which what the last dial started is always
+    /// given to end, up to `now`; or from half of `now` where that
+    /// is past [`REDIAL_MOST`], as for a machine never reached,
+    /// whose long waits are kept long. `next` is of the whole wait
+    /// and never of the part drawn, so a far end that fails is
+    /// waited on longer each time whatever was drawn. A way to a
+    /// machine a window asks its turn at as the way waits is dialled
+    /// at the least, [`REDIAL_FIRST`] after its wait began, and
+    /// keeps `next`: that spends one of its [`HURRIES_MOST`] as a
+    /// move does, so nothing that asks at the node's socket has a
+    /// far end dialled oftener than a flapping address would.
     async fn waited(
         &mut self,
         (now, next): (Duration, Duration),
         ever: bool,
-        dial: &impl Dial,
+        (dial, store): (&impl Dial, &impl Store),
     ) -> Duration {
         let soonest = tokio::time::Instant::now() + now.min(REDIAL_FIRST);
-        let waited = tokio::time::sleep(now);
+        let to = dialled_as(dial, store);
+        let least = if now > REDIAL_MOST {
+            now / 2
+        } else {
+            REDIAL_FIRST
+        };
+        let waited = tokio::time::sleep(self.budget.drawn(&to, least, now));
         tokio::pin!(waited);
+        let (mut asks, mut watched) = (self.budget.watches(), self.budget.watched(&to));
         loop {
+            let stands = self.stands;
+            let stood_still = async move {
+                match stands {
+                    Some(stands) => tokio::time::sleep_until(stands).await,
+                    None => std::future::pending().await,
+                }
+            };
             tokio::select! {
                 () = &mut waited => return next,
                 Ok(()) = self.counted.changed() => {
-                    if now <= REDIAL_FIRST || !self.hurries(dial) {
+                    let counted = self.moved.last().unwrap_or_else(tokio::time::Instant::now);
+                    self.stands = Some(counted + link::budget::STOOD_STILL);
+                }
+                () = stood_still => {
+                    self.stands = None;
+                    let moves = *self.counted.borrow();
+                    if now <= REDIAL_FIRST || !self.budget.opens(moves) || !self.hurries(dial) {
                         continue;
                     }
+                    self.budget.spreads();
                     tokio::time::sleep_until(soonest).await;
                     return if ever {
                         REDIAL_FIRST
                     } else {
                         now.min(REDIAL_MOST)
                     };
+                }
+                Ok(()) = asks.changed() => {
+                    let asked = self.budget.watched(&to);
+                    let again = asked.is_some() && std::mem::replace(&mut watched, asked) != asked;
+                    if now <= REDIAL_FIRST || !again || !self.hurries(dial) {
+                        continue;
+                    }
+                    tokio::time::sleep_until(soonest).await;
+                    return next;
                 }
             }
         }
@@ -14265,6 +14349,7 @@ impl<S: Store> Shared<S> {
             Request::Spawned { .. } => Err("a spawner is answered by `spawned`".to_owned()),
             Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
             Request::Stood { .. } => Err("how a take went is answered by `stood`".to_owned()),
+            Request::DialTurn { .. } => Err("a turn to dial is answered by `dial_turn`".to_owned()),
             Request::Stays(_) => Err("a brake is answered by `stays`".to_owned()),
             Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
             Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
@@ -27917,6 +28002,17 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             }
             return;
         }
+        if let Ok(Request::DialTurn { machine, within }) = request {
+            // An asker that waits says nothing more; anything it does
+            // send, or its hanging up, ends its wait.
+            tokio::select! {
+                turn = shared.dial_turn(&machine, within) => {
+                    let _ = write(&mut writing, &Answer::Ok(Response::DialTurn(turn))).await;
+                }
+                _ = lines.next_line() => {}
+            }
+            return;
+        }
         let carry = (request.as_ref().ok()).and_then(link::carried::Carries::asked);
         if let Some((machine, said)) = carry {
             return carry_to_link(&shared, (machine, said), lines, writing).await;
@@ -29501,6 +29597,8 @@ mod tests {
     mod apart;
     // And what a node does as its machine's own addresses move.
     mod addresses_moved;
+    // And the one budget its dials are taken from.
+    mod one_budget;
     // Kept apart for the same reason: a seat carried from a room
     // beside to a machine that keeps which one made it.
     mod beside;
@@ -77581,6 +77679,12 @@ esac
         waited.await.unwrap_or_else(|_| panic!("{what}"));
     }
 
+    /// Waits for a dial told on `dials`, no longer than [`PATIENCE`].
+    async fn dialled_in_time<T>(what: &str, dials: &mut mpsc::UnboundedReceiver<T>) {
+        let dialled = tokio::time::timeout(PATIENCE, dials.recv()).await;
+        assert!(matches!(dialled, Ok(Some(_))), "{what}");
+    }
+
     /// A stand-in for a provider's program, laid in `dir`, whose link
     /// to a place says it started, as a file `started-PLACE` there,
     /// then waits to be told: to end, by a file `end-PLACE`, or to
@@ -77609,7 +77713,9 @@ esac
     // a person works at stood at a load of 102 for a minute. No more
     // than four of a provider's programs are brought up at a time: a way
     // gives its turn on as its link says hello, as it ends, or thirty
-    // seconds on, and a way that is no provider's program takes none.
+    // seconds on. A way that is no provider's program took none until
+    // the change after 9 December 2026, and a room that started dialled
+    // every room beside it at once: it waits its turn as they do.
     #[tokio::test]
     async fn four_of_a_providers_programs_are_brought_up_at_a_time_and_the_rest_wait_a_turn() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -77654,7 +77760,7 @@ esac
         eventually("the log says a way waits its turn", waits).await;
         eventually("four programs start", || started().len() >= 4).await;
 
-        // A way that is no provider's program is dialled beside them.
+        // A way that is no provider's program waits its turn as they do.
         let (dialled, mut dials) = mpsc::unbounded_channel();
         keeping.push(tokio::spawn(keep_linked(
             Arc::new(Saying::gone(dialled, false)),
@@ -77664,10 +77770,8 @@ esac
             Whose::Given(Named::for_good()),
             || false,
         )));
-        tokio::time::timeout(PATIENCE, dials.recv())
-            .await
-            .expect("a way that is no provider's program waits for no turn")
-            .expect("it is dialled");
+        let early = tokio::time::timeout(Duration::from_millis(300), dials.recv()).await;
+        assert!(early.is_err(), "a way over SSH waits its turn too");
         let first = started();
         assert_eq!(
             first.len(),
@@ -77716,6 +77820,7 @@ esac
             started().len() == 7
         })
         .await;
+        dialled_in_time("the way over SSH has its turn behind them", &mut dials).await;
         for kept in keeping {
             kept.abort();
         }
