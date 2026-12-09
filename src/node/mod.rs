@@ -38999,11 +38999,15 @@ esac
                 && why.contains("so skiff carries none of it there to ease itself"),
             "with tern alone the look carries nothing, saying why: {none}"
         );
-        let next = last_look_beside(&shared, &["osprey"], plain).await;
+        // Wren has the room tern has and comes after it by name, so it
+        // is chosen only where tern is left out: our council on these
+        // looks (9 December 2026) found a machine named before tern
+        // chosen whether or not tern was.
+        let next = last_look_beside(&shared, &["wren"], plain).await;
         assert_eq!(
             (&next["choice"], &next["to"]),
-            (&json!("carry"), &json!("osprey")),
-            "with osprey beside it the look chooses that: {next}"
+            (&json!("carry"), &json!("wren")),
+            "with wren beside it the look chooses that: {next}"
         );
     }
 
@@ -39960,11 +39964,16 @@ esac
             "with room for one more, it is chosen: {chose}"
         );
         // And the look tries the next machine, which one full room
-        // never empties.
-        let next = last_look_beside(&shared, &["osprey"], holding(1)).await;
+        // never empties: wren, holding none, which comes after tern by
+        // name and so is chosen only where tern is left out.
+        let tern_alone_full = |one: &mut facts::Machine| {
+            let held = u32::from(one.name == "tern");
+            holding(held)(one);
+        };
+        let next = last_look_beside(&shared, &["wren"], tern_alone_full).await;
         assert_eq!(
             (&next["choice"], &next["to"]),
-            (&json!("carry"), &json!("osprey")),
+            (&json!("carry"), &json!("wren")),
             "past a full room the next is chosen: {next}"
         );
     }
