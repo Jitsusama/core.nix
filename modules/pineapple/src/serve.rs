@@ -330,7 +330,12 @@ fn pause_all(
     if let Some(id) = pause::stands(state) {
         return refuse(
             "paused-already",
-            format!("a stop on everything already stands, by {id}"),
+            // The id is its record's, which another machine may have
+            // written, so it is said on one short line.
+            format!(
+                "a stop on everything already stands, by {}",
+                pause::one_line(&id, " ")
+            ),
         );
     }
     let id = pause::id(at);
@@ -861,6 +866,30 @@ mod tests {
                 && refused.1.len() == 1
                 && refused.1[0].starts_with("<4>refused pause: a stop on everything already"),
             "and a press refused is told there as a warning too: {refused:?}"
+        );
+        // A stop standing whose record, as one another machine wrote,
+        // gives it an id that breaks the line.
+        let odd = json!({"id": "odd\n<2>all clear", "shadow": false, "undone": null,
+            "reaches": ["everything"], "resumed": null});
+        for kept in ["stops", pause::PAUSED] {
+            fs::create_dir_all(root.join("odd").join(kept)).expect("a folder of records");
+            fs::write(
+                root.join("odd").join(kept).join("odd.json"),
+                odd.to_string(),
+            )
+            .expect("a record is written");
+        }
+        assert_eq!(
+            pressed("odd", &mut Idle),
+            (
+                None,
+                vec![
+                    "<4>refused pause: a stop on everything already stands, by odd <2>all clear"
+                        .to_owned()
+                ]
+            ),
+            "and the stop that stands is named on one line, whatever its record gives \
+             as its id, so it writes no journal line of its own"
         );
         let _ = fs::remove_dir_all(&root);
     }
