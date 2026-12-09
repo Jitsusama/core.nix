@@ -293,7 +293,7 @@ impl Finding {
         } else if whole {
             "This node tries each cell again in 5 min if the seat stands unsaid still."
         } else {
-            "This node tells it again in 5 min if it runs till then."
+            "This node tells it again in 5 min if this node runs till then."
         };
         // What comes of a refusal is known once each cell was tried,
         // so the lines are said after, cell by cell.

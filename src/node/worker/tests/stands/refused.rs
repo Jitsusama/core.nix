@@ -399,7 +399,7 @@ async fn the_log_says_whether_what_the_store_refused_is_tried_again() {
     holdings.let_go_ended(&shared);
     assert_eq!(
         (
-            says("This node tells it again in 5 min if it runs till then."),
+            says("This node tells it again in 5 min if this node runs till then."),
             says("This node tried it twice and tries it no more.")
         ),
         (1, 0),
@@ -410,7 +410,7 @@ async fn the_log_says_whether_what_the_store_refused_is_tried_again() {
     holdings.let_go_ended(&shared);
     assert_eq!(
         (
-            says("This node tells it again in 5 min if it runs till then."),
+            says("This node tells it again in 5 min if this node runs till then."),
             says("This node tried it twice and tries it no more.")
         ),
         (1, 1),
@@ -610,7 +610,7 @@ async fn the_log_says_a_telling_refused_for_each_cell_waits_on_the_seat() {
     assert_eq!(
         (
             says("This node tries each cell again in 5 min if the seat stands unsaid still."),
-            says("This node tells it again in 5 min if it runs till then."),
+            says("This node tells it again in 5 min if this node runs till then."),
         ),
         (2, 0),
         "each cell's line says what its next try waits on"
