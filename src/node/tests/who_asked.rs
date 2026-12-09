@@ -218,3 +218,26 @@ async fn a_room_keeps_who_asked_of_no_relay_it_doesnt_read_as_its_makers() {
         "booked as relayed from it, keeping nothing of who asked"
     );
 }
+
+// The council on this change (F3): a carry's arrival home is taken as
+// the person's only where it is the start that carry asked, word for
+// word, and one that says who asked it differs by that word, though
+// what an ask says there is never read. So it is judged as one that
+// says nothing, and its line keeps none of it.
+#[tokio::test]
+async fn an_arrival_home_saying_who_asked_it_is_the_persons_as_one_saying_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let store = Memory::default();
+    let _held = a_room_made_by_tern(&store, &socket).await;
+    let told = steered(&socket, "HARBOR", carried_to("tern"), true).await;
+    assert!(told.is_ok(), "the carry home is told: {told:?}");
+    let asked = json!({"by": "person", "at": ASKED_AT, "words": "c0".repeat(32)});
+    let saying = saying_asked(&arrival_of("s-harbour", "tern"), &asked);
+    let (_, booked) = asked_and_booked(&socket, saying, "home").await;
+    assert_eq!(
+        (&booked["by"], booked.get("asked")),
+        (&json!("Person"), None),
+        "its arrival is the person's, keeping nothing of who it says asked: {booked}"
+    );
+}
