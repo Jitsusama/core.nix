@@ -3851,7 +3851,13 @@ Three seams shape a link:
   output is passed on, escaped, and a
   line saying the other end "turned this machine away" is taken as a
   refused SSH key is, only where no link came up: SSH refuses a key,
-  naming in brackets the ways in it would take, before any link. A line
+  naming in brackets the ways in it would take, before any link. A
+  line starting `Your account has expired`, where no link came up,
+  says the account this machine logs in by has run out there, which
+  nothing here can mend or see mended: its way is dialled again an
+  hour on and not ten minutes, or at once where what names its
+  machine names it afresh, and the log says so once for as long as
+  the way goes on saying it. A line
   starting `mycelium-gone:`, from a program whose
   far end closed without saying hello, whether or not it had taken
   ours, says the machine no longer exists, as one its provider took
@@ -4306,8 +4312,13 @@ Three seams shape a link:
   back each word it is told, and a line for each was 1,038 in six
   minutes on one home. Other words under an id held as another's
   word, said on another worker or by no worker, are a try at writing
-  over that word: each is named in the log as it comes, with whose
-  word it is kept as, and none is counted. So is a word that comes
+  over that word, and its line in the log is its only trace: the
+  first sixteen a link hears in ten minutes are each named as they
+  come, with whose word each is kept as, and those past them are
+  counted. That count is said with the next such line named, at a
+  keep of the link's once the ten minutes are up, or as the link
+  ends. Three rooms older than that rule read a sibling's day back
+  bare of its label, 427 lines on one home. So is a word that comes
   back to a lasting machine labelled as said on it: no end keeps a
   lasting machine's word as a worker's, and such a machine marks
   nothing it hears, so it can't tell a word it heard from one said

@@ -71,6 +71,7 @@ mod left_out;
 mod line;
 pub mod membership;
 pub mod moved;
+mod other_words;
 mod outbox;
 mod paced;
 mod patch;
@@ -1926,6 +1927,7 @@ async fn run_paced(
         earlier: Earlier::Uncounted,
         unnamed: Unnamed::default(),
         said_again: said_again::SaidAgain::default(),
+        other_words: other_words::OtherWords::default(),
         late: late::Late::default(),
         aside: set_aside::Gathered::default(),
         ahead: ahead::Ahead::default(),
@@ -4973,6 +4975,9 @@ struct End<S: Store> {
     /// What the log said lately of the words a worker said back as
     /// it was told them ([`said_again`]).
     said_again: said_again::SaidAgain,
+    /// What the log said lately of the other words the worker said
+    /// under ids kept here as another's ([`other_words`]).
+    other_words: other_words::OtherWords,
     /// The messages this link kept long after they were sent, since
     /// its log last said so ([`late`]).
     late: late::Late,
@@ -7339,8 +7344,9 @@ impl<S: Store> End<S> {
     /// it passed on no word it heard says each back. Other words under
     /// an id held as another's, a worker's or none's, are said each
     /// with whose it is kept as, since that is a try at writing over
-    /// another's word and the line is its only trace. Nothing that
-    /// steers this
+    /// another's word and the line is its only trace, but past the
+    /// first few in a while, which are counted ([`other_words`]).
+    /// Nothing that steers this
     /// machine's sessions is taken ([`mesh::steers`]), and only a session
     /// the worker holds a presence for now speaks through it, so it can put
     /// no words in the mouth of a session another machine holds, nor say
@@ -7384,7 +7390,7 @@ impl<S: Store> End<S> {
             } else if own {
                 Untaken::Dropped(format!("{other} said {id} again, {cant}"))
             } else {
-                Untaken::Dropped(format!(
+                Untaken::OtherWords(format!(
                     "{other} said {id} again in other words, kept here as {whose}, {cant}"
                 ))
             });
@@ -7669,8 +7675,9 @@ impl<S: Store> End<S> {
                     now.saturating_duration_since(came).as_millis()
                 ),
                 // Each that waited says how its wait ended, one said
-                // back as it was told too.
-                Some(Untaken::Dropped(why) | Untaken::SaidBack(why)) => {
+                // back as it was told too, and one said in other
+                // words whole: few wait, so none of these is paced.
+                Some(Untaken::Dropped(why) | Untaken::SaidBack(why) | Untaken::OtherWords(why)) => {
                     said!("{}", refusal_said(&why, "so it isn't taken"));
                 }
             }
@@ -9420,6 +9427,14 @@ impl<S: Store> End<S> {
                 let line = refusal_said(&why, "so it isn't taken");
                 let now = tokio::time::Instant::now();
                 if let Some(line) = self.said_again.said(&self.other, line, now) {
+                    said!("{line}");
+                }
+                Ok(())
+            }
+            Refused::OtherWords(why) => {
+                let line = refusal_said(&why, "so it isn't taken");
+                let now = tokio::time::Instant::now();
+                if let Some(line) = self.other_words.said(&self.other, line, now) {
                     said!("{line}");
                 }
                 Ok(())
@@ -12293,6 +12308,9 @@ impl<S: Store> End<S> {
         // Those said back and counted are said by the clock too, so a
         // burst that stops is dated within its time and a keep.
         if let Some(line) = self.said_again.owed(tokio::time::Instant::now()) {
+            said!("{line}");
+        }
+        if let Some(line) = self.other_words.owed(tokio::time::Instant::now()) {
             said!("{line}");
         }
         // What was kept long after it was sent is said with how many
@@ -15927,6 +15945,11 @@ enum Refused {
     /// first is said here and those that follow it soon are counted
     /// ([`said_again`]).
     SaidBack(String),
+    /// A message the worker said in other words under an id kept
+    /// here as another's, let go: the first few in a while are said
+    /// here, each with its id, and those past them are counted
+    /// ([`other_words`]).
+    OtherWords(String),
     /// A presence let go that was said to be as it first was, or a
     /// message this machine holds already in the words said, so saying
     /// it again fills no log.
@@ -15957,6 +15980,11 @@ enum Untaken {
     /// label it is kept by and all. Said, though as it comes only the
     /// first of them and a count of the rest ([`said_again`]).
     SaidBack(String),
+    /// Let go: other words under an id this machine keeps as
+    /// another's. Said, each with its id, though as they come only
+    /// the first few in a while and a count of the rest
+    /// ([`other_words`]).
+    OtherWords(String),
     /// Let go: this machine holds it already, in these words as the
     /// worker's. Unsaid as it comes, and said of one that waited and
     /// is judged again with its sender's presence standing.
@@ -15971,6 +15999,7 @@ impl From<Untaken> for Refused {
         match untaken {
             Untaken::Dropped(why) => Self::Dropped(why),
             Untaken::SaidBack(why) => Self::SaidBack(why),
+            Untaken::OtherWords(why) => Self::OtherWords(why),
             Untaken::Held => Self::Unsaid,
             Untaken::Waits => Self::Waits,
         }
@@ -16180,6 +16209,9 @@ fn begins(command: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
+    // The tests past this file's, by area, a file each.
+    mod other_words_paced;
+
     use serde_json::json;
     use tokio::io::{DuplexStream, ReadHalf, WriteHalf};
 

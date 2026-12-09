@@ -142,6 +142,12 @@ pub(crate) const REDIAL_MOST: Duration = Duration::from_secs(60);
 /// that comes up and stands a while starts the waits over.
 const REDIAL_UNHEARD_MOST: Duration = Duration::from_secs(600);
 
+/// How long a way waits before it dials again a machine that says
+/// the account this machine logs in by has run out there
+/// ([`RanOut`]): nothing here can tell when that is mended, each dial
+/// is a refused login where the machine is, and six lines here.
+const RAN_OUT_REDIAL: Duration = Duration::from_secs(3600);
+
 /// How often a move of this machine's own addresses has one way
 /// dialled early ([`Hurried::waited`]), and in how long: each starts
 /// over the waits of a way that came up, which is five or six dials
@@ -3554,7 +3560,8 @@ async fn taking_a_turn(
 /// Keeps a link up for as long as the node runs, dialling again after each
 /// drop, carrying the quests shared and starts. A link whose way in turned
 /// this machine away waits until its refusal is withdrawn instead, logging
-/// it once. A way in saying its machine is gone or stopped ends the link
+/// it once. One saying this machine's account there has run out is
+/// dialled again each hour ([`RanOut`]). A way in saying its machine is gone or stopped ends the link
 /// of one this node made, as [`Whose`] says, since nothing is left to
 /// dial; one the node was given is dialled again, once it is named
 /// afresh where that may be, and a node that starts again leaves one
@@ -3577,7 +3584,7 @@ async fn linking(
     let words = dial.there(&[]);
     rested_before(&*dial, &store, (&refusals, &words), whose).await;
     let (mut wait, mut ever_up, mut carrying) = (REDIAL_FIRST, false, None);
-    let mut hurried = Hurried::by(&refusals.moved);
+    let (mut hurried, mut ran_out) = (Hurried::by(&refusals.moved), RanOut::default());
     let here = membership.hello().machine;
     loop {
         // Held from before the dial, so no other way of this node's to
@@ -3644,6 +3651,10 @@ async fn linking(
         if let Err(error) = refusals.forget(&words) {
             said!("a refusal of {} wasn't forgotten: {error}", dial.describe());
         }
+        if (ran_out.waited((&*dial, &store), said.as_ref(), unheard, (whose, write))).await {
+            carrying = None;
+            continue;
+        }
         match heeded(&dial.describe(), said, unheard, whose) {
             Heeded::Ends(linked) => return linked,
             Heeded::Afresh(rests) => {
@@ -3663,23 +3674,11 @@ async fn linking(
                  so it is kept till it stands empty a while",
                 dial.describe()
             ),
-            Ok(link::Ending::HandedOver) => match released_whole(&dial, whose).await {
-                Some(Ok(())) => {
-                    said!(
-                        "the machine over {} handed over and was released",
-                        dial.describe()
-                    );
-                    return Linked::HandedOver;
+            Ok(link::Ending::HandedOver) => {
+                if let Some(linked) = handed_over(&dial, whose).await {
+                    return linked;
                 }
-                Some(Err(error)) => said!(
-                    "the machine over {} handed over, but wasn't released: {error}",
-                    dial.describe()
-                ),
-                None => said!(
-                    "the machine over {} handed over, but nothing here releases it",
-                    dial.describe()
-                ),
-            },
+            }
             Ok(link::Ending::Left) => said!("the link over {} ended", dial.describe()),
             Err(error) => said!(
                 "the link over {} failed: {}",
@@ -3689,6 +3688,92 @@ async fn linking(
         }
         let (now, next) = redial_waits(wait, started.elapsed(), up, ever_up);
         wait = hurried.waited((now, next), ever_up, &*dial).await;
+    }
+}
+
+/// Releases the machine over `dial`, which handed over and is no room
+/// cells may still come to, saying how that went: what its way ends
+/// as where it was released, and none where it wasn't, so it is
+/// dialled again. Kept apart so [`linking`] stays short enough to
+/// read.
+async fn handed_over(dial: &Arc<impl Dial>, whose: &Whose) -> Option<Linked> {
+    match released_whole(dial, whose).await {
+        Some(Ok(())) => {
+            said!(
+                "the machine over {} handed over and was released",
+                dial.describe()
+            );
+            return Some(Linked::HandedOver);
+        }
+        Some(Err(error)) => said!(
+            "the machine over {} handed over, but wasn't released: {error}",
+            dial.describe()
+        ),
+        None => said!(
+            "the machine over {} handed over, but nothing here releases it",
+            dial.describe()
+        ),
+    }
+    None
+}
+
+/// Whether one way said, as its last dial ended, that the account
+/// this machine logs in by has run out where it reaches, so the log
+/// is told once for as long as it goes on saying so.
+#[derive(Default)]
+struct RanOut {
+    told: bool,
+}
+
+impl RanOut {
+    /// Waits, where the way in `dial` `said` so with no link up,
+    /// `unheard`, before it is dialled again: [`RAN_OUT_REDIAL`], or
+    /// until what names its machine, as `whose` says, names it afresh
+    /// since `write`. Answers whether it waited so. A way that said
+    /// so was dialled every ten minutes for good, six lines a dial:
+    /// one home's said it of seven rooms over four days, of which one
+    /// linked again, sixteen hours after it last said so. Once a link
+    /// came up the words are the far machine's own, quoting anything,
+    /// and nothing is waited for.
+    async fn waited(
+        &mut self,
+        (dial, store): (&impl Dial, &impl Store),
+        said: Option<&refused::Said>,
+        unheard: bool,
+        (whose, write): (&Whose, u64),
+    ) -> bool {
+        let Some(refused::Said::RanOut(why)) = said.filter(|_| unheard) else {
+            self.told = false;
+            return false;
+        };
+        let afresh = async {
+            match whose {
+                Whose::Given(named) => named.afresh(write).await,
+                Whose::Made => std::future::pending().await,
+            }
+        };
+        if !std::mem::replace(&mut self.told, true) {
+            let sooner = match whose {
+                Whose::Given(named) if named.by_a_file() => {
+                    format!(", or sooner once {}", named.afresh_by())
+                }
+                _ => String::new(),
+            };
+            said!(
+                "{} says the account this machine logs in by has run out there ({why}), so \
+                 it is dialled again each {} minutes for as long as it says so{sooner}",
+                dial.describe(),
+                RAN_OUT_REDIAL.as_secs() / 60
+            );
+        }
+        // A machine that says so answered, so nothing says it is
+        // stopped now.
+        said_otherwise(dial, store);
+        tokio::select! {
+            () = tokio::time::sleep(RAN_OUT_REDIAL) => {}
+            () = afresh => {}
+        }
+        true
     }
 }
 
@@ -4406,7 +4491,13 @@ fn heeded(described: &str, said: Option<refused::Said>, unheard: bool, whose: &W
             );
             Heeded::Redials
         }
-        Some(refused::Said::TurnedAway(_) | refused::Said::HeldOff(_)) | None => Heeded::Redials,
+        // A login that ran out with no link up was waited out before
+        // this ([`RanOut::waited`]); said once a link came up, it is
+        // the far machine's own word.
+        Some(
+            refused::Said::TurnedAway(_) | refused::Said::HeldOff(_) | refused::Said::RanOut(_),
+        )
+        | None => Heeded::Redials,
     }
 }
 
@@ -27536,6 +27627,8 @@ mod tests {
     // And what keeps a rest honest: it goes with its way, none is
     // taken under an ask, and a start dials one though it dropped.
     mod rest_kept;
+    // And a way in whose machine says this one's login ran out.
+    mod ran_out;
     // And which machine a node says made its own.
     mod says_its_maker;
     // And a claim kept while its session is woken.

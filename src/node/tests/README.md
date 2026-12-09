@@ -17,6 +17,11 @@ areas sharing one would hide one from a reader:
   day's count, said in the log once and not each lend. A link back
   ends it at its time, and a take-back then says what was lent
   meanwhile.
+- `ran_out.rs`: a way in whose machine says the account this
+  machine logs in by has run out there. It is dialled again each
+  hour and not each ten minutes, said once, and dialled at once
+  where what names its machine names it afresh; said over a link
+  that came up, the words slow no dial.
 - `braked.rs`: a room's mark that keeps it on the build it runs. Its
   node lays and lifts it only at the word of the machine that made it,
   handed on by the end of its link with that machine, reads it back
