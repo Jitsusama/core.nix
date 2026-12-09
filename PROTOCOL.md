@@ -13546,6 +13546,19 @@ left out says nothing: a node older than `none_joined` relays an
 arrival without it and passes over it on one relayed to it, and the
 session it brings says `unjoined_since` from its arrival on, as
 every carried session did before the word: listed, never hidden.
+Each of the two says in its log what became of the word, so a
+session listed where none was expected can be traced to the reading
+that listed it. The node that counts the arrival of a session a carry
+takes from its machine says whether the arrival says none ever joined
+it, or which of its readings above left that unsaid, and that the
+word is dropped where the arrival lands on that machine itself. The
+node a start saying the word is relayed to says whether it kept it,
+or which of these dropped it: no key's proof or no claim held, a
+machine whose sessions run as its node's own account, a start that is
+no arrival of a session from the machine relaying it, or a hold it
+kept as ended. The machine and the session, being the asker's words,
+are said quoted. A start that says nothing of its joins
+has no such line.
 
 A session's record says `asked_by`, who the node that counted its
 start found asking it, in the shape a `made_by` is said: `"person"` or
