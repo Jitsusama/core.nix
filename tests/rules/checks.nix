@@ -919,8 +919,6 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
             exits = 1;
           }
         ];
-        # One package swapped in and one not yet, under a hold whose reason
-        # wraps, put in place first as a person would.
         # A record of open work just come, wrapped at a hundred columns,
         # as its count and where the work sits, and whole.
         open-work =
@@ -934,6 +932,8 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
             [ "show" ]
             [ "list" ]
           ];
+        # One package swapped in and one not yet, under a hold whose reason
+        # wraps, put in place first as a person would.
         pi-packages = [
           {
             args = [

@@ -919,3 +919,64 @@ fn a_footprint_is_only_of_what_the_asker_reaches() {
         "nor does the link's maker reach what it leads to"
     );
 }
+
+/// A folder of the test's account with a trash a pass left in it and a
+/// file beside the trash, by a path with no link on it.
+#[cfg(target_os = "linux")]
+fn left_with_a_trash(dir: &Path) -> (std::path::PathBuf, std::path::PathBuf) {
+    let folder = fs::canonicalize(dir).unwrap().join("scratch");
+    let trash = folder.join(".disk-guard-trash-1");
+    fs::create_dir_all(trash.join("run/deep")).unwrap();
+    fs::write(trash.join("run/deep/reading"), b"root's, were it real").unwrap();
+    fs::write(folder.join("beside"), b"no trash").unwrap();
+    (folder, trash)
+}
+
+/// A test's account owns all it makes, so what only root may remove is
+/// stood for by what it can: the VM's test hands over root's own.
+#[test]
+#[cfg(target_os = "linux")]
+fn the_system_daemon_empties_the_trashes_left_in_a_folder_handed_to_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let (folder, trash) = left_with_a_trash(dir.path());
+    let socket = dir.path().join("socket");
+    answering(&socket, &dir.path().join("proc"), Duration::ZERO, None).unwrap();
+    assert_eq!(disk_guard::vouch::hand(&socket, &folder), Ok(()));
+    assert!(!trash.exists(), "the trash handed over is still there");
+    assert!(
+        folder.join("beside").exists(),
+        "it took what lay in no trash"
+    );
+    let refused = disk_guard::vouch::hand(&socket, &folder.join("beside"));
+    assert!(
+        refused.is_err(),
+        "a file was taken for a folder: {refused:?}"
+    );
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn leftovers_are_emptied_only_in_the_askers_own_folder_reached_by_no_link() {
+    use std::os::unix::fs::MetadataExt;
+    let dir = tempfile::tempdir().unwrap();
+    let (folder, trash) = left_with_a_trash(dir.path());
+    let uid = fs::metadata(&folder).unwrap().uid();
+    let another = disk_guard::serve::leftovers(&folder, uid.wrapping_add(1)).unwrap_err();
+    assert_eq!(
+        another.kind(),
+        std::io::ErrorKind::PermissionDenied,
+        "{another}"
+    );
+    // A link the asker made could lead root to a folder that isn't theirs
+    // between the check and the emptying.
+    let link = folder.with_file_name("link");
+    std::os::unix::fs::symlink(folder.parent().unwrap(), &link).unwrap();
+    let led = disk_guard::serve::leftovers(&link.join("scratch"), uid);
+    assert!(led.is_err(), "a link on the way was followed");
+    assert!(
+        trash.join("run/deep/reading").exists(),
+        "a refusal emptied the trash"
+    );
+    disk_guard::serve::leftovers(&folder, uid).unwrap();
+    assert!(!trash.exists(), "the owner's own ask left the trash");
+}
