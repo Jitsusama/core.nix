@@ -1,6 +1,9 @@
 //! What a press that resumes says in the journal of a stop's record
 //! that couldn't be read: no press ends it, and it may stand whatever
-//! the press answers, which the answer alone doesn't say.
+//! the press answers, which the answer of a press that resumed another
+//! stop doesn't say. A resume or a widen pressed on the unread stop
+//! itself is refused, and its answer says so by a code of its own; any
+//! other verb pressed on it is refused as gone.
 
 use super::*;
 
@@ -34,6 +37,15 @@ fn not_offered(key: &str) -> Result<Value, Refused> {
     Err(Refused::new(
         "gone",
         format!("no row {key:?} is offered now"),
+    ))
+}
+
+/// The refusal of a press on the row `key`, which isn't offered since
+/// its stop's record couldn't be read.
+fn not_read(key: &str) -> Result<Value, Refused> {
+    Err(Refused::new(
+        "unread",
+        format!("the record of {key:?} couldn't be read, so its stop may stand"),
     ))
 }
 
@@ -173,9 +185,12 @@ fn a_resume_that_couldnt_be_kept_is_said_ahead_of_what_went_unread() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-#[test]
-fn a_press_beside_stops_that_couldnt_be_listed_says_a_stop_may_stand_there() {
-    let dir = state("unread-folder");
+/// A state named `name` where a resume of everything was asked for in
+/// the thread `t`, which offers Joel an approval, and whose stops'
+/// folder gives no listing at all, a file standing in its place;
+/// beside it, what the journal says of that folder.
+fn unlisted(name: &str) -> (PathBuf, String) {
+    let dir = state(name);
     asked(&dir, &["everything"]);
     fs::remove_dir(dir.join("stops")).expect("the stops' folder taken away");
     fs::write(dir.join("stops"), "").expect("a file where the stops are kept");
@@ -183,24 +198,56 @@ fn a_press_beside_stops_that_couldnt_be_listed_says_a_stop_may_stand_there() {
         "{}: Not a directory (os error 20)",
         dir.join("stops").display()
     );
-    let approved = pressed(&dir, "approve", "pineapple:resume:t");
-    let resume = pressed(&dir, "resume", "pineapple:s1");
+    (dir, folder)
+}
+
+#[test]
+fn an_approval_beside_stops_that_couldnt_be_listed_at_all_says_a_stop_may_stand() {
+    let (dir, folder) = unlisted("unread-folder-approved");
     assert_eq!(
-        (approved, resume),
-        (
-            (Ok(json!({"resumed": []})), vec![warned(&folder)]),
-            (not_offered("pineapple:s1"), vec![warned(&folder)])
-        ),
+        pressed(&dir, "approve", "pineapple:resume:t"),
+        (Ok(json!({"resumed": []})), vec![warned(&folder)]),
         "an approval is offered whatever the stops' folder does, so where that \
          couldn't be listed it resumes none and its journal says a stop may stand \
-         there, by the folder's path and why; a resume pressed on any stop then \
-         finds no row, is refused as gone, and says the same"
+         there, by the folder's path and why"
     );
     let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
-fn a_press_on_a_row_gone_warns_only_where_its_own_stops_record_went_unread() {
+fn a_resume_or_a_widen_beside_stops_that_couldnt_be_listed_at_all_says_a_stop_may_stand() {
+    let (dir, folder) = unlisted("unread-folder");
+    let presses = [
+        ("resume", "pineapple:s1", Some("resumes")),
+        ("widen", "pineapple:s1", Some("widens")),
+        ("resume", "pineapple:nothing", Some("resumes")),
+        ("dismiss", "pineapple:s1", None),
+        ("approve", "pineapple:s1", None),
+        ("stop", "pineapple:s1", None),
+        ("resume", "pineapples1", None),
+        ("resume", "s1", None),
+    ];
+    for (verb, key, does) in presses {
+        let meant = match does {
+            Some(does) => (not_read(key), vec![warned_it(does, &folder)]),
+            None => (not_offered(key), Vec::new()),
+        };
+        assert_eq!(
+            pressed(&dir, verb, key),
+            meant,
+            "a resume or a widen pressed on any key of a stop's shape, one no stop \
+             was ever kept by among them, then finds no row and is refused as \
+             unread, by a message naming the row alone, with the journal warned of \
+             the folder, since any stop's record may be in a folder that gave no \
+             listing at all; every other verb, and a key of no stop's shape, is \
+             refused as gone and warns of nothing: {verb} on {key}"
+        );
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_press_on_a_row_gone_is_unread_and_warns_only_where_its_own_record_went_unread() {
     let dir = state("unread-gone");
     stop(&dir, "s1", &["pr:example/shop#12"], false);
     stop(&dir, "s3", &["pr:example/shop#13"], true);
@@ -223,25 +270,33 @@ fn a_press_on_a_row_gone_warns_only_where_its_own_stops_record_went_unread() {
         ("resume", "pineapple:s3", None),
         ("resume", "pineapple:s9", None),
         ("resume", "pineapple:s1x", None),
+        ("resume", "pineapple:s", None),
         ("resume", "pineapples1", None),
         ("resume", "s1", None),
     ];
     for (verb, key, warning) in presses {
+        let refusal = if warning.is_some() {
+            not_read(key)
+        } else {
+            not_offered(key)
+        };
         assert_eq!(
             pressed(&dir, verb, key),
-            (not_offered(key), warning.into_iter().collect()),
+            (refusal, warning.into_iter().collect()),
             "a resume or a widen pressed on a stop whose record has stopped reading, \
-             which is why it has no row, is refused as gone and warns the journal \
-             that the stop may stand, by that record's path, under the name its id \
-             is kept by, and not the one unread first; no other verb does, nor a \
-             resume on a stop already resumed, one in shadow, one no record is of, \
-             one whose id only starts as an unread record's name does, or a key of \
-             no stop, each beside those records unread: {verb} on {key}"
+             which is why it has no row, is refused as unread, by a message naming \
+             the row alone, and warns the journal that the stop may stand, by that \
+             record's path, under the name its id is kept by, and not the one unread \
+             first; every other verb is refused as gone and warns of nothing, as is \
+             a resume on a stop already resumed, one in shadow, one no record is \
+             of, one whose id only starts as an unread record's name does or that \
+             such a name only starts with, or a key of no stop, each beside those \
+             records unread: {verb} on {key}"
         );
     }
     assert!(
         !dir.join("acted.jsonl").exists(),
-        "no press refused as gone is kept as pressed"
+        "no press refused as gone or as unread is kept as pressed"
     );
     let _ = fs::remove_dir_all(&dir);
 }
