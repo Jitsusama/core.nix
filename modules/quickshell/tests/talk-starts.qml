@@ -108,6 +108,56 @@ QtObject {
             [Starts.placeOf({ cwd: "/home/j/src/core.nix", repo: "core.nix" }, made, []),
                 Starts.placeOf({ cwd: "/home/j/src/core.nix" }, made, undefined)], ["", ""]);
 
+        // His words may name the place outright: a zone's //path wherever it stands in
+        // them, or a repository listed, right after "in". Joel's line of 22:58Z, said over
+        // Slack, named its zone and was told to say which repository.
+        const zones = [
+            { folder: "/home/j/world/system/scm/lagoon", start: "//system/scm/lagoon" },
+            { folder: "/home/j/world/system/reef", start: "//system/reef" }].concat(wheres);
+        const saidIn = (text, listed) => Starts.placeSaid(text, zones, listed ?? zones.length);
+        Expect.same("a zone's path in his words names the place, wherever it stands and rounded",
+            [saidIn("start a cell for the //system/scm/lagoon world zone to mend the merge"),
+                saidIn("start a cell: look at (//areas/reef), then say"),
+                saidIn("start a cell in `//system/scm/lagoon`.")].map(one => one.place),
+            ["//system/scm/lagoon", "//areas/reef", "//system/scm/lagoon"]);
+        // The node starts only at a place it lists, so one it doesn't is no place, and
+        // the foot can offer the one listed zone that ends as his does.
+        Expect.same("a zone that's none listed is no place, with the one listed zone near it",
+            [saidIn("start a cell for the //areas/scm/lagoon world zone"),
+                saidIn("start a cell for //tools/reef now"),
+                saidIn("start a cell for //areas/nowhere/at-all")],
+            [{ place: "", named: "//areas/scm/lagoon", near: "//system/scm/lagoon" },
+                { place: "", named: "//tools/reef", near: "" },
+                { place: "", named: "//areas/nowhere/at-all", near: "" }]);
+        Expect.same("a list as long as any is may be cut short, so the node is left to say",
+            saidIn("start a cell for the //areas/scm/lagoon world zone", 2000),
+            { place: "//areas/scm/lagoon", named: "//areas/scm/lagoon", near: "" });
+        Expect.same("a comment's slashes, a link and a one-step path unlisted name no zone",
+            [saidIn("start a cell to fix the //TODO in main"),
+                saidIn("start a cell to read https://example.com/a/b"),
+                saidIn("start a cell // then wait"), saidIn(""), saidIn(undefined)]
+                .map(one => [one.place, one.named]),
+            [["", ""], ["", ""], ["", ""], ["", ""], ["", ""]]);
+        Expect.same("a repository listed is named right after in, in any case, and only there",
+            [saidIn("start a cell in core.nix to mend the gate"),
+                saidIn("start a cell in the World repo, for the merge queue"),
+                saidIn("start a cell for world peace"), saidIn("start a cell in time for tea"),
+                saidIn("start a cell in elsewhere")].map(one => one.place),
+            ["core.nix", "world", "", "", ""]);
+        // What his words name comes first, and one that's no place listed never falls
+        // back to where the session works: he said where.
+        const begunBy = (text, session) => Starts.placeBy({ text, session, made }, zones,
+            zones.length);
+        Expect.same("his words' place comes before the session's, and an unlisted one is nowhere",
+            [begunBy("start a cell for //areas/reef", { cwd: "/home/j/src/core.nix" }),
+                begunBy("start a cell to mend the gate", { cwd: "/home/j/src/core.nix" }),
+                begunBy("start a cell for //areas/scm/lagoon", { cwd: "/home/j/src/core.nix" }),
+                begunBy("start a cell to mend the gate", null)],
+            [{ place: "//areas/reef", named: "//areas/reef", near: "" },
+                { place: "core.nix", named: "", near: "" },
+                { place: "", named: "//areas/scm/lagoon", near: "//system/scm/lagoon" },
+                { place: "tidepool", named: "", near: "" }]);
+
         // What the foot goes by, of how the places stand as Agents holds them: coming
         // while asked for or never asked, none once an ask is answered with no place.
         const stand = (places, asking, asked, unlisted) => {
@@ -126,6 +176,11 @@ QtObject {
                 stand(3, false, false, undefined)],
             [[false, false, false, "the node is gone"], [false, true, false, ""],
                 [false, true, false, ""]]);
+        Expect.same("it keeps what his words named that's no place, only where it has none",
+            [Starts.aheadOf("", false, { places: 2, named: "//a/b", near: "//c/b" }),
+                Starts.aheadOf("//c/b", false, { places: 2, named: "//c/b", near: "" }),
+                Starts.aheadOf("", false, { places: 2 })].map(one => [one.named, one.near]),
+            [["//a/b", "//c/b"], ["", ""], ["", ""]]);
         Expect.same("it keeps the place and whether it's said over a session",
             [Starts.aheadOf("core.nix", true, { places: 2 }),
                 Starts.aheadOf(undefined, null, { places: 2, asked: true })]
@@ -303,7 +358,21 @@ QtObject {
                 Starts.saidAhead("core.nix", { coming: false, listed: true, over: true }, unread)],
             ["starts nothing: its session's unlisted", "starts nothing: no list", "starts",
                 "starts in core.nix"]);
+        // He said where, so what he needs is the name that would have worked: said
+        // ahead of anything about a session, once the places are listed.
+        const strange = Object.assign({ startsUnknown: "starts nothing: {place} unlisted",
+            startsUnknownNear: "starts nothing: {place} unlisted, {near} is" }, unread);
+        const footFor = by => Starts.saidAhead("", by, strange);
+        Expect.same("a place his words named that's none listed is said, with the zone near it",
+            [footFor({ listed: true, named: "//a/b", near: "//c/b", over: true }),
+                footFor({ listed: true, named: "//a/$&", near: "" }),
+                footFor({ coming: true, listed: true, named: "//a/b" }),
+                footFor({ listed: false, named: "//a/b" }),
+                footFor({ listed: false, none: true, named: "//a/b" })],
+            ["starts nothing: //a/b unlisted, //c/b is", "starts nothing: //a/$& unlisted",
+                "starts", "starts nothing: no list", "starts nothing: none listed"]);
         const whys = { startUnplaced: "say it over a session", startNone: "none listed",
+            startUnknown: "{place} unlisted", startUnknownNear: "{place} unlisted; {near} is",
             startUnread: "its session's unlisted", startUnlisted: "not listed: {why}",
             startUnheard: "not heard in time" };
         Expect.same("the void is told none is listed where the node answered with none",
@@ -314,26 +383,41 @@ QtObject {
                 Starts.whyNowhere({ coming: true, unlisted: "the node is gone" }, whys)],
             ["none listed", "none listed", "not listed: the node is gone", "not heard in time",
                 "not listed: the node is gone"]);
+        Expect.same("the void is told the place his words named is none listed, and the one near",
+            [Starts.whyNowhere({ over: true, named: "//a/b", near: "//c/b" }, whys),
+                Starts.whyNowhere({ named: "//a/b", near: "" }, whys),
+                Starts.whyNowhere({ named: "//a/b", coming: true }, whys),
+                Starts.whyNowhere({ named: "//a/b", unlisted: "the node is gone" }, whys)],
+            ["//a/b unlisted; //c/b is", "//a/b unlisted", "not heard in time",
+                "not listed: the node is gone"]);
         // The words shipped say each state apart, the place where it has one, and that
         // nothing starts wherever nothing would: a made-up table alone held none of them.
         const shipped = root.shippedSaid();
         const footOf = by => Starts.saidAhead(by.place ?? "", by, shipped);
         const feetSaid = [footOf({ place: "//areas/reef" }), footOf({ coming: true }),
             footOf({ listed: false, none: true }), footOf({ listed: false }),
-            footOf({ listed: true, over: true }), footOf({ listed: true })];
+            footOf({ listed: true, over: true }), footOf({ listed: true }),
+            footOf({ listed: true, named: "//a/b" }),
+            footOf({ listed: true, named: "//a/b", near: "//c/b" })];
         Expect.same("the shipped words say each state of the foot, and each apart",
             [feetSaid.every(one => one !== ""), new Set(feetSaid).size,
                 feetSaid[0].endsWith("in //areas/reef"),
                 feetSaid.slice(2).every(one => one.startsWith("starts nothing: ")),
                 feetSaid.slice(0, 2).some(one => one.startsWith("starts nothing"))],
-            [true, 6, true, true, false]);
+            [true, 8, true, true, false]);
+        Expect.same("and name the place he said and the zone near it",
+            [feetSaid[6].includes("//a/b"), feetSaid[7].includes("//a/b"),
+                feetSaid[7].endsWith("//c/b is")], [true, true, true]);
         const whysSaid = [Starts.whyNowhere({ unlisted: "the node is gone" }, shipped),
             Starts.whyNowhere({ none: true }, shipped),
             Starts.whyNowhere({ over: true }, shipped), Starts.whyNowhere({}, shipped),
-            Starts.whyNowhere({ over: true, coming: true }, shipped)];
+            Starts.whyNowhere({ over: true, coming: true }, shipped),
+            Starts.whyNowhere({ named: "//a/b" }, shipped),
+            Starts.whyNowhere({ named: "//a/b", near: "//c/b" }, shipped)];
         Expect.same("and each why the void is told of a start with no place",
             [whysSaid.every(one => one !== ""), new Set(whysSaid).size,
-                whysSaid[0].endsWith(": the node is gone")], [true, 5, true]);
+                whysSaid[0].endsWith(": the node is gone"), whysSaid[5].startsWith("//a/b "),
+                whysSaid[6].endsWith("//c/b is")], [true, 7, true, true, true]);
         Expect.same("the void is told the same of a start with no place to begin at",
             [Starts.whyNowhere({ over: true, unlisted: "" }, whys),
                 Starts.whyNowhere({ over: false, unlisted: "" }, whys),
