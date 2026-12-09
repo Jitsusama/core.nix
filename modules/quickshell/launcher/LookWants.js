@@ -262,7 +262,9 @@ function keptOf(answers, id) {
 // kept for the newer (#9209's round). One told no longer, its file resolved or its time
 // past since the row was drawn, is "unlisted" too: read as answerable, a row held still
 // sent its answer to a look already settled and kept it as one still out (#9227's round).
-// Each is found among its own kind alone, since a file's look may carry a want look's id.
+// Each is found among its own kind alone: a file's look can't carry a want look's id,
+// which the to-do daemon reads from no file (its stream.rs's own_file), and a look of one
+// kind is never taken for the other's all the same.
 function staleAs(one, listed, told) {
     const wants = one.want !== undefined;
     const now = (wants ? listed : told)
@@ -288,21 +290,27 @@ function staleSaid(stale, kept) {
     return answered ? "shownAnswered" : "shownAgain";
 }
 
-// Why a press on a look's row, drawn as `one`, sends nothing though the look stands, from
-// the answer `kept` under its id, as the words it's told in, or "" where it may send:
-// answered already once the node took one, and still on its way while one is out with no
-// word come of it, for a session's want look or a file's still waiting (Looks.js's
-// awaiting), since a second can't follow one that may yet reach its session. One that
-// failed may be answered again. Each was refused with no word but a file's taken one, and
-// a Return that did nothing and said nothing read as one unheard (#9271's round).
-function spentAs(one, kept) {
+// Why a press on a look's row sends nothing though the look stands, from the answer
+// `kept` under its id, as the words it's told in, or "" where it may send: answered
+// already once the node took one; and, while one is `out` with no word come of it
+// (Looks.js's awaiting, which keeps its choices off the row too, so both ask one thing),
+// still on its way, or, once it's `late`, out past when a word of it comes (Looks.js's
+// unanswered, as the row's side says by then), that nothing has come of it: "on its way"
+// was said of one an hour out (#9289's round). A second can't follow one that may yet
+// reach its session. One that failed may be answered again. Each was refused with no
+// word but a file's taken one, and a Return that did nothing and said nothing read as
+// one unheard (#9271's round).
+function spentAs(kept, out, late) {
     if (!kept || kept.failed) {
         return "";
     }
     if (kept.taken === true) {
         return "answeredAlready";
     }
-    return one.want !== undefined || one.state === "waiting" ? "answerOnItsWay" : "";
+    if (!out) {
+        return "";
+    }
+    return late ? "answerUnheard" : "answerOnItsWay";
 }
 
 // `held` with one more send tried for `id`, where it holds it.
