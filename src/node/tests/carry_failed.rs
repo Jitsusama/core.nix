@@ -1750,10 +1750,9 @@ async fn a_failed_carry_a_stopped_node_told_nobody_of_is_told_by_the_node_starte
     assert_eq!(told.intent, Some(Intent::Finding), "as a finding");
     let words = format!(
         "This machine's node was stopped before it told of a carry it kept as failed at \
-         {said}, so what it did here of it by then isn't known, and HARBOR may rest closed \
-         here, on skiff: `mycelium sessions` shows where it runs. The carry of HARBOR \
+         {said}, and tells of it now that it runs again. The carry of HARBOR \
          ({QUEST}, which you orchestrate) to tern, ordered by HARBOR, failed at its push \
-         step, and this machine's node carries it no further: it failed"
+         step, and this machine's node carries it no further: it failed{UNBROUGHT}"
     );
     assert_eq!(told.text, words);
     assert!(
@@ -1783,7 +1782,7 @@ async fn whoever_ordered_a_failed_carry_a_stopped_node_told_nobody_of_hears_too(
     };
     let words = format!(
         "The carry of HARBOR ({QUEST}) to tern that you ordered failed at its push step, and \
-         this machine's node carries it no further: it failed"
+         this machine's node carries it no further: it failed{UNBROUGHT}"
     );
     assert!(told.text.ends_with(&words), "{words}: {}", told.text);
     assert!(
@@ -1917,7 +1916,7 @@ async fn who_ordered_and_orchestrates_a_carry_left_untold_hears_once_and_of_none
     };
     let words = format!(
         "The carry of HARBOR ({QUEST}) to tern that you ordered failed at its push step, and \
-         this machine's node carries it no further: it failed"
+         this machine's node carries it no further: it failed{UNBROUGHT}"
     );
     assert!(told.text.ends_with(&words), "{words}: {}", told.text);
     assert!(
@@ -1986,10 +1985,10 @@ async fn the_cell_that_started_a_session_hears_of_a_failed_carry_a_stop_left_unt
     };
     let words = format!(
         "This machine's node was stopped before it told of a carry it kept as failed at \
-         {said}, so what it did here of it by then isn't known, and HARBOR may rest closed \
-         here, on skiff: `mycelium sessions` shows where it runs. You are told this as the \
+         {said}, and tells of it now that it runs again. You are told this as the \
          cell that started HARBOR, whose carry ({QUEST}) to tern, ordered by HARBOR, failed \
-         at its push step, and this machine's node carries it no further: it failed"
+         at its push step, and this machine's node carries it no further: it \
+         failed{UNBROUGHT}"
     );
     assert_eq!(told.text, words);
 }

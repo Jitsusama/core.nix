@@ -275,7 +275,12 @@ areas sharing one would hide one from a reader:
   no look tells of one told of, one kept before why was, or one this
   run still does its part of. The cell a carry's line names as the
   starter of a session left closed is told too, once, as its
-  starter, wherever it runs, unless it heard as another.
+  starter, wherever it runs, unless it heard as another. A look
+  brings back the session of a carry the node made itself that a
+  stop left untold, as the node's own carry vouches, and tells what
+  that came to; of a carry a cell ordered, of one that failed at its
+  start and of one started from since it brings none back and says
+  why.
 - `told_ordered.rs`: whom a node tells how a carry it carried on
   ended. The address its orchestration was claimed by, once; the one
   its orderer goes by as the carry ends, where no other session goes

@@ -7892,11 +7892,25 @@ unless this run of the node kept that `failed` line itself: whoever
 ordered it, where that is a cell other than the session carried,
 the quest's orchestrator by its own record and the cell its line
 names as the session's starter, each once, as a finding
-that opens by saying the node was stopped before it told and no
-longer knows what it did here of the carry. Then it keeps the `told`
-line. It brings no session back for it. A `failed` line with no
-`why`, as a node kept before 9 December 2026, is told of by none. At
-most 16 are told of at a look.
+that opens by saying the node was stopped before it told and tells
+now that it runs again. Then it keeps the `told` line.
+
+Before it tells of one, the node started again does of it what it
+does as a carry fails, below, off its loop, where the carry is one
+it made itself to ease its machine: that carry's line says as whom
+its session starts again, the node, as an agent in the fence the line
+keeps, its starts counted toward the session. Of any other carry
+who asked was judged while the carry ran, in the task the stop
+ended, and no line keeps it, so the node brings no session back and
+the finding says so, with why. Nor does it bring one back at a step
+by which a start may have been asked where the carry went, nor
+where the line names no quest or no session by a name of one. The
+finding ends as one told when a carry fails does, with what the node
+did here, or, where that is nothing, by saying that the session may
+rest closed here. The starter and the orchestrator hear nothing of a
+session that runs here again. A `failed` line with no `why`, as a
+node kept before 9 December 2026, is told of by none. At most 16 are
+told of at a look.
 
 At its `push` or `share` step no start was asked on the machine the
 carry went to, so nothing of it runs there, and the node brings its
