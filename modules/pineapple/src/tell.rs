@@ -37,6 +37,10 @@ use crate::record;
 use crate::resume::{self, Standing};
 use crate::vocabulary::Words;
 
+mod said;
+
+use said::sayings;
+
 /// The kind of every record the server keeps.
 pub const KIND: &str = "pineapple";
 
@@ -200,34 +204,6 @@ fn sentence(text: &str) -> String {
     })
 }
 
-/// Each saying among `lines` once, in the order each was first written
-/// down: as it was last written, heard when it first was. A round
-/// weighed again, its mark never kept, writes a message's line a second
-/// time, and that is the same saying, no later than it was; what the
-/// later weighing made of it is what a row shows and Joel's press takes
-/// (src/acts.rs). A line that gives no key is a saying of its own.
-fn sayings<'a>(lines: impl Iterator<Item = &'a Value>) -> Vec<Value> {
-    let heard = |line: &Value| line["heard_at"].as_u64().unwrap_or(0);
-    let mut places: BTreeMap<&str, usize> = BTreeMap::new();
-    let mut said: Vec<Value> = Vec::new();
-    for line in lines {
-        let place = match text(line, "key") {
-            "" => said.len(),
-            key => *places.entry(key).or_insert(said.len()),
-        };
-        if place == said.len() {
-            said.push(line.clone());
-            continue;
-        }
-        let first = heard(&said[place]).min(heard(line));
-        said[place] = line.clone();
-        if let Some(fields) = said[place].as_object_mut() {
-            fields.insert("heard_at".to_owned(), json!(first));
-        }
-    }
-    said
-}
-
 fn stop_row(stop: &Standing, kept: &Kept, words: &Words) -> Value {
     let decisions = &kept.decisions;
     let record = &stop.record;
@@ -251,8 +227,10 @@ fn stop_row(stop: &Standing, kept: &Kept, words: &Words) -> Value {
     }
     let heard_at = record["heard_at"].as_u64().unwrap_or(0);
     // Said again in its thread since, so Joel's row counts the repeats
-    // nobody was answered for: each once, by when it was first heard, so
-    // a stop said before this one and written again after is no repeat.
+    // nobody was answered for: each once, by when a stop line of it was
+    // first heard, so a stop said before this one and written again
+    // after is no repeat. Its stop lines alone are counted, as before:
+    // what a later weighing made of it takes no stop line back.
     let thread = decisions
         .iter()
         .find(|line| line["key"] == stop.id.as_str())
@@ -262,8 +240,8 @@ fn stop_row(stop: &Standing, kept: &Kept, words: &Words) -> Value {
             && line["verdict"] == "stop"
             && line["key"] != stop.id.as_str()
     }))
-    .iter()
-    .filter(|said| said["heard_at"].as_u64().unwrap_or(0) >= heard_at)
+    .into_iter()
+    .filter(|(_, first)| *first >= heard_at)
     .count();
     let mut acts = vec![act("resume", &key)];
     if !everything {
@@ -312,13 +290,11 @@ fn alert_rows(kept: &Kept, now: u64, words: &Words) -> Vec<Value> {
             .filter_map(|line| line["at"].as_u64())
             .max()
     };
-    let mut groups: BTreeMap<String, Vec<&Value>> = BTreeMap::new();
-    let said = sayings(kept.decisions.iter());
-    for line in &said {
+    let mut groups: BTreeMap<String, Vec<(&Value, u64)>> = BTreeMap::new();
+    for (line, heard_at) in sayings(kept.decisions.iter()) {
         let Some((what, _)) = alerted(text(line, "verdict")) else {
             continue;
         };
-        let heard_at = line["heard_at"].as_u64().unwrap_or(0);
         // Only his own account's words that didn't open with the phrase
         // are shown to him, since they may have been his stop.
         let his = line["by_joel"] == true && what != "unopened";
@@ -332,22 +308,25 @@ fn alert_rows(kept: &Kept, now: u64, words: &Words) -> Vec<Value> {
         groups
             .entry(format!("{KIND}:{what}:{thread}"))
             .or_default()
-            .push(line);
+            .push((line, heard_at));
     }
     groups
         .into_iter()
         .filter_map(|(key, mut said)| {
             if let Some(acted) = last_act(&key) {
-                said.retain(|line| line["heard_at"].as_u64().unwrap_or(0) > acted);
+                said.retain(|(_, heard_at)| *heard_at > acted);
             }
-            said.sort_by_key(|line| line["heard_at"].as_u64().unwrap_or(0));
+            said.sort_by_key(|(_, heard_at)| *heard_at);
             let latest = *said.last()?;
             Some(alert_row(&key, latest, said.len(), words))
         })
         .collect()
 }
 
-fn alert_row(key: &str, latest: &Value, count: usize, words: &Words) -> Value {
+/// The row `key` of `count` sayings, shown as the `latest` of them and
+/// when it was first heard.
+fn alert_row(key: &str, latest: (&Value, u64), count: usize, words: &Words) -> Value {
+    let (latest, since) = latest;
     let (what, word) = alerted(text(latest, "verdict")).unwrap_or_default();
     let resuming = what == "resume";
     // A resume asked for names what it resumes; anything else names what
@@ -377,7 +356,7 @@ fn alert_row(key: &str, latest: &Value, count: usize, words: &Words) -> Value {
         "kind": KIND,
         "what": what,
         "title": gist(&title),
-        "since": latest["heard_at"].as_u64().unwrap_or(0),
+        "since": since,
         "saying": text(latest, "key"),
         "link": text(latest, "link"),
         "words": gist(&as_written(text(latest, "key"), text(latest, "text"))),

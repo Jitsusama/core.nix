@@ -283,6 +283,43 @@ mod tests {
     }
 
     #[test]
+    fn stop_on_a_saying_written_down_twice_takes_what_was_written_last() {
+        let dir = state("twice");
+        let line = |text: &str, reach: &str, heard_at: u64| {
+            json!({"key": "slack:C1:2.0", "thread": "slack:C1:1.0", "verdict": "waved:joke",
+                "heard_at": heard_at, "by_joel": false, "shadow": false, "text": text,
+                "link": "https://example.slack.com/archives/C1/p2", "author": "U0OTHER001",
+                "reaches": [], "would_reach": [reach], "would_fall_back": false})
+        };
+        decision(
+            &dir,
+            &line("pineapple override jk", "pr:example/shop#12", 10),
+        );
+        // The round weighed again, the message edited between.
+        decision(
+            &dir,
+            &line("pineapple override, really", "quest:QEST-A", 15),
+        );
+        let words = Words::default();
+        press(
+            &dir,
+            &ask("stop", "pineapple:joke:slack:C1:1.0"),
+            20,
+            &words,
+        )
+        .expect("stops");
+        let made = resume::standing(&dir.join("stops"));
+        assert!(
+            made.len() == 1
+                && made[0].record["words"] == "pineapple override, really"
+                && made[0].record["reaches"] == json!(["quest:QEST-A"]),
+            "the stop Joel's press makes says and reaches what the saying's last written \
+             line does, as its row showed, and nothing of the line before it: {:?}",
+            made.iter().map(|stop| &stop.record).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
     fn stop_on_a_waved_joke_makes_a_stop_reaching_what_it_would_have() {
         let dir = state("joke");
         let said = format!("pineapple override jk\n\n{}", "and more ".repeat(50));

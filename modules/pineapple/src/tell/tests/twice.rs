@@ -1,5 +1,6 @@
 //! A saying written down twice, as a round weighed again writes it, is
-//! one saying: heard when it first was, and shown as last written.
+//! one saying: shown as last written, and heard when it first was what
+//! that makes of it.
 
 use super::*;
 
@@ -101,7 +102,7 @@ fn an_alert_written_down_again_is_shown_as_it_was_last_written() {
         json!("pineapple, said another way"),
     );
     let mut kept = Kept {
-        decisions: vec![shadowed, live],
+        decisions: vec![shadowed.clone(), live.clone()],
         ..Kept::default()
     };
     let now = rows(&kept, 40, &words());
@@ -113,6 +114,18 @@ fn an_alert_written_down_again_is_shown_as_it_was_last_written() {
         "a saying a reader in shadow wrote down, weighed again by one gone live, is \
          served with the words the later weighing heard, which Joel's press takes, and \
          is no later than it was: {now:?}"
+    );
+    // The other way about, as a clock set back between them leaves it:
+    // the line written last is the one heard first.
+    kept.decisions = vec![live, shadowed];
+    let now = rows(&kept, 40, &words());
+    assert!(
+        now.len() == 1
+            && now[0]["shadow"] == true
+            && now[0]["words"] == "pineapple override jk"
+            && now[0]["since"] == 20,
+        "it is the line written last that is shown, as Joel's press takes it, and \
+         not the one heard latest: {now:?}"
     );
 
     // Weighed again as something else: what it now is decides its row.
@@ -151,6 +164,69 @@ fn sayings_heard_at_once_keep_the_order_they_were_written_in() {
     assert!(
         now.len() == 1 && now[0]["count"] == 2,
         "two lines that give no key are two sayings: {now:?}"
+    );
+}
+
+#[test]
+fn an_alert_a_later_weighing_found_is_heard_when_it_became_one() {
+    let thread = "slack:C1:0.5";
+    let mut kept = Kept {
+        decisions: vec![
+            line("slack:C1:2.0", thread, "nothing", 20),
+            line("slack:C1:3.0", thread, "stop-asked", 30),
+        ],
+        ..Kept::default()
+    };
+    let shown = rows(&kept, 34, &words());
+    assert!(
+        shown.len() == 1 && shown[0]["count"] == 1 && shown[0]["saying"] == "slack:C1:3.0",
+        "one ask to stop is shown: {shown:?}"
+    );
+    kept.acted
+        .push(json!({"at": 35, "act": "dismiss", "key": shown[0]["key"]}));
+    // The round weighed again, the earlier message edited into an ask.
+    kept.decisions
+        .push(line("slack:C1:2.0", thread, "stop-asked", 38));
+    kept.decisions
+        .push(line("slack:C1:3.0", thread, "stop-asked", 39));
+    let now = rows(&kept, 40, &words());
+    assert!(
+        now.len() == 1
+            && now[0]["count"] == 1
+            && now[0]["saying"] == "slack:C1:2.0"
+            && now[0]["since"] == 38,
+        "a message that was no ask when Joel dismissed the row is shown once a later \
+         weighing finds it one, heard as that when that was written, and the ask he \
+         dismissed stays gone: {now:?}"
+    );
+
+    // An ask, then nothing, then an ask again: heard when it last became one.
+    kept.decisions = vec![
+        line("slack:C1:2.0", thread, "stop-asked", 10),
+        line("slack:C1:2.0", thread, "nothing", 20),
+        line("slack:C1:2.0", thread, "stop-asked", 38),
+    ];
+    let now = rows(&kept, 40, &words());
+    assert!(
+        now.len() == 1 && now[0]["since"] == 38,
+        "one that stopped being an ask before the press, and is one again since, is \
+         shown: {now:?}"
+    );
+
+    // Nothing for more than a week, then an ask: offered from then.
+    let late = 38 + OFFERED_FOR;
+    kept = Kept {
+        decisions: vec![
+            line("slack:C1:2.0", thread, "nothing", 20),
+            line("slack:C1:2.0", thread, "stop-asked", late),
+        ],
+        ..Kept::default()
+    };
+    let now = rows(&kept, late + 1, &words());
+    assert!(
+        now.len() == 1 && now[0]["since"] == late,
+        "an ask found in a message first weighed more than a week before is offered \
+         its week from when it was found: {now:?}"
     );
 }
 
