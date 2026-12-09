@@ -797,6 +797,11 @@ def test_a_viewers_command_line_makes_no_rows(shell: Shell) -> None:
     assert not whole, f"a viewer's command line was said as home opened whole: {whole}"
 
 
+# What a Go To to a session not held says here: this check runs no node, so no session is
+# ever heard, and nothing says the one asked for has ended (the launcher's goneSaid).
+NOT_HELD = "its session isn't heard yet"
+
+
 def told_gone_in_agents(shell: Shell) -> Json:
     """Ask to go to a session that isn't here, and give the opening that said so, once said."""
     shell.unshared()
@@ -807,7 +812,7 @@ def told_gone_in_agents(shell: Shell) -> Json:
     shell.launcher_until(
         lambda shown: (
             latest(openings(shell)) > timed
-            and "its session isn't here" in " ".join(shown["saying"]).replace("\xa0", " ")
+            and NOT_HELD in " ".join(shown["saying"]).replace("\xa0", " ")
         )
     )
     opening = openings(shell)[-1]
@@ -842,7 +847,7 @@ def test_a_go_tos_why_shut_before_its_fill_is_told_as_it_next_opens(shell: Shell
     shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
 
     def says_why(shown: Json) -> bool:
-        return "its session isn't here" in " ".join(shown["saying"]).replace("\xa0", " ")
+        return NOT_HELD in " ".join(shown["saying"]).replace("\xa0", " ")
 
     with launcher_on_niri.niri_held():
         shell.as_account(shell.ipc("goTo", "godwit"))
@@ -852,7 +857,7 @@ def test_a_go_tos_why_shut_before_its_fill_is_told_as_it_next_opens(shell: Shell
     since = shell.mark()
     shell.as_account(shell.ipc("toggle"))
     shell.launcher_ready()
-    shell.reported("told ", lambda rest: "isn't here" in rest.replace("\xa0", " "), since)
+    shell.reported("told ", lambda rest: NOT_HELD in rest.replace("\xa0", " "), since)
     shell.close_launcher()
 
 
