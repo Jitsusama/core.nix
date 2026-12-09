@@ -169,6 +169,26 @@ function heldApart(felt, from) {
     return stallSaid(held, ticks, at => Math.round(at - from)) === "" ? null : held;
 }
 
+// `, he having acted A ms in`, each time by `since`, where he did before
+// stall `one` ended: what ran in it from then was his key's work and not
+// the opening's. Nothing where he hadn't.
+function actedSaid(felt, one, since) {
+    const his = felt.acted >= 0 && felt.acted < one.stallAt + one.stall;
+    return his ? `, he having acted ${since(felt.acted)} ms in` : "";
+}
+
+// The same for the line's head, where the stall the head names is the one
+// an opening told usable was usable only after, so heldApart leaves it
+// to the head: the head said nothing of his key there, and its stall
+// read as the opening's own (#9016's round).
+function headActed(felt, from) {
+    const held = felt.held ?? null;
+    if (told(felt).usable < 0 || held === null || heldApart(felt, from) !== null) {
+        return "";
+    }
+    return actedSaid(felt, held, at => Math.round(at - from));
+}
+
 // The stall an opening told usable was usable only after, for the line's
 // end, with what ran in it (`ranInto`): nothing where heldApart gives
 // none. The head names the longest of the whole watch, which may come
@@ -183,16 +203,16 @@ function heldSaid(felt, from, ranInto) {
         return "";
     }
     const since = at => Math.round(at - from);
-    const his = felt.acted >= 0 && felt.acted < held.stallAt + held.stall;
     return `; usable only ${stallSaid(held, told(felt), since)}`
-        + (his ? `, he having acted ${since(felt.acted)} ms in` : "")
-        + (ranInto === "" ? "" : `: ${ranInto}`);
+        + actedSaid(felt, held, since) + (ranInto === "" ? "" : `: ${ranInto}`);
 }
 
 // The opening's line for the journal, past the launcher's tag, each time
 // in whole ms since `how.from`, its chord where `how.chord` and its ask
 // otherwise. One told usable says when, its longest stall and, where it
-// had one, how far in that began and what ran in it (`how.ranInto`). One
+// had one, how far in that began, `, he having acted A ms in` where that
+// stall is the one it was usable only after and he did before it ended,
+// and what ran in it (`how.ranInto`). One
 // not told usable says how long it waited to `how.now`, the same of its
 // stall, `, closed first` unless the launcher is still `how.up`, and
 // then, after a `;`, what the watch knows of it: `not usable before N
@@ -221,8 +241,9 @@ function said(felt, how) {
     const ticks = told(felt);
     const since = at => Math.round(at - how.from);
     const stalled = Math.round(ticks.stall);
+    const acted = headActed(felt, how.from);
     const stall = `, its longest stall ${stalled} ms`
-        + (stalled > 0 ? `, ${since(ticks.stallAt)} ms in: ${how.ranInto}` : "");
+        + (stalled > 0 ? `, ${since(ticks.stallAt)} ms in${acted}: ${how.ranInto}` : "");
     const whence = how.chord ? "the chord" : "the ask";
     if (ticks.usable >= 0) {
         return `opening usable ${since(ticks.usable)} ms from ${whence}${stall}${how.tail}`
