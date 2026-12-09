@@ -9758,7 +9758,11 @@ counts the machine as one that runs still. The node's health says it a
 `refused`. Where more than one way reaches the machine, each marks it
 as it drops, since the way that carried its link may drop last; and a
 rest whose machine can't be marked is taken back, its way dialling
-again, said in one line. The node names it in no
+again, said in one line, and no rest is asked of that machine for an
+hour, said in one more. A machine is marked where its record reads
+as no ready machine's after, or it said nothing of itself there; a
+record that can't be read is no mark, and a way whose claim fails
+takes back no rest another way marked. The node names it in no
 `stands` it says, and keeps what a room tells of a session on it, as
 of a machine it links no longer. A machine at rest is dialled again,
 one line in the log saying why: before anything is asked of it over
@@ -9785,7 +9789,8 @@ streams once it is answered hold no rest off. A rest goes with the way
 that waited on it, so a machine the node made and let go while it
 rested rests no more, and one made again under its name is linked as
 any; where two ways reach one machine and one is kept no longer, the
-other dials at once. A start that waits for a machine at
+other dials at once, and what names the machine waits no longer for
+a link dialled out of its rest. A start that waits for a machine at
 rest says in the log that its link was let rest, where it says of any
 other that it dropped lately. Nothing of a
 rest is kept across a start of the node, which dials every way it is

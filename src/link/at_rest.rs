@@ -59,6 +59,13 @@ impl Pace {
 /// reach, and was refused where the first one waited.
 pub const DIALLED_FOR: Duration = Duration::from_secs(60);
 
+/// How long no rest is asked of a machine whose rest couldn't be
+/// marked ([`AtRest::unmarkable`]). Its link was dropped before the
+/// mark was tried and dialled again as it failed, and asked again at
+/// the next look that found it due, a store that fails for an hour
+/// had its standing link cut and dialled every ten minutes.
+pub const UNMARKED_FOR: Duration = Duration::from_secs(60 * 60);
+
 /// The machines at rest, and those whose rest is asked.
 #[derive(Debug, Clone, Default)]
 pub struct AtRest(Arc<Kept>);
@@ -83,6 +90,9 @@ struct Of {
     /// Each machine dialled again out of its rest, with until when
     /// it is awaited still ([`DIALLED_FOR`]).
     dialled: BTreeMap<String, tokio::time::Instant>,
+    /// Each machine whose rest couldn't be marked, with until when
+    /// no rest is asked of it ([`UNMARKED_FOR`]).
+    unmarked: BTreeMap<String, tokio::time::Instant>,
 }
 
 /// An ask put to a machine's link, for as long as this is kept: no
@@ -115,12 +125,28 @@ pub struct Rest {
     pub why: String,
 }
 
+impl Rest {
+    /// What the machine is said stopped by, in what a node answers
+    /// of its machines and of its health: why it was let rest, then
+    /// the words a reader knows a rest by ([`SAID`]).
+    #[must_use]
+    pub fn said(&self) -> String {
+        format!("{}; {SAID}", self.why)
+    }
+}
+
 impl AtRest {
     /// Asks that `machine`'s link rest, saying `why`: false of one
-    /// asked already or at rest, whose first why stands.
+    /// asked already or at rest, whose first why stands, and of one
+    /// whose rest couldn't be marked within [`UNMARKED_FOR`].
     pub fn ask(&self, machine: &str, why: &str) -> bool {
+        let now = tokio::time::Instant::now();
         let mut of = self.of();
-        if of.asked.contains_key(machine) || of.resting.contains_key(machine) {
+        of.unmarked.retain(|_, until| now < *until);
+        if of.asked.contains_key(machine)
+            || of.resting.contains_key(machine)
+            || of.unmarked.contains_key(machine)
+        {
             return false;
         }
         of.asked.insert(machine.to_owned(), why.to_owned());
@@ -192,6 +218,25 @@ impl AtRest {
         rested
     }
 
+    /// Takes back `machine`'s rest, which couldn't be marked, as
+    /// [`Self::dial`] does and saying so, and has no rest asked of
+    /// it for [`UNMARKED_FOR`], one more line saying that: whether it
+    /// was at rest.
+    pub fn unmarkable(&self, machine: &str) -> bool {
+        let until = tokio::time::Instant::now() + UNMARKED_FOR;
+        let first = (self.of().unmarked)
+            .insert(machine.to_owned(), until)
+            .is_none();
+        if first {
+            said!(
+                "{machine}'s link is let rest no more for {} minutes: its rest could not be \
+                 marked",
+                UNMARKED_FOR.as_secs() / 60
+            );
+        }
+        self.dial(machine, "it could not be marked out of reach")
+    }
+
     /// Has `machine` dialled again as [`Self::dial`] does, for one
     /// that needs its link: whether it waits for the link, as the
     /// first to name a machine at rest does and each that names it
@@ -217,11 +262,15 @@ impl AtRest {
     }
 
     /// Forgets `machine`'s rest, and one asked of it, saying nothing:
-    /// whether it was at rest.
+    /// whether it was at rest. That it was dialled out of a rest is
+    /// forgotten too: the way that would bring its link is kept no
+    /// longer, and what named it within [`DIALLED_FOR`] waited its
+    /// whole patience for a link nothing dialled.
     pub fn forget(&self, machine: &str) -> bool {
         let mut of = self.of();
         let asked = of.asked.remove(machine).is_some();
         let rested = of.resting.remove(machine).is_some();
+        of.dialled.remove(machine);
         drop(of);
         if asked || rested {
             self.0.moved.notify_waiters();

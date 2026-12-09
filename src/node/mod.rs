@@ -3330,13 +3330,17 @@ fn refusal<'a>(described: &str, said: Option<&'a refused::Said>, unheard: bool) 
 /// it marks the machine out of reach, with no ending counted, so a
 /// rest reads as no drop, and says so in one line; each other way
 /// marks as it drops too, since the claim may be free only then, and
-/// a rest that can't be marked is taken back ([`rest_marked`]). A way
-/// that keeps no machine's name never rests. The link stands until a
-/// way has taken the rest, so one taken back as something is asked of
-/// the machine ([`link::at_rest::AtRest::taken`]) drops nothing: the
-/// rest is taken and the link dropped with no wait between, on the
-/// one thread a node's links run on, so nothing is asked between the
-/// two. And a
+/// a rest that can't be marked is taken back ([`rest_marked`]), and
+/// asked no more for an hour
+/// ([`link::at_rest::AtRest::unmarkable`]). A way that keeps no
+/// machine's name never rests. The link stands until a way has taken
+/// the rest, so one taken back as something is asked of the machine
+/// ([`link::at_rest::AtRest::taken`]) drops nothing. Nothing is
+/// asked of a link between its rest being taken and its drop,
+/// whatever thread asks: an ask says it is asked before it looks
+/// for the link ([`link::at_rest::AtRest::asked_of`]), so it either
+/// has the rest taken back, or finds it taken and has the machine
+/// dialled again. And a
 /// rest goes with the way that waits on it ([`Forgets`]).
 async fn keep_linked(
     dial: Arc<impl Dial>,
@@ -3389,9 +3393,10 @@ async fn keep_linked(
             );
         }
         // One that can't be marked would read ready with no link for
-        // as long as it rested, so its rest is taken back, said.
+        // as long as it rested, so its rest is taken back, said, and
+        // asked no more for a while: its link was cut to learn it.
         if marked == UNMARKED {
-            at_rest.dial(&machine, "it could not be marked out of reach");
+            at_rest.unmarkable(&machine);
         }
         tokio::select! {
             () = at_rest.up(&machine) => {}
@@ -3426,8 +3431,10 @@ impl<D: Dial> Drop for Forgets<D> {
 /// link this node kept with it is let rest, and says which it did:
 /// with no ending counted ([`Store::mark_ended`]), since a rest is no
 /// drop, and only where no other link holds the machine's claim,
-/// whose link it is to mark; [`UNMARKED`] where the claim can't be
-/// asked for, or the machine's record can't be written, each said.
+/// whose link it is to mark; [`UNMARKED`] where the machine's record
+/// doesn't read as no ready one's after ([`reads_unready`]): it
+/// couldn't be written, or can't be read, or the claim couldn't be
+/// asked for and no other way had marked it, each said.
 fn rest_marked(store: &impl Store, machine: &str, at: i64) -> &'static str {
     match store.claim(machine) {
         Ok(Some(_claim)) => {
@@ -3435,19 +3442,43 @@ fn rest_marked(store: &impl Store, machine: &str, at: i64) -> &'static str {
             // A record that couldn't be written is said there and
             // reads ready still, which is all a reader goes by
             // (council 000023: F1, F8, F14, F18).
-            let ready = (store.machines().iter())
-                .any(|one| one.name == machine && one.state == Readiness::Ready);
-            if ready {
-                UNMARKED
-            } else {
+            if reads_unready(store, machine) {
                 "it reads out of reach, with no ending counted"
+            } else {
+                UNMARKED
             }
         }
         Ok(None) => "another link holds it still",
         Err(error) => {
             said!("couldn't claim {machine} to mark it out of reach: {error}");
-            UNMARKED
+            // Two ways to one machine each mark as they drop: where
+            // the other marked it, this way's claim failing takes
+            // nothing back (council 000026: F50).
+            if reads_unready(store, machine) {
+                "it reads out of reach already"
+            } else {
+                UNMARKED
+            }
         }
+    }
+}
+
+/// Whether `machine` reads as no ready machine here: its record is
+/// read and says it isn't ready, or it said nothing of itself here
+/// at all, so nothing reads of it. A record that is there and can't
+/// be read just now, or can't be asked after, is no mark: until 9
+/// December 2026 a row that wasn't read counted as one that read
+/// out of reach (council 000026: F54).
+fn reads_unready(store: &impl Store, machine: &str) -> bool {
+    match (store.machines().iter()).find(|one| one.name == machine) {
+        Some(read) => read.state != Readiness::Ready,
+        None => match store.machine_said(machine) {
+            Ok(said) => !said,
+            Err(error) => {
+                said!("couldn't tell whether {machine} said what it is here: {error}");
+                false
+            }
+        },
     }
 }
 
@@ -12972,10 +13003,7 @@ impl<S: Store> Shared<S> {
     /// node's own word that it let its link rest ([`Self::as_at_rest`]).
     fn held_or_rested(&self, machine: &str) -> Option<String> {
         let held = self.held_off(machine).map(|(why, _)| why);
-        held.or_else(|| {
-            let rest = self.at_rest.of_machine(machine)?;
-            Some(format!("{}; {}", rest.why, link::at_rest::SAID))
-        })
+        held.or_else(|| Some(self.at_rest.of_machine(machine)?.said()))
     }
 
     /// The words `machine` holds this one off by, where it does now,
@@ -13052,12 +13080,11 @@ impl<S: Store> Shared<S> {
             return;
         };
         let said = jiff::Timestamp::now().as_second();
-        let by = format!("{}; {}", rest.why, link::at_rest::SAID);
         one.state = Readiness::Stopped;
         one.stopped = Some(facts::Stopped {
             since: rest.since,
             said,
-            by,
+            by: rest.said(),
         });
     }
 
