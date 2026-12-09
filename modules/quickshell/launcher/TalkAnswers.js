@@ -316,6 +316,22 @@ function answerRefused(fromJoel, answer, refusals, name) {
         ? filled(refusals?.answeredAlready ?? "", { name }) : null;
 }
 
+// A session's answers (`answer.list`) once his answer `one` (said's, with what its ask said)
+// was refused before it went, `why`: kept as not delivered where it was refused for its ask
+// having moved (answerRefused's, of the same `fromJoel` and `answer`), so its Talk shows
+// what he pressed and that it never went, where his words left the field with only the
+// foot's line to say so (#9150's round). Let go already, so they're never given back
+// to answer the ask that replaced theirs. Null for any other refusal, which keeps nothing:
+// a walk's words aren't his, and a second answer's first shows there already.
+function refusedKept(one, fromJoel, answer, why) {
+    if (fromJoel !== true || !askMoved(answer?.drawn, answer?.asksNow)) {
+        return null;
+    }
+    const unsent = Object.assign({}, one, { stage: "failed", why: String(why ?? ""),
+        letGo: true });
+    return kept(kept(answer.list, one), unsent);
+}
+
 // What Talk to It on a top row does: "line" on the void, whose Talk opens the talk line;
 // "answer" on one asking him what he can answer here (`answerable`), whose tree's Talk shows
 // it and answers it; else "talk", words to its inbox.

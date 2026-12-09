@@ -3627,19 +3627,29 @@ Provider {
         // the answer is kept as answering, and where the want held now says otherwise it's
         // refused, as the daemon, reading the id alone, would hand it to an ask he never saw
         // (#9138's round). A row that says nothing of what it drew is held to the want now.
+        // One refused so is the exception to nothing being kept: they're his words, pressed
+        // for an ask that went as he pressed, so its Talk shows them not delivered
+        // (TalkAnswers.refusedKept), and the journal says it happened, never what he said.
         const asksNow = TalkAnswers.asksOf(wantOf(to));
         const says = chose.answers.says ?? asksNow;
         const asked = { list: answeredTo[to], want: chose.answers.want, nowMs: Date.now(),
             says: says, drawn: chose.answers, asksNow: asksNow };
-        const refused = TalkAnswers.answerRefused(Sprouting.fromJoel(launcher), asked,
+        const fromJoel = Sprouting.fromJoel(launcher);
+        const refused = TalkAnswers.answerRefused(fromJoel, asked,
             Words.of("verb:agent:talk").said ?? {}, sessionAt(address)?.title ?? to);
+        const one = Object.assign(TalkAnswers.said(chose.label, Date.now(), chose.answers.want,
+            chose.typed), { says: says });
         if (refused !== null) {
+            const unsent = TalkAnswers.refusedKept(one, fromJoel, asked, refused);
+            if (unsent !== null) {
+                answeredTo = Object.assign({}, answeredTo, { [to]: unsent });
+                console.info(`launcher: an answer to ${to} wasn't sent, as it asks something`
+                    + " else than he was shown");
+            }
             launcher?.walkRefused?.(refused);
             then(false, refused, false, true);
             return;
         }
-        const one = Object.assign(TalkAnswers.said(chose.label, Date.now(), chose.answers.want,
-            chose.typed), { says: says });
         const keep = changed => {
             answeredTo = Object.assign({}, answeredTo,
                 { [to]: TalkAnswers.kept(answeredTo[to], changed) });

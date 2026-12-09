@@ -7,7 +7,9 @@
   hour, and all of that quarter hour once it asks nothing; one asking what Talk can't answer
   shows only those not delivered; and an answer he gave holds a second to the ask it
   answered, never to another ask its session says under the same id, shows under that
-  other ask no longer, and goes nowhere once its session asks otherwise than he was shown;
+  other ask no longer, and goes nowhere once its session asks otherwise than he was shown,
+  kept then as not delivered with why, shown under what it asks now, its words never given
+  back;
   and where its session counts each raising, the count alone tells its asks apart and his
   answer names the one drawn
 ''
