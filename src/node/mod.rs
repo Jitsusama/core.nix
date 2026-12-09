@@ -2328,6 +2328,26 @@ fn started_at(pid: Option<i32>, processes: &Processes) -> Option<u64> {
     }
 }
 
+/// [`started_at`] of the process at the other end of a connection
+/// as it is taken up, `taken` saying which socket's: a start the
+/// node's own read failed at is said in its log with the error,
+/// since each ask of that connection that is held to its process is
+/// then refused, and nothing else tells a node short of files from a
+/// process that had gone. One that had gone is no fault and is not
+/// said.
+fn start_taken(pid: i32, processes: &Processes, taken: &str) -> Option<u64> {
+    let Processes::Folder(procs) = processes.kernel() else {
+        return None;
+    };
+    asker::start(procs, pid).unwrap_or_else(|error| {
+        said!(
+            "when process {pid}, a {taken} just taken up, began wasn't read, so what it asks \
+             that is held to its process is refused until it connects again: {error}"
+        );
+        None
+    })
+}
+
 /// The word an end passed from a starter that has ended opens its
 /// refusal with while the held session is at work, or where one came
 /// or changed in the hold since the node last judged its sessions
@@ -9105,10 +9125,14 @@ fn judged_as(by: By, claims: &[String], unclaimed: &str) -> String {
 /// began and read no start of its asker as it took the connection up
 /// ([`Shared::recall`]): the process had gone by then, or the node's
 /// own read failed, as where it is out of files, which no later ask
-/// on that connection mends.
+/// on that connection mends and the node's log says
+/// ([`start_taken`]). It says to connect again and promises nothing
+/// of it: a node still short of files reads the next connection's
+/// asker no better.
 const START_UNREAD: &str = "when the process that asked began wasn't read as its connection \
                             was taken up, so it can't be told from one that took its number: \
-                            connecting again mends it";
+                            connect again, and where the node's own read failed its log says \
+                            why";
 
 /// What a refusal that names how its asker was judged says after it
 /// where no listing told the node whether a session claims the
@@ -14281,8 +14305,11 @@ impl<S: Store> Shared<S> {
     /// connection up ([`worker::still_the_asker`]); one that took
     /// it before then is read as the asker. A connection whose
     /// asker's start the node didn't read then is refused in words
-    /// of its own ([`START_UNREAD`]), since the cause may be the
-    /// node's own failed read and a new connection mends it. Where
+    /// of its own ([`START_UNREAD`]), said only once both have
+    /// judged it, so an agent's process on such a connection is
+    /// refused as an agent's: the cause may be the node's own
+    /// failed read, which its log says, and only a new connection
+    /// is read afresh. Where
     /// the node reads no start, as on a Mac, the number is taken at
     /// its word. And where a listing tells a machine's processes,
     /// as on a Mac, no fence's mark is read, so a process an agent
@@ -27416,7 +27443,7 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
     let process = client.as_ref().and_then(tokio::net::unix::UCred::pid);
     shared.client = process;
     shared.client_user = client.map(|cred| cred.uid());
-    shared.client_started = started_at(process, &shared.processes);
+    shared.client_started = process.and_then(|pid| start_taken(pid, &shared.processes, "client"));
     let (reading, mut writing) = stream.into_split();
     let mut lines = BufReader::new(reading).lines();
     while let Ok(Some(line)) = lines.next_line().await {

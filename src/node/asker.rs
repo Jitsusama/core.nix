@@ -2803,9 +2803,35 @@ fn lists_log(root: &Path, pid: i32, logs: &Path, session: &str) -> bool {
 /// in `procs` tells it: the twentieth field after its name, which is in
 /// brackets and may hold spaces or brackets itself.
 pub(super) fn started(procs: &Path, pid: i32) -> Option<u64> {
-    let stat = fs::read_to_string(procs.join(pid.to_string()).join("stat")).ok()?;
-    let (_, after) = stat.rsplit_once(')')?;
-    after.split_whitespace().nth(19)?.parse().ok()
+    start(procs, pid).ok().flatten()
+}
+
+/// [`started`], telling a process that has gone, of which there is
+/// no start to read, from a read of the node's own that failed: its
+/// `stat` couldn't be opened or read, as where the node is out of
+/// files, or holds no start where one is looked for. The first is
+/// the asker's doing and the second the node's, which only the node's
+/// log can say.
+pub(super) fn start(procs: &Path, pid: i32) -> std::io::Result<Option<u64>> {
+    use rustix::io::Errno;
+    let stat = match fs::read_to_string(procs.join(pid.to_string()).join("stat")) {
+        Ok(stat) => stat,
+        // A process that ends as its stat is read is no such process.
+        Err(error)
+            if error.kind() == std::io::ErrorKind::NotFound
+                || Errno::from_io_error(&error) == Some(Errno::SRCH) =>
+        {
+            return Ok(None);
+        }
+        Err(error) => return Err(error),
+    };
+    let ticks = stat
+        .rsplit_once(')')
+        .and_then(|(_, after)| after.split_whitespace().nth(19)?.parse().ok());
+    ticks.map(Some).ok_or_else(|| {
+        let shape = "its stat holds no start where one is looked for";
+        std::io::Error::new(std::io::ErrorKind::InvalidData, shape)
+    })
 }
 
 /// The value of the variable `key` names, its `=` included, in the
