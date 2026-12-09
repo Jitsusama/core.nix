@@ -7,6 +7,7 @@
 // tests/lib/Expect.js beside this file and runs `qml -platform offscreen talk-answers.qml`.
 import QtQuick
 import "Expect.js" as Expect
+import "launcher/AnswerIds.js" as AnswerIds
 import "launcher/TalkAnswers.js" as Answers
 
 QtObject {
@@ -370,7 +371,7 @@ QtObject {
             // The node says an answer is put as its steer is written; its session reads it
             // after, and takes nothing of one to an ask it has raised again since. It says so
             // on the talk the answer named, and the answer then reads not delivered.
-            const named = Object.assign({}, putTo, { talk: Answers.receiptId(at, 3) });
+            const named = Object.assign({}, putTo, { talk: AnswerIds.minted(at, 3) });
             const both = [named, putTo];
             const untaken = [{ id: named.talk, stage: "failed", why: "nothing here waits" }];
             const turned = Answers.receipted(both, untaken, "it had moved on");
@@ -393,18 +394,34 @@ QtObject {
             // The agents daemon takes only this shape as an answer's talk and refuses any
             // other (receipts.rs's is_answers), so a mint that parted from it would lose the
             // answer: two whole numbers written as themselves, at most 48 letters in all, a
-            // part of a millisecond rounded away. The shape here is this test's own copy.
+            // part of a millisecond rounded away. The mint is held to the shell's one
+            // recogniser, and to a copy of the shape that is this test's own.
+            const minted = [AnswerIds.minted(at + 0.4, 7), AnswerIds.minted(0, 1),
+                AnswerIds.minted(8640000000000000, 4294967295)];
             Expect.same("an answer's talk is named in the shape the agents daemon takes",
-                [Answers.receiptId(at + 0.4, 7), Answers.receiptId(0, 1),
-                    Answers.receiptId(8640000000000000, 4294967295)]
-                    .map(id => /^answer-(0|[1-9]\d*)-(0|[1-9]\d*)$/.test(id) && id.length <= 48),
-                [true, true, true]);
+                minted.map(id => [AnswerIds.names(id),
+                    /^answer-(0|[1-9]\d*)-(0|[1-9]\d*)$/.test(id) && id.length <= 48]),
+                [[true, true], [true, true], [true, true]]);
+            Expect.same("a part of a millisecond is rounded away", minted[0],
+                `answer-${at}-7`);
+            // The recogniser at the edges of the daemon's rule: the most it counts in and
+            // one past it, in either part, a number longer than any it counts in, a zero
+            // before a number, a part missing, a line end after it, and what isn't text.
+            const ids = ["answer-0-0", "answer-1-18446744073709551615",
+                "answer-18446744073709551615-1", "answer-1-18446744073709551616",
+                "answer-18446744073709551616-1", "answer-100000000000000000000-1",
+                "answer-01-1", "answer-1-01", "answer-1-", "answer-1-1\n", ["answer-1-1"],
+                11, null, undefined];
+            Expect.same("an answer's id is known by the agents daemon's rule, and only as text",
+                ids.map(id => AnswerIds.names(id)),
+                [true, true, true, false, false, false, false, false, false, false, false,
+                    false, false, false]);
             // A receipt turns the answer whose talk it names, and no other that names one,
             // wherever it sits among a session's receipts, which the daemon serves three
             // of: it guards this lookup, since one read by the first receipt alone, or by
             // any that failed, turns an answer its session took to not delivered.
             const namedAfter = Object.assign({}, putTo,
-                { at: new Date(at + 2000).toISOString(), talk: Answers.receiptId(at + 2000, 4) });
+                { at: new Date(at + 2000).toISOString(), talk: AnswerIds.minted(at + 2000, 4) });
             const sentAfter = Object.assign({}, namedAfter, { stage: "sent" });
             const twoSaid = [{ id: namedAfter.talk, stage: "taken", why: "" }, untaken[0]];
             Expect.same("a receipt turns the answer whose talk it names and no other naming one,"
@@ -421,7 +438,7 @@ QtObject {
             // nothing of putting it, where it stayed not known to have arrived and, half a
             // minute on, held no second Return.
             const sentTo = Object.assign({}, one,
-                { says: asksNow, talk: Answers.receiptId(at, 5) });
+                { says: asksNow, talk: AnswerIds.minted(at, 5) });
             const refusedBy = [{ id: sentTo.talk, stage: "failed", why: "gone" }];
             const takenBy = [{ id: sentTo.talk, stage: "taken", why: "" }];
             const unheardTo = Answers.put(sentTo, false, "", true);
@@ -465,7 +482,7 @@ QtObject {
             const nodeSilent = { put: false, why: "", unheard: true };
             const nodeNo = { put: false, why: "no", unheard: false };
             const tookOther = Object.assign({}, tookSent[0],
-                { at: new Date(at + 5000).toISOString(), talk: Answers.receiptId(at + 5000, 6) });
+                { at: new Date(at + 5000).toISOString(), talk: AnswerIds.minted(at + 5000, 6) });
             const sentOther = Object.assign({}, tookOther, { stage: "sent", taken: false });
             const answeredTold = { put: true, why: "", unheard: false };
             const laidAs = (list, node) => {
