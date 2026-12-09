@@ -17,6 +17,11 @@ use crate::store::{self, Store};
 /// want of a person here: nothing of a session or a fence marks it.
 const UNMARKED: &str = "nothing marks it an agent's";
 
+/// What [`not_the_persons_because`] says of an asker nothing marks
+/// an agent's as it is listed now: only a listing that told nothing
+/// as it was judged can have made it one, where no hold was counted.
+pub(super) const TOLD_NOTHING: &str = "its listing told nothing of it as it asked, though                                        nothing marks it an agent's now: ask again";
+
 /// Whether process `asker`, which started at `started` as it connected,
 /// may speak as the link's end that relays a start here: one the kernel
 /// names, its forebears all read, that no pi, pi host or agent's unit
@@ -259,19 +264,23 @@ impl<S: Store> Shared<S> {
 /// with: the nearest of `above`, the sessions claiming it, or the
 /// step [`asker::unclaimed_because`] names. That reads the listing
 /// again, so one that told nothing in time as the asker was judged
-/// may tell it unmarked now, which is said as it is: ask again.
+/// may tell it unmarked now, which is said as it is
+/// ([`TOLD_NOTHING`]). A session's name is quoted, since a presence
+/// may say anything as its session, and where no person works here
+/// that is the step, whatever a listing tells.
 pub(super) fn not_the_persons_because(
     asker: Option<i32>,
     processes: &Processes,
     above: &[String],
 ) -> String {
     if let Some(session) = above.first() {
-        return format!("session {session} claims it");
+        return format!("session {session:?} claims it");
+    }
+    if processes.is_unattended() {
+        return "no person works here, so every asker is an agent's".to_owned();
     }
     match asker::unclaimed_because(asker, processes) {
-        UNMARKED => "its listing told nothing of it as it asked, though nothing marks it an \
-                     agent's now: ask again"
-            .to_owned(),
+        UNMARKED => TOLD_NOTHING.to_owned(),
         step => step.to_owned(),
     }
 }
