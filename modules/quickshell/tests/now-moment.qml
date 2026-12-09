@@ -1957,6 +1957,33 @@ ShellRoot {
                 && now.looksBackOwed === false,
             JSON.stringify([owed, sends(fromQuiet), now.looksBackOwed]));
 
+        // Sent with nothing heard of it, it may have arrived, so Agents takes no second
+        // answer for a while (answerKept): a try inside that sent nothing and was counted.
+        // The while is set by the answer's own time, an hour ahead and then long past.
+        const unheardOf = readAway();
+        agents.puts = false;
+        agents.unheard = true;
+        const fromUnheard = agents.answered.length;
+        Sessions.wanting = [room("ROOMC1", "Room C")];
+        const sentAt = when => {
+            now.lookAnswers = Object.assign({}, now.lookAnswers, { [unheardOf.id]:
+                Object.assign({}, now.lookAnswers[unheardOf.id], { at: when }) });
+        };
+        sentAt(Date.now() + 3600000);
+        now.looksSeenBack();
+        const held = [sends(fromUnheard).length, tries(), now.looksBackOwed,
+            now.lookAnswers[unheardOf.id]?.failed ?? null];
+        agents.unheard = false;
+        agents.puts = true;
+        sentAt(0);
+        now.looksSeenBack();
+        expect("one sent back with nothing heard of it is tried again only once a second"
+            + " answer would go, no try counted before, and goes then",
+            JSON.stringify(held) === '[1,[1],true,"dropped"]'
+                && sends(fromUnheard).length === 2 && JSON.stringify(tries()) === "[2]"
+                && now.looksBackOwed === false,
+            JSON.stringify([held, sends(fromUnheard), tries(), now.looksBackOwed]));
+
         const failing = readAway();
         agents.puts = false;
         const fromFailing = agents.answered.length;
