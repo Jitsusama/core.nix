@@ -456,7 +456,8 @@ async fn a_seat_carried_from_a_room_beside_renames_none_a_host_here_just_woke() 
                        "at": jiff::Timestamp::now().to_string()});
     link.store.start_here("s-native", woken, false);
     link.read_sessions();
-    native_keeps_its_name(&link, dir.path(), "just woken by its host").await;
+    let how = "woken by its host, its own pi yet to name itself";
+    native_keeps_its_name(&link, dir.path(), how).await;
 }
 
 // The security register's rank of our round on the hold above

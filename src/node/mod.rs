@@ -1303,9 +1303,11 @@ fn stands_or_parked(presence: &store::Presence) -> bool {
 }
 
 /// How long a session a pi host here woke stands by that wake alone,
-/// to the node: its pi names itself within half a minute, and a wake
-/// no host finished, as one whose host was ended first, is nobody's
-/// after this. The store judges such a wake by its boot
+/// to the node, but where it asks whether a carried session's note
+/// would name one that stands here ([`Shared::stands_here_as`]): its
+/// pi names itself within half a minute, and a wake no host
+/// finished, as one whose host was ended first, is nobody's after
+/// this. The store judges such a wake by its boot
 /// ([`store::folders::woken`]), which suits a link's end, where
 /// standing too long only holds a message back; here it would keep
 /// an address from its orderer, and a claim from lapsing, until the
@@ -17467,24 +17469,32 @@ impl<S: Store> Shared<S> {
     /// pi named itself between the two was in neither (our round on
     /// #1569, 2026-12-07, F1).
     fn standing_and_woken(&self) -> (Vec<store::Presence>, Vec<store::Presence>) {
+        let now = jiff::Timestamp::now();
+        let (standing, mut woken) = self.standing_and_woken_this_boot();
+        woken.retain(|presence| woken_lately(&presence.body, now));
+        (standing, woken)
+    }
+
+    /// The same one reading, with every session a pi host here woke
+    /// whose own pi hasn't named itself yet, however long ago, as
+    /// the store judges one of this boot ([`store::folders::woken`]):
+    /// for what loses nothing by a wake that stands until the machine
+    /// starts again ([`Self::stands_here_as`]).
+    fn standing_and_woken_this_boot(&self) -> (Vec<store::Presence>, Vec<store::Presence>) {
         let boot = store::folders::boot_id();
         let began = store::folders::boot_began();
-        let now = jiff::Timestamp::now();
-        let woken = |body: &serde_json::Value| {
-            store::folders::woken(body, boot.as_deref(), began) && woken_lately(body, now)
-        };
-        let (mut standing, mut lately) = (Vec::new(), Vec::new());
+        let (mut standing, mut woken) = (Vec::new(), Vec::new());
         for presence in self.store.presences() {
             if presence.elsewhere.is_some() {
                 continue;
             }
             if stands_or_parked(&presence) {
                 standing.push(presence);
-            } else if woken(&presence.body) {
-                lately.push(presence);
+            } else if store::folders::woken(&presence.body, boot.as_deref(), began) {
+                woken.push(presence);
             }
         }
-        (standing, lately)
+        (standing, woken)
     }
 
     /// Changes the record of orchestrations as `change` says and keeps it,
@@ -22432,8 +22442,9 @@ impl<S: Store> Shared<S> {
     /// None is made of a session that stands here as the start is
     /// asked, as a carry asked back is held
     /// ([`Self::stands_here_as`]): running or parked to wake, by the
-    /// node's record or by its presence here, or just woken by a pi
-    /// host here. The handover names the sessions a carry brings, and
+    /// node's record or by its presence here, or woken by a pi host
+    /// here and taken as woken still. The handover names the sessions
+    /// a carry brings, and
     /// a seat on that room writes there, so the room's word of one
     /// that is here already would name a session it never carried by
     /// a file of that seat's. It keeps what it stands as, and the log
@@ -22463,8 +22474,9 @@ impl<S: Store> Shared<S> {
     /// here. Nor is one of a session parked here to wake
     /// ([`stands`]), as a room beside's word is held
     /// ([`Self::stands_as_its_cell`]), or of one its presence here
-    /// says stands, or a pi host here woke lately, though the
-    /// record has yet to hold it so ([`Self::stands_here_as`]): the
+    /// says stands, or a pi host here woke and the store takes as
+    /// woken still, though the record doesn't hold it so
+    /// ([`Self::stands_here_as`]): the
     /// end lets an arrival of a carry asked back only for a session
     /// this node listed ([`Self::homing`]), which its record held
     /// on `from` then.
@@ -22489,13 +22501,29 @@ impl<S: Store> Shared<S> {
     /// or parked to wake as the node's record holds it ([`stands`]),
     /// which is judged again as a relayed start that names a session
     /// is asked ([`Self::judged_since_asked`]); or by one reading of
-    /// the store's presences ([`Self::standing_and_woken`]): one a
-    /// pi host here woke lately, its own pi yet to name itself,
-    /// which the record holds as neither for that half minute or
-    /// so, or one that runs or waits parked there. Both lists are
-    /// asked, since a session whose pi names itself between that
-    /// judgement and this reading is among the woken no longer. A
-    /// wake stands no longer than [`WOKEN_STANDS`].
+    /// the store's presences
+    /// ([`Self::standing_and_woken_this_boot`]): one a pi host here
+    /// woke, its own pi yet to name itself, which the
+    /// record holds as neither, or one that runs or waits parked
+    /// there. Both lists are asked, since a session whose pi names
+    /// itself between that judgement and this reading is among the
+    /// woken no longer.
+    ///
+    /// A wake stands here for as long as the store judges it one:
+    /// for the boot it names or, naming none, the one its time falls
+    /// in, and where it says neither, or this boot's own can't be
+    /// read, for as long as its presence stands so. Not for
+    /// [`WOKEN_STANDS`] alone: that bound is cut for who is told and
+    /// what is claimed, where a wake no host finished would keep
+    /// something from someone. Here it keeps a carried session's
+    /// note only from a session that has a host's wake on this
+    /// machine already. By our rounds' reading (000022, 000023) a
+    /// seat that truly arrives has none, but for one a host here
+    /// woke while it ran elsewhere and never finished waking: that
+    /// one arrives with no note while the wake stands. Held to two
+    /// minutes, the hold left a session whose wake hung to be named
+    /// by a file a seat elsewhere wrote (the security register's
+    /// rank of 9 December 2026).
     fn stands_here_as(&self, session: &str) -> Option<&'static str> {
         let recorded = {
             let inner = self.lock();
@@ -22505,7 +22533,7 @@ impl<S: Store> Shared<S> {
         if recorded {
             return Some("running or parked");
         }
-        let (standing, woken) = self.standing_and_woken();
+        let (standing, woken) = self.standing_and_woken_this_boot();
         let among = |those: &[store::Presence]| those.iter().any(|one| one.session == session);
         if among(&standing) {
             Some(
@@ -22513,7 +22541,7 @@ impl<S: Store> Shared<S> {
                  doesn't hold",
             )
         } else if among(&woken) {
-            Some("just woken by its host")
+            Some("woken by its host, its own pi yet to name itself")
         } else {
             None
         }
