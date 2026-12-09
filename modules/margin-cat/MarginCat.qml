@@ -151,6 +151,13 @@ Scope {
             return Plays.ipcLevel(Options.reports, root.lively);
         }
 
+        // What it holds of the lock and what the lock's file last read, so a
+        // test waits on the word the cat read: its level is still for other
+        // causes too, and says nothing of a read that found the file empty.
+        function lock(): string {
+            return Plays.ipcLock(Options.reports, root.lockSaid, root.lockRead);
+        }
+
         // Holds the keys' rest from running out, or lets it run from its
         // start again, as a test asks; only a shell that reports takes it.
         function holdRests(held: bool): void {
@@ -304,12 +311,19 @@ Scope {
         blockAllReads: true
     }
 
+    // What the lock's file last read, an empty read too, null until it's read.
+    property var lockRead: null
+
+    // Takes what the lock's file reads: a word is held, an empty read holds
+    // what was held (Plays.lockHeard), and an unlock after a lock stretches.
     function heardLock(word: string): void {
-        if (root.lockSaid === "locked" && word === "unlocked") {
+        const heard = Plays.lockHeard(root.lockSaid, word);
+        if (heard.stretches) {
             root.stretching = true;
             stretched.restart();
         }
-        root.lockSaid = word;
+        root.lockSaid = heard.said;
+        root.lockRead = word;
     }
 
     // The lock's own word, written as it takes and lets go of the screens

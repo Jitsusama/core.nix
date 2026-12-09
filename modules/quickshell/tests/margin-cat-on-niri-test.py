@@ -1072,8 +1072,10 @@ def stretching(said: str) -> bool:
 def test_the_cat_stretches_as_the_screen_unlocks(shell: Shell) -> None:
     """As the lock lets the screens go it stretches for a moment, in one pose, then sits.
 
-    The lock's word is written as Lock.qml writes it, so no lock covers the nested screen, and
-    a shell that starts unlocked never stretches, since nothing was let go.
+    The lock's word is written where Lock.qml writes it, so no lock covers the nested screen,
+    and a shell that starts unlocked never stretches, since nothing was let go. The file is
+    emptied between the two words, as a reader finds one written in place between its emptying
+    and its writing: the cat holds the lock through that read, and stretches all the same.
     """
     since = shell.mark()
     sits_over(shell, shell.opened("a column to stretch over"), since)
@@ -1084,17 +1086,38 @@ def test_the_cat_stretches_as_the_screen_unlocks(shell: Shell) -> None:
         f"the cat stretched with nothing unlocked: {started}"
     )
     # The cat hears the lock's word by watching its file, a moment after it's written, and is
-    # held still once it has; anything else holding it still now would hide that.
+    # held still once it has. It's asked what it holds of the lock and what the file last read,
+    # never its level alone: that's still for other causes too, and says nothing of which
+    # words the cat read.
     level = f"qs -p {shell.folder} ipc call cat level"
-    before = shell.as_account(level).strip()
-    assert before not in {"", "still"}, f"the cat was {before or 'unsaid'} before the lock"
+    lock = f"qs -p {shell.folder} ipc call cat lock"
+
+    def held() -> dict[str, str | None]:
+        said = shell.as_account(lock).strip()
+        heard: dict[str, str | None] = json.loads(said) if said else {}
+        return heard
+
     marker.write_text("locked\n")
     # The shell lasts the whole module, so a lock left written would hold every later cat still.
     try:
         deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
-        while shell.as_account(level).strip() != "still":
+        while held().get("said") != "locked":
             assert time.monotonic() < deadline, f"the cat never heard the lock:\n{shell.tail()}"
             time.sleep(POLL)
+        stilled = shell.as_account(level).strip()
+        assert stilled == "still", f"the cat was {stilled or 'unsaid'} with the lock heard"
+        # Emptied, and read so: what was read till now was the lock's word, so an empty read
+        # is of this emptying. The cat forgot the lock at such a read, and the unlock written
+        # after it stretched nothing.
+        marker.write_text("")
+        while (emptied := held()).get("read") != "":
+            assert time.monotonic() < deadline, (
+                f"the cat never read the lock's file emptied: {emptied}\n{shell.tail()}"
+            )
+            time.sleep(POLL)
+        assert emptied.get("said") == "locked", (
+            f"the cat let the lock go at a file read empty: {emptied}"
+        )
         since = shell.mark()
     finally:
         marker.write_text("unlocked\n")

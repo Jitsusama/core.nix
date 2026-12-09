@@ -6,7 +6,8 @@
   move seats it at once; on the overlay layer taking no keys, it
   leaves while a window is fullscreen, draws nothing for 30 s with no keys, then curls up
   asleep in a frame and wakes at
-  a key, stretches as the lock lets go and then sits, and is drawn in whole screen
+  a key, stretches as the lock lets go and then sits, the lock held through a read of its
+  file that found it empty, and is drawn in whole screen
   pixels of its hue at scales 1.5 and 2, each screen kept as its result; a pointer moved onto
   it leans it toward the pointer's side until it goes, a pointer it walks back under leaves it
   sitting, and a click beside it reaches the window there

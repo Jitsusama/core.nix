@@ -286,6 +286,20 @@ QtObject {
             { asked: "puppy", refusedAt: null, taken: true });
         expect("a shell that doesn't report says no level", Plays.ipcLevel(false, "idle"), "");
         expect("one that reports says it", Plays.ipcLevel(true, "idle"), "idle");
+        expect("the lock's word is held, and nothing stretches as it locks",
+            Plays.lockHeard("", "locked"), { said: "locked", stretches: false });
+        expect("an unlock after a lock is held and stretches",
+            Plays.lockHeard("locked", "unlocked"), { said: "unlocked", stretches: true });
+        expect("its file read empty holds the lock still, stretching nothing",
+            Plays.lockHeard("locked", ""), { said: "locked", stretches: false });
+        expect("an unlock with no lock held stretches nothing",
+            Plays.lockHeard("", "unlocked"), { said: "unlocked", stretches: false });
+        expect("nor one read again",
+            Plays.lockHeard("unlocked", "unlocked"), { said: "unlocked", stretches: false });
+        expect("a shell that doesn't report says nothing of the lock",
+            Plays.ipcLock(false, "locked", ""), "");
+        expect("one that reports says the word held and what its file last read",
+            Plays.ipcLock(true, "locked", ""), "{\"said\":\"locked\",\"read\":\"\"}");
     }
 
     // A walk of 100 cells of 1 to the right, thinking 200 ms: it turns,
