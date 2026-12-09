@@ -1683,7 +1683,12 @@ Provider {
     // already once its session had lowered the want his first opening answered (#9289's
     // round). But for one its session has raised another over, under its id: what he
     // opened is the row's, no longer what stands on his list, and the foot's word is the
-    // one sign of it (#9296's round). One "later" is sent since, at no Return of his, so a
+    // one sign of it (#9296's round). It's told as an act's word is once the launcher is
+    // gone (tellOnOpen): Return on its row shuts the launcher before the look opens, and
+    // said outright it stood on the foot of whichever opening came next, however late.
+    // Opened from the acts he stepped into, the launcher is still up as it's said and
+    // shuts a frame on, so there it's said outright as before. One "later" is sent since,
+    // at no Return of his, so a
     // refusal of it is said to the journal alone. Any other word, or none, says nothing.
     function lookSent(one, choice, by) {
         // The answer kept for it till now, put back where this one is refused.
@@ -1716,9 +1721,11 @@ Provider {
             console.info(`Now: look ${Presented.quoted(one.id)} `
                 + `${stale === "again" ? "was shown again as another" : "is no longer listed"}`
                 + ", so it wasn't answered");
-            if (by === "press" || (by === "opening" && stale === "again"))
-                provider.launcher?.say([[waitingSaid(LookWants.staleSaid(stale, before), {}),
-                    ""]], true);
+            const told = [[waitingSaid(LookWants.staleSaid(stale, before), {}), ""]];
+            if (by === "press")
+                provider.launcher?.say(told, true);
+            else if (by === "opening" && stale === "again")
+                provider.launcher?.tellOnOpen(told, true, one.id);
             return;
         }
         // A want answered once is done with, as its session lowers it, though To Read keeps
@@ -1733,7 +1740,8 @@ Provider {
         // foot says which for a press of his (LookWants.js's spentAs). One out past when
         // a word of it comes is warned of, with how long it's been out, the journal's one
         // trace of a node that never answers; a second Return inside the node's answering
-        // is no fault, and was warned of in the same words.
+        // is no fault, and was warned of in the same words. One dated after the clock, as
+        // a clock stepped back leaves it, reads as on its way till the clock passes it.
         const at = Date.now();
         const spent = LookWants.spentAs(one, lookAnswers, at);
         if (spent !== "") {

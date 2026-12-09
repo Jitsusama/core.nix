@@ -291,6 +291,14 @@ ShellRoot {
             said = keys;
             saidLoose = loose === true;
         }
+        // What it was given to tell at its next opening, as Launcher.qml's tellOnOpen
+        // keeps a word given while it's shut: each with its words, whether loose, and
+        // what it's about, and none of it on the foot.
+        property var toldShut: []
+
+        function tellOnOpen(told, loose, about) {
+            toldShut = toldShut.concat([[told, loose === true, about ?? null]]);
+        }
         // What it was told failed, as toldThat's what and why, the place it
         // was last asked to open into, and how often it was asked to say a
         // Go To's session is gone, its keys held back (Launcher.qml's
@@ -3686,8 +3694,11 @@ ShellRoot {
         const steersWay = Sessions.steered.length;
         Sessions.holds = true;
         now.answerLook(drawnFifth, queue);
-        // Dated ahead of the clock, so no stall between these lines turns it late.
-        now.lookAnswers = { w: Object.assign({}, now.lookAnswers.w, { at: Date.now() + 60000 }) };
+        // Dated ahead of the clock, so no stall between these lines turns it late; only
+        // where the first press kept one, so a press that kept none sends a second here.
+        const keptWay = now.lookAnswers.w;
+        if (keptWay !== undefined)
+            now.lookAnswers = { w: Object.assign({}, keptWay, { at: Date.now() + 60000 }) };
         theLauncher.said = [];
         now.answerLook(drawnFifth, queue);
         const onItsWay = [Sessions.steered.length - steersWay, now.lookAnswers.w?.taken === true,
@@ -3907,13 +3918,20 @@ ShellRoot {
                 theLauncher.said.length);
             // One its session has raised another over, under its id: he opened what the
             // row showed, which no longer stands, and that opening is told so, the one
-            // sign that his list holds another. Nothing is answered.
-            now.lookAnswers = {};
+            // sign that his list holds another. Nothing is answered. The answer his first
+            // opening left is kept as the other is raised, as it is in the shell, and is
+            // let go by the look reading otherwise: kept on, the word would say the look
+            // now waiting was answered. It's told for the launcher's next opening, as his
+            // Return shut it before the look opened, and never on the foot.
+            now.lookAnswers = seenKept;
             Sessions.wanting = seenWanting.map(one => Object.assign({}, one, { presence: {
                 wants: Object.assign({}, one.presence.wants, { said: "Look: Read R5" }) } }));
             theLauncher.said = [];
+            theLauncher.toldShut = [];
             seenOver.push(now.openLook(seenAgain), agents.answered.length - answeredSeen,
-                theLauncher.said);
+                theLauncher.said, theLauncher.toldShut,
+                now.lookAnswers[seenAgain.id] === undefined);
+            theLauncher.toldShut = [];
             Sessions.wanting = seenWanting;
             // Nor is one refused as it's given told so: a press alone is.
             now.lookAnswers = {};
@@ -3940,9 +3958,12 @@ ShellRoot {
         }
         theLauncher.said = footSeen;
         expect("a room's look to read its session raised another over, opened from its old"
-            + " row, is opened, answers nothing and says it was shown again",
-            JSON.stringify(seenOver) === JSON.stringify([true, 1, [["it was shown again since,"
-                + " so nothing was sent \u00b7 it's listed as it now reads", ""]]]),
+            + " row, is opened, answers nothing and is told it was shown again at the"
+            + " launcher's next opening, loose and about the look, the answer kept for the"
+            + " one before let go",
+            JSON.stringify(seenOver) === JSON.stringify([true, 1, [], [[[["it was shown again"
+                + " since, so nothing was sent \u00b7 it's listed as it now reads", ""]], true,
+                seenAgain?.id ?? null]], true]),
             JSON.stringify(seenOver));
         expect("a room's look to read, opened while its first answer is still out, or with"
             + " its answer refused as it's given, is opened and answered no second time, with"
@@ -4119,6 +4140,9 @@ ShellRoot {
         const steersHeld = Sessions.steered.length;
         const footHeld = theLauncher.said;
         theLauncher.said = [];
+        // Dated a minute ahead of the clock first, so no stall since it was given turns
+        // it late; the hour it's aged by below takes that minute back.
+        aged(-60000);
         if (drawnBefore.length > 1)
             drawnBefore[1].run();
         const saidHeld = JSON.stringify(theLauncher.said);
@@ -4131,7 +4155,7 @@ ShellRoot {
                     [["your answer to it is still on its way, so nothing more was sent", ""]]),
             JSON.stringify([Sessions.steered.length - steersHeld, now.lookAnswers.s,
                 saidHeld]));
-        aged(60 * 60 * 1000);
+        aged(60 * 60 * 1000 + 60000);
         expect("unheard an hour on, said so, its choices away still, nothing left to redraw",
             secondRow()?.side === "Keep It not answered yet \u00b7 no answer"
                 && answers().length === 0 && now.answersDue === -1,

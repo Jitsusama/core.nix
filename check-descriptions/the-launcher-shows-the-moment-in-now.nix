@@ -103,5 +103,9 @@
   while the look is told again as that showing and let go once it names another, taken,
   failed or still on its way, so the look waits on him again, a press on a row drawn
   before it was shown again, also once the newer showing is answered, or on one For You no
-  longer lists, sending nothing, keeping what was kept and saying so on the foot
+  longer lists, sending nothing, keeping what was kept and saying so on the foot; an
+  opening of a room's look its session raised another over is told so as an act's word is
+  once the launcher is gone, never on the foot outright; and a send refused over an answer
+  an hour out is warned of in the journal with how long it's been out, where one refused
+  inside the node's answering is said there with no warning
 ''

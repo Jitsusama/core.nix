@@ -157,17 +157,25 @@
     # (modules/quickshell/tests/refusing-notices-heard.sh).
     # And a send refused over an answer out past when a word of it comes is
     # warned of with how long it's been out, where one refused inside the
-    # node's answering is not: both were warned of in the same words. The
+    # node's answering is said with no warning, and must be there so: both
+    # were warned of in the same words. The answers the cases age are an hour
+    # out, so the line says 3600 s and a few more at most. The
     # level is matched apart from the line: as one run of letters with the
     # line it matched nothing in the shell's log, though the line was there.
     after = ''
       ${pkgs.runtimeShell} ${../tests/refusing-notices-heard.sh} said.log
-      if ! grep -a 'WARN.*Now: not sending .* out [0-9]* s with no word of it' said.log; then
-        echo "the journal didn't warn of a send refused over an answer long out"
+      if ! grep -a 'WARN.*Now: not sending .* out 360[0-9] s with no word of it' said.log; then
+        echo "the journal didn't warn of a send refused over an answer an hour out; it said:"
+        grep -a 'Now: not sending' said.log || true
         exit 1
       fi
       if grep -a 'WARN.*Now: not sending .* may still reach its session' said.log; then
         echo "the journal warned of a send refused inside the node's answering"
+        exit 1
+      fi
+      if ! grep -a 'INFO.*Now: not sending .* may still reach its session' said.log; then
+        echo "the journal didn't say a send refused inside the node's answering; it said:"
+        grep -a 'Now: not sending' said.log || true
         exit 1
       fi
     '';
