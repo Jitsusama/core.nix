@@ -20466,14 +20466,17 @@ impl<S: Store> Shared<S> {
     /// machine `asked` names and `asked` is word for word the arrival
     /// of a carry this node kept ([`Self::carries_arriving`], within
     /// [`ARRIVES_PLACED_WITHIN`]), those booked for the address that
-    /// carry's line names, the asker the carry was judged by as it
-    /// was kept ([`Self::carry_fenced_at_least`]), where that machine
+    /// carry's line names, its session's as this node read it at
+    /// the keep, where that machine
     /// is booked for it: a room for agents that another's make
     /// booked is opened by no line. An ordered carry's arrival is
     /// held to the cell its words name, whoever asks it, and never
     /// to the person; the person's only where the person asks
     /// (`persons`), as no ordered one. The log says each start
-    /// placed so.
+    /// that may be placed so, before placement decides, so its line
+    /// can stand before a refusal: said only of a start that is such
+    /// an arrival, names one machine its asker's bookings don't
+    /// take and finds such a line, so once at most a start asked.
     ///
     /// A carry asks its start once the session it carries has ended,
     /// and one the node carries on with no client at all, so who asks
@@ -20523,8 +20526,8 @@ impl<S: Store> Shared<S> {
             return admits;
         };
         said!(
-            "the arrival of {} on {to} is placed as {address}, which the carry this node kept \
-             of it names, since {to} is booked for no start of who asks it",
+            "the arrival of {:?} on {to} may be placed as {address}, which the carry this node \
+             kept of it names, since {to} is booked for no start of who asks it",
             arrives.session
         );
         Admits::Asker(address)
