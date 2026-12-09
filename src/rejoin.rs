@@ -844,6 +844,28 @@ mod tests {
         assert_eq!(joining.tried.len(), 1, "with nobody left to join it again");
     }
 
+    // KP0L6A (2026-12-09): Ctrl+C handed over as a key closed a window
+    // that stays with its join's code, as a terminal gone does, so the
+    // person's own choice to close a window read as its join's
+    // failure to whatever started it.
+    #[tokio::test(start_paused = true)]
+    async fn ctrl_c_as_a_key_closes_a_window_that_stays_as_ctrl_c_does() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::from([Key::CtrlC])),
+            ..Scripted::ending(&[(137, 0)])
+        };
+
+        let ended = rejoin("skiff", &mut joining, Waits::default(), never()).await;
+
+        assert_eq!(
+            ended.expect("it ends"),
+            INTERRUPTED,
+            "as a shell says Ctrl+C, whatever its join ended with"
+        );
+        assert_eq!(joining.said.len(), 1, "having said what it stayed for");
+        assert_eq!(joining.tried.len(), 1, "and never joined again");
+    }
+
     // EBA482F1 (2026-12-09): a home node holds a room's word that its
     // session ended for twenty seconds before carrying it out, so a
     // session that truly ended is still listed running as its window
