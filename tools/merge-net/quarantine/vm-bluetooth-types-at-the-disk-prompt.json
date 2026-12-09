@@ -1,0 +1,21 @@
+[
+  {
+    "at": 1796849474,
+    "commit": "122d205d8e8b3af2d4a885e2db01faf4c8a5085b",
+    "due": "2026-12-12",
+    "due_why": "Listed by hand by the net's keeper, G9XNTT, who holds it since 9 Dec, as no cell owns bluetooth-disk-prompt; owner_pr is the pull that listed it, not a fix. It failed each of the seven runs the net and the keeper gave it on 9 Dec, at four commits, one of them main of 13 Nov, before the test's files last changed on 14 Nov; the net's table back to 7 Dec holds no run of it before those. So no change since then is shown to have broken it, and nothing shows the keyboard failing on a real machine. No run passed, so the cause is read from red runs alone: each reads the same, the driver's btvirt prints 'Request for' and two unreadable bytes as QEMU starts, the keyboard machine's kernel says 'Bluetooth: hci0: Opcode 0x0c03 failed: -110', its stand-in keyboard hits its start limit, and each case times out in setup at 60 s. It reads as the builders' image against the test's stand-in radio, and is with the keeper of the net's builders as that. What the listing costs: the net holds no round and no switch for it, and a change that names it (its module, its files, the lock) is still asked a whole pass before merging, which while these fail only changed-checks --build keeps. With all seven cases listed that pass proves nothing of the prompt, the pairing or the seal: a run where the keyboard never pairs is kept as passed. So until this comes off, a change to modules/bluetooth-disk-prompt wants a read by hand and a real machine. It comes off when two runs in a row on a builder pass with no case excused, pytest's own '7 passed'; an excused run doesn't count. Where none has by 12 Dec the keeper says so to the orchestrator, who names it an owner.",
+    "owner_pr": 9283,
+    "owner_session": "G9XNTT",
+    "reason": "failed every run on the builders since the net first ran it on 9 Dec, at four commits; listed by hand by its holder, G9XNTT",
+    "subtests": [
+      "test_a_seal_that_wont_open_leaves_the_prompt_asking",
+      "test_the_keyboard_pairs_and_types_in_the_running_system",
+      "test_the_keyboard_types_at_the_disk_prompt",
+      "test_the_laptop_keeps_the_address_it_paired_with",
+      "test_the_prompt_asks_before_the_pairing_is_open",
+      "test_the_seal_opens_only_with_the_tpm_and_holds_no_key_in_the_clear",
+      "test_with_nothing_sealed_the_prompt_waits_for_nothing"
+    ],
+    "test": "vm-bluetooth-types-at-the-disk-prompt"
+  }
+]
