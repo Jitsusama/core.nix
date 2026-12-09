@@ -52,7 +52,10 @@ fn stand_in(path: &Path) -> Arc<Mutex<Vec<Value>>> {
 /// `seen` noted it, `0c5b` by the two the other way about, `0c5c`
 /// to `0c5f` by lists near the two that aren't them, `0c6a` by
 /// `own` alone as this is asked and `0c6b` so with no time that
-/// reads, any other as
+/// reads, `0c70` by `own`, `seen` then `leaving`, as a node says of
+/// a session it watched, `0c71` by `own` then `seen` and no more,
+/// as it says of one it didn't, `0c72` so as this is asked, `0c73`
+/// by `own` then `leaving`, any other as
 /// not known, `0c9a` left out of its answer, and an ask naming
 /// `0bad` or `0zad` refused.
 fn node(asked: &Value) -> Value {
@@ -73,7 +76,7 @@ fn node(asked: &Value) -> Value {
                 "0c51" => json!({"is": "runs"}),
                 "0c52" => json!({"is": "parked"}),
                 "0c53" => json!({"is": "carried", "to": "kestrel"}),
-                "0c00" | "0c54" | "0c64" | "0cff" => {
+                "0c00" | "0c54" | "0c64" | "0c71" | "0cff" => {
                     json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen"]})
                 }
                 "0c48" => json!({"is": "ended", "since": two_days, "by": ["own", "seen"]}),
@@ -96,6 +99,11 @@ fn node(asked: &Value) -> Value {
                 }
                 "0c6a" => json!({"is": "ended", "since": now, "by": ["own"]}),
                 "0c6b" => json!({"is": "ended", "since": "no time", "by": ["own"]}),
+                "0c70" => {
+                    json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen", "leaving"]})
+                }
+                "0c72" => json!({"is": "ended", "since": now, "by": ["own", "seen"]}),
+                "0c73" => json!({"is": "ended", "since": LONG_AGO, "by": ["own", "leaving"]}),
                 ended if ended.starts_with("0f") => {
                     json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen"]})
                 }
@@ -161,6 +169,47 @@ fn lines(printed: &str) -> Vec<Value> {
     (printed.lines())
         .map(|line| serde_json::from_str(line).expect("a line of JSON"))
         .collect()
+}
+
+// The lead's ruling of 9 December 2026: a node says `leaving` after
+// `own` and `seen` only of a session it watched, so the end by those
+// two alone became the unsure one, of a session the node never saw
+// running or couldn't read at a look since. A reader that took the
+// two would keep the watched end by its rules and free the unsure
+// one. It takes all three and no fewer: two words are said apart,
+// neither kept nor free, and free no tree.
+#[test]
+fn a_tree_is_freed_only_by_an_end_its_node_watched() {
+    let (home, socket, claims) = home();
+    let _asked = stand_in(&socket);
+    claimed(&claims, "a-watched", &["0c70"]);
+    claimed(&claims, "b-unwatched", &["0c71"]);
+    claimed(&claims, "c-unwatched-fresh", &["0c72"]);
+    claimed(&claims, "d-no-seen", &["0c73"]);
+    claimed(&claims, "e-one-unwatched", &["0c70", "0c71"]);
+
+    let (ran, printed) = on_a_machine(home.path(), &words(&claims, &socket));
+    let failed = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "{failed}");
+    let lines = lines(&printed);
+    let said: Vec<(&str, &str)> = (lines.iter())
+        .take(5)
+        .map(|line| {
+            let word = |key: &str| line[key].as_str().expect("a word");
+            (word("is"), word("why"))
+        })
+        .collect();
+    assert_eq!(
+        said,
+        [
+            ("free", "ended"),
+            ("lesser", "lesser"),
+            ("kept", "grace"),
+            ("kept", "rules"),
+            ("lesser", "lesser"),
+        ],
+        "{printed}"
+    );
 }
 
 // Joel's words of 7 December 2026: "a tree has to be claimed by one
