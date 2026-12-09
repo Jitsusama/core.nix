@@ -7932,6 +7932,11 @@ as the step said it, its first and last 2000 characters where it is
 longer. It holds no `session`,
 so a reader of any age takes it for no carry. It names the carry
 the node carried on, never one of the same session ordered since.
+It keeps `asked` too: who asked the carry as the node judged them
+while it ran, `{"by", "charged", "unfenced"}`, the person or an
+agent and its fence, the session its starts count toward and the
+sessions that showed it unfenced, each with its quest; the last two
+only where there is one. No carry shown to a client holds it.
 
 Once it has told whoever ordered the carry and whoever orchestrates
 its quest, or found nobody to tell, it keeps a second line of its
@@ -7953,7 +7958,13 @@ it made itself to ease its machine: that carry's line says as whom
 its session starts again, the node, as an agent in the fence the line
 keeps, its starts counted toward the session. Of any other carry
 who asked was judged while the carry ran, in the task the stop
-ended, and no line keeps it, so the node brings no session back and
+ended, and the `failed` line keeps it as `asked`: the node starts
+the session again as that asker, a cell's or the person's. The
+record is the node's own, in its state folder, and is trusted as it
+stands, so whoever can write there says as whom a session starts
+again. Where the line keeps no `asked`, as one kept before 9
+December 2026, or one that doesn't read whole as the node writes
+it, the node brings no session back and
 the finding says so, with why. Nor does it bring one back at a step
 by which a start may have been asked where the carry went, nor
 where the line names no quest or no session by a name of one. The
