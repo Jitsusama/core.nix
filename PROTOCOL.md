@@ -10141,8 +10141,9 @@ machine's own comes first: a session living elsewhere stands by no
 name a holder of this machine's lists, its own address or another,
 so no machine stands such a name among a subject's fits with other
 subjects. Its count is what this node heard under its own address
-and each name it lists that no session of this machine's goes by or
-listed before it. A session elsewhere takes none of that, by a name
+and each name it lists that no session of this machine's goes by
+and no holder of it listed before it. A session elsewhere takes
+none of that, by a name
 it lists or by its own address, and what one says under such a name
 is counted as the holder's, since a tie names a cell by the name
 said alone. One elsewhere that goes by the holder's own address is
@@ -18477,22 +18478,37 @@ another, and otherwise as said, uppercase. A name a presence lists
 that is no address, letters and digits alone, names no cell, so no
 session's talk is told as a receptor's or a receptor's as its own.
 Among one machine's sessions an own address names itself whatever
-another lists, and a name several list is the first's to list it as
-they are read: a presence lists what it likes, so one that lists a
-cell's name is not told that cell's talk. Between machines the fold
+another lists, and a name several list is a holder's before any
+other session's, and otherwise the first's to list it as they are
+read: a presence lists what it likes, so one that lists a cell's
+name is not told that cell's talk. Between machines the fold
 follows the hubs: this machine's own addresses come first, then the
-names its holders list, then the own addresses of sessions
-elsewhere, then every other listed name, this machine's before
-another's. So a session elsewhere takes no name a holder here goes
-by or lists, and one whose own address is such a name names no
-cell: no name it lists is folded to it. A session here that holds
-no subject takes no own address of a cell elsewhere, which would
-stand among a subject's fits and read as never heard. Between two
-other machines a name is the first's as they are read. The cell a
-session arrived with names that session on the machine it arrived
-at, and no session another machine says under its id; a cell is
-stood down by any name a live session here goes by, and by the own
-address alone of one elsewhere. Sessions that share an address are one
+names its holders list, then the own addresses of holders
+elsewhere, then the names this machine's other sessions list, then
+the own addresses of the other sessions elsewhere, then the names
+sessions elsewhere list. So a session elsewhere takes no name a
+holder here goes by or lists: one whose own address is a name a
+holder here lists names no cell, and no name it lists is folded to
+it, while one at a holder's own address is one cell with that
+holder, as any two that share an address are. A session here that
+holds no subject takes no own address of a holder elsewhere, which
+would stand among a subject's fits and read as never heard; one
+elsewhere that holds none takes no name a session here lists, since
+the hubs seat neither and a machine's word alone would take it.
+Between two other machines a name is the first's as they are read.
+The cell a session arrived with names that session on the machine
+it arrived at, and no session another machine says under its id.
+Where that session holds no subject and a holder elsewhere goes by
+the address it runs under, the address stays the holder's, the fit
+it is counted by, and the session is told by it and not by its
+cell. A cell whose name is no address is never kept: its session
+runs as no cell. A cell is stood down by any name a live session
+here goes by, and by the own address alone of one elsewhere. An own
+address is as freely said as a listed one, so a machine that says a
+live session at a brought cell's name stands that cell down, a
+holder's here too, and its session goes by the name meanwhile: the
+node takes that over telling one cell's talk as another's, until a
+seat's address is the node's to give. Sessions that share an address are one
 cell to the tie kind all the same, so what any of them says is that
 cell's talk.
 A session's own address is the first name its presence lists that
