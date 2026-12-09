@@ -44,6 +44,11 @@
 //! - `first-weighed/`: when `ready` first weighed a VM test's pass
 //!   that may stand at a head behind main, a file for each head; one goes three hours
 //!   on, as the next head's is kept (`ready/carried.rs`).
+//! - `passes/first-weighed/`: the same of a gate's pass that may stand
+//!   at the merge with none of its checks built, kept apart so it
+//!   begins no VM test's count (`ready/weighed/pass.rs`).
+//! - `through.jsonl`: a line for each weighing or pass heard through
+//!   what main moved that reaches the change (`ready/weighed.rs`).
 //! - `weighed/`: the main at which `ready` last built the checks a
 //!   head's stale pass named, with their names and the program that
 //!   built them, a file for each head, so they aren't built again

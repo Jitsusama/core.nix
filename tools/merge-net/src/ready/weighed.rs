@@ -91,6 +91,10 @@
 //! program every ask is handed to. Each weighing heard this way is
 //! kept as a line of `through.jsonl` beside the weighings, so they
 //! can be counted and a red main traced to one.
+//!
+//! Later that day the gate's own pass was given the same say, for as
+//! long as a VM test's pass stands at a head behind main (`pass.rs`):
+//! where it stands, none of the checks it named is built at all.
 
 use std::cell::RefCell;
 use std::fs;
@@ -105,6 +109,7 @@ use super::overlap::Here;
 use crate::state::{State, now, short};
 
 mod own;
+mod pass;
 
 /// How long a weighing speaks, in seconds: a day. Each main it stands
 /// at steps over more that no file's name shows, and one left longer
@@ -174,13 +179,16 @@ struct Weighing {
 /// where git names it; the time; what main has moved since the main
 /// it is given that reaches the change; where each line is said; and
 /// where a weighing heard through what main moved is kept, given the
-/// main it was made at and what main moved.
+/// main it was made at and what main moved; and the gate's own pass,
+/// where it stands at this main with none of its checks built
+/// (`pass.rs`), asked only where no weighing speaks.
 struct Asks<'a> {
     program: Option<&'a str>,
     now: u64,
     reached: &'a dyn Fn(&str) -> Result<Reached, String>,
     say: &'a dyn Fn(&str),
     through: &'a dyn Fn(&str, &str),
+    pass: &'a dyn Fn() -> Option<pass::Stood>,
 }
 
 /// Whether `name` is a commit's whole name as git writes one.
@@ -355,14 +363,7 @@ fn speaks(kept: &Weighing, asks: &Asks) -> Result<Option<String>, String> {
     if reached.files.is_empty() {
         return Ok(None);
     }
-    let named = reached.files.iter().take(NAMED).map(String::as_str);
-    let named: Vec<&str> = named.collect();
-    let more = match reached.files.len().saturating_sub(NAMED) {
-        0 => String::new(),
-        more => format!(" and {more} more"),
-    };
-    // A path is the tree's own text.
-    let moved = format!("{}{more}", super::plainly(&named.join(", ")));
+    let moved = named(&reached.files);
     if reached.tied {
         return Err(format!("main has since moved {moved}"));
     }
@@ -378,20 +379,35 @@ fn speaks(kept: &Weighing, asks: &Asks) -> Result<Option<String>, String> {
     ))
 }
 
+/// The first [`NAMED`] of `files` and how many more there are, as a
+/// line says what main moved.
+fn named(files: &[String]) -> String {
+    let named = files.iter().take(NAMED).map(String::as_str);
+    let named: Vec<&str> = named.collect();
+    let more = match files.len().saturating_sub(NAMED) {
+        0 => String::new(),
+        more => format!(" and {more} more"),
+    };
+    // A path is the tree's own text.
+    format!("{}{more}", super::plainly(&named.join(", ")))
+}
+
 /// Keep that the head `commit` was heard at `main` on a weighing made
-/// at `weighed_at`, main having since moved `moved`, as a line of
+/// at `on.0`, or on its gate's pass where `on.1` says so, made on
+/// that main, main having since moved `moved`, as a line of
 /// `through.jsonl` under `root` dated `at`: so each can be counted,
 /// and a red main traced to one. One that can't be kept is said, and
 /// the answer stands either way.
 fn heard_through(
     root: &Path,
     (commit, main): (&str, &str),
-    weighed_at: &str,
+    (weighed_at, on): (&str, &str),
     moved: &str,
     at: u64,
 ) {
     let line = json!({
         "at": at, "head": commit, "main": main, "weighed_at": weighed_at, "moved": moved,
+        "on": on,
     });
     let file = root.join("through.jsonl");
     let added = fs::create_dir_all(root)
@@ -421,8 +437,21 @@ pub fn merges(
     let program = super::built::program();
     let reached = |from: &str| reached_since(Path::new("."), here.commit, here.main, from);
     let root = State::from_env().root;
+    let heads = (here.commit, here.main);
     let through = |weighed_at: &str, moved: &str| {
-        heard_through(&root, (here.commit, here.main), weighed_at, moved, now());
+        heard_through(&root, heads, (weighed_at, "weighing"), moved, now());
+    };
+    // A pass that stands is used at once, so it is kept as heard
+    // here, and why one doesn't is said here.
+    let pass = || match pass::at(Path::new("."), &root, here, stands, now()) {
+        Ok(stood) => {
+            heard_through(&root, heads, (&stood.base, "pass"), &stood.moved, now());
+            Some(stood)
+        }
+        Err(why) => {
+            eprintln!("merge-net: the checks that pass named are built at the merge: {why}");
+            None
+        }
     };
     let asks = Asks {
         program: program.as_deref(),
@@ -430,6 +459,7 @@ pub fn merges(
         reached: &reached,
         say: &|line| eprintln!("merge-net: {line}"),
         through: &through,
+        pass: &pass,
     };
     let weigh = |named: &[String], said: &str| {
         crate::may_merge_with(here.commit, here.main, &passes, files, named, said)
@@ -449,6 +479,7 @@ fn merges_by(
     weigh: &dyn Fn(&[String], &str) -> ExitCode,
 ) -> ExitCode {
     let (named, said) = built;
+    let mut again = None;
     if let Some(kept) = kept(root, commit) {
         let (head, at) = (short(commit), short(&kept.main));
         match speaks(&kept, asks) {
@@ -494,10 +525,21 @@ fn merges_by(
                 (asks.say)(&line);
                 return weigh(&rest, &said);
             }
-            Err(why) => (asks.say)(&format!(
-                "the checks built at what {head} landed on {at} as are built again: {why}"
-            )),
+            Err(why) => {
+                again = Some(format!(
+                    "the checks built at what {head} landed on {at} as are built again: {why}"
+                ));
+            }
         }
+    }
+    // A weighing that speaks no more leaves the gate's own pass, which
+    // stands through more of main's moves and for longer.
+    if let Some(stood) = (asks.pass)() {
+        (asks.say)(&stood.line);
+        return weigh(&[], &stood.said);
+    }
+    if let Some(again) = again {
+        (asks.say)(&again);
     }
     // A program git doesn't name keeps nothing: a weighing names its
     // keeper, so one that kept wrongly can be told from the rest.
@@ -562,6 +604,7 @@ pub(super) fn asked_at(
             reached: &|from| reached_since(repo, head, main, from),
             say: &|_| {},
             through: &|_, _| {},
+            pass: &|| None,
         };
         merges_by(root, head, (named, "yes"), &asks, &|named, _| {
             weigh(main, named)
