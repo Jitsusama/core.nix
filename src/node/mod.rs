@@ -11388,8 +11388,10 @@ impl<S: Store> Shared<S> {
     /// never heard; and none elsewhere that holds no subject takes a
     /// name a session here lists, where the hubs seat neither. A
     /// session that arrived and holds no subject is not named the
-    /// cell it brought where a holder elsewhere goes by the address
-    /// it runs under: that holder is the fit, counted by the address.
+    /// cell it brought where a holder, here or elsewhere, goes by
+    /// the address it runs under: that holder is the fit, counted by
+    /// the address. The cell names itself all the same, so none that
+    /// lists its name takes it.
     fn who(&self) -> woven::Who {
         type Two<'a> = (Vec<&'a Session>, Vec<&'a Session>);
         let inner = self.lock();
@@ -11400,18 +11402,19 @@ impl<S: Store> Shared<S> {
         let (seated, unseated): Two = far.iter().copied().partition(holds);
         let mut aliases = woven::Who::new();
         tie::lay_own(&mut aliases, own.iter().copied());
-        tie::fold_listed(&mut aliases, holders);
+        tie::fold_listed(&mut aliases, holders.iter().copied());
         tie::lay_own(&mut aliases, seated.iter().copied());
         tie::fold_listed(&mut aliases, others);
         tie::lay_own(&mut aliases, unseated);
         tie::fold_listed(&mut aliases, far);
-        let kept: HashSet<String> = (seated.iter())
+        let kept: HashSet<String> = (holders.iter().chain(&seated))
             .map(|session| session.address.to_ascii_uppercase())
             .collect();
-        let stand = own.into_iter().filter(|session| {
+        let (stand, withheld): Two = own.into_iter().partition(|session| {
             hub::holds(session) || !kept.contains(&session.address.to_ascii_uppercase())
         });
         self.arrivals.alias(stand, &mut aliases);
+        self.arrivals.pin(withheld, &mut aliases);
         aliases
     }
 

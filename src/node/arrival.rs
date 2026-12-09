@@ -405,10 +405,11 @@ impl Arrivals {
     /// that is an address goes by its id ([`crate::mesh::session`]),
     /// which is no name a cell's ties are told by. The address is
     /// given to the cell whoever else `aliases` gave it to, so the
-    /// node passes no session whose address a holder elsewhere keeps
-    /// where the session holds no subject itself: this machine's own
-    /// address is laid first, yet among a subject's fits that address
-    /// is the holder's, and its talk is counted by it.
+    /// node passes no session whose address a holder keeps, here or
+    /// elsewhere, where the session holds no subject itself: this
+    /// machine's own address is laid first, yet among a subject's
+    /// fits that address is the holder's, and its talk is counted by
+    /// it. Such a session's cell still names itself ([`Self::pin`]).
     pub(super) fn alias<'a>(
         &self,
         sessions: impl IntoIterator<Item = &'a Session>,
@@ -429,6 +430,23 @@ impl Arrivals {
                 }
             }
             aliases.insert(address, cell.clone());
+            aliases.insert(cell.clone(), cell.clone());
+        }
+    }
+
+    /// `aliases` with the cell each of `sessions` arrived with naming
+    /// itself, and its session's address left whose it is: for the
+    /// sessions the node keeps from [`Self::alias`]. A cell that
+    /// stands is so no name of a session that lists it, a holder's
+    /// elsewhere at its session's address too, whose machine's word
+    /// would else take the address and the cell's name both.
+    pub(super) fn pin<'a>(
+        &self,
+        sessions: impl IntoIterator<Item = &'a Session>,
+        aliases: &mut HashMap<String, String>,
+    ) {
+        let cells = self.stood();
+        for cell in sessions.into_iter().filter_map(|session| cells.of(session)) {
             aliases.insert(cell.clone(), cell.clone());
         }
     }
