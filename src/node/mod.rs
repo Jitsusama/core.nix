@@ -36701,6 +36701,50 @@ esac
         );
     }
 
+    // The taking back fails closed: where the time a person's taking
+    // back kept can't be read, the node's own carry is refused before
+    // it is kept and its look leaves that machine out, each saying
+    // that it can't be told, rather than give the quest there again.
+    #[tokio::test]
+    async fn a_node_easing_itself_carries_no_quest_where_a_taking_back_cant_be_told() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let skiff = paid_room("skiff", &["remote", "big"]);
+        let tern = paid_room("tern", &["remote"]);
+        let (shared, _handover) = easing_a_room_beside(&socket, &parked_off(), (skiff, tern)).await;
+        let _stops = Stops(shared.stopped.clone());
+        over_its_processor(&socket);
+        let places = shared.shares.clone().expect("it shares quests");
+        let quest = "QEST-20261115-HARBOR";
+        places.give_to_write("tern", quest).expect("given by hand");
+        places.take_back("tern", quest).expect("taken back by hand");
+        let kept = places.state.join("siblings").join("tern").join(quest);
+        fs::write(kept.join("taken-back"), "no time").expect("written over");
+        let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
+        let refused = acted["refused"].as_str().unwrap_or_default();
+        assert!(
+            refused.starts_with(
+                "whether QEST-20261115-HARBOR was taken back from tern here can't be told ("
+            ) && refused.ends_with("), so skiff carries none of it there to ease itself"),
+            "what can't be told is refused: {acted}"
+        );
+        assert_eq!(acted["kept"], json!(false), "refused before it is kept");
+        assert!(
+            !socket.with_file_name("carries.jsonl").exists(),
+            "nothing is kept"
+        );
+        let plain = |_: &mut facts::Machine| {};
+        let none = last_look_beside(&shared, &[], plain).await;
+        let why = none["why"].as_str().unwrap_or_default();
+        assert!(
+            none["choice"] == "nothing"
+                && why.contains(
+                    "whether QEST-20261115-HARBOR was taken back from tern here can't be told"
+                ),
+            "and the look leaves tern out, saying why: {none}"
+        );
+    }
+
     // The same term's other half: where the look has another machine
     // to choose, it leaves out the one the quest was taken back from
     // and chooses the next, rather than choose a carry its node
