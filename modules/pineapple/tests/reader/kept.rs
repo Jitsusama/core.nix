@@ -1,12 +1,14 @@
 //! What the Slack reader does with how far it had read when that can't
 //! be trusted: a mark it can't read, one a clock set back has left later
 //! than now, and one whose judged keys are spoiled. Each is said once,
-//! and a stop said now is still heard.
+//! and a stop said now is still heard. And a round weighed again, its
+//! mark never kept, writes each stop down as heard when its record says.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::json;
 
+use super::live::records;
 use super::{decisions, each, home, journal, reader, stand_in, until_decided, until_marked_anew};
 
 /// The three warnings, one for each way the mark can't be trusted.
@@ -74,4 +76,41 @@ fn a_mark_that_cant_be_trusted_is_said_once_and_a_stop_is_still_heard() {
         );
         std::fs::remove_dir_all(&home).expect("the case's home goes");
     }
+}
+
+#[test]
+fn a_stop_weighed_again_is_written_down_as_heard_when_its_record_in_place_says() {
+    let (origin, _) = stand_in();
+    let home = home();
+    let mark = home.join("state/pineapple/judged.json");
+    let unjudged = std::fs::read(&mark).expect("the mark a home starts with");
+    let mut first = reader(&home, &origin);
+    until_decided(&home, 4);
+    first.kill().expect("the reader stops");
+    first.wait().expect("the reader is gone");
+    // As a reader stopped before its round was kept as judged leaves it.
+    std::fs::write(&mark, unjudged).expect("the mark as it was");
+    let stops = records(&home.join("state/pineapple/stops"));
+    let mut again = reader(&home, &origin);
+    until_decided(&home, 8);
+    again.kill().expect("the reader stops");
+    again.wait().expect("the reader is gone");
+
+    let said = decisions(&home);
+    let as_kept = |line: &serde_json::Value| {
+        stops
+            .iter()
+            .any(|stop| stop["id"] == line["key"] && stop["heard_at"] == line["heard_at"])
+    };
+    let weighed_again = said[4..].iter().filter(|line| line["verdict"] == "stop");
+    assert!(
+        stops.len() == 3
+            && weighed_again.clone().count() == 3
+            && weighed_again.clone().all(as_kept),
+        "each stop weighed again, its record left as the reader before kept it, is \
+         written down as heard when that record says, not when it was weighed again: \
+         the stops heard since one in its thread are counted from those times, and a \
+         stop said before it isn't one: {stops:?} {said:?}"
+    );
+    std::fs::remove_dir_all(&home).expect("the case's home goes");
 }

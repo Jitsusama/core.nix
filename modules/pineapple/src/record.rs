@@ -342,6 +342,14 @@ fn kept(folder: &Path, name: &str, record: &Value, unsynced: Unsynced) -> std::i
     Ok(true)
 }
 
+/// The record kept under `name` as it stands in place; none where
+/// there is none, or what is there doesn't read as one.
+#[must_use]
+pub fn in_place(folder: &Path, name: &str) -> Option<Value> {
+    let text = fs::read_to_string(folder.join(format!("{}.json", file_name(name)))).ok()?;
+    serde_json::from_str(&text).ok()
+}
+
 /// Takes away the record kept under `name`, if there is one.
 ///
 /// # Errors

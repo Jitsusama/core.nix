@@ -82,7 +82,7 @@ pub(super) fn round(
     };
     let unread = Round::Deaf(Deafness::Unreadable);
     let answers = [(PHRASE, &phrase), (tag.as_str(), &tagged)];
-    let partly = in_part(ears, reader, account, state, &joel, judged, answers);
+    let partly = in_part(ears, reader, state, &joel, judged, answers);
     // One search unasked says nothing new of the other, so the round is
     // read in part and counts neither way, but the other's stops are
     // heard as it read them, as is what the first read in part, and it has
@@ -188,7 +188,6 @@ pub(super) fn round(
 fn in_part(
     ears: &mut dyn Ears,
     reader: &Reader,
-    account: Option<&Account>,
     state: &Path,
     joel: &Joel,
     judged: &Judged,
@@ -202,7 +201,7 @@ fn in_part(
             let Unread { agreed, unagreed } = ears.unread(query);
             for message in &unagreed {
                 if judged.is_new(message) && !alert(joel, message) {
-                    judge(ears, reader, account, state, joel, message, false);
+                    judge(ears, reader, state, joel, message);
                 }
             }
             if part {
@@ -264,9 +263,9 @@ fn alert(joel: &Joel, message: &Message) -> bool {
     joel.slack_ids.contains(&message.author) && phone::is_alert(&message.text)
 }
 
-/// One message judged where it was said, and written down; not `agreed`
-/// with by a second ask, it could be typed, so only a stop it says is
-/// kept, with nothing written, answered or resumed. Its writer is taken as
+/// One message no second ask agreed with, judged where it was said: it
+/// could be typed, so only a stop it says is kept, with nothing
+/// written down, answered or resumed. Its writer is taken as
 /// it says, so Joel's own stop isn't waved for want of his tag, as a stop
 /// may come from anyone, yet its record never says Joel said it and calls
 /// its writer unconfirmed; it links nowhere, as its link could point
@@ -278,23 +277,14 @@ fn alert(joel: &Joel, message: &Message) -> bool {
 /// the thread it names read, as that could be any, each round it's deaf:
 /// with no thread, a stop reaches what its words name, else its channel's
 /// lanes, else everything.
-fn judge(
-    ears: &mut dyn Ears,
-    reader: &Reader,
-    account: Option<&Account>,
-    state: &Path,
-    joel: &Joel,
-    message: &Message,
-    agreed: bool,
-) {
-    let weighed = weigh(ears, joel, message, agreed);
+fn judge(ears: &mut dyn Ears, reader: &Reader, state: &Path, joel: &Joel, message: &Message) {
+    let weighed = weigh(ears, joel, message, false);
     keep(reader, state, &weighed);
-    follow(reader, account, state, &weighed);
 }
 
 /// One message weighed where it was said: what it comes to, and what
-/// its stop's record, its decision's line and its reply are written
-/// from.
+/// its stop's record is written from, and where a second ask agreed
+/// with it its decision's line and its reply.
 struct Weighed<'a> {
     message: &'a Message,
     /// Whether a second ask agreed with it.
@@ -305,7 +295,8 @@ struct Weighed<'a> {
     thread: String,
     /// When it was said, as its record writes it.
     said_at: String,
-    /// When it was heard, in milliseconds.
+    /// When it was weighed, in milliseconds, which a stop it says is
+    /// heard as; what else it says is heard as its line is written.
     now: u64,
 }
 
@@ -323,8 +314,9 @@ impl Weighed<'_> {
     }
 }
 
-/// Weighs `message` as [`judge`] says it is taken, asking Slack for its
-/// thread's first message where it is `agreed` and in a thread.
+/// Weighs `message`, taken where it isn't `agreed` as [`judge`] says,
+/// asking Slack for its thread's first message where it is and is in
+/// a thread.
 fn weigh<'a>(ears: &mut dyn Ears, joel: &Joel, message: &'a Message, agreed: bool) -> Weighed<'a> {
     let context = message
         .thread
@@ -386,21 +378,33 @@ fn keep(reader: &Reader, state: &Path, weighed: &Weighed<'_>) {
     }
 }
 
-/// What follows from `weighed` once its stop is kept, where it is
-/// agreed: its decision written down, its reply said where the rules
-/// let one through, and Joel's own resume. The rules are asked here,
-/// of what was sent before, so a reply said to a message before this
-/// one in the round counts against this one's.
+/// What follows from `weighed`, which a second ask agreed with, once
+/// its stop is kept: its decision written down, its reply said where
+/// the rules let one through, and Joel's own resume. The rules are
+/// asked here, of what was sent before, so a reply said to a message
+/// before this one in the round counts against this one's; and a stop
+/// resumed since it was kept, as by Joel's press while the rest of
+/// the round was weighed and answered, has its reply held, since his
+/// agents are no longer stopped for it.
 fn follow(reader: &Reader, account: Option<&Account>, state: &Path, weighed: &Weighed<'_>) {
     let (message, decision) = (weighed.message, &weighed.decision);
-    let agreed = weighed.agreed;
-    // A stop's line says it was heard when its record does, as it was
-    // weighed. Any other is heard as its line is written: the daemon
-    // takes a line heard after Joel's last press on its row for one
-    // he hasn't seen, and one stamped before the rest of the round
-    // was weighed and answered could land after that press unseen.
+    // The stop this says, as its record in place has it: as this
+    // weighing kept it, or as an earlier one did where the round is
+    // weighed again, a reader having stopped before it was kept as
+    // judged.
+    let stood = decision
+        .stops()
+        .then(|| record::in_place(&state.join("stops"), &weighed.key))
+        .flatten();
+    // A stop's line says it was heard when its record in place does,
+    // which the daemon counts the stops heard since it against. Any
+    // other is heard as its line is written: the daemon takes a line
+    // heard after Joel's last press on its row for one he hasn't
+    // seen, and one stamped before the rest of the round was weighed
+    // and answered could land after that press unseen.
     let now = if decision.stops() {
-        weighed.now
+        let kept = stood.as_ref().and_then(|stop| stop["heard_at"].as_u64());
+        kept.unwrap_or(weighed.now)
     } else {
         millis()
     };
@@ -423,12 +427,15 @@ fn follow(reader: &Reader, account: Option<&Account>, state: &Path, weighed: &We
         age: read_at.saturating_sub(said_at),
     };
     let mute = account.is_none() && !reader.shadow;
-    let gated = reply_gate(&asked, &sent, (read_at, state), mute);
+    let gated = match reply_gate(&asked, &sent, (read_at, state), mute) {
+        Gate::Through(_) if stood.as_ref().is_some_and(resume::ended) => Gate::Held(RESUMED),
+        gated => gated,
+    };
     let entry = record::line(&source, decision, gated, now, reader.shadow);
-    if agreed && let Err(error) = record::append(&state.join("decisions.jsonl"), &entry) {
+    if let Err(error) = record::append(&state.join("decisions.jsonl"), &entry) {
         eprintln!("<3>couldn't write a decision down: {error}");
     }
-    if agreed && gated.goes() {
+    if gated.goes() {
         let named: Vec<String> = decision.reaches.iter().map(ToString::to_string).collect();
         let post = reply::post(message, decision.reply, &named, &reader.words);
         if answer(reader, account, message, post.as_ref()) {
@@ -444,7 +451,7 @@ fn follow(reader: &Reader, account: Option<&Account>, state: &Path, weighed: &We
             }
         }
     }
-    if agreed && decision.verdict == Verdict::Resume && decision.by_joel {
+    if decision.verdict == Verdict::Resume && decision.by_joel {
         let said = micros(&message.ts).unwrap_or(0);
         resume_as_joel(
             &state.join("stops"),
@@ -584,6 +591,9 @@ fn answer(
         }
     }
 }
+
+/// The rule that holds the reply to a stop resumed since it was kept.
+const RESUMED: &str = "resumed-since";
 
 /// The rule held to tell no thread anything, live over a gateway, which
 /// sends to Joel alone, as the GitHub reader holds its replies.

@@ -105,8 +105,31 @@ fn joels_resume_ends_the_stop_of_its_round_said_before_it_and_not_the_one_said_a
     assert_eq!(
         ended,
         [&json!("joel"), &Value::Null],
-        "both stops are kept before the resume is followed, and it ends the one said \
-         before it alone: the one said after it stands, though it was on disk by then"
+        "his resume ends the stop said before it and leaves the one said after it"
+    );
+    let journal = journal(&home);
+    let at = |said: &str| -> Vec<usize> {
+        let lines = journal.lines().enumerate();
+        let found = lines.filter(|(_, line)| line.starts_with(said));
+        found.map(|(at, _)| at).collect()
+    };
+    let (kept, ends) = (
+        at("<5>a stop, in shadow: "),
+        at("<5>a resume, in shadow, of "),
+    );
+    let names = |stop: &Value| {
+        let named = ends.first().and_then(|at| journal.lines().nth(*at));
+        named.is_some_and(|line| line.contains(stop["id"].as_str().unwrap_or("no id")))
+    };
+    assert!(
+        kept.len() == 2
+            && ends.len() == 1
+            && kept.iter().all(|kept| *kept < ends[0])
+            && names(&stops[0])
+            && !names(&stops[1]),
+        "and both stops were kept before the resume was followed, as the journal has \
+         them, so the one said after it was on disk by then and stands all the same: \
+         the resume names the earlier alone: {journal}"
     );
     std::fs::remove_dir_all(&home).expect("the case's home goes");
 }

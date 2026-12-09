@@ -2,8 +2,9 @@
 //! stand, the one reply the rules let through is posted in the thread that
 //! asked, an alert goes to Joel's own IM once, and his Slack resume still
 //! ends no live stop until Slack resumes are let go live. That reply is
-//! posted only once every stop of its round stands, and what is written
-//! down after it of a message that says no stop is heard as it's written.
+//! posted only once every stop of its round stands, what is written
+//! down after it of a message that says no stop is heard as it's
+//! written, and a stop resumed meanwhile is told nothing.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -14,7 +15,7 @@ use serde_json::{Value, json};
 
 use super::{
     Answered, PATIENCE, TORN, a_stop, answer, answering, answering_whole, decisions, each, home,
-    joel_resumes, reader_with, resumed, stops_of_a_round, the_one_reply, until_a_line,
+    joel_resumes, reader_with, resumed, stop_in, stops_of_a_round, the_one_reply, until_a_line,
     until_decided,
 };
 
@@ -211,7 +212,7 @@ fn let_go_live_every_stop_of_a_round_stands_before_slack_is_asked_to_take_a_repl
     // asked it.
     let (origin, asked) = answering_whole(move |line, now| {
         if line.starts_with("POST /api/chat.postMessage ") {
-            let standing = (standing(&stops), every_stop(now));
+            let standing = (standing(&stops), every_stop(now), millis());
             seen.lock().expect("what stood at each post").push(standing);
             // Slack takes a moment over the post, so a line written
             // after it is heard later than anything weighed before it.
@@ -230,17 +231,13 @@ fn let_go_live_every_stop_of_a_round_stands_before_slack_is_asked_to_take_a_repl
 
     let stood = stood.lock().expect("what stood at each post");
     assert_eq!(stood.len(), 1, "one reply was asked of Slack: {stood:?}");
-    let (standing, every) = &stood[0];
+    let (standing, every, posted) = &stood[0];
     assert_eq!(
         standing, every,
         "each stop of the round stood for real before Slack was asked to take a reply, \
          which Slack may be ten seconds over: the one the reply answers, and the one said \
          after it, which would otherwise wait behind that reply"
     );
-    let weighed = records(&kept)
-        .iter()
-        .filter_map(|stop| stop["heard_at"].as_u64())
-        .max();
     let said = decisions(&home);
     let as_kept = |stop: &Value| {
         said.iter()
@@ -257,11 +254,96 @@ fn let_go_live_every_stop_of_a_round_stands_before_slack_is_asked_to_take_a_repl
         .filter_map(|line| line["heard_at"].as_u64())
         .collect();
     assert!(
-        asks.len() == 1 && weighed.is_some_and(|weighed| asks[0] > weighed),
+        asks.len() == 1 && asks[0] >= posted + 50,
         "the ask without the phrase, said before the last stop and written down after \
-         the reply, is heard as its line is written, after every stop was weighed: Joel \
-         may have pressed its row away meanwhile, and a line heard before that press is \
-         never shown: {asks:?} {weighed:?}"
+         the reply, is heard as its line is written, after the fifty milliseconds \
+         Slack was over the post before it: Joel may have pressed its row away \
+         meanwhile, and a line heard before that press is never shown: {asks:?} \
+         {posted:?}"
+    );
+    std::fs::remove_dir_all(&home).expect("the case's home goes");
+}
+
+/// The clock now, in milliseconds, as the reader stamps what it hears.
+fn millis() -> u64 {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("after the epoch");
+    u64::try_from(now.as_millis()).expect("a time in range")
+}
+
+/// The thread the later of [`two_threads`]' stops is said in.
+const LATER: &str = "1700000000.000003";
+
+/// What Slack would answer, the reader let go live, when what it finds
+/// is two stops of the last minute, each in a thread of its own.
+fn two_threads(line: &str, now: u64) -> Value {
+    if line.contains("/api/search.messages") {
+        let matches = [
+            stop_in(now, 40, "1700000000.000001"),
+            stop_in(now, 20, LATER),
+        ];
+        return json!({"ok": true, "messages": {"matches": matches}});
+    }
+    live(line, now)
+}
+
+/// Marks resumed, as Joel's press in the launcher does, each stop in
+/// `stops` said in the thread [`LATER`].
+fn press_resume(stops: &Path) {
+    for entry in std::fs::read_dir(stops).expect("the stops folder") {
+        let path = entry.expect("a record's entry").path();
+        let Some(mut stop) = std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|record| serde_json::from_str::<Value>(&record).ok())
+        else {
+            continue;
+        };
+        if stop["where"]
+            .as_str()
+            .is_some_and(|link| link.contains(LATER))
+        {
+            stop["resumed"] = json!({"at": millis(), "by": "launcher"});
+            std::fs::write(&path, stop.to_string()).expect("the stop marked resumed");
+        }
+    }
+}
+
+#[test]
+fn let_go_live_a_stop_joel_resumes_while_an_earlier_reply_is_posted_is_told_nothing() {
+    let home = home();
+    let stops = home.join("state/pineapple/stops");
+    // The reader waits on the stand-in's answer to its post, so the
+    // later stop, kept before any reply, is resumed before its own
+    // reply is weighed.
+    let (origin, asked) = answering_whole(move |line, now| {
+        if line.starts_with("POST /api/chat.postMessage ") {
+            press_resume(&stops);
+        }
+        Answered::ok(two_threads(line, now))
+    });
+    let mut reading = reader_with(&home, &origin, &["--live"]);
+    until_decided(&home, 2);
+    until_a_line_and_a_round(
+        &home.join("state/pineapple/replies.jsonl"),
+        &asked,
+        "no reply was said",
+    );
+    reading.kill().expect("the reader stops");
+    reading.wait().expect("the reader is gone");
+
+    let threads: Vec<Value> = posted(&asked)
+        .iter()
+        .map(|post| post["thread_ts"].clone())
+        .collect();
+    let said = decisions(&home);
+    assert!(
+        threads == [json!("1700000000.000001")]
+            && each(&said, "verdict") == ["stop", "stop"]
+            && said[1]["gate"] == "held:resumed-since",
+        "the stop Joel resumed while Slack was over the reply to the one before it is \
+         written down as a stop and its thread told nothing: his agents are no longer \
+         stopped for it, which the reply would say they are: {threads:?} {said:?}"
     );
     std::fs::remove_dir_all(&home).expect("the case's home goes");
 }
