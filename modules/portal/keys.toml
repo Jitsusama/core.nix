@@ -224,6 +224,21 @@ does = "To the line's end"
 act = "line-end"
 group = "moving"
 
+# By paragraphs, as his editor's } and { go: to the next line that holds
+# nothing or the one before, over a closed fold the cursor is on, and to
+# the last line's end or the first line's start where no such line is left.
+[[key]]
+chord = "}"
+does = "To the next line that holds nothing"
+act = "paragraph-on"
+group = "moving"
+
+[[key]]
+chord = "{"
+does = "To the line that holds nothing before"
+act = "paragraph-back"
+group = "moving"
+
 # The keys Vim scrolls a window by take the cursor with them, over what
 # the cell's screen has scrolled off its top, as his Neovim's do with
 # its margin of four lines: the cursor is kept that far from the
