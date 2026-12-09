@@ -23719,7 +23719,7 @@ impl<S: Store> Shared<S> {
         // record says it runs from then.
         let begins = relayed
             .filter(|relay| Self::lays_trees_from(*relay, &asked))
-            .and_then(|_| self.begins_laying(&asked));
+            .and_then(|(from, _)| self.begins_laying(from, &asked));
         let counts = if begins.is_some() {
             Counts::Lays
         } else {
@@ -23748,15 +23748,44 @@ impl<S: Store> Shared<S> {
     /// ([`laying::Laying::begins`]), and it is weighed as any start
     /// is. Those running are read off this machine's holds, each by
     /// the words its record keeps, whoever relayed it and however it
-    /// was weighed.
-    fn begins_laying(&self, asked: &Start) -> Option<laying::Begins> {
+    /// was weighed. The log says each arrival, relayed by `from`,
+    /// that is weighed so, with the hold that runs its quest's trees
+    /// or how many run: its asker is told only what any start
+    /// refused is, so nothing else tells a carry that failed for the
+    /// bound from one that met a full machine.
+    fn begins_laying(&self, from: &str, asked: &Start) -> Option<laying::Begins> {
         let quest = crate::carry::lays(&asked.command)?.quest;
-        let running: Vec<String> = hold::held(&self.held)
+        let held = hold::held(&self.held);
+        let running: Vec<(&str, &str)> = held
             .iter()
-            .filter_map(|one| crate::carry::lays(&one.command))
-            .map(|arrives| arrives.quest.to_owned())
+            .filter_map(|one| Some((one.id.as_str(), crate::carry::lays(&one.command)?.quest)))
             .collect();
-        self.laying.begins(quest, &running)
+        let quests: Vec<String> = running.iter().map(|(_, one)| (*one).to_owned()).collect();
+        let kept = match self.laying.begins(quest, &quests) {
+            Ok(begins) => return Some(begins),
+            Err(kept) => kept,
+        };
+        let why = match kept {
+            laying::Kept::Running => {
+                let holds = running.iter().find(|(_, one)| *one == quest);
+                format!(
+                    "hold {} runs an arrival of its trees already",
+                    holds.map_or("", |(id, _)| *id).escape_debug()
+                )
+            }
+            laying::Kept::Beginning => "an arrival of its trees is beginning here".to_owned(),
+            laying::Kept::Most => format!(
+                "{} trees' arrivals run here, and with those beginning that is the {} \
+                 this machine holds as it starts another outside its count",
+                running.len(),
+                laying::AT_ONCE
+            ),
+        };
+        said!(
+            "the trees of {quest} that {} relayed are weighed as any start: {why}",
+            from.escape_debug()
+        );
+        None
     }
 
     /// Keeps `admitted`, joined `joined` times, as `started` ended: as
