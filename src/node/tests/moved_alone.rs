@@ -261,6 +261,8 @@ async fn a_session_whose_hold_a_window_joins_or_leaves_is_made_again_and_no_othe
 // Another window joins its hold in place of the last, and a second
 // joins beside one: it is made again by which window joined last,
 // not by whether one joined, and a window leaving leaves it held.
+// Another joining in place of the first, the last as it was, makes
+// nothing again: the last alone is what a session says of them.
 #[tokio::test]
 async fn a_session_whose_hold_another_window_joins_is_made_again_and_stays_held() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -280,6 +282,10 @@ async fn a_session_whose_hold_another_window_joins_is_made_again_and_stays_held(
     joined_by(dir.path(), "w2", &both);
     assert_eq!(judged_again(&skiff), (1, 1), "a second joined beside it");
     assert_eq!(window(&skiff).as_deref(), Some("9"), "the last to join");
+    let other = json!([{"terminal": "kitty", "id": "6"}, {"terminal": "kitty", "id": "9"}]);
+    joined_by(dir.path(), "w2", &other);
+    assert_eq!(judged_again(&skiff), (0, 0), "the last stands, so it does");
+    assert_eq!(window(&skiff).as_deref(), Some("9"), "in the last yet");
     joined_by(dir.path(), "w2", &json!([{"terminal": "kitty", "id": "8"}]));
     assert_eq!(judged_again(&skiff), (1, 1), "and the second left");
     assert_eq!(window(&skiff).as_deref(), Some("8"), "so the first again");
