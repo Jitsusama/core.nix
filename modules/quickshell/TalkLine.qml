@@ -23,6 +23,7 @@ import KeyTimes
 import "Asks.js" as Asks
 import "Columns.js" as Columns
 import "TalkLine.js" as Said
+import "TalkOver.js" as Over
 import "TalkStarts.js" as Starts
 import "TalkThread.js" as Thread
 import "When.js" as When
@@ -216,8 +217,15 @@ Scope {
         session = null;
         agents()?.sessionIn(focused?.id ?? null, found => {
             if (root.up && (root.window?.id ?? null) === (focused?.id ?? null))
-                root.session = found;
+                root.session = found ?? root.shownIn(focused);
         });
+    }
+    // The session `window` shows where the daemon names none for it, as it names none
+    // for the portal's once he has moved to another cell inside (TalkOver.js): the one
+    // the node says is joined from that window's kitty, or null.
+    function shownIn(window) {
+        return Over.named(Over.shownIn(window, { sessions: Sessions.running,
+            windows: Object.values(Niri.windows), pidOf: socket => Sessions.kittyPid(socket) }));
     }
     property string looked: ""
     function lookedAs(window) {
@@ -374,8 +382,9 @@ Scope {
         if (!starts || door === null)
             return "";
         const listed = door.startPlaces.length > 0;
-        return Starts.saidAhead(placeFor(session), { listed, coming: door.startPlacesAsking
-            || (!listed && door.startPlacesUnlisted === "") }, said);
+        return Starts.saidAhead(placeFor(session), { listed, over: session !== null,
+            coming: door.startPlacesAsking || (!listed && door.startPlacesUnlisted === "") },
+            said);
     }
     // The start Returned on the line, until the void is told how it went: `{ to, since,
     // sent, seed, over, place, asked, held }`, whom it's told, when he said it, his words
@@ -422,7 +431,8 @@ Scope {
     // place the foot named as he pressed, else the one TalkStarts.js's placeOf names now
     // (placeAsked), and with none it isn't asked, which says why:
     // Agents' own why where the places weren't listed, which said over a session's
-    // window was told as "say which repository: over a session's window".
+    // window was told as "say which repository: over a session's window", and said
+    // over a session working in no place listed, that (TalkStarts.js's whyNowhere).
     // Agents answers a start it refuses unasked by counting no sprout, its why on the
     // act's key; one it asks is told as it stands (startStood).
     function askStart(anyway) {
@@ -438,8 +448,8 @@ Scope {
         const place = Starts.placeAsked(start.place, placeFor(start.over));
         if (place === "") {
             const unlisted = door.startPlaces.length === 0 ? door.startPlacesUnlisted : "";
-            started({ started: false, why: unlisted === "" ? said.startUnplaced ?? ""
-                : String(said.startUnlisted ?? "").replace("{why}", () => unlisted) });
+            started({ started: false,
+                why: Starts.whyNowhere({ over: start.over !== null, unlisted }, said) });
             return;
         }
         const before = door.sprouts;

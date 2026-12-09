@@ -587,7 +587,9 @@
   # SessionTalks.js says, a line opened as its thread, which TalkThread.js
   # makes and tests/talk-thread.qml holds it to, and a line that begins a
   # start, which TalkStarts.js reads and tests/talk-starts.qml holds it to, its
-  # seed's rows read by what launcher/Sprouting.js counts as never seen.
+  # seed's rows read by what launcher/Sprouting.js counts as never seen, and the
+  # session a line is said over where the agents daemon names none, which
+  # TalkOver.js reads and tests/talk-over.qml holds it to.
   the-talk-line-says-what-became-of-its-words =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -598,9 +600,11 @@
       cp ${../tests/talk-line.qml} talk-line.qml
       cp ${../tests/talk-thread.qml} talk-thread.qml
       cp ${../tests/talk-starts.qml} talk-starts.qml
+      cp ${../tests/talk-over.qml} talk-over.qml
       ${copied [
         "SessionTalks.js"
         "TalkLine.js"
+        "TalkOver.js"
         "TalkStarts.js"
         "TalkThread.js"
         "launcher/Sprouting.js"
@@ -612,6 +616,7 @@
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-line.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-thread.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-starts.qml
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-over.qml
       touch $out
     '';
 

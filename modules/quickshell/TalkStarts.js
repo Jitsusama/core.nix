@@ -146,16 +146,33 @@ function placeAsked(named, now) {
 // `words` (the line's own): that Return starts it and in which `place`, the
 // name placeOf gave, since the place is worked out and none of it typed; with
 // none, that it starts while the places are `coming`, asked or never yet heard;
-// else that nothing would, and whether for want of a session to say it over
-// (the places `listed`) or of the places' list.
-function saidAhead(place, { coming, listed }, words) {
+// else that nothing would, and whether for want of the places' list, of a
+// session to say it over (the places `listed`), or, said `over` one, of a
+// listed place that session works in: told to say it over a session's window
+// while he was over one, he had nothing left to try (Joel's first start,
+// 2026-12-09, over a hosted session, whose folder is his home).
+function saidAhead(place, { coming, listed, over }, words) {
     if (place !== "") {
         return String(words?.startsIn ?? "").replace("{place}", () => place);
     }
     if (coming) {
         return String(words?.starts ?? "");
     }
-    return String((listed ? words?.startsNowhere : words?.startsUnlisted) ?? "");
+    if (!listed) {
+        return String(words?.startsUnlisted ?? "");
+    }
+    return String((over ? words?.startsUnread : words?.startsNowhere) ?? "");
+}
+
+// Why a start with no place to begin at didn't start, as the void is told it,
+// in `words`: Agents' own why where the places weren't listed (`unlisted`),
+// else, said `over` a session, that it works in no place listed, else that it
+// was said over none.
+function whyNowhere({ over, unlisted }, words) {
+    if (String(unlisted ?? "") !== "") {
+        return String(words?.startUnlisted ?? "").replace("{why}", () => String(unlisted));
+    }
+    return String((over ? words?.startUnread : words?.startUnplaced) ?? "");
 }
 
 // The shape of a mesh address, as launcher/Sprouting.js reads one. The void is
