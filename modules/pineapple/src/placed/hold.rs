@@ -17,7 +17,8 @@ const AGAIN: Duration = Duration::from_millis(5);
 /// at all doesn't say so again.
 const SPENT: Duration = Duration::from_secs(60);
 
-/// How long such a thread waits for a folder another holds.
+/// How long a thread that waited a folder out waits for a folder
+/// another holds.
 const BRIEF: Duration = Duration::from_millis(50);
 
 thread_local! {
@@ -128,11 +129,11 @@ pub(crate) fn alone(folder: &Path) -> Hold {
 
 /// As [`alone`], waiting no longer than `wait`.
 pub(super) fn within(folder: &Path, wait: Duration) -> Hold {
-    let unheld = |why: &str| {
+    let unheld = |why: &str, rationed: &str| {
         super::warned(&format!(
             "the stops' folder {} isn't held, as {why}, so a record is read and placed \
              there without holding it, and may be placed over one another placed since it \
-             was read",
+             was read{rationed}",
             folder.display()
         ));
         Hold(None)
@@ -143,10 +144,11 @@ pub(super) fn within(folder: &Path, wait: Duration) -> Hold {
             return Hold(None);
         }
         SAID_NONE.set(Some(Instant::now()));
-        unheld(&format!(
-            "{why}, which is said here once and then no more for a minute, or until a \
-             folder is taken"
-        ))
+        unheld(
+            why,
+            "; that is said here once and then no more for a minute, or until a folder \
+             is taken",
+        )
     };
     let held = match File::open(folder) {
         Ok(held) => held,
@@ -161,10 +163,7 @@ pub(super) fn within(folder: &Path, wait: Duration) -> Hold {
         // Asked once more as its wait is up, so one let go while this
         // slept, or was kept from running, is taken however late.
         let last = began.elapsed() >= wait;
-        let asked = held.try_lock();
-        #[cfg(test)]
-        let asked = tests::refused(asked);
-        match asked {
+        match ask(&held) {
             Ok(()) => {
                 RAN_OUT.set(None);
                 SAID_NONE.set(None);
@@ -186,14 +185,28 @@ pub(super) fn within(folder: &Path, wait: Duration) -> Hold {
                 return Hold(None);
             }
             RAN_OUT.set(Some(Instant::now()));
-            return unheld(&format!(
-                "another still holds it after {wait:?}, and for the next minute, or \
-                 until one is taken, a folder asked for here is waited for no longer \
-                 than {BRIEF:?}"
-            ));
+            return unheld(
+                &format!(
+                    "another still holds it after {wait:?}, and for the next minute, or \
+                     until one is taken, a folder asked for here is waited for no longer \
+                     than {BRIEF:?}"
+                ),
+                "",
+            );
         }
         std::thread::sleep(AGAIN);
     }
+}
+
+/// Asks for `held`, answering at once whether it is had. A case may
+/// have the ask refused, as by a disk that holds nothing so, and
+/// nothing is then asked of the folder, as nothing is taken there.
+fn ask(held: &File) -> Result<(), TryLockError> {
+    #[cfg(test)]
+    if let Some(refused) = tests::ask_refused() {
+        return Err(refused);
+    }
+    held.try_lock()
 }
 
 /// What a case has done and noted of a folder's hold, on its thread.
@@ -220,18 +233,15 @@ pub(crate) mod tests {
 
     /// Has the next ask for a folder on this thread refused, as by a
     /// disk that holds nothing so.
-    pub(in crate::placed) fn refusing() {
+    pub(in crate::placed) fn refusing_the_ask() {
         REFUSING.set(true);
     }
 
-    /// What an ask answered, or a refusal where a case asked for one.
-    pub(super) fn refused(asked: Result<(), TryLockError>) -> Result<(), TryLockError> {
-        if REFUSING.replace(false) {
-            return Err(TryLockError::Error(std::io::Error::other(
-                "a case refuses it",
-            )));
-        }
-        asked
+    /// The refusal a case asked for, once, where it asked for one.
+    pub(super) fn ask_refused() -> Option<TryLockError> {
+        REFUSING
+            .replace(false)
+            .then(|| TryLockError::Error(std::io::Error::other("a case refuses it")))
     }
 
     /// How often a folder was asked for on this thread and found held
