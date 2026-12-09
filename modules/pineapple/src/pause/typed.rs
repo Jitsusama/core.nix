@@ -282,6 +282,18 @@ pub fn first_unread(stops: &Path, unread: &resume::Unread) -> Option<String> {
         .map(|(record, why)| named(stops, record, why))
 }
 
+/// What a read of the folder `stops` left `unread` of the record kept
+/// there under the file name `stem`, by its path with why: the record,
+/// or the folder where its listing didn't reach that record. None
+/// where the record was read, whatever else wasn't.
+#[must_use]
+pub fn record_unread(stops: &Path, unread: &resume::Unread, stem: &str) -> Option<String> {
+    unread.of(stem).map(|missed| match missed {
+        resume::Missed::Record(why) => named(stops, Some(stem), why),
+        resume::Missed::Folder(why) => named(stops, None, why),
+    })
+}
+
 /// What is said of what went `unread` among the stops, as [`Beside`]
 /// names it, where no resume's line says it: by `pineapple stops`
 /// after the stops it lists, and by a resume that found no stop its

@@ -24,6 +24,14 @@ fn warned(what: &str) -> String {
     )
 }
 
+/// The refusal of a press on the row `key`, which isn't offered.
+fn not_offered(key: &str) -> Result<Value, Refused> {
+    Err(Refused::new(
+        "gone",
+        format!("no row {key:?} is offered now"),
+    ))
+}
+
 /// What a press of `verb` on the row `key` of `dir` answers, whole,
 /// and what it said in the journal.
 fn pressed(dir: &Path, verb: &str, key: &str) -> (Result<Value, Refused>, Vec<String>) {
@@ -88,7 +96,7 @@ fn an_approval_of_many_reaches_says_a_record_unread_once() {
 }
 
 #[test]
-fn a_press_says_once_what_the_first_read_to_leave_something_unread_left() {
+fn what_went_unread_is_said_once_of_the_first_read_to_leave_something() {
     let dir = state("unread-later");
     let stops = dir.join("stops");
     let read = || resume::Resumed {
@@ -161,57 +169,77 @@ fn a_resume_that_couldnt_be_kept_is_said_ahead_of_what_went_unread() {
 }
 
 #[test]
-fn an_approval_beside_stops_that_couldnt_be_listed_says_none_was_read() {
+fn a_press_beside_stops_that_couldnt_be_listed_says_a_stop_may_stand_there() {
     let dir = state("unread-folder");
     asked(&dir, &["everything"]);
     fs::remove_dir(dir.join("stops")).expect("the stops' folder taken away");
     fs::write(dir.join("stops"), "").expect("a file where the stops are kept");
+    let folder = format!(
+        "{}: Not a directory (os error 20)",
+        dir.join("stops").display()
+    );
     let approved = pressed(&dir, "approve", "pineapple:resume:t");
+    let resume = pressed(&dir, "resume", "pineapple:s1");
     assert_eq!(
-        approved,
+        (approved, resume),
         (
-            Ok(json!({"resumed": []})),
-            vec![warned(&format!(
-                "{}: Not a directory (os error 20)",
-                dir.join("stops").display()
-            ))]
+            (Ok(json!({"resumed": []})), vec![warned(&folder)]),
+            (not_offered("pineapple:s1"), vec![warned(&folder)])
         ),
         "an approval is offered whatever the stops' folder does, so where that \
-         couldn't be listed it resumes none and its journal says every stop there \
-         may stand, by the folder's path and why"
+         couldn't be listed it resumes none and its journal says a stop may stand \
+         there, by the folder's path and why; a resume pressed on any stop then \
+         finds no row, is refused as gone, and says the same"
     );
     let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
-fn a_resume_pressed_on_a_row_no_longer_offered_says_what_went_unread() {
+fn a_press_on_a_row_gone_warns_only_where_its_own_stops_record_went_unread() {
     let dir = state("unread-gone");
-    let gone = |key: &str| {
-        Err(Refused::new(
-            "gone",
-            format!("no row {key:?} is offered now"),
-        ))
-    };
     stop(&dir, "s1", &["pr:example/shop#12"], false);
-    let read = pressed(&dir, "resume", "pineapple:s9");
+    stop(&dir, "s3", &["pr:example/shop#13"], true);
+    let resumed = json!({"id": "s2", "shadow": false, "reaches": ["everything"],
+        "heard_at": 1, "resumed": {"at": 5, "by": "joel"}});
+    fs::write(dir.join("stops/s2.json"), resumed.to_string()).expect("a stop resumed");
+    let clean = pressed(&dir, "resume", "pineapple:s1x");
+    unreadable(&dir, "ahead.json");
     fs::remove_file(dir.join("stops/s1.json")).expect("the record taken away");
-    let folder = unreadable(&dir, "s1.json");
-    let resume = pressed(&dir, "resume", "pineapple:s1");
-    let widen = pressed(&dir, "widen", "pineapple:s1");
+    let own = format!("{}: {A_FOLDER}", unreadable(&dir, "s1.json"));
+    let presses = [
+        ("resume", "pineapple:s1"),
+        ("widen", "pineapple:s1"),
+        ("dismiss", "pineapple:s1"),
+        ("approve", "pineapple:s1"),
+        ("resume", "pineapple:s2"),
+        ("resume", "pineapple:s3"),
+        ("resume", "pineapple:s9"),
+        ("resume", "s1"),
+    ];
+    let said: Vec<Vec<String>> = presses
+        .iter()
+        .map(|(verb, key)| {
+            let (answer, said) = pressed(&dir, verb, key);
+            assert_eq!(
+                answer,
+                not_offered(key),
+                "{verb} on {key} is refused as gone"
+            );
+            said
+        })
+        .collect();
+    let widens = warned(&own).replace("resumes", "widens");
+    let mut expected = vec![vec![warned(&own)], vec![widens]];
+    expected.resize(presses.len(), Vec::new());
     assert_eq!(
-        (read, resume, widen),
-        (
-            (gone("pineapple:s9"), Vec::new()),
-            (
-                gone("pineapple:s1"),
-                vec![warned(&format!("{folder}: {A_FOLDER}"))]
-            ),
-            (gone("pineapple:s1"), Vec::new())
-        ),
-        "a resume pressed on a row that isn't offered is refused as gone, and says \
-         nothing more where every record read; where its stop's record has stopped \
-         reading, which is why no row is offered for it, the journal is warned that \
-         a stop may stand there, as only a press that would resume is"
+        (clean, said, dir.join("acted.jsonl").exists()),
+        ((not_offered("pineapple:s1x"), Vec::new()), expected, false),
+        "a resume or a widen pressed on a stop whose record has stopped reading, \
+         which is why it has no row, warns the journal that it may stand, by that \
+         record's path and not the one unread first; no other verb does, nor a \
+         resume on a stop already resumed, one in shadow, one no record is of, or a \
+         key of no stop, each beside those records unread; and no refused press is \
+         kept as pressed"
     );
     let _ = fs::remove_dir_all(&dir);
 }

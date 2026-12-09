@@ -83,17 +83,13 @@ fn a_listing_names_what_went_unread_first_whatever_holds_an_undo_back() {
     fs::create_dir_all(&paused).expect("the pauses' folder");
     let pause = json!({"id": "stop-all-1", "undone": null});
     fs::write(paused.join("stop-all-1.json"), pause.to_string()).expect("a pause not yet undone");
-    let holds = pineapple::pause::typed::after(&state.join("pineapple")).1;
     assert_eq!(
-        (listing(&state), holds.held, holds.unread),
-        (
-            format!("no stop that could be read stands\n{may}\n"),
-            true,
-            Some(format!("{}: Is a directory (os error 21)", held.display()))
-        ),
+        listing(&state),
+        format!("no stop that could be read stands\n{may}\n"),
         "the list reads no pause, so of two records unread it names the first as \
          they sort, where what stands after a resume that resumed or undid something \
-         names the one that holds its pause's undo back"
+         names the one that holds its pause's undo back, as the cases of what stands \
+         after a resume hold"
     );
     let _ = fs::remove_dir_all(&state);
 }
