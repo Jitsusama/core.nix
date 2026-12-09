@@ -967,7 +967,8 @@ fn takes_from(here: &Here, machine: &Machine) -> bool {
 /// is and onto ground as firm, or why none may. The smallest go first,
 /// since they take least to carry; those whose size can't be told go
 /// last. Where machines were set aside before `peers`, `aside`
-/// says why, which is said once after each session's own reason.
+/// says why, which is said once after each session's own reason, as
+/// is why each of `peers` was left out here, though none is left.
 fn carried(
     here: &Here,
     cells: &[Cell],
@@ -1001,11 +1002,6 @@ fn carried(
     // machine of the person's own outside the cloud.
     let peers = lent_to_no_run(peers, &mut left_out, now);
     let peers = off_the_persons_own(peers, &mut left_out, now);
-    // With none left, placement would say the realm knows no machine, so
-    // the look says why each was left out instead.
-    if peers.is_empty() && aside.is_none() {
-        return nothing(told(&left_out));
-    }
     let mut smallest_first: Vec<&Cell> = cells.iter().collect();
     // One not refused within the day goes before any whose carry was,
     // and of those the one refused longest ago, so a session that
@@ -1048,7 +1044,8 @@ fn carried(
             why_not.push(why);
             continue;
         }
-        // Each machine it could go to was set aside, as is said below.
+        // Each machine it could go to was set aside or left out, as is
+        // said below, after each session's own reason.
         if peers.is_empty() {
             continue;
         }
