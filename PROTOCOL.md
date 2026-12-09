@@ -12875,7 +12875,17 @@ rest, with how to end one: `mycelium holds <held> end` for a lane on
 the node's own machine or one its book started on the lane's machine,
 which ends a start for its starter only where its own book took it as
 relayed from there. Any other lane's line says it ends only itself, and
-the cell is told to ask it to run `mycelium holds self end`. A lane is told
+the cell is told to ask it to run `mycelium holds self end`. A lane on
+another machine whose presence names, as its hold, an id a holder
+could have that a record or a socket among the node's own held
+sessions bears, or names such an id while that folder can't be looked
+into, is such a lane whatever the node's book
+says, and its line says in place of the id that it is held `under an
+id this node can't tell from a hold of its own, so it isn't repeated`:
+the node reads an id as a hold of its own first, so an end asked by
+that id would end a hold that lives there under it, and whatever
+else of a hold lies there, or a folder unread, is counted all the
+same. A lane is told
 once per idle stretch, keyed by when its last turn ended: it is told
 again only once it has run a turn and gone idle afresh, or a day after
 it was told while it stays idle. The node keeps what it told in
