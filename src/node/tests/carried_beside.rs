@@ -280,3 +280,33 @@ async fn a_room_where_no_person_works_refuses_the_persons_carry_to_the_room_besi
         "so its seat is told nothing and no carry is kept"
     );
 }
+
+// A room where a person may work tells its own end of its maker's
+// link as the person's own login, whether or not the carry came
+// marked as one a key proved: the mark is weighed only where no
+// person works. So an unmarked tell is told and carried on as a
+// marked one is, and a seat it ends is run again where nothing
+// starts.
+#[tokio::test]
+async fn an_unmarked_tell_of_the_persons_carry_is_carried_on_as_a_marked_one_is() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let asked = as_its_links_end(dir.path(), &room);
+    let steer = Request::Steer {
+        address: "7wrkr1".to_owned(),
+        steer: persons_carry("tern"),
+        proven: false,
+    };
+    let told = answered(&asked, Ok(steer)).await;
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(
+        told_carrying(&told, true),
+        "its seat is told, and its node carries the carry on: {told:?}"
+    );
+    assert!(
+        dir.path().join("carries.jsonl").exists(),
+        "and the carry is kept, as the marked one's is"
+    );
+}
