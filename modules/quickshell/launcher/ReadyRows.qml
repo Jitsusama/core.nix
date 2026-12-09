@@ -15,6 +15,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import qs
+import KeyTimes
 import "Found.js" as Found
 import "ReadyRows.js" as Ready
 import "SearchStands.js" as SearchStands
@@ -640,10 +641,12 @@ Scope {
     // that comes, the slowest being a history stopped for a second or two. Weighed at
     // every search of the words, those still asked among them: weighed only for words
     // come back to from others, the words still typed, the ones a refresh searches
-    // every ten seconds, were never asked again. An ask stamped ahead of the clock, the
-    // clock set back since, reads as past its bound, one ask more rather than a wait as
-    // long as the step back. Each ask made again is said in the journal, since it's a
-    // live daemon dropping an ask (a council on the bound itself, 2026-12-09).
+    // every ten seconds, were never asked again. Each ask made again is said in the
+    // journal, since it's a live daemon dropping an ask (a council on the bound itself,
+    // 2026-12-09). Timed on the launcher's monotonic clock (KeyTimes), which no setting
+    // of the wall clock moves: timed on the wall clock, a step forward was journalled as
+    // a live daemon dropping an ask, and one back as an ask made a negative time ago (the
+    // same council).
     readonly property int onTheirWayFor: 10000
     // How many times the search has ended, so an answer asked before it
     // last did is let go.
@@ -741,8 +744,8 @@ Scope {
         }
         const asks = !searchless || !refusedLately(searchlessAt);
         const since = onTheirWay.get(words)?.at;
-        const age = since === undefined ? 0 : Date.now() - since;
-        const out = since !== undefined && age >= 0 && age < onTheirWayFor;
+        const age = since === undefined ? 0 : KeyTimes.now() - since;
+        const out = since !== undefined && age < onTheirWayFor;
         const still = asking === words;
         if ((!still || (since !== undefined && !out)) && lostTwice !== words && asks && link) {
             asking = words;
@@ -750,10 +753,10 @@ Scope {
                 return null;
             if (since !== undefined)
                 console.warn(`launcher: ${place}'s search went unanswered, asked `
-                    + `${age} ms ago, and is asked again`);
-            // The ask's own mark, told from another's by itself, never by its time: two
-            // asks made within a millisecond are stamped alike.
-            const mark = { at: Date.now() };
+                    + `${Math.round(age)} ms ago, and is asked again`);
+            // The ask's own mark, told from another's by itself, never by its time: a case
+            // stamps two alike, which a comparison of times would take for one.
+            const mark = { at: KeyTimes.now() };
             onTheirWay.set(words, mark);
             // Words still lost here are these words, others having let it go above. Words
             // still asked, asked again past their bound, keep their key's time.
