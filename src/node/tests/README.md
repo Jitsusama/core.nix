@@ -274,6 +274,11 @@ areas sharing one would hide one from a reader:
 - `rests.rs`: the rooms a rest's tests play, each saying its own
   machine as the test has it, and that a room with a session or a
   program its node holds is kept linked.
+- `rests_more.rs`: what more a node weighs before it says a link
+  would rest: a start on its way to the room, a run it handed on, a
+  carry it asked that has the room in hand or whose marks it can't
+  list, and a room that says none of its runs, by a name apart from
+  one with a run; and the whole it says it weighs.
 - `rests_weighed.rs`: which of the machines a node links itself it
   says it would let its link with rest. One nothing weighed keeps
   that a room whose own link is kept names, said so in a word, but

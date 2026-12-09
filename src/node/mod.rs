@@ -26345,6 +26345,7 @@ mod tests {
     mod business;
     // And which of those links it says it would let rest.
     mod rests;
+    mod rests_more;
     mod rests_weighed;
     // And which machine a node says made its own.
     mod says_its_maker;

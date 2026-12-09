@@ -176,3 +176,37 @@ fn rests_at_a_node_that_weighs_less_than_this_build_prints_no_machine() {
     assert_eq!(printed, "", "and prints no machine");
     assert_eq!(asked().trim_end(), "\"Rests\"", "having asked the node");
 }
+
+// A node started on a build before this one takes the word and
+// weighs less: it says a rest of a machine this build would keep, for
+// a start on its way or a carry in hand. Printed through this build's
+// words its rows would read as weighed in full: so it prints none,
+// names each thing the node weighs none of, and says to restart it
+// (council 000012).
+#[test]
+fn rests_at_a_node_that_weighs_less_than_this_build_names_what_it_weighs_none_of() {
+    let home = tempfile::tempdir().expect("a home");
+    let answer = answer_weighing(
+        &[
+            "lasting", "sessions", "parked", "unheard", "holds", "runs", "leaving", "tells",
+            "unnamed", "ground",
+        ],
+        "{\"machine\":\"tern\",\"keeps\":[\"sessions\"]},\
+         {\"machine\":\"wren\",\"rests\":true,\"named_by\":2}",
+    );
+
+    let (ran, asked) = asked_of_a_node_answering(home.path(), answer);
+
+    let (printed, said) = (
+        String::from_utf8_lossy(&ran.stdout),
+        String::from_utf8_lossy(&ran.stderr),
+    );
+    assert_ne!(ran.status.code(), Some(0), "it fails: {said}");
+    assert!(
+        said.contains("weighs none of untold, starting, handed, carries")
+            && said.contains("restart it"),
+        "saying what the node weighs none of, and what to do: {said}"
+    );
+    assert_eq!(printed, "", "and prints no machine");
+    assert_eq!(asked().trim_end(), "\"Rests\"", "having asked the node");
+}
