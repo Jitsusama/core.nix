@@ -6352,7 +6352,9 @@ fn whole_or_unsaid(unsaid: &mut Vec<String>, kind: &str, folder: &Path) -> PathB
 /// then, wherever it stands when asked, and one that can't be said is
 /// in the node's own log from its start, not only in what a later asker
 /// is refused. One folder is said as its state, where its realm and
-/// claims are kept and its shares keep their ledgers.
+/// claims are kept and its shares keep their ledgers. With them goes
+/// `copies`, the name its store says it is told the machine that
+/// keeps copies says, which a link that comes in learns here alone.
 ///
 /// # Errors
 ///
@@ -6361,7 +6363,7 @@ fn whole_or_unsaid(unsaid: &mut Vec<String>, kind: &str, folder: &Path) -> PathB
 /// such folder named. One refuses them all: an asker given some would
 /// work the rest out from its own environment, which is what asking is
 /// for it not to do.
-fn folders_said(given: &Given) -> Result<crate::wire::Keeps, String> {
+fn folders_said(given: &Given, copies: Option<String>) -> Result<crate::wire::Keeps, String> {
     let mut unsaid = Vec::new();
     let state = whole_or_unsaid(&mut unsaid, "its own state", &given.state);
     let shares = given.sharing.as_ref().map(|places| {
@@ -6394,6 +6396,7 @@ fn folders_said(given: &Given) -> Result<crate::wire::Keeps, String> {
         shares,
         holds: (given.holds.as_ref())
             .map(|holds| whole_or_unsaid(&mut unsaid, "machines held off", holds)),
+        copies,
     };
     if unsaid.is_empty() {
         Ok(keeps)
@@ -9651,7 +9654,7 @@ impl<S: Store> Shared<S> {
         given: Given,
         to_dial: mpsc::UnboundedSender<(Made, Arc<Notify>)>,
     ) -> (Self, Kept) {
-        let keeps = folders_said(&given);
+        let keeps = folders_said(&given, store.copies_named());
         if let Err(why) = &keeps {
             said!("this node will refuse to say where it keeps its folders, since {why}");
         }

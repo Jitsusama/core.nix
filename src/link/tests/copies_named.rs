@@ -1,5 +1,5 @@
 //! The name a node is told the machine that keeps copies of the
-//! quests this machine shares says in its hello, kept in the store:
+//! quests this machine shares says in its hello, held by the store:
 //! a link by any way but that machine's own dial whose far end says
 //! that name is refused, with nothing kept or moved under it.
 //!
@@ -12,23 +12,10 @@
 
 use super::*;
 
-/// Keeps in `store` that this node is told `name` is the machine
-/// that keeps copies, as a node does as it starts.
+/// Tells `store` that its node is told `name` is the machine that
+/// keeps copies, as a node's store is as it is opened.
 fn told(store: &Memory, name: &str) {
-    store
-        .keep_copies_named(Some(name))
-        .expect("the name is kept");
-}
-
-/// Has `store` fail each read of the name it was told.
-fn unread(store: &Memory) {
-    store.fail_copies_named(true);
-}
-
-/// The name a link goes by where the node's own process holds
-/// `here` from its start word, or holds none and reads `store`.
-fn told_to(here: Option<&Option<String>>, store: &Memory) -> io::Result<Option<String>> {
-    copies::told_to(here, store)
+    store.tell_copies(Some(name));
 }
 
 /// `made`, as a way that pins the first name said over it makes a
@@ -148,58 +135,4 @@ async fn the_held_dial_and_every_other_name_are_let_in_as_before() {
             "{said} is let in and said skiff's machine: {heard:?}"
         );
     }
-}
-
-// A name that can't be read is no name to refuse by, and failing shut
-// there would refuse every link of the machine on one bad read: the
-// link is let in and the log says so once.
-#[tokio::test]
-async fn a_told_name_that_cant_be_read_lets_the_link_in_and_says_so() {
-    let skiff = skiff_told_of_kestrel();
-    unread(&skiff);
-    let before = crate::lines::said().len();
-    let plain: fn(Connection) -> Connection = |made| made;
-    let (heard, _) = linked_as(&skiff, plain, "kestrel").await;
-    assert!(
-        matches!(heard.last(), Some(Frame::Machine(_))),
-        "the link came up and skiff said its machine: {heard:?}"
-    );
-    let lines = crate::lines::said();
-    let unread: Vec<&String> = (lines[before..].iter())
-        .filter(|line| line.contains("can't be read"))
-        .collect();
-    assert_eq!(unread.len(), 1, "and the log says so once: {unread:?}");
-    assert!(
-        unread[0].contains("kestrel is let in"),
-        "naming who was let in unasked: {unread:?}"
-    );
-}
-
-// The node's own process holds the name from its start word, so its
-// own dials never read the store for it and never fail open; only a
-// link that comes in as its own process reads what the node kept.
-#[test]
-fn a_nodes_own_links_go_by_its_start_word_and_read_no_store() {
-    let skiff = Memory::default();
-    told(&skiff, "tern");
-    assert_eq!(
-        told_to(None, &skiff).ok(),
-        Some(Some("tern".to_owned())),
-        "a link in a process of its own reads what the node kept"
-    );
-    unread(&skiff);
-    assert!(
-        told_to(None, &skiff).is_err(),
-        "and says so where it can't be read"
-    );
-    assert_eq!(
-        told_to(Some(&Some("kestrel".to_owned())), &skiff).ok(),
-        Some(Some("kestrel".to_owned())),
-        "the node's own go by its start word, whatever the store reads"
-    );
-    assert_eq!(
-        told_to(Some(&None), &skiff).ok(),
-        Some(None),
-        "and by none where it was started without the word"
-    );
 }

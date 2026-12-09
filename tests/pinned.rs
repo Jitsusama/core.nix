@@ -937,43 +937,9 @@ fn the_machine_that_keeps_copies_is_sent_nothing_an_open_view_would_keep() {
     }
 }
 
-// The name is kept where each link of the machine reads it, as the
-// node starts, and a node started without the word takes it away
-// and says so (the security seat's row and the keeper of the store,
-// 9 December 2026): a link that comes in is a process of its own
-// and never hears the node's start line.
-#[test]
-fn a_node_keeps_the_name_it_is_told_for_copies_and_one_started_without_takes_it_away() {
-    let home = tempfile::tempdir().expect("the node's home");
-    let home = home.path();
-    let known = keys(home, "known", A_KEY);
-    let word = format!("tern=mycelium@192.0.2.7={}", known.display());
-    let kept = (home.join("s").join("mycelium").join("claims")).join(".copies-named");
-
-    let (node, bin) = dialling(
-        home,
-        &["--ssh", "mycelium@192.0.2.7", "--ssh-keeps-copies", &word],
-    );
-    let _ = asked(home, &bin, "mycelium@192.0.2.7");
-    assert_eq!(
-        fs::read_to_string(&kept).ok().as_deref(),
-        Some("\"tern\""),
-        "the name is kept beside the claims by the time the node dials"
-    );
-    drop(node);
-
-    let (_node, _) = dialling(home, &["--ssh", "mycelium@192.0.2.7"]);
-    let said = says(home, "tern is kept no longer as the name");
-    assert!(
-        said.contains("started without --ssh-keeps-copies"),
-        "it says why the name went: {said}"
-    );
-    assert!(!kept.exists(), "and the name is taken away");
-}
-
-// The name is what a link by another way is refused by, and the
-// store keeps it as it keeps a machine's record: one no record is
-// kept under could be kept nowhere, so it is a wrong start line.
+// The name is what a link by another way is refused by, held to
+// what a machine's record is kept under: a far end could say no
+// other, so one that isn't is a wrong start line.
 #[test]
 fn a_word_of_copies_whose_name_no_record_is_kept_under_is_a_wrong_start_line() {
     let home = tempfile::tempdir().expect("the node's home");
@@ -995,85 +961,6 @@ fn a_word_of_copies_whose_name_no_record_is_kept_under_is_a_wrong_start_line() {
             "saying what is wrong with the name: {said}"
         );
     }
-}
-
-// Our council on the change that kept the name (000061): a node
-// started beside one that serves, without the word, took the name
-// away before it learnt it may not serve, and the one that serves
-// went on refusing nothing of a link that came in.
-#[test]
-fn a_node_started_beside_one_that_serves_leaves_the_name_that_one_keeps() {
-    let home = tempfile::tempdir().expect("the node's home");
-    let home = home.path();
-    let known = keys(home, "known", A_KEY);
-    let word = format!("tern=mycelium@192.0.2.7={}", known.display());
-    let kept = (home.join("s").join("mycelium").join("claims")).join(".copies-named");
-    let (_node, bin) = dialling(
-        home,
-        &["--ssh", "mycelium@192.0.2.7", "--ssh-keeps-copies", &word],
-    );
-    let _ = asked(home, &bin, "mycelium@192.0.2.7");
-
-    let (ended, _) = ends(home, &["--ssh", "mycelium@192.0.2.7"]);
-    let said = String::from_utf8_lossy(&ended.stderr);
-    assert!(!ended.status.success(), "the second serves nothing: {said}");
-    assert_eq!(
-        fs::read_to_string(&kept).ok().as_deref(),
-        Some("\"tern\""),
-        "and the name the first keeps stands as it kept it: {said}"
-    );
-}
-
-// Council 000061 again: a node started told another name wrote it
-// over the one kept and said nothing, though what was refused by
-// the old name is let in from then on.
-#[test]
-fn a_node_told_another_name_for_copies_says_the_one_it_keeps_no_longer() {
-    let home = tempfile::tempdir().expect("the node's home");
-    let home = home.path();
-    let known = keys(home, "known", A_KEY);
-    let kept = (home.join("s").join("mycelium").join("claims")).join(".copies-named");
-    let word = |name: &str| format!("{name}=mycelium@192.0.2.7={}", known.display());
-    let dials = ["--ssh", "mycelium@192.0.2.7", "--ssh-keeps-copies"];
-
-    let (node, bin) = dialling(home, &[dials.as_slice(), &[&word("tern")]].concat());
-    let _ = asked(home, &bin, "mycelium@192.0.2.7");
-    drop(node);
-
-    let (_node, _) = dialling(home, &[dials.as_slice(), &[&word("wren")]].concat());
-    let said = says(home, "tern is kept no longer as the name");
-    assert!(
-        said.contains("told that machine is wren"),
-        "it says which name it goes by now: {said}"
-    );
-    assert_eq!(
-        fs::read_to_string(&kept).ok().as_deref(),
-        Some("\"wren\""),
-        "and keeps that one"
-    );
-}
-
-// And again: a node that keeps no copies did not start where what
-// lay in the name's place could not be taken away, over a file it
-// has no use for.
-#[test]
-fn a_node_given_no_word_of_copies_starts_whatever_lies_in_the_names_place() {
-    let home = tempfile::tempdir().expect("the node's home");
-    let home = home.path();
-    let claims = home.join("s").join("mycelium").join("claims");
-    fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(claims.join(".copies-named"))
-        .expect("a folder in the name's place");
-
-    let (_node, bin) = dialling(home, &["--ssh", "mycelium@192.0.2.7"]);
-    let _ = asked(home, &bin, "mycelium@192.0.2.7");
-    let said = says(home, "can't be taken away");
-    assert!(
-        said.contains("starts all the same"),
-        "it says it starts all the same: {said}"
-    );
 }
 
 // The name a node is told the machine that keeps copies says is

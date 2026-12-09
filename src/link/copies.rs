@@ -18,39 +18,23 @@
 //! any node does, so a line each would be most of a log.
 
 use std::collections::BTreeMap;
-use std::io;
 use std::sync::OnceLock;
 
 use super::Frame;
 use crate::store::Store;
 
-/// The name this process's node was started with for the machine
-/// that keeps copies, none where it was started without the word:
-/// set once, by the node as it starts ([`node_started`]), and never
-/// in a process that is only a link that came in.
-static STARTED_WITH: OnceLock<Option<String>> = OnceLock::new();
+/// The name a far end said hello under as it was refused the name
+/// of the machine that keeps copies ([`its_own_dial_alone`]), kept
+/// for this process: a link that comes in is a process of its own
+/// whose last line goes to the far end, so as it ends it keeps the
+/// refusal where its machine reads it ([`refused_as`]).
+static REFUSED: OnceLock<String> = OnceLock::new();
 
-/// Holds for this process that its node was started told `name` is
-/// the machine that keeps copies, or told of none. The node says it
-/// once, as it starts, so its own links go by its start word and
-/// read no store for it ([`told_to`]).
-pub fn node_started(name: Option<&str>) {
-    let _ = STARTED_WITH.set(name.map(str::to_owned));
-}
-
-/// The name a link goes by as that of the machine that keeps copies:
-/// what its process's node was started with (`here`), or, in a
-/// process that is no node's, what the node kept in `store`
-/// ([`Store::copies_named`]), which a link that comes in reads since
-/// it never hears its node's start line.
-pub(super) fn told_to(
-    here: Option<&Option<String>>,
-    store: &impl Store,
-) -> io::Result<Option<String>> {
-    match here {
-        Some(started) => Ok(started.clone()),
-        None => store.copies_named(),
-    }
+/// The name a far end of a link of this process said as it was
+/// refused the name of the machine that keeps copies, if one was.
+#[must_use]
+pub fn refused_as() -> Option<&'static str> {
+    REFUSED.get().map(String::as_str)
 }
 
 /// Whether a far end that said hello as `said`, over any way but
@@ -62,14 +46,14 @@ pub(super) fn told_to(
 /// The names are held alike whatever the case of their letters, as
 /// a disk that folds case keeps one record for both. Nothing is
 /// kept or moved in `store` by the refusal: every mark under that
-/// name is the copies machine's own. Where the name can't be read
-/// the link is let in and the log says so, since refusing there
-/// would refuse every link of the machine on one bad read; the
-/// node's own links never read it, so only a link that comes in
-/// can be let in so.
+/// name is the copies machine's own. The name is the one `store`
+/// says its node is told ([`Store::copies_named`]), which it holds
+/// for its process and reads from no file: there is no read to
+/// fail, so no link is let in unasked.
 pub(super) fn its_own_dial_alone(store: &impl Store, said: &str) -> Result<(), String> {
-    match told_to(STARTED_WITH.get(), store) {
-        Ok(Some(told)) if told.eq_ignore_ascii_case(said) => {
+    match store.copies_named() {
+        Some(told) if told.eq_ignore_ascii_case(said) => {
+            let _ = REFUSED.set(said.to_owned());
             Err(crate::declared::controls_escaped(&format!(
                 "{said} said hello over a way that is not the dial held to a file of keys, \
                  and this node is told that {told} is the machine that keeps copies of the \
@@ -77,18 +61,7 @@ pub(super) fn its_own_dial_alone(store: &impl Store, said: &str) -> Result<(), S
                  is refused, and nothing is kept or moved under that name"
             )))
         }
-        Ok(_) => Ok(()),
-        Err(error) => {
-            said!(
-                "{}",
-                crate::declared::controls_escaped(&format!(
-                    "the name this node is told the machine that keeps copies of the \
-                     quests this machine shares says can't be read ({error}), so {said} is \
-                     let in unasked whether that name is its own"
-                ))
-            );
-            Ok(())
-        }
+        _ => Ok(()),
     }
 }
 

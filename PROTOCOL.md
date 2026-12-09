@@ -3839,18 +3839,24 @@ Three seams shape a link:
   and stands as it was left. So no work is placed on it and no
   session is carried to it where no record stands, there being
   no machine of its name to judge, and what this machine says of
-  itself names it in no `stands`. The node keeps the name it was
-  told beside its claims as it starts, and one started without
-  the word takes it away, said in its log where one was kept. A
+  itself names it in no `stands`. The node holds the name from
+  its start line for as long as it runs, and nothing of it is
+  kept on disk. A
   link by any other way, dialled or come in, whose far end says
   that name, whatever the case of its letters, is refused,
   having been said this node's hello and no more, and nothing
   is kept or moved under the name: a machine can't both keep
   copies and link plainly under one name. The node's own dials
-  go by its start word. A link that comes in reads what the
-  node kept, and where that can't be read it is let in, which
-  its log says. A link under that name let in before the name
-  was kept is not ended by this, and what it says of its
+  go by its start line. A link that comes in is a process of
+  its own, told the name by its node as it asks where the node
+  keeps its folders, before it says hello; its refusal is said
+  to the far end and kept as a JSON line in `refused-keys.jsonl`
+  in mycelium's folder, under the name said. Beside a node of
+  a build before this one, which says no name there, such a
+  link goes by none, so the word is given only where the node
+  is of this build or later. A link that came in under that
+  name while its node ran without the word is not ended as the
+  node is started again with it, and what it says of its
   machine is kept while it stands.
   Nothing crosses that link, either way, but each end's hello,
   what each says of its machine and what each says of a quest.

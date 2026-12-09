@@ -21,9 +21,8 @@ module of its `tests` that shares its helpers:
   reads as ready again, and says no word its node alone says until that
   node says the machine again.
 - `copies_named.rs`: the name a node is told the machine that keeps
-  copies says. It is kept, read back and taken away in the folders as
-  in the fake by one body of asserts, is no machine's record and tells
-  no change, and a spoiled file is an error, never no name.
+  copies says. The store over folders holds it from its opening, says
+  it from each clone, and writes nothing of it beside the claims.
 - `removed.rs`: a machine's record taken away. The record alone goes,
   from the folders as from the fake by one body of asserts: the marks
   the node laid under its name stand, a put brings it back, and it is

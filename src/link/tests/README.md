@@ -8,7 +8,7 @@ grow no further:
   quests this machine shares. Nothing crosses it either way but a
   hello, what an end says of its machine and what it says of a quest.
 - `copies_named.rs`: the name a node is told the machine that keeps
-  copies says, kept in the store. A link by any way but that machine's
+  copies says, held by the store. A link by any way but that machine's
   own dial whose far end says the name is refused, with nothing kept
   or moved under it.
 - `here_mark.rs`: whether the person is at a machine, as it says with

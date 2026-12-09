@@ -1846,6 +1846,14 @@ pub struct Keeps {
     /// by one that reads them from a build before it said so.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub holds: Option<PathBuf>,
+    /// The name it is told the machine that keeps copies of the
+    /// quests its machine shares says in its hello, for a link that
+    /// comes in: a process of its own, which never hears its node's
+    /// start line. Left out by a node told of no such machine, and
+    /// by one of a build before it said so, which a link reads
+    /// alike, as no name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub copies: Option<String>,
 }
 
 /// Where a node keeps the quests it shares.
