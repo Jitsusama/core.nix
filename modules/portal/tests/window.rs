@@ -884,13 +884,16 @@ fn with_no_cell_named_it_opens_the_first_that_needs_him_and_joins_with_the_keys_
 #[test]
 fn with_no_cell_named_and_none_that_needs_him_the_finder_floats_over_the_first_joined() {
     let cells = json!([
-        cell("GATE01", "π - Gate on a Room - core.nix", "quiet"),
-        cell("MIRROR", "π - The Mirror Builds - world", "moving"),
-        cell("GONE01", "π - A Room Long Gone - world", "stuck"),
+        took_a_turn(cell("GATE01", "π - Gate on a Room - core.nix", "quiet"), 9),
+        took_a_turn(
+            cell("MIRROR", "π - The Mirror Builds - world", "moving"),
+            10
+        ),
+        took_a_turn(cell("GONE01", "π - A Room Long Gone - world", "stuck"), 11),
     ]);
     let running = asked(&[], cells, two_sessions_and_one_gone(), None);
-    // Only how each stands puts the mirror before the gate, and the
-    // stuck room before both, which has nothing to join: the mirror is
+    // Only the turn each took last puts the mirror before the gate, and
+    // the room long gone before both, which has nothing to join: the mirror is
     // the cell under the finder, and the one the finder's choice rests
     // on, whose own line is shown under the list.
     running.until("the finder over the first cell that joins", |rows| {
@@ -953,12 +956,21 @@ fn with_no_cell_named_and_none_that_needs_him_it_opens_the_cell_he_was_in_last()
     );
 }
 
+/// A cell as it is once it took a turn at an hour of 8 December 2026.
+fn took_a_turn(mut said: serde_json::Value, hour: u8) -> serde_json::Value {
+    said["usage"] = json!({ "last_turn": format!("2026-12-08T{hour:02}:00:00Z") });
+    said
+}
+
 /// Two cells, neither needing him, the mirror listed before the gate
-/// by how each stands.
+/// by the turn each took last, which their names would turn round.
 fn a_quiet_gate_and_a_moving_mirror() -> serde_json::Value {
     json!([
-        cell("GATE01", "π - Gate on a Room - core.nix", "quiet"),
-        cell("MIRROR", "π - The Mirror Builds - world", "moving"),
+        took_a_turn(cell("GATE01", "π - Gate on a Room - core.nix", "quiet"), 9),
+        took_a_turn(
+            cell("MIRROR", "π - The Mirror Builds - world", "moving"),
+            10
+        ),
     ])
 }
 

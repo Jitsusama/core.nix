@@ -160,6 +160,51 @@ function servedWith(rowActs, key) {
     return (Array.isArray(rowActs) ? rowActs : []).find(one => one?.key === key)?.ask;
 }
 
+// The act a session's row serves its Carry Home by (row.rs's act).
+const HOME = "verb:agent:carry";
+
+// The keys of the rows a walk takes to the Carry Home of the session at `address`, as `qs ipc
+// call launcher carryTo` asks it (Launcher.qml's carryTo), the way the realm's map offers
+// Carry It Home on a cell a room holds: from the top of `place`, the agents daemon's top
+// level, down to the session's own row, last, each the `parent` of the one after as
+// `served(key)` gives a row or null. None where its row serves no Carry Home, as one that
+// runs here, where the place serves no row of it, or where a row above it isn't served or
+// names one below it as its parent, so a walk never stops short on a row that isn't its own.
+// None either where a step into its row would list no Carry Home: a row that steps into
+// rows lists those and not its acts (ReadyRows.qml's rowActs), so its act is in reach only
+// where the daemon serves it as a row inside, keyed by the row's own key and `carry`, as it
+// does for an orchestration's own row with sessions under it and for one with talks (top.rs's
+// acts_inside and talks_inside), and not for a session inside one that has sessions under
+// it. An address is a session's alone, so one holding a colon, which
+// could name such a row of an act, names nothing. It reads rows and nothing more: the walk
+// steps into them, and the carry is his own Return's on the act's row (carry).
+function walkedTo(address, place, served) {
+    const own = `row:${place}:${address}`;
+    const acts = served(own)?.acts;
+    if (address === "" || address.includes(":") || servedWith(acts, HOME) === undefined) {
+        return [];
+    }
+    const inside = served(`${own}:carry`);
+    const listed = inside?.parent === own && servedWith(inside.acts, HOME) !== undefined;
+    if (acts.some(one => one?.step === "rows") && !listed) {
+        return [];
+    }
+    const keys = [];
+    for (let key = own; key !== ""; key = served(key).parent ?? "") {
+        if (served(key) === null || keys.includes(key)) {
+            return [];
+        }
+        keys.unshift(key);
+    }
+    return keys;
+}
+
+// Whether the session at `address` is served a Carry Home in `place` at all, whatever walk
+// reaches it: what tells one no step lists (walkedTo) from one served none.
+function offered(address, place, served) {
+    return servedWith(served(`row:${place}:${address}`)?.acts, HOME) !== undefined;
+}
+
 // The node's ask `served` names, or null for anything but a carry of a
 // quest to a machine.
 function asked(served) {
