@@ -316,7 +316,7 @@ pub struct Holding<'a> {
     /// terminal joined since it began, as whoever starts the holder
     /// read of the session's last hold ([`Counted`]): its record then
     /// says no time a last terminal left until one has joined and
-    /// left.
+    /// left, or its command comes to name another session.
     pub never_joined: bool,
 }
 
@@ -917,10 +917,16 @@ pub async fn hold(
                 // gave as it parked, as a carry's join is.
                 let its_own = named(&files.naming);
                 let resumes = named(&files.resuming);
-                command = named(&files.chosen)
-                    .or(its_own)
-                    .or(resumes)
-                    .unwrap_or(command);
+                let ran = turn::resumed(&command);
+                let chosen = named(&files.chosen);
+                // One named for it is anybody's word of any session.
+                let anybodys = chosen.is_some();
+                command = chosen.or(its_own).or(resumes).unwrap_or(command);
+                // What it counted, it counted of the session it ran.
+                let runs = turn::resumed(&command);
+                if runs.is_some() && runs != ran && (ran.is_some() || anybodys) {
+                    record.names_another();
+                }
                 // A word that woke it waits its turn, as a first start does,
                 // so a word to every session starts a few at a time.
                 if woke == Some(Woke::Word)
@@ -2466,6 +2472,22 @@ impl Record {
         let left = kept.held.joined.unwrap_or_default().saturating_sub(1);
         kept.held.joined = Some(left);
         if left == 0 {
+            kept.held.unjoined_since = Some(jiff::Timestamp::now().to_string());
+        }
+        // As in `joined`, the next change writes it whole again.
+        let _ = self.save(&kept);
+    }
+
+    /// Says none is joined since now, where none is: its command
+    /// comes to name another session than the one it ran, so what it
+    /// said of none joined, ever or since it began, it said of that
+    /// one, and the session it runs next may have had a terminal
+    /// where it ran before. The time is later than the hold's own
+    /// start, so it reads as a terminal lost rather than as none
+    /// ever joined: listed, never hidden.
+    fn names_another(&self) {
+        let mut kept = self.kept();
+        if kept.held.joined == Some(0) {
             kept.held.unjoined_since = Some(jiff::Timestamp::now().to_string());
         }
         // As in `joined`, the next change writes it whole again.

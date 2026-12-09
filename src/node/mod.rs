@@ -8559,16 +8559,23 @@ fn runs_pi(words: &[String], agent: &str) -> bool {
 /// either no time, as only a holder told so says, having last run
 /// this very session; or the very time the hold began, so none
 /// joined that hold either, where the session's id says it began in
-/// that hold's life ([`ended::seats::begun`]), so it had no hold
-/// before it, and the hold last ran it or a command naming none, as
-/// one that begins a session does. A terminal that left, even before
-/// pi made its id, says a later time than the hold's start; an id
-/// that tells no time proves nothing beside a time; and one that
-/// says it began after the hold was over is no id of a session that
-/// ran there. It rests on the presence's word of its hold, the id's
-/// of its time and the hold's command as last started: a hold told
-/// so and later named an older session, with nobody joined since,
-/// still says none for it, which is the holder's to mend.
+/// that hold's life ([`ended::seats::begun`]) and the hold last ran
+/// it, or a command that begins a session: one that names none and
+/// takes none up either, as `pi --continue` does whichever was
+/// latest there ([`hold::named::continues`]). A terminal that left,
+/// even before pi made its id, says a later time than the hold's
+/// start; an id that tells no time proves nothing beside a time; and
+/// one that says it began after the hold was over is no id of a
+/// session that ran there. An id says when its session began and
+/// never where, so this rests on the presence's word of its hold,
+/// the id's of its time and the hold's command as last started: a
+/// session begun elsewhere in that hold's life, which a program of
+/// the hold took up under a command that names none, still reads as
+/// begun there. A holder whose command comes to name another session
+/// than the one it ran says none joined only since then, so a hold
+/// told so and later named an older session says a time for it;
+/// a holder started by a build from before that goes on saying none
+/// for it while it lives, and nothing kept says which build held.
 fn says_none_joined(ended: &hold::outcome::Outcome, session: &str) -> bool {
     let Some(counted) = (ended.counted.as_ref()).filter(|counted| counted.joined == 0) else {
         return false;
@@ -8581,8 +8588,9 @@ fn says_none_joined(ended: &hold::outcome::Outcome, session: &str) -> bool {
     let born_in_it = (time(&ended.since).zip(ended::seats::begun(session)))
         .zip(time(&ended.at))
         .is_some_and(|((began, born), over)| began <= born && born <= over);
-    let names_none = hold::turn::resumed(&ended.command).is_none();
-    *since == ended.since && born_in_it && (its_own || names_none)
+    let begins_one =
+        hold::turn::resumed(&ended.command).is_none() && !hold::named::continues(&ended.command);
+    *since == ended.since && born_in_it && (its_own || begins_one)
 }
 
 /// Whether `arguments`, opening with `--fork`, fork a session as the
@@ -24978,7 +24986,19 @@ impl<S: Store> Shared<S> {
     /// count, an outcome a week or a reboot gone or unread, a session
     /// whose id begins another's, one that ended elsewhere, one
     /// started by other words than its id alone, and a carry's
-    /// arrival, whose count is the machine's it left.
+    /// arrival, whose count is the machine's it left. Nor is one
+    /// told whose presence says a host runs it, since the hold that
+    /// presence names is its host's and counts none of the terminals
+    /// that join it; nor one that another hold kept as ended names
+    /// by its command and that ended no earlier, since a presence
+    /// names a hold only once its pi has spoken there, and a hold
+    /// started for the session that a terminal joined and that ended
+    /// before then is the later word (council 000096). Such a hold
+    /// that says none ever joined it either changes nothing, or one
+    /// start that failed would list a session no terminal ever had
+    /// (council 000099); one whose command names it only within a
+    /// script or by its log is read as naming it, and as saying
+    /// nothing of it.
     async fn never_joined(&self, command: &[String]) -> bool {
         let forks = (command.iter().position(|word| word == "--fork"))
             .filter(|at| (at.checked_sub(1)).is_some_and(|pi| starts::persons_pi(&command[pi])))
@@ -24995,6 +25015,7 @@ impl<S: Store> Shared<S> {
         let Some(one) = starts::brings_back(command, &sessions)
             .filter(|one| one.machine == self.machine)
             .filter(|one| !starts::begins_another(one, &sessions))
+            .filter(|one| !(one.presence.get("hosted")).is_some_and(serde_json::Value::is_object))
             .filter(|one| self.launches_as.is_none() || self.sits(one))
         else {
             return false;
@@ -25002,12 +25023,28 @@ impl<S: Store> Shared<S> {
         let Some(hold) = Self::seat_of(one).map(str::to_owned) else {
             return false;
         };
-        let (folder, named) = (self.held.clone(), hold.clone());
-        let kept = tokio::task::spawn_blocking(move || hold::outcome::read(&folder, &named)).await;
-        let Ok(Ok(Some(ended))) = kept else {
-            return false;
-        };
-        ended.id == hold && says_none_joined(&ended, &one.id)
+        let (folder, named, session) = (self.held.clone(), hold.clone(), one.id.clone());
+        let kept = tokio::task::spawn_blocking(move || {
+            let ended = hold::outcome::read(&folder, &named).ok()??;
+            // Only one that says none joined is worth the look.
+            if ended.id != named || !says_none_joined(&ended, &session) {
+                return None;
+            }
+            let time = |said: &str| said.parse::<jiff::Timestamp>().ok();
+            let over = time(&ended.at);
+            // Any other hold of it that didn't end before this one
+            // and doesn't say none ever joined it either.
+            let later = hold::outcome::kept(&folder).iter().any(|other| {
+                other.id != ended.id
+                    && (ended::seats::names(&other.command, &session)
+                        || hold::turn::resumes(&other.command, &session))
+                    && !says_none_joined(other, &session)
+                    && (time(&other.at).zip(over)).is_none_or(|(other, this)| other >= this)
+            });
+            (!later).then_some(())
+        })
+        .await;
+        matches!(kept, Ok(Some(())))
     }
 
     /// Has `starter` hold `command` within `within`, begun in `begins`,

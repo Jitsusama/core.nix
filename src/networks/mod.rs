@@ -386,7 +386,7 @@ pub struct Cell {
     pub joined: Option<u32>,
     /// Since when none is joined to it, as its record says, there only
     /// while `joined` is 0, and not then where its holder was told
-    /// none ever was.
+    /// none ever was, until one has joined and left.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unjoined_since: Option<Box<str>>,
     /// What a session's plan does next and what it chose last, as its
