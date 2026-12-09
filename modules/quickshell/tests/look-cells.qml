@@ -539,19 +539,18 @@ QtObject {
                 LookWants.staleSaid("unlisted", undefined),
                 LookWants.staleSaid("unlisted", { sent: 1, failed: "untaken" })],
             ["answeredAlready", "offList", "offList"]);
-        // A press on a look that still stands: what's kept under its id says whether it goes.
-        const waits = Object.assign({ state: "waiting" }, filed(1));
-        const quiet = Object.assign({ state: "quiet" }, filed(1));
+        // A press on a look that still stands: what's kept under its id says whether it
+        // goes, with whether that answer is still out, and out past when a word of it comes.
         expect("a press on a look that stands sends nothing once its answer was taken, or"
-            + " while one is on its way to a session's want or a file's look still waiting;"
-            + " with one that failed, or none kept, it may be answered",
-            [[waits, undefined], [waits, null], [waits, { sent: 1 }], [quiet, { sent: 1 }],
-                [waits, { sent: 1, failed: "dropped" }], [waits, { sent: 1, taken: true }],
-                [quiet, { sent: 1, taken: true }], [seen, { sent: 1 }],
-                [seen, { sent: 1, failed: "untaken" }], [seen, { sent: 1, taken: true }]]
-                .map(row => LookWants.spentAs(row[0], row[1])),
-            ["", "", "answerOnItsWay", "", "", "answeredAlready", "answeredAlready",
-                "answerOnItsWay", "", "answeredAlready"]);
+            + " while one is out: on its way, or nothing come of it once it's late; with"
+            + " one that failed, none kept, or none out, it may be answered",
+            [[undefined, false, false], [null, true, false], [{ sent: 1 }, true, false],
+                [{ sent: 1 }, true, true], [{ sent: 1 }, false, true],
+                [{ sent: 1, failed: "dropped" }, true, true],
+                [{ sent: 1, taken: true }, false, false], [{ sent: 1, taken: true }, true, true]]
+                .map(row => LookWants.spentAs(row[0], row[1], row[2])),
+            ["", "", "answerOnItsWay", "answerUnheard", "", "", "answeredAlready",
+                "answeredAlready"]);
         expect("a stale press is told it's off his list, or shown again: listed as it now"
             + " reads, or answered since where an answer to that is taken or still out",
             [LookWants.staleSaid("unlisted", { sent: 1 }), LookWants.staleSaid("again", undefined),
