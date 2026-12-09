@@ -22,8 +22,9 @@
 //! read over the link; it tells the node of no session on a room
 //! beside it that the node links no machine of, whose rows hang on
 //! its link ([`crate::link::shown::Shown`]); no start this node
-//! placed is on its way there, no run it handed on runs there, and
-//! no carry it asked has the room in hand ([`carried`]); and a room
+//! placed is on its way there, no run it handed on runs there or
+//! is on its way, and no carry it asked has the room in hand
+//! ([`Marks`]); and a room
 //! beside it names it as one its own link stands with
 //! ([`Machine::stands`]), so the node still hears that the room is
 //! there by another road than the link it lets rest. Of the rooms
@@ -99,33 +100,63 @@ pub(super) struct Seen {
     pub(super) starting: bool,
     /// How many runs the node handed on to it still run.
     pub(super) handed: usize,
-    /// Whether a carry the node asked has it in hand, or the marks
-    /// that would say so can't be read ([`carried`]).
+    /// Whether a carry the node asked has it in hand, by what the
+    /// node holds of its asks or by a mark ([`Marks::name`]), or the
+    /// marks can't be read.
     pub(super) carried: bool,
 }
 
-/// Whether a carry this node asked has `machine` in hand, by the
-/// marks under `places`, where the node shares quests: a carry asked
-/// and not answered names it, as the room carried to or the one
-/// asked, or it holds a seat on a quest given for a carry. Marks that
-/// can't be listed say that one may, so its link is kept; a node that
-/// shares no quest asks no carry.
-pub(super) fn carried(places: Option<&Places>, machine: &str) -> bool {
-    let Some(places) = places else {
-        return false;
-    };
-    let Ok(asking) = places.carries_asking() else {
-        return true;
-    };
-    let Ok(given) = places.given_named(machine) else {
-        return true;
-    };
-    asking
-        .iter()
-        .any(|(to, _, asked)| to == machine || asked == machine)
-        || given
+/// The marks a carry this node asked lays under the folders it
+/// shares quests by, where its ask gave a seat: those of the carries
+/// asked and not answered, listed once for an answer, so each machine
+/// is judged by the same. They outlast the node, so a carry asked
+/// before it started again is still weighed; an ask that gave no seat
+/// lays none, and is weighed by what the node holds of it instead
+/// ([`super::Shared::carries_out`]).
+pub(super) struct Marks<'a> {
+    /// The folders, where the node shares quests: one that shares
+    /// none lays no mark.
+    places: Option<&'a Places>,
+    /// The room carried to and the room asked of each carry asked
+    /// and not answered; none where they can't be listed.
+    asking: Option<Vec<(String, String)>>,
+}
+
+impl<'a> Marks<'a> {
+    /// The marks under `places` as they stand.
+    pub(super) fn read(places: Option<&'a Places>) -> Self {
+        let listed = |places: &Places| {
+            let asking = places.carries_asking().ok()?;
+            let named = |(to, _, asked)| (to, asked);
+            Some(asking.into_iter().map(named).collect())
+        };
+        Self {
+            places,
+            asking: places.and_then(listed),
+        }
+    }
+
+    /// Whether a mark says a carry has `machine` in hand: one asked
+    /// and not answered names it, as the room carried to or the one
+    /// asked, or it holds a seat on a quest given for a carry. Marks
+    /// that can't be listed say that one may, so its link is kept.
+    pub(super) fn name(&self, machine: &str) -> bool {
+        let Some(places) = self.places else {
+            return false;
+        };
+        let Some(asking) = &self.asking else {
+            return true;
+        };
+        let Ok(given) = places.given_named(machine) else {
+            return true;
+        };
+        asking
             .iter()
-            .any(|quest| places.seated_for_a_carry(machine, quest))
+            .any(|(to, asked)| to == machine || asked == machine)
+            || given
+                .iter()
+                .any(|quest| places.seated_for_a_carry(machine, quest))
+    }
 }
 
 /// By how many seconds a machine's word of itself may be ahead of

@@ -280,6 +280,9 @@ areas sharing one would hide one from a reader:
 - `rests.rs`: the rooms a rest's tests play, each saying its own
   machine as the test has it, and that a room with a session or a
   program its node holds is kept linked.
+- `rests_asked.rs`: what a node weighs of the asks it holds itself
+  before it says a link would rest: a carry it asked that laid no
+  mark, and a run it placed that its room has yet to answer.
 - `rests_more.rs`: what more a node weighs before it says a link
   would rest: a start on its way to the room, a run it handed on, a
   carry it asked that has the room in hand or whose marks it can't
