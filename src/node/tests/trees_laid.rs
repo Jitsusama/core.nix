@@ -615,3 +615,30 @@ async fn a_sessions_arrival_waits_for_no_dropped_link_to_a_machine_holding_all_i
         crate::lines::said()
     );
 }
+
+// What our council (000222) found: the look ahead of a start that
+// decides whether it waits for a dropped link weighed the trees as
+// a session, so with tern holding all it may a link that dropped
+// between a carry's two starts failed the trees at once, where any
+// start with room waits for the next dial. The look weighs a start
+// as its placing will: the trees of a carry kept here, a start of
+// which began, wait for tern's link.
+#[tokio::test(start_paused = true)]
+async fn the_trees_of_a_carry_kept_here_wait_for_a_dropped_link_to_a_machine_holding_all_it_may() {
+    let agent = By::Agent(crate::declared::Kind::Fence);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _tern) = carrying_to_tern_filled(dir.path(), true).await;
+    let _stops = Stops(shared.stopped.clone());
+    keeps_harbours_carry(&shared, "HARBOR", "tern", jiff::SignedDuration::ZERO);
+    let starts = starts_counted(&shared);
+    starts.asking();
+    starts.sent();
+    starts.answered(true);
+    terns_link_dropped(&shared);
+    let answer = harbours_arrival_answered(&shared, agent, Some("HARBOR"), HARBOURS_QUEST).await;
+    assert!(
+        waited_for_terns_link(),
+        "the trees' start waits for tern's link: {answer}, {:?}",
+        crate::lines::said()
+    );
+}
