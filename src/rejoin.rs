@@ -1877,14 +1877,38 @@ mod tests {
             b"27;5;101~",
             b"27;5;355~",
             b"27;13;99~",
-            b"28;5;99~",
-            b"1;5;99~",
             b"99;5A",
             b"\xff;5u",
         ] {
             let said = String::from_utf8_lossy(spelling);
             assert_eq!(spelt(spelling), None, "{said} closes nothing");
         }
+    }
+
+    // Our council on these pins (000087, F5): the second protocol
+    // opens with 27 and no other number, a rule that was held by
+    // two spellings inside the test above, which names three other
+    // rules. Each of these is Ctrl+C or Ctrl+D by that protocol but
+    // for its first number.
+    #[test]
+    fn the_second_protocol_spells_a_key_only_after_27() {
+        for spelling in [
+            &b"28;5;99~"[..],
+            b"26;5;99~",
+            b"1;5;99~",
+            b"0;5;100~",
+            b";5;99~",
+            b"99;5;99~",
+            b"127;5;100~",
+        ] {
+            let said = String::from_utf8_lossy(spelling);
+            assert_eq!(spelt(spelling), None, "{said} closes nothing");
+        }
+        assert_eq!(
+            (spelt(b"27;5;99~"), spelt(b"27;5;100~")),
+            (Some(Key::CtrlC), Some(Key::Ended)),
+            "and after 27 each close is spelt"
+        );
     }
 
     #[test]
@@ -1925,7 +1949,11 @@ mod tests {
     // The same council (F2 and F8): the letter after an escape was
     // followed by a control byte, which is read for itself whether
     // or not the letter opened a spelling. What follows it here
-    // would spell Ctrl+C had it opened one.
+    // would spell Ctrl+C had it opened one. Our council on these
+    // pins (000087, F12) found that held and not that the letter
+    // ends the escape before it: a bracket after the letter opens
+    // no spelling either, and a close as a byte after it is read
+    // for itself.
     #[test]
     fn a_spelling_cut_short_is_dropped_and_what_cut_it_read_for_itself() {
         assert_eq!(
@@ -1942,6 +1970,15 @@ mod tests {
             heard_of(b"\x1bx99;5u").iter().all(Option::is_none),
             "a letter after an escape says nothing and opens no spelling"
         );
+        assert!(
+            heard_of(b"\x1bx[99;5u").iter().all(Option::is_none),
+            "and it ends the escape, so a bracket after it opens none"
+        );
+        assert_eq!(
+            heard_of(b"\x1bx\x03"),
+            [None, None, Some(Key::CtrlC)],
+            "and a close as a byte after the letter is read for itself"
+        );
         assert_eq!(
             heard_of(b"\x1b[99\x1b[99;5u").last(),
             Some(&Some(Key::CtrlC)),
@@ -1951,19 +1988,24 @@ mod tests {
 
     // The same council (F1, F7, F14 and F20): the long spelling was
     // a number too long to read, so it spelt no key with the bound
-    // gone. These are Ctrl+C spelt with fields after it that say
-    // nothing, so only their length keeps the longer from closing:
-    // the longest kept, the bracket counted, and one byte past it.
+    // gone. These are Ctrl+C spelt with its code led by noughts,
+    // so only their length keeps the longer from closing: the
+    // longest kept, the bracket counted, and one byte past it. Our
+    // council on these pins (000087, F13) found the fields that
+    // lengthened them before were read only because a spelling's
+    // later fields are passed over, a rule that is not this one.
     #[test]
     fn a_key_spelt_longer_than_is_kept_spells_nothing() {
-        let kept = format!("\x1b[99;5{}u", ";0".repeat(9));
+        // The bracket, the code's two digits, and `;5u` after them.
+        let noughts = SPELT_WITHIN - 6;
+        let kept = format!("\x1b[{}99;5u", "0".repeat(noughts));
         assert_eq!(kept.len() - 1, SPELT_WITHIN, "the longest kept");
         assert_eq!(
             heard_of(kept.as_bytes()).last(),
             Some(&Some(Key::CtrlC)),
             "the longest spelling kept is heard"
         );
-        let mut long = format!("\x1b[99;5{};00u", ";0".repeat(8)).into_bytes();
+        let mut long = format!("\x1b[{}99;5u", "0".repeat(noughts + 1)).into_bytes();
         assert_eq!(long.len() - 1, SPELT_WITHIN + 1, "one byte longer");
         assert!(
             heard_of(&long).iter().all(Option::is_none),
