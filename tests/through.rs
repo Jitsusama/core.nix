@@ -1161,7 +1161,7 @@ fn a_cell_opened_through_a_room_is_joined_again_when_the_way_drops() {
     );
     assert!(
         said.contains("Lost the link to tern at ")
-            && said.contains(". Trying again (try 1); Ctrl+C closes this window.\n"),
+            && said.contains(".\nTrying again (try 1). Ctrl+C closes this window.\n"),
         "its node still reads the session on tern, and that is said: {said}"
     );
     assert_eq!(

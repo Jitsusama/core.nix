@@ -91,9 +91,10 @@ fn asked(dir: &Path) -> String {
 const LOST: &str = "Lost the link to skiff at ";
 
 /// The line a join keeps of a link to skiff it lost, at the try
-/// numbered `tries` since, the time of day it says blanked.
+/// numbered `tries` since, the time of day it says blanked and its
+/// two rows a new line apart.
 fn lost(tries: u32) -> String {
-    format!("{LOST}HH:MM:SS. Trying again (try {tries}); Ctrl+C closes this window.")
+    format!("{LOST}HH:MM:SS.\nTrying again (try {tries}). Ctrl+C closes this window.")
 }
 
 /// `said` with the time of day blanked in each line a join keeps of a
@@ -269,7 +270,9 @@ fn ctrl_c_while_waiting_to_join_again_ends_it() {
     .expect("mycelium runs");
     let mut said = BufReader::new(joining.stderr.take().expect("its error output"));
     let mut line = String::new();
-    while clockless(&line) != format!("{}\n", lost(1)) {
+    // The line of a lost link is said only as the next try begins, a
+    // minute on, so what tells of the wait is the drop before it.
+    while line != "Connection to skiff closed.\n" {
         line.clear();
         assert_ne!(
             said.read_line(&mut line).expect("it says"),
@@ -330,7 +333,7 @@ fn what_a_try_says_beneath_the_line_of_a_lost_link_is_gone_at_the_next_count() {
         "the first try's words are said where the window was, before any line is kept: \
          {before:?}"
     );
-    let up = format!("\u{1b}[24;1H{}", "\n".repeat(24));
+    let up = format!("{WHOLE}{TO_THE_LAST_ROW}{}", "\n".repeat(24));
     assert!(
         before.ends_with(&up) && said.matches(&up).count() == 1,
         "what the window showed is moved up by its 24 rows from the last, at the first \
@@ -358,14 +361,178 @@ fn what_a_try_says_beneath_the_line_of_a_lost_link_is_gone_at_the_next_count() {
     assert_eq!(window.ends(), Some(0), "ending as the join there did");
 }
 
+// A machine's name is the node's word of another machine, and a line
+// kept in place is written to the terminal as it is, past what
+// escapes each line said otherwise. Our council (000099): the line
+// said with its name's controls as they came passed every test.
+#[test]
+fn a_control_in_a_machines_name_is_escaped_in_the_line_kept_of_its_lost_link() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    stand_ins_ending(dir.path(), 1, "stty rows 24 cols 80\nexit 255");
+    program(dir.path(), "mycelium", "echo \"joined by $*\"\nexit 0\n");
+
+    let mut window = Window::on(attaching(
+        dir.path(),
+        &dir.path().join("no-node.sock"),
+        &["--on", "ski\u{7}ff", "--first-wait", "10", "5e55"],
+    ));
+
+    let said = window.said_before("joined by");
+    let said = said.expect("the second try joins");
+    let kept = said.split(CLEARED).nth(1).unwrap_or_default();
+    assert!(
+        kept.starts_with("Lost the link to ski\\u{7}ff at "),
+        "the line names the machine with its control spelt out: {kept:?}"
+    );
+    assert!(
+        !kept.contains('\u{7}'),
+        "and no control of the name reaches the terminal: {kept:?}"
+    );
+    assert_eq!(window.ends(), Some(0), "ending as the join there did");
+}
+
+/// What a join writes last as it puts a terminal back, which it does
+/// once a try has dropped.
+const PUT_BACK: &str = "\u{1b}[?2004l";
+
+// Our council (000099, three of its reviewers): the line was said as
+// a try ended, so what that try had said was cleared the moment it
+// failed, a refused host key among it, and a window that could never
+// join again showed its count alone. The line is said as each try
+// begins: what the try before said stands beneath the last line
+// through the wait, where its person can read it.
+#[test]
+fn what_a_failed_try_says_stands_beneath_the_line_until_the_next_try_begins() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let says = "[ \"$tries\" = 1 ] && stty rows 24 cols 80\n\
+                [ \"$tries\" = 2 ] && echo 'Host key verification failed.' >&2\n\
+                exit 255";
+    stand_ins_ending(dir.path(), 1000, says);
+
+    let mut window = Window::on(attaching(
+        dir.path(),
+        &dir.path().join("no-node.sock"),
+        &["--on", "skiff", "--first-wait", "5000", "5e55"],
+    ));
+
+    assert!(
+        window.says("Host key verification failed."),
+        "the first try again says why it failed"
+    );
+    assert!(window.says(PUT_BACK), "and drops, its terminal put back");
+    // Told to wait five seconds and then ten, the join is ten seconds
+    // from its next try: Ctrl+C reaches it waiting, however loaded
+    // the machine.
+    window.press("\u{3}");
+    assert_eq!(window.ends(), Some(130), "Ctrl+C closes it as it waits");
+    assert!(
+        !window.said.contains(LOST) && !window.said.contains(CLEARED),
+        "nothing was cleared and no line said once the try had failed: {:?}",
+        window.said
+    );
+    assert_eq!(asked(dir.path()).lines().count(), 2, "and no try followed");
+}
+
+/// What gives a window its whole height back: origin mode turned off,
+/// the scroll margins put back to the first and last rows, and colour
+/// and style put back, in that order.
+const WHOLE: &str = "\u{1b}[?6l\u{1b}[r\u{1b}[m";
+
+/// What puts the cursor on a window's last row, however many it has.
+const TO_THE_LAST_ROW: &str = "\u{1b}[9999;1H";
+
+// Our council (000099, three of its reviewers): a program that set
+// scroll margins or origin mode, whose link dropped before it put
+// them back, left a window where new lines at the last row moved
+// nothing up, and the clear that followed erased all it showed. So
+// the window is given its whole height back before it is moved up,
+// and the cursor sent to its last row by no count of rows, which
+// origin mode would have counted from the margin.
+#[test]
+fn a_window_left_with_margins_set_has_its_whole_height_back_before_it_is_moved_up() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let says = "stty rows 24 cols 80\nprintf '\\033[2;10r\\033[?6h' >&2\nexit 255";
+    stand_ins_ending(dir.path(), 1, says);
+    program(dir.path(), "mycelium", "echo \"joined by $*\"\nexit 0\n");
+
+    let mut window = Window::on(attaching(
+        dir.path(),
+        &dir.path().join("no-node.sock"),
+        &["--on", "skiff", "--first-wait", "10", "5e55"],
+    ));
+
+    let said = window.said_before("joined by");
+    let said = said.expect("the second try joins").replace('\r', "");
+    let before = said.split(CLEARED).next().unwrap_or_default();
+    let up = format!("{WHOLE}{TO_THE_LAST_ROW}{}", "\n".repeat(24));
+    assert!(
+        before.ends_with(&up),
+        "its margins and origin mode are put back, then it is moved up from its last row \
+         by its 24 rows, all before the clear: {before:?}"
+    );
+    assert_eq!(window.ends(), Some(0), "ending as the join there did");
+}
+
+// Our council (000099, two of its reviewers): the window was moved
+// up at the first try alone, by the height it said then. One that
+// said no height until a later try was cleared with nothing moved up;
+// one made taller while its link was lost, on a terminal that fills
+// the new rows from its scrollback, had those rows erased. So it is
+// moved up whenever it is taller than it was last moved up at: moving
+// up erases nothing.
+#[test]
+fn a_window_is_moved_up_whenever_it_is_taller_than_it_was_last_moved_up_at() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let says = "case \"$tries\" in\n\
+                1) stty rows 0 cols 0 ;;\n\
+                2) stty rows 24 cols 80 ;;\n\
+                4) stty rows 40 cols 80 ;;\n\
+                esac\nexit 255";
+    stand_ins_ending(dir.path(), 5, says);
+    program(dir.path(), "mycelium", "echo \"joined by $*\"\nexit 0\n");
+
+    let mut window = Window::on(attaching(
+        dir.path(),
+        &dir.path().join("no-node.sock"),
+        &["--on", "skiff", "--first-wait", "10", "5e55"],
+    ));
+
+    let said = window.said_before("joined by");
+    let said = said.expect("the sixth try joins").replace('\r', "");
+    let mut parts = said.split(TO_THE_LAST_ROW);
+    let unmoved = parts.next().unwrap_or_default();
+    assert!(
+        unmoved.contains(LOST) && !unmoved.contains(CLEARED),
+        "while it says no height the line is a line of its own and nothing is cleared: \
+         {unmoved:?}"
+    );
+    let moved: Vec<usize> = parts
+        .map(|part| part.bytes().take_while(|&byte| byte == b'\n').count())
+        .collect();
+    assert_eq!(
+        moved,
+        [24, 40],
+        "moved up by its 24 rows once it says them, and by its 40 once it is taller: {said:?}"
+    );
+    assert_eq!(
+        said.matches(CLEARED).count(),
+        4,
+        "and cleared before each line kept since, moved up or not"
+    );
+    assert_eq!(window.ends(), Some(0), "ending as the join there did");
+}
+
 // A terminal that says no height can't be told how far to move up
 // what it shows, and clearing it would erase that. There the line is
-// said as it is where no terminal reads it: a line of its own each
-// try, on a row cleared from its left edge, and ended.
+// said as it is where no terminal reads it: its two rows anew each
+// try, each on a row cleared from its left edge and ended. The terminal
+// is told to say none, so the case is its own whatever height a new
+// one says.
 #[test]
 fn a_terminal_that_says_no_height_is_said_the_line_of_a_lost_link_anew_each_try() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    stand_ins_ending(dir.path(), 2, "exit 255");
+    let says = "[ \"$tries\" = 1 ] && stty rows 0 cols 0\nexit 255";
+    stand_ins_ending(dir.path(), 2, says);
     program(dir.path(), "mycelium", "echo \"joined by $*\"\nexit 0\n");
 
     let mut window = Window::on(attaching(
@@ -381,9 +548,21 @@ fn a_terminal_that_says_no_height_is_said_the_line_of_a_lost_link_anew_each_try(
             before.ends_with("\r\u{1b}[K") && !before.contains(CLEARED),
             "on a row cleared from its left edge, and nothing else cleared: {before:?}"
         );
-        let line = window.said_before("\n").expect("the line is ended");
+        let when = window.said_before("\n").expect("its first row is ended");
+        let between = window.said_before("Trying again");
         assert_eq!(
-            clockless(&format!("{LOST}{}", line.trim_end_matches('\r'))),
+            between.as_deref(),
+            Some("\r\u{1b}[K"),
+            "its second row on a row cleared from its left edge too"
+        );
+        let counts = window.said_before("\n").expect("its second row is ended");
+        let line = format!(
+            "{LOST}{}\nTrying again{}",
+            when.trim_end_matches('\r'),
+            counts.trim_end_matches('\r')
+        );
+        assert_eq!(
+            clockless(&line),
             lost(tries),
             "the line whole, counting the try"
         );
