@@ -131,7 +131,7 @@ async fn an_end_this_node_notes_of_its_own_is_one_the_claims_reader_takes() {
     let skiff = started(dir.path(), &store);
     looks(&skiff);
     let asked = serde_json::from_value(json!({"Stands": ["0e5c"]})).expect("an ask the node knows");
-    let Ok(crate::wire::Response::Stands(stands)) = skiff.answer(asked) else {
+    let Ok(Response::Stands(stands)) = skiff.answer(asked) else {
         panic!("the node answered nothing of how its session stands");
     };
     let claim = Claim {

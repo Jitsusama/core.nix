@@ -45,7 +45,8 @@ fn stand_in(path: &Path) -> Arc<Mutex<Vec<Value>>> {
 /// whose id begins `0f` as ended long ago by `own` and `seen`, as
 /// a node that notes a hold's end by when it last saw the session
 /// running says it, `0c5a` by `own` alone, as a node older than
-/// `seen` noted it, `0c5b` by the two the other way about, any other as
+/// `seen` noted it, `0c5b` by the two the other way about, `0c5c`
+/// to `0c5f` by lists near the two that aren't them, any other as
 /// not known, `0c9a` left out of its answer, and an ask naming
 /// `0bad` or `0zad` refused.
 fn node(asked: &Value) -> Value {
@@ -79,6 +80,14 @@ fn node(asked: &Value) -> Value {
                 "0c59" => json!({"is": "ended", "since": "no time", "by": ["own", "seen"]}),
                 "0c5a" => json!({"is": "ended", "since": LONG_AGO, "by": ["own"]}),
                 "0c5b" => json!({"is": "ended", "since": LONG_AGO, "by": ["seen", "own"]}),
+                "0c5c" => json!({"is": "ended", "since": LONG_AGO, "by": ["seen"]}),
+                "0c5d" => json!({"is": "ended", "since": LONG_AGO, "by": ["own", "later"]}),
+                "0c5e" => {
+                    json!({"is": "ended", "since": LONG_AGO, "by": ["later", "own", "seen"]})
+                }
+                "0c5f" => {
+                    json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen", "seen"]})
+                }
                 ended if ended.starts_with("0f") => {
                     json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen"]})
                 }
@@ -270,6 +279,10 @@ fn one_session_that_keeps_among_ended_ones_keeps_the_tree() {
         ("0c59", "unjudged"),
         ("0c5a", "rules"),
         ("0c5b", "rules"),
+        ("0c5c", "rules"),
+        ("0c5d", "rules"),
+        ("0c5e", "rules"),
+        ("0c5f", "rules"),
         ("0c99", "unknown"),
         ("0c9a", "unknown"),
     ];
@@ -291,7 +304,7 @@ fn one_session_that_keeps_among_ended_ones_keeps_the_tree() {
     let counts = lines.pop().expect("the counts");
     assert_eq!(
         (&counts["claims"], &counts["free"]),
-        (&json!(37), &json!(1))
+        (&json!(49), &json!(1))
     );
     for line in lines {
         let claim = line["claim"].as_str().expect("its claim");
