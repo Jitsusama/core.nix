@@ -43,7 +43,7 @@ use serde_json::{Value, json};
 use crate::acts::{self, Refused};
 use crate::pause::{self, Runs};
 use crate::peer::{Peer, may_act};
-use crate::phone::{self, Alert};
+use crate::phone::{self, Alert, told_as};
 use crate::record;
 use crate::tell::{self, KIND};
 use crate::vocabulary::Words;
@@ -469,22 +469,14 @@ struct Knocking<'a> {
     again: Duration,
 }
 
-/// What a row is told as: its key and the saying it shows, so an alert
-/// dismissed and then said again in its thread is told again.
-fn told_as(row: &Value) -> String {
-    format!(
-        "{}@{}",
-        row["key"].as_str().unwrap_or_default(),
-        row["saying"].as_str().unwrap_or_default()
-    )
-}
-
 /// Tells each row new since the last: a notice for a live one, and for
 /// every one a line in would-tell.jsonl, written as it first appears and
 /// before any notice of the look is knocked, which Joel's phone is told
-/// from (src/bin/pineapple-slack/alerts.rs).
+/// from (src/bin/pineapple-slack/alerts.rs). A row is new by what it is
+/// [`told_as`], so one told in shadow is told anew as it goes live.
 /// What's told is kept only for rows standing, so it never grows past
-/// them, and the notice of one that no longer stands is closed. A live
+/// them, and the notice of one that no longer stands is closed, a live
+/// row's too whose place a shadow row of its key and saying took. A live
 /// row whose notice couldn't be sent isn't told yet: `unknocked` keeps
 /// when it was first and last tried, and it's tried again each time
 /// `knocking.again` has passed, until [`KNOCK_FOR`] has since the first,
@@ -927,7 +919,7 @@ mod tests {
         );
         assert!(!lives(&told), "not told while it may yet knock: {told:?}");
         assert!(
-            told.contains_key("slack:C2:1.0@pineapple override"),
+            told.contains_key("in shadow, slack:C2:1.0@pineapple override"),
             "a shadow row is told at once: {told:?}"
         );
         assert_eq!(unknocked.len(), 1, "kept to try again: {unknocked:?}");
@@ -1113,6 +1105,99 @@ mod tests {
         assert!(
             told.contains_key("slack:C3:1.0@pineapple override") && unknocked.is_empty(),
             "with no notify-send, a live row is told at once: {told:?}"
+        );
+        fs::remove_dir_all(&state).expect("the state folder goes");
+    }
+
+    /// What `state` holds of a case's stand-ins: how often notify-send
+    /// knocked, what busctl was asked to close, and whether each line
+    /// written down for Joel's phone is in shadow.
+    fn knocked_closed_written(state: &Path) -> (usize, String, Vec<bool>) {
+        let kept = |name: &str| fs::read_to_string(state.join(name)).unwrap_or_default();
+        let written = kept("would-tell.jsonl")
+            .lines()
+            .map(|line| line.contains("\"shadow\":true"))
+            .collect();
+        (
+            kept("knocks").lines().count(),
+            kept("closed").trim().to_owned(),
+            written,
+        )
+    }
+
+    #[test]
+    fn a_row_told_in_shadow_is_told_anew_as_it_goes_live_and_let_go_as_it_goes_back() {
+        let state =
+            std::env::temp_dir().join(format!("pineapple-shadow-to-live-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&state);
+        fs::create_dir_all(&state).expect("a state folder");
+        let (notify, busctl) = (state.join("notify-send"), state.join("busctl"));
+        let knocks = format!(
+            "#!/bin/sh\necho knocked >> {}\necho 42\n",
+            state.join("knocks").display()
+        );
+        shell_written::program(&notify, &knocks);
+        let names = format!(
+            "#!/bin/sh\ncase \"$*\" in\n*GetNameOwner*) echo 's \":1.7\"' ;;\n\
+             *) echo \"$*\" >> {} ;;\nesac\n",
+            state.join("closed").display()
+        );
+        shell_written::program(&busctl, &names);
+        let knocking = Knocking {
+            notify: Some(&notify),
+            busctl: Some(&busctl),
+            again: Duration::from_secs(10),
+        };
+        let row = |shadow: bool| {
+            [
+                json!({"key": "slack:C7:1.0", "saying": "pineapple override", "shadow": shadow,
+                "title": "Someone stopped agents", "words": "w", "link": "l"}),
+            ]
+        };
+        let (mut told, mut unknocked) = (BTreeMap::new(), BTreeMap::new());
+        let now = Instant::now();
+        let mut look = |live: &[Value], shadow: &[Value]| {
+            tell_new(
+                &state,
+                live,
+                shadow,
+                &knocking,
+                &mut told,
+                &mut unknocked,
+                now,
+            );
+            let names: Vec<String> = told.keys().cloned().collect();
+            (names, knocked_closed_written(&state))
+        };
+        look(&[], &row(true));
+        let shadowed = look(&[], &row(true));
+        look(&row(false), &[]);
+        let live = look(&row(false), &[]);
+        let back = look(&[], &row(true));
+        let (in_shadow, as_live) = (
+            vec!["in shadow, slack:C7:1.0@pineapple override".to_owned()],
+            vec!["slack:C7:1.0@pineapple override".to_owned()],
+        );
+        assert_eq!(
+            shadowed,
+            (in_shadow.clone(), (0, String::new(), vec![true])),
+            "a row in shadow is written down once and knocks nothing"
+        );
+        assert_eq!(
+            live,
+            (as_live, (1, String::new(), vec![true, false])),
+            "the same key and saying gone live is a row not yet told: written down as \
+             live and knocked, once"
+        );
+        assert_eq!(
+            (back.0, back.1.0, back.1.2),
+            (in_shadow, 1, vec![true, false, true]),
+            "and a shadow row that takes its place is told as that, the live one let go"
+        );
+        assert!(
+            back.1.1.contains("CloseNotification u 42") && back.1.1.lines().count() == 1,
+            "so the live row's notice is closed: {:?}",
+            back.1.1
         );
         fs::remove_dir_all(&state).expect("the state folder goes");
     }

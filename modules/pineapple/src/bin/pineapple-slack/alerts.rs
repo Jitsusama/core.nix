@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use pineapple::mcp::Gateway;
-use pineapple::phone::{self, Alert, Missed, OwnIm, UNSURE, done, told_as};
+use pineapple::phone::{self, Alert, Missed, OwnIm, UNSURE, done, told_as, told_in};
 use pineapple::record;
 use serde_json::{Value, json};
 use slack_people::{Account, Slack};
@@ -39,7 +39,7 @@ pub struct Phone {
 /// last ten minutes and his phone wasn't told yet. One Slack didn't take
 /// is tried again next round, until it's ten minutes old.
 pub fn tell(slack: &Slack, phone: &mut Phone, account: &Account, state: &Path) {
-    let new = untold(state);
+    let new = untold(state, phone.shadow);
     if phone.own.is_none() && (!phone.looked || !new.is_empty()) {
         phone.looked = true;
         match phone::own_im(&phone.origin, slack, account) {
@@ -67,19 +67,24 @@ pub fn tell(slack: &Slack, phone: &mut Phone, account: &Account, state: &Path) {
 /// whose tool sends to him alone, so no IM is looked for. A reader over a
 /// gateway in shadow tells no phone, so never calls it.
 pub fn tell_through(gateway: &mut Gateway, state: &Path) {
-    tell_each(false, state, untold(state), Some(TO_SELF), |alert| {
+    tell_each(false, state, untold(state, false), Some(TO_SELF), |alert| {
         Some(phone::tell_self(gateway, alert))
     });
 }
 
 /// The alerts the launcher's daemon wrote down in the last ten minutes
-/// that Joel's phone wasn't told yet.
-fn untold(state: &Path) -> Vec<Value> {
+/// that Joel's phone wasn't told yet, by a reader in `shadow` or out of
+/// it. One written down in shadow and since written down live is live's
+/// to tell: only a line kept of it as it then was counts it done.
+fn untold(state: &Path, shadow: bool) -> Vec<Value> {
     let told = done(&record::read(&state.join("phoned.jsonl")));
     let since = millis().saturating_sub(LOOK_BACK * MILLIS);
     record::read(&state.join("would-tell.jsonl"))
         .into_iter()
-        .filter(|line| line["at"].as_u64().unwrap_or(0) >= since && !told.contains(&told_as(line)))
+        .filter(|line| {
+            let named = told_in(shadow || line["shadow"] != false, line);
+            line["at"].as_u64().unwrap_or(0) >= since && !told.contains(&named)
+        })
         .collect()
 }
 
@@ -183,7 +188,9 @@ fn give_up(state: &Path, im: Option<&str>, from: u64) {
 /// first line stands for both: the daemon writes each from the row its
 /// saying names, shadow and all, so lines of one key and saying differ
 /// at most in when each was written and in a title whose words were
-/// changed between them.
+/// changed between them. A line in shadow and a live one of the same
+/// key and saying are two alerts, the second told as the first never
+/// was.
 fn tell_each(
     shadow: bool,
     state: &Path,
@@ -194,7 +201,8 @@ fn tell_each(
     let phoned = state.join("phoned.jsonl");
     let mut tried = HashSet::new();
     for line in new {
-        if !tried.insert(told_as(&line)) {
+        let shadow = shadow || line["shadow"] != false;
+        if !tried.insert(told_in(shadow, &line)) {
             continue;
         }
         let field = |name: &str| line[name].as_str().unwrap_or_default().to_owned();
@@ -204,7 +212,6 @@ fn tell_each(
             words: &words,
             link: &link,
         };
-        let shadow = shadow || line["shadow"] != false;
         let (sent, text) = if shadow {
             eprintln!("<5>Joel's phone, in shadow: {link}");
             (json!(false), phone::text(alert))

@@ -358,9 +358,13 @@ fn an_alert_for_joels_phone_finds_his_own_im_and_in_shadow_sends_nothing() {
     let stale = json!({"at": at - 3_600_000, "key": "pineapple:slack:C2:1.0",
         "saying": "stopped", "shadow": false, "title": "an hour ago", "words": "",
         "link": ""});
+    // The fresh alert as the daemon first wrote it down, in shadow: a
+    // reader in shadow writes the two down as one.
+    let mut shadowed = alert.clone();
+    shadowed["shadow"] = json!(true);
     std::fs::write(
         home.join("state/pineapple/would-tell.jsonl"),
-        format!("{stale}\n{alert}\n"),
+        format!("{stale}\n{shadowed}\n{alert}\n"),
     )
     .expect("what the launcher's daemon would tell");
     let phoned = home.join("state/pineapple/phoned.jsonl");
@@ -379,7 +383,8 @@ fn an_alert_for_joels_phone_finds_his_own_im_and_in_shadow_sends_nothing() {
     assert_eq!(
         lines.len(),
         1,
-        "the fresh alert once, not the hour-old one: {kept}"
+        "the fresh alert once, though written down in shadow and then live, not the \
+         hour-old one: {kept}"
     );
     assert_eq!(
         (&lines[0]["im"], &lines[0]["shadow"], &lines[0]["sent"]),

@@ -523,7 +523,9 @@ pub const UNSURE: &str = "unsure";
 const UNSURE_TRIES: usize = 2;
 
 /// The alerts done with, by [`told_as`], from phoned.jsonl's lines: told,
-/// written down in shadow, or sent as often as an unsure one may be.
+/// written down in shadow, or sent as often as an unsure one may be. One
+/// written down in shadow is done with in shadow only, and is told once
+/// it is written down live.
 #[must_use]
 pub fn done(phoned: &[Value]) -> HashSet<String> {
     let mut unsure: HashMap<String, usize> = HashMap::new();
@@ -544,16 +546,37 @@ pub fn done(phoned: &[Value]) -> HashSet<String> {
     done
 }
 
-/// What an alert is told as, its row and the saying it shows, as the
-/// launcher's daemon tells it.
+/// What an alert is told as, its row and the saying it shows, so one
+/// dismissed and then said again in its thread is told again, and for
+/// one in shadow that it is, so one told in shadow is told anew as it
+/// goes live: the launcher's daemon and Joel's phone both tell by it. A
+/// line that doesn't say is in shadow, as it is told. A live one keeps
+/// the name it always had, which told.json holds.
 #[must_use]
 pub fn told_as(line: &Value) -> String {
-    format!(
+    told_in(line["shadow"] != false, line)
+}
+
+/// What the alert of `line` is told as in `shadow` or out of it,
+/// whatever the line says of that: a reader in shadow writes every
+/// alert down as in shadow, a live one included.
+#[must_use]
+pub fn told_in(shadow: bool, line: &Value) -> String {
+    let named = format!(
         "{}@{}",
         line["key"].as_str().unwrap_or_default(),
         line["saying"].as_str().unwrap_or_default()
-    )
+    );
+    if shadow {
+        format!("{IN_SHADOW}{named}")
+    } else {
+        named
+    }
 }
+
+/// What opens the name an alert in shadow is told as. No key opens so:
+/// each opens with a word and a colon, as `pineapple:` does.
+const IN_SHADOW: &str = "in shadow, ";
 
 #[cfg(test)]
 mod tests {
@@ -564,7 +587,7 @@ mod tests {
     const JOEL: &str = "U0JOEL0001";
 
     fn phoned(key: &str, sent: &Value) -> Value {
-        json!({"key": key, "saying": "stopped", "sent": sent})
+        json!({"key": key, "saying": "stopped", "shadow": sent == false, "sent": sent})
     }
 
     #[test]
@@ -578,9 +601,33 @@ mod tests {
         );
         let told = [phoned("b", &json!(true)), phoned("c", &json!(false))];
         assert_eq!(
-            done(&told).len(),
-            2,
-            "one told, and one written down in shadow, are done"
+            done(&told),
+            HashSet::from(["b@stopped".to_owned(), "in shadow, c@stopped".to_owned()]),
+            "one told is done, and one written down in shadow is done in shadow alone, \
+             so it's told once it's written down live"
+        );
+    }
+
+    #[test]
+    fn an_alert_is_told_as_live_or_in_shadow_as_its_line_says() {
+        let line = |shadow: Value| json!({"key": "slack:C1:1.0", "saying": "w", "shadow": shadow});
+        assert_eq!(
+            [
+                told_as(&line(json!(false))),
+                told_as(&line(json!(true))),
+                told_as(&line(Value::Null)),
+                told_in(true, &line(json!(false))),
+                told_in(false, &line(json!(true))),
+            ],
+            [
+                "slack:C1:1.0@w",
+                "in shadow, slack:C1:1.0@w",
+                "in shadow, slack:C1:1.0@w",
+                "in shadow, slack:C1:1.0@w",
+                "slack:C1:1.0@w",
+            ],
+            "a live line keeps the name it always had, one in shadow or that doesn't \
+             say is named apart, and a reader's own shadow stands over the line's"
         );
     }
 
