@@ -151,11 +151,9 @@ onLinux {
         ) at.warnings;
       source = at: at.jitsusama.mycelium.senses.sources.slack or null;
       # The word the harness's sessions sense a thread they read twice by.
-      sessions =
-        at: at.jitsusama.pi.harness.settings.sections.slack-read-interceptor.workspace or null;
+      sessions = at: at.jitsusama.pi.harness.settings.sections.slack-read-interceptor.workspace or null;
       # A setting of the harness's own that a machine declares beside it.
-      budget =
-        at: at.jitsusama.pi.harness.settings.sections.quest-workflow.budgetWhenCapped or null;
+      budget = at: at.jitsusama.pi.harness.settings.sections.quest-workflow.budgetWhenCapped or null;
       receptor = {
         receptorHosts = [ "code.example" ];
         receptorOwners.harbour = [ "acme" ];
