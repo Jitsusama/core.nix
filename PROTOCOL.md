@@ -18694,7 +18694,9 @@ neither, and why, then the count of each. `-o json` prints `{"claim",
 "tree", "is", "why", "sessions"}` a line, `is` being `kept`, `free` or
 `lesser` and `sessions` each id the claim names as the node said it
 stands, `unknown` where its answer left the id out and none where the
-claim is `unread`, and last `{"claims", "free", "lesser", "kept",
+claim is `unread`, with `from` on a `lesser` line, the names of the
+claims it is so by, sixteen at most, and `more`, true, where there are
+more, and last `{"claims", "free", "lesser", "kept",
 "runs", "parked", "carried", "unknown", "grace", "unjudged", "seat",
 "rules", "shared", "unnamed", "unread"}`, each a count of claims. Each
 session a claim names keeps its tree in one
@@ -18710,8 +18712,15 @@ tree. It is `lesser`, its `why` `lesser` too, neither kept nor free,
 where all of that holds but that one of those ends, of its own claim or
 of another claim of that tree, of one it is within or of one within it,
 has a `by` of fewer of those rules in their order, `own` alone or `own`
-then `seen`, and a `since` as long ago.
-The node tells an end only while no other machine
+then `seen`, and a `since` as long ago. Whenever a rule is added to
+those taken, each end by the rules taken until then reads so from that
+build on, and that is meant: an end noted before a rule stood can't
+vouch for what the rule mends. `from` names the claims that are lesser
+in their own right: of its tree first, then of each tree around it from
+the nearest out, then of each within it in the order of their paths, a
+tree's in the order of their names. One that a kept claim beside it
+keeps is named still, and a tree lesser only by another's claim makes no
+third so. The node tells an end only while no other machine
 says anything of its session, so what such an end may still hide is a
 session a carry started elsewhere of which this node has heard nothing
 since. What removes a `lesser` tree first finds no done file and no
@@ -18754,9 +18763,16 @@ exactly those three itself and never rests on `is` alone, since a
 `mycelium` older than this rule takes `own` alone, or `own` then
 `seen`, and says `free` of it.
 Of one said `lesser` no `by` vouches, and a claim may be so by
-another claim's end, which its line doesn't name: what removes it weighs
-the sessions of every claim of that tree, of one it is within and of one
-within it, whatever this says of that claim. A
+another claim's end alone: what removes it weighs the sessions of each
+claim its line names in `from`, whatever this says of that claim, and
+where `more` is true finds the rest itself, every claim of that tree, of
+one it is within and of one within it, or keeps the tree. It does the
+same where a `lesser` line carries no `from`: this names one claim at
+least on each, so a line with none is an older `mycelium`'s, which said
+`lesser` and named nothing. A name is its file's as text, and its
+writer's word: where it isn't the `claim` of exactly one line of the
+answer, the tree is kept. In words the names stand quoted after `see`,
+with `and more` where `more` is true. A
 folder it can't list and one holding more than 65,536 claims fail and
 print nothing, and so, where any claim that reads whole names a session,
 do a node that isn't there, one that refuses and one that takes any ask

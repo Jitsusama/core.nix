@@ -483,6 +483,190 @@ fn a_claim_that_cant_be_read_keeps_a_tree_ended_by_fewer_rules() {
     assert_eq!(lines[2]["lesser"], json!(0), "{printed}");
 }
 
+// The council on the lesser word (000086 F3, F14, F20) and the one
+// that answers for this machine's safety (e5cd3590): a line that is
+// lesser by another claim's end lists only ends by the rules taken,
+// so whoever weighs that line's sessions alone weighs nothing. Each
+// lesser line names the claims it is so by: those lesser in their
+// own right of its tree, then of each tree around it, then of each
+// within it. One that a keeper beside it keeps still makes a free
+// tree beside it lesser, and is named; a tree lesser only by a
+// neighbour makes no third so.
+#[test]
+fn a_tree_neither_kept_nor_free_names_the_claims_it_is_so_by() {
+    let (home, socket, claims) = home();
+    let _asked = stand_in(&socket);
+    let tree = |name: &str, path: &str, sessions: &[&str]| {
+        claim(
+            &claims,
+            &format!("{name}.json"),
+            &json!({"path": path, "sessions": sessions}),
+        );
+    };
+    tree("a-alone", "/trees/a", &["0c5a"]);
+    tree("b-same", "/trees/b", &["0c5a"]);
+    tree("c-same-ended", "/trees/b/", &["0c54"]);
+    tree("d-around", "/trees/d", &["0c54"]);
+    tree("e-within", "/trees/d/inner", &["0c5a"]);
+    tree("f-beside-within", "/trees/d/other", &["0c54"]);
+    tree("g-kept-by-inner", "/trees/g", &["0c5a"]);
+    tree("h-runs", "/trees/g/x", &["0c51"]);
+    tree("i-beside-runs", "/trees/g/y", &["0c54"]);
+    tree("j-two", "/trees/j", &["0c5a"]);
+    tree("k-two-within", "/trees/j/in", &["0c5a"]);
+
+    let (ran, printed) = on_a_machine(home.path(), &words(&claims, &socket));
+    let failed = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "{failed}");
+    let lines = lines(&printed);
+    let said: Vec<(&str, Value)> = (lines.iter())
+        .take(11)
+        .map(|line| (line["is"].as_str().expect("a word"), line["from"].clone()))
+        .collect();
+    assert_eq!(
+        said,
+        [
+            ("lesser", json!(["a-alone.json"])),
+            ("lesser", json!(["b-same.json"])),
+            ("lesser", json!(["b-same.json"])),
+            ("lesser", json!(["e-within.json"])),
+            ("lesser", json!(["e-within.json"])),
+            ("free", Value::Null),
+            ("kept", Value::Null),
+            ("kept", Value::Null),
+            ("lesser", json!(["g-kept-by-inner.json"])),
+            ("lesser", json!(["j-two.json", "k-two-within.json"])),
+            ("lesser", json!(["k-two-within.json", "j-two.json"])),
+        ],
+        "{printed}"
+    );
+    assert!(
+        lines.iter().all(|line| line.get("more").is_none()),
+        "none is lesser by more than it names: {printed}"
+    );
+}
+
+// Each tree around it and each within it is named, however far:
+// those around from the nearest out, then those within by their
+// paths, and none of a tree only beside it whose name starts as
+// its own does (council 000087 F5).
+#[test]
+fn a_lesser_line_names_each_tree_around_it_then_each_within_it() {
+    let (home, socket, claims) = home();
+    let _asked = stand_in(&socket);
+    let tree = |name: &str, path: &str, session: &str| {
+        claim(
+            &claims,
+            &format!("{name}.json"),
+            &json!({"path": path, "sessions": [session]}),
+        );
+    };
+    tree("a-free", "/trees/p", "0c54");
+    tree("b-in", "/trees/p/a", "0c5a");
+    tree("c-deep", "/trees/p/a/deep", "0c5a");
+    tree("d-in-too", "/trees/p/b", "0c5a");
+    tree("e-beside", "/trees/pa", "0c5a");
+    tree("f-outer", "/trees/q", "0c5a");
+    tree("g-mid", "/trees/q/r", "0c5a");
+    tree("h-free", "/trees/q/r/s", "0c54");
+    tree("i-below", "/trees/q/r/s/t", "0c5a");
+
+    let (ran, printed) = on_a_machine(home.path(), &words(&claims, &socket));
+    let failed = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "{failed}");
+    let lines = lines(&printed);
+    let from: Vec<&Value> = lines.iter().take(9).map(|line| &line["from"]).collect();
+    assert_eq!(
+        from,
+        [
+            &json!(["b-in.json", "c-deep.json", "d-in-too.json"]),
+            &json!(["b-in.json", "c-deep.json"]),
+            &json!(["c-deep.json", "b-in.json"]),
+            &json!(["d-in-too.json"]),
+            &json!(["e-beside.json"]),
+            &json!(["f-outer.json", "g-mid.json", "i-below.json"]),
+            &json!(["g-mid.json", "f-outer.json", "i-below.json"]),
+            &json!(["g-mid.json", "f-outer.json", "i-below.json"]),
+            &json!(["i-below.json", "g-mid.json", "f-outer.json"]),
+        ],
+        "{printed}"
+    );
+    assert_eq!(lines[9]["lesser"], json!(9), "{printed}");
+}
+
+// A line names sixteen claims at most, and says where there are
+// more, so a folder of claims all of one tree prints no more than
+// it holds times that. Sixteen are all named, and of them no more
+// is said (council 000087 F4, F8).
+#[test]
+fn a_tree_lesser_by_more_claims_than_a_line_names_says_there_are_more() {
+    let (home, socket, claims) = home();
+    let _asked = stand_in(&socket);
+    let names: Vec<String> = (0..17).map(|n| format!("c{n:02}.json")).collect();
+    let said = |count: usize| {
+        for name in &names[..count] {
+            claim(
+                &claims,
+                name,
+                &json!({"path": "/trees/one", "sessions": ["0c5a"]}),
+            );
+        }
+        let (ran, printed) = on_a_machine(home.path(), &words(&claims, &socket));
+        let failed = String::from_utf8_lossy(&ran.stderr);
+        assert!(ran.status.success(), "{failed}");
+        let mut lines = lines(&printed);
+        let counts = lines.pop().expect("the counts");
+        assert_eq!(counts["lesser"], json!(count), "{printed}");
+        lines
+    };
+    for line in said(16) {
+        assert_eq!(line["from"], json!(names[..16]), "{line}");
+        assert_eq!(line.get("more"), None, "all sixteen are named: {line}");
+    }
+    for line in said(17) {
+        assert_eq!(
+            (&line["from"], &line["more"]),
+            (&json!(names[..16]), &json!(true)),
+            "{line}"
+        );
+    }
+}
+
+// What the words say of them: each name quoted and escaped, so
+// nothing a claim's file is named steers a terminal or reads as
+// two claims, another claim's name on a line lesser by it, and
+// that there are more where there are (council 000087 F2, F6, F7,
+// F12, F13).
+#[test]
+fn the_words_name_the_claims_quoted_and_say_where_there_are_more() {
+    let (home, socket, claims) = home();
+    let _asked = stand_in(&socket);
+    let one = |name: &str, path: &str, session: &str| {
+        claim(&claims, name, &json!({"path": path, "sessions": [session]}));
+    };
+    one("a\u{1b}[2J, b.json", "/trees/few", "0c5a");
+    one("c-within.json", "/trees/few/in", "0c54");
+    for n in 0..17 {
+        one(&format!("m{n:02}.json"), "/trees/many", "0c5a");
+    }
+    let text = |path: &Path| path.to_str().expect("a path of text").to_owned();
+    let (ran, printed) = on_a_machine(home.path(), &[&text(&claims), "--socket", &text(&socket)]);
+    let failed = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "{failed}");
+    let lines: Vec<&str> = printed.lines().collect();
+    let few = "didn't watch that session (see \"a\\u{1b}[2J, b.json\"): no other";
+    assert!(lines[0].contains(few), "its own, escaped: {printed}");
+    assert!(
+        lines[1].starts_with("/trees/few/in is neither kept nor free") && lines[1].contains(few),
+        "its neighbour's: {printed}"
+    );
+    let many: Vec<String> = (0..16).map(|n| format!("\"m{n:02}.json\"")).collect();
+    let many = format!("(see {} and more): no other", many.join(", "));
+    for line in &lines[2..19] {
+        assert!(line.contains(&many), "sixteen, and more: {printed}");
+    }
+}
+
 // A grace is the caller's to say, in hours, a day unsaid and an
 // hour at least: an end two days old may go by a grace an hour
 // shorter and is kept by one an hour longer.
@@ -807,9 +991,9 @@ fn each_claim_is_said_in_a_line_and_the_counts_last() {
             "/trees/d-own-alone is neither kept nor free: each session that claims it ended \
              here more than 24 hours ago, and one that claims it, a tree it is within or one \
              within it by fewer rules than are taken here, as an older node noted it or one \
-             that didn't watch that session: no \
-             other machine's record of that session is held here, and what removes the tree \
-             reads its quest's handover first",
+             that didn't watch that session (see \"d-own-alone.json\"): no other machine's \
+             record of that session is held here, and what removes the tree reads its \
+             quest's handover first",
             "4 claims: 1 may go, 1 neither kept nor free, 2 kept (0 run, 0 parked, 1 carried, \
              1 unknown, 0 in grace, 0 unjudged, 0 by a seat's end, 0 by rules not taken, 0 \
              by another claim, 0 unnamed, 0 unread)",

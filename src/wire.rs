@@ -49,9 +49,12 @@ pub enum Stands {
         /// The rules the node that noted that end judged it by,
         /// each by its word, as its record keeps them: `seat` and
         /// `spoke` where sessions run as another account than the
-        /// node, `own` and `seen` where they run as its own, and
-        /// `own` alone as a node older than `seen` noted it. None
-        /// of an end a node older than they are noted. Whoever
+        /// node; where they run as its own, `own`, `seen` and
+        /// `leaving` of a session the node watched leave, `own`
+        /// then `seen` of one it didn't or as a node older than
+        /// `leaving` noted it, and `own` alone as a node older
+        /// than `seen` noted it. None of an end a node older than
+        /// they are noted. Whoever
         /// purges on an end takes one that lacks a word it needs
         /// as no end.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]

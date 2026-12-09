@@ -107,6 +107,9 @@ const ANSWER_MOST: u64 = 1 << 20;
 /// didn't watch: neither is taken.
 const TAKEN: [&str; 3] = ["own", "seen", "leaving"];
 
+/// How many claims a lesser line names at most ([`Judged::from`]).
+const FROM_MOST: usize = 16;
+
 /// The rule a node whose sessions run as another account judges an
 /// end by, which frees no tree yet.
 const SEAT: &str = "seat";
@@ -198,6 +201,19 @@ pub struct Judged {
     /// not known where it said nothing; none where the claim
     /// can't be read.
     pub sessions: BTreeMap<String, Stands>,
+    /// The claims it is lesser by, by their files' names: those
+    /// lesser in their own right of its tree, then of each tree
+    /// around it from the nearest out, then of each within it in
+    /// the order of their paths, a tree's in the order its claims
+    /// are said, [`FROM_MOST`] at most; none of a tree that isn't
+    /// lesser, and one at least of each that is. Whoever removes
+    /// it weighs their sessions, which this claim's own needn't
+    /// be among.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub from: Vec<String>,
+    /// Whether it is lesser by more claims than `from` names.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub more: bool,
 }
 
 /// How many claims were read, and how many of each kind.
@@ -391,6 +407,8 @@ fn judged(
         },
         why,
         sessions,
+        from: Vec::new(),
+        more: false,
     }
 }
 
@@ -403,7 +421,9 @@ fn judged(
 /// for all too: a tree its own claim says free is said lesser
 /// where another claim, lesser in its own right, names that tree,
 /// one it is within or one within it, whatever a keeper beside
-/// makes of that other claim.
+/// makes of that other claim, and each lesser tree names the claims
+/// it is so by ([`Judged::from`]). A tree lesser only by another's
+/// claim makes no third so.
 #[must_use]
 pub fn all(
     claims: &[Claim],
@@ -415,29 +435,59 @@ pub fn all(
         .map(|claim| judged(claim, stands, now, grace))
         .collect();
     // By its parts, so one within another sorts right after it.
-    let trees = |is: Is| -> BTreeSet<PathBuf> {
-        (all.iter())
-            .filter(|one| one.is == is)
-            .filter_map(|one| one.tree.as_ref())
-            .map(|tree| Path::new(tree).components().collect())
-            .collect()
-    };
-    let (kept, lesser) = (trees(Is::Kept), trees(Is::Lesser));
+    let parts = |tree: &String| -> PathBuf { Path::new(tree).components().collect() };
+    let kept: BTreeSet<PathBuf> = (all.iter())
+        .filter(|one| one.is == Is::Kept)
+        .filter_map(|one| one.tree.as_ref())
+        .map(parts)
+        .collect();
+    // Taken before any is said kept by another's claim, so one a
+    // keeper beside it keeps still tells of its end.
+    let mut lesser: BTreeMap<PathBuf, Vec<String>> = BTreeMap::new();
+    for one in all.iter().filter(|one| one.is == Is::Lesser) {
+        if let Some(tree) = &one.tree {
+            lesser
+                .entry(parts(tree))
+                .or_default()
+                .push(one.claim.clone());
+        }
+    }
     let any = all.iter().any(|one| one.tree.is_none());
     for one in &mut all {
         let Some(tree) = (one.tree.as_ref()).filter(|_| one.is != Is::Kept) else {
             continue;
         };
-        let tree: PathBuf = Path::new(tree).components().collect();
+        let tree = parts(tree);
         if any || beside(&kept, &tree) {
             one.is = Is::Kept;
             one.why = Why::Shared;
-        } else if beside(&lesser, &tree) {
+            continue;
+        }
+        let mut by = lesser_by(&lesser, &tree);
+        let from: Vec<String> = by.by_ref().take(FROM_MOST).cloned().collect();
+        if !from.is_empty() {
             one.is = Is::Lesser;
             one.why = Why::Lesser;
+            one.more = by.next().is_some();
+            one.from = from;
         }
     }
     all
+}
+
+/// The claims `lesser` holds of `tree`, then of each tree it is
+/// within from the nearest out, then of each within it in the order
+/// of their paths, each by its parts.
+fn lesser_by<'a>(
+    lesser: &'a BTreeMap<PathBuf, Vec<String>>,
+    tree: &'a Path,
+) -> impl Iterator<Item = &'a String> {
+    let around = tree.ancestors().filter_map(|above| lesser.get(above));
+    let from = (Bound::Excluded(tree), Bound::Unbounded);
+    let within = (lesser.range::<Path, _>(from))
+        .take_while(move |(below, _)| below.starts_with(tree))
+        .map(|(_, claims)| claims);
+    around.chain(within).flatten()
 }
 
 /// Whether `trees` holds `tree`, one it is within or one within it,
@@ -506,14 +556,21 @@ impl Judged {
             Why::Rules => "the end of a session that claims it was judged by rules that \
                            aren't taken here"
                 .to_owned(),
-            Why::Lesser => format!(
-                "each session that claims it ended here more than {grace} hours ago, and \
-                 one that claims it, a tree it is within or one within it by fewer rules \
-                 than are taken here, as an older node noted it or one that didn't watch that \
-                 session: no other machine's record \
-                 of that session is held here, and what removes the tree reads its quest's \
-                 handover first"
-            ),
+            Why::Lesser => {
+                // Quoted as well as escaped, so a name holding a
+                // comma reads as one claim.
+                let from: Vec<String> =
+                    (self.from.iter().map(|claim| format!("{claim:?}"))).collect();
+                let (from, more) = (from.join(", "), if self.more { " and more" } else { "" });
+                format!(
+                    "each session that claims it ended here more than {grace} hours ago, \
+                     and one that claims it, a tree it is within or one within it by fewer \
+                     rules than are taken here, as an older node noted it or one that \
+                     didn't watch that session (see {from}{more}): no other machine's \
+                     record of that session is held here, and what removes the tree reads \
+                     its quest's handover first"
+                )
+            }
             Why::Shared => "another claim keeps it, a tree it is within or one within it, \
                             or names no tree that reads and may claim any"
                 .to_owned(),
