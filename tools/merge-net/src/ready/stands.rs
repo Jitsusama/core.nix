@@ -41,12 +41,58 @@ thread_local! {
     static WEIGHED: RefCell<Option<(String, Option<String>)>> = const { RefCell::new(None) };
 }
 
+/// How many times main is fetched where a fetch beside this one held
+/// the lock of the name both write: two asks in two trees of one
+/// repository did on 9 December, and the one that lost said no yes.
+const FETCHES: usize = 3;
+
+/// Whether `why`, what a failed fetch said, is git saying a fetch
+/// beside this one had the name this one writes: its lock was there,
+/// or the name was no longer where this fetch read it. Git refuses a
+/// name's lock for other causes that never clear, a name in the way
+/// of another among them, and those are said at once.
+fn lost_lock(why: &str) -> bool {
+    let beside = why.contains("but expected") || why.contains("File exists");
+    why.contains("cannot lock ref") && beside
+}
+
+/// Fetch with `fetch`, again where git says another fetch had the
+/// name this one writes ([`lost_lock`]), up to [`FETCHES`] times,
+/// saying each with `say`. The one that had it has written main as it
+/// read it, so fetching again reads main no older; any other failure
+/// is said as it is, and one after a fetch made again says how many.
+fn fetched_with(
+    fetch: &dyn Fn() -> Result<String, String>,
+    say: &dyn Fn(&str),
+) -> Result<(), String> {
+    let mut tried = 1;
+    loop {
+        match fetch() {
+            Err(why) if lost_lock(&why) && tried < FETCHES => {
+                tried += 1;
+                say(&format!(
+                    "a fetch beside this one had main's name in this repository, so \
+                     main is fetched again: fetch {tried} of at most {FETCHES}"
+                ));
+            }
+            Err(why) if tried > 1 => return Err(format!("{why} (fetched {tried} times)")),
+            other => return other.map(drop),
+        }
+    }
+}
+
 /// Origin's main as it is now.
 fn mains_head() -> Result<String, String> {
-    git(&["fetch", "--quiet", "origin", "main"])?;
-    let main = git(&["rev-parse", "refs/remotes/origin/main"])?;
+    mains_head_in(Path::new("."))
+}
+
+/// [`mains_head`], of the repository `repo` is in.
+fn mains_head_in(repo: &Path) -> Result<String, String> {
+    let fetch = || crate::git_at(repo, &["fetch", "--quiet", "origin", "main"]);
+    fetched_with(&fetch, &|line| eprintln!("merge-net: {line}"))?;
+    let main = crate::git_at(repo, &["rev-parse", "refs/remotes/origin/main"])?;
     // Nix is handed main to read, and what merges into it.
-    super::partial::fetched(Path::new("."), &main);
+    super::partial::fetched(repo, &main);
     Ok(main)
 }
 
@@ -187,6 +233,82 @@ pub fn left_to_merge(head: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_fetch_that_lost_the_names_lock_is_made_again_and_any_other_failure_said() {
+        // What git said to the ask that lost, on 9 December.
+        let lost = "git fetch --quiet origin main failed: error: cannot lock ref \
+                    'refs/remotes/origin/main': is at b404c026 but expected 68ebc000";
+        // A name git can't lock for a cause that never clears.
+        let stuck = "error: cannot lock ref 'refs/remotes/origin/main/x': \
+                     'refs/remotes/origin/main' exists; cannot create it";
+        let fetched = |fails: usize, why: &str| {
+            let (made, said) = (RefCell::new(0), RefCell::new(0));
+            let fetch = || {
+                *made.borrow_mut() += 1;
+                if *made.borrow() > fails {
+                    Ok(String::new())
+                } else {
+                    Err(why.to_owned())
+                }
+            };
+            let came = fetched_with(&fetch, &|_| *said.borrow_mut() += 1);
+            (came, made.into_inner(), said.into_inner())
+        };
+        assert_eq!(
+            [fetched(0, lost), fetched(1, lost), fetched(2, lost)],
+            [(Ok(()), 1, 0), (Ok(()), 2, 1), (Ok(()), 3, 2)],
+            "a fetch that lost the lock of main's name to one beside it wasn't made \
+             again, or that wasn't said, or one that passed was"
+        );
+        assert_eq!(
+            [fetched(3, lost), fetched(1, stuck)],
+            [
+                (Err(format!("{lost} (fetched 3 times)")), FETCHES, 2),
+                (Err(stuck.to_owned()), 1, 0)
+            ],
+            "a fetch that kept losing the lock was made without end or its failure \
+             didn't say how often, or a name git can never lock was fetched again"
+        );
+    }
+
+    #[test]
+    fn main_is_fetched_again_where_gits_own_words_say_its_names_lock_is_held() {
+        use crate::tests::{git_in, scratch};
+        let from = scratch("fetch-lock");
+        let put = |words: &str| {
+            std::fs::write(from.join("w"), words).unwrap();
+            git_in(&from, &["add", "w"]);
+            git_in(&from, &["commit", "-qm", words.trim()]);
+            git_in(&from, &["rev-parse", "HEAD"])
+        };
+        put("one\n");
+        let clone = from.with_extension("clone");
+        let _ = std::fs::remove_dir_all(&clone);
+        let to = clone.to_str().unwrap();
+        git_in(&from, &["clone", "-q", from.to_str().unwrap(), to]);
+        let main = put("two\n");
+        // A fetch beside this one, part way: the lock of main's name.
+        let lock = clone.join(".git/refs/remotes/origin/main.lock");
+        std::fs::create_dir_all(lock.parent().unwrap()).unwrap();
+        std::fs::write(&lock, "").unwrap();
+        let held = mains_head_in(&clone);
+        std::fs::remove_file(&lock).unwrap();
+        let free = mains_head_in(&clone);
+        let _ = std::fs::remove_dir_all(&from);
+        let _ = std::fs::remove_dir_all(&clone);
+        assert!(
+            held.as_ref()
+                .is_err_and(|why| lost_lock(why) && why.ends_with("(fetched 3 times)")),
+            "what git itself says of a name whose lock is held isn't read as a lock \
+             lost, or main wasn't fetched again for it: {held:?}"
+        );
+        assert_eq!(
+            free,
+            Ok(main),
+            "main wasn't read as origin has it once the name's lock was free"
+        );
+    }
 
     #[test]
     fn a_ready_head_is_told_nothing_queued_it() {
