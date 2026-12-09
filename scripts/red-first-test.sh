@@ -1775,6 +1775,24 @@ commit 'test(src): pin that it is plain'
 expect 1 named-twice-base named-twice \
   "src/bare.rs line 2 of main's code here names a file for the compiler with no string" \
   "a name with another under it before any string sets every pin aside"
+# Asked only what a commit's Rust names, each such line is said of
+# the commit named, whatever is checked out, with no change to judge
+# and no cargo to run; a commit with none ends well, saying so, and
+# one asked of no commit is told to name one:
+RED_FIRST_CARGO="${work}/no-such-cargo" expect 1 --reads named-far-base \
+  "src/bare.rs line 2 names a file for the compiler with no string on that line or the two" \
+  "asked what a commit's Rust names, a name whose string stands too far under it is said"
+expect 1 --reads named-last-base \
+  "src/bare.rs line 2 names a file for the compiler with no string on that line or the two" \
+  "asked what a commit's Rust names, a name whose file ends before its string is said"
+expect 1 --reads named-twice-base \
+  "src/bare.rs line 2 names a file for the compiler with no string on that line or the two" \
+  "asked what a commit's Rust names, a name with another under it before any string is said"
+RED_FIRST_CARGO="${work}/no-such-cargo" expect 0 --reads main \
+  "No line of Rust at" \
+  "asked what a commit's Rust names, one that names no file ends well, whatever is checked out"
+expect 1 --reads "" "Name the commit: red-first.sh BASE HEAD | red-first.sh --reads COMMIT" \
+  "asked what a commit's Rust names of no commit, it says how it is asked"
 # A string that stands before a second name on its line is the
 # first name's own, and each is read:
 git checkout -q -b named-beside-base main
@@ -1789,6 +1807,8 @@ add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
 expect 0 named-beside-base named-beside "the change, 1 pin, touches tests alone" \
   "a string before a second name on its line is the first name's"
+expect 0 --reads named-beside-base "No line of Rust at" \
+  "asked what a commit's Rust names, one whose every name has its string ends well"
 git checkout -q -b named-beside-touched named-beside-base
 echo 'more words' > tests/two.txt
 commit 'test(two): more words'
