@@ -3396,3 +3396,39 @@ async fn a_done_file_the_list_of_locks_names_no_holder_of_is_left_as_a_carrys() 
         );
     }
 }
+
+// Three keepers' row of 9 December 2026: the name the system gives a
+// process is its program file's, cut at fifteen bytes, so a mycelium
+// installed under another file's name, as a wrapper leaves it, read
+// as no carry's, and its session would have been started here while
+// that carry held its done file. One whose name holds mycelium's, or
+// is the name this node's own process runs under, is left as a
+// carry's.
+#[tokio::test]
+async fn a_done_file_held_under_a_wrapped_name_or_the_nodes_own_is_left_as_a_carrys() {
+    let own = std::process::id();
+    let cases: [(&[(u32, &str)], &str); 2] = [
+        (
+            &[(4245, ".mycelium-wrapp")],
+            "process 4245 (.mycelium-wrapp), a program of mycelium's name",
+        ),
+        (
+            &[(4246, "heron"), (own, "heron")],
+            "process 4246 (heron), a program of this node's own name",
+        ),
+    ];
+    for (programs, named) in cases {
+        let holder = programs[0].0;
+        let listed = move |stands| lock_listed(holder, stands);
+        let (told, said) = Box::pin(left_held(listed, programs)).await;
+        assert!(told.contains(LEFT_TO_A_CARRY), "{named}: {told}");
+        let words = format!(
+            "is held by {named}, so it is left as a carry's; where it is none, ending that \
+             process lets the hold go"
+        );
+        assert!(
+            said.iter().any(|line| line.ends_with(&words)),
+            "{words}: {said:?}"
+        );
+    }
+}
