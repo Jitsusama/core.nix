@@ -9960,14 +9960,19 @@ session that runs, goes by an address and declares a subject. This
 machine's own comes first: a session living elsewhere stands by no
 name a holder of this machine's lists, its own address or another,
 so no machine stands such a name among a subject's fits with other
-subjects or another count. Of the holders elsewhere that go by one
-address, the one kept is the first by its machine's name and then by
-its id. A session that declares nothing, or has ended, unseats none.
-So lanes of one quest on two machines, which share the quest's code
-as their address, each hold their subjects: where the session here
-declares none, the lane elsewhere stands by the code, counted as its
-own machine says. A need for its subject is then sent to a name a
-session here answers to as well.
+subjects. Its count is what this node heard under the names it
+lists, and a name a session elsewhere lists takes none of that; what
+a session elsewhere says under the holder's own address is counted
+as the holder's, since a tie names a cell by its address alone. Of
+the holders elsewhere that go by one address, the one kept is the
+first by its machine's name and then by its id. A session that
+declares nothing, or has ended or parked, unseats none. So of lanes
+of one quest on two machines, which share the quest's code as their
+address, one holds the code: the lane here where it runs and
+declares a subject, and then the lane elsewhere holds no hub on
+this node; else the lane elsewhere, counted as its own machine says
+where it says. A need for its subject is then sent to a name a
+session here answers to as well, and one parked here is woken by it.
 It is the machine's own
 word of its own cells, as all it says of itself is, and moves nothing
 but where a need is sent first: a machine that says a false count
@@ -18217,6 +18222,13 @@ one. A cell is named by its session's own address wherever it goes by
 another, and otherwise as said, uppercase. A name a presence lists
 that is no address, letters and digits alone, names no cell, so no
 session's talk is told as a receptor's or a receptor's as its own.
+A session's own address names itself whatever another session
+lists, and a name several sessions list is the first's to list it,
+this machine's sessions read before another's and each by its id:
+a presence lists what it likes, so one that lists a cell's name is
+not told that cell's talk. Sessions that share an address are one
+cell to the tie kind all the same, so what any of them says is that
+cell's talk.
 A session's own address is the first name its presence lists that
 is an address: a name that is none is passed over where the node
 reads the presence, so a session goes by none in a tie, in a cell's
