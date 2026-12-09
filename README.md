@@ -56,10 +56,11 @@ The harness mesh's messages and presence, carried between machines:
   which runs SSH there and runs it again each time the link drops,
   putting back the terminal modes the program there left set, waiting
   a second, then twice as long each time up to 30, and saying as each
-  try begins when the link was lost and which try it is
-  (`Lost the link to <MACHINE> at <HH:MM:SS>. Trying again (try <N>);
-  Ctrl+C closes this window.`), so what a failed try said can be read
-  through the wait after it. It ends as the join there ends, with its
+  try begins, on two short rows, when the link was lost and which try
+  it is (`Lost the link to <MACHINE> at <HH:MM:SS>.` and `Trying again
+  (try <N>). Ctrl+C closes this window.`), so what a failed try said
+  can be read through the wait after it. It ends as the join there
+  ends, with its
   code; with 0 once the node says the session has ended; and with 130
   on Ctrl+C, so a window outlives a dropped link rather than closing.
   A machine reached through a provider's program is joined the same,

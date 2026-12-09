@@ -91,9 +91,10 @@ fn asked(dir: &Path) -> String {
 const LOST: &str = "Lost the link to skiff at ";
 
 /// The line a join keeps of a link to skiff it lost, at the try
-/// numbered `tries` since, the time of day it says blanked.
+/// numbered `tries` since, the time of day it says blanked and its
+/// two rows a new line apart.
 fn lost(tries: u32) -> String {
-    format!("{LOST}HH:MM:SS. Trying again (try {tries}); Ctrl+C closes this window.")
+    format!("{LOST}HH:MM:SS.\nTrying again (try {tries}). Ctrl+C closes this window.")
 }
 
 /// `said` with the time of day blanked in each line a join keeps of a
@@ -523,8 +524,8 @@ fn a_window_is_moved_up_whenever_it_is_taller_than_it_was_last_moved_up_at() {
 
 // A terminal that says no height can't be told how far to move up
 // what it shows, and clearing it would erase that. There the line is
-// said as it is where no terminal reads it: a line of its own each
-// try, on a row cleared from its left edge, and ended. The terminal
+// said as it is where no terminal reads it: its two rows anew each
+// try, each on a row cleared from its left edge and ended. The terminal
 // is told to say none, so the case is its own whatever height a new
 // one says.
 #[test]
@@ -547,9 +548,21 @@ fn a_terminal_that_says_no_height_is_said_the_line_of_a_lost_link_anew_each_try(
             before.ends_with("\r\u{1b}[K") && !before.contains(CLEARED),
             "on a row cleared from its left edge, and nothing else cleared: {before:?}"
         );
-        let line = window.said_before("\n").expect("the line is ended");
+        let when = window.said_before("\n").expect("its first row is ended");
+        let between = window.said_before("Trying again");
         assert_eq!(
-            clockless(&format!("{LOST}{}", line.trim_end_matches('\r'))),
+            between.as_deref(),
+            Some("\r\u{1b}[K"),
+            "its second row on a row cleared from its left edge too"
+        );
+        let counts = window.said_before("\n").expect("its second row is ended");
+        let line = format!(
+            "{LOST}{}\nTrying again{}",
+            when.trim_end_matches('\r'),
+            counts.trim_end_matches('\r')
+        );
+        assert_eq!(
+            clockless(&line),
             lost(tries),
             "the line whole, counting the try"
         );

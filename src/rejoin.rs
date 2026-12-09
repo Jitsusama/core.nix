@@ -22,8 +22,9 @@
 //! had a session no terminal ever joined read as joined, and as a
 //! window lost once its hold here ended (9 December 2026).
 //!
-//! While a link is down the join keeps one line of it ([`Lost`]):
-//! when the link was lost, and the tries since, which count. Where a
+//! While a link is down the join keeps one line of it ([`Lost`]), on
+//! two short rows so neither wraps: when the link was lost, and the
+//! tries since, which count. Where a
 //! terminal shows it, what the window showed is moved up whole and
 //! the line is kept alone at the window's top, all beneath it cleared
 //! as each try begins, so what a try says, SSH or a program that makes
@@ -170,7 +171,7 @@ fn over_ssh_with(mut words: Vec<String>, options: &[&str]) -> Vec<String> {
 const WHOLE: &str = "\x1b[?6l\x1b[r\x1b[m";
 
 /// A link to a machine lost and tried for again, as the one line a
-/// join keeps of it says.
+/// join keeps of it says, on two rows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Lost {
     /// The machine the link went to.
@@ -186,14 +187,19 @@ pub struct Lost {
 }
 
 impl Lost {
-    /// The line, whole.
+    /// The line's two rows: when the link was lost, then which try
+    /// this is and what closes the window. As one row they are 84
+    /// columns with a machine's name of five letters and wrapped in
+    /// most windows, and a room's name is 34: two rows on purpose
+    /// read whole where a wrap breaks a word wherever the window
+    /// ends.
     #[must_use]
-    pub fn said(&self) -> String {
+    pub fn rows(&self) -> [String; 2] {
         let Self { on, at, tries, .. } = self;
-        format!(
-            "Lost the link to {on} at {at}. Trying again (try {tries}); Ctrl+C closes \
-             this window."
-        )
+        [
+            format!("Lost the link to {on} at {at}."),
+            format!("Trying again (try {tries}). Ctrl+C closes this window."),
+        ]
     }
 
     /// What keeps the line alone at the top of a terminal `rows` high,
@@ -226,8 +232,10 @@ impl Lost {
         } else {
             String::new()
         };
-        let line = crate::declared::controls_escaped(&self.said());
-        Some(format!("{WHOLE}{up}\x1b[H\x1b[J{line}\r\n"))
+        let [lost, trying] = self
+            .rows()
+            .map(|row| crate::declared::controls_escaped(&row));
+        Some(format!("{WHOLE}{up}\x1b[H\x1b[J{lost}\r\n{trying}\r\n"))
     }
 }
 
@@ -1514,8 +1522,8 @@ impl Joining for Over {
             Some(kept) => crate::lines::to_terminal(&kept),
             // Nothing is kept in place where no terminal reads it, or
             // one that says no height, which can't be told how far to
-            // move up what it shows: a line of its own a try.
-            None => self.say(&lost.said()),
+            // move up what it shows: its two rows said anew each try.
+            None => lost.rows().iter().for_each(|row| self.say(row)),
         }
     }
 
@@ -1871,7 +1879,7 @@ mod tests {
 
         fn counts(&mut self, lost: &mut Lost) {
             self.counted.push(Instant::now());
-            self.say(&lost.said());
+            self.say(&lost.rows().join("\n"));
         }
 
         fn stays(&self, _code: i32) -> bool {
@@ -1898,11 +1906,12 @@ mod tests {
     }
 
     /// The one line a join keeps of a link to skiff it lost `at`
-    /// seconds into its test, at the try numbered `tries` since.
+    /// seconds into its test, at the try numbered `tries` since, its
+    /// two rows a new line apart.
     fn lost(at: u64, tries: u32) -> String {
         format!(
-            "Lost the link to skiff at 00:00:{at:02}. Trying again (try {tries}); \
-             Ctrl+C closes this window."
+            "Lost the link to skiff at 00:00:{at:02}.\n\
+             Trying again (try {tries}). Ctrl+C closes this window."
         )
     }
 
@@ -2161,10 +2170,10 @@ mod tests {
         assert_eq!(ended.expect("it ends"), 0, "its session ended");
         let lost: Vec<&str> = (joining.said.iter())
             .filter_map(|line| line.strip_prefix("Lost the link to skiff at "))
-            .filter_map(|line| line.split_once(". ").map(|(_, counted)| counted))
+            .filter_map(|line| line.split_once(".\n").map(|(_, counted)| counted))
             .collect();
         assert_eq!(
-            lost, ["Trying again (try 1); Ctrl+C closes this window."; 2],
+            lost, ["Trying again (try 1). Ctrl+C closes this window."; 2],
             "a link lost before the window stayed and one lost after, each its first try"
         );
     }
