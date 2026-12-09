@@ -144,6 +144,35 @@ async fn a_presence_whose_session_reads_as_a_sources_name_is_refused() {
     node.await.expect("the node's task").expect("the node ends");
 }
 
+// Only an id that holds `@` reached those words (our round 000064
+// F2, F7, F11, F16): one that opens `receptor:` or holds a letter
+// outside ASCII was refused a line earlier as no file's name, in
+// words that told the caller an `@` would do.
+#[tokio::test]
+async fn an_id_that_opens_as_a_receptor_or_leaves_ascii_is_refused_as_a_sources_name() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, worker_beside(dir.path(), own_uid()));
+    tokio::task::spawn_blocking(move || {
+        for session in ["receptor:kelp", "Receptor:kelp", "k\u{e9}lp"] {
+            let said = json!({"Presence": {"presence": presence(session, "7WRKR1")}});
+            let refused = Client::connect(&worker).ask(&said);
+            assert!(
+                refused["Err"]
+                    .as_str()
+                    .is_some_and(|why| why.contains("a source's name")),
+                "{session}: {refused}"
+            );
+        }
+    })
+    .await
+    .expect("the worker's run");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
 // Our round on the change (F24): under another machine's file the
 // presence was refused by the name check, before the store was asked,
 // so the hold stood and the connection went on speaking as a session
