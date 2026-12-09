@@ -8,6 +8,14 @@
 # machine is sent, so that record reads every open quest without being
 # given one more.
 #
+# With them it lists what the person said to sessions on this machine
+# these last three days, from the record the harness keeps of it as each
+# line is read: when, to which session and quest, and the words, cut as a
+# plan's line is and held back as one is. A plan holds only the asks a
+# session wrote down; this is how that record learns of one said to a
+# quest no session works on any more. Only a line said to an open quest
+# listed with its lines is written; any other is counted, under why.
+#
 # It is a program a timer runs, with no daemon. It reads files alone and
 # asks no node anything, and a pass after the first reads only the files
 # that moved, so it costs the account a fraction of a second an hour.
@@ -50,6 +58,10 @@ let
   inherit (config.jitsusama.open-quests) into;
   package = pkgs.callPackage ./package.nix { };
   quests = "${config.xdg.dataHome}/pi/agentic-harness.pi/quest-workflow/quests";
+  # Where the harness keeps each line the person said, a file a day. An
+  # account whose harness keeps none yet has no such folder, which the
+  # list says and no pass fails on.
+  said = "${config.xdg.stateHome}/pi/agentic-harness.pi/own-lines";
   # Where the account's local sites keep their documents, on an account
   # that serves them (modules/local-sites): the record's page is one.
   sites = config.jitsusama.local-sites or { };
@@ -75,6 +87,8 @@ let
             quests
             "--into"
             into
+            "--lines"
+            said
           ]
         } --seen %S/open-quests/seen.json";
         Slice = "background.slice";
@@ -216,8 +230,15 @@ in
       quests under 200 KiB, and `open-quests-ended-a.json`, the ids of
       the quests that have ended. A quest marked `documents: home` gets
       its id and a count alone, and a line holding something shaped like
-      a secret is counted and its words withheld. The folder must be
-      there already. Left unset, nothing is written and no timer is
+      a secret is counted and its words withheld. With them go
+      `open-quests-lines-a-00.json` and on, named by the index's
+      `lines`: what the person said to sessions on this machine these
+      last three days, as the harness records it, each with when, its
+      session, quest and machine and its words, cut and withheld as a
+      plan's are. Only what was said to an open quest listed with its
+      own lines is written; what was said to no quest, to a quest
+      marked `documents: home` or to one that has ended is counted.
+      The folder must be there already. Left unset, nothing is written and no timer is
       laid; set and then unset, the last list stays where it was, its
       `at` no longer moving. Linux alone: on a Mac nothing is written.
 
