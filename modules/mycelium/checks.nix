@@ -6595,7 +6595,42 @@ onLinux {
           # the end's `lent` or `keeps_copies` of `Homed`:
           # they are to be read again at a lock that changes
           # either, or `Reached::by`. What else that lock
-          # changes in the node was not read. What
+          # changes in the node was not read. At 30b97ba2,
+          # the lock core took after fd9bbbe6,
+          # src/link/dial.rs, src/link/hands.rs, src/main.rs
+          # and every file of src/lend are unchanged, and
+          # src/link/mod.rs changes above its tests in two
+          # comments of `run_paced` and no other line, so
+          # `pinned`, `lends_to`, `lend_beside`, `lend_here`,
+          # `handing_through`, `let_in`, `admitted` and
+          # `keeps_shown` are the same line for line, as is
+          # `dialled` of src/node/mod.rs. The two searches,
+          # made again there, find the lines they found at
+          # fd9bbbe6 and no other, and the four lines of
+          # src/node/mod.rs above its tests that say
+          # `dialled(` are the same, each the same.
+          # src/link/at_rest.rs and src/node/rested.rs
+          # change, read in each line they change above
+          # their tests: `dial` drops a machine's rest and
+          # one asked of it under one guard, and keeps for
+          # sixty seconds that it took a machine out of its
+          # rest; `waits_on`, which comes in there, answers
+          # as `dial` does or true within those seconds, and
+          # `dialled` and `start_awaits` of
+          # src/node/rested.rs ask it where they asked
+          # `dial`. Where nothing rested `dial` answers
+          # false as before and keeps nothing, so `waits_on`
+          # answers false there too. A rest is asked in one
+          # line outside the tests still, in `rest_look`,
+          # which with `rest_links` is the same line for
+          # line. `keep_linked` of src/node/mod.rs changes,
+          # read: it hears a rest before its link's end,
+          # each way marks the machine as it drops what it
+          # kept, and a rest that can't be marked is taken
+          # back by `dial`; no line of it asks a rest. What
+          # else that lock changes in the node is said, as
+          # far as it was read, in the record over
+          # `frame Start`. What
           # else is held is which calls hand the
           # word as true unasked: the test's answer below and the
           # two read after it, each from the last line of the
@@ -10141,7 +10176,15 @@ onLinux {
         # its sender's presence, as its wait ends. The count
         # is kept in the end's memory alone, nothing of it
         # on disk: an end killed before it says its count
-        # loses it, and a lock taken back leaves none.
+        # loses it, and a lock taken back leaves none. At
+        # 30b97ba2, the lock after that, src/link/mod.rs
+        # changes above its tests in two comments of
+        # `run_paced` and no other line, so `speaks_as`,
+        # `holds_name`, `long_gone`, `let_go_unnamed`,
+        # `hear_ended`, `message_refused`, the comment of
+        # `Housed` and `Housed` itself are the same line
+        # for line, and src/link/last_words.rs and
+        # src/link/other_words.rs are unchanged.
         # Not read: how
         # long the store keeps a session as gone, a
         # week by that comment, and how many; what writes a
@@ -10157,8 +10200,8 @@ onLinux {
         # of its sayer, the far end judging it afresh, and
         # which changes again at 1a6767d9, with the runs of
         # src/link/mod.rs that say such lines again, and is
-        # unchanged at 0a260dcc, at e677cd1b and at
-        # fd9bbbe6. When an
+        # unchanged at 0a260dcc, at e677cd1b, at fd9bbbe6
+        # and at 30b97ba2. When an
         # end takes this turns on where it runs. By the comment
         # of `Housed` in src/link/mod.rs, the same at
         # 2e5b12ae, the lock before it and 1a6767d9, an end
@@ -10498,7 +10541,65 @@ onLinux {
         # whose lending's end can't be read as a time. It
         # adds no machine to those a session may be carried
         # to. Not read: the tests, and what else that lock
-        # changes in the node.
+        # changes in the node. At 30b97ba2, the lock core
+        # took after fd9bbbe6, `carried_back`,
+        # `asks_no_carry_back`, `starts_nowhere_back`,
+        # `answer_back` and `names_its_own` are the same
+        # line for line, and src/share/asked_back.rs and
+        # src/share/ledger.rs are unchanged.
+        # src/carry/mod.rs changes, read in each line it
+        # changes above its tests: a carry that failed at
+        # its start step, every start it asked answered
+        # nowhere by this node's own placement and none
+        # gone to a link, is kept failed at a step of its
+        # own (`START_UNSENT`), for which `asked_no_start`
+        # answers true, so its session may run here again;
+        # a cell is said that step as the start step; and
+        # what is said of a failed step ends in a full
+        # stop. `sibling_arrival`, `ordered_arrival` and
+        # `unordered_arrival` are the same line for line.
+        # src/carry/ease.rs changes above its tests in a
+        # comment alone. src/node/mod.rs was read in each
+        # line it changes above its tests. For that step:
+        # the node counts what became of each start a
+        # carry it carries on asked (`CarryStarts`), and
+        # starts the session here again only where the
+        # harness it ran under said it believes the step
+        # (`opens_on`, by `carryFailedSteps` of its
+        # presence, kept on the carry's line). Beside it:
+        # a carry the node makes to ease itself is
+        # refused, before it is kept, to a machine that
+        # holds the most sessions it holds (`full_now`); a
+        # carry's arrival is matched within
+        # `ARRIVES_PLACED_WITHIN`; a holder is told where
+        # its session never had a terminal joined
+        # (`never_joined`); an idle lane on another
+        # machine, ended by its hold where this book
+        # started it there, is so only where nothing held
+        # here bears that hold's id; a machine out of
+        # reach whose link this node let rest is said
+        # stopped, with why; and a session that arrived is
+        # heard as its cell where the fold tells it so
+        # (`heard_as`). `carry_back` and `carried_back` of
+        # src/node/mod.rs are the same line for line.
+        # src/share/exchange.rs changes, read in each line
+        # it changes above its tests, all for the machine
+        # that keeps copies but those that make public
+        # four limits of a shared folder, which
+        # tests/written.rs names: a quest is never read as
+        # ended there on that machine's word or silence;
+        # it is said a quest anew as the quest's README
+        # changes; it is answered a file whole however it
+        # asked, and the body read last is judged again
+        # before it is sent (`body_stays`); `a_view_says`
+        # goes by the file on disk, and one gone is said
+        # deleted only once the ledger holds it so; and
+        # the log says once a link the first file a view
+        # names that stays home from it. No file of core
+        # has a dial held to a file of keys, so no link of
+        # a node core starts is that machine's. Not read:
+        # the tests, the other files that lock changes in
+        # src, and what the runs named here call.
         "frame Start"
         "frame Steer"
         "frame Update"
@@ -10700,7 +10801,23 @@ onLinux {
         # more in src/node/arrival.rs, which name a type of
         # that file's own, the cells that stand by session,
         # and not the ask. So no asker more came in since
-        # 1a6767d9. What the answer holds was not read.
+        # 1a6767d9. What the answer holds was not read. At
+        # 30b97ba2, the lock core took after fd9bbbe6:
+        # src/link/stood.rs, src/link/brake.rs,
+        # src/link/moved.rs, src/link/moved/minding.rs and
+        # src/link/carried.rs are unchanged, and `pinned`
+        # is the same line for line. src/link/starts.rs
+        # changes in one line, read: `dialled_first` asks
+        # `waits_on` of src/link/at_rest.rs where it asked
+        # `dial`, so an ask that names a machine within
+        # sixty seconds of its dial out of a rest waits
+        # for the link as the first did; `stood` and
+        # `word` are the same line for line. The search
+        # for an asker more, made again there the same
+        # way, finds at 30b97ba2 the lines it found at
+        # fd9bbbe6 and no other. So no asker more came in
+        # since 1a6767d9. What the answer holds was not
+        # read.
         "frame Stood"
         # Another machine asking that this machine stay on the build it
         # runs, taking none a room beside it passes on, or stop staying:
@@ -10754,7 +10871,9 @@ onLinux {
         # files unchanged, nothing else read again. At
         # fd9bbbe6, the lock core took after e677cd1b, the
         # same again: both files unchanged, nothing else
-        # read again.
+        # read again. At 30b97ba2, the lock core took
+        # after fd9bbbe6, the same: both files unchanged,
+        # nothing else read again.
         "frame Stays"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.
@@ -10874,6 +10993,10 @@ onLinux {
         # of keys, which the record of who a link lends to
         # says of; nothing else said here was read again. At
         # fd9bbbe6, the lock core took after e677cd1b, the
+        # same search finds the same ten lines, each the
+        # same, and src/link/membership.rs is unchanged;
+        # nothing else said here was read again. At
+        # 30b97ba2, the lock core took after fd9bbbe6, the
         # same search finds the same ten lines, each the
         # same, and src/link/membership.rs is unchanged;
         # nothing else said here was read again.
