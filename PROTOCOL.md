@@ -9914,12 +9914,15 @@ this window.`, each quote and backslash of the title behind a
 backslash, runs `WORDS` again at Return, exits 130 at Ctrl+C, whether
 the terminal hands it over as a signal or as a key and whatever the
 join ended with, since closing the window is the person's own
-choice and no failure of the join, and exits with that code
-once its terminal has gone; a terminal the join left answering a
-read at once is waited on for its key. While it stays it asks
-`Sessions` again every 2 seconds, and once they list the session
-`ended` and not parked it says `TITLE has ended.` and exits with
-that code: a home node holds a room's word that a session ended for
+choice and no failure of the join, and exits with the code the join
+ended with once its terminal answers no more, unless the hang-up
+signal a terminal sends as it goes ends it first; a terminal the
+join left answering a read at once, or with nothing where nothing
+is typed, is waited on for its key. While it stays it asks
+`Sessions` again every 2 seconds, hearing a key as it asks as
+between asks, and once they list the session `ended` and not parked
+it says `TITLE has ended.` and exits with the code the join ended
+with: a home node holds a room's word that a session ended for
 20 seconds before carrying it out ([A Link](#a-link)), so a session
 that truly ended is still listed as its window comes to stay. For
 that a join that ends with 0, as one does when its session's

@@ -256,11 +256,15 @@ const CTRL_C: u8 = 3;
 /// passed over: Return, Ctrl+C handed over as a key, or none where
 /// the terminal has gone. A terminal that answers a read at
 /// once though nothing is typed is waited on for its key: a join's
-/// program shares it, and may leave it so.
+/// program shares it, and may leave it so, by its flags or by modes
+/// that read by the character with no least count, which answer
+/// with nothing. One that has gone says so as it is waited on, by
+/// its hang-up.
 fn typed() -> Key {
     use rustix::event::{PollFd, PollFlags, poll};
     use rustix::io::Errno;
     let terminal = rustix::stdio::stdin();
+    let gone = PollFlags::HUP | PollFlags::ERR | PollFlags::NVAL;
     let mut key = [0_u8; 1];
     loop {
         match rustix::io::read(terminal, &mut key[..]) {
@@ -270,14 +274,27 @@ fn typed() -> Key {
                 _ => {}
             },
             Err(Errno::INTR) => {}
-            Err(Errno::AGAIN) => {
+            Ok(_) | Err(Errno::AGAIN) => {
                 let mut typed = [PollFd::new(&terminal, PollFlags::IN)];
-                if !matches!(poll(&mut typed, None), Ok(_) | Err(Errno::INTR)) {
-                    return Key::Gone;
+                match poll(&mut typed, None) {
+                    Ok(_) if typed[0].revents().intersects(gone) => return Key::Gone,
+                    Ok(_) | Err(Errno::INTR) => {}
+                    Err(_) => return Key::Gone,
                 }
             }
-            Ok(_) | Err(_) => return Key::Gone,
+            Err(_) => return Key::Gone,
         }
+    }
+}
+
+/// What `key`, heard at a window that stays on a join that ended
+/// with `ended`, ends the command with: none at Return, which joins
+/// again.
+fn closes(key: Key, ended: u8) -> Option<u8> {
+    match key {
+        Key::Return => None,
+        Key::CtrlC => Some(INTERRUPTED),
+        Key::Gone => Some(ended),
     }
 }
 
@@ -422,8 +439,10 @@ async fn outlives(joining: &mut impl Joining, settles: Duration) -> Option<Strin
 /// it with [`INTERRUPTED`] whatever the try ended with, handed over
 /// as a signal or as a key: closing the window is the person's own
 /// choice, and what started the window must not read it as the
-/// join's failure. A terminal that has gone ends it with the code.
-/// While it stays it
+/// join's failure. A terminal that has gone ends it with the code,
+/// where the hang-up signal it sends as it goes has not ended the
+/// command first. A key is heard while the node is asked as between
+/// asks. While it stays it
 /// asks the node again every `waits.settles`, and ends with the code,
 /// saying so, once the node says the session ended: a home node holds
 /// a room's word of an end before carrying it out, so a session that
@@ -458,16 +477,13 @@ async fn ends_with(
     let mut listed = true;
     loop {
         tokio::select! {
-            key = &mut pressed => match key.unwrap_or(Key::Gone) {
-                Key::Return => return None,
-                Key::CtrlC => return Some(INTERRUPTED),
-                Key::Gone => return Some(ended),
-            },
+            key = &mut pressed => return closes(key.unwrap_or(Key::Gone), ended),
             () = &mut *interrupted => return Some(INTERRUPTED),
             () = tokio::time::sleep(waits.settles) => {}
         }
         let still = tokio::select! {
             still = joining.still() => still,
+            key = &mut pressed => return closes(key.unwrap_or(Key::Gone), ended),
             () = &mut *interrupted => return Some(INTERRUPTED),
         };
         match still {
