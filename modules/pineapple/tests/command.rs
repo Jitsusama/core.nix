@@ -21,6 +21,7 @@ use test_pace::Timed;
 
 mod pause_plan;
 mod shell_written;
+mod typed_resume;
 
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("pineapple-command-{name}-{}", std::process::id()));
@@ -123,100 +124,6 @@ fn it_refuses_a_resume_where_pi_says_it_runs() {
         record(&state)["resumed"],
         Value::Null,
         "the stop still stands"
-    );
-}
-
-#[test]
-fn it_resumes_what_a_scope_names_out_of_pis_reach() {
-    let state = scratch("resumed");
-    let missed = pineapple(&state, &["resume", "pr:example/other#1"], false);
-    let Some(out) = typed_resume_says(&state, "the scoped resume") else {
-        return;
-    };
-    assert!(
-        !missed.status.success(),
-        "a scope naming nothing resumes nothing: {missed:?}"
-    );
-    assert_eq!(
-        record(&state)["resumed"]["by"],
-        "joel",
-        "marked, not removed"
-    );
-    assert_eq!(
-        out, "resumed slack:C1:1.0; agents carry on within a minute\n",
-        "one line, saying every agent carries on where no stop is left standing"
-    );
-    let left = pineapple(&state, &["stops"], false);
-    assert!(
-        String::from_utf8_lossy(&left.stdout).contains("no stop stands"),
-        "nothing stands after: {left:?}"
-    );
-}
-
-/// What a resume of pr:example/shop#12 says under `state`, typed out of
-/// pi's reach; none where this case runs within it, which is checked to
-/// refuse and leave the stop standing.
-fn typed_resume_says(state: &Path, case: &str) -> Option<String> {
-    let under_pi = std::env::var_os("PI_SESSION_ID").is_some() || in_agents_cgroup(case);
-    let said = pineapple(state, &["resume", "pr:example/shop#12"], false);
-    if under_pi {
-        // An agent running this case is under pi, or where only agents
-        // and services run, whatever it clears.
-        assert!(!said.status.success(), "refused under pi: {said:?}");
-        assert_eq!(
-            record(state)["resumed"],
-            Value::Null,
-            "the stop still stands"
-        );
-        return None;
-    }
-    assert!(said.status.success(), "resumes: {said:?}");
-    Some(String::from_utf8_lossy(&said.stdout).into_owned())
-}
-
-#[test]
-fn a_typed_resume_counts_the_narrower_stops_left_standing_in_its_close() {
-    let state = scratch("resumed-beside");
-    fs::write(
-        state.join("pineapple/stops/slack-C2-2.0.json"),
-        json!({
-            "id": "slack:C2:2.0",
-            "shadow": false,
-            "said_by": "U0OTHER001",
-            "where": "https://example.slack.com/archives/C2/p2",
-            "reaches": ["pr:example/shop#13"],
-            "resumed": null,
-        })
-        .to_string(),
-    )
-    .expect("a second stop is written");
-    let Some(out) = typed_resume_says(&state, "the resume beside a narrower stop") else {
-        return;
-    };
-    assert_eq!(
-        out,
-        "resumed slack:C1:1.0; 1 other stop still stands, so what it names stays stopped; \
-         other agents carry on within a minute\n",
-        "the command reads what stands beside what it resumed, and says so"
-    );
-}
-
-#[test]
-fn a_typed_resume_names_the_stops_whose_refused_starts_it_doesnt_let_go() {
-    let state = scratch("resumed-refused-here");
-    for mark in ["slack-C1-1.0.stopped", "slack-C1-1.0.stopped-work"] {
-        fs::write(state.join("pineapple/stops").join(mark), "").expect("a mark is written");
-    }
-    let Some(out) = typed_resume_says(&state, "the resume of a stop given this machine") else {
-        return;
-    };
-    assert_eq!(
-        out,
-        "resumed slack:C1:1.0; agents' starts refused here by slack:C1:1.0 and \
-         slack:C1:1.0 (in work) aren't let go by this resume, only by one where the stop \
-         was said or by mycelium starts resume, with --realm for a realm named; other \
-         agents carry on within a minute\n",
-        "the command reads the marks beside the record in the stops' folder it resumed in"
     );
 }
 

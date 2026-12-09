@@ -419,7 +419,7 @@ fn a_resumed_stop_past_a_lock_held_for_reading_is_undone_and_its_unwritten_mark_
                 unplanned: None,
                 refused: &[],
                 stands: None,
-                beside: pause::typed::Beside::default(),
+                beside: &pause::typed::Beside::default(),
                 unkept: None,
             })
         },

@@ -102,10 +102,13 @@ pub enum Missed<'a> {
 }
 
 impl Unread {
-    /// Whether anything went unread, so a stop may stand unseen.
+    /// What went unread first, so a stop may stand unseen, and why:
+    /// the folder, or else a record by its file's name.
     #[must_use]
-    pub fn any(&self) -> bool {
-        self.folder.is_some() || !self.records.is_empty()
+    pub fn first(&self) -> Option<(Option<&str>, &io::Error)> {
+        let record = self.records.first();
+        let record = record.map(|(stem, why)| (Some(stem.as_str()), why));
+        self.folder.as_ref().map(|why| (None, why)).or(record)
     }
 
     /// What went unread of the record kept under the file name

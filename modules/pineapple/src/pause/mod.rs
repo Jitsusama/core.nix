@@ -484,6 +484,11 @@ pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
     } else {
         ""
     };
+    // A look undoes nothing while one stop's record is unread or
+    // reads as standing, so no step beside such a one is tried either.
+    let held = took
+        .iter()
+        .any(|one| one.failed.iter().any(|step| undoing::may_stand(step)));
     let mut unasked: Vec<(&str, Option<&str>)> = Vec::new();
     for one in took.iter().filter(|one| !one.failed.is_empty()) {
         if one.failed == [undoing::NO_RECORD] {
@@ -501,6 +506,8 @@ pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
         let waits = one.failed.iter().any(|step| undoing::may_stand(step));
         let so = if waits && act == "resuming" {
             ", tried again once that record reads as resumed"
+        } else if held && act == "resuming" {
+            ", not tried again while a stop's record here is unread or reads as standing"
         } else if one.recorded || act != "stopping" {
             after
         } else if !one.reached {
@@ -550,7 +557,12 @@ pub fn refused_again(realms: &[String]) -> String {
 /// and whose pause isn't undone.
 #[must_use]
 pub fn stands(state: &Path) -> Option<String> {
-    let standing = standing_ids(state);
+    stands_among(state, &standing_ids(state))
+}
+
+/// As [`stands`], of the stops `standing` by id, for whoever has read
+/// them already and would have one read say all it says.
+fn stands_among(state: &Path, standing: &[String]) -> Option<String> {
     pauses(state)
         .into_iter()
         .filter(|(_, paused)| paused["undone"].is_null())

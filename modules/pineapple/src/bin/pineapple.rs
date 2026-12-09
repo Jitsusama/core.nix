@@ -529,8 +529,7 @@ fn resume(context: &terminal_kit::Context, scope: &str) -> Result<(), Failure> {
             } else {
                 Vec::new()
             };
-            let stands = pause::typed::stop_on_everything(&state());
-            let beside = pause::typed::beside(&state());
+            let (stands, beside) = pause::typed::after(&state());
             let refused = pause::typed::refused_here(&folder(), &resumed);
             context.say(&pause::typed::line(&pause::typed::Typed {
                 resumed: &resumed,
@@ -539,7 +538,7 @@ fn resume(context: &terminal_kit::Context, scope: &str) -> Result<(), Failure> {
                 unplanned: unplanned.as_deref(),
                 refused: &refused,
                 stands: stands.as_deref(),
-                beside,
+                beside: &beside,
                 unkept: unkept.as_deref(),
             }))
         }
