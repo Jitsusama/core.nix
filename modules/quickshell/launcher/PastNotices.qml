@@ -537,9 +537,18 @@ Provider {
     function search(typed) {
         const words = Fuzzy.words(typed);
         const asked = words.join(" ");
-        answers.wanted = asked;
         const kept = answers.kept.find(one => one.words === asked
             && one.at === mixed.placings) ?? null;
+        // A listing from a kept answer asks nothing, so it leaves the wanted
+        // words be while their ask is out. The launcher's refresh lists the
+        // words last listed, not a held key's: moved to them, the key's own
+        // answer was said as dropped, which ends no held key's wait, and the
+        // key waited out its bound with its answer come (a council,
+        // 2026-12-09). Typed back to kept words, `awaits` has moved it by
+        // then; where no key could be held, so nothing asked `awaits`, that
+        // ask's answer is said as found and what's typed is listed once more.
+        if (kept === null || !(answers.wanted in answers.asking))
+            answers.wanted = asked;
         if (kept === null) {
             searchAsked(asked);
             return { rows: [], grade: 3 };
@@ -579,7 +588,8 @@ Provider {
     // placings when it was asked, so one from before a change is asked
     // again, with the rows it found that the place doesn't serve and those
     // made of them; the words being asked, with theirs; and the words
-    // searched last, the only ones an answer is worth searching again for.
+    // searched last, the only ones an answer is worth searching again for
+    // (`wanted`; a listing from a kept answer leaves them be, `search`).
     // The last few, so typing back over what was typed finds it at once.
     // `told` is the wanted words an ending has spoken for since a wait last
     // began (Awaited.js's endSays), or null.

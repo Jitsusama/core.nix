@@ -543,7 +543,10 @@ ShellRoot {
             oneRead();
     }
     // The daemon's answer to a search come, the words it answered.
+    // How many answers the notices said found more.
+    property int saidFound: 0
     function heardFound() {
+        saidFound += 1;
         if (waiting === "notice searched")
             noticeFound();
         else if (waiting === "notice 1 searched")
@@ -936,6 +939,27 @@ ShellRoot {
                 waitsAnew === true && keptBack === false
                     && JSON.stringify(dropped.slice(droppedBefore)) === "[true]",
                 JSON.stringify([waitsAnew, keptBack, dropped.slice(droppedBefore)]));
+            // A refresh lists the words last listed, inside the wait of a key typed on
+            // from them. Listed from a kept answer it asks nothing, and the key's words
+            // stay the ones wanted: moved to the refresh's, the key's own answer was
+            // said as dropped, which ends no held key's wait, so the key waited out its
+            // bound with its answer come (a council, 2026-12-09).
+            pastNotices.answers.asking.parx = placed;
+            const heldWaits = pastNotices.awaits("parx");
+            const relisted = pastNotices.search("parcel").rows.length;
+            const foundBefore = saidFound;
+            const droppedThen = dropped.length;
+            pastNotices.searchAnswered("parx", { keys: [] });
+            expect("a refresh listing kept words leaves a held key's answer said as found",
+                heldWaits === true && relisted === 1 && saidFound === foundBefore + 1
+                    && dropped.length === droppedThen,
+                JSON.stringify([heldWaits, relisted, saidFound - foundBefore,
+                    dropped.slice(droppedThen)]));
+            // With no ask of the wanted words out, a listing of kept words is what's
+            // wanted from then, as any search's words are.
+            pastNotices.search("parcel");
+            expect("kept words listed with nothing out are the words wanted",
+                pastNotices.answers.wanted === "parcel", pastNotices.answers.wanted);
         }))
             historyPastPage();
     }
