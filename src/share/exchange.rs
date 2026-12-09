@@ -8714,10 +8714,13 @@ impl Exchange {
     /// time say, and names each in `changed` so this look judges it
     /// again: one written again is said as the disk holds it, and
     /// one come back to what the ledger held is said as it was. One
-    /// that can't be read now is left as it is held, and stays home
-    /// as any such file does. Where the ledger can't be held or kept
-    /// they wait for the next look, and where the quest is shared no
-    /// longer they are let go.
+    /// that can't be read now is left as it is held and is owed to
+    /// the look after, and so until it can. A record that waits to
+    /// move aside is neither read nor said, so none of its files is
+    /// entered and they are let go. Where the ledger can't be held
+    /// or kept they all wait for the next look, and where the quest
+    /// is shared no longer, or stops ([`Self::stopped`]), they are
+    /// let go.
     fn late_entered(
         &mut self,
         ledgers: &Ledgers,
@@ -8729,25 +8732,38 @@ impl Exchange {
         let Some(late) = late else {
             return Ok(ledger);
         };
-        let enter = || -> io::Result<Option<Arc<Ledger>>> {
+        let enter = || -> io::Result<Option<(Arc<Ledger>, BTreeSet<String>)>> {
             let mut held = ledgers.hold(id)?;
             if !ledgers.shares(id) {
                 return Ok(None);
             }
             let quest = self.quest(id, &held.ledger);
-            let mut entered = false;
-            for shared in late.iter().filter_map(|key| shared_of(key)) {
-                let sight = held.ledger.rescan_one(&quest, &shared, &self.machine);
-                entered |= !matches!(sight, Ok(Sight::Same) | Err(_));
+            let (mut entered, mut unread) = (false, BTreeSet::new());
+            for key in &late {
+                let read = shared_of(key)
+                    .filter(|shared| !(held.ledger.aside && shared.place == Place::Record));
+                let Some(shared) = read else {
+                    continue;
+                };
+                match held.ledger.rescan_one(&quest, &shared, &self.machine) {
+                    Ok(Sight::Same) => {}
+                    Ok(_) => entered = true,
+                    Err(_) => {
+                        unread.insert(key.clone());
+                    }
+                }
             }
             if entered {
                 held.keep()?;
             }
-            Ok(Some(Arc::new(held.ledger)))
+            Ok(Some((Arc::new(held.ledger), unread)))
         };
         match enter() {
-            Ok(Some(kept)) => {
+            Ok(Some((kept, unread))) => {
                 changed.extend(late);
+                if let (false, Some(keeper)) = (unread.is_empty(), self.untaken.keeper.as_mut()) {
+                    keeper.late.insert(id.to_owned(), unread);
+                }
                 Ok(kept)
             }
             Ok(None) => Ok(ledger),
@@ -9078,6 +9094,9 @@ impl Exchange {
     /// person stopped here is kept on ([`Exchange::stopped_holds`]).
     fn stopped(&mut self, id: &str, why: &str) {
         self.unsaid.remove(id);
+        if let Some(keeper) = self.untaken.keeper.as_mut() {
+            keeper.late.remove(id);
+        }
         self.too_large.remove(id);
         self.handed.remove(id);
         self.spent_owed.remove(id);
