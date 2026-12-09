@@ -3288,6 +3288,10 @@ mod tests {
         };
         let mut easing = Easing::default();
         easing.gone.insert("s1".to_owned(), ago(60));
+        // One it chose that runs here no more isn't among those handed,
+        // so it isn't counted: our council on this sentence found the
+        // count held only where every one chosen was handed.
+        easing.gone.insert("s9".to_owned(), ago(60));
         let lines = looks(&mut easing, std::slice::from_ref(&waiting));
         assert_eq!(
             lines.last().expect("a line")["why"],
