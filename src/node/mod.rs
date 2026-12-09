@@ -28174,6 +28174,8 @@ mod tests {
     mod rest_marks;
     // And what it says of one to readers that would read it lost.
     mod rest_said;
+    // And a link that stands under a rest taken back.
+    mod rest_stands;
     // And a way in whose machine says this one's login ran out.
     mod ran_out;
     // And what dials such a way sooner, and how often.
