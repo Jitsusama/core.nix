@@ -58,6 +58,10 @@
   "NoticeRow.qml" = [ "Columns.js" ];
   "Pasting.qml" = [ "Pasting.js" ];
   "PiSource.qml" = [ "PiSource.js" ];
+  "Picks.qml" = [
+    "launcher/Fading.js"
+    "launcher/Rank.js"
+  ];
   "PixelMark.qml" = [
     "MarkSize.js"
     "Pixels.js"
@@ -223,6 +227,7 @@
   "launcher/EmojiSearch.js" = [ "Fuzzy.js" ];
   "launcher/Explainer.qml" = [ "launcher/Explaining.js" ];
   "launcher/Explaining.js" = [ "launcher/OnSelection.js" ];
+  "launcher/Fading.js" = [ "launcher/Rank.js" ];
   "launcher/Felt.js" = [ "launcher/Pacing.js" ];
   "launcher/Firmware.qml" = [ "launcher/Seen.js" ];
   "launcher/ForYou.js" = [ "launcher/Order.js" ];

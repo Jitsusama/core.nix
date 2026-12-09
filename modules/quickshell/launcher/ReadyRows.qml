@@ -15,6 +15,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import qs
+import KeyTimes
 import "Found.js" as Found
 import "ReadyRows.js" as Ready
 import "SearchStands.js" as SearchStands
@@ -630,7 +631,8 @@ Scope {
     // on from them, asked those words again and the key's own a second time once its hold
     // ended, four asks for two keys, each stamped as a key's (a council, 2026-12-08), and
     // Backspace to words still asked did the same. Kept in place, as `typedAsks` is, and
-    // in a Map, each with when it was asked (`{ at }`): what's typed can name a member every object
+    // in a Map, each with when it was asked and whether it was an ask made again
+    // (`{ at, again }`, `askStands`): what's typed can name a member every object
     // has ("constructor"), which a plain object read as on its way before it was asked,
     // so such words never were (a council, 2026-12-09).
     readonly property var onTheirWay: new Map()
@@ -639,12 +641,28 @@ Scope {
     // words went unasked till the daemon went (the same council). Far past any answer
     // that comes, the slowest being a history stopped for a second or two. Weighed at
     // every search of the words, those still asked among them: weighed only for words
-    // come back to from others, the words still typed, the ones a refresh searches
-    // every ten seconds, were never asked again. An ask stamped ahead of the clock, the
-    // clock set back since, reads as past its bound, one ask more rather than a wait as
-    // long as the step back. Each ask made again is said in the journal, since it's a
-    // live daemon dropping an ask (a council on the bound itself, 2026-12-09).
+    // come back to from others, the words still typed were never asked again. Nothing
+    // searches at the bound by itself: it's the next key, or the next refresh a source's
+    // change brings, that finds the bound passed. Each ask made again is said in the
+    // journal, since it's a live daemon dropping an ask (a council on the bound itself,
+    // 2026-12-09). Timed on the launcher's monotonic clock (KeyTimes), which no setting
+    // of the wall clock moves: timed on the wall clock, a step forward was journalled as
+    // a live daemon dropping an ask, and one back as an ask made a negative time ago (the
+    // same council).
     readonly property int onTheirWayFor: 10000
+    // How an ask marked `mark` stands: "out" inside its bound, its answer on its way;
+    // "again" past it, to be asked again; and "left" where it was itself an ask made
+    // again and went unanswered past its bound too, till a minute from its making, as a
+    // refusing daemon is left (`searchlessFor`). Asked again at every search past the
+    // bound, words a live daemon sat on were sent it every ten seconds for as long as
+    // they stayed typed, the link holding each ask till it's answered, where words lost
+    // to a daemon gone are asked once more and left (`lostTwice`) (a council, 2026-12-09).
+    function askStands(mark) {
+        const age = KeyTimes.now() - mark.at;
+        if (age < onTheirWayFor)
+            return "out";
+        return mark.again && age < searchlessFor ? "left" : "again";
+    }
     // How many times the search has ended, so an answer asked before it
     // last did is let go.
     property int searchesEnded: 0
@@ -719,8 +737,13 @@ Scope {
     // at every key and refresh while the daemon was down (a council, 2026-12-08).
     signal leftUnanswered
     // How many asks for words typed inside a row were made or ended, which tells the last.
-    // Counted in place, so no binding a listing runs inside is made again by a count.
-    readonly property var typedAsks: ({ made: 0 })
+    // Counted in place, so no binding a listing runs inside is made again by a count. With
+    // it, the mark of the ask still out (`{ at, again }`, as `onTheirWay` keeps for the
+    // search's), or null: weighed by `askStands`, it gives words typed inside a row the
+    // search's bound. They had none, so an ask a live daemon never answered was never made
+    // again while its words stayed typed, and every key weighing them was held for an
+    // answer that wasn't coming (a council, 2026-12-09).
+    readonly property var typedAsks: ({ made: 0, mark: null })
     // The keys found before their rows were served, each said once.
     readonly property var unserved: ({})
 
@@ -740,20 +763,20 @@ Scope {
             return found;
         }
         const asks = !searchless || !refusedLately(searchlessAt);
-        const since = onTheirWay.get(words)?.at;
-        const age = since === undefined ? 0 : Date.now() - since;
-        const out = since !== undefined && age >= 0 && age < onTheirWayFor;
+        const given = onTheirWay.get(words);
+        const stands = given === undefined ? "" : askStands(given);
         const still = asking === words;
-        if ((!still || (since !== undefined && !out)) && lostTwice !== words && asks && link) {
+        if ((!still || stands === "again") && lostTwice !== words && asks && link) {
             asking = words;
-            if (out)
+            if (stands === "out" || stands === "left")
                 return null;
-            if (since !== undefined)
+            if (stands === "again")
                 console.warn(`launcher: ${place}'s search went unanswered, asked `
-                    + `${age} ms ago, and is asked again`);
-            // The ask's own mark, told from another's by itself, never by its time: two
-            // asks made within a millisecond are stamped alike.
-            const mark = { at: Date.now() };
+                    + `${Math.round(KeyTimes.now() - given.at)} ms ago, and is asked again`);
+            // The ask's own mark, told from another's by itself, never by its time: a case
+            // stamps two alike, which a comparison of times would take for one. `again`
+            // says it's an ask made again, which is left longer once it too goes unanswered.
+            const mark = { at: KeyTimes.now(), again: stands === "again" };
             onTheirWay.set(words, mark);
             // Words still lost here are these words, others having let it go above. Words
             // still asked, asked again past their bound, keep their key's time.
@@ -975,8 +998,15 @@ Scope {
                 return null;
             if (typedBack || typedAsking === "") {
                 typedAt = Date.now();
-                typedAsk(within, words);
+                typedAsk(within, words, false);
             }
+        } else if (typedAsking === asked && link && typedStands() === "again") {
+            // Still asked past its bound, it's asked again, keeping its key's time, and said
+            // in the journal, as the search's is.
+            const typed = Presented.typedInSaid(words, within, Options.reports);
+            console.warn(`launcher: ${place}'s ${typed} went unanswered, asked `
+                + `${Math.round(KeyTimes.now() - typedAsks.mark.at)} ms ago, and is asked again`);
+            typedAsk(within, words, true);
         } else if (answered && !typing.refused && typedBack && typedAsking !== asked) {
             // Typed back to words already answered, as a letter and a Backspace are, the ask
             // for the words typed over is let go: taken, its answer stood as these words',
@@ -998,17 +1028,28 @@ Scope {
     // its wire gone, nothing is asked here, since the link answers such an ask at once, with
     // nothing, and that answer tells the launcher its rows changed (`searched`) from inside the
     // very weighing of whether to hold the key (a council, 2026-12-08). The search asks it then,
-    // as it did before any key here was held.
+    // as it did before any key here was held. Nor does any wait on an ask made again and left,
+    // unanswered past its bound too: no answer to it is on its way that a key should be held
+    // for.
     function typedAwaits(within, words) {
         if (!link || link.wire === null)
             return false;
         typedTaken(within, words, true);
-        return typedAsking === `${within}\n${words}`;
+        return typedAsking === `${within}\n${words}` && typedStands() !== "left";
     }
 
-    function typedAsk(within, words) {
+    // How the ask still out for words typed inside a row stands, as `askStands` says it. One
+    // with no mark is one a case set by hand: out.
+    function typedStands() {
+        return typedAsks.mark === null ? "out" : askStands(typedAsks.mark);
+    }
+
+    // `again` says it's an ask made again past its bound, left longer once it goes
+    // unanswered too.
+    function typedAsk(within, words, again) {
         typedAsking = `${within}\n${words}`;
         typedAsks.made += 1;
+        typedAsks.mark = { at: KeyTimes.now(), again };
         const ask = typedAsks.made;
         // As the search's: whether the answer comes inside the asking itself.
         let atOnce = true;
@@ -1027,7 +1068,7 @@ Scope {
         if (!link)
             return;
         typedReasked = `${was.within}\n${was.words}`;
-        typedAsk(was.within, was.words);
+        typedAsk(was.within, was.words, false);
     }
 
     // An answer taken, and how long it took, unless typed over since. One that didn't come,
@@ -1035,16 +1076,22 @@ Scope {
     // and only once (`typedReasked`), which stands till other words are typed: answered, its
     // words are what's typed, never asked again till then. The line timing an answer asked
     // again says so, as its time from the key holds the daemon's whole restart, and one that
-    // didn't come is timed by none, as nothing answered it: its warnings say so.
+    // didn't come is timed by none, as nothing answered it: its warnings say so. Of the two
+    // answers to words asked again past their bound, the first to come is taken, whichever
+    // ask's it is, and the second let go unsaid: the words were answered, so nothing was
+    // dropped that anybody waits on.
     function typedAnswered(within, words, answer, ask, atOnce) {
         const asked = `${within}\n${words}`;
         if (typedAsking !== asked) {
+            const had = typing.within === within && typing.words === words;
             // A refusal is no answer come: said as one, it ended a key's mark as late.
-            if (ask === typedAsks.made)
+            if (ask === typedAsks.made && !had)
                 typedDropped(answer !== null && !answer.error);
             return;
         }
         typedAsking = "";
+        const pastBound = typedAsks.mark !== null && typedAsks.mark.again;
+        typedAsks.mark = null;
         const typed = Presented.typedInSaid(words, within, Options.reports);
         const again = typedReasked === asked;
         if (answer === null && drawn && !again)
@@ -1053,7 +1100,9 @@ Scope {
             console.warn(`launcher: ${place}'s ${typed} went unanswered again once asked `
                 + "again, left for the next key");
         if (answer !== null) {
-            const saidAgain = again ? ", asked again at its hello" : "";
+            // Asked again past its bound, its time from the key holds the bound and more.
+            const saidBound = pastBound ? ", asked again past its bound" : "";
+            const saidAgain = again ? ", asked again at its hello" : saidBound;
             console.info(`launcher: ${place} answered ${typed} `
                 + `${Date.now() - typedAt} ms after its key${saidAgain}`);
         }
@@ -1081,6 +1130,7 @@ Scope {
         typing = { within: "", words: null, keys: [], refused: typing.refused };
         typedAsking = "";
         typedAsks.made += 1;
+        typedAsks.mark = null;
         typedLost = null;
         typedReasked = "";
     }

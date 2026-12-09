@@ -46,8 +46,11 @@ const sums = ({
 // Division by zero has no value, so it isn't answered: the old engine
 // said infinity, which it isn't from both sides. What other answers
 // own stays theirs: addresses, a hardware address, a time, money,
-// measures, a colour and words.
-const notSums = ["2", "-5", "pi", "kitty", "ws 3", "1password", "12*",
+// measures, a colour and words. Nor is a number asked in a base that is only
+// a member every object has: the table of bases gave Object itself for
+// "constructor" while it had a prototype, and the answer threw.
+const notSums = ["255 in constructor", "0x1f as constructor", "2+2 to constructor",
+    "2", "-5", "pi", "kitty", "ws 3", "1password", "12*",
     "(3", "sqrt", "3.5 in hex", "2fa", "e", "1/0", "8.8.8.8", "10.0.0.0/22",
     "3c:22:fb:12:34:56", "12:30", "100 USD in CAD", "5 km * 2", "350 f in c",
     "brightness 40", "volume 40", "time in utc", "#f53", "now", "command(\"true\")",

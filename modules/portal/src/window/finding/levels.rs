@@ -33,7 +33,7 @@ impl<Out: Write> Window<Out> {
             self.seen.changed(&cell.address, turn)
         };
         let ordered = |typed: &str| finder::matching(&all, typed, &self.finding.order);
-        // A quest stands where the worst of its cells does in the list
+        // A quest stands where the first of its cells does in the list
         // of every cell, so the first row is the quest of that list's.
         let grouped = || quests::among(&ordered(""));
         let within = |quest: &Quest| quests::answers(quest, typed);

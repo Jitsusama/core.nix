@@ -209,6 +209,27 @@ QtObject {
             Awaited.leftTakes({ text: "fo", sources: [slow, emoji] }, null, emoji),
             { left: null, lateLeft: null, waiting: [slow] });
 
+        // What either ending does next about the held key: listed once it
+        // waits on none, never before, and nothing where none is held. The
+        // launcher's handler does only what this says.
+        const heldTwo = { text: "fo", sources: [slow, emoji] };
+        const lastGone = Awaited.answerTakes(heldGr, null, emoji).waiting;
+        Expect.same("the last source a held key waits on answering lists it",
+            Awaited.heldTakes(heldGr, lastGone), { held: true, sources: [], lists: true });
+        Expect.same("its ask left lists it the same",
+            Awaited.heldTakes(heldGr, Awaited.leftTakes(heldGr, null, emoji).waiting),
+            { held: true, sources: [], lists: true });
+        Expect.same("one still to answer holds it, waiting on that one alone",
+            Awaited.heldTakes(heldTwo, Awaited.answerTakes(heldTwo, null, slow).waiting),
+            { held: true, sources: [emoji], lists: false });
+        Expect.same("a source it doesn't wait on changes nothing of a key held",
+            Awaited.heldTakes(heldGr, Awaited.answerTakes(heldGr, null, slow).waiting),
+            { held: true, sources: null, lists: false });
+        Expect.same("with no key held nothing is held or listed",
+            [Awaited.heldTakes(null, null), Awaited.heldTakes(null, [])],
+            [{ held: false, sources: null, lists: false },
+                { held: false, sources: null, lists: false }]);
+
         // What the end of one of a source's asks says, several being out at once and
         // only the words searched last wanted: one wait is ended once.
         const endOf = (wanted, asked, out, told, came) =>

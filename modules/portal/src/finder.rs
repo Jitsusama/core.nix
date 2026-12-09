@@ -145,10 +145,10 @@ impl Lists {
     fn holds(self) -> &'static str {
         match self {
             Self::All => "what the finder lists",
-            Self::Cells => "every cell, by how it stands",
+            Self::Cells => "every cell, what needs you first, then the newest turn",
             Self::Needing => "the cells that wait on you, and what each asks",
             Self::Changed => "the cells you were in that took a turn since",
-            Self::Quests => "each quest with a cell, by its worst cell",
+            Self::Quests => "each quest with a cell, marked as its worst stands",
             Self::Quest => "the cells of one quest",
             Self::Receptors => "what takes in from outside, and how much today",
             Self::Said => "what you said to cells from outside them, newest first",
@@ -280,24 +280,11 @@ pub fn lists(typed: &str, holds: impl Fn(Lists) -> usize) -> Vec<Found> {
         .collect()
 }
 
-/// How soon a standing is listed: what needs Joel first, then what's
-/// stuck, so the cells he would go to are the ones under his hand.
-fn rank(standing: Standing) -> u8 {
-    match standing {
-        Standing::NeedsYou => 0,
-        Standing::Stuck => 1,
-        Standing::Moving => 2,
-        Standing::Quiet => 3,
-        Standing::Unsaid => 4,
-        Standing::Dormant => 5,
-    }
-}
-
 /// The cells that answer what's typed: each whose name or address holds
-/// every word of it, whatever the case, in the order the list shows:
-/// by how each stands, and among those that stand alike by `place`,
-/// with `order` saying when each last took a turn and since when each
-/// that needs Joel has.
+/// every word of it, whatever the case, in the order the list shows
+/// (`place`): those that need Joel, then every other by the turn it
+/// took last, with `order` saying when each last took a turn and
+/// since when each that needs him has.
 pub fn matching(all: &[Cell], typed: &str, order: &Order) -> Vec<Cell> {
     let words: Vec<String> = typed.split_whitespace().map(str::to_lowercase).collect();
     let mut found: Vec<Cell> = all
@@ -308,11 +295,7 @@ pub fn matching(all: &[Cell], typed: &str, order: &Order) -> Vec<Cell> {
         })
         .cloned()
         .collect();
-    found.sort_by(|one, other| {
-        rank(one.standing)
-            .cmp(&rank(other.standing))
-            .then_with(|| place(one, order).cmp(&place(other, order)))
-    });
+    found.sort_by(|one, other| place(one, order).cmp(&place(other, order)));
     found
 }
 
@@ -327,32 +310,46 @@ pub fn offered(all: &[Cell], order: &Order) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Where a cell is placed among those that stand as it does: whether
-/// it has no wait, since when it has waited, when it last took a
-/// turn, newest first, and its name.
-pub type Place<'a> = (bool, &'a str, Reverse<&'a str>, (String, &'a str));
+/// Where a cell is placed in the list: whether it doesn't need Joel,
+/// whether it's dormant, whether it has no wait, since when it has
+/// waited, when it last took a turn, newest first, and its name.
+pub type Place<'a> = (
+    bool,
+    bool,
+    bool,
+    &'a str,
+    Reverse<&'a str>,
+    (String, &'a str),
+);
 
-/// A cell's place among those that stand as it does. Of the cells
-/// that need Joel the one that has waited on him longest is first,
-/// and two that began to wait together are placed by name, so the
-/// list's first row, Tab's first offer, the cell a bare portal opens
-/// and the cell next goes to are one cell, and no turn taken moves it
-/// (the design's word and Joel's steward's, 2026-12-08: "one order").
-/// One whose session says no time comes after all that do. Those,
-/// and every cell that stands otherwise, go by the turn each took
-/// last, the newest first, since the work Joel was at last is the
-/// work he most often comes back for (Joel's steward, 2026-12-07:
-/// "newest turn first"), and one that has said no turn comes after
-/// all that have. Two that say the same are placed by name.
+/// A cell's place in the list. The cells that need Joel are first:
+/// the one that has waited on him longest before the rest, and two
+/// that began to wait together placed by name, so the list's first
+/// row, Tab's first offer, the cell a bare portal opens and the cell
+/// next goes to are one cell, and no turn taken moves it (the
+/// design's word and Joel's steward's, 2026-12-08: "one order"). One
+/// whose session says no time comes after all that do. Those, and
+/// every cell that doesn't need him, go by the turn each took last,
+/// the newest first, since the work Joel was at last is the work he
+/// most often comes back for (Joel's steward, 2026-12-07: "newest
+/// turn first"), and one that has said no turn comes after all that
+/// have. How a cell stands places it no further, but that a dormant
+/// one is after every one that isn't, being a cell put down: a stuck
+/// cell he hadn't touched in hours was above one he was just in, and
+/// the order read as none (Joel, 2026-12-09: "the ordering of things
+/// doesn't make a lot of sense"). Only two that say the same
+/// instant, or none, are placed by name, there being nothing else a
+/// cell's record says to tell them by.
 pub fn place<'a>(cell: &'a Cell, order: &'a Order) -> Place<'a> {
-    let since = Some(cell)
-        .filter(|cell| cell.standing == Standing::NeedsYou)
-        .and_then(|cell| order.waits.get(&cell.address));
+    let needs = cell.standing == Standing::NeedsYou;
+    let since = order.waits.get(&cell.address).filter(|_| needs);
     let turned = match since {
         Some(_) => "",
         None => order.turns.get(&cell.address).map_or("", String::as_str),
     };
     (
+        !needs,
+        cell.standing == Standing::Dormant,
         since.is_none(),
         since.map_or("", String::as_str),
         Reverse(turned),
@@ -371,27 +368,33 @@ const UNSEEN: &str = "its lines aren't read yet";
 /// long.
 const UNREAD: &str = "not read yet";
 
-/// What each row of the list says of how long its cell has waited on
-/// Joel, by the cell's address, so the order they are in explains
-/// itself: how long, as of `now`, for each that needs him and whose
-/// wait is read, and while they are `unread` that it isn't yet for
-/// each whose wait isn't held. A cell that doesn't need him says
-/// nothing, nor one whose session says no time once it's read.
+/// What each row of the list says of how long, by the cell's address,
+/// so the order they are in explains itself (Joel's steward,
+/// 2026-12-09: "each row says how long ago its cell's turn was"). A
+/// cell that needs him says how long it has waited on him, as of
+/// `now`, where its wait is read, and while the waits are `unread`
+/// that it isn't yet; one whose session says no time says nothing
+/// once it's read. Every other cell says how long ago it last took a
+/// turn, which is what places it, and nothing where it has said none.
 pub fn waited<'a>(
     found: impl IntoIterator<Item = &'a Cell>,
-    waits: &Waits,
+    order: &Order,
     unread: bool,
     now: i64,
 ) -> Vec<(String, String)> {
     found
         .into_iter()
-        .filter(|cell| cell.standing == Standing::NeedsYou)
         .filter_map(|cell| {
-            let since = waits.get(&cell.address);
-            let said = since
-                .and_then(|since| cells::waited(since, now))
-                .or_else(|| unread.then(|| UNREAD.to_owned()))?;
-            Some((cell.address.clone(), said))
+            let said = if cell.standing == Standing::NeedsYou {
+                let since = order.waits.get(&cell.address);
+                since
+                    .and_then(|since| cells::waited(since, now))
+                    .or_else(|| unread.then(|| UNREAD.to_owned()))
+            } else {
+                let turned = order.turns.get(&cell.address);
+                turned.and_then(|turned| cells::waited(turned, now))
+            };
+            Some((cell.address.clone(), said?))
         })
         .collect()
 }
@@ -639,8 +642,8 @@ pub struct Shows<'a> {
     pub chosen: usize,
     /// The chosen cell's session as the node holds it, once it has said.
     pub seen: Option<&'a Value>,
-    /// What each row says of how long its cell has waited on Joel, by
-    /// the cell's address (`waited`).
+    /// What each row says of how long its cell has waited on Joel, or
+    /// how long ago it took a turn, by the cell's address (`waited`).
     pub waited: &'a [(String, String)],
     /// What each cell that needs him asks, by the cell's address,
     /// where the rows say it: in the list of those that do.
@@ -891,8 +894,8 @@ struct Row<'a> {
     /// What the row's end says of it: a cell's address, and how many
     /// rows a list holds.
     hint: String,
-    /// How long it has waited on Joel and what it asks, where the
-    /// float was given them for it.
+    /// How long it has waited on Joel, or how long ago it took a
+    /// turn, and what it asks, where the float was given them for it.
     waited: Option<&'a str>,
     asks: Option<&'a str>,
 }
@@ -967,7 +970,8 @@ pub fn reads(found: &Found) -> String {
 
 /// Draws the page of the list the chosen row is on: each cell's mark in
 /// its standing's colour, its name, and at the row's end how long it
-/// has waited on Joel, where it needs him, and its address. A row too
+/// has waited on Joel, where it needs him, or how long ago it took a
+/// turn, where it doesn't, and its address. A row too
 /// narrow for all of them gives up its address first, which the
 /// preview says too, and then the wait: so words of a wait too wide
 /// to leave the name twelve squares are left out and the address
@@ -1361,11 +1365,11 @@ mod tests {
             [
                 ("ROOMS2", "Keys for Rooms"),
                 ("MIRROR", "The Mirror Builds"),
-                ("ROOMS1", "Rooms Link to Rooms"),
                 ("GATE01", "Gate on a Room"),
+                ("ROOMS1", "Rooms Link to Rooms"),
                 ("OLDONE", "An Old Room"),
             ],
-            "what needs him first, then what's stuck, each with its name"
+            "what needs him first, and the dormant one last, each with its name"
         );
     }
 
@@ -1409,9 +1413,9 @@ mod tests {
         let opened = opens(&some(), |address| address != "ROOMS2");
         assert_eq!(opened, Ok(("MIRROR".to_owned(), false)));
         // Past the last that needs him, the next listed is one he
-        // chooses from, the stuck before the moving.
+        // chooses from.
         let opened = opens(&some(), |address| !matches!(address, "ROOMS2" | "MIRROR"));
-        assert_eq!(opened, Ok(("ROOMS1".to_owned(), true)));
+        assert_eq!(opened, Ok(("GATE01".to_owned(), true)));
         // The cells passed over are said, so the window names no key
         // to them; none is where the first listed joined.
         let shut = |joins: fn(&str) -> bool| {
@@ -1437,35 +1441,35 @@ mod tests {
                 .map(|opening| (opening.cell.address, opening.chooses, opening.shut))
                 .map_err(|why| why.what)
         };
-        // The gate is listed after the stuck one, and is where he was.
+        // The rooms are listed after the gate, and are where he was.
         assert_eq!(
-            after(&quiet, "GATE01", |_| true),
-            Ok(("GATE01".to_owned(), false, vec![]))
+            after(&quiet, "ROOMS1", |_| true),
+            Ok(("ROOMS1".to_owned(), false, vec![]))
         );
         // A cell that needs him goes before where he was, as ever.
         assert_eq!(
-            after(&some(), "GATE01", |_| true),
+            after(&some(), "ROOMS1", |_| true),
             Ok(("ROOMS2".to_owned(), false, vec![]))
         );
         // One the node no longer holds is no cell to open: the portal
         // guesses as it did, and floats the finder over its guess.
         assert_eq!(
             after(&quiet, "LONGGONE", |_| true),
-            Ok(("ROOMS1".to_owned(), true, vec![]))
+            Ok(("GATE01".to_owned(), true, vec![]))
         );
         // So does one that can't be joined, which is passed over once.
         assert_eq!(
-            after(&quiet, "GATE01", |address| address != "GATE01"),
-            Ok(("ROOMS1".to_owned(), true, vec!["GATE01".to_owned()]))
+            after(&quiet, "ROOMS1", |address| address != "ROOMS1"),
+            Ok(("GATE01".to_owned(), true, vec!["ROOMS1".to_owned()]))
         );
         // Where none that needs him can be joined, where he was goes
         // before the rest, the cells passed over said.
         assert_eq!(
-            after(&some(), "GATE01", |address| {
+            after(&some(), "ROOMS1", |address| {
                 !matches!(address, "ROOMS2" | "MIRROR")
             }),
             Ok((
-                "GATE01".to_owned(),
+                "ROOMS1".to_owned(),
                 false,
                 vec!["ROOMS2".to_owned(), "MIRROR".to_owned()]
             ))
@@ -1477,7 +1481,7 @@ mod tests {
                 !matches!(address, "ROOMS2" | "MIRROR")
             }),
             Ok((
-                "ROOMS1".to_owned(),
+                "GATE01".to_owned(),
                 true,
                 vec!["ROOMS2".to_owned(), "MIRROR".to_owned()]
             ))
@@ -1490,7 +1494,7 @@ mod tests {
             .into_iter()
             .filter(|cell| cell.standing != Standing::NeedsYou)
             .collect();
-        assert_eq!(opens(&quiet, |_| true), Ok(("ROOMS1".to_owned(), true)));
+        assert_eq!(opens(&quiet, |_| true), Ok(("GATE01".to_owned(), true)));
     }
 
     #[test]
@@ -1532,14 +1536,14 @@ mod tests {
             cell("GATE01", "Gate on a Room", Standing::Moving),
             cell("ROOMS1", "Rooms Link to Rooms", Standing::Stuck),
         ];
-        let none = opening(&quiet, &Order::default(), Some("GATE01"), |cell| {
+        let none = opening(&quiet, &Order::default(), Some("ROOMS1"), |cell| {
             let what = format!("{} has nothing to join", cell.address);
             Ok(Err::<(), _>(Failure::new(Exit::NotFound, what)))
         });
         assert_eq!(
             none.map(|_| ()).map_err(|why| why.why),
             Err(Some(
-                "the first listed says why: ROOMS1 has nothing to join".to_owned()
+                "the first listed says why: GATE01 has nothing to join".to_owned()
             ))
         );
     }
@@ -1565,7 +1569,7 @@ mod tests {
             choice.row(&found).map(|cell| cell.address.as_str()),
             Some("ROOMS1")
         );
-        assert_eq!(choice.at(), 2);
+        assert_eq!(choice.at(), 3);
         choice.rest_on("NOSUCH", &found);
         assert_eq!(
             choice.at(),
@@ -1797,10 +1801,10 @@ mod tests {
     }
 
     #[test]
-    fn what_needs_joel_is_first_then_the_stuck_and_by_name_where_none_said_a_turn() {
+    fn what_needs_joel_is_first_and_the_dormant_last_and_by_name_where_none_said_a_turn() {
         assert_eq!(
             addresses(&answering("")),
-            ["ROOMS2", "MIRROR", "ROOMS1", "GATE01", "OLDONE"]
+            ["ROOMS2", "MIRROR", "GATE01", "ROOMS1", "OLDONE"]
         );
     }
 
@@ -1838,15 +1842,16 @@ mod tests {
                 at("BEGUN1", "09:30:00"),
                 at("ROOMS2", "10:00:00"),
                 // A wait still held for a cell that needs him no more
-                // places nothing.
-                at("GATE01", "01:00:00"),
+                // places nothing: that cell is after the gate still,
+                // by its name.
+                at("ROOMS1", "01:00:00"),
             ]),
         };
         let listed = matching(&all, "", &order);
         assert_eq!(
             addresses(&listed),
             [
-                "BEGUN1", "MIRROR", "ROOMS2", "LANES1", "ASKING", "ROOMS1", "GATE01", "OLDONE"
+                "BEGUN1", "MIRROR", "ROOMS2", "LANES1", "ASKING", "GATE01", "ROOMS1", "OLDONE"
             ],
             "two that began together go by name, and one with no time by its turn"
         );
@@ -1869,10 +1874,50 @@ mod tests {
     }
 
     #[test]
+    fn what_needs_him_is_first_then_the_newest_turn_however_each_stands_and_the_dormant_last() {
+        let mut all = some();
+        all.push(cell("LAUNCH", "A Launcher Finds a Cell", Standing::Quiet));
+        let order = Order {
+            // The stuck one took an older turn than the quiet one,
+            // and the dormant one a newer than either, which is
+            // last still.
+            turns: Turns::from([
+                at("MIRROR", "11:30:00"),
+                at("OLDONE", "11:00:00"),
+                at("LAUNCH", "10:30:00"),
+                at("ROOMS1", "10:00:00"),
+                at("GATE01", "08:00:00"),
+            ]),
+            waits: Waits::from([at("MIRROR", "09:30:00"), at("ROOMS2", "09:00:00")]),
+        };
+        assert_eq!(
+            addresses(&matching(&all, "", &order)),
+            ["ROOMS2", "MIRROR", "LAUNCH", "ROOMS1", "GATE01", "OLDONE"],
+            "the two that need him, longest wait first, then by the turns taken"
+        );
+        // What's typed takes cells out and moves none.
+        assert_eq!(
+            addresses(&matching(&all, "room", &order)),
+            ["ROOMS2", "ROOMS1", "GATE01", "OLDONE"]
+        );
+        // The gate takes a turn, and is first of those that don't
+        // need him: a turn moves none that does.
+        let mut later = order;
+        later.turns.extend([at("GATE01", "11:45:00")]);
+        assert_eq!(
+            addresses(&matching(&all, "", &later)),
+            ["ROOMS2", "MIRROR", "GATE01", "LAUNCH", "ROOMS1", "OLDONE"]
+        );
+    }
+
+    #[test]
     fn a_row_says_how_long_its_cell_has_waited_or_that_it_isn_t_read_yet() {
         let found = answering("");
-        let waits = Waits::from([at("MIRROR", "09:30:00"), at("GATE01", "08:00:00")]);
-        let said = |unread: bool| -> Vec<(String, String)> { waited(&found, &waits, unread, NOON) };
+        let order = Order {
+            turns: Turns::new(),
+            waits: Waits::from([at("MIRROR", "09:30:00"), at("GATE01", "08:00:00")]),
+        };
+        let said = |unread: bool| -> Vec<(String, String)> { waited(&found, &order, unread, NOON) };
         let pair = |address: &str, said: &str| (address.to_owned(), said.to_owned());
         // Once read, a cell whose session says no time says nothing,
         // and a cell that doesn't need him never says a wait.
@@ -1911,7 +1956,64 @@ mod tests {
     }
 
     #[test]
-    fn cells_that_stand_alike_are_listed_newest_turn_first_and_one_that_said_none_last() {
+    fn a_row_of_a_cell_that_doesn_t_need_him_says_how_long_ago_it_took_a_turn() {
+        let found = answering("");
+        let order = Order {
+            // The mirror took a turn a minute ago and has waited on him
+            // since hours before: its row says the wait, which is what
+            // places it. The keys' cell needs him and says no time.
+            turns: Turns::from([
+                at("MIRROR", "11:59:00"),
+                at("ROOMS2", "11:00:00"),
+                at("GATE01", "11:45:00"),
+                at("ROOMS1", "08:10:00"),
+            ]),
+            waits: Waits::from([at("MIRROR", "09:30:00")]),
+        };
+        let pair = |address: &str, said: &str| (address.to_owned(), said.to_owned());
+        let said = waited(&found, &order, false, NOON);
+        // The old room has said no turn, and says nothing.
+        assert_eq!(
+            said,
+            [
+                pair("MIRROR", "2 h"),
+                pair("GATE01", "15 min"),
+                pair("ROOMS1", "3 h")
+            ]
+        );
+        let listed = rows("");
+        let shows = Shows {
+            waited: &said,
+            ..resting(&listed, None)
+        };
+        let (rows, _) = drawn(80, 14, &shows);
+        let row = |name: &str| {
+            let row = rows.iter().find(|row| row.contains(name));
+            row.map(|row| row.trim().to_owned()).unwrap_or_default()
+        };
+        // How long ago stands where a wait does: two squares before
+        // the address, at the row's end.
+        assert!(
+            row("Gate on a Room").ends_with("   15 min  GATE01"),
+            "the gate's row doesn't say its turn: {:?}",
+            row("Gate on a Room")
+        );
+        assert!(
+            row("Rooms Link").ends_with("   3 h  ROOMS1"),
+            "the rooms' row doesn't say its turn: {:?}",
+            row("Rooms Link")
+        );
+        let old = row("An Old Room");
+        let words: Vec<&str> = old.split_whitespace().skip(1).collect();
+        assert_eq!(
+            words,
+            ["An", "Old", "Room", "OLDONE"],
+            "a cell that said no turn says one"
+        );
+    }
+
+    #[test]
+    fn cells_are_listed_newest_turn_first_however_they_stand_and_one_that_said_none_last() {
         let mut all = some();
         all.push(cell("LAUNCH", "A Launcher Finds a Cell", Standing::Moving));
         all.push(cell("MAPSIT", "The Map Draws", Standing::Moving));
@@ -1921,7 +2023,9 @@ mod tests {
             turned("ROOMS2", "2026-12-07T03:53:45.574Z"),
             turned("MAPSIT", "2026-12-07T04:10:00.000Z"),
             turned("GATE01", "2026-12-06T23:59:59.999Z"),
-            // How a cell stands still goes before when it took a turn.
+            // A stuck cell is among the moving by the turn it took.
+            turned("ROOMS1", "2026-12-07T04:00:00.000Z"),
+            // A dormant one is last whatever turn it took.
             turned("OLDONE", "2026-12-07T04:30:00.000Z"),
         ]);
         let turns = Order {
@@ -1931,7 +2035,7 @@ mod tests {
         assert_eq!(
             addresses(&matching(&all, "", &turns)),
             [
-                "MIRROR", "ROOMS2", "ROOMS1", "MAPSIT", "GATE01", "LAUNCH", "OLDONE"
+                "MIRROR", "ROOMS2", "MAPSIT", "ROOMS1", "GATE01", "LAUNCH", "OLDONE"
             ]
         );
         // Where none needs him, the window opens on the first of them.
@@ -1947,7 +2051,7 @@ mod tests {
     fn a_cell_answers_when_its_name_or_address_holds_every_word_typed() {
         assert_eq!(
             addresses(&answering("room")),
-            ["ROOMS2", "ROOMS1", "GATE01", "OLDONE"]
+            ["ROOMS2", "GATE01", "ROOMS1", "OLDONE"]
         );
         assert_eq!(addresses(&answering("ROOMS link")), ["ROOMS1"]);
         assert_eq!(addresses(&answering("mirror  ")), ["MIRROR"]);
@@ -1965,7 +2069,7 @@ mod tests {
             choice.row(&found).map(|cell| cell.address.as_str()),
             Some("ROOMS2")
         );
-        choice.by(2, &found);
+        choice.by(3, &found);
         assert_eq!(
             choice.row(&found).map(|cell| cell.address.as_str()),
             Some("ROOMS1")
@@ -1980,7 +2084,7 @@ mod tests {
                 choice.at(),
                 choice.row(&found).map(|cell| cell.address.as_str())
             ),
-            (1, Some("ROOMS1")),
+            (2, Some("ROOMS1")),
             "the choice stayed on its row and not on its cell"
         );
         // Its own cell goes, and the choice stays on the row it had.
@@ -2070,9 +2174,13 @@ mod tests {
         assert_eq!(
             beside(&rows[9]),
             both(
-                &listed("!", "Rooms Link to Rooms", "ROOMS1"),
+                &listed("~", "Gate on a Room", "GATE01"),
                 "waits on  Joel, to say which rooms"
             )
+        );
+        assert_eq!(
+            beside(&rows[10]),
+            both(&listed("!", "Rooms Link to Rooms", "ROOMS1"), "")
         );
         assert_eq!(
             beside(&rows[11]),

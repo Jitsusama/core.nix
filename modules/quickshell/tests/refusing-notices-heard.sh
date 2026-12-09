@@ -2,7 +2,8 @@
 # Reads what the shell said running tests/now-moment.qml, given as $1, where the notices'
 # stand-in refuses three searches, answers one, and refuses one more before a hello: each
 # refusing is said once, by the daemon's code and how many letters its words held, and each
-# ending once, by what ended it and how long the refusing stood.
+# ending once, by what ended it and how long the refusing stood. Two searches left
+# unanswered are asked again past their bound, one once and one twice, each said as made.
 set -euo pipefail
 said=$1
 
@@ -25,3 +26,5 @@ heard "a refusing notices daemon's answer" 1 -E \
   "launcher: the notices daemon answered a search, [0-9]+ s after it first refused"
 heard "a refusing notices daemon's hello" 1 -E \
   "launcher: the notices daemon said hello, [0-9]+ s after it first refused"
+heard "a notices' ask made again" 3 -E \
+  "launcher: the notices' search went unanswered, asked [0-9]+ ms ago, and is asked again"

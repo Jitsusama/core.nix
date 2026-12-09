@@ -962,6 +962,27 @@ def warmed(shell: Shell) -> None:
         time.sleep(POLL)
 
 
+# What the shell says once an opening was usable, about a second after it opened
+# (Launcher.qml's feltPace), and how long the keys lab waits for it, in seconds.
+USABLE_SAID = b"launcher: opening usable"
+USABLE = 4.0
+
+
+def usable_said(shell: Shell, since: int) -> None:
+    """Wait until the shell has said, since the mark, when its opening was usable.
+
+    Given up on after USABLE: an opening never usable says so in other words, which the keys
+    lab prints where it's asked to (LAB_HEARD).
+    """
+    deadline = time.monotonic() + USABLE
+    while time.monotonic() < deadline:
+        with shell.log.open("rb") as log:
+            log.seek(since)
+            if USABLE_SAID in log.read():
+                return
+        time.sleep(POLL)
+
+
 def placed(said: str) -> Json | None:
     """Give where a margin cat's report says it sits, or None where it says nowhere.
 

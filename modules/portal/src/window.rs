@@ -228,7 +228,7 @@ pub struct Window<Out: Write> {
     /// its prompt, on a third thread, so neither of the others' asks
     /// gives way to it nor it to them.
     gathers: Sender<Asked>,
-    /// What places the cells that stand alike, as the node last said:
+    /// What places the cells in the finder's list, as the node last said:
     /// the turns its cells took and the waits its sessions say.
     order: Order,
     waiting: Waiting,
@@ -4747,6 +4747,47 @@ mod tests {
         hears(&mut opened, again);
         opened.finds();
         assert_eq!(listed(&opened), floated);
+    }
+
+    #[test]
+    fn a_row_says_how_long_ago_its_cell_took_a_turn_as_of_now_where_it_floated() {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 14));
+        opened.until("ready");
+        let hears = |opened: &mut Opened, cells: Value| {
+            let heard = Told::Node(Heard::Answer(json!({"changed": cells})));
+            opened.window.hear(heard).expect("it hears");
+        };
+        // A cell as the node says one that took a turn at a time of
+        // the day the window under test reads its clock on.
+        let turned_at = |address: &str, name: &str, time: &str| {
+            let mut said = says(address, name, "moving");
+            said["usage"] = json!({"last_turn": format!("2026-12-08T{time}.000Z")});
+            said
+        };
+        let both = json!([
+            turned_at("GATE01", "Gate on a Room", "11:40:00"),
+            turned_at("ROOMS1", "Rooms Link to Rooms", "08:30:00"),
+        ]);
+        hears(&mut opened, both);
+        opened.finds();
+        let row = |opened: &Opened, name: &str| -> (usize, String) {
+            let rows = opened.rows();
+            let at = rows.iter().position(|row| row.contains(name));
+            let at = at.unwrap_or_else(|| panic!("no row names {name}: {rows:?}"));
+            (at, rows[at].trim_end().to_owned())
+        };
+        let (gate, said) = row(&opened, "Gate on a Room");
+        assert!(said.ends_with("  20 min  GATE01"), "{said:?}");
+        let (rooms, said) = row(&opened, "Rooms Link");
+        assert!(said.ends_with("  3 h  ROOMS1"), "{said:?}");
+        assert_eq!(rooms, gate + 1, "the newer turn isn't the row above");
+        // The rooms take a turn while the list floats: their row stays
+        // where it is, and says the turn they took.
+        let later = json!([turned_at("ROOMS1", "Rooms Link to Rooms", "11:58:00")]);
+        hears(&mut opened, later);
+        let (stayed, said) = row(&opened, "Rooms Link");
+        assert!(said.ends_with("  2 min  ROOMS1"), "{said:?}");
+        assert_eq!(stayed, rooms, "a turn moved the row under him");
     }
 
     #[test]

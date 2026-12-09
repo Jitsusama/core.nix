@@ -1747,6 +1747,61 @@ Scope {
         return { done: true, said: String(going.session.title ?? "") };
     }
 
+    // Opens Agents on the Carry Home of the session `said` names, selected, as `qs ipc call
+    // launcher carryTo` asks, the way Carry It Home on a room's cell on the realm's map does
+    // (mycelium-link's `carry` step): stepped into its row as the right arrow on each row above
+    // would step, so - climbs back out the same way. It carries nothing: the act is his own
+    // Return's on that row, which what a link opens holds until he's typed a key (Prompt.qml's
+    // linked) and which carries only from him (CarryBack.carry's own), so a page can put the act
+    // under his hand and no more. Only the first word said names one (Agents' carryWalk). A
+    // session no longer here opens Agents saying so, as goToCell does, and so does one with no
+    // Carry Home a walk could open, as one running here, one the daemon can't name this machine
+    // for or one whose act no step lists (CarryBack.walkedTo), in the act's own words, never the
+    // link's, so his click never goes nowhere unsaid. Like talkTo, it does nothing over a launcher
+    // in use. Says what it did as JSON, as talkTo does.
+    function carryTo(said) {
+        const agents = collections.find(one => one.settings.name === "agents") ?? null;
+        console.info("launcher: asked from outside to show the carry home of "
+            + Presented.typedShown(String(said ?? ""), Options.reports));
+        if (inUse())
+            return inUseSaid;
+        const walk = agents ? agents.carryWalk(said)
+            : { session: null, rows: [], spot: "", unlisted: false };
+        if (walk.session === null) {
+            const gone = Words.of("verb:notice:goTo").said ?? {};
+            toldGone();
+            return { done: false, said: `${gone.gone ?? ""}: ${gone.why ?? ""}` };
+        }
+        if (walk.rows.length === 0) {
+            const none = agents.carryless(walk.unlisted === true);
+            toldThat(none.what, none.why);
+            intoAgentsToTell();
+            prompt.linked();
+            return { done: false, said: `${none.what}: ${none.why}` };
+        }
+        // Walked as showNetwork walks, since Agents makes the rows a step finds only while
+        // the launcher is open or walked from outside.
+        const trail = ["collection:agents"].concat(walk.rows.map(row => steadyId(row)));
+        cataloguing = true;
+        try {
+            freshen();
+            open = true;
+            goTo({ trail: trail, spot: walk.spot });
+        } finally {
+            cataloguing = false;
+            // Held whatever the walk did, once it has opened the launcher.
+            if (open)
+                prompt.linked();
+        }
+        const named = walk.rows.map(row => row.name).join(" \u203a ");
+        if (!Reached.reached(held.map(step => steadyId(step.row)), trail))
+            return { done: false, said: `${named} didn't open` };
+        // The act's row may come a read later, so the cursor lands on it then.
+        landOn = row => steadyId(row) === walk.spot;
+        landed();
+        return { done: true, said: `opened ${named} \u203a ${Words.name("verb:agent:carry")}` };
+    }
+
     // Opens the launcher on Agents to say what's held for its next opening, a Go To's why it
     // couldn't go (Sessions.goTo, said by Agents' refusedGoing), with Joel's first keys held back,
     // as toldGone does: every act shuts the launcher before it runs, and a link comes with it
@@ -1794,7 +1849,7 @@ Scope {
     }
 
     // Whether Joel has the launcher or the void's line up, which a mycelium: link, asking
-    // talkTo, goToCell, showNetwork, showMachine, showCode or showLook, never opens over: what he's
+    // talkTo, goToCell, carryTo, showNetwork, showMachine, showCode or showLook, never opens over: what he's
     // typed, and where he is, stay as they are, and the link opens nothing (ISXEG8's ruling,
     // 2026-11-15 [dd375f5e]). A link opens either only from closed, holding his first keys
     // back (Prompt.qml's linked). One still opening counts, since open is set only once its
@@ -4123,6 +4178,25 @@ Scope {
     // though most things share a handful of verbs.
     function widestVerb(things) {
         return WidestVerb.among(things, verb => statusLine.keys.advance("\u21b5", verb));
+    }
+    // Weighs the foot's verb room where the words or the face changed since it last was
+    // (Pacing.verbRoom), and gives how many things it walked, none where the room stood.
+    // Each opening asks, and so does the shell as it warms (warmNext), so the first opening
+    // since it started finds the room weighed: weighed there, its 8 ms sat in the first 28
+    // ms after the card was shown, 5 under what a late tick is (feltPace), and whatever else
+    // woke in that gap tipped it over. Joel's first openings after seven switches were
+    // usable in 86, 7, 11, 83, 13, 22 and 77 ms (8 and 9 December), and the lab's first
+    // openings were past 30 ms in 28 of 42 weighed there and 9 of 70 weighed ahead
+    // (LAB_WHOLE = "kept", 2026-12-09), each of those 9 with Agents' rows wrapping in its
+    // longest stall. A face that loads after warming is weighed again by the opening that
+    // finds it changed.
+    function footVerbsWeigh() {
+        const weighed = Pacing.verbRoom(footVerbsWeighed, Words.all,
+            statusLine.keys.measured, words => widestVerb(words.things ?? []));
+        const walked = weighed === footVerbsWeighed ? 0 : (Words.all.things ?? []).length;
+        footVerbsWeighed = weighed;
+        footVerbRoom = weighed.widest;
+        return walked;
     }
     // Return and its widest word on the find, where the launcher opens,
     // and the completion key the first letter brings, since room is held
@@ -7299,19 +7373,16 @@ Scope {
     // waiting on (answerTakes' and leftTakes' `waiting`, null where it
     // changes nothing): the key is listed once it waits on none. Says
     // whether a key was held. One place for both, where each had a copy, so
-    // the two can't come apart (a council, 2026-12-09). No case holds the
-    // listing itself: without it the key lists at its bound,
-    // answersWaitedFor on, and the niri check, which times no hold, stays
-    // green (shown so, 2026-12-09).
+    // the two can't come apart (a council, 2026-12-09). What it does is
+    // Awaited.heldTakes', where cases hold it; here only what that says is
+    // done.
     function heldWaitsOn(waiting) {
-        if (answersAwaited === null)
-            return false;
-        if (waiting !== null) {
-            answersAwaited.sources = waiting;
-            if (waiting.length === 0)
-                searchAwaited();
-        }
-        return true;
+        const takes = Awaited.heldTakes(answersAwaited, waiting);
+        if (takes.sources !== null)
+            answersAwaited.sources = takes.sources;
+        if (takes.lists)
+            searchAwaited();
+        return takes.held;
     }
 
     // An answer come late to a key listed without it (answerTakes' `late`,
@@ -9858,6 +9929,12 @@ Scope {
         // as Switch on its row does (root's goTo).
         function goTo(address: string): string {
             return JSON.stringify(root.goToCell(address));
+        }
+
+        // Opens Agents on a session's Carry Home by its address, selected
+        // for Joel's own Return, which alone carries (root's carryTo).
+        function carryTo(address: string): string {
+            return JSON.stringify(root.carryTo(address));
         }
 
         // Opens Start New Work's From a Link with a link's words in its
@@ -12765,12 +12842,7 @@ Scope {
             lap("digits");
             // Weighed once an opening, not on every mode change, which
             // walks every thing's verbs.
-            const weighed = Pacing.verbRoom(footVerbsWeighed, Words.all,
-                statusLine.keys.measured, words => widestVerb(words.things ?? []));
-            openVerbsWeighed = weighed === footVerbsWeighed ? 0
-                : (Words.all.things ?? []).length;
-            footVerbsWeighed = weighed;
-            footVerbRoom = weighed.widest;
+            openVerbsWeighed = footVerbsWeigh();
             lap("verbs");
             // The foot's room once the line is back on the find: set
             // before, the rows noted their keys while it was still in
@@ -13336,6 +13408,8 @@ Scope {
             keeping = false;
         }
         keepHome();
+        // Ahead of the first opening, which otherwise weighs them as its keys are due.
+        footVerbsWeigh();
         warmingDone = true;
         ledSoon();
         // Not after a parting word, whose fade would carry the card's

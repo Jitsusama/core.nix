@@ -65,6 +65,7 @@ def line_of(said: str, start: str) -> str:
     [
         ("talkTo", "asked from outside to talk to "),
         ("goTo", "asked from outside to go to "),
+        ("carryTo", "asked from outside to show the carry home of "),
         ("network", "asked from outside to show the network "),
     ],
 )
