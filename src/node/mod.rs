@@ -6756,6 +6756,9 @@ struct Shared<S> {
     /// The words this machine's reader is run by for a search of what
     /// its sessions wrote, none where it is given none (`recall`).
     recalls: Arc<[String]>,
+    /// The turns of the recalls asked over links that this node
+    /// reads at once, one each ([`recall::AFAR_AT_ONCE`]).
+    recalls_afar: Arc<tokio::sync::Semaphore>,
     /// The account its fences' launchers run what it starts as, where it
     /// is another than the node's own, as a worker machine's is
     /// (`worker`); none otherwise, and then no folder is judged for it.
@@ -9872,6 +9875,7 @@ impl<S: Store> Shared<S> {
             builds,
             secret_asks: secret_asks::Asking::new(secret_asks).map(Arc::new),
             recalls: recalls.into(),
+            recalls_afar: Arc::new(tokio::sync::Semaphore::new(recall::AFAR_AT_ONCE)),
             launches_as,
             launches_home: launches_as.and_then(enters::home_of),
             spoken: Arc::default(),
@@ -14426,6 +14430,9 @@ impl<S: Store> Shared<S> {
                 Err("whether a start is taken is answered by `would_take`".to_owned())
             }
             Request::Relayed { .. } => Err("a relayed start is answered by `relayed`".to_owned()),
+            Request::Recall(_) => {
+                Err("a recall asked over a link is answered by `recall_for`".to_owned())
+            }
             Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),
             Request::Fork(_) => Err("a fork is answered by `fork`".to_owned()),
             Request::Places {} => Err("places are answered by `places`".to_owned()),
@@ -28377,6 +28384,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             .relayed_marked(&from, start, (proven, made))
             .await
             .into(),
+        Ok(Request::Recall(asked)) => shared.recall_for(&asked).await.into(),
         Ok(Request::Sprout(asked)) => shared.sprout(asked).await,
         Ok(Request::Fork(asked)) => shared.fork(asked).await.into(),
         Ok(Request::Places {}) => shared.places().await.into(),
@@ -28439,11 +28447,8 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             // process that reaches this socket can have the node
             // keep that a room vouched for a take none did, which
             // PROTOCOL.md says of `passed_on` (council 000192, F9).
-            let passed = passed.then_some(crate::take::Passed::of(vouched));
-            shared
-                .take_build(&machine, take, (from, passed))
-                .await
-                .into()
+            let said = (from, passed.then_some(crate::take::Passed::of(vouched)));
+            shared.take_build(&machine, take, said).await.into()
         }
         Ok(Request::Offers) => Answer::Ok(Response::Offers(shared.offers().await)),
         Ok(Request::Found { source, lines }) => shared.found(source, lines).await.into(),

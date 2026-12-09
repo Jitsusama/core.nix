@@ -9789,6 +9789,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds"}}`, the folders the node was started with |
 | `{"Hypha": {"quest", "document", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)); `asked_by`, `{"machine", "by"}`, is who asked as the end of a link says, for the log alone, and absent where a client asks for itself |
 | `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened"}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first; answered only to the node's own process and for a machine a link it keeps in that process reaches, at once as yet |
+| `{"Recall": {"from", "asked", "proven", "made"}}` | `{"Recalled": {"recalled", "unread", "unread_why"}}`, what this machine's reader found of a recall the machine that made this one asked, as the end of its link says (A `recall` searches what sessions wrote); every other asker is refused |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer", "proven"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with"}}`, where it was put, who ordered a carry, whether the node carries it on, and whether with those it named |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
@@ -20393,6 +20394,35 @@ with no word asked for, session named or line found. A daemon that
 is no machine's node refuses a `recall` as `refused`, and a node
 from before the word answers `unknown-ask`, so a caller tells
 either from a search that found nothing.
+
+The end of a link asks its machine's node a recall for the machine
+at the link's other end as `{"Recall": {"from", "asked", "proven",
+"made"}}` on the node's own socket. `asked` is a `recall`'s
+`sessions`, `most` and `within`, held to the same bounds by the node
+that answers it; `proven` and `made` are that end's words of `from`,
+as of a start it relays, each left out where it does not hold. The
+request proves nothing of who asks, so a node answers it only where
+it keeps which machine made it and would take a start the same
+asker relayed in those words as that maker's. Every other is
+refused in one line,
+`only the machine that made this one is answered what its sessions wrote`,
+before any reader is run: a room beside it, a link no key proved, a
+session's process that says a link's words, and each asker on a
+machine that keeps no maker, as one that declares itself no worker
+keeps none whatever its record names. The person's own machine is
+such a one, so no room is answered what the sessions of the machine
+that made it wrote. It is answered `{"Recalled": {"recalled", "unread",
+"unread_why"}}` by this machine's reader alone, in the shape and
+within the mebibyte of a `recall`'s answer: a session the record
+shows on another machine is `unread` there, and the node asks no
+machine on. A node reads four such recalls at once and refuses a
+fifth at once, as
+`four recalls asked over links are being read here already`,
+holding none to wait. Its log says once while it runs that the
+machine named was answered and once that an asker was refused, with
+no word asked for, session named or line found. No frame of a link
+bears a recall yet, so no end asks this of its node: a session on
+another machine is `unread` still.
 
 Before the node asks another machine to carry the quest to its own,
 it marks the quest's handover as taken from that machine, and names
