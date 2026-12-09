@@ -3818,6 +3818,11 @@ Three seams shape a link:
   of the name it says opens a session to it,
   and the node's store keeps it as no worker, whatever it says of
   its machine.
+  What it says of its machine is heard and kept in no record,
+  so no work is placed on it and no session is carried to it,
+  there being no machine of its name to judge, and this
+  machine's `links` do not name it; a record an earlier link
+  left of its name stays out of reach.
   Nothing crosses that link, either way, but each end's hello,
   what each says of its machine and what each says of a quest.
   No message, no presence and no ask is sent that end, and none
@@ -3830,8 +3835,9 @@ Three seams shape a link:
   nothing it says of a session is weighed. An ask this
   machine's node would put to it is answered here, that it
   is asked nothing, whatever its hello says it carries, in
-  words that end `so no quest is asked of it`: the node
-  counts it as not asked. No line is judged for it or noted
+  words that end `so no quest is asked of it`: a node
+  asking after a quest counts it as not asked.
+  No line is judged for it or noted
   as sent it, and no session is kept as told it, so the
   `talked` this end says of its machine names no cell, and
   its `links` name no machine. Its `Have` being let
