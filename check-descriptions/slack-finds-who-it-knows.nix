@@ -17,7 +17,9 @@
   never his own nor a thread's reply, each read from its conversation's history once as its
   unreads come, page by page, with its web link, and said done, read in Slack, once Slack's
   read mark passes it, beside that mark, the account saying them whole only once every
-  history wanted was read; and says each message a search finds by
+  history wanted was read; says one done still, as it was, once started again, from a file
+  its owner alone may read where it's given one to keep them in, for no longer than its day,
+  and none given no file; and says each message a search finds by
   where it is, who said it and its first words, the messages around one oldest first, and
   Slack too busy apart from signed out or out of reach; and says whether a channel's notice
   was a post there or a thread's reply, by its words and time in the channel's history, and
@@ -35,5 +37,6 @@
   read or taken, Slack refusing every unit of it among that; takes every unit and hands on
   every field as the machine's table says them;
   with no word of a message planted in the stand-in Slack, of who said it or of its channel's
-  name in any file the daemon or its mycelium wrote, the journal among them
+  name in any file the daemon or its mycelium wrote, the journal among them, the daemon
+  there given no file to keep what's done in
 ''

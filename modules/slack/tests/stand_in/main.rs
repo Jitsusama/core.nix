@@ -6,13 +6,15 @@
 //!
 //! The stand-in and what more than one file of cases shares are here;
 //! the cases are beside this. slack-people's are in people.rs, with the
-//! Slack it asks. slack-unreads' are in three: what wants Joel and the
+//! Slack it asks. slack-unreads' are in five: what wants Joel and the
 //! socket it's asked on (`wanting.rs`), its rows and messages
-//! (`rows.rs`), what it does without a sign-in it can use
+//! (`rows.rs`), what it says done through a restart (`kept.rs`), what
+//! it does without a sign-in it can use
 //! (`signed_out.rs`), and what it reads for the cells that sense Slack,
 //! with the check that no word of a message leaves it that way
 //! (`sensing.rs`).
 
+mod kept;
 mod people;
 mod rows;
 mod sensing;
@@ -31,10 +33,16 @@ use std::time::{Duration, Instant};
 /// What the programs read from the environment, never taken from
 /// whoever runs the tests: the keyring's sign-in, which would reach the
 /// stand-in and be printed by any assert of what it heard; the
-/// launcher's words, which change what is said; and systemd's watchdog
-/// socket, which would be told each round. A case wanting the words or
-/// the socket sets its own.
-const SHUT_OUT: [&str; 3] = ["SIGN_IN_KEYRING", "LAUNCHER_WORDS", "NOTIFY_SOCKET"];
+/// launcher's words, which change what is said; systemd's watchdog
+/// socket, which would be told each round; and where what's done with
+/// is kept, which would be read and written over. A case wanting the
+/// words, the socket or a file to keep in sets its own.
+const SHUT_OUT: [&str; 4] = [
+    "SIGN_IN_KEYRING",
+    "LAUNCHER_WORDS",
+    "NOTIFY_SOCKET",
+    "SLACK_DONE",
+];
 
 /// Takes from `command` each of `SHUT_OUT` the case hasn't set on it.
 fn shut_out(command: &mut Command) -> &mut Command {
@@ -332,7 +340,8 @@ fn slack_unreads_reads_nothing_of_whoever_runs_it_but_what_the_case_sets() {
         [
             ("SIGN_IN_KEYRING", None),
             ("LAUNCHER_WORDS", None),
-            ("NOTIFY_SOCKET", None)
+            ("NOTIFY_SOCKET", None),
+            ("SLACK_DONE", None)
         ],
         "a case setting nothing hands slack-unreads none of these"
     );
@@ -345,7 +354,8 @@ fn slack_unreads_reads_nothing_of_whoever_runs_it_but_what_the_case_sets() {
         [
             ("SIGN_IN_KEYRING", None),
             ("LAUNCHER_WORDS", Some(WORDS.to_owned())),
-            ("NOTIFY_SOCKET", Some("notify".to_owned()))
+            ("NOTIFY_SOCKET", Some("notify".to_owned())),
+            ("SLACK_DONE", None)
         ],
         "what a case sets is kept"
     );
