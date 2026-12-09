@@ -16388,17 +16388,24 @@ moved a cell's record, when and how often, and a need walks ties
 between cells without it. So is what a feeding leaves, where a node
 speaks a receptor's item to a cell ([Feeding](#feeding)). That
 message is from the receptor's cell, `<SOURCE>@<MACHINE>`, to the
-cell fed, and the latest messages this socket hands a hold hold none
-a receptor said, the asking hold's own cell's among them: each is
-passed over before any is counted, so a hold is handed as many as it
-asked for of what cells said. The tie of talk that message makes,
-and the receptor's own record of talk, are left out as a find's tie
-is, listed, got or watched: the cut reads a tie's ends as the node
-names them and leaves out one with an end that opens `receptor:`, in
-any case, or that is a name only a receptor speaks as. A fed cell is
+cell fed, or, where it starts a desk's turn, a question from the
+node itself, `mycelium@<machine>`, told from the node's other words
+by what it says of feeding a desk. The latest messages this socket
+hands a hold hold neither, the asking hold's own cell's among them:
+each is passed over before any is counted, so a hold is handed as
+many as it asked for of the rest. A desk's question is left out of
+what waits (the `unanswered` kind) too. The ties of talk a feeding
+makes are left out as a find's tie is, listed, got or watched: the
+cut reads a tie's ends as the node names them and leaves out one
+with an end that opens `receptor:`, in any case, that holds an `@`,
+as a receptor's cell's name and a node's own do and no cell's
+address does, or that is outside ASCII. So every tie the node itself
+ends is left out, a feeding's or not. The `woven` kind names no such
+end either, since no weaving takes a tie to one, and no presence
+goes by a receptor's name in a tie (the `tie` kind). A fed cell is
 sent its feeding by its own watch of this socket, and what a find
 told a cell is in the cell's tray, which its own lane alone reads.
-The cut hides nothing more. A fed cell's own record of talk is
+A fed cell's own record of talk is
 handed, and says when the cell was last talked to and with how many
 it has ties, a feeding and its receptor counted among them. And a
 cell's presence says the units it wants, each naming its source, in
@@ -17877,7 +17884,10 @@ sender to each peer it names (`peer.<address>`) and to the sender of
 the message it answers (`re`), where that is held, each once, and no
 one to themself; one only to named groups, answering nothing, ties no
 one. A cell is named by its session's own address wherever it goes by
-another, and otherwise as said, uppercase. A tie is keyed by its two
+another, and otherwise as said, uppercase. A name a presence lists
+that is no address, letters and digits alone, names no cell, so no
+session's talk is told as a receptor's or a receptor's as its own.
+A tie is keyed by its two
 ends sorted and joined, `tie:<A>~<B>`, which alone names them, so a
 cell whose name holds a `~` is no cell: its messages are passed over
 and no one is tied to it. A group's name never holds one. A tie
@@ -18040,9 +18050,11 @@ weight is faded to the node's own now, so two nodes weave a realm alike
 only where they hold the same ties and weave them at the same moment; a
 cell level between two networks may fall either way a while apart.
 
-A tie to a receptor weaves nothing. The node weaves of its cells' talk
-and of the ties a carried cell brought, neither of which holds a
-receptor's, and a weaving passes over any end named as a receptor's is,
+A tie to a receptor weaves nothing, and neither does one to a name
+only a node speaks as, `NAME@MACHINE`: a feeding is talk its
+receptor's cell, or the node itself, sends the cell fed, and a source
+that feeds two cells is no talk between them. A weaving passes over
+any end named as a receptor's is,
 so a cell whose own name opened with `receptor:` would be woven in none.
 A record is heard when the latest of its cells' ties was. The kind is
 made with the `network` and `cell` records, off the node's main thread,

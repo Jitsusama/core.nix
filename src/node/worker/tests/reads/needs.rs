@@ -295,6 +295,125 @@ async fn a_fenced_hold_on_a_room_is_handed_no_tie_of_talk_a_receptors_cell_ends(
     .expect("the reader's run");
 }
 
+/// Has `room`'s node put `text` to the cell at `address` as a
+/// question of its own, which is how it says a desk's feeding that
+/// starts the cell's turn; the node reads it.
+fn node_asks(room: &Shared<Memory>, address: &str, text: &str) {
+    let draft = json!({
+        "from": room.speaker(), "groups": [format!("peer.{}", address.to_lowercase())],
+        "intent": "question", "text": text,
+    });
+    let draft: Draft = serde_json::from_value(draft).expect("a draft");
+    room.say(&draft).expect("the node's own word is said");
+    room.read_messages();
+}
+
+/// A desk's feeding as the node words one: the find's own words, which
+/// open with its receptor's name, then what the node says of feeding
+/// a desk.
+const DESK_FED: &str = "slack: your person's review is asked on a change of tern's. The node \
+                        feeds your desk this, an outsider's asking that no cell here claims.";
+
+// Our round on #1916 (000055 F1, F2, F8, F9, F14, F15, F20, F21): the
+// door kept back a receptor's message and its ties and still handed a
+// feeding three ways. The weaving tied the cell fed to its receptor's
+// name, so the `woven` kind named the pair. And a desk's feeding that
+// starts its cell's turn is a question the node says as itself, so
+// its words were handed among the latest messages and in `unanswered`,
+// and its tie as any talk's. No kind the door lists hands a hold any
+// of a feeding, and what the node says else as itself is handed as
+// before, but for its ties, which are no cell's.
+#[tokio::test]
+async fn a_fenced_hold_on_a_room_is_handed_nothing_of_a_feeding_by_any_kind_it_lists() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    talked(&room);
+    fed(&room, "EASES1");
+    node_asks(&room, "EASES1", DESK_FED);
+    node_asks(&room, "EASES1", "a carry of yours was refused");
+    let (_, talk) = held(&room);
+    assert!(
+        talk.contains("tie:EASES1~MYCELIUM@SKIFF") && talk.contains("tie:EASES1~SLACK@SKIFF"),
+        "the node holds the ties of both feedings: {talk:?}"
+    );
+    let (lists, reader) = (client_of(&room), client_of(&room));
+    tokio::task::spawn_blocking(move || {
+        let (mut lists, mut reader) = (lists, reader);
+        let hello = lists.ask(&json!({"id": 1, "ask": "hello"}));
+        let kinds: Vec<String> = (hello["kinds"].as_object().into_iter().flatten())
+            .map(|(kind, _)| kind.clone())
+            .collect();
+        assert!(
+            ["woven", "unanswered", "tie", "cell"]
+                .iter()
+                .all(|kind| kinds.iter().any(|listed| listed == kind)),
+            "the door lists the kinds a feeding was read by: {kinds:?}"
+        );
+        let of_a_feeding = |read: &str| {
+            let read = read.to_lowercase();
+            read.contains("slack@skiff") || read.contains("review is asked")
+        };
+        for kind in &kinds {
+            let listed = lists.ask(&json!({"id": 2, "ask": "list", "kind": kind}));
+            assert!(
+                !of_a_feeding(&listed.to_string()),
+                "the {kind} kind hands nothing of a feeding: {listed}"
+            );
+        }
+        let ties = keys(&lists.ask(&json!({"id": 3, "ask": "list", "kind": "tie"})));
+        assert!(
+            ties.contains("tie:KESTRL~OTHER1") && !ties.iter().any(|tie| tie.contains('@')),
+            "the ties between cells, and none the node or a receptor ends: {ties:?}"
+        );
+        let woven = lists.ask(&json!({"id": 3, "ask": "list", "kind": "woven"}));
+        assert!(
+            woven.to_string().contains("KESTRL") && !woven["records"].to_string().contains('@'),
+            "the networks of cells, and in none a name that is no cell's: {woven}"
+        );
+        let latest = reader.ask(&json!({"Messages": {"groups": ">", "limit": 20}}));
+        let waits = lists.ask(&json!({"id": 4, "ask": "list", "kind": "unanswered"}));
+        for (read, what) in [(latest, "the latest messages"), (waits, "what waits")] {
+            let read = read.to_string();
+            assert!(
+                !of_a_feeding(&read)
+                    && read.contains("a carry of yours was refused")
+                    && read.contains("which build is yours?"),
+                "{what} hold the node's other word and a cell's, and no feeding: {read}"
+            );
+        }
+    })
+    .await
+    .expect("the reader's run");
+}
+
+// Our round on #1916 (000055 F3, F16, F22): a tie names each end as
+// the sessions' addresses say it goes by, and a presence lists its
+// addresses as it likes, so a session that listed a receptor's name
+// beside its own had that source's ties folded under its own name,
+// which the door hands. A name that is no address names no cell.
+#[tokio::test]
+async fn a_receptors_name_a_presence_lists_as_its_own_un_hides_none_of_its_ties() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let mut lists_it = presence("01c8", "ALIAS1");
+    lists_it["addresses"] = json!(["ALIAS1", "slack@skiff"]);
+    room.store.start_here("01c8", lists_it, true);
+    talked(&room);
+    fed(&room, "EASES1");
+    let lists = client_of(&room);
+    tokio::task::spawn_blocking(move || {
+        let mut lists = lists;
+        lists.ask(&json!({"id": 1, "ask": "hello"}));
+        let ties = keys(&lists.ask(&json!({"id": 2, "ask": "list", "kind": "tie"})));
+        assert!(
+            ties.contains("tie:KESTRL~OTHER1") && !ties.iter().any(|tie| tie.contains("ALIAS1")),
+            "the ties between cells, and none of a feeding under another's name: {ties:?}"
+        );
+    })
+    .await
+    .expect("the reader's run");
+}
+
 /// Has kestrel, `room`'s neighbour, say with its machine that its
 /// cells talked as `talked` says, which the room's link would keep.
 fn kestrel_says(room: &Shared<Memory>, talked: &Value) {

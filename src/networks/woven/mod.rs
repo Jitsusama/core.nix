@@ -14,8 +14,9 @@
 //! whichever node. A network is named for the cell that carries the
 //! most weight within it, so its name moves only when another cell
 //! carries more of its talk, and no word a cell says of itself moves
-//! it. A tie to a receptor is passed over: a source that feeds two
-//! cells is no talk between them. `read` takes a network back from the
+//! it. A tie to a receptor, or to any name only a node speaks as, is
+//! passed over: a source that feeds two cells is no talk between
+//! them. `read` takes a network back from the
 //! node's record of it.
 
 mod named;
@@ -43,11 +44,12 @@ const MOST_PASSES: usize = 32;
 /// What a gain must pass to move a cell, so a sum's rounding never does.
 const NOTHING: f64 = 1e-12;
 
-/// What a receptor's end of a tie opens with, as the node names one,
-/// read here in any case. The node weaves of its cells' talk and of
-/// the ties a carried cell brought, neither of which holds a
-/// receptor's tie, so this keeps any other caller's weaving to the
-/// same rule.
+/// What a receptor's end of a tie opens with, as the node names one
+/// of what was found, read here in any case. The node weaves of its
+/// cells' talk and of the ties a carried cell brought, which hold no
+/// such tie, so this keeps any other caller's weaving to the same
+/// rule. The talk does hold what a feeding says, as its receptor's
+/// cell or as the node itself ([`fed_by`]).
 pub const RECEPTOR: &str = "receptor:";
 
 /// Two cells tied, and how strongly, each said once whichever way round.
@@ -74,7 +76,8 @@ pub struct Woven {
 
 /// The networks `ties` weave, each of [`FEWEST`] cells or more, the
 /// largest first, every cell started alone. A tie of no weight, to its
-/// own cell or to a receptor is passed over.
+/// own cell, to a receptor or to a name only a node speaks as is
+/// passed over.
 #[must_use]
 pub fn weave(ties: &[Tie]) -> Vec<Woven> {
     let Graph { names, links } = Graph::of(ties);
@@ -104,10 +107,14 @@ pub fn read(record: &Value) -> Option<Woven> {
     })
 }
 
-/// Whether a tie's `end` is a receptor's, which no weaving ties a cell
-/// by.
+/// Whether a tie's `end` is a receptor's, or a name only a node
+/// speaks as, which no weaving ties a cell by: one that opens
+/// [`RECEPTOR`], or a `NAME@MACHINE`, as a receptor's cell and a
+/// node's own name are and no cell's address is. A feeding is said
+/// under one, so a weaving that took it named a cell with its source.
 fn fed_by(end: &str) -> bool {
     (end.get(..RECEPTOR.len())).is_some_and(|opens| opens.eq_ignore_ascii_case(RECEPTOR))
+        || end.contains('@')
 }
 
 /// The cells the ties name, in their names' order, and each cell's ties
@@ -408,6 +415,32 @@ mod tests {
         assert!(
             woven(&ties).is_empty(),
             "no network from ties that tie nothing"
+        );
+    }
+
+    // Our round on #1916 (000055 F1, F8, F14): a feeding is a message
+    // its receptor's cell sends the cell fed, or the node itself where
+    // it starts a desk's turn, so the talk a weaving is given ties a
+    // cell to `mail@skiff` or `mycelium@skiff`, and a record of the
+    // weaving named the cell with its source. Neither is a cell.
+    #[test]
+    fn a_tie_to_a_name_only_a_node_speaks_as_weaves_no_cell_to_another() {
+        let fed = [
+            tie("A", "MAIL@SKIFF", 9.0),
+            tie("mail@skiff", "B", 9.0),
+            tie("A", "MYCELIUM@SKIFF", 9.0),
+            tie("MYCELIUM@SKIFF", "B", 9.0),
+        ];
+        assert!(
+            woven(&fed).is_empty(),
+            "two cells one source or one node feeds are in no network for it"
+        );
+        let mut beside = two_threes();
+        beside.extend([tie("C", "MAIL@SKIFF", 40.0), tie("D", "MAIL@SKIFF", 40.0)]);
+        assert_eq!(
+            cells(&woven(&beside)),
+            [["A", "B", "C"], ["D", "E", "F"]],
+            "nor does it join their networks, or stand in one"
         );
     }
 

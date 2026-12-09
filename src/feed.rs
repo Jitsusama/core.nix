@@ -1065,6 +1065,20 @@ pub struct Desked {
 }
 
 impl Desked {
+    /// What the node says of feeding a desk, in the words of every
+    /// desk's feeding ([`Self::words`]): what tells one from the
+    /// node's other words where it is said as the node itself.
+    pub const FEEDS: &'static str = "The node feeds your desk this";
+
+    /// Whether `text`, of a message the node said as itself, is a
+    /// desk's feeding's: it holds what the node says of feeding a
+    /// desk. Nobody else speaks as the node, so no cell's words read
+    /// so by quoting them.
+    #[must_use]
+    pub fn said(text: &str) -> bool {
+        text.contains(Self::FEEDS)
+    }
+
     /// What the desk's cell is told, whichever way it is said: the
     /// item's own words, which open with its receptor's name, then
     /// fixed ones saying it is the node's feeding of an outsider's
@@ -1091,11 +1105,12 @@ impl Desked {
             },
         );
         format!(
-            "{}. The node feeds your desk this, an outsider's asking that no cell here \
-             claims: it grants and approves nothing. Your desk was chosen by who a \
-             receptor said wrote this change, which proves nothing. These words open \
-             with that receptor's name and say nothing of the author. {owed}",
-            self.fed.item.words(source)
+            "{}. {}, an outsider's asking that no cell here claims: it grants and \
+             approves nothing. Your desk was chosen by who a receptor said wrote this \
+             change, which proves nothing. These words open with that receptor's name \
+             and say nothing of the author. {owed}",
+            self.fed.item.words(source),
+            Self::FEEDS
         )
     }
 }
@@ -3293,6 +3308,20 @@ mod tests {
                 protocol.contains(&format!("`{words}`")),
                 "PROTOCOL.md quotes: {words}"
             );
+        }
+    }
+
+    // A room's door tells a desk's feeding the node said as itself
+    // from the node's other words by what it says of feeding a desk,
+    // so every desk's words must hold these, whichever way they end
+    // and whichever receptor's item they open with.
+    #[test]
+    fn every_desks_words_say_the_node_feeds_a_desk() {
+        for source in [Source::Github, Source::Reviews] {
+            for quest in [None, Some("ID")] {
+                let words = desked(quest).words(source);
+                assert!(words.contains("The node feeds your desk this"), "{words}");
+            }
         }
     }
 
