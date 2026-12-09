@@ -121,7 +121,11 @@ fn it_lists_a_stop_holding_the_terminals_escapes_without_them() {
 fn it_refuses_a_resume_where_pi_says_it_runs() {
     let state = scratch("refused");
     let said = pineapple(&state, &["resume", "all"], true);
-    assert!(!said.status.success(), "refused: {said:?}");
+    assert_eq!(
+        said.status.code(),
+        Some(77),
+        "refused, by the exit the cases cut short under pi ask for: {said:?}"
+    );
     assert!(
         String::from_utf8_lossy(&said.stderr).contains("only Joel resumes a stop"),
         "says why: {said:?}"
@@ -209,15 +213,40 @@ fn agents_run_this(case: &str) -> bool {
     };
     if let Some(why) = &why {
         // Written to the stream itself: what a test prints is kept back
-        // while it passes, and a pass is where this must be read. A
+        // while it passes, and a pass is where this must be read. In one
+        // write, so no line of the harness's own lands inside it. A
         // line that can't be written fails no case.
-        let _ = writeln!(
-            std::io::stderr().lock(),
+        let line = format!(
             "{case} is cut short here, where the command refuses, so it proves the \
-             refusal at most: {why}"
+             refusal at most: {why}\n"
         );
+        let _ = std::io::stderr().lock().write_all(line.as_bytes());
     }
     why.is_some()
+}
+
+#[test]
+fn a_case_cut_short_says_so_where_the_case_passes() {
+    // The case that never starts the command, run again by this binary
+    // with pi's mark set: cut short wherever this runs, and passing.
+    const CASE: &str = "a_note_never_taken_costs_a_stop_a_second_and_neither_its_asks_nor_its_end";
+    let ran = Command::new(std::env::current_exe().expect("this binary's own path"))
+        .args(["--exact", CASE])
+        .env("PI_SESSION_ID", "a-session")
+        .output()
+        .expect("the case runs again");
+    let passed = String::from_utf8_lossy(&ran.stdout).contains("test result: ok. 1 passed");
+    assert!(
+        ran.status.success() && passed,
+        "the one case ran, and passed: {ran:?}"
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&ran.stderr),
+        "a stop's note untaken is cut short here, where the command refuses, so it proves \
+         the refusal at most: PI_SESSION_ID is set here, as pi sets it in its shells\n",
+        "a case cut short says so on the stream itself, whole and alone, where the \
+         harness shows nothing a passing case printed"
+    );
 }
 
 fn everything_stops(state: &Path) -> Vec<Value> {
