@@ -1181,13 +1181,24 @@ ShellRoot {
             undefined, Sessions.carryOn, root.tally);
         // Handed over to open no window, as the portal's u hands back a
         // cell closed there: no walk of Reopen Them All's, and nothing
-        // kept nowhere, yet it comes back held as s-unkept does. Held, it
-        // keeps the walk waiting on no window, as s-unkept doesn't; that a
-        // hand-over without the word still opens one is the lock's case
-        // (sessions-behind-the-lock.qml).
+        // kept nowhere, yet it comes back held as s-unkept does. Neither
+        // keeps the walk waiting on a window, being begun with none; that
+        // a hand-over without the word still opens one is the lock's case
+        // (sessions-behind-the-lock.qml). Whose word had each begun so is
+        // told by the journal alone, the spawn reading the same for both,
+        // so the check reads it there (sessions-heard.sh).
         const heldOver = Sessions.handedOver(JSON.stringify({ sessions: [
             { id: "s-windowless", cwd: "/tmp", window: false }] }));
         expect("one handed over to open no window is taken", heldOver === "taken", heldOver);
+        // Handed over again with no word of a window while the walk has it
+        // queued to open none, s-unkept stays as the walk has it, begun once
+        // and held, as the case below reads; and one parked here, handed
+        // over to open none, is woken as it is. Each answer is "taken" all
+        // the same, so what was left is said in the journal, read there too.
+        const overAgain = Sessions.handedOver(JSON.stringify({ sessions: [
+            { id: "s-unkept", cwd: "/tmp" }, { id: "s-DOZER4", cwd: "/tmp", window: false }] }));
+        expect("one queued already, and one parked here, handed over are taken",
+            overAgain === "taken", overAgain);
         // Reopen Them All asks niri for its screens first, and niri here
         // never answers, as it doesn't a request it refused. Given before
         // it would, Sessions joins each list to the one walk after, and
