@@ -425,9 +425,17 @@ Source is a file whose name ends `.rs`, `.qml`, `.js`, `.mjs`, `.ts` or
 `.py`. A line of one sets a pin only where it holds the word `fetch`
 too, as a Nix expression a program hands to nix does: on 9 December a
 stand-in's JSON answer in a Rust test, a string with a `url` in it, held
-its head for a round with no outside code in it to read. A fetcher's
-arguments written a line apart from its name go unread there, as does
-a pin hidden in source that Nix reads out as text.
+its head for a round with no outside code in it to read.
+
+What that leaves unread before a merge is known and kept. In source, a
+hash or a flake's input written with no fetcher named on its line, a
+fetcher's arguments a line apart from its name, and a file of one of
+these endings that Nix itself evaluates each go on with no round first.
+The council beside the merge reads them, as it reads what a program
+fetches when it runs, which this gate never read. A line of source that
+holds the word for another reason, `fetched` or a function of that
+name, still waits. Today the word reads only merge-net's own test data,
+so whether it stays is weighed at the judge's next change.
 
 A head that meets main at more than one commit, as one stacked on a change
 that landed after the head took main in, is judged by what it lands: main
