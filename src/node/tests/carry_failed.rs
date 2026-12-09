@@ -868,6 +868,10 @@ async fn a_session_seen_elsewhere_as_the_node_waits_is_started_by_nobody_and_its
         .store
         .put_presence("s-harbour", "tern", &there)
         .expect("tern's word of it is kept");
+    // Judged before its hold goes, as the node's loop judges what a
+    // machine tells: a wait whose first look found the hold gone
+    // believes the judgement it began with, made before tern's word.
+    skiff.read_sessions();
     fs::remove_file(dir.path().join("held").join("5e551011.json")).expect("its hold goes");
     drop(join);
     tokio::time::timeout(PATIENCE, failing)
