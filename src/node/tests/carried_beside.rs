@@ -120,6 +120,34 @@ async fn a_room_carries_on_the_persons_carry_of_its_seat_to_the_room_beside() {
     );
 }
 
+// A seat whose carry failed runs here again, and the person may ask
+// its carry again the minute after. A node that counted that tell on
+// the carry it carried on before would tell the seat, which then
+// carries its work and ends, and carry nothing on: the seat down in
+// the handover, which is what carrying it on is for. So each tell is
+// carried on and kept, as an orchestrator's order told twice is.
+#[tokio::test]
+async fn a_seat_told_the_persons_carry_again_is_carried_on_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let asked = as_its_links_end(dir.path(), &room);
+    let first = tells_its_seat(&asked, "tern").await;
+    let again = tells_its_seat(&asked, "tern").await;
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(
+        told_carrying(&first, true) && told_carrying(&again, true),
+        "each tell is carried on: {first:?}, then {again:?}"
+    );
+    let kept = fs::read_to_string(dir.path().join("carries.jsonl")).expect("each is kept");
+    assert_eq!(
+        (kept.lines().count(), told_its_seat(dir.path()).len()),
+        (2, 2),
+        "a line for each carry the node carries on, and its seat told each: {kept}"
+    );
+}
+
 // What the node carries on is held to a room beside this one by its
 // maker's word, and to a seat that is its quest's only session here:
 // a carry home is told and carried as it was, by the machine the
