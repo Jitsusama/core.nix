@@ -254,6 +254,35 @@ QtObject {
             Expect.same("one sent half a minute ago and never heard of is his to answer again",
                 [at + 30000 - 1, at + 30000].map(nowMs =>
                     Answers.answeredAlready([one], answers.want, nowMs)), [true, false]);
+            // A session's next ask of a kind is said under the id of the last while that
+            // one stands, so his answer to the last holds only what it asked.
+            const asksNow = Answers.asksOf(want);
+            const gate = Object.assign({}, want, { said: "Run it?" });
+            const putTo = Object.assign({}, put, { says: asksNow });
+            Expect.same("what a want asks tells it from another under its id by its line, its"
+                + " whole or what it offers, and no want asks nothing",
+                [Answers.asksOf(Object.assign({}, want)) === asksNow,
+                    Answers.asksOf(gate) === asksNow,
+                    Answers.asksOf(Object.assign({}, want, { whole: "More." })) === asksNow,
+                    Answers.asksOf(Object.assign({}, want, { answers: Object.assign({},
+                        want.answers, { choices: [{ value: "yes", label: "Yes" }] }) }))
+                        === asksNow,
+                    Answers.asksOf(null)], [true, false, false, false, ""]);
+            Expect.same("an ask he answered holds a second to it, and none to another ask said"
+                + " under its id; one kept with nothing of what it asked holds by its id",
+                [Answers.answeredAlready([putTo], answers.want, at + 1000, asksNow),
+                    Answers.answeredAlready([putTo], answers.want, at + 1000,
+                        Answers.asksOf(gate)),
+                    Answers.answeredAlready([Object.assign({}, one, { says: asksNow })],
+                        answers.want, at + 1000, Answers.asksOf(gate)),
+                    Answers.answeredAlready([put], answers.want, at + 1000,
+                        Answers.asksOf(gate))], [true, false, false, true]);
+            Expect.same("and its refusal reads what the ask says",
+                [Answers.answerRefused(true, { list: [putTo], want: answers.want,
+                    nowMs: at + 1000, says: asksNow }, { answeredAlready: "again" }, "Skiff"),
+                    Answers.answerRefused(true, { list: [putTo], want: answers.want,
+                        nowMs: at + 1000, says: Answers.asksOf(gate) },
+                        { answeredAlready: "again" }, "Skiff")], ["again", null]);
 
             // Whether his words stay to be given back (Agents.qml's answerIn).
             Expect.same("words refused under the same ask stay",

@@ -797,7 +797,20 @@ or launchd, and [`home.nix`][2] the account's.
   the worst band of any disk, one small disk that sits nearly full
   had every survey walk every folder an hour old on every disk
   (`src/daemon/short.rs`). A pass a forecast sends above filling for a
-  disk still in that band surveys with a day's sparing. A build
+  disk still in that band surveys with a day's sparing. On a calm
+  disk, one no pass reaches past filling for, a folder whose stamp
+  moved waits until its walk is six hours old, for a survey and for
+  the marks alike: a folder at work moves at every look, and on 9
+  December the scratch of 40 quests at work, two checkouts and a work
+  tree were walked whole by every survey and every hour's marks, 1 to
+  1.7 GB a walk. Six hours is the soonest a band up to filling takes
+  what a walk finds that isn't spent, a build nobody uses; what is
+  spent sooner, as a pinned snapshot's build an hour unused, is found
+  that much later. Its root matches no stamp meanwhile, so the marks
+  come back hourly, and what its last walk kept is marked and offered
+  as any spared folder's is. A source held to a budget never waits so,
+  since a budget takes a build minutes old in any band, nor a folder a
+  walk couldn't list all of, nor a survey of a part. A build
   no walk has found is one the pass such a disk needs can't take, and
   the survey of the pass that goes as a disk turns nearly full in a
   hold finds it itself, where the marks' own walk waits a step. A walk that spared any

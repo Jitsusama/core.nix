@@ -156,7 +156,7 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 46750;
+    vm-test-lines = 46755;
   };
   setOn = {
     duplicated-lines = "2026-12-07";

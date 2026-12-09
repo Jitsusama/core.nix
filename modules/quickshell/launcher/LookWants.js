@@ -99,7 +99,8 @@ function shownThere(wants, address) {
 // The look a session's want is, or null for any other want: only an approval, which the
 // harness raises a look as, saying what it points at on the web, or showing only what its
 // session holds (shownThere), from a time it can be answered by. Its id is its session's
-// and its want's, so a want raised again is a look of its own. It has no file, so nothing
+// and its want's, so a want raised once the last was lowered is a look of its own, while one
+// raised over another keeps its id (reworded). It has no file, so nothing
 // settles it but the session lowering its want; `want`
 // names the session its answer goes to and the want it answers (`asks`), so an answer never
 // reaches a later want, and `cell` the session Talk reaches. It names no `address` of its own,
@@ -183,14 +184,38 @@ const AWAY_TRIES = 3;
 // the look's id (Now.qml's looksSeenAway), with `choice` kept for `id` and no send tried yet,
 // or `id` let go where `choice` is null. One whose want was lowered meanwhile is named by no
 // look again and stays held until the shell next starts: a few words for each such look, as
-// often as a machine drops away.
+// often as a machine drops away. What the look said as he read it is kept where `choice`
+// says it (`says`, saysOf's), so another look heard under its id since is told (reworded).
 function readAway(held, id, choice) {
     const next = Object.assign({}, held);
     delete next[id];
     if (choice !== null) {
-        next[id] = { value: choice.value, label: choice.label, tries: 0 };
+        next[id] = Object.assign({ value: choice.value, label: choice.label, tries: 0 },
+            choice.says === undefined ? {} : { says: choice.says });
     }
     return next;
+}
+
+// What look `one` says, in words that tell it from another its session raises under the same
+// id: what it's called, what it opens, why, the values it offers and whether it only shows.
+function saysOf(one) {
+    return JSON.stringify([one.title, one.target, one.why,
+        (one.offers ?? []).map(each => each.value), one.shows === true]);
+}
+
+// The ids of the looks of `found` that read otherwise now than when Joel answered them
+// (`answers`, Now.qml's lookAnswers) or read them away (`held`), each kept with what the look
+// then said (`says`, saysOf's). A look's id is its session's and its want's, and the harness
+// keeps a want's id, its kind and when that kind first stood, through every look raised
+// while another stands (its wants.ts): a second look, or the one beneath once the topmost is
+// answered, is heard under the id of the first, whose answer isn't its own. One kept with
+// nothing of what it said, as a file's look is, is never one of them.
+function reworded(found, answers, held) {
+    const other = (kept, one) => kept !== undefined && kept.says !== undefined
+        && kept.says !== saysOf(one);
+    return found.waiting.concat(found.reading)
+        .filter(one => other(answers[one.id], one) || other(held[one.id], one))
+        .map(one => one.id);
 }
 
 // `held` with one more send tried for `id`, where it holds it.

@@ -1,6 +1,7 @@
 //! The hourly marks walking a cargo root again only once it changed since
-//! the last walk of it, the survey's or their own, or that walk is six
-//! hours old. On 27 November three hourly marking walks read about 12.7 GB
+//! the last walk of it, the survey's or their own, or that walk is a day
+//! old, and on a calm disk into a folder that changed only six hours
+//! from its walk. On 27 November three hourly marking walks read about 12.7 GB
 //! each, walking the roots the survey had just walked.
 
 use crate::daemon::{CALM, Home, calls_heard, tick, walks, wall};
@@ -503,6 +504,161 @@ fn a_survey_a_stop_cut_short_spares_the_marks_nothing() {
     assert!(
         hears_build(&guard, &deps),
         "the build went unmarked: {:?}",
+        guard.hears()
+    );
+}
+
+#[test]
+fn a_folder_that_changed_is_walked_at_once_where_a_pass_could_take_what_it_holds_sooner() {
+    use crate::survey_spares::{built, offered_under, offers_sparing, roots, settle};
+    use disk_guard::marks::Marks;
+    use std::collections::BTreeSet;
+    // A disk a pass reaches past filling for takes a build two hours
+    // unused, and a budget one a quarter of an hour unused in any band.
+    let (_home, roots) = roots();
+    let app = crate::discover::checkout(&roots, "app", ".");
+    settle();
+    let config = |budget: &str| {
+        crate::survey::config(&format!(
+            r#""cargo": {{ "kind": "cargo", "roots": ["{}"]{budget} }}"#,
+            roots.display()
+        ))
+    };
+    let at = crate::survey::now();
+    let (mut reached, mut budgeted) = (Marks::default(), Marks::default());
+    let none = BTreeSet::new();
+    offers_sparing(&config(""), at, (&mut reached, &none, &none));
+    offers_sparing(&config(""), at, (&mut budgeted, &none, &none));
+    let target = built(&app.join("target"));
+    settle();
+    let here = disk_guard::pool::pool(&roots).unwrap();
+    let (calm, other) = (BTreeSet::from([here]), BTreeSet::from([here + 1]));
+    let (found, spared) = offers_sparing(&config(""), at + 1.0, (&mut reached, &none, &other));
+    assert_eq!(
+        (spared, offered_under(&found, &target)),
+        (0, true),
+        "a survey for a disk that isn't calm spared a folder that changed: {found:?}"
+    );
+    let held = config(r#", "budget": "1GiB""#);
+    let (found, spared) = offers_sparing(&held, at + 1.0, (&mut budgeted, &none, &calm));
+    assert_eq!(
+        (spared, offered_under(&found, &target)),
+        (0, true),
+        "a calm disk's survey spared a changed folder of a source held to a budget: {found:?}"
+    );
+}
+
+#[test]
+fn a_folder_a_walk_could_not_list_all_of_never_waits_as_one_that_changed() {
+    use crate::survey_spares::{builds_under, built, offered_under, offers_sparing, roots, settle};
+    use disk_guard::marks::Marks;
+    use std::collections::BTreeSet;
+    use std::os::unix::fs::PermissionsExt;
+    // Root reads whatever the mode says, so this shows nothing as root.
+    if unsafe { libc::geteuid() } == 0 {
+        return;
+    }
+    let (_home, roots) = roots();
+    let app = crate::discover::checkout(&roots, "app", "crates/kinds/deep");
+    let deep = app.join("crates/kinds/deep");
+    let target = built(&deep.join("target"));
+    let closed = |mode: u32| {
+        fs::set_permissions(&deep, fs::Permissions::from_mode(mode)).unwrap();
+    };
+    closed(0o000);
+    settle();
+    let config = builds_under(&roots);
+    let (mut marks, at) = (Marks::default(), crate::survey::now());
+    let here = disk_guard::pool::pool(&roots).unwrap();
+    let (calm, none) = (BTreeSet::from([here]), BTreeSet::new());
+    let (first, _) = offers_sparing(&config, at, (&mut marks, &none, &calm));
+    closed(0o755);
+    assert!(
+        !offered_under(&first, &app),
+        "the walk read past a folder it couldn't list: {first:?}"
+    );
+    settle();
+    let (again, spared) = offers_sparing(&config, at + 1.0, (&mut marks, &none, &calm));
+    assert_eq!(
+        (spared, offered_under(&again, &target)),
+        (0, true),
+        "a calm disk's survey kept waiting a folder its last walk couldn't list all of"
+    );
+}
+
+/// A crate of the app checkout's in `home` with a target of its own,
+/// settled, answering its `deps` folder: made since a walk, it moves the
+/// checkout, as one at work does at every look.
+fn crate_made_in_the_checkout(home: &Home) -> PathBuf {
+    let tool = home.root.join("src/app/tool");
+    let made = tool.join("target/debug/deps");
+    fs::create_dir_all(&made).unwrap();
+    fs::write(tool.join("Cargo.toml"), "[package]\nname = \"tool\"\n").unwrap();
+    fs::write(
+        tool.join("target/CACHEDIR.TAG"),
+        "Signature: 8a477f597d28d172789f06886806bc55\n# created by cargo\n",
+    )
+    .unwrap();
+    fs::write(made.join("libtool-1111111111111111.rlib"), "x").unwrap();
+    std::thread::sleep(std::time::Duration::from_secs_f64(2.0 * SETTLED));
+    made
+}
+
+#[test]
+fn the_hourly_marks_walk_at_the_hour_a_changed_checkout_of_a_source_held_to_a_budget() {
+    use disk_guard::config::Source;
+    // A budget takes a build a quarter of an hour unused where the marks
+    // heard it that long, and an hour unused where they didn't.
+    let watch = watch();
+    let home = Home::new();
+    let (mut config, _) = home.replaced_build("0%");
+    for source in config.sources.values_mut() {
+        if let Source::Cargo { budget, .. } = source {
+            *budget = Some(disk_guard::units::Size::Percent(100.0));
+        }
+    }
+    std::thread::sleep(std::time::Duration::from_secs_f64(2.0 * SETTLED));
+    let mut guard = home.guard(config);
+    guard.listen(Arc::new(watch));
+    guard.step(&tick(), &CALM).unwrap();
+    let made = crate_made_in_the_checkout(&home);
+    guard.step(&after(3601.0), &CALM).unwrap();
+    assert!(
+        hears_build(&guard, &made),
+        "an hour on, a target made in a budgeted source's checkout went unmarked: {:?}",
+        guard.hears()
+    );
+}
+
+#[test]
+fn the_hourly_marks_on_a_calm_disk_walk_a_checkout_that_changed_six_hours_after_its_walk() {
+    use disk_guard::marks::WALK_AGAIN_CHANGED;
+    let Marked {
+        home,
+        mut guard,
+        deps,
+    } = marked();
+    let made = crate_made_in_the_checkout(&home);
+    for hours in [1.0, 2.0] {
+        guard.step(&after(hours * 3601.0), &CALM).unwrap();
+    }
+    let walked = walks(&home, "marks");
+    assert_eq!(
+        (walked.len(), walked.last().map(|walk| &walk["spared"])),
+        (3, Some(&serde_json::json!(1))),
+        "the hourly marks didn't come back each hour to a root holding a folder \
+         that waits, sparing it: {walked:?}"
+    );
+    assert!(
+        hears_build(&guard, &deps) && !hears_build(&guard, &made),
+        "the marks went into a checkout that changed within six hours of its walk, \
+         or lost what that walk kept: {:?}",
+        guard.hears()
+    );
+    guard.step(&after(WALK_AGAIN_CHANGED + 1.0), &CALM).unwrap();
+    assert!(
+        hears_build(&guard, &deps) && hears_build(&guard, &made),
+        "six hours from its walk, the target made in the checkout went unmarked: {:?}",
         guard.hears()
     );
 }

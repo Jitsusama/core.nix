@@ -413,6 +413,28 @@ QtObject {
             [LookWants.saidBack(LookWants.looks([]), heldTwo, tookSeen),
                 LookWants.saidBack(LookWants.looks([room]), heldTwo, tookSeen),
                 LookWants.saidBack(LookWants.looks([]), heldTwo, {})], [[seen.id], [], []]);
+        // Another look its session raised over this one, said under the same id.
+        const another = raised("2026-11-08T13:00:00.000Z");
+        another.presence.wants.said = "Look: Probe 8 Look";
+        const seenSaid = LookWants.saysOf(seen);
+        const keptSeen = LookWants.readAway({}, seen.id,
+            Object.assign({ says: seenSaid }, just));
+        const otherNow = (found, answers, held) => LookWants.reworded(LookWants.looks(found),
+            answers, held);
+        expect("a look says what it's called, opens and offers, whatever its reach, and another"
+            + " under its id says otherwise",
+            [LookWants.look(another).id === seen.id, LookWants.saysOf(farLook) === seenSaid,
+                LookWants.saysOf(LookWants.look(another)) === seenSaid,
+                LookWants.saysOf(LookWants.look(asksNow)) === seenSaid],
+            [true, true, false, false]);
+        expect("an answer, or a read kept, is named to let go once another look is heard under"
+            + " its id: never while it reads the same, nor one kept with nothing of what it"
+            + " said",
+            [otherNow([another], { [seen.id]: { sent: 1, taken: true, says: seenSaid } }, {}),
+                otherNow([another], {}, keptSeen),
+                otherNow([room], { [seen.id]: { sent: 1, says: seenSaid } }, keptSeen),
+                otherNow([another], { [seen.id]: { sent: 1, taken: true } }, heldTwo)],
+            [[seen.id], [seen.id], [], []]);
         expect("its since, its quest, and no file",
             [seen.since, seen.quest, seen.file],
             [Date.parse("2026-11-08T13:00:00.000Z"), "QEST-1-ROOMQS", ""]);

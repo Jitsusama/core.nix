@@ -28,9 +28,12 @@ const WRITTEN_OFFSET = /^[+-]\d/;
 // The zones from zones.py's lines, and every name each goes by. The names have
 // no prototype, since they're read by the place typed, which can name a member
 // every object has: in a plain table "constructor" read as Object itself, and
-// `find` gave neither a zone nor none for it (a council, 2026-12-09).
+// `find` gave neither a zone nor none for it (a council, 2026-12-09). Nor have
+// the zones, read by the zone a lookup's reply names and by the machine's own:
+// a reply naming such a member read as a zone, and telling its time threw (the
+// council on that change).
 function prepare(text) {
-    const table = { zones: {}, named: Object.create(null) };
+    const table = { zones: Object.create(null), named: Object.create(null) };
     for (const line of text.split("\n")) {
         if (line !== "") {
             const [id, names, changes] = JSON.parse(line);
@@ -106,8 +109,14 @@ function said(place) {
 }
 
 function find(table, place) {
-    const id = table.named[said(place)];
-    return id ? table.zones[id] : null;
+    return zoneOf(table, table.named[said(place)]);
+}
+
+// The zone tzdata calls `id`, or null where it names none or there's no id:
+// what Clocks.qml reads a lookup's reply and the machine's zone through, so a
+// case can ask it.
+function zoneOf(table, id) {
+    return id ? table.zones[id] ?? null : null;
 }
 
 // What's asked for: "" for here, a place's name, or null when it isn't a
@@ -232,7 +241,7 @@ function answer(text, table, now, hereId, local) {
     if (!question) {
         return null;
     }
-    const here = hereId ? table.zones[hereId] ?? null : null;
+    const here = zoneOf(table, hereId);
     if (question.place === "") {
         return here ? tell(here, now, here, local) : tell({ id: "", names: ["here"],
             changes: [[0, local, ""]] }, now, null, local, "here");

@@ -526,14 +526,15 @@ Provider {
     // letter typed stand: the last answer's, when what's typed goes on
     // from it, else the open ones; the answer, a moment later, takes their
     // place (`onSearched`). A daemon that can't search, or none to ask,
-    // leaves the open ones matched here (`matched`).
+    // leaves the open ones matched here (`matched`). One that can't is
+    // searched all the same, as Programs' is, and the rows decide whether
+    // that asks it: turned away here by its refusal alone, it was asked
+    // again by nothing but a hello, however long ago it refused, and the
+    // rows never learnt what was typed, to ask it at that hello (a
+    // council, 2026-12-09).
     function search(typed) {
         const asked = Fuzzy.words(typed).join(" ");
-        if (ready.searchless || !ready.link) {
-            searchedLast = asked;
-            return matched(typed);
-        }
-        const answer = ready.search(asked);
+        const answer = ready.link ? ready.search(asked) : null;
         // The words listed are the ones searched last, whether the listing
         // asks or lists an answer held: the launcher lists nothing but a
         // held key's own words while one is held (Awaited.js's listsAgain),
@@ -545,6 +546,8 @@ Provider {
         searchedLast = asked;
         if (answer !== null)
             return { rows: ready.foundRows(answer), grade: answer.keys.length > 0 ? 0 : 3 };
+        if (ready.searchless || !ready.link)
+            return matched(typed);
         const need = Fuzzy.letters(Fuzzy.words(typed));
         const holds = item => !!item && (item.mask & need) === need;
         const last = ready.found.words !== null && asked.startsWith(ready.found.words)
@@ -561,7 +564,7 @@ Provider {
         if (asked === "" || ready.searchless || !ready.link)
             return false;
         searchedLast = asked;
-        return ready.search(asked) === null && ready.asking === asked;
+        return ready.search(asked) === null && ready.answerComing(asked);
     }
 
     // The open quests matched here, the best grade first, for a daemon that
