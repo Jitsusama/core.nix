@@ -1160,7 +1160,16 @@ or launchd, and [`home.nix`][2] the account's.
   The machine declares its classes as `account.classes`, each by name
   with its `roots`, who makes it (`made_by`) and what it's `for`; `each`
   counts every folder straight in a root apart, as a work tree or a
-  quest's scratch, and the account lists the largest five of each. Swap
+  quest's scratch, and the account lists the largest five of each. The
+  module declares the store, the logs, the machine's containers and the
+  rest of the system and of the homes, and in each ordinary account's
+  home what an account working with agents fills it with: its work
+  trees, its quests' scratch and its checkouts, each where the account's
+  guard reclaims, its caches by program, the agents' packages, the
+  package stores of go, npm and pnpm, its containers, the call
+  transcriber's models, and the file behind cargo's own filesystem where
+  the machine gives it one (`nixos.nix`); a machine adds its own beside
+  them, and changing any rereads every subvolume a root lies in once. Swap
   files are a class though none declares them, since the kernel lists
   them. A place is found by climbing the filesystem's own names, never a
   path: a file names its folder, a folder the one above, a subvolume the

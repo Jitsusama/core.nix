@@ -167,6 +167,42 @@
         touch $out
       '';
 
+  # A workstation's account of its disks names what an account working
+  # with agents fills its home with, each a class of its own, so a home
+  # past its owner's line says which of them grew. The work trees, the
+  # quests' scratch and the checkouts are the very folders the account's
+  # guard reclaims in, read from its settings, so a folder that moves
+  # there moves here. Where the machine gives cargo's builds a filesystem
+  # of their own, the file behind it is a class too.
+  disk-account-names-what-a-home-holds =
+    let
+      inherit (workstation.config.jitsusama.disk-guard.settings.account) classes;
+      home = account workstation;
+      at = home.home.homeDirectory;
+      reclaimed = home.jitsusama.disk-guard.settings.sources;
+      each = name: roots: classes.${name}.roots == roots && classes.${name}.each;
+      whole = name: roots: classes.${name}.roots == roots && !(classes.${name}.each or false);
+    in
+    holds "disk-account-names-what-a-home-holds"
+      "A workstation's account of its disks no longer names the agents' work trees, the quests' scratch, the checkouts, the caches, the agents' packages, the package stores, the containers or cargo's builds as classes of their own, or names one where the account's guard doesn't reclaim it."
+      (
+        reclaimed.installs.roots
+        == (classes.sources.roots ++ classes."agents' work trees".roots ++ classes."quests' scratch".roots)
+        && each "sources" [ "${at}/src" ]
+        && each "agents' work trees" [ "${at}/.local/state/pi/agentic-harness.pi/work/trees" ]
+        && each "quests' scratch" [ reclaimed.workspaces.path ]
+        && each "caches" [ home.xdg.cacheHome ]
+        && each "agents' packages" [ "${at}/.local/share/pi-packages" ]
+        && whole "call transcriber's models" [ "${at}/.cache/call-transcripts" ]
+        && whole "package stores" [
+          "${at}/go/pkg/mod"
+          "${at}/.npm/_cacache"
+          "${at}/.local/share/pnpm/store"
+        ]
+        && whole "accounts' containers" [ "${at}/.local/share/containers" ]
+        && whole "cargo's builds" [ workstation.config.jitsusama.cargo.builds.image ]
+      );
+
   # The guard reads each realm's ledgers where that realm's node keeps
   # them: the home realm's in mycelium's own state, a further realm's in
   # the state its node is started with. A ledger read elsewhere reads as a
