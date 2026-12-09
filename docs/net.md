@@ -246,10 +246,12 @@ and the last one handed it refuses and says last to ask again. One built
 at the very main it finds itself older than refuses at once, since
 building it again would give the same program.
 
-Main's merge-net is built for that without its tests, which ran where
-the merge that put it on main was gated. They were 52 of the 73 seconds
-the build took on 9 December, and each writer's first ask after each
-merge of merge-net waited them out.
+On the system every merge's checks are built for, main's merge-net is
+built for that without its tests, which ran where the merge that put it
+on main was gated. They were 52 of the 73 seconds the build took on
+9 December, and each writer's first ask after each merge of merge-net
+waited them out. On any other system, a Mac among them, the tests run as
+it builds, no gate having run them there.
 
 ## The Checks That Judge the Whole Tree
 

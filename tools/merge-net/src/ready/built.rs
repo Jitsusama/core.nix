@@ -102,20 +102,29 @@ pub(super) fn system() -> String {
     format!("{ARCH}-{os}")
 }
 
+/// The system every merge's checks are built for, and so the one on
+/// which main's merge-net has run its tests before any ask.
+const GATED: &str = "x86_64-linux";
+
 /// What nix evaluates to the merge-net `main` holds, from the
-/// repository at `root`, for `system`: built without its tests, which
-/// ran where the merge that put it on main was gated. On 9 December
-/// they were 52 of the 73 seconds the build took where the store held
-/// none of it, which each writer's first ask after each merge of this
-/// crate waited out; and a case that failed on the asker's machine
-/// alone would refuse every head asked there.
+/// repository at `root`, for `system`. For the system merges are gated
+/// on it is built without its tests, which ran where the merge that put
+/// it on main was gated: on 9 December they were 52 of the 73 seconds
+/// the build took where the store held none of it, which each writer's
+/// first ask after each merge of this crate waited out. For any other,
+/// a Mac among them, the tests run as it builds, no gate having run
+/// them there.
 pub(super) fn expression(root: &str, main: &str, system: &str) -> String {
-    format!(
-        "let f = builtins.getFlake \"git+file://{root}?rev={main}\"; in \
-         (f.inputs.nixpkgs.legacyPackages.{system}.callPackage \
-         (f.outPath + \"/{FOLDER}package.nix\") {{ }}).overrideAttrs \
-         (_: {{ doCheck = false; }})"
-    )
+    let package = format!(
+        "f.inputs.nixpkgs.legacyPackages.{system}.callPackage \
+         (f.outPath + \"/{FOLDER}package.nix\") {{ }}"
+    );
+    let built = if system == GATED {
+        format!("({package}).overrideAttrs (_: {{ doCheck = false; }})")
+    } else {
+        package
+    };
+    format!("let f = builtins.getFlake \"git+file://{root}?rev={main}\"; in {built}")
 }
 
 /// Whether the path `root` holds what nix would read as its own
@@ -261,6 +270,38 @@ mod tests {
         );
     }
 
+    // A round over this found the tests ran in no gate on a Mac, so
+    // the build at the ask is the one run of them there.
+    #[test]
+    fn mains_is_built_without_its_tests_only_where_merges_are_gated() {
+        let package = "f.inputs.nixpkgs.legacyPackages.SYSTEM.callPackage \
+                       (f.outPath + \"/tools/merge-net/package.nix\") { }";
+        let from = "let f = builtins.getFlake \"git+file:///repo?rev=abc\"; in ";
+        for (system, tested) in [
+            ("x86_64-linux", false),
+            ("aarch64-linux", true),
+            ("aarch64-darwin", true),
+            ("x86_64-darwin", true),
+        ] {
+            let package = package.replace("SYSTEM", system);
+            let wanted = if tested {
+                format!("{from}{package}")
+            } else {
+                format!("{from}({package}).overrideAttrs (_: {{ doCheck = false; }})")
+            };
+            assert_eq!(
+                expression("/repo", "abc", system),
+                wanted,
+                "for {system}, nix isn't given main's package with its tests as wanted"
+            );
+        }
+        let said = step("/repo", "abc", GATED);
+        assert!(
+            said.contains(&expression("/repo", "abc", GATED)),
+            "the step printed isn't the build the hand-over makes: {said}"
+        );
+    }
+
     #[test]
     fn the_step_builds_mains_package_from_the_repository_as_it_is() {
         let said = step("/repo", "0123456789abcdef", "a-system");
@@ -270,7 +311,6 @@ mod tests {
             "result/bin/merge-net",
             "merge-net needs",
             "legacyPackages.a-system.callPackage",
-            "{ }).overrideAttrs (_: { doCheck = false; })",
         ] {
             assert!(said.contains(part), "the step lacks {part:?}: {said}");
         }
