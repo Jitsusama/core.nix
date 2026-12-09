@@ -280,14 +280,20 @@ let
     # stood red at main from the 797th to the 800th, every merge's
     # checks green, since none of them builds the library's tests,
     # and building those here took 326 seconds where the check takes
-    # 202; as a test of their own they add none. No test of the
-    # library and no other under tests/ runs here: those are left for
-    # main as before (scripts/merge-gate.sh). A run in which cargo
-    # ran none of either fails, since a run of no test ends as a pass
-    # does, and that refusal says the result lines it read and how
-    # many counted; a tree without tests/sources.rs fails sooner, as
-    # tests that did not build. Each of the two runs though the other
-    # fails, so a red names the tests that failed in both, eight of
+    # 202; as a test of their own they add none. With them, since
+    # later that day, run those of tests/written.rs, which read
+    # PROTOCOL.md against what the crate makes public: they were
+    # tests of the library's too, so the document and a value it
+    # quotes could part at a merge whose checks were green, and they
+    # build on the library the command's tests already need. No test
+    # of the library and no other under tests/ runs here: those are
+    # left for main as before (scripts/merge-gate.sh). A run in which
+    # cargo ran none of one of the three fails, since a run of no
+    # test ends as a pass does, and that refusal says the result
+    # lines it read and how many counted; a tree without
+    # tests/sources.rs or tests/written.rs fails sooner, as tests
+    # that did not build. Each of the three runs though another
+    # fails, so a red names the tests that failed in all, eight of
     # them at most, and each one's result line. They find on their
     # path what the package gives its tests wherever they run.
     # On a Mac it asks to be built
@@ -303,7 +309,7 @@ let
             set -o pipefail
             built=$TMPDIR/command-tests-built
             CARGO_TARGET_DIR=$TMPDIR/command-tests CARGO_PROFILE_DEV_DEBUG=0 \
-              cargo test --bin mycelium --test sources --offline --no-run > "$built" 2>&1 &
+              cargo test --bin mycelium --test sources --test written --offline --no-run > "$built" 2>&1 &
             building=$!
             found=$TMPDIR/clippy-found
             lints=0
@@ -314,7 +320,7 @@ let
             if wait "$building"; then
               cat "$built"
               CARGO_TARGET_DIR=$TMPDIR/command-tests CARGO_PROFILE_DEV_DEBUG=0 \
-                cargo test --bin mycelium --test sources --offline --no-fail-fast 2>&1 | tee "$ran" || tests=1
+                cargo test --bin mycelium --test sources --test written --offline --no-fail-fast 2>&1 | tee "$ran" || tests=1
             else
               cat "$built"
               tests=2
@@ -324,16 +330,16 @@ let
               echo "mycelium-passes-clippy: clippy did not end clean; its first error lines are said again above, the rest in this build's log"
             fi
             if [ "$tests" = 2 ]; then
-              echo "mycelium-passes-clippy: the command's tests or the sources' did not build, as cargo's lines above say"
+              echo "mycelium-passes-clippy: the command's tests, the sources' or the written's did not build, as cargo's lines above say"
             elif [ "$tests" = 1 ]; then
               grep -E '^test .* \.\.\. FAILED$' "$ran" | sed -n '1,8p' || true
               grep -E '^test result: ' "$ran" || true
-              echo "mycelium-passes-clippy: the run of the command's tests and the sources' did not end clean; those that failed, eight at most, and each result line cargo said are said again above"
+              echo "mycelium-passes-clippy: the run of the command's tests, the sources' and the written's did not end clean; those that failed, eight at most, and each result line cargo said are said again above"
             else
               counted=$(grep -Ec '^test result: ok\. [1-9][0-9]* passed; 0 failed' "$ran" || true)
-              if [ "$counted" != 2 ]; then
+              if [ "$counted" != 3 ]; then
                 grep -E '^test result: ' "$ran" || true
-                echo "mycelium-passes-clippy: $counted of cargo's result lines count a test passed, each it said being said again above, where the command's and the sources' make two, which proves nothing of them"
+                echo "mycelium-passes-clippy: $counted of cargo's result lines count a test passed, each it said being said again above, where the command's, the sources' and the written's make three, which proves nothing of them"
                 tests=1
               fi
             fi
