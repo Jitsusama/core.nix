@@ -214,6 +214,34 @@ fn reads_the_source(line: &str) -> bool {
         || (takes_in.iter().any(|taking| line.contains(taking)) && line.contains(".rs\""))
 }
 
+// The 797th main to the 800th: a test of the library's that read the
+// source failed at main four mains running, since the checks a merge
+// waits for build no test of the library's. One written there again
+// would be as unread, so none is: it is written here, which they run.
+#[test]
+fn no_test_under_src_reads_the_source() {
+    let mut found = Vec::new();
+    walk(&src(), &[], &mut found);
+    assert!(found.len() > 1, "the crate's sources are found: {found:?}");
+    let reading: Vec<String> = found
+        .iter()
+        .flat_map(|path| {
+            let text = std::fs::read_to_string(path).expect("a source");
+            text.lines()
+                .enumerate()
+                .filter(|(_, line)| !line.trim_start().starts_with("//"))
+                .filter(|(_, line)| reads_the_source(line))
+                .map(|(at, line)| format!("{}:{}: {}", path.display(), at + 1, line.trim()))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert!(
+        reading.is_empty(),
+        "a test that reads the source alone lives in tests/sources.rs, \
+         which the checks a merge waits for run: {reading:#?}"
+    );
+}
+
 #[test]
 fn a_line_that_reads_the_source_is_told_from_one_that_reads_what_is_written() {
     assert!(reads_the_source(
