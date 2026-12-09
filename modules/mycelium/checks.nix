@@ -6343,7 +6343,50 @@ onLinux {
           # 2e5b12ae and no other; and the lines of
           # src/node/mod.rs above its tests that say `dialled(`
           # are the same, each the same, the runs they stand in
-          # not read again. What
+          # not read again. The lock after that, 0a260dcc,
+          # changes src/link/dial.rs, so it was read again
+          # there, as that rule asks. The file gains `Held`,
+          # which holds the dial of the machine that keeps
+          # copies to one file of keys: such a dial reads no
+          # configuration file and says ten options before
+          # any other, in the dial and in a join over it. It
+          # gains `dialled` of `Ssh`, which gives the words
+          # SSH is run with as one list, in the order they
+          # were said before; and a program's `joins`, served
+          # so that the join is made again. No line of that
+          # change above the file's tests says `booked`,
+          # `worker`, `releases` or a pin, and the connection
+          # an SSH dial gives is made as it was: `named` and
+          # `reached` over what `carried` gives. What `Held`
+          # proves of the far end was not read here; its own
+          # comment names the ruling it follows. Held beside
+          # 1a6767d9's the same way: src/link/hands.rs and
+          # every file of src/lend are unchanged; `pinned`,
+          # `lends_to`, `lend_beside` and `dialled` of
+          # src/node/mod.rs are the same line for line;
+          # `run_paced`, from its first line to its call of
+          # `lends_to`, differs in three places, and no line
+          # of them sets `booked`, `worker`, `releases`, the
+          # way's pin or `starting`: the greeting takes
+          # `releases` beside a word `lists`, which
+          # `keeps_shown` gives of `starting` and `worker`;
+          # admission is `let_in`, given `worker` and
+          # `name_pinned`, where it was `admitted`, given
+          # `worker`; and `tells_shown` is made where
+          # `keeps_shown` says so, where it was made for a
+          # worker. Past the call it gains one line,
+          # `joined`, a holder the link's end starts empty.
+          # None of what those lines name was read past its
+          # name. The two searches, made again at 0a260dcc
+          # with the tests left out, find the lines they found
+          # at 1a6767d9 and seven more, none a fill of a way:
+          # for the first, a line of a log's words and the
+          # type of a parameter; for the second, a comment's
+          # line, two lines of a record and two `for` lines
+          # that take a pair apart. The lines of
+          # src/node/mod.rs above its tests that say
+          # `dialled(` are the same, each the same, the runs
+          # they stand in not read again. What
           # else is held is which calls hand the
           # word as true unasked: the test's answer below and the
           # two read after it, each from the last line of the
@@ -9834,7 +9877,14 @@ onLinux {
         # 1a6767d9, src/link/last_words.rs changes in comment
         # lines alone, which add one sentence and leave the
         # words leaned on above as they were, and the comment
-        # of `Housed` is the same.
+        # of `Housed` is the same. At 0a260dcc, the lock after
+        # that, `message_refused`, `speaks_as`, `holds_name`,
+        # `long_gone` and `let_go_unnamed` are the same line
+        # for line and src/link/last_words.rs is unchanged.
+        # `hear_ended` gains one line, which takes the session
+        # out of `shown_refused`, and a clause in the comment
+        # over it; it lets the names go as it did at 1a6767d9.
+        # The comment of `Housed` was not read again there.
         # Not read: how
         # long the store keeps a session as gone, a
         # week by that comment, and how many; what writes a
