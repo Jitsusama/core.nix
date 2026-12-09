@@ -684,6 +684,18 @@ pub enum Request {
         #[serde(default)]
         after: u64,
     },
+    /// Search what this machine's sessions wrote, as the node of the
+    /// linked machine `from` asks for the person, answered
+    /// [`Response::Recalled`] by this machine's reader alone: a node
+    /// asks no other machine on. Only the end of the link to `from`
+    /// is to ask it. The request proves nothing of who asks, so a
+    /// node answers it only where it keeps which machine made it and
+    /// would take a start the same asker relayed in these words as
+    /// that maker's ([`Request::Relayed`]). A machine that keeps no
+    /// maker answers none, so no room is answered what the sessions
+    /// of the person's own machine wrote. A variant of its own: a
+    /// node too old to know it refuses it whole.
+    Recall(RecallFor),
     /// What the room `room`, a machine this node made or holds as a
     /// worker, wants told of `source`: the units its own cells sense
     /// there, said whole in place of all it said of that source
@@ -1196,6 +1208,27 @@ pub fn title_refused(title: &str) -> Option<String> {
     } else {
         None
     }
+}
+
+/// A recall the end of a link asks its node for the machine at the
+/// link's other end, for [`Request::Recall`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecallFor {
+    /// The machine whose node asks.
+    pub from: String,
+    /// The recall, as the daemon interface's `recall` names its
+    /// `sessions`, `most` and `within`. The node that answers holds
+    /// it to a recall's bounds itself, whatever the node that asked
+    /// read of it.
+    pub asked: serde_json::Value,
+    /// Whether the link's key proved `from` the machine asking, said
+    /// by the link's end. Left out when not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub proven: bool,
+    /// Whether `from` is the machine kept as having made this one,
+    /// said by the link's end. Left out when not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub made: bool,
 }
 
 /// The starts a carry would ask, for [`Request::Takes`]: each session's
@@ -2199,6 +2232,10 @@ pub enum Response {
         #[serde(default)]
         shut: Vec<String>,
     },
+    /// What this machine's reader found of a recall asked for another
+    /// machine ([`Request::Recall`]): `recalled`, `unread` and
+    /// `unread_why`, as the daemon interface's answer carries them.
+    Recalled(serde_json::Map<String, serde_json::Value>),
     /// The asker isn't the session that holds what it asked to read,
     /// and why it can't be told to be.
     Unheld(String),
@@ -2786,6 +2823,39 @@ mod tests {
             proven["Relayed"]["proven"],
             serde_json::Value::Bool(true),
             "one a key proved says so"
+        );
+    }
+
+    // A recall a link's end asks its node for the machine at the
+    // link's other end. Written as text, so the test reads as an
+    // end built before the ask would write it.
+    #[test]
+    fn a_recall_asked_for_another_machine_says_its_two_words_only_where_they_hold() {
+        let read_back = |said: &str| {
+            serde_json::from_str::<Request>(said)
+                .map(|asked| serde_json::to_string(&asked).expect("it writes"))
+                .map_err(|error| error.to_string())
+        };
+        let bare = r#"{"Recall":{"from":"kestrel","asked":{"sessions":[]}}}"#;
+        assert_eq!(
+            read_back(bare),
+            Ok(bare.to_owned()),
+            "one no key proved, of a machine that made nothing here, says neither word"
+        );
+        let whole =
+            r#"{"Recall":{"from":"kestrel","asked":{"sessions":[]},"proven":true,"made":true}}"#;
+        assert_eq!(
+            read_back(whole),
+            Ok(whole.to_owned()),
+            "and one its maker asked over a link its key proved says both"
+        );
+        let answer = r#"{"Recalled":{"recalled":[],"unread":["s-a"],"unread_why":{"s-a":"no reader here"}}}"#;
+        let read = serde_json::from_str::<Response>(answer)
+            .map(|answered| serde_json::to_string(&answered).expect("it writes"));
+        assert_eq!(
+            read.map_err(|error| error.to_string()),
+            Ok(answer.to_owned()),
+            "and its answer is the recall's own, whole"
         );
     }
 

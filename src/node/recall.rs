@@ -22,6 +22,14 @@
 //! The node keeps nothing of an ask or of its answer. Its log says
 //! that a reader answered nothing and how it failed, and never a
 //! word asked for, a session named or a line found.
+//!
+//! The end of a link asks a recall for the machine at its other
+//! end ([`Shared::recall_for`]). Only the machine that made this
+//! one is answered, as a start it relays is taken as the person's,
+//! and by this machine's reader alone: what a session wrote goes to
+//! no room beside this one, to no machine this one made, and from
+//! the person's own machine to none. A few are read at once and the
+//! next is refused, never held to wait.
 
 use std::collections::HashSet;
 use std::process::Stdio;
@@ -31,7 +39,10 @@ use std::time::Duration;
 use serde_json::{Map, Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt};
 
+use super::Shared;
 use super::secret_asks::Group;
+use crate::store::Store;
+use crate::wire::{RecallFor, Reply, Response};
 
 /// The most sessions one ask names.
 pub const SESSIONS_MOST: usize = 64;
@@ -64,6 +75,23 @@ pub const ID_LONGEST: usize = 96;
 /// together: a session whose lines would pass it is cut there and
 /// said to hold more, and each session after it is unread.
 pub const TEXT_MOST: usize = 1024 * 1024;
+
+/// How many recalls asked over links a node reads at once: its
+/// maker asks one at a time, so more than these are no maker's
+/// doing, and each runs a reader over every log it names.
+pub(super) const AFAR_AT_ONCE: usize = 4;
+
+/// What a node refuses a recall asked over a link by while it reads
+/// [`AFAR_AT_ONCE`] of them: a line of its own, which the node that
+/// asked may tell from any other.
+pub(super) const AFAR_BUSY: &str = "four recalls asked over links are being read here already";
+
+/// What a node refuses a recall by that a link's end asked it for
+/// any machine but the one that made this one, and that any other
+/// asker said in a link's words: a line of its own, which the node
+/// that asked may tell from any other.
+pub(super) const ONLY_ITS_MAKER: &str =
+    "only the machine that made this one is answered what its sessions wrote";
 
 /// The most bytes of the one line a reader says. An answer in shape
 /// is shorter: 64 sessions of 20 lines of 400 characters, each
@@ -517,4 +545,61 @@ async fn first_line(
         return Err("the reader said nothing".to_owned());
     }
     Ok(line)
+}
+
+impl<S: Store> Shared<S> {
+    /// Answers the recall `asked` holds, which the end of a link
+    /// says the machine it names asked, over a link its key proved
+    /// and as the machine kept as having made this one where it
+    /// says each: what this machine's reader says of the sessions
+    /// named, as the person's own recall here is answered
+    /// ([`answer`]), a session the record shows on another machine
+    /// unread. It asks no machine on.
+    ///
+    /// What a session wrote is the person's, so it is answered only
+    /// where a start said so would be taken as the person's by the
+    /// word of this machine's maker: this machine keeps which
+    /// machine made it ([`Shared::keeps_a_maker`]) and the asker may
+    /// say that machine asks ([`Shared::is_its_makers`]). A machine
+    /// that keeps none, as the person's own, answers no machine: a
+    /// room it made reads nothing of its sessions by this ask. The
+    /// log says once while the node runs that the machine named was
+    /// answered, and once that an asker was refused.
+    ///
+    /// # Errors
+    ///
+    /// [`ONLY_ITS_MAKER`] from any other asker, before the ask is
+    /// read; why the ask is past what one may hold ([`Ask::read`]);
+    /// [`AFAR_BUSY`] while [`AFAR_AT_ONCE`] are being read; or that
+    /// who asks couldn't be told.
+    pub(super) async fn recall_for(&self, asked: &RecallFor) -> Reply {
+        let (from, made) = (asked.from.as_str(), asked.proven && asked.made);
+        let ((by, claims, _), _) = self.judged_noting().await?;
+        let its_makers = self.keeps_a_maker() && self.is_its_makers((made, from), by, &claims);
+        if !its_makers {
+            let refused = format!(
+                "recall: refused an asker that said a link's words what this machine's \
+                 sessions wrote: {ONLY_ITS_MAKER}; said once"
+            );
+            if self.untold.first(&refused) {
+                said!("{refused}");
+            }
+            return Err(ONLY_ITS_MAKER.to_owned());
+        }
+        let ask = Ask::read(&asked.asked)?;
+        let Ok(_reading) = self.recalls_afar.try_acquire() else {
+            return Err(AFAR_BUSY.to_owned());
+        };
+        // Quoted, since its asker names it.
+        let answered = format!(
+            "recall: {from:?}, the machine that made this one, is answered what this \
+             machine's sessions wrote, as it asks over its link; said once"
+        );
+        if self.untold.first(&answered) {
+            said!("{answered}");
+        }
+        let elsewhere = elsewhere(self.lock().state.each_session(), &self.machine);
+        let found = answer(&self.recalls, &ask, |id| !elsewhere.contains(id)).await;
+        Ok(Response::Recalled(found))
+    }
 }

@@ -437,6 +437,15 @@ areas sharing one would hide one from a reader:
   log saying how a reader that answered nothing failed; a session
   the record shows on this machine is the reader's, one on another
   machine not; a mebibyte of text is the most answered.
+- `recalled_afar.rs`: a recall a link's end asks for another
+  machine. The machine that made this one is answered, where a
+  person works here and where none does, by this machine's own
+  reader and in the shape of the person's own recall; every other
+  asker is refused in one fixed line before a reader hears of it: a
+  room beside this one, a link no key proved, a session's process
+  saying a link's words, and any asker on a machine that keeps no
+  maker, as the person's own keeps none. Four are read at once and
+  a fifth is refused at once.
 - `recall_start.rs`: a recall on a connection whose asker's start
   the node read none of as it took it up. It is refused in words of
   its own, told to connect again, and a connection made again is
