@@ -84,8 +84,8 @@ if [[ ${heard%%$'\n'*} != "${named}" || ${shown} == *"MERGE_GATE_PASSED names"* 
   failed=1
 fi
 shut=$(bash "${gate}" "${head}" 2>&-) || shut="ended $?"
-if [[ ${shut} != *"holds main and every check a merge waits for passed there"* ]]; then
-  echo "FAIL the gate says its yes with its stderr shut, and it said: ${shut}" >&2
+if [[ ${shut} != *"waits for passed there, by what ${kept_said} keeps. No Mac"* ]]; then
+  echo "FAIL the gate's yes names the folder with its stderr shut, and it said: ${shut}" >&2
   failed=1
 fi
 mkdir "${work}/no pass"
@@ -96,6 +96,23 @@ refused=$(MERGE_GATE_PASSED="${work}/no pass" bash "${gate}" "${head}" 2>&1 > /d
 ordered="merge-gate: MERGE_GATE_PASSED names ${work}/no\\ pass, so"
 if [[ ${refused} != "${ordered}"*$'\n'"merge-gate: nothing kept in "* ]]; then
   echo "FAIL a folder named is said ahead of a refusal's words: ${refused}" >&2
+  failed=1
+fi
+# Ahead of the first end past it too: asked outside any checkout the
+# gate ends 128 in git's words, and those stand on a later line.
+code=0
+outside=$(cd "${work}/no pass" && GIT_CEILING_DIRECTORIES="${work}" \
+  MERGE_GATE_PASSED="${work}/no pass" bash "${gate}" "${head}" 2>&1 > /dev/null) || code=$?
+if ((code != 128)) || [[ ${outside} != "${ordered}"*$'\n'?* ]]; then
+  echo "FAIL a folder named is said ahead of git's words, ending 128: ${code}, ${outside}" >&2
+  failed=1
+fi
+# And a refusal whose stderr is shut is no yes: it ends other than 0
+# and says none.
+code=0
+shut=$(MERGE_GATE_PASSED="${work}/no pass" bash "${gate}" "${head}" 2>&-) || code=$?
+if ((code == 0)) || [[ ${shut} == *"holds main"* ]]; then
+  echo "FAIL a refusal with its stderr shut is no yes: it ended ${code}, saying: ${shut}" >&2
   failed=1
 fi
 # A folder's name is said on one line, however it is spelled, in a
