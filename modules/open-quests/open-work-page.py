@@ -5,7 +5,7 @@ machine sends the record back as plain text, `open-work.txt`, into a folder it h
 This lays that text as one page, so the person opens the record where the pages of this machine
 are, and it follows the record with no hand.
 
-    open-work-page lay --from FILE --into FOLDER --kept FILE
+    open-work-page lay --from FILE --into FOLDER --kept FILE --count FILE
 
 The text is whatever that machine wrote, so the page is made here and never taken from there:
 every character is escaped, the page holds no script and may load nothing, and control and
@@ -26,6 +26,13 @@ where the record is turned away or gone the page is laid from that, so it shows 
 showed, says why the one sent since can't be shown, and comes to say that none has come
 since. Where none was ever kept, the page says that no record can be shown, and why. Where
 one was kept and can't be read, the page says that beside it, and the pass fails.
+
+Each pass also writes the count file, for the launcher's row that opens the page: when the
+pass ran, how many items the record's first line counts as open with no live owner, and
+whether the record has stopped coming. It gives a count only of the record the page shows
+with no word against it: none of one that stopped coming, none where a record sent since
+was turned away, and none of a first line that doesn't read as that count, so the row says
+a figure only where the page would say the same and no more.
 """
 
 import argparse
@@ -33,8 +40,10 @@ import contextlib
 import datetime as dt
 import errno
 import html
+import json
 import os
 import pathlib
+import re
 import stat
 import sys
 import time
@@ -53,6 +62,10 @@ STOPPED = 2 * 60 * 60
 AHEAD = 10 * 60
 # The first second of 2020: no record came before this program was written.
 EARLIEST = 1_577_836_800
+# A record's first line, as the machine that keeps it writes one: what it counts, and how
+# many. The launcher's row says the figure as open with no owner, so a line headed otherwise,
+# or one that counts in another shape, gives it none.
+COUNTS = re.compile(rb"OPEN WORK WITH NO LIVE OWNER: ([0-9]{1,9}) items? in [0-9]{1,9} quests?")
 # Whitespace a page shows as written; every other control and format character is left out.
 SHOWN = {"\n", "\t"}
 HIDDEN = {"Cc", "Cf", "Zl", "Zp"}
@@ -96,8 +109,18 @@ class KeptUnreadError(UnlaidError):
         self.ends = ENDED_BY.get(str(unkept), ENDS_UNREAD)
 
 
+class UntoldError(Exception):
+    """Why the count could not be written for the launcher's row."""
+
+    # Why the record is not the page that same pass laid, where it isn't.
+    turned: UnlaidError | None = None
+
+
 class UnkeptError(Exception):
     """The page is laid and the record it shows could not be kept for a later pass."""
+
+    # Why the count could not be written in the same pass, where it couldn't either.
+    untold: UntoldError | None = None
 
 
 NO_PLAIN_FILE = "it is no plain file"
@@ -235,6 +258,21 @@ def keep(path: pathlib.Path, holds: bytes, came: float) -> None:
         raise UnkeptError(why.strerror) from why
 
 
+def counted(holds: bytes) -> int | None:
+    """Give how many items a record's first line counts, where it reads as that count."""
+    found = COUNTS.fullmatch(holds.split(b"\n", maxsplit=1)[0])
+    return int(found[1]) if found else None
+
+
+def tell(path: pathlib.Path, now: float, items: int | None, *, stopped: bool) -> None:
+    """Write when this pass ran, the record's count where it has one, and whether it stopped."""
+    said_now = {"heartbeat": int(now), "items": items, "stopped": stopped}
+    try:
+        lay(path, f"{json.dumps(said_now)}\n".encode())
+    except OSError as why:
+        raise UntoldError(why.strerror) from why
+
+
 def laid(told: argparse.Namespace, now: float) -> UnlaidError | None:
     """Lay the page of the record, or of the last one kept, and give why the record is not it."""
     turned: UnlaidError | None = None
@@ -252,6 +290,11 @@ def laid(told: argparse.Namespace, now: float) -> UnlaidError | None:
             print(
                 "a page that shows no record is laid" if changed else "the page stands: no record"
             )
+            try:
+                tell(told.count, now, None, stopped=False)
+            except UntoldError as failed:
+                failed.turned = none
+                raise
             return none
     stopped = now - came > STOPPED
     changed = lay(told.into / PAGE, page(holds, came, stopped=stopped, why=turned))
@@ -259,9 +302,31 @@ def laid(told: argparse.Namespace, now: float) -> UnlaidError | None:
     print(f"{lines} laid as a page" if changed else f"the page stands: {lines}")
     if stopped:
         print(f"no whole record has come since {said(came)}, which the page says")
+    # A record that is gone is no fault, and the page shows the last one with no word against
+    # it; one turned away is said beside it, which a figure alone can't say.
+    unsaid = stopped or not (turned is None or isinstance(turned, GoneError))
+    # Neither waits on the other: a count that can't be written loses no record, and a record
+    # that can't be kept is still counted as the page shows it. Where both fail, both are said.
+    untold: UntoldError | None = None
+    try:
+        tell(told.count, now, None if unsaid else counted(holds), stopped=stopped)
+    except UntoldError as why:
+        untold = why
     if turned is None:
-        keep(told.kept, holds, came)
+        try:
+            keep(told.kept, holds, came)
+        except UnkeptError as unkept:
+            unkept.untold = untold
+            raise
+    if untold is not None:
+        untold.turned = turned
+        raise untold
     return turned
+
+
+def uncounted(told: argparse.Namespace, failed: UntoldError) -> str:
+    """Say that the count couldn't be written, and why, for the unit's log."""
+    return f"open-work-page: the count can't be written at {told.count}: {failed}"
 
 
 def main() -> int:
@@ -287,22 +352,35 @@ def main() -> int:
         required=True,
         help="the file the last whole record is kept in, outside the folder",
     )
+    lays.add_argument(
+        "--count",
+        type=pathlib.Path,
+        required=True,
+        help="the file the record's count is written in, for the launcher's row",
+    )
     told = asked.parse_args()
+    uncounts = False
     try:
         why = laid(told, time.time())
     except UnkeptError as failed:
         print(f"open-work-page: the record can't be kept at {told.kept}: {failed}", file=sys.stderr)
+        if failed.untold is not None:
+            print(uncounted(told, failed.untold), file=sys.stderr)
         return 1
+    except UntoldError as failed:
+        # The record's own fault that pass is said all the same, below.
+        print(uncounted(told, failed), file=sys.stderr)
+        uncounts, why = True, failed.turned
     except OSError as failed:
         where = "" if told.into.is_dir() else f" ({told.into} is not there: {UNMADE})"
         print(f"open-work-page: the page can't be written: {failed}{where}", file=sys.stderr)
         return 1
     if why is None:
-        return 0
+        return int(uncounts)
     if isinstance(why, GoneError):
         # A record that never came, or came and is gone, has stopped coming, as the page says.
         print(f"no record is at {told.record}")
-        return 0
+        return int(uncounts)
     print(f"open-work-page: {told.record} can't be read: {why}", file=sys.stderr)
     if isinstance(why, KeptUnreadError):
         print(f"open-work-page: the last one kept is {told.kept}: {why.ends}", file=sys.stderr)

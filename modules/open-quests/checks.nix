@@ -124,7 +124,15 @@ onLinux {
   # removal, said to lose the last one; a record that can't be kept is
   # laid and fails the pass; a link laid where the page goes, or left
   # by a pass that was stopped, is replaced and never written through;
-  # and no folder for the page fails saying what makes one
+  # no folder for the page fails saying what makes one; and each pass
+  # writes, dated, the count the record's first line says for the
+  # launcher's row, of a record shown with no word against it alone:
+  # none of one that stopped coming, which is said as that, of one
+  # turned away, of none, or of a first line that is no count; a count
+  # that can't be written fails the pass, which keeps the record all
+  # the same, a record that can't be kept is counted all the same, and
+  # where both fail both are said, as a record turned away is beside a
+  # count that can't be written
   # (tests/open-work-page-test.py), as the command itself, built.
   open-work-page-shows-the-record-as-text =
     pkgs.runCommandLocal "open-work-page-shows-the-record-as-text"
@@ -141,12 +149,17 @@ onLinux {
   # home only the record's folder, which it reads and may be missing,
   # the page's, which it writes, and its own state's, which it writes
   # and the account alone reads, reaching no network, with a record
-  # there or none, into a folder made for it; one that serves no sites,
-  # or names no folder, lays neither the unit nor the timer.
+  # there or none, into a folder made for it, at a switch before the
+  # account's units are started, and once within a second of its timer
+  # starting, so a switch that first lays the page lays it then; it is
+  # told where to write the count the launcher's row says, in its own
+  # state; one that serves no sites, or names no folder, lays neither
+  # the unit nor the timer and makes no folder.
   open-work-is-laid-as-a-page-as-it-comes =
     let
       unnamed = unkept.systemd.user;
       inherit (served.systemd.user) services timers tmpfiles;
+      made = served.home.activation.openWorkPageFolder;
       page = "${served.xdg.dataHome}/jitsusama/sites/open-work";
       line = toString services.open-work-page.Service.ExecStart;
       unit = services.open-work-page.Unit;
@@ -154,7 +167,7 @@ onLinux {
       program = "${pkgs.callPackage ./page.nix { }}/bin/open-work-page";
     in
     holds "open-work-is-laid-as-a-page-as-it-comes"
-      "An account that names a folder for the list of open quests and serves local sites doesn't lay the record that comes back into it as their open-work page every quarter of an hour, runs no pass while no record is there, lays it by another program, outside background.slice or with no bound on its memory or its time, keeps the last whole record where another account reads it, is given more of the account's home than the record's folder to read, the page's to write and its own state's to write, fails to start where the record's folder is not there, reaches a network, misses a quarter slept through, has a timer nothing starts or a folder nothing makes, or an account that serves no sites or names no folder lays the unit or its timer."
+      "An account that names a folder for the list of open quests and serves local sites doesn't lay the record that comes back into it as their open-work page every quarter of an hour, lays none within a second of its timer starting, makes its folder at a switch no sooner than the units are started, writes no count for the launcher's row in its own state, runs no pass while no record is there, lays it by another program, outside background.slice or with no bound on its memory or its time, keeps the last whole record where another account reads it, is given more of the account's home than the record's folder to read, the page's to write and its own state's to write, fails to start where the record's folder is not there, reaches a network, misses a quarter slept through, has a timer nothing starts or a folder nothing makes, or an account that serves no sites or names no folder lays the unit or its timer."
       (
         served.jitsusama.local-sites.documents == "${served.xdg.dataHome}/jitsusama/sites"
         && services.open-work-page.Service.Slice == "background.slice"
@@ -177,9 +190,18 @@ onLinux {
         && services.open-work-page.Service.PrivateUsers
         &&
           line
-          == "${program} lay --from /kept/ledger/open-work.txt --into ${page} --kept %S/open-work-page/open-work.txt"
+          == "${program} lay --from /kept/ledger/open-work.txt --into ${page} --kept %S/open-work-page/open-work.txt --count %S/open-work-page/count.json"
         && timers.open-work-page.Timer.OnCalendar == "*:07/15"
         && timers.open-work-page.Timer.Persistent
+        && timers.open-work-page.Timer.OnActiveSec == 0
+        && timers.open-work-page.Timer.AccuracySec == "1s"
+        # The folder is made at a switch before the units are started.
+        && made.before == [ "reloadSystemd" ]
+        && made.after == [ "writeBoundary" ]
+        && lib.hasPrefix "run mkdir -p ${lib.escapeShellArg page} || warnEcho " made.data
+        && !(lib.hasInfix "\n" made.data)
+        && !(named.home.activation ? openWorkPageFolder)
+        && !(unkept.home.activation ? openWorkPageFolder)
         && timers.open-work-page.Install.WantedBy == [ "timers.target" ]
         && lib.elem "d ${page} 0755 - - -" tmpfiles.rules
         && services ? open-quests
@@ -203,21 +225,27 @@ onLinux {
       );
 
   # The launcher's row that opens the page is declared exactly where the
-  # page is laid, told the address the sites say they serve it at, and
-  # nowhere else: an account that names no folder or serves no sites lays
-  # no page, and a row there would lead nowhere.
+  # page is laid, told the address the sites say they serve it at and,
+  # for the count at its side, the file each pass writes it in, in the
+  # state of the unit that lays the page, and nowhere else: an account
+  # that names no folder or serves no sites lays no page, and a row
+  # there would lead nowhere.
   open-work-has-a-row-where-its-page-is =
     let
       rows = home: home.jitsusama.quickshell.launcher.providers;
       row = (rows served).open-work;
     in
     holds "open-work-has-a-row-where-its-page-is"
-      "An account that lays the record of open work as a page doesn't give the launcher a row that opens it at the address its sites serve, or one that lays no page gives the launcher that row all the same"
+      "An account that lays the record of open work as a page doesn't give the launcher a row that opens it at the address its sites serve, or tells that row another file for its count than the one each pass writes, or one that lays no page gives the launcher that row all the same"
       (
         served.systemd.user.services ? open-work-page
         && row.source == ./OpenWork.qml
         && row.page == "${served.jitsusama.local-sites.address}open-work/"
         && lib.hasPrefix "http://" row.page
+        && row.count == "${served.xdg.stateHome}/open-work-page/count.json"
+        && lib.hasSuffix " --count %S/open-work-page/count.json" (
+          toString served.systemd.user.services.open-work-page.Service.ExecStart
+        )
         && !(rows named ? open-work)
         && !(rows unkept ? open-work)
       );
