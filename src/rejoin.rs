@@ -1974,10 +1974,14 @@ mod tests {
     // The same council: of the modifiers only the six keys held are
     // read, so a number past the two locks is read by its last six
     // bits, as one with a lock is, and one past what a number holds
-    // is read as none said. No terminal sends either; they are
-    // pinned as they are, so a change to one is seen.
+    // closes nothing. No terminal sends either; they are pinned as
+    // they are, so a change to one is seen. Our council on this pin
+    // (000093): one of its rows ended in thirty-two noughts, which
+    // closes nothing however it is read, and its name said how a
+    // number too long is read, which no assert here can tell. Each
+    // row now ends as Control alone does.
     #[test]
-    fn modifiers_are_read_by_the_six_keys_held_and_past_a_number_as_none_said() {
+    fn modifiers_are_read_by_the_six_keys_held_and_one_too_long_closes_nothing() {
         assert_eq!(
             (spelt(b"99;261u"), spelt(b"100;517u"), spelt(b"27;261;99~")),
             (Some(Key::CtrlC), Some(Key::Ended), Some(Key::CtrlC)),
@@ -1985,11 +1989,34 @@ mod tests {
         );
         for spelling in [
             &b"99;4294967301u"[..],
-            b"100;4294967296u",
+            b"100;4294967301u",
             b"27;4294967301;99~",
         ] {
             let said = String::from_utf8_lossy(spelling);
             assert_eq!(spelt(spelling), None, "{said} closes nothing");
+        }
+    }
+
+    // The same council (F2 and F13): the event, the fourth number
+    // read, was named by no pin. It is read whole, and only a 3, a
+    // key let go, closes nothing: a number that ends as 3 does, or
+    // one too long to hold, is a key pressed. No terminal sends
+    // either; they are pinned as they are, toward closing.
+    #[test]
+    fn an_event_is_read_whole_and_only_a_key_let_go_closes_nothing() {
+        assert_eq!(
+            (spelt(b"99;5:3u"), spelt(b"100;5:03u"), spelt(b"27;5:3;99~")),
+            (None, None, None),
+            "a key let go closes nothing, noughts before its 3 or none"
+        );
+        for (spelling, key) in [
+            (&b"99;5:259u"[..], Key::CtrlC),
+            (b"100;5:4294967299u", Key::Ended),
+            (b"27;5:259;99~", Key::CtrlC),
+            (b"27;5:4294967299;100~", Key::Ended),
+        ] {
+            let said = String::from_utf8_lossy(spelling);
+            assert_eq!(spelt(spelling), Some(key), "{said} is a key pressed");
         }
     }
 
