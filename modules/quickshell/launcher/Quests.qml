@@ -534,14 +534,15 @@ Provider {
             return matched(typed);
         }
         const answer = ready.search(asked);
-        // A listing from an answer held asks nothing, so it leaves the words
-        // searched last be while an ask is out. The launcher's refresh lists
-        // the words last listed, not a held key's: moved to them, the key's
-        // own answer was said as dropped, which ends no held key's wait, and
-        // the key waited out its bound with its answer come (a council,
-        // 2026-12-09). Typed back to words answered, `awaits` has moved them.
-        if (answer === null || ready.asking === "")
-            searchedLast = asked;
+        // The words listed are the ones searched last, whether the listing
+        // asks or lists an answer held: the launcher lists nothing but a
+        // held key's own words while one is held (Awaited.js's listsAgain),
+        // so a listing's words are never ones typed over. Left as they
+        // were while another ask was out, words typed back to with no
+        // `awaits` before them, as Return's listing inside the key's turn,
+        // had the ask typed over said as found, and what's typed was
+        // listed once more for nothing (a council, 2026-12-09).
+        searchedLast = asked;
         if (answer !== null)
             return { rows: ready.foundRows(answer), grade: answer.keys.length > 0 ? 0 : 3 };
         const need = Fuzzy.letters(Fuzzy.words(typed));
