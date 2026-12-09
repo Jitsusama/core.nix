@@ -95,12 +95,15 @@ pub enum Lists {
     /// Every key the portal takes, under the place it works in, as
     /// `:help` answers in his editor.
     Keys,
+    /// The cells he opened, each under the number it was given, as
+    /// `:ls` lists his editor's buffers.
+    Buffers,
 }
 
 impl Lists {
     /// The lists a level in from the one that names them, in the order
     /// it names them.
-    pub const WITHIN: [Self; 9] = [
+    pub const WITHIN: [Self; 10] = [
         Self::Cells,
         Self::Needing,
         Self::Changed,
@@ -110,6 +113,7 @@ impl Lists {
         Self::Outline,
         Self::Search,
         Self::Keys,
+        Self::Buffers,
     ];
 
     /// What the float's title calls it, which is its row a level out.
@@ -128,6 +132,7 @@ impl Lists {
             Self::Outline => "Outline",
             Self::Search => "Search",
             Self::Keys => "Keys",
+            Self::Buffers => "Buffers",
         }
     }
 
@@ -143,7 +148,8 @@ impl Lists {
             | Self::Said
             | Self::Outline
             | Self::Search
-            | Self::Keys => Some(Self::All),
+            | Self::Keys
+            | Self::Buffers => Some(Self::All),
             Self::Quest => Some(Self::Quests),
         }
     }
@@ -162,6 +168,7 @@ impl Lists {
             Self::Outline => "the parts of the screen of the cell shown, its boxes folded",
             Self::Search => "what each cell says, asks, did, murmured and was told",
             Self::Keys => "every key here, under where it works",
+            Self::Buffers => "the cells you opened, by number: what :b and :bn go between",
         }
     }
 
@@ -197,6 +204,8 @@ impl Lists {
             Self::Search if holds == 0 => "no cell's lines have come from the node",
             Self::Search => "no cell says that",
             Self::Keys => "no key answers that",
+            Self::Buffers if typed.trim().is_empty() => "no buffer: Return on a cell makes one",
+            Self::Buffers => "no buffer answers that",
             Self::All => "nothing answers that",
         }
     }
@@ -663,6 +672,10 @@ pub struct Shows<'a> {
     /// What each cell that needs him asks, by the cell's address,
     /// where the rows say it: in the list of those that do.
     pub asks: &'a [(String, String)],
+    /// What `:ls` says before each buffer's name, its number and how
+    /// it stands to the window, by the cell's address, where the rows
+    /// say it: in the list of the buffers.
+    pub numbered: &'a [(String, String)],
     /// Whether the node has yet to list what the cells say, which a
     /// word typed over a quest's cells is looked for in.
     pub unread: bool,
@@ -913,6 +926,9 @@ struct Row<'a> {
     /// turn, and what it asks, where the float was given them for it.
     waited: Option<&'a str>,
     asks: Option<&'a str>,
+    /// Its number among his buffers and how it stands to the window,
+    /// where the float was given them for it.
+    numbered: Option<&'a str>,
 }
 
 /// How something found stands, where it stands some way, what its row
@@ -969,12 +985,17 @@ fn row<'a>(found: &'a Found, shows: &Shows<'a>) -> Row<'a> {
         Found::Said(talk) => (Some(talk.ago.as_str()).filter(|ago| !ago.is_empty()), None),
         _ => (None, None),
     };
+    let numbered = match found {
+        Found::Cell(cell) => said(shows.numbered, &cell.address),
+        _ => None,
+    };
     Row {
         standing,
         name,
         hint,
         waited,
         asks,
+        numbered,
     }
 }
 
@@ -1001,8 +1022,11 @@ pub fn reads(found: &Found) -> String {
 /// given what the cells ask, each name is cut to make room and what
 /// its cell asks follows it, every row's from one column, the address
 /// standing only where the whole of it is said; a row with no room
-/// for eight squares of it says the name alone. A list a level in is
-/// a row of its title and how many rows it holds.
+/// for eight squares of it says the name alone. Where the float was
+/// given the buffers' numbers, each stands before its cell's name
+/// with how the buffer stands to the window, as `:ls` writes them.
+/// A list a level in is a row of its title and how many rows it
+/// holds.
 fn list(
     frame: &mut Frame,
     (first, top): (u16, u16),
@@ -1067,7 +1091,11 @@ fn list(
             };
             at += frame.write(at, row, &mark, style, across);
         }
-        let room = usize::from(first + across - at);
+        if let Some(numbered) = said.numbered {
+            // As `:ls` has it, before the name and a square off it.
+            at += frame.write(at, row, numbered, hint, across) + 1;
+        }
+        let room = usize::from((first + across).saturating_sub(at));
         let wide = width(&said.hint);
         let waited = said
             .waited
@@ -1656,6 +1684,7 @@ mod tests {
             lists: Lists::Cells,
             quest: None,
             asks: &[],
+            numbered: &[],
             typed: "",
             found,
             all: 5,
@@ -2168,6 +2197,7 @@ mod tests {
             lists: Lists::Cells,
             quest: None,
             asks: &[],
+            numbered: &[],
             typed: "ro",
             found: &found,
             all: 1012,
@@ -2308,6 +2338,7 @@ mod tests {
             lists: Lists::Cells,
             quest: None,
             asks: &[],
+            numbered: &[],
             typed: "",
             found: &[],
             all: 0,
@@ -2337,6 +2368,7 @@ mod tests {
             lists: Lists::Cells,
             quest: None,
             asks: &[],
+            numbered: &[],
             typed: "",
             found: &many,
             all: 40,
@@ -2374,6 +2406,7 @@ mod tests {
             lists: Lists::Cells,
             quest: None,
             asks: &[],
+            numbered: &[],
             typed,
             found: &[],
             all: 5,
@@ -2594,6 +2627,7 @@ mod tests {
             Lists::Outline => 6,
             Lists::Search => 9,
             Lists::Keys => 124,
+            Lists::Buffers => 8,
             _ => 1012,
         };
         let each = [
@@ -2606,13 +2640,14 @@ mod tests {
             Found::List(Lists::Outline, 6),
             Found::List(Lists::Search, 9),
             Found::List(Lists::Keys, 124),
+            Found::List(Lists::Buffers, 8),
         ];
         assert_eq!(lists("", holds), each);
         assert_eq!(lists("NEED  you", holds), each[1..2]);
         assert_eq!(lists("cells lanes", holds), [], "a word no title holds");
         let shows = Shows {
             lists: Lists::All,
-            all: 9,
+            all: 10,
             ..resting(&each, None)
         };
         let (rows, _) = drawn(80, 24, &shows);
@@ -2622,7 +2657,7 @@ mod tests {
             let gap = " ".repeat(60 - words.len() - end.len());
             format!("{words}{gap}{end}")
         };
-        assert_eq!(rows[3].trim(), across("Portal", "9 of 9"));
+        assert_eq!(rows[3].trim(), across("Portal", "10 of 10"));
         assert_eq!(rows[6].trim(), across("Cells", "1,012"));
         assert_eq!(rows[7].trim(), across("Needs you", "2"));
         assert_eq!(rows[8].trim(), across("Changed", "7"));
@@ -2635,13 +2670,15 @@ mod tests {
             rows[15].trim(),
             "the cells that wait on you, and what each asks"
         );
-        // A window with room for a ninth row lists the last two.
+        // A window with room for a tenth row lists the last three.
         let (tall, _) = drawn(80, 30, &shows);
         let named = |row: &String| row.trim() == across("Search", "9");
         let search = tall.iter().position(named);
         assert!(search.is_some(), "the search isn't named: {tall:#?}");
-        let last = search.map(|at| tall[at + 1].trim());
-        assert_eq!(last, Some(across("Keys", "124").as_str()), "{tall:#?}");
+        let keys = search.map(|at| tall[at + 1].trim());
+        assert_eq!(keys, Some(across("Keys", "124").as_str()), "{tall:#?}");
+        let last = search.map(|at| tall[at + 2].trim());
+        assert_eq!(last, Some(across("Buffers", "8").as_str()), "{tall:#?}");
         let none = Shows {
             typed: "lanes",
             found: &[],

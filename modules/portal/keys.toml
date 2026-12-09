@@ -60,14 +60,14 @@ group = "cells"
 
 [[key]]
 chord = "Space b"
-does = "Open the cell shown before"
+does = "Open the cell shown before, as Ctrl+^ does"
 group = "cells/going"
 verb = "back"
 says = "the cell shown before"
 
 [[key]]
 chord = "Space f"
-does = "Find any cell by name"
+does = "Browse every cell and find one by name, as :Explore does"
 group = "cells/going"
 verb = "find"
 says = "any cell, by name"
@@ -86,18 +86,35 @@ does = "Open the next cell that needs you"
 group = "cells/going"
 goes = "next"
 
-# His own keys for `:bn` and `:bp`, the cells being the portal's buffers.
+# His own keys for `:bn` and `:bp`. The cells he opened are the portal's
+# buffers, each under the number it was given: `:ls` lists them, and no
+# cell is one until he opens it.
 [[key]]
 chord = "] b"
-does = "Open the next cell down the finder's list, as :bn does"
+does = "Open the next buffer by number, as :bn does"
 act = "next-file"
 group = "cells/going"
 
 [[key]]
 chord = "[ b"
-does = "Open the cell before in the finder's list, as :bp does"
+does = "Open the buffer before by number, as :bp does"
 act = "previous-file"
 group = "cells/going"
+
+# Vim's own key for the buffer he was in before, which a terminal says
+# as Ctrl+^ or as Ctrl+6. After a count it opens the buffer of that
+# number, as it does there.
+[[key]]
+chord = "Ctrl+^"
+does = "Open the cell shown before; after a count, the buffer of that number"
+group = "cells/going"
+goes = "back"
+
+[[key]]
+chord = "Ctrl+6"
+does = "Open the cell shown before; after a count, the buffer of that number"
+group = "cells/going"
+goes = "back"
 
 [[key]]
 chord = "Space w"
@@ -748,7 +765,7 @@ group = "finder/leaving"
 
 [[key]]
 chord = ":"
-does = "Name a command over the list: q closes the finder, b, bn and bp leave it for a cell"
+does = "Name a command over the list: q closes it, b, bn, bp and e open a cell, bd unlists a buffer"
 when = "in the finder's list"
 act = "command-line"
 group = "finder/leaving"
@@ -769,7 +786,7 @@ group = "finder/list"
 
 [[key]]
 chord = ":"
-does = "Name a command: q closes, ls lists the cells, b, bn and bp open one, noh unlights"
+does = "Name a command: q closes, ls lists buffers, b, bn, bp open one, bd unlists, e opens any cell, Ex browses"
 act = "command-line"
 group = "commands"
 

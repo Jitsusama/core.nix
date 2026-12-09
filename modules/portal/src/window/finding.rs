@@ -19,6 +19,7 @@ use crate::reach::Asked;
 
 mod answers;
 mod bringing;
+mod buffers;
 mod ending;
 mod levels;
 mod rows;
@@ -480,193 +481,6 @@ impl<Out: Write> Window<Out> {
         }
     }
 
-    /// Opens the cell under this one in the finder's list, or the one
-    /// over it, round to the other end, as `:bn` and `:bp` go round
-    /// his buffers in the order `:ls` lists them: the one order every
-    /// list of cells is in (`finder::place`; Joel's steward,
-    /// 2026-12-09: "the ring and what :b offers go by the same one
-    /// order"). That order is the one the list had at the first of a
-    /// run of them (`ring`), since a cell that takes a turn moves to
-    /// the list's top, and gone round by the list as it then stood he
-    /// would meet that cell twice and another never: so the same
-    /// command over and over visits every cell the node held. A cell
-    /// that came since is met once the ring holds no other. Run again
-    /// with nothing else of his done between, it goes on from a cell
-    /// that couldn't be opened, so that one keeps him from none past
-    /// it. The keys stay the window's, as his editor's mode is kept
-    /// from one buffer to the next.
-    pub(super) fn along(&mut self, back: bool) {
-        // What the leader's n couldn't open is no place of this
-        // command's to go on from: he is still on the cell shown.
-        if self.by != By::Along {
-            self.passed.clear();
-        }
-        if self.ring.is_empty() {
-            self.ring = self.listed();
-        }
-        let next = self.beside(back).or_else(|| {
-            self.ring = self.listed();
-            self.beside(back)
-        });
-        match next {
-            Some(cell) => self.ask_to_open(cell, By::Along),
-            // What a silent node last said is no word on what cells
-            // there are now.
-            None if !self.answering => {
-                self.modes
-                    .stand(&["no word of the cells", "the node isn't answering"]);
-            }
-            None if self.passed.is_empty() => self.modes.stand(&["no other cell"]),
-            None => self.modes.stand(&["can't open any other cell"]),
-        }
-    }
-
-    /// The address of every cell the node holds, in the order the
-    /// finder's list has them now with nothing typed.
-    fn listed(&self) -> Vec<String> {
-        finder::matching(&cells::sessions(&self.held), "", &self.order)
-            .into_iter()
-            .map(|cell| cell.address)
-            .collect()
-    }
-
-    /// The cell after the one shown in the ring, or the one before,
-    /// round either end: the first the node still holds that isn't
-    /// one that couldn't be opened. Those are the cells next to the
-    /// one shown, each asked for from the last, so going on from the
-    /// cell shown past them is going on from the last of them. From
-    /// a cell the ring doesn't hold, one the node has let go, on is
-    /// the ring's first and back its last.
-    fn beside(&self, back: bool) -> Option<Cell> {
-        let many = self.ring.len();
-        let shown = &self.cell.address;
-        let at = self.ring.iter().position(|address| address == shown);
-        (1..=many)
-            .map(|step| match (at, back) {
-                (Some(at), false) => (at + step) % many,
-                (Some(at), true) => (at + many - step) % many,
-                (None, false) => step - 1,
-                (None, true) => many - step,
-            })
-            .map(|nth| &self.ring[nth])
-            .filter(|address| *address != shown)
-            .filter(|address| !self.passed.contains(address))
-            .find_map(|address| cells::at(&self.held, address))
-    }
-
-    /// Offers the command line the cells that could finish its `:b`:
-    /// those whose address starts with what was said, then those
-    /// whose name starts with it, then those whose name holds it, as
-    /// his editor's Tab takes a name's start before its inside, each
-    /// lot in the order the finder's list has them (`finder::place`),
-    /// as they stand when Tab is first pressed: the line holds them
-    /// from then, so going through them moves none. So Tab's first is
-    /// the cell Return alone would open wherever that's one cell, and
-    /// no name that holds an address comes before the cell at it.
-    /// With nothing said they are every cell as the list has them, as
-    /// Tab after `:b` goes through every buffer.
-    pub(super) fn completes(&mut self, said: &str, back: bool) {
-        let all = finder::matching(&cells::sessions(&self.held), "", &self.order);
-        let sought = said.to_lowercase();
-        let rank = |cell: &Cell| {
-            let name = cell.name.to_lowercase();
-            if cell.address.to_lowercase().starts_with(&sought) {
-                Some(0)
-            } else if name.starts_with(&sought) {
-                Some(1)
-            } else if name.contains(&sought) {
-                Some(2)
-            } else {
-                None
-            }
-        };
-        let mut fitting: Vec<(u8, &Cell)> = all
-            .iter()
-            .filter_map(|cell| Some((rank(cell)?, cell)))
-            .collect();
-        // Each lot keeps the list's order: this sort moves no two of
-        // one rank past each other.
-        fitting.sort_by_key(|(rank, _)| *rank);
-        if fitting.is_empty() {
-            // What a silent node last said is no word on what cells
-            // there are now.
-            self.modes.note = Some(if self.answering {
-                vec![format!("no cell matches {}", cut(said, NAMED))]
-            } else {
-                let silent = ["no word of the cells", "the node isn't answering"];
-                silent.map(str::to_owned).to_vec()
-            });
-        }
-        let offered = fitting
-            .iter()
-            .map(|(_, cell)| (cell.address.clone(), cut(&cell.name, OFFERED)))
-            .collect();
-        self.modes.offered(offered, back);
-    }
-
-    /// Opens the cell a command named: the one at the address said,
-    /// whatever its case, or else the one called what was said, or
-    /// else the one cell whose name starts with it, or else the one
-    /// whose name holds it, as `:b` takes a buffer's number, its
-    /// name, or a part of its name no other has, a part at a name's
-    /// start before one inside it. What names no cell, or more than
-    /// one, is said so and opens nothing. The keys stay the window's.
-    pub(super) fn named(&mut self, said: &str) {
-        let all = cells::sessions(&self.held);
-        let sought = said.to_lowercase();
-        // A figure is a buffer's number in his editor and never a part
-        // of its name, and the cells have no numbers: one typed from
-        // habit opens no cell that happens to have it in its name.
-        let figure = said.bytes().all(|byte| byte.is_ascii_digit());
-        let rank = |cell: &Cell| {
-            let name = cell.name.to_lowercase();
-            if cell.address.eq_ignore_ascii_case(said) {
-                Some(0)
-            } else if figure {
-                None
-            } else if name == sought {
-                Some(1)
-            } else if name.starts_with(&sought) {
-                Some(2)
-            } else if name.contains(&sought) {
-                Some(3)
-            } else {
-                None
-            }
-        };
-        let ranked: Vec<(u8, &Cell)> = all
-            .iter()
-            .filter_map(|cell| Some((rank(cell)?, cell)))
-            .collect();
-        let best = ranked.iter().map(|(rank, _)| *rank).min();
-        let matching: Vec<&Cell> = ranked
-            .iter()
-            .filter(|(rank, _)| Some(*rank) == best)
-            .map(|(_, cell)| *cell)
-            .collect();
-        let said = cut(said, NAMED);
-        match matching.as_slice() {
-            // What a silent node last said is no word on what cells
-            // there are now.
-            [] if !self.answering => {
-                self.modes
-                    .stand(&["no word of the cells", "the node isn't answering"]);
-            }
-            [] if figure => {
-                let numbered = format!("no cell is numbered {said}");
-                self.modes.stand(&[&numbered, ":ls lists them"]);
-            }
-            [] => self.modes.stand(&[&format!("no cell matches {said}")]),
-            // The cell he's in already, as `:b` of the buffer he's in.
-            [cell] if cell.address == self.cell.address => {}
-            [cell] => self.ask_to_open((*cell).clone(), By::Back),
-            _ => {
-                let many = format!("more than one cell matches {said}");
-                self.modes.stand(&[&many, ":ls lists them"]);
-            }
-        }
-    }
-
     /// Notes a cell that couldn't be opened: the line names the key to
     /// the next for it no more, and where next asked for it, next
     /// pressed again goes on from it.
@@ -722,6 +536,9 @@ impl<Out: Write> Window<Out> {
                 joined.seeks_as(&self.joined);
                 self.joined = joined;
                 self.before = Some(std::mem::replace(&mut self.cell, cell));
+                // A cell opened is a buffer from here on, as a file
+                // he edits is, whichever key opened it.
+                self.buffers.opened(&self.cell.address);
                 // Another cell is where his eyes are about to type.
                 self.names_the_cell(Instant::now());
                 self.sees();
@@ -778,6 +595,7 @@ impl<Out: Write> Window<Out> {
         } else {
             Vec::new()
         };
+        let numbered = self.numbered_rows();
         let shows = Shows {
             lists: self.finding.lists,
             quest: self.finding.quest.as_ref().map(|(_, name)| name.as_str()),
@@ -788,6 +606,7 @@ impl<Out: Write> Window<Out> {
             seen: seen.map(|(_, session)| session),
             waited: &waited,
             asks: &asks,
+            numbered: &numbered,
             unread: self.finding.lines.is_none(),
             lit: self.rows_lit(),
             moving: matches!(self.modes.mode, Mode::Listed(_)),
