@@ -467,6 +467,7 @@ pub fn recorded(took: &[Took]) -> Vec<&str> {
 /// each minute, and those words say themselves what ends the wait.
 /// Each is named once for each realm it was reached in, with for how
 /// many stops where more than one with no record reached it there,
+/// each stop reaching a machine there once however often it names it,
 /// since each one's record is owed back, and its realm is said in
 /// brackets by its name, so one named with a realm isn't read as
 /// lending it to those named before it.

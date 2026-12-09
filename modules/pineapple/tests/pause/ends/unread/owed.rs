@@ -417,3 +417,86 @@ fn a_stop_with_no_record_is_undone_under_a_stop_on_everything_that_paused_nothin
     );
     let _ = fs::remove_dir_all(&state);
 }
+
+#[test]
+fn two_stops_whose_records_are_gone_are_counted_on_the_line_a_typed_resume_says() {
+    let (state, mut here) = stopped("owed-two-gone");
+    pause::stop(&plan(), &state, "stop-all-2", "here", 3, &mut here).expect("stops again");
+    for record in [RECORD, "stops/stop-all-2.json"] {
+        fs::remove_file(state.join(record)).expect("the record taken away");
+    }
+    here.asked.clear();
+    let took = pause::settle(&plan(), &state, "here", 4, &mut here).expect("settles");
+    let held = took
+        .iter()
+        .filter(|one| one.machine == "mac" && one.failed == [HOLDS_ON])
+        .count();
+    let (stands, line) = typed_after(&state, &took);
+    assert!(
+        held == 2 && stands.is_none() && asked_with(&here, "machine=mac").is_empty(),
+        "a resume typed where two stops' records are gone asks the Mac nothing for \
+         either, and says for each that it holds on: {took:?} {stands:?} {:?}",
+        here.asked
+    );
+    assert_eq!(
+        line,
+        format!(
+            "resuming every session on here; mac (for each of 2 stops) {HOLDS_ON}; other \
+             agents carry on within a minute\n"
+        ),
+        "and its line names the Mac once, with the two stops whose records are owed \
+         back, counted from what the undo itself took and not from rows made by hand"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_named_twice_is_asked_once_and_owed_one_stops_record() {
+    let state = scratch("owed-named-twice");
+    let mut here = machine();
+    let twice = Plan {
+        machines: vec!["mac".to_owned(), "mac".to_owned()],
+        ..plan()
+    };
+    pause::stop(&twice, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let kept = state.join("paused/stop-all-1.json");
+    let once = serde_json::json!([{"machine": "mac", "realm": null, "asked": true}]);
+    assert!(
+        asked_with(&here, "machine=mac").len() == 1 && json(&kept)["machines"] == once,
+        "a plan that names the Mac twice has its stop ask the Mac once, and keep it \
+         once: {:?} {}",
+        here.asked,
+        json(&kept)
+    );
+    // A stop kept by a pineapple that told no two namings apart, the
+    // first of them not yet asked, which reached the Mac in a realm too.
+    let mut older = json(&kept);
+    older["machines"] = serde_json::json!([
+        {"machine": "mac", "realm": null, "asked": false},
+        {"machine": "mac", "realm": null, "asked": true},
+        {"machine": "mac", "realm": "work", "asked": true},
+    ]);
+    fs::write(&kept, older.to_string()).expect("the stop as an older one kept it");
+    fs::remove_file(state.join(RECORD)).expect("the record taken away");
+    here.asked.clear();
+    let took = pause::settle(&twice, &state, "here", 2, &mut here).expect("settles");
+    let (_, line) = typed_after(&state, &took);
+    assert_eq!(
+        (line, json(&kept)["machines"].clone()),
+        (
+            format!(
+                "resuming every session on here; mac and mac (in work) {HOLDS_ON}; other \
+                 agents carry on within a minute\n"
+            ),
+            serde_json::json!([
+                {"machine": "mac", "realm": null, "asked": true},
+                {"machine": "mac", "realm": "work", "asked": true},
+            ])
+        ),
+        "and the undo of a stop kept naming it twice takes the Mac as one machine, \
+         asked if either naming was, and as one more in the realm it was reached in \
+         besides: one stop's record is owed back, so its line counts no stops, and \
+         it is kept once for each to be asked: {took:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}

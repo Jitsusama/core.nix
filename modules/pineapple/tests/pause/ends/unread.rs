@@ -610,6 +610,7 @@ fn the_machines_no_record_could_ask_are_said_once_together_and_last() {
             took("mac", &[HOLDS_ON], None),
             took("studio", &[HOLDS_ON], Some("home")),
             took("studio", &[HOLDS_ON], Some("work")),
+            took("mac", &[HOLDS_ON], None),
             took("air\tbook", &[HOLDS_ON], None),
             took("air book", &[HOLDS_ON], None),
         ],
@@ -620,13 +621,13 @@ fn the_machines_no_record_could_ask_are_said_once_together_and_last() {
         format!(
             "resuming every session on here; mini its stop's record here can't be read, \
              and no look tries again until that record reads as resumed; mac (for each \
-             of 2 stops), studio (in work, for each of 2 stops), studio (in home), air \
+             of 3 stops), studio (in work, for each of 2 stops), studio (in home), air \
              book and air book {HOLDS_ON}"
         ),
         "what ends the wait of machines nothing here can ask is said once for them \
          all, after each other machine's own line, so a stop given to many leaves \
          none of them unnamed; each is named once, with for how many stops where two \
-         with no record reached it, since each one's record is owed back, and a realm \
+         or more with no record reached it, since each one's record is owed back, and a realm \
          is bound to its own machine's name; two machines whose names read alike on \
          the line are two still, each of one stop"
     );

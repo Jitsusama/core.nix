@@ -309,12 +309,10 @@ fn steps(
         names(paused, "timers"),
         names(paused, "starts"),
     );
-    let machines: Vec<Reached> = paused["machines"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Reached::from_kept)
-        .collect();
+    // Each once: a stop kept before a plan's machines were told apart
+    // may name one twice, and it is still one stop there to undo.
+    let kept = paused["machines"].as_array().into_iter().flatten();
+    let machines = Reached::once(kept.filter_map(Reached::from_kept));
     let mut failed = Vec::new();
     let frozen = units::settle(plan, runs, "thaw", &froze).map_or_else(Vec::new, |(left, why)| {
         failed.push(couldnt(&format!("thaw {}", named(&left)), &why));

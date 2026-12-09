@@ -394,22 +394,29 @@ fn an_undo_whose_mark_a_folder_in_its_way_leaves_unwritten_says_that_one_step_wh
             && took[0].failed.len() == 1
             && took[1..].iter().all(|one| one.failed.is_empty())
             && asked_with(&here, "--user thaw").len() == 1
+            && asked_with(&here, "machine=mac").len() == 1
             && line.ends_with("; agents carry on within a minute\n")
             && json(&paused)["undone"].is_null(),
-        "a resume typed thaws what the stop froze and asks each machine, the mark it \
+        "a resume typed thaws what the stop froze and asks the Mac, the mark it \
          couldn't write the one step not taken, this machine's, which holds nothing, \
          so its line says agents carry on: {took:?} {line:?} {:?}",
         here.asked
     );
     fs::remove_dir(&way).expect("the way cleared");
+    here.asked.clear();
     let looked = super::looked(&state, 7 + 60_000, &mut here).expect("tends");
     assert!(
         looked.took.len() == 1
             && looked.took[0].1.iter().all(|one| one.failed.is_empty())
+            && asked_with(&here, "--user thaw").len() == 1
+            && asked_with(&here, "machine=mac").len() == 1
             && json(&paused)["undone"] == 7 + 60_000,
-        "and a look once the record can be written takes the step and marks the \
-         pause undone: {looked:?} {}",
-        json(&paused)
+        "and a look once the record can be written takes the whole undo again, as \
+         the record it couldn't write still says all of it is owed: it thaws and \
+         asks the Mac anew, each of which changes nothing done already, and marks \
+         the pause undone: {looked:?} {} {:?}",
+        json(&paused),
+        here.asked
     );
     let _ = fs::remove_dir_all(&state);
 }
