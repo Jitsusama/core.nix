@@ -51,6 +51,7 @@ pub fn window_of(named: impl Fn(&str) -> Option<String>) -> Option<Window> {
         id,
         within: named("KITTY_LISTEN_ON").filter(|within| !within.is_empty()),
         app_id: named("MYCELIUM_APP_ID").filter(|app_id| !app_id.is_empty()),
+        joined_at: None,
     })
 }
 
@@ -181,6 +182,7 @@ mod tests {
                 id: "13".to_owned(),
                 within: Some("unix:@kitty-6753".to_owned()),
                 app_id: None,
+                joined_at: None,
             }),
             "its id within kitty's socket, as the harness names it"
         );

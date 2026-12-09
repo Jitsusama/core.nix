@@ -9856,9 +9856,15 @@ fn joined_on(realm: &str, socket: &Path, joined: Far<'_>, waits: rejoin::Waits) 
         },
         reached: None,
         takes,
+        told: None,
     };
     let runtime = runtime()?;
     let ended = runtime.block_on(async {
+        // This machine's node is told which window here the join is
+        // in, for as long as it joins: a hold's program is in none.
+        let window = hold::attach::window_of(|name| std::env::var(name).ok());
+        over.told =
+            window.map(|window| rejoin::tells(socket.to_owned(), on, &over.target, window, waits));
         // Heard from here on, so Ctrl+C while it waits ends it as it says.
         let mut interrupt =
             tokio::signal::unix::signal(tokio::signal::unix::SignalKind::interrupt())?;

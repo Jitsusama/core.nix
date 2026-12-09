@@ -1,0 +1,178 @@
+//! The windows here that joins of sessions on other machines run in,
+//! as each join says its own ([`crate::wire::Request::Joined`]): a
+//! session elsewhere is listed in the window of the newest join of it
+//! that stands, for as long as that join's connection to this node
+//! does, and in none otherwise. Only this machine's processes say
+//! them, at this node's own socket, and no link carries one, since a
+//! window is gone to on its own machine.
+//!
+//! A portal showing a cloud room's cell sent the talk line to nobody
+//! on 9 December 2026: the node listed no session of another machine
+//! in any window here, so nothing could say which cell it showed.
+
+use crate::record::{Session, Window};
+
+/// The most joins a node keeps: past it one more is refused in words.
+pub const MOST: usize = 256;
+
+/// The longest any word of a join may be, in bytes, and the window it
+/// says as written: a holder's frame, which carries a window joined
+/// to it whole, holds no more.
+pub const LONGEST: usize = u16::MAX as usize;
+
+/// Which session a join joins on its machine.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Joins {
+    /// One a holder there keeps, by its held id.
+    Held(String),
+    /// A conversation within a pi host there.
+    Hosted {
+        /// The host's key.
+        host: String,
+        /// The conversation's id.
+        conversation: String,
+    },
+}
+
+impl Joins {
+    /// The session a join's ask names: a held id alone, or a host and a
+    /// conversation together.
+    pub fn named(
+        held: Option<String>,
+        host: Option<String>,
+        conversation: Option<String>,
+    ) -> Result<Self, String> {
+        match (held, host, conversation) {
+            (Some(id), None, None) => Ok(Self::Held(id)),
+            (None, Some(host), Some(conversation)) => Ok(Self::Hosted { host, conversation }),
+            _ => Err("a join names a held id, or a host and a conversation".to_owned()),
+        }
+    }
+
+    fn is(&self, session: &Session) -> bool {
+        match self {
+            Self::Held(id) => session.held.as_deref() == Some(id),
+            Self::Hosted { host, conversation } => {
+                session.host.as_deref() == Some(host)
+                    && session.conversation.as_deref() == Some(conversation)
+            }
+        }
+    }
+}
+
+/// One join that stands, by the key its connection was given.
+#[derive(Debug, Clone)]
+struct Join {
+    key: u64,
+    on: String,
+    joins: Joins,
+    window: Window,
+}
+
+/// The joins that stand now.
+#[derive(Debug, Default)]
+pub struct Standing {
+    joins: Vec<Join>,
+    next: u64,
+    /// How many times the joins have changed, so a judgement of the
+    /// sessions knows whether those it kept were placed by these.
+    changed: u64,
+}
+
+impl Standing {
+    /// Keeps a join of `joins` on `on` from `window`, joined `at`,
+    /// answering its key, or why it is refused.
+    ///
+    /// # Errors
+    ///
+    /// Where [`MOST`] stand already.
+    pub fn join(
+        &mut self,
+        on: String,
+        joins: Joins,
+        mut window: Window,
+        at: jiff::Timestamp,
+    ) -> Result<u64, String> {
+        if self.joins.len() >= MOST {
+            return Err(format!(
+                "this node keeps the windows of {MOST} joins at most, and {MOST} stand"
+            ));
+        }
+        window.joined_at = Some(at);
+        let key = self.next;
+        self.next += 1;
+        self.changed += 1;
+        self.joins.push(Join {
+            key,
+            on,
+            joins,
+            window,
+        });
+        Ok(key)
+    }
+
+    /// Lets go of the join keyed `key`, whose connection closed.
+    pub fn leaves(&mut self, key: u64) {
+        let before = self.joins.len();
+        self.joins.retain(|join| join.key != key);
+        if self.joins.len() != before {
+            self.changed += 1;
+        }
+    }
+
+    /// How many times the joins have changed.
+    #[must_use]
+    pub fn changed(&self) -> u64 {
+        self.changed
+    }
+
+    /// Puts `session`, of a machine other than `here`, in the window of
+    /// the newest join of it that stands and is the newest in its
+    /// window, or in none. A session of `here` keeps the window its
+    /// holder or its own presence says.
+    pub fn place(&self, session: &mut Session, here: &str) {
+        if session.machine == here {
+            return;
+        }
+        session.window = (self.joins.iter().rev())
+            .filter(|join| join.on == session.machine && join.joins.is(session))
+            .find(|join| self.newest_in(join))
+            .map(|join| join.window.clone());
+    }
+
+    /// Whether no later join stands in `join`'s window: one window
+    /// shows one session, the one joined there last.
+    fn newest_in(&self, join: &Join) -> bool {
+        let pane = |window: &Window| {
+            (window.terminal == join.window.terminal)
+                && window.within == join.window.within
+                && window.id == join.window.id
+        };
+        !(self.joins.iter()).any(|later| later.key > join.key && pane(&later.window))
+    }
+}
+
+/// Why a join's words are refused, if one is past [`LONGEST`] bytes.
+///
+/// # Errors
+///
+/// Naming the word that is.
+pub fn bounded(on: &str, joins: &Joins, window: &Window) -> Result<(), String> {
+    let written = serde_json::to_vec(window).map_or(usize::MAX, |written| written.len());
+    let named = match joins {
+        Joins::Held(id) => vec![("machine", on.len()), ("hold", id.len())],
+        Joins::Hosted { host, conversation } => vec![
+            ("machine", on.len()),
+            ("host", host.len()),
+            ("conversation", conversation.len()),
+        ],
+    };
+    let too_long =
+        (named.into_iter().chain([("window", written)])).find(|(_, length)| *length > LONGEST);
+    match too_long {
+        Some((word, _)) => Err(format!(
+            "the {word} a join names is too long: {LONGEST} bytes at most"
+        )),
+        None => Ok(()),
+    }
+}

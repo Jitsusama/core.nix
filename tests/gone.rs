@@ -134,6 +134,7 @@ impl Window {
             id: "1".into(),
             within: None,
             app_id: None,
+            joined_at: None,
         };
         stream
             .write_all(&Said::Window(window).encode())
