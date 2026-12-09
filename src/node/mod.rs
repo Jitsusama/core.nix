@@ -16907,7 +16907,10 @@ impl<S: Store> Shared<S> {
     /// orderer hears how it ended from this node, since the command
     /// that told it is long done and no session reads this log; one
     /// carried itself knows it arrived, and one started again here was
-    /// asked to go on, once, and is told nothing more. What it keeps
+    /// asked to go on, once, and is told nothing more. Where it failed
+    /// and a session it carried doesn't run here again, the cell that
+    /// orchestrates the quest hears too ([`Self::tell_orchestrator`]),
+    /// unless it was told as one of those. What it keeps
     /// and writes, it reads and writes as it stands, waiting on no
     /// other task: the carry runs it on its own blocking task.
     async fn carried_on_ended(
@@ -16948,6 +16951,106 @@ impl<S: Store> Shared<S> {
                 telling.tell_carried(address, told);
             }
         }
+        if let Err(failed) = ended {
+            let told = [Some(by), asked_as.as_deref()];
+            let carry = (quest, names.as_str(), to);
+            telling.tell_orchestrator(sessions, carry, told, (failed, &here_again));
+        }
+    }
+
+    /// Tells the cell that orchestrates `quest` that the carry of
+    /// `sessions` to `to` failed as `failed` says, with what this node
+    /// did here of it (`here_again`), where one of those sessions
+    /// doesn't run here again and that cell isn't among `told`, the
+    /// carry's orderer and the address its asker goes by, nor one of
+    /// the sessions. A session that asked its own carry is told at its
+    /// own address, which it reads no more once closed, and a carry
+    /// this node made to ease its machine was ordered by no address, so
+    /// until 9 December 2026 such a session rested closed with why in
+    /// this log alone. What it gives: whoever
+    /// answers for the work hears that it stopped, and why. The cell
+    /// is the one this node's own record of orchestrations names
+    /// ([`Self::orchestrator_of`]), never the one the session's
+    /// presence names, which would have a session choose whom the
+    /// node speaks to. A node keeps only what an orchestrator's session
+    /// told it over its own connection, and no link carries that
+    /// record, so where the quest's orchestrator runs on another
+    /// machine, as where the person alone heads it, this node's record
+    /// names none: nobody more is told, and the log says so. Told as a
+    /// finding, in the one call a carry fails in, which a node started
+    /// again never makes of a carry it kept: so never twice, and by a
+    /// node stopped between keeping the failure and this, never, the
+    /// failure standing on the carry's line. The log says where it
+    /// can't be told.
+    fn tell_orchestrator(
+        &self,
+        sessions: &[Session],
+        (quest, names, to): (&str, &str, &str),
+        told: [Option<&str>; 2],
+        (failed, here_again): (Option<&(String, String)>, &FailedHere),
+    ) {
+        if sessions.iter().all(|one| here_again.told(&one.address)) {
+            return;
+        }
+        let orchestrator = match self.orchestrator_of(quest) {
+            Ok(Some(orchestrator)) => orchestrator,
+            Ok(None) => {
+                said!(
+                    "no cell that orchestrates {} is told that its carry to {to} failed and \
+                     left a session of it closed here: this node's record of orchestrations \
+                     names none, as of a quest the person alone heads or one whose \
+                     orchestrator runs on another machine",
+                    quest.escape_debug()
+                );
+                return;
+            }
+            Err(error) => {
+                said!(
+                    "this node's record of orchestrations can't be read, so whoever \
+                     orchestrates {} isn't told that its carry to {to} failed: {error}",
+                    quest.escape_debug()
+                );
+                return;
+            }
+        };
+        let carried = sessions.iter().map(|one| one.address.as_str());
+        let mut heard = told.into_iter().flatten().chain(carried);
+        if heard.any(|one| one.eq_ignore_ascii_case(&orchestrator)) {
+            return;
+        }
+        let by = match told[0] {
+            Some(by) if by == ease::by(&self.machine) => {
+                format!("{}'s node to ease that machine", self.machine)
+            }
+            by => by.unwrap_or_default().escape_debug().to_string(),
+        };
+        let mut said = crate::carry::orchestrator_said((quest, names, to), &by, failed);
+        said.push_str(&here_again.said(&self.machine, to));
+        if let Err(error) = self.tell_found(&orchestrator, said) {
+            said!(
+                "{} can't be told that a carry of {}, which it orchestrates, failed: {error}",
+                orchestrator.escape_debug(),
+                quest.escape_debug()
+            );
+        }
+    }
+
+    /// The address of the cell that orchestrates `quest`, as that
+    /// cell's session claimed to this node and this node's record of
+    /// orchestrations keeps it (`carry::chain`): the claim as it was
+    /// last kept, read as it stands, with no lapse followed, so the
+    /// address of a session that has ended since is answered until
+    /// another claims the quest. None where no cell claimed it, as of
+    /// a quest the person alone heads or one whose orchestrator's
+    /// session told another machine's node.
+    ///
+    /// # Errors
+    ///
+    /// Where the record can't be read.
+    fn orchestrator_of(&self, quest: &str) -> io::Result<Option<String>> {
+        let record = chain::Orchestrations::read(&self.orchestrations)?;
+        let claimed = (record.sessions.into_values()).find(|claim| claim.quests.contains(quest));
+        Ok(claimed.map(|claim| claim.address))
     }
 
     /// What this node does once the carry of `sessions` to `to`, which

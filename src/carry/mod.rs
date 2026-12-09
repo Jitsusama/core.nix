@@ -808,6 +808,35 @@ pub fn ended_said(
     }
 }
 
+/// What the cell that orchestrates `quest` is told where a carry of
+/// `names`, its sessions, to `to`, which `by` ordered and it didn't,
+/// `failed` and left one of them closed where it was: the step and
+/// that step's own words, escaped and cut as [`ended_said`] cuts
+/// them. A session that asked its own carry, and one its node carried
+/// to ease the machine, has nobody else that reads why it rests: the
+/// first is told at an address it no longer reads, the second's
+/// orderer is no address at all.
+#[must_use]
+pub fn orchestrator_said(
+    (quest, names, to): (&str, &str, &str),
+    by: &str,
+    failed: Option<&(String, String)>,
+) -> String {
+    let carry =
+        format!("The carry of {names} ({quest}, which you orchestrate) to {to}, ordered by {by},");
+    match failed {
+        Some((step, said)) => format!(
+            "{carry} failed at its {step} step, and this machine's node carries it no \
+             further: {}",
+            through::escaped_and_cut_between(said, FAILED_SAID)
+        ),
+        None => format!(
+            "{carry} failed, and this machine's node carries it no further; no step \
+             said why."
+        ),
+    }
+}
+
 /// Carries on a carry a session asked of itself, once it was told, as
 /// this machine's node does, since the session can't end while the
 /// command that asked runs below it: waits for `session` to carry, then

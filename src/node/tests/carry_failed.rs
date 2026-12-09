@@ -1498,3 +1498,162 @@ async fn only_a_carry_from_here_says_the_fence_a_session_ran_in_here() {
         "the fence its newest carry from here kept, whatever a newer line from wren says"
     );
 }
+
+/// Has skiff's node keep, in its record of orchestrations, that
+/// WCJQSG's session orchestrates HARBOR's quest and OSPREY's another,
+/// as each claimed to it.
+fn orchestrated(skiff: &mut Shared<Memory>, dir: &Path) {
+    skiff.orchestrations = dir.join("orchestrations.json");
+    let claim = |address: &str, quest: &str| chain::Claim {
+        address: address.to_owned(),
+        heads: format!("QEST-20261007-{address}"),
+        quests: [quest.to_owned()].into(),
+        at: jiff::Timestamp::now(),
+    };
+    let record = chain::Orchestrations {
+        sessions: [
+            (
+                "s-osprey".to_owned(),
+                claim("OSPREY", "QEST-20261120-KESTRL"),
+            ),
+            ("s-steward".to_owned(), claim("WCJQSG", QUEST)),
+        ]
+        .into(),
+    };
+    record
+        .keep(&skiff.orchestrations)
+        .expect("their claims are kept");
+}
+
+// A session that carried itself and wasn't brought back rested closed
+// with why told to its own address, which nobody read: the cell that
+// orchestrates its quest, by this node's own record and never the
+// session's word, hears why and what was done here (a lead's row of
+// 8 December 2026).
+#[tokio::test]
+async fn a_session_left_closed_by_the_carry_it_asked_has_its_orchestrator_told_why() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, mut session, began) = carried_on(dir.path(), "HARBOR");
+    orchestrated(&mut skiff, dir.path());
+    // Its own presence names another cell, which picks nobody.
+    session.orchestrated_by = Some("OSPREY".to_owned());
+    let why = "the link to tern dropped before it answered";
+    tokio::time::timeout(
+        PATIENCE,
+        carry_fails(&skiff, (&session, began), "HARBOR", ("start", why)),
+    )
+    .await
+    .expect("it ends, nothing to wait for");
+    let said = said_to(&skiff, "WCJQSG");
+    let [told] = said.as_slice() else {
+        panic!("its orchestrator is told once: {said:?}");
+    };
+    assert_eq!(told.intent, Some(Intent::Finding), "as a finding");
+    for words in [
+        "The carry of HARBOR (QEST-20261115-HARBOR, which you orchestrate) to tern, ordered \
+         by HARBOR, failed at its start step, and this machine's node carries it no further: \
+         the link to tern dropped before it answered",
+        "A start may have been asked on tern by that step, so this machine's node starts \
+         nothing again here: `mycelium sessions` shows where each runs.",
+    ] {
+        assert!(told.text.contains(words), "{words}: {}", told.text);
+    }
+    assert!(
+        said_to(&skiff, "OSPREY").is_empty(),
+        "and the cell its presence names, which orchestrates another quest, is told nothing"
+    );
+}
+
+// And one its node carried to ease the machine, ordered by no session:
+// its failure was told to nobody at all.
+#[tokio::test]
+async fn a_session_left_closed_by_a_carry_its_node_made_has_its_orchestrator_told_why() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session, began) = carried_on(dir.path(), "node@skiff");
+    orchestrated(&mut skiff, dir.path());
+    tokio::time::timeout(
+        PATIENCE,
+        carry_fails(
+            &skiff,
+            (&session, began),
+            "node@skiff",
+            ("start", "it failed"),
+        ),
+    )
+    .await
+    .expect("it ends, nothing to wait for");
+    let said = said_to(&skiff, "WCJQSG");
+    let [told] = said.as_slice() else {
+        panic!("its orchestrator is told once: {said:?}");
+    };
+    let words = "The carry of HARBOR (QEST-20261115-HARBOR, which you orchestrate) to tern, \
+                 ordered by skiff's node to ease that machine, failed at its start step";
+    assert!(told.text.contains(words), "{words}: {}", told.text);
+}
+
+// A node keeps only what an orchestrator's session told it over its
+// own connection, so of a quest the person alone heads, or one whose
+// orchestrator runs on another machine, its record names nobody: that
+// nobody more was told is in the log, never silence.
+#[tokio::test]
+async fn a_session_left_closed_whose_quest_no_cell_here_claimed_has_that_said_in_the_log() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, mut session, began) = carried_on(dir.path(), "HARBOR");
+    session.orchestrated_by = Some("OSPREY".to_owned());
+    let before = crate::lines::said().len();
+    tokio::time::timeout(
+        PATIENCE,
+        carry_fails(&skiff, (&session, began), "HARBOR", ("start", "it failed")),
+    )
+    .await
+    .expect("it ends, nothing to wait for");
+    assert!(
+        said_to(&skiff, "OSPREY").is_empty(),
+        "the cell its presence names is told nothing"
+    );
+    let logged = crate::lines::said();
+    let words = "no cell that orchestrates QEST-20261115-HARBOR is told that its carry to tern \
+                 failed and left a session of it closed here: this node's record of \
+                 orchestrations names none";
+    assert!(
+        logged[before..].iter().any(|line| line.contains(words)),
+        "the log says nobody more was told, and why: {:?}",
+        &logged[before..]
+    );
+}
+
+// What held before the orchestrator of a session left closed was told,
+// and must hold after: one that ordered the carry itself is told once,
+// as its orderer, and one whose session runs here again is told
+// nothing, since that session was asked to go on.
+#[tokio::test]
+async fn an_orchestrator_is_told_once_and_nothing_of_a_session_that_runs_here_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    orchestrated(&mut skiff, dir.path());
+    tokio::time::timeout(
+        PATIENCE,
+        carry_fails(&skiff, (&session, began), "WCJQSG", ("start", "it failed")),
+    )
+    .await
+    .expect("it ends, nothing to wait for");
+    let told = told_orderer(&skiff);
+    assert!(
+        told.contains("that you ordered failed at its start step"),
+        "the orchestrator that ordered it is told once, as its orderer: {told}"
+    );
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session, began) = carried_on(dir.path(), "HARBOR");
+    orchestrated(&mut skiff, dir.path());
+    let failing = carry_fails(&skiff, (&session, began), "HARBOR", ("push", "it failed"));
+    let (given, _let_go) = given_and_held(dir.path(), Box::pin(failing)).await;
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "it is started here again: {given:?}"
+    );
+    assert!(
+        said_to(&skiff, "WCJQSG").is_empty(),
+        "and its orchestrator is told nothing of a session that runs here again"
+    );
+}
