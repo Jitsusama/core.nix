@@ -5212,6 +5212,25 @@ impl From<Unmade> for String {
     }
 }
 
+/// A carry this node made to ease its machine, kept and told, as what
+/// carries it on needs it ([`Shared::carry_eased_on`]).
+struct Eased {
+    /// The session carried, as it stood when it was told.
+    target: Session,
+    /// The quest the quests' record holds it in.
+    quest: String,
+    /// The machine it goes to.
+    to: String,
+    /// Why the look chose it.
+    why: String,
+    /// When it was judged, before it was kept or told.
+    began: jiff::Timestamp,
+    /// The fence its line keeps, which its start declares at least.
+    fence: Option<crate::declared::Kind>,
+    /// Whether it carries its quest's own trees too.
+    whole: bool,
+}
+
 /// What a node says in its log once it eases: how many sessions its
 /// looks carry away in a day at most, `daily`, and whether it makes the
 /// carries they choose, `carries`, or only says which.
@@ -7460,6 +7479,36 @@ fn carried_starts_nowhere(to: &str) -> String {
     )
 }
 
+/// The sessions a node might carry to ease itself, each by id, address
+/// and quest, and the machines it might carry them to, by name.
+type Bound = (Vec<(String, String, Option<String>)>, Vec<String>);
+
+/// What a carry of `address` to `to` is refused with where `to` was
+/// made for another asker and agent-rooms doesn't name it
+/// ([`Shared::carry_fenced_at_least`]): by the carry as it is judged,
+/// and to the look of a node easing itself, which then leaves `to` out
+/// for that session.
+fn made_for_another(to: &str, address: &str) -> String {
+    format!(
+        "{to} was made for another asker and isn't named in {}, so {address} isn't carried \
+         there",
+        made::AGENT_ROOMS
+    )
+}
+
+/// What a carry `by` made of `address`, to ease its machine, is
+/// refused with where `to` was made for `address` itself and
+/// agent-rooms doesn't name it ([`Shared::carry_floor`]): by the
+/// carry as it is judged, and to its look, which then leaves `to`
+/// out for that session.
+fn made_for_its_own(to: &str, address: &str, by: &str) -> String {
+    format!(
+        "{to} was made for {address} and isn't named in {}, and the start that carries it \
+         there is {by}'s own, which that make wasn't for, so {address} isn't carried there",
+        made::AGENT_ROOMS
+    )
+}
+
 /// Why `address` isn't carried to `there`, where a taint it carries
 /// refuses a carried session's arrival outright: one of effect
 /// `never` that it declares, that its measures give or that this
@@ -8191,7 +8240,11 @@ enum ForWhom {
     /// arrival is raised to no fence for who works where it goes. A
     /// room another's make booked still takes it in the agent fence,
     /// as it takes any session carried there
-    /// ([`Shared::carry_fenced_at_least`]).
+    /// ([`Shared::carry_fenced_at_least`]). The node asks its start
+    /// itself ([`Shared::carry_eased_on`]), as an agent that shows no
+    /// session unfenced, so that start is placed in the agent fence
+    /// at the least whatever the session ran in, and the carry is
+    /// judged in that fence too, beside the one it ran in.
     Itself,
     /// A room's seat that asks its own carry on the worker socket,
     /// proved there by the hold its presence came from
@@ -15847,7 +15900,7 @@ impl<S: Store> Shared<S> {
     /// that counts as made too.
     async fn act_to_ease(&self, carries: bool, mut line: serde_json::Value) -> serde_json::Value {
         if carries && let Some(chosen) = easing::chosen(&line) {
-            let done = self.carry_to_ease_or(&chosen, line.get("reading")).await;
+            let done = self.carry_and_on(&chosen, line.get("reading")).await;
             let kept = done.as_ref().err().and_then(|unmade| unmade.kept);
             easing::acted(&mut line, &done.map_err(String::from));
             if let Some(kept) = kept {
@@ -15855,6 +15908,198 @@ impl<S: Store> Shared<S> {
             }
         }
         line
+    }
+
+    /// Carries the session a look `chosen` ([`Self::carry_to_ease_or`])
+    /// and, once it is kept and told, carries it on as this node
+    /// itself ([`Self::carry_eased_on`]). Nobody asked this carry, so
+    /// no command waits to carry it on, and its session's harness only
+    /// leaves its work in the handover and ends, so one told and not
+    /// carried on would end here and start nowhere. Refused before
+    /// anything is kept where this machine shares no quest, as a
+    /// session's own carry is, since no handover is read here then,
+    /// and while the person's stop of agents' starts stands on this
+    /// machine or can't be told ([`Self::starts_as_an_agent`]): what
+    /// each gives is that no session is told to leave for a start
+    /// nothing would ask, or one the person stopped. The carry itself
+    /// refuses, before its keep too, a quest bound for a machine a
+    /// person took it back from ([`Self::taken_back_from`]).
+    async fn carry_and_on(
+        &self,
+        chosen: &easing::Chosen,
+        reading: Option<&serde_json::Value>,
+    ) -> Result<(), Unmade> {
+        let shares = self.shares_to_carry()?;
+        self.starts_as_an_agent()?;
+        let eased = self.carry_to_ease_or(chosen, reading).await?;
+        self.carry_eased_on(eased, shares);
+        Ok(())
+    }
+
+    /// Carries on `eased`, a carry this node made to ease its machine,
+    /// from the places it `shares`, as the node itself: ordered by
+    /// `node@<machine>`, the name its kept line bears, for the look's
+    /// reason. It borrows nobody's standing. What it vouches of the
+    /// start it asks where the session goes is what its own line kept
+    /// as it judged the carry ([`ForWhom::Itself`]): an agent's, in the
+    /// fence that line keeps, and strict where the line keeps no fence
+    /// that can be read; charged to the session carried, sprouted from
+    /// no hold, and shown unfenced to nobody. An agent's start is
+    /// placed in the agent fence at the least, so one whose line keeps
+    /// that it ran in none starts in the agent fence, as the carry was
+    /// judged. The start declares the line's fence or a stricter one
+    /// the node saw since, read again as it is asked
+    /// ([`Self::arrives_in`]). How it ended is told to nobody, since no
+    /// session ordered it: each step is in this node's log and a
+    /// failure is kept beside its line. A session it failed before
+    /// any start is brought back and asked to go on
+    /// ([`Self::carry_failed`]) by that same vouch, so in the agent
+    /// fence at the least too, whatever it ran in: one that ran
+    /// unfenced comes back fenced. Bringing it back is an agent's
+    /// start, so while the person's stop of agents' starts stands, and
+    /// on a machine that holds no agent's start in a fence, as a Mac
+    /// whose node fences no held start, it isn't started again at all,
+    /// which the log alone says. One it failed at its start or after
+    /// is brought back by nobody, since a start asked may have landed.
+    /// It carries on from this node's memory, for as long as any carry
+    /// carried on waits ([`CARRIED_ON_WITHIN`]): a node stopped before
+    /// its session left starts it nowhere.
+    fn carry_eased_on(&self, eased: Eased, shares: Arc<Places>) {
+        let Eased {
+            target,
+            quest,
+            to,
+            why,
+            began,
+            fence,
+            whole,
+        } = eased;
+        let vouched = Vouched {
+            by: By::Agent(fence.unwrap_or(crate::declared::Kind::Strict)),
+            charged: Some(easing::id(&target).to_owned()),
+            unfenced: None,
+            sprouted_from: None,
+        };
+        let ordered = crate::carry::Ordered {
+            by: ease::by(&self.machine),
+            why,
+        };
+        self.carry_on(
+            (vec![target], whole, began),
+            (quest, to, shares),
+            (ordered, None),
+            vouched,
+            None,
+        );
+    }
+
+    /// Refuses a carry this node would carry on itself while the
+    /// person's stop of agents' starts stands, or whether it does
+    /// can't be told ([`starts::Starts::stopped`]). The start that
+    /// carries its session on is this node's, asked as an agent, and
+    /// that stop refuses every agent's start: until this was asked
+    /// first, the session was kept and told all the same, and ended
+    /// here for a start refused. What it gives: no session is told to
+    /// leave while the person holds agents' starts. A stop made once
+    /// the carry is kept still refuses its start, which fails the
+    /// carry there and brings nobody back.
+    fn starts_as_an_agent(&self) -> Result<(), String> {
+        if self.starts.stopped() {
+            return Err(format!(
+                "the person stopped agents starting sessions, or whether they did can't be \
+                 told, and the start that carries a session on is {}'s as an agent, so it \
+                 carries none to ease itself",
+                self.machine
+            ));
+        }
+        Ok(())
+    }
+
+    /// Why this node carries no session of `quest` to `to` to ease
+    /// itself, where a person took the quest back from `to` here
+    /// (`mycelium unshare`) and gave it there by hand no more since, or
+    /// whether they did can't be told. A carry shares its quest with
+    /// the machine it goes to, and gives a room or a worker it to
+    /// write, so this one, which nobody asked, would give again what
+    /// the person took back. What it gives: what a person took back
+    /// from a machine stays back until a person gives it. It refuses
+    /// nothing asked: a carry a person or a cell orders shares as it
+    /// did. It is asked as the carry is chosen and reads the taking
+    /// back `mycelium unshare` keeps alone: a quest taken back once
+    /// its carry is kept is still given by it, and one a person
+    /// narrowed to read there is given to write, as by any carry.
+    /// None where this machine shares no quest, which carries no
+    /// session on at all.
+    fn taken_back_from(&self, quest: &str, to: &str) -> Option<String> {
+        let places = self.shares.as_ref()?;
+        let machine = &self.machine;
+        match places.taken_back(to, quest) {
+            Ok(None) => None,
+            Ok(Some(_)) if places.given_by_hand_since(to, quest) => None,
+            Ok(Some(at)) => Some(format!(
+                "{quest} was taken back from {to} here at {at}, and no person gave it there \
+                 by hand since, so {machine} carries none of it there to ease itself"
+            )),
+            Err(error) => Some(format!(
+                "whether {quest} was taken back from {to} here can't be told ({error}), so \
+                 {machine} carries none of it there to ease itself"
+            )),
+        }
+    }
+
+    /// What [`Self::eased_to_no_more`] asks of: each of `here`, this
+    /// machine's sessions, by id, address and quest, and each other of
+    /// `machines` by name; its own, to read on another thread.
+    fn eased_bound(&self, here: &[&Session], machines: &[facts::Machine]) -> Bound {
+        let sessions = here
+            .iter()
+            .map(|one| {
+                // In capitals, as the carry itself names who it carries.
+                let address = one.address.to_ascii_uppercase();
+                (one.id.clone(), address, one.quest.clone())
+            })
+            .collect();
+        let others = machines
+            .iter()
+            .filter(|one| one.name != self.machine)
+            .map(|one| one.name.clone())
+            .collect();
+        (sessions, others)
+    }
+
+    /// Where this node's own carry takes each session of `bound` to no
+    /// more among its machines, each with why, for what its look can't
+    /// read in the realm: a quest a person took back from the machine
+    /// ([`Self::taken_back_from`]), which is a file read, and a room
+    /// made for one asker, the session's own make among them, that
+    /// agent-rooms doesn't name ([`Self::carry_floor`]). The carry
+    /// refuses each before it is kept, in these words, so the look is
+    /// told and tries the next machine.
+    fn eased_to_no_more(&self, (here, machines): &Bound) -> ease::KeptFrom {
+        let mut kept = ease::KeptFrom::new();
+        for (id, address, quest) in here {
+            for to in machines {
+                let taken = quest
+                    .as_deref()
+                    .and_then(|quest| self.taken_back_from(quest, to));
+                let why = taken.or_else(|| self.carry_floor(to, address, true).err());
+                if let Some(why) = why {
+                    kept.entry(id.clone()).or_default().insert(to.clone(), why);
+                }
+            }
+        }
+        kept
+    }
+
+    /// The places this machine shares quests from, which a carry it
+    /// carries on reads its handover in; refused where it shares none.
+    fn shares_to_carry(&self) -> Result<Arc<Places>, String> {
+        self.shares.clone().ok_or_else(|| {
+            format!(
+                "{} shares no quest, so it carries no session's work",
+                self.machine
+            )
+        })
     }
 
     /// The carries kept here within a day of `now`, or why they can't be
@@ -15950,6 +16195,7 @@ impl<S: Store> Shared<S> {
         // A park says a session is off the person's screen only while
         // its holder keeps it.
         let parks = parked_in_no_host(&here);
+        let bound = self.eased_bound(&here, &machines);
         let read = tokio::task::spawn_blocking(move || {
             let unparked = unparked_among(&parks, &hold::held(&node.held));
             let easing::Records {
@@ -15973,11 +16219,12 @@ impl<S: Store> Shared<S> {
             // Here too, off the node's thread, as it reads the carries and
             // their handovers.
             let on_way = node.easing_on_way(now);
+            let kept_from = node.eased_to_no_more(&bound);
             let looked = (holdings, queued, sizes, orchestrators, unparked);
-            (looked, holds, kept_eases, on_way, sampler)
+            (looked, holds, (kept_eases, kept_from), on_way, sampler)
         })
         .await;
-        let Ok((looked, holds, kept_eases, on_way, sampler)) = read else {
+        let Ok((looked, holds, (kept_eases, kept_from), on_way, sampler)) = read else {
             return (None, easing::Sampler::default());
         };
         let (holdings, queued, sizes, orchestrators, unparked) = looked;
@@ -16003,6 +16250,12 @@ impl<S: Store> Shared<S> {
         let here = ease::Here::of(&self.machine, &machines, &loads, onto);
         easing.doubt(orchestrators.err());
         easing.on_way(on_way, now);
+        easing.kept_from(kept_from);
+        // Its own carry is refused whole while the person's stop of
+        // agents' starts stands, so its look is told and chooses none.
+        // One that shares no quest refuses each too, and its look
+        // isn't told: such a node isn't run to carry.
+        easing.carries_none(self.starts_as_an_agent().err());
         let line = easing.look(&here, reading, cells, &holds, kept_eases, now);
         (line, sampler)
     }
@@ -16710,12 +16963,7 @@ impl<S: Store> Shared<S> {
         address: &str,
     ) -> Result<(Arc<Places>, String, bool), String> {
         let asker = easing::id(target);
-        let Some(shares) = self.shares.clone() else {
-            return Err(format!(
-                "{} shares no quest, so it carries no session's work",
-                self.machine
-            ));
-        };
+        let shares = self.shares_to_carry()?;
         // Its quest names what settles it: the record's where that holds
         // it, or else, where the record holds it in none or there is no
         // record, the one it says it runs, since it asks of itself and
@@ -16939,7 +17187,13 @@ impl<S: Store> Shared<S> {
             .collect::<Vec<_>>()
             .join(", ");
         let asked_as = asker.and_then(|asker| telling.asked_as(asker, by));
-        for address in std::iter::once(by).chain(asked_as.as_deref()) {
+        // A carry this node made to ease itself was ordered by no
+        // session, and its own name is no address to tell: both are
+        // the one word a node's carry is kept by, compared as written.
+        // Telling it would only say in the log that it can't be told.
+        let itself = ease::by(&self.machine);
+        let ordered_by = std::iter::once(by).filter(|by| *by != itself);
+        for address in ordered_by.chain(asked_as.as_deref()) {
             let among = sessions
                 .iter()
                 .any(|one| one.address.eq_ignore_ascii_case(address));
@@ -17775,7 +18029,8 @@ impl<S: Store> Shared<S> {
     /// on: kept first with `extra` in the record of carries, which settles
     /// it, then told. `for_whom` says whether an agent's command asks
     /// it or the node eases itself. One refused says whether it was
-    /// kept by then ([`Unmade`]).
+    /// kept by then ([`Unmade`]); one made answers the fence its line
+    /// keeps.
     async fn carry_from_here(
         &self,
         target: &Session,
@@ -17783,13 +18038,15 @@ impl<S: Store> Shared<S> {
         said: &serde_json::Value,
         by_for_whom: (&str, ForWhom),
         extra: serde_json::Value,
-    ) -> Result<(), Unmade> {
+    ) -> Result<Option<crate::declared::Kind>, Unmade> {
         // Three steps, and a refusal says which it fell at: judged,
         // with nothing written; kept, where a failed write may have
         // left its line; and told, its record standing.
         let (steer, told, kept) = self
             .carry_judged_from_here(target, address, said, by_for_whom, extra)
             .await?;
+        let fence = kept.get("fence").cloned();
+        let fence = fence.and_then(|kind| serde_json::from_value(kind).ok());
         ordered::keep(&self.carries, &kept).map_err(|error| Unmade {
             why: format!("the carry couldn't be kept, so it isn't ordered: {error}"),
             kept: None,
@@ -17800,7 +18057,8 @@ impl<S: Store> Shared<S> {
             .map_err(|why| Unmade {
                 why,
                 kept: Some(true),
-            })
+            })?;
+        Ok(fence)
     }
 
     /// Judges the carry [`Self::carry_from_here`] makes, writing
@@ -17824,13 +18082,7 @@ impl<S: Store> Shared<S> {
         if to == self.machine {
             return Err(format!("{address} already runs on {to}"));
         }
-        let Some(floor) = self.carry_fenced_at_least(to, &address) else {
-            return Err(format!(
-                "{to} was made for another asker and isn't named in {}, so {address} isn't \
-                 carried there",
-                made::AGENT_ROOMS
-            ));
-        };
+        let floor = self.carry_floor(to, &address, matches!(for_whom, ForWhom::Itself))?;
         let ran = self.fence_carried_in(target, for_whom, &address).await?;
         let kind = ran.map(|kind| kind.max(floor));
         let there = self
@@ -17843,16 +18095,27 @@ impl<S: Store> Shared<S> {
         // An unfenced one bound where its node says no person works
         // arrives declaring the agent fence, so it is judged, and its
         // carry kept, as one running in that from here on. Only where
-        // the carry is asked: one the node makes to ease itself is
-        // raised for nobody working there no more than its look raised
-        // it, and is refused below where the strict fence it would
-        // start in holds no agent's session. The floor above, a room
-        // another's make booked sets, is the room's and stands for both.
+        // the carry is asked: the line of one the node makes to ease
+        // itself keeps the fence it ran in, as its look judged it, and
+        // is judged below in that fence first. So an unfenced one is
+        // still refused where no person works and only the fence an
+        // arrival declares is kept, in the words of an arrival that
+        // declares none, though the start the node asks declares the
+        // agent fence: its own carry takes no unfenced session there.
+        // The floor above, a room another's make booked sets, is the
+        // room's and stands for both.
         let (kind, asks) = match for_whom {
             ForWhom::AnAgent(asks) | ForWhom::ASeat(asks, _) => {
                 (ground::arrives_declaring(kind, there.as_ref()), asks)
             }
-            ForWhom::Itself => (kind, None),
+            // Its start is this node's own to ask, as an agent that
+            // shows no session unfenced, so that start is placed in
+            // the agent fence at the least: the ground is judged in
+            // that too, beside the fence the line keeps.
+            ForWhom::Itself => {
+                let asks = kind.map(|kind| kind.max(crate::declared::Kind::Fence));
+                (kind, asks)
+            }
         };
         let here = crate::declared::read(&self.declared);
         ground::firm(kind, here.as_ref(), to, there.as_ref())?;
@@ -17874,8 +18137,14 @@ impl<S: Store> Shared<S> {
             // Placement judges that start's ground in its asker's fence.
             ground::looser_offered(raised, here.as_ref(), to, declared)
                 .or_else(|| look(Some(raised)))
-                .map(|why| {
-                    format!("{why}: {by}, which asks it, runs {raised}, and starts nothing looser")
+                .map(|why| match for_whom {
+                    ForWhom::Itself => format!(
+                        "{why}: {by}, which asks it, shows no session unfenced, and starts \
+                         it {raised} at the least"
+                    ),
+                    ForWhom::AnAgent(_) | ForWhom::ASeat(..) => format!(
+                        "{why}: {by}, which asks it, runs {raised}, and starts nothing looser"
+                    ),
                 })
         });
         if let Some(why) = refused {
@@ -17946,17 +18215,18 @@ impl<S: Store> Shared<S> {
     ) -> Result<(), String> {
         self.carry_to_ease_or(chosen, reading)
             .await
+            .map(drop)
             .map_err(String::from)
     }
 
     /// As [`Self::carry_to_ease`], one refused saying whether it was
     /// kept by then ([`Unmade`]): the node's own act, which says so on
-    /// its line.
+    /// its line. One made answers what carries it on ([`Eased`]).
     async fn carry_to_ease_or(
         &self,
         chosen: &easing::Chosen,
         reading: Option<&serde_json::Value>,
-    ) -> Result<(), Unmade> {
+    ) -> Result<Eased, Unmade> {
         // Its sessions are read once the lock is held, so one carried or
         // in a turn since is seen.
         let _carrying = self.carrying.lock().await;
@@ -17977,6 +18247,9 @@ impl<S: Store> Shared<S> {
         }
         self.kept_parked(target, &address)?;
         let quest = self.quest_holding(session, &address)?;
+        if let Some(why) = self.taken_back_from(&quest, &chosen.to) {
+            return Err(why.into());
+        }
         // The look judged whether its quest runs only here by the quest it
         // claims, so it is carried only where it claims the record's quest.
         if target.quest.as_deref() != Some(quest.as_str()) {
@@ -18022,8 +18295,26 @@ impl<S: Store> Shared<S> {
             "source": easing::SOURCE,
             "reading": reading,
         });
-        self.carry_from_here(target, &address, &said, (&by, ForWhom::Itself), extra)
-            .await
+        let whole = carries_whole(
+            true,
+            (&quest, &[session.as_str()], &self.machine),
+            &sessions,
+        );
+        // Before it is told, so a refusal its session writes at once is
+        // read as this carry's.
+        let began = jiff::Timestamp::now();
+        let fence = self
+            .carry_from_here(target, &address, &said, (&by, ForWhom::Itself), extra)
+            .await?;
+        Ok(Eased {
+            target: target.clone(),
+            quest,
+            to: chosen.to.clone(),
+            why: chosen.why.clone(),
+            began,
+            fence,
+            whole,
+        })
     }
 
     /// Refuses a carry to ease this machine of `target`, standing here
@@ -23990,6 +24281,32 @@ impl<S: Store> Shared<S> {
             }
         }
         Arc::new(dial)
+    }
+
+    /// [`Self::carry_fenced_at_least`], or why `to` takes no carry of
+    /// `address`: one asked, or one this node makes to ease `itself`.
+    /// The start of its own carry it asks itself, as nobody a make
+    /// knows ([`Self::asker_of_a_make`]), and placement gives that
+    /// start no machine booked here but a room agent-rooms names. A
+    /// room the session's own make booked, which an asked carry takes
+    /// it to as it runs, would be kept and told and its start then
+    /// refused, the session ended here and started nowhere. So its
+    /// own carry is refused there before it is kept, and its look is
+    /// told the same.
+    fn carry_floor(
+        &self,
+        to: &str,
+        address: &str,
+        itself: bool,
+    ) -> Result<crate::declared::Kind, String> {
+        let floor = self
+            .carry_fenced_at_least(to, address)
+            .ok_or_else(|| made_for_another(to, address))?;
+        let booked = self.lock().booked.contains_key(to);
+        if itself && booked && !self.book.agent_rooms().contains(to) {
+            return Err(made_for_its_own(to, address, &ease::by(&self.machine)));
+        }
+        Ok(floor)
     }
 
     /// The fence a session carried to `to` by `address` runs in there at
@@ -34391,6 +34708,14 @@ esac
         easing_skiff_sharing(socket, builders, also, quests, None).await
     }
 
+    /// As [`easing_skiff_with`], its presence holding `also`, sharing
+    /// places beside `socket` with HARBOR's quest's handover made in
+    /// them, so it may carry on a carry it makes.
+    async fn easing_skiff_shared(socket: &Path, also: &Value) -> Shared<Memory> {
+        let (sharing, _) = shares_harbours_handover(socket.parent().expect("its folder"));
+        easing_skiff_sharing(socket, &["remote"], also, &harbour_quests(), Some(sharing)).await
+    }
+
     /// What HARBOR's session says of itself now at skiff, strictly
     /// fenced, listening, with `also` too.
     fn harbour_with(also: &Value) -> Value {
@@ -34744,7 +35069,9 @@ esac
             Vec::<Value>::new(),
             "and its session is told nothing, so it stays as it was"
         );
-        // Where a person works it goes as it ran, as an asked one does.
+        // Where a person works its line keeps the fence it ran in, as
+        // an asked one's does; the start the node then asks is in the
+        // agent fence.
         let socket = dir.path().join("person").join("work.sock");
         let shared = easing_unfenced_to(&socket, Attended::ByAPerson).await;
         let eased = shared
@@ -35394,7 +35721,9 @@ esac
         );
 
         let making = dir.path().join("makes").join("work.sock");
-        let shared = easing_skiff(&making, &["remote"]).await;
+        let shared = easing_skiff_shared(&making, &json!({})).await;
+        // Its carry made is carried on until the node stops.
+        let _stops = Stops(shared.stopped.clone());
         let mut refused = line("osprey");
         refused["would"] = json!(false);
         refused["refused"] =
@@ -35599,7 +35928,7 @@ esac
     /// a day, its one session s-harbour parked in the background, so a
     /// look may carry it to tern; with what its looks begin from.
     async fn easing_skiff_over(socket: &Path) -> (Shared<Memory>, Easing) {
-        let shared = easing_skiff_with(socket, &["remote"], &parked_off(), &harbour_quests()).await;
+        let shared = easing_skiff_shared(socket, &parked_off()).await;
         over_its_processor(socket);
         (shared, Easing::after(&[], Vec::new(), 1))
     }
@@ -35758,7 +36087,7 @@ esac
                           "session": "s-harbour", "to": "tern", "why": "skiff is over"});
         let socket = dir.path().join("turn").join("work.sock");
         let in_a_turn = json!({"busy": true, "state": "working"});
-        let shared = easing_skiff_with(&socket, &["remote"], &in_a_turn, &harbour_quests()).await;
+        let shared = easing_skiff_shared(&socket, &in_a_turn).await;
         let acted = shared.act_to_ease(true, line.clone()).await;
         assert_eq!(
             (&acted["refused"], &acted["kept"]),
@@ -35774,7 +36103,7 @@ esac
         );
 
         let socket = dir.path().join("inbox").join("work.sock");
-        let shared = easing_skiff(&socket, &["remote"]).await;
+        let shared = easing_skiff_shared(&socket, &json!({})).await;
         fs::create_dir_all(inboxes(&socket)).expect("the inboxes");
         fs::write(inboxes(&socket).join("HARBOR"), "").expect("no folder may stand here");
         let acted = shared.act_to_ease(true, line).await;
@@ -35792,7 +36121,7 @@ esac
         // fails may have left its line, so of a keep that failed the
         // node says neither, and the carry costs as one made.
         let socket = dir.path().join("record").join("work.sock");
-        let shared = easing_skiff(&socket, &["remote"]).await;
+        let shared = easing_skiff_shared(&socket, &json!({})).await;
         // The record reads as not there yet, and can't be made: its
         // name points into a folder that isn't.
         fs::create_dir_all(dir.path().join("record")).expect("the node's folder");
@@ -35811,6 +36140,694 @@ esac
             "{acted}"
         );
         assert_eq!(acted["kept"], Value::Null, "one whose keep failed: {acted}");
+    }
+
+    /// A node on skiff easing itself beside tern, each saying it is
+    /// paid for as a room does, so tern is asked a carry's start
+    /// before it holds a done file, and HARBOR's quest is here to
+    /// share. What stands in for tern's node answers any start, where
+    /// a sibling room's own link would judge an arrival one asks
+    /// ([`crate::link`]), which no test here drives. A second session of the quest stands here, so a carry
+    /// of HARBOR's takes its own work alone. With it, the handover a
+    /// carry of the quest is read from here.
+    async fn easing_a_room_beside_a_room(socket: &Path) -> (Shared<Memory>, PathBuf) {
+        let skiff = paid_room("skiff", &["remote", "big"]);
+        let tern = paid_room("tern", &["remote"]);
+        easing_a_room_beside(socket, &parked_off(), (skiff, tern)).await
+    }
+
+    /// As [`easing_a_room_beside_a_room`], HARBOR's session saying
+    /// `also` of itself, skiff declaring what `skiff` does and `tern`
+    /// kept as what tern said.
+    async fn easing_a_room_beside(
+        socket: &Path,
+        also: &Value,
+        (skiff, tern): (facts::Machine, facts::Machine),
+    ) -> (Shared<Memory>, PathBuf) {
+        let (sharing, handover) = shares_harbours_handover(socket.parent().expect("its folder"));
+        fs::create_dir_all(sharing.quests.join("QEST-20261115-HARBOR")).expect("its record");
+        let quests = harbour_quests();
+        let shared = easing_skiff_sharing(socket, &["remote"], also, &quests, Some(sharing)).await;
+        fs::write(
+            socket.with_file_name("declared.json"),
+            serde_json::to_vec(&skiff.declared).expect("JSON"),
+        )
+        .expect("this machine says it is paid for");
+        shared
+            .store
+            .put_machine(&tern)
+            .expect("what it said is kept");
+        // Heard since this node began, so it reads as in reach.
+        let now = jiff::Timestamp::now().as_millisecond();
+        shared.store.mark_linked("tern", now).expect("standing");
+        let quay = json!({
+            "session": "s-quay", "addresses": ["quay"], "groups": [], "busy": false,
+            "state": "listening", "at": jiff::Timestamp::now().to_string(),
+            "quest": "QEST-20261115-HARBOR", "fence": "strict",
+        });
+        shared.store.start_here("s-quay", quay, true);
+        shared.read_sessions();
+        (shared, handover)
+    }
+
+    /// Links `skiff` to `tern`, the room [`easing_a_room_beside`] has
+    /// beside it, whose stand-in node in `dir` says it started the one
+    /// start relayed to it.
+    async fn tern_starting_one(
+        skiff: &Shared<Memory>,
+        dir: &Path,
+        tern: facts::Machine,
+    ) -> tokio::task::JoinHandle<()> {
+        let began = Started {
+            machine: "tern".to_owned(),
+            held: "5e55".to_owned(),
+            folder: dir.to_owned(),
+            attach: Vec::new(),
+        };
+        let answers = vec![Ok(Response::Started(began))];
+        linked_to_one_answering((skiff, &skiff.store), dir, tern, answers).await
+    }
+
+    /// A room, as [`fenced`] has one, that says it is paid for.
+    fn paid_room(name: &str, builders: &[&str]) -> facts::Machine {
+        let mut room = fenced(name, builders);
+        room.declared.get_or_insert_default().costs_money = true;
+        room
+    }
+
+    /// Each start the node on `socket` wrote down, none where it wrote
+    /// none yet.
+    fn starts_written(socket: &Path) -> Vec<Value> {
+        fs::read_to_string(socket.with_file_name("starts.jsonl"))
+            .unwrap_or_default()
+            .lines()
+            .filter_map(|line| serde_json::from_str(line).ok())
+            .collect()
+    }
+
+    /// Each line of the record of carries beside `socket`.
+    fn carries_kept(socket: &Path) -> Vec<Value> {
+        fs::read_to_string(socket.with_file_name("carries.jsonl"))
+            .unwrap_or_default()
+            .lines()
+            .filter_map(|line| serde_json::from_str(line).ok())
+            .collect()
+    }
+
+    /// Whether the node on `socket` has timed a carry it carried on,
+    /// which it does last of all, once it has said how the carry
+    /// ended to whoever it tells.
+    fn carry_timed(socket: &Path) -> bool {
+        fs::read_dir(socket.with_file_name(crate::timings::FOLDER))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|file| fs::read_to_string(file.path()).ok())
+            .any(|kept| kept.contains("carry"))
+    }
+
+    /// A look's line choosing HARBOR's session carried to tern.
+    fn harbour_chosen_to_tern() -> Value {
+        json!({"at": "2026-11-19T07:00:00Z", "would": true, "choice": "carry",
+               "session": "s-harbour", "to": "tern", "why": "skiff is over"})
+    }
+
+    // The node owner's ruling of 8 December 2026: a carry a node made
+    // to ease itself was kept and told, and nothing carried it on.
+    // Nobody asked it, so no command waited to, and its session's
+    // harness only leaves its work in the handover and ends: a session
+    // so told would have ended here and started nowhere. The node
+    // carries it on itself, by its own name, and asks the start where
+    // it goes as an agent in the fence its line kept, charged to the
+    // session carried.
+    #[tokio::test]
+    async fn a_node_carries_on_the_carry_it_made_to_ease_itself() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (shared, handover) = easing_a_room_beside_a_room(&socket).await;
+        let _stops = Stops(shared.stopped.clone());
+        let tern = paid_room("tern", &["remote"]);
+        let _tern = tern_starting_one(&shared, dir.path(), tern).await;
+        let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
+        assert_eq!(
+            (&acted["would"], &acted["refused"]),
+            (&json!(false), &Value::Null),
+            "the carry is made: {acted}"
+        );
+        let line = carry_kept(&socket);
+        assert_eq!(
+            (&line["by"], &line["fence"]),
+            (&json!("node@skiff"), &json!("strict")),
+            "kept by the node's own name, in the fence it ran in: {line}"
+        );
+        // Its session leaves its work in the handover, as its harness
+        // does once told, and runs no command of the node's.
+        writes_since(
+            &handover.join("s-harbour.done.json"),
+            r#"{"session":"s-harbour"}"#,
+        );
+        let relayed = || relayed_to(dir.path(), "tern");
+        comes_of_looking("its start is asked of tern", || !relayed().is_empty()).await;
+        let asked = relayed();
+        let start = &asked[0]["Relayed"]["start"];
+        let words: Vec<&str> = start["command"]
+            .as_array()
+            .expect("a command")
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        assert_eq!(
+            (&asked[0]["Relayed"]["from"], &words[3..7], &words[8..]),
+            (
+                &json!("skiff"),
+                &[
+                    crate::carry::PI_CARRY,
+                    "QEST-20261115-HARBOR",
+                    "skiff",
+                    "s-harbour"
+                ][..],
+                &["node@skiff", "skiff is over"][..]
+            ),
+            "its arrival from skiff, carried by the node for the look's reason: {asked:?}"
+        );
+        assert_eq!(
+            (
+                &start["work"]["fence"]["kind"],
+                &start["work"]["needs"][0],
+                (&start["made_by"], &start["asked"]),
+            ),
+            (
+                &json!("strict"),
+                &json!({"machine": "tern"}),
+                (&Value::Null, &Value::Null)
+            ),
+            "asked of tern in the fence its line kept, naming no cell that asked it: {asked:?}"
+        );
+        // Its line in the book is written once tern has answered.
+        comes_of_looking("its start is kept here", || {
+            !starts_written(&socket).is_empty()
+        })
+        .await;
+        let booked = starts_written(&socket);
+        assert_eq!(
+            (
+                &booked[0]["by"],
+                &booked[0]["started_by"],
+                &booked[0]["machine"]
+            ),
+            (
+                &json!({"Agent": "strict"}),
+                &json!("harbor"),
+                &json!("tern")
+            ),
+            "kept here as an agent's start in that fence, charged to the session carried: \
+             {booked:?}"
+        );
+        // It runs on tern, so the carry ends well.
+        let there = json!({"session": "s-harbour", "addresses": ["harbor"], "groups": [],
+                           "busy": true, "state": "working",
+                           "at": jiff::Timestamp::now().to_string()});
+        shared.store.start_elsewhere("s-harbour", "tern", there);
+        shared.read_sessions();
+        comes_of_looking("its carry ends", || carry_timed(&socket)).await;
+        assert_eq!(
+            carries_kept(&socket).len(),
+            1,
+            "nothing failed, so nothing is kept beside its line"
+        );
+        assert_eq!(
+            shared.store.message_ids(0).len(),
+            0,
+            "and no session is told of a carry none ordered"
+        );
+    }
+
+    // Our reader of the node, on the pull that had the node carry on
+    // its own carry (9 December 2026): the one road where a person's
+    // unfenced session becomes an agent's start was held only by its
+    // refusal. Where it is not refused, the start asked where it goes
+    // declares the agent fence, never none, though its line keeps
+    // that it ran in none: the node shows no session unfenced.
+    #[tokio::test]
+    async fn a_node_starts_an_unfenced_session_it_carries_in_the_agent_fence() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let each_way = |name: &str| {
+            let mut room = fenced_each_way(name, true);
+            room.declared.get_or_insert_default().costs_money = true;
+            room.arrival_fence = facts::ArrivalFence::AsDeclared;
+            room.attended = facts::Attended::ByAPerson;
+            room
+        };
+        let mut also = parked_off();
+        also["fence"] = json!("none");
+        let rooms = (each_way("skiff"), each_way("tern"));
+        let (shared, handover) = easing_a_room_beside(&socket, &also, rooms).await;
+        pi_runs(&socket, P7003, UNFENCED);
+        let _stops = Stops(shared.stopped.clone());
+        let _tern = tern_starting_one(&shared, dir.path(), each_way("tern")).await;
+        let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
+        assert_eq!(acted["refused"], Value::Null, "the carry is made: {acted}");
+        let line = carry_kept(&socket);
+        assert_eq!(
+            (&line["ran"], &line["fence"]),
+            (&json!("none"), &json!("none")),
+            "its line keeps that it ran in no fence: {line}"
+        );
+        writes_since(
+            &handover.join("s-harbour.done.json"),
+            r#"{"session":"s-harbour"}"#,
+        );
+        let relayed = || relayed_to(dir.path(), "tern");
+        comes_of_looking("its start is asked of tern", || !relayed().is_empty()).await;
+        let asked = relayed();
+        assert_eq!(
+            asked[0]["Relayed"]["start"]["work"]["fence"]["kind"],
+            json!("fence"),
+            "asked of tern in the agent fence: {asked:?}"
+        );
+        // Its line in the book is written once tern has answered.
+        comes_of_looking("its start is kept here", || {
+            !starts_written(&socket).is_empty()
+        })
+        .await;
+        let booked = starts_written(&socket);
+        assert_eq!(
+            (&booked[0]["by"], &booked[0]["started_by"]),
+            (&json!({"Agent": "none"}), &json!("harbor")),
+            "as an agent's start, of a session shown unfenced to nobody: {booked:?}"
+        );
+    }
+
+    // The same ruling: a carry of the node's own that fails is kept as
+    // failed beside its line, so its session reads as on its way no
+    // longer. Its session refuses, as its harness writes it.
+    #[tokio::test]
+    async fn a_carry_the_node_made_that_fails_is_kept_as_failed() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (shared, handover) = easing_a_room_beside_a_room(&socket).await;
+        let _stops = Stops(shared.stopped.clone());
+        let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
+        assert_eq!(acted["refused"], Value::Null, "the carry is made: {acted}");
+        let refusal = json!({"session": "s-harbour", "why": "it holds a lease",
+                             "at": jiff::Timestamp::now().to_string()});
+        let written = handover.join("s-harbour.refused.json.new");
+        fs::write(&written, refusal.to_string()).expect("its refusal");
+        fs::rename(&written, handover.join("s-harbour.refused.json")).expect("put in place");
+        comes_of_looking("its carry ends", || carry_timed(&socket)).await;
+        let kept = carries_kept(&socket);
+        let its_own = format!("s-harbour:{}", kept[0]["at"].as_str().expect("its time"));
+        assert_eq!(
+            (&kept[0]["by"], &kept[1]["step"], &kept[1]["failed"]),
+            (&json!("node@skiff"), &json!("push"), &json!(its_own)),
+            "failed before any start, beside the node's own line: {kept:?}"
+        );
+        assert_eq!(
+            starts_written(&socket),
+            Vec::<Value>::new(),
+            "and nothing is started anywhere"
+        );
+        assert_eq!(
+            shared.store.message_ids(0).len(),
+            0,
+            "nor any session told of a carry none ordered"
+        );
+    }
+
+    // Our council on the pull that had the node carry on its own
+    // carry (9 December 2026): the start that carries a session on is
+    // the node's as an agent, which the person's stop of agents'
+    // starts refuses, and nothing asked of that stop before the keep.
+    // A session told to leave while it stood ended here for a start
+    // refused. Resumed, the same choice is carried.
+    #[tokio::test]
+    async fn a_node_tells_no_session_to_leave_while_agents_starts_are_stopped() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (shared, _handover) = easing_a_room_beside_a_room(&socket).await;
+        let _stops = Stops(shared.stopped.clone());
+        shared.starts.stop().expect("agents' starts are stopped");
+        let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
+        assert_eq!(
+            (&acted["refused"], &acted["kept"]),
+            (
+                &json!(
+                    "the person stopped agents starting sessions, or whether they did can't \
+                     be told, and the start that carries a session on is skiff's as an agent, \
+                     so it carries none to ease itself"
+                ),
+                &json!(false)
+            ),
+            "refused before anything is kept: {acted}"
+        );
+        assert_eq!(carries_kept(&socket), Vec::<Value>::new(), "none is kept");
+        assert_eq!(
+            held_in(&inboxes(&socket).join("HARBOR")),
+            Vec::<Value>::new(),
+            "and its session is told nothing"
+        );
+        shared.starts.resume().expect("agents' starts are resumed");
+        let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
+        assert_eq!(
+            acted["refused"],
+            Value::Null,
+            "resumed, it is made: {acted}"
+        );
+        assert_eq!(carries_kept(&socket).len(), 1, "and kept");
+    }
+
+    // A node that shares no quest reads no handover, so it could carry
+    // nothing on: it tells no session to leave, and keeps nothing.
+    #[tokio::test]
+    async fn a_node_sharing_no_quest_carries_none_to_ease_itself() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let shared = easing_skiff(&socket, &["remote"]).await;
+        let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
+        assert_eq!(
+            (&acted["refused"], &acted["kept"]),
+            (
+                &json!("skiff shares no quest, so it carries no session's work"),
+                &json!(false)
+            ),
+            "refused before anything is kept: {acted}"
+        );
+        assert!(
+            !socket.with_file_name("carries.jsonl").exists(),
+            "nothing is kept"
+        );
+        assert_eq!(
+            held_in(&inboxes(&socket).join("HARBOR")),
+            Vec::<Value>::new(),
+            "and its session is told nothing"
+        );
+    }
+
+    /// The last line of the looks skiff's node, `shared`, makes a
+    /// minute apart over thirteen minutes, stopping at the first that
+    /// chooses a carry: tern and each of `beside` say they have room
+    /// each minute, as [`tern_with_room`] has tern and `dress` then
+    /// makes each.
+    async fn last_look_beside(
+        shared: &Shared<Memory>,
+        beside: &[&str],
+        dress: impl Fn(&mut facts::Machine),
+    ) -> Value {
+        let mut easing = Easing::after(&[], Vec::new(), 1);
+        let began = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(12);
+        let onto = std::collections::BTreeSet::new();
+        let mut last = Value::Null;
+        for minute in 0..13 {
+            let at = began + jiff::SignedDuration::from_mins(minute);
+            for name in ["tern"].iter().chain(beside) {
+                let mut one = tern_with_room(at);
+                (*name).clone_into(&mut one.name);
+                dress(&mut one);
+                shared
+                    .store
+                    .put_machine(&one)
+                    .expect("what it said is kept");
+            }
+            let (line, _) = shared
+                .look_to_ease(&mut easing, (&onto, None), easing::Sampler::default(), at)
+                .await;
+            let Some(line) = line else { continue };
+            let carries = line["choice"] == "carry";
+            last = line;
+            if carries {
+                break;
+            }
+        }
+        last
+    }
+
+    // Our council on the node's carry-on (000205, F18), made a term by
+    // our security reader: a carry shares its quest with the machine
+    // it goes to and gives a room it to write, again where a person
+    // took it back from that machine. Until a node carried its own
+    // carry on, none that nobody asked reached that; with it, load
+    // alone would have given again what a person took back. The node's
+    // own carry of a quest to such a machine is refused before it is
+    // kept, until a person gives it there by hand again.
+    #[tokio::test]
+    async fn a_node_easing_itself_gives_no_quest_again_where_a_person_took_it_back() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (shared, _handover) = easing_a_room_beside_a_room(&socket).await;
+        let _stops = Stops(shared.stopped.clone());
+        let places = shared.shares.clone().expect("it shares quests");
+        let quest = "QEST-20261115-HARBOR";
+        places.give_to_write("tern", quest).expect("given by hand");
+        places.take_back("tern", quest).expect("taken back by hand");
+        let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
+        let refused = acted["refused"].as_str().unwrap_or_default();
+        assert!(
+            refused.starts_with("QEST-20261115-HARBOR was taken back from tern here at ")
+                && refused.ends_with(
+                    ", and no person gave it there by hand since, so skiff carries none of it \
+                     there to ease itself"
+                ),
+            "what a person took back stays back: {acted}"
+        );
+        assert_eq!(acted["kept"], json!(false), "refused before it is kept");
+        assert!(
+            !socket.with_file_name("carries.jsonl").exists(),
+            "nothing is kept"
+        );
+        assert_eq!(
+            held_in(&inboxes(&socket).join("HARBOR")),
+            Vec::<Value>::new(),
+            "and its session is told nothing"
+        );
+        let before = places.taken_back("tern", quest).expect("it reads");
+        places.give_to_write("tern", quest).expect("given again");
+        let lifted = places.keep_given_by_hand("tern", quest, before);
+        assert!(
+            lifted.expect("kept").is_some(),
+            "a person gave it again by hand"
+        );
+        let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
+        assert_eq!(
+            acted["refused"],
+            Value::Null,
+            "given by hand since, it is carried there: {acted}"
+        );
+        assert_eq!(carries_kept(&socket).len(), 1, "and kept");
+    }
+
+    // The same term's other half: where the look has another machine
+    // to choose, it leaves out the one the quest was taken back from
+    // and chooses the next, rather than choose a carry its node
+    // refuses each time it is asked.
+    #[tokio::test]
+    async fn a_look_passes_over_a_machine_its_sessions_quest_was_taken_back_from() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let skiff = paid_room("skiff", &["remote", "big"]);
+        let tern = paid_room("tern", &["remote"]);
+        let (shared, _handover) = easing_a_room_beside(&socket, &parked_off(), (skiff, tern)).await;
+        over_its_processor(&socket);
+        let plain = |_: &mut facts::Machine| {};
+        let chose = last_look_beside(&shared, &[], plain).await;
+        assert_eq!(
+            (&chose["choice"], &chose["to"]),
+            (&json!("carry"), &json!("tern")),
+            "never taken back, tern is chosen: {chose}"
+        );
+        let places = shared.shares.clone().expect("it shares quests");
+        let quest = "QEST-20261115-HARBOR";
+        places.give_to_write("tern", quest).expect("given by hand");
+        places.take_back("tern", quest).expect("taken back by hand");
+        let none = last_look_beside(&shared, &[], plain).await;
+        let why = none["why"].as_str().unwrap_or_default();
+        assert!(
+            none["choice"] == "nothing"
+                && why.contains("QEST-20261115-HARBOR was taken back from tern here at ")
+                && why.contains("so skiff carries none of it there to ease itself"),
+            "with tern alone the look carries nothing, saying why: {none}"
+        );
+        let next = last_look_beside(&shared, &["osprey"], plain).await;
+        assert_eq!(
+            (&next["choice"], &next["to"]),
+            (&json!("carry"), &json!("osprey")),
+            "with osprey beside it the look chooses that: {next}"
+        );
+    }
+
+    // Our council on the carry-on made again (000206, F3): the look
+    // knew neither refusal that is the node's whole, so while the
+    // person's stop of agents' starts stood it chose a carry each
+    // time it looked, which the node refused each time. The look is
+    // told, chooses none and says why; resumed, it chooses again.
+    #[tokio::test]
+    async fn a_look_chooses_no_carry_while_agents_starts_are_stopped() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let skiff = paid_room("skiff", &["remote", "big"]);
+        let tern = paid_room("tern", &["remote"]);
+        let (shared, _handover) = easing_a_room_beside(&socket, &parked_off(), (skiff, tern)).await;
+        over_its_processor(&socket);
+        let plain = |_: &mut facts::Machine| {};
+        shared.starts.stop().expect("agents' starts are stopped");
+        let none = last_look_beside(&shared, &[], plain).await;
+        assert_eq!(
+            (&none["choice"], &none["why"]),
+            (
+                &json!("nothing"),
+                &json!(
+                    "the person stopped agents starting sessions, or whether they did can't \
+                     be told, and the start that carries a session on is skiff's as an agent, \
+                     so it carries none to ease itself"
+                )
+            ),
+            "{none}"
+        );
+        shared.starts.resume().expect("agents' starts are resumed");
+        let chose = last_look_beside(&shared, &[], plain).await;
+        assert_eq!(
+            (&chose["choice"], &chose["to"]),
+            (&json!("carry"), &json!("tern")),
+            "resumed, tern is chosen: {chose}"
+        );
+    }
+
+    // Our council on the head that told the look of the stop (9
+    // December 2026): the start a node asks for its own carry is asked
+    // as nobody a make knows, so placement gives it no machine booked
+    // here but a room agent-rooms names. A room the carried session's
+    // own make booked was taken as its own by the look and the carry
+    // alike, kept and told, and its start then refused: the session
+    // would have ended here and started nowhere. Both refuse it
+    // before the keep; named in agent-rooms, it is chosen.
+    #[tokio::test]
+    async fn a_node_easing_itself_carries_none_to_a_room_its_sessions_make_booked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (shared, _handover) = easing_a_room_beside_a_room(&socket).await;
+        over_its_processor(&socket);
+        let stays = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24 * 40);
+        let mut made = made_by("/usr/bin/lend", "tern", stays);
+        made.asker = Some("HARBOR".to_owned());
+        shared.book_for(&made);
+        let paid = |tern: &mut facts::Machine| {
+            let said = tern.declared.as_mut().expect("declared");
+            said.costs_money = true;
+            said.takes_carries = true;
+            said.starts_carried = crate::declared::StartsCarried::Yes;
+        };
+        let why = "tern was made for HARBOR and isn't named in agent-rooms, and the start that \
+                   carries it there is node@skiff's own, which that make wasn't for, so HARBOR \
+                   isn't carried there";
+        let none = last_look_beside(&shared, &[], paid).await;
+        let left_out = format!("harbor: \"{why}\"");
+        assert!(
+            none["choice"] == "nothing"
+                && none["why"]
+                    .as_str()
+                    .is_some_and(|said| said.starts_with(&left_out)),
+            "{none}"
+        );
+        let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
+        assert_eq!(
+            (&acted["refused"], &acted["kept"]),
+            (&json!(why), &json!(false)),
+            "refused before anything is kept: {acted}"
+        );
+        assert_eq!(carries_kept(&socket), Vec::<Value>::new(), "none is kept");
+        fs::write(socket.with_file_name(made::AGENT_ROOMS), "tern\n").expect("named");
+        let chose = last_look_beside(&shared, &[], paid).await;
+        assert_eq!(
+            (&chose["choice"], &chose["to"]),
+            (&json!("carry"), &json!("tern")),
+            "named for agents, it is chosen: {chose}"
+        );
+    }
+
+    // The probe the node owner set for the look (9 December 2026): a
+    // room a make of this node booked for another asker, one that
+    // stays and says it takes carries, was chosen by the look each
+    // time, and the carry then refused it unless agent-rooms names
+    // it. The look leaves it out, in the carry's own words.
+    #[tokio::test]
+    async fn a_look_chooses_no_room_made_for_another_asker_that_agent_rooms_doesnt_name() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (shared, _) = easing_skiff_over(&socket).await;
+        let stays = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24 * 40);
+        let mut made = made_by("/usr/bin/lend", "tern", stays);
+        made.asker = Some("P9R1KI".to_owned());
+        shared.book_for(&made);
+        let paid = |tern: &mut facts::Machine| {
+            let said = tern.declared.as_mut().expect("declared");
+            said.costs_money = true;
+            said.takes_carries = true;
+            said.starts_carried = crate::declared::StartsCarried::Yes;
+        };
+        let none = last_look_beside(&shared, &[], paid).await;
+        assert_eq!(
+            (&none["choice"], &none["why"]),
+            (
+                &json!("nothing"),
+                &json!(
+                    "harbor: \"tern was made for another asker and isn't named in \
+                     agent-rooms, so HARBOR isn't carried there\""
+                )
+            ),
+            "{none}"
+        );
+        fs::write(socket.with_file_name(made::AGENT_ROOMS), "tern\n").expect("named");
+        let chose = last_look_beside(&shared, &[], paid).await;
+        assert_eq!(
+            (&chose["choice"], &chose["to"]),
+            (&json!("carry"), &json!("tern")),
+            "named for agents, it is chosen: {chose}"
+        );
+    }
+
+    // The node asks the start of a carry it made itself, and shows no
+    // session unfenced, so that start is placed in the agent fence at
+    // least. An unfenced session bound where that start would be
+    // refused, as on a Mac whose node fences no held start, was kept
+    // and told all the same, to end here for a start nothing could
+    // make. It is refused before it is kept.
+    #[tokio::test]
+    async fn a_node_easing_itself_carries_no_session_its_own_start_would_be_refused() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let shared = easing_unfenced_to(&socket, facts::Attended::ByAPerson).await;
+        let mut tern = fenced_each_way("tern", true);
+        tern.attended = facts::Attended::ByAPerson;
+        tern.arrival_fence = facts::ArrivalFence::AsDeclared;
+        tern.system = Some("macos".to_owned());
+        tern.fences_held = false;
+        shared
+            .store
+            .put_machine(&tern)
+            .expect("what it said is kept");
+        let refused = shared
+            .carry_to_ease(&chose("s-harbour", "tern"), None)
+            .await;
+        assert_eq!(
+            refused,
+            Err(
+                "HARBOR isn't carried to tern, as the start that brings it back there would \
+                 be refused: tern is a Mac, where a fenced session brought back held would run \
+                 outside any fence: node@skiff, which asks it, shows no session unfenced, and \
+                 starts it fenced at the least"
+                    .to_owned()
+            ),
+            "judged in the fence the node's own start of it is placed in"
+        );
+        assert!(
+            !socket.with_file_name("carries.jsonl").exists(),
+            "nothing is kept"
+        );
+        assert_eq!(
+            held_in(&inboxes(&socket).join("HARBOR")),
+            Vec::<Value>::new(),
+            "and its session is told nothing"
+        );
     }
 
     // #1872's council (8 December): nothing held the order of the two
@@ -62219,10 +63236,13 @@ exec sleep 30 >/dev/null 2>&1
 
     /// A node at `socket` that says its machine is `facts` and answers the
     /// starts relayed to it with `answers` in turn, as another machine's
-    /// node would, refusing whatever else it is asked.
+    /// node would, refusing whatever else it is asked. Each start
+    /// relayed to it is kept, a line each, beside its socket
+    /// ([`relayed_to`]).
     fn stand_in_node(socket: &Path, facts: facts::Machine, answers: Vec<Reply>) {
         let listener = UnixListener::bind(socket).expect("the stand-in node listens");
         let measured: Reply = Ok(Response::Machine(Box::new(facts)));
+        let asked = socket.with_extension("asked");
         tokio::spawn(async move {
             let mut answers = answers.into_iter();
             while let Ok((stream, _)) = listener.accept().await {
@@ -62232,9 +63252,15 @@ exec sleep 30 >/dev/null 2>&1
                 };
                 let reply = match serde_json::from_str::<Request>(&line) {
                     Ok(Request::Machine) => measured.clone(),
-                    Ok(Request::Relayed { .. }) => answers
-                        .next()
-                        .unwrap_or_else(|| Err("the test answers no more starts".to_owned())),
+                    Ok(Request::Relayed { .. }) => {
+                        let mut kept = fs::read_to_string(&asked).unwrap_or_default();
+                        kept.push_str(&line);
+                        kept.push('\n');
+                        fs::write(&asked, kept).expect("what it was asked is kept");
+                        answers
+                            .next()
+                            .unwrap_or_else(|| Err("the test answers no more starts".to_owned()))
+                    }
                     _ => Err("the stand-in node answers nothing else".to_owned()),
                 };
                 let mut said = serde_json::to_string(&reply).expect("a reply");
@@ -62242,6 +63268,17 @@ exec sleep 30 >/dev/null 2>&1
                 let _ = writing.write_all(said.as_bytes()).await;
             }
         });
+    }
+
+    /// Each start relayed to the stand-in node of `machine` in `dir`
+    /// ([`stand_in_node`]), as it was asked, none where it was asked
+    /// none yet.
+    fn relayed_to(dir: &Path, machine: &str) -> Vec<Value> {
+        fs::read_to_string(dir.join(format!("{machine}.asked")))
+            .unwrap_or_default()
+            .lines()
+            .filter_map(|line| serde_json::from_str(line).ok())
+            .collect()
     }
 
     /// Links skiff's node, keeping what it hears in `store`, to the machine

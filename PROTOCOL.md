@@ -8970,8 +8970,9 @@ refuses this flag as it does that one.
 A session moved
 by anyone stays put for a day, by the carries kept here, and nothing
 goes to a machine a session came from within the hour, nor to a Mac
-whose node doesn't say `fences_held` but a session shown unfenced
-(see The Socket). A strict session goes only to a machine of its own
+whose node doesn't say `fences_held` (see The Socket), since the node
+starts what it carries in the agent fence at the least. A strict
+session goes only to a machine of its own
 system, by each machine's `system`, since a Mac's strict fence reads
 more of the home folder than Linux's: carried across, it would land
 looser though both say strict. A machine that names no system is
@@ -9046,6 +9047,55 @@ carry by the minutes it waits to see whether sleeping eased it.
 An orchestrator's order after the node's carry still stands, as
 one order after another does. A session's harness takes such a carry only from
 its own machine's node, and lands it saying which node chose it.
+
+The node then carries on the carry it made, as it does a session's
+carry of itself: it waits for the session's done file in the
+handover, shares its quest and asks its start on `to`. It asks as
+itself, by `node@<machine>`, with no person's standing and no
+orchestrator's: the start declares the `fence` its line keeps or one
+stricter, never one looser than an agent's, is charged to the session
+carried, and names no cell that asked it. It shows no session
+unfenced, so a session that ran in no fence starts in the agent fence
+where it goes, and one whose start in that fence `to` would refuse,
+an unfenced one bound for a Mac whose node fences no held start among
+them, is refused before it is kept. Refused before it is kept too,
+its line saying `kept: false`, is every carry of a node that shares
+no quest, which reads no handover; every carry while the person's
+stop of agents' starts stands on this machine, or whether it stands
+can't be told, since that stop would refuse the start; and a carry of
+a quest to a machine a person took it back from here and gave it by
+hand no more since, or where whether they did can't be told. Sharing
+gives a room or a worker the quest to write, as any carry does, and
+what a person took back from a machine stays back until a person
+gives it; a carry a person or a cell orders shares as it did. That
+is asked as the carry is chosen, and of the taking back `mycelium
+unshare` keeps alone: a quest taken back once its carry is kept is
+still given by it, and one a person narrowed to read there is given
+to write, as by any carry. The look leaves out, for an unfenced
+session, a machine that would refuse its start in the agent fence,
+and for any session a machine its quest was taken back from and a
+room made for one asker that agent-rooms doesn't name, and tries the
+next; it chooses no carry while the stop of agents' starts stands.
+The room a session's own make booked is such a room: the node asks
+the start as itself, which that make wasn't for, so its carry there
+is refused before it is kept too.
+
+The carry-on lives in the node's memory and waits an hour for the
+session to leave. Where the node is stopped by then, or the session
+leaves later, nothing starts it: its work rests in the handover until
+a carry a person runs starts it. How the carry ended
+is told to no session, since none ordered it: the log says it, and a
+failure is kept beside its line as any carried-on carry's is. A
+session whose carry failed before any start was asked is brought back
+here by the same node and asked to go on, where any carried-on
+carry's would be: in the agent fence at the least, whatever it ran
+in. Bringing it back is an agent's start too, so it isn't brought
+back while the person's stop of agents' starts stands, nor on a
+machine that holds no agent's start in a fence, as a Mac whose node
+fences no held start; the log alone says so. One whose carry failed
+at its start or after is brought back by nobody, since a start asked
+may have landed: a stop made once the carry was kept fails it there,
+as does a start `to` refuses.
 
 Run with `--eases-sleep FOLDER` too, the node asks the harness to
 park each session it chose to sleep, rather than only saying so. The

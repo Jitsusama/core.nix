@@ -267,10 +267,15 @@ pub struct Moved {
     pub eases: bool,
 }
 
+/// For each session, by id, the machines a carry its node makes to ease
+/// itself takes it to no more, each with why.
+pub type KeptFrom = std::collections::BTreeMap<String, std::collections::BTreeMap<String, String>>;
+
 /// What a machine's node remembers for easing it: since when it has been
 /// over, its sleeps, the sessions moved from and to it, how many
-/// carries of its own the record of carries last held, and how many it
-/// makes within a day at most.
+/// carries of its own the record of carries last held, how many it
+/// makes within a day at most, and where its node last said it carries
+/// which session no more.
 #[derive(Debug)]
 pub struct History {
     /// How many sessions the machine carries away within a [`DAY`], at
@@ -296,6 +301,12 @@ pub struct History {
     /// The carries this machine's node made to ease it that haven't
     /// landed yet, as it last judged them.
     on_way: Vec<Moved>,
+    /// The machines its node's own carry takes each session to no
+    /// more, for what only the node knows, as it last said.
+    kept_from: KeptFrom,
+    /// Why its node carries no session at all to ease it, where it
+    /// last said so.
+    carries_none: Option<String>,
 }
 
 impl Default for History {
@@ -312,6 +323,8 @@ impl Default for History {
             moved: Vec::new(),
             unkept: std::collections::BTreeMap::new(),
             on_way: Vec::new(),
+            kept_from: KeptFrom::new(),
+            carries_none: None,
             kept_eases: Err(
                 "the carries kept here haven't been read, so how many this machine \
                              carried within the day can't be told"
@@ -457,6 +470,44 @@ impl History {
             .iter()
             .map(|(session, refused)| (session.as_str(), *refused))
             .max_by_key(|(_, refused)| *refused)
+    }
+
+    /// Notes where this machine's node carries which session no more to
+    /// ease itself, for what the look can't read in the realm: a quest
+    /// a person took back from a machine, and a room made for another
+    /// asker. The carry itself refuses each before it is kept, so the
+    /// look leaves that machine out for that session and tries the
+    /// next, rather than choose a carry refused each time it is asked.
+    pub fn kept_from(&mut self, kept: KeptFrom) {
+        self.kept_from = kept;
+    }
+
+    /// Notes `why` this machine's node carries no session at all to
+    /// ease itself, where it carries none, as while the person's stop
+    /// of agents' starts stands. The carry itself is refused before it
+    /// is kept, whichever session and machine it names, so the look
+    /// chooses none and says why, rather than choose a carry refused
+    /// each time it is asked.
+    pub fn carries_none(&mut self, why: Option<String>) {
+        self.carries_none = why;
+    }
+
+    /// Those of `peers` the node's own carry may take `session` to,
+    /// and why each other is left out ([`Self::kept_from`]).
+    fn taking(&self, session: &str, peers: Vec<Machine>) -> (Vec<Machine>, Vec<String>) {
+        let Some(kept) = self.kept_from.get(session) else {
+            return (peers, Vec::new());
+        };
+        let mut left_out = Vec::new();
+        let taking = peers
+            .into_iter()
+            .filter(|machine| {
+                let why = kept.get(&machine.name);
+                left_out.extend(why.cloned());
+                why.is_none()
+            })
+            .collect();
+        (taking, left_out)
     }
 
     /// Notes how many carries the record of carries says this machine's
@@ -934,13 +985,16 @@ fn carried(
         lasts: Some(SignedDuration::MAX),
         fence: None,
     };
+    // Its node refuses every carry it would make, whoever it chose.
+    if let Some(why) = &history.carries_none {
+        return nothing(why.clone());
+    }
     // The carry refuses a machine the start bringing a session back can't
     // run on, so each is left out before placing and the next machine is
-    // placed instead. A Mac takes only an unfenced session and a machine
-    // that starts no agent's session unfenced only a fenced one, so the
-    // machines no session at all could go to are left out first, and
-    // the rest screened again for each cell.
-    let (peers, left_out) = bringing_any_back(peers);
+    // placed instead. A machine may take a session in one fence and
+    // none in another, so the machines no session at all could go to
+    // are left out first, and the rest screened again for each cell.
+    let (peers, left_out) = bringing_any_back(here.declared, peers);
     // With none left, placement would say the realm knows no machine, so
     // the look says why each was left out instead.
     if peers.is_empty() && aside.is_none() {
@@ -992,7 +1046,9 @@ fn carried(
         if peers.is_empty() {
             continue;
         }
-        let (peers, mut refused) = bringing_back(&peers, cell.fence);
+        let (peers, mut refused) = bringing_back(here.declared, &peers, cell.fence);
+        let (peers, kept) = history.taking(&cell.session.id, peers);
+        refused.extend(kept);
         let (peers, apart) = alike(here, &peers, cell.fence);
         // Ground no carry may go to is left out before placing, so the
         // one placed is never one the carry refuses, hiding the next.
@@ -1339,18 +1395,46 @@ fn best_alone(
 
 /// Why the start bringing back a session in the fence `kind`, carried
 /// to `machine`, would be refused there, if it would, by the look the
-/// carry itself makes as it is made ([`ground::refused_there`]).
-fn not_brought_back(machine: &Machine, kind: Option<Kind>) -> Option<String> {
-    ground::refused_there(&machine.name, Some(machine), kind)
+/// carry itself makes as it is made ([`ground::refused_there`]). The
+/// node asks that start itself, and shows no session unfenced, so it
+/// starts none looser than the agent fence: one that ran unfenced is
+/// judged in that fence too, by ground no firmer than `here`, this
+/// machine as it declares itself, has for it
+/// ([`ground::looser_offered`]) and by the same look, as the carry
+/// judges it before it is kept.
+fn not_brought_back(
+    here: Option<&Declared>,
+    machine: &Machine,
+    kind: Option<Kind>,
+) -> Option<String> {
+    let look = |kind| ground::refused_there(&machine.name, Some(machine), kind);
+    look(kind).or_else(|| {
+        let raised = kind
+            .filter(|kind| *kind < Kind::Fence)
+            .map(|_| Kind::Fence)?;
+        ground::looser_offered(raised, here, &machine.name, machine.declared.as_ref())
+            .or_else(|| look(Some(raised)))
+            .map(|why| {
+                format!(
+                    "{why}: this node, which asks its start, shows no session unfenced, \
+                     and starts it {raised} at the least"
+                )
+            })
+    })
 }
 
 /// Those of `peers` the start bringing back a session in the fence `kind`
-/// would run on, and why each other is left out.
-fn bringing_back(peers: &[Machine], kind: Option<Kind>) -> (Vec<Machine>, Vec<String>) {
+/// would run on, asked by this machine, which declares itself as `here`
+/// says, and why each other is left out.
+fn bringing_back(
+    here: Option<&Declared>,
+    peers: &[Machine],
+    kind: Option<Kind>,
+) -> (Vec<Machine>, Vec<String>) {
     let mut left_out = Vec::new();
     let taken = peers
         .iter()
-        .filter(|machine| match not_brought_back(machine, kind) {
+        .filter(|machine| match not_brought_back(here, machine, kind) {
             Some(why) => {
                 left_out.push(why);
                 false
@@ -1363,19 +1447,20 @@ fn bringing_back(peers: &[Machine], kind: Option<Kind>) -> (Vec<Machine>, Vec<St
 }
 
 /// Those of `peers` the start bringing back a session in some fence
-/// would run on, and why each other is left out: why an unfenced session
-/// isn't brought back there, the one most machines take. No one fence is
-/// the loosest ask, since a Mac takes only an unfenced session and a
-/// machine that starts no agent's session unfenced only a fenced one.
-fn bringing_any_back(peers: &[Machine]) -> (Vec<Machine>, Vec<String>) {
+/// would run on, asked by this machine, which declares itself as `here`
+/// says, and why each other is left out: why an unfenced session isn't
+/// brought back there, the one most machines take. No one fence is the
+/// loosest ask, since a machine may take a session in one fence and none
+/// in another.
+fn bringing_any_back(here: Option<&Declared>, peers: &[Machine]) -> (Vec<Machine>, Vec<String>) {
     let mut left_out = Vec::new();
     let taken = peers
         .iter()
         .filter(|machine| {
             let fenced_goes = [Kind::Fence, Kind::Strict]
                 .into_iter()
-                .any(|kind| not_brought_back(machine, Some(kind)).is_none());
-            match not_brought_back(machine, Some(Kind::None)) {
+                .any(|kind| not_brought_back(here, machine, Some(kind)).is_none());
+            match not_brought_back(here, machine, Some(Kind::None)) {
                 Some(why) if !fenced_goes => {
                     left_out.push(why);
                     false
@@ -5132,8 +5217,10 @@ pub(super) mod tests {
         let history = hot_for(&realm, 11);
         assert_eq!(
             why_not(&chose(&realm, &[cell("s1")], &history)),
-            "S1: \"tern is a Mac, where a fenced session brought back held would run \
-             outside any fence\""
+            "\"tern is a Mac, where a fenced session brought back held would run outside \
+             any fence: this node, which asks its start, shows no session unfenced, and \
+             starts it fenced at the least\"",
+            "no session at all goes there, so it is left out before any is asked"
         );
         // Less room than the Mac, but room: under a quarter's stall.
         realm.push(machine("osprey", 20.0));
@@ -5172,10 +5259,15 @@ pub(super) mod tests {
         );
     }
 
-    // Joel's sessions mostly run unfenced, and one unfenced here runs no
-    // looser unfenced on a Mac, so the Mac with the most room takes it.
+    // Joel's sessions mostly run unfenced. The node asks the start of a
+    // carry it makes itself, and shows no session unfenced, so it starts
+    // one that ran unfenced in the agent fence, which a Mac whose node
+    // fences no held start can't hold. The look once sent an unfenced
+    // session to such a Mac, and the carry then refused it each time it
+    // was asked (our council 000205, F1): the look passes that Mac over
+    // for an unfenced session as for a fenced one, and takes the next.
     #[test]
-    fn an_unfenced_session_goes_to_a_mac_with_room_and_a_fenced_one_doesnt() {
+    fn an_unfenced_session_goes_to_no_mac_whose_node_fences_no_held_start() {
         let mut realm = vec![
             machine("skiff", 86.0),
             machine("tern", 4.6),
@@ -5191,22 +5283,67 @@ pub(super) mod tests {
         unfenced.fence = Some(Kind::None);
         assert_eq!(
             carries(&chose(&realm, &[unfenced.clone()], &history)),
-            Some(("s1", "tern")),
-            "the Mac takes an unfenced session"
+            Some(("s1", "osprey")),
+            "an unfenced session goes to the next machine with room"
         );
         assert_eq!(
             carries(&chose(&realm, &[cell("s2")], &history)),
             Some(("s2", "osprey")),
-            "but a fenced one goes to the next machine with room"
+            "as a fenced one does"
         );
-        // With the Mac alone beside it, the fenced session stays and the
-        // unfenced one goes.
+        // With the Mac alone beside it, neither goes.
         realm.pop();
         let history = hot_for(&realm, 11);
+        let stays = chose(&realm, &[cell("s2"), unfenced.clone()], &history);
+        assert!(
+            why_not(&stays).contains(
+                "this node, which asks its start, shows no session unfenced, and starts it \
+                 fenced at the least"
+            ),
+            "{stays:?}"
+        );
+        // A Mac whose node fences a held start holds the agent fence.
+        realm[1].fences_held = true;
+        let history = hot_for(&realm, 11);
         assert_eq!(
-            carries(&chose(&realm, &[cell("s2"), unfenced], &history)),
+            carries(&chose(&realm, &[unfenced], &history)),
             Some(("s1", "tern")),
-            "the unfenced session is carried past the fenced one"
+            "and takes the unfenced session, to start fenced"
+        );
+    }
+
+    // The start the node asks is in the agent fence, so a session that
+    // ran unfenced would land looser on a machine that runs no fenced
+    // session than it starts. The carry refuses that before its keep,
+    // and nothing held the look to it (our council 000206, F20): the
+    // look passes such a machine over too, and takes the next.
+    #[test]
+    fn an_unfenced_session_goes_to_no_machine_that_runs_no_fenced_one() {
+        let mut realm = vec![
+            machine("skiff", 86.0),
+            machine("tern", 4.6),
+            machine("osprey", 20.0),
+        ];
+        for one in &mut realm {
+            one.declared = Some(declaring(&[Kind::None, Kind::Fence]));
+        }
+        realm[1].declared = Some(declaring(&[Kind::None]));
+        let history = hot_for(&realm, 11);
+        let mut unfenced = cell("s1");
+        unfenced.fence = Some(Kind::None);
+        assert_eq!(
+            carries(&chose(&realm, &[unfenced.clone()], &history)),
+            Some(("s1", "osprey")),
+            "it goes to the next machine with room"
+        );
+        realm.pop();
+        let history = hot_for(&realm, 11);
+        let stays = chose(&realm, &[unfenced], &history);
+        assert!(
+            why_not(&stays).contains("tern runs no fenced session")
+                && why_not(&stays)
+                    .contains("this node, which asks its start, shows no session unfenced"),
+            "{stays:?}"
         );
     }
 

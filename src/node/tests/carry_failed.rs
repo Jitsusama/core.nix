@@ -922,6 +922,52 @@ async fn an_agent_shown_unfenced_brings_a_fenced_session_back_in_its_fence() {
     );
 }
 
+// Our council on the pull that had the node carry on its own carry
+// (9 December 2026): what a node vouches of a carry it made to ease
+// itself brings its session back too, and it shows no session
+// unfenced. So one that ran unfenced comes back in the agent fence,
+// not as it ran; its session is asked to go on, once, and nothing is
+// said to the node's own name, which is no address.
+#[tokio::test]
+async fn a_session_its_node_carried_comes_back_in_the_agent_fence_at_the_least() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session, began) = carried_on(dir.path(), "node@skiff");
+    runs_commands(&mut skiff, dir.path());
+    declares_agent_fence(&skiff.declared, |_| {});
+    assert_eq!(
+        back_fence(&skiff, "s-harbour"),
+        None,
+        "told unfenced, its start declares no fence"
+    );
+    skiff.vouched = Some(Arc::new(Vouched {
+        by: By::Agent(crate::declared::Kind::None),
+        charged: Some("s-harbour".to_owned()),
+        unfenced: None,
+        sprouted_from: None,
+    }));
+    let failing = carry_fails(
+        &skiff,
+        (&session, began),
+        "node@skiff",
+        ("push", "it failed"),
+    );
+    let (given, _let_go) = given_and_held(dir.path(), Box::pin(failing)).await;
+    assert!(
+        given.iter().any(|word| word == "--within")
+            && given_after(&given, "--within").contains("\"PI_SANDBOX=fence\""),
+        "and its holder is given it within the agent fence: {given:?}"
+    );
+    let said = said_to(&skiff, "HARBOR");
+    let [asked] = said.as_slice() else {
+        panic!("its session is asked once: {said:?}");
+    };
+    assert_eq!(asked.intent, Some(Intent::Question), "so its turn starts");
+    assert!(
+        said_to(&skiff, "node@skiff").is_empty(),
+        "and the node's own name is told nothing"
+    );
+}
+
 // The fence a carry's line keeps is the one its arrival declares,
 // raised for where it goes: a person's unfenced session bound where
 // no person works is kept in the agent fence. Brought back by that,
