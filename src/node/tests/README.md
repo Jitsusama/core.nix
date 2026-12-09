@@ -437,9 +437,13 @@ areas sharing one would hide one from a reader:
   trees are of; the room it is relayed to starts it, counting none,
   where the end holding its claim on the machine those words name
   relayed it over a link a key proved. A session's arrival, and trees
-  either node can't hold to a carry so, are refused as full; so are
-  the trees of a carry no start of which began yet, by the node
-  carrying it on.
+  neither node can hold so, are refused as full; so are the trees of
+  a carry no start of which began yet, by the node carrying it on.
+  The room starts so the trees of no quest whose trees' arrival runs
+  there already, of none its words don't name by a quest's id, and no
+  more than four at once, counting each it is beginning; one past
+  those is weighed as any start, and a second of one quest asked as
+  the first begins is refused as a session being reopened is.
 - `unnamed.rs`: a machine no way in names any more. One a way once
   named, that no way the node keeps names, no link reached this run,
   the book holds no make of and names no room, and no session is kept

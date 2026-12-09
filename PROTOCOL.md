@@ -12516,8 +12516,14 @@ start. So the second start of a whole carry isn't refused the place
 its first took, where both nodes weigh it so. The machine holds
 such trees to the machine that relayed them and to no carry; the
 node they leave holds them to a line of its record of carries,
-which fences habit as is said of that record below. Trees neither
-node can hold so are weighed as any start is; and so, at the node
+which fences habit as is said of that record below. A machine that
+holds them to no carry bounds them itself: it starts outside its
+count the trees of no quest whose trees' arrival runs there
+already, by the words its holds' records keep, and no more than
+four such arrivals at once, counting each it is beginning; one
+past either is weighed as any start is. Trees neither node can
+hold so, and trees whose words name no quest's id, are weighed as
+any start is; and so, at the node
 that carries a carry on, are that carry's trees until a start of it
 began there: a carry asks the starts of the sessions it told first,
 then its trees', then those of sessions it didn't tell, and one of

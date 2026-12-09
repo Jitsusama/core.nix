@@ -2573,7 +2573,9 @@ pub(crate) fn unordered_arrival(command: &[String]) -> Option<Arrives<'_>> {
 
 /// The arrival of a quest's own trees `command` starts, where it is
 /// word for word what [`arriving`] gives that start, ordered or not,
-/// and nothing more; or none. Such a start runs `pi-carry arrive`
+/// and nothing more, and names a quest's id
+/// ([`crate::share::ledger::is_quest`]); or none. Such a start runs
+/// `pi-carry arrive`
 /// alone, which puts in place the trees no session held and ends,
 /// opening no session, so it takes no session's room where it lands.
 /// Its words prove nothing of who carried it: its caller holds them to
@@ -2583,6 +2585,7 @@ pub(crate) fn lays(command: &[String]) -> Option<Arrives<'_>> {
         .map(|ordered| ordered.arrives)
         .or_else(|| unordered_arrival(command))
         .filter(|arrives| arrives.session == arrives.quest)
+        .filter(|arrives| crate::share::ledger::is_quest(arrives.quest))
 }
 
 /// The mark on a carry a machine keeps as told by the end that made
