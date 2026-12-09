@@ -23,7 +23,9 @@
   clock, and asked once a daemon says hello, which the journal says as having it asked
   again and no end, the refusing standing from its first refusal through a hello and a
   refusal after it till an answer comes, the journal saying each refusing once, once more
-  after a hello, and each end by how long the refusing stood; and words a refusing daemon was
+  after a hello, and each end by how long the refusing stood, from the launcher's own stamp
+  at the first refusal, made at no later one, a second hello running saying nothing, and an
+  answer ending it with no hello before; and words a refusing daemon was
   left unasked of are asked at its hello while their rows are drawn, before any words found,
   none once the search ended or words found were typed back to; and an ask left is left still
   a second short of its minute

@@ -4,9 +4,10 @@
 # answer, then a hello, a refusal and an answer: each refusing is said once, by the
 # daemon's code and how many letters its words held, and once more where it refuses after
 # a hello, each ending once, by the answer that ended it and how long the refusing stood,
-# and each hello once, as having the daemon asked again. The cases set each refusing
-# to have begun 42 s back, so a line measured from anything but that beginning, a hello
-# among them, is counted as none. Three searches left unanswered are asked again past their
+# and each hello once, as having the daemon asked again, one said twice running said once.
+# Each refusing is set to have begun 42 s back, the first by ageing the notices' own stamp,
+# so a line measured from anything but that beginning, a hello among them, is counted as
+# none. Three searches left unanswered are asked again past their
 # bound, two once and one twice, each said as made, and the two of them searched once the
 # ask made again went unanswered too are each said as left, once, however often they're
 # searched meanwhile. Every count that's off is said before

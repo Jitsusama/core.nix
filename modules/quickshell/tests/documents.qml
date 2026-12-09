@@ -675,6 +675,7 @@ ShellRoot {
             borrower.onTheirWay.get("spaced").at -= borrower.onTheirWayFor;
             const pastBound = coming();
             spaced.push(asked("spaced"));
+            const madeAgainAt = borrower.onTheirWay.get("spaced").at;
             borrower.onTheirWay.get("spaced").at -= borrower.onTheirWayFor;
             borrower.search("spaced");
             Expect.expect("an ask made again, unanswered past its bound too, is left",
@@ -695,14 +696,19 @@ ShellRoot {
             // The minute is from the ask's making and no longer: a second short of it the
             // words are left still, and a moment past it they're asked. Aged by a minute
             // on top of the bound, any leaving from just over the bound to seventy
-            // seconds passed (a council on the minute, 2026-12-09).
-            const shortOfIt = borrower.searchlessFor - borrower.onTheirWayFor - 1000;
-            borrower.onTheirWay.get("spaced").at -= shortOfIt;
+            // seconds passed (a council on the minute, 2026-12-09). Each age is set from
+            // when the ask was made, read as it was: summed on top of the ageing above,
+            // it held only while that ageing stayed the bound (a later council). The
+            // minute is pinned once, here: read from the launcher everywhere, a minute
+            // of any length passed.
+            Expect.expect("a daemon refusing, or an ask left, is left a minute",
+                borrower.searchlessFor === 60000, borrower.searchlessFor);
+            borrower.onTheirWay.get("spaced").at = madeAgainAt - borrower.searchlessFor + 1000;
             borrower.search("spaced");
             Expect.expect("and is left still a second short of a minute from its making",
                 link.asked === spacedFrom + 3 && borrower.asking === "spaced",
                 JSON.stringify([link.asked - spacedFrom, borrower.asking]));
-            borrower.onTheirWay.get("spaced").at -= 1001;
+            borrower.onTheirWay.get("spaced").at = madeAgainAt - borrower.searchlessFor - 1;
             spaced.push(asked("spaced"));
             Expect.expect("and is asked once more a minute from its making",
                 link.asked === spacedFrom + 4 && borrower.onTheirWay.get("spaced").again,
@@ -756,18 +762,19 @@ ShellRoot {
                     && borrower.typedAt === 1 && borrower.typedAwaits(move, "lunch"),
                 JSON.stringify([link.asked - boundFrom, borrower.typedAsks.mark,
                     borrower.typedAt]));
+            const typedAgainAt = borrower.typedAsks.mark.at;
             borrower.typedAsks.mark.at -= borrower.onTheirWayFor;
             const leftListed = borrower.typedIn(move, "lunch");
             Expect.expect("an ask made again, unanswered past its bound too, is left, unawaited",
                 !borrower.typedAwaits(move, "lunch") && link.asked === boundFrom + 1
                     && leftListed.length === 0 && borrower.typedAsking === `${move}\nlunch`,
                 JSON.stringify([link.asked - boundFrom, leftListed, borrower.typedAsking]));
-            borrower.typedAsks.mark.at -= shortOfIt;
+            borrower.typedAsks.mark.at = typedAgainAt - borrower.searchlessFor + 1000;
             borrower.typedIn(move, "lunch");
             Expect.expect("and is left still a second short of a minute from its making",
                 link.asked === boundFrom + 1 && !borrower.typedAwaits(move, "lunch"),
                 JSON.stringify([link.asked - boundFrom, borrower.typedAsks.mark]));
-            borrower.typedAsks.mark.at -= 1001;
+            borrower.typedAsks.mark.at = typedAgainAt - borrower.searchlessFor - 1;
             borrower.typedIn(move, "lunch");
             lunches.push(`find-${link.asked}`);
             Expect.expect("and is asked once more a minute from its making",
@@ -1003,6 +1010,19 @@ ShellRoot {
                 JSON.stringify(ends) === '["left","searched"]' && borrower.searchless
                     && link.asked === awaitedFrom + 21,
                 JSON.stringify([ends, borrower.searchless, link.asked - awaitedFrom]));
+            // The refusing's beginning is the launcher's own stamp, made at this first
+            // refusal. It's aged 42 s here and written by no case again till an answer
+            // ends it, so the four refusals after it go on from it and the journal's
+            // lines say how long it stood by it. Every case wrote the beginning by hand
+            // after the refusing's last refusal, so the stamping could go, or be made at
+            // each refusal, and every check stay green (a council, 2026-12-09). The flag
+            // is cleared by hand below with the beginning left standing, which is how a
+            // hello leaves the two.
+            const stampedBy = Date.now() - borrower.searchlessFrom;
+            borrower.searchlessFrom -= 42000;
+            const began = borrower.searchlessFrom;
+            Expect.expect("a refusing is stamped as it begins",
+                stampedBy >= 0 && stampedBy < 5000, stampedBy);
             borrower.searchless = false;
             // Refused, the words are on their way no longer: kept so, they were asked of
             // nobody once the daemon was asked again.
@@ -1078,17 +1098,25 @@ ShellRoot {
             // A daemon's hello ends the minute: one put in a refusing daemon's place by a
             // switch was left unasked for the rest of the old one's minute, and for good by
             // a place that asked nothing while it was searchless. Its hello says the daemon
-            // stands as it did, so no later case finds it changed. The refusing is set to
-            // have begun 42 s back, so the journal's line for its end, and the one for the
-            // answer after it, say how long it stood by when it began: the script reading
-            // them wants 42 or 43 s, where any number passed (the later council).
-            borrower.searchlessFrom = Date.now() - 42000;
-            const began = borrower.searchlessFrom;
+            // stands as it did, so no later case finds it changed. The refusing stands from
+            // its first refusal still, four refusals on, the launcher's own stamp aged 42 s
+            // there, so the journal's line for its end, and the one for the answer after
+            // it, say how long it stood by when it began: the script reading them wants
+            // 42 or 43 s, where any number passed (the later council).
+            Expect.expect("a refusing goes on from its first refusal, each one after it refused",
+                borrower.searchlessFrom === began, borrower.searchlessFrom - began);
             const stood = { state: link.state, sources: link.sources, offered: link.offered };
             const hello = () => link.said(JSON.stringify(
                 { id: "hello", state: stood.state, sources: stood.sources, kinds: stood.offered }));
             hello();
-            const greetedAsks = !borrower.searchless && link.asked === awaitedFrom + 28;
+            // A second hello with nothing asked between, the refusing standing and the
+            // daemon held as refusing no longer, says nothing more and moves nothing: a
+            // daemon reconnecting over and over with the launcher shut said it was asked
+            // again at every one, and no case said hello twice (a council, 2026-12-09).
+            // The script counts the hellos said.
+            hello();
+            const greetedAsks = !borrower.searchless && link.asked === awaitedFrom + 28
+                && borrower.searchlessFrom === began;
             borrower.search("refusedly");
             Expect.expect("a daemon's hello ends the minute, and the next search asks it",
                 greetedAsks && link.asked === awaitedFrom + 29,
@@ -1113,6 +1141,28 @@ ShellRoot {
                 !borrower.searchless && borrower.searchlessFrom === 0
                     && link.asked === awaitedFrom + 30,
                 JSON.stringify([borrower.searchless, borrower.searchlessFrom,
+                    link.asked - awaitedFrom]));
+            // Its minute out, a refusing daemon is asked with no hello before, and its
+            // answer ends the refusing and has it held as refusing no longer. Every
+            // answer to a refusing daemon came after a hello, which had it held so
+            // already: the answer's own clearing could go and every check stay green,
+            // and a daemon mended with no reconnection went unasked from then by each
+            // place that reads `searchless` alone (a council, 2026-12-09). The refusing
+            // is the launcher's own, begun by a refusal and aged 42 s for the script.
+            borrower.search("mended");
+            const mendingOf = `find-${link.asked}`;
+            link.awaited[mendingOf]({ id: mendingOf, error: no });
+            borrower.searchlessFrom -= 42000;
+            borrower.searchlessAt = Date.now() - borrower.searchlessFor - 1;
+            borrower.search("mended");
+            const heldTill = borrower.searchless;
+            const mendedOf = `find-${link.asked}`;
+            link.awaited[mendedOf]({ id: mendedOf, words: "mended", keys: [] });
+            Expect.expect("an answer to a refusing daemon asked once its minute is out ends "
+                + "the refusing, no hello before it",
+                heldTill && !borrower.searchless && borrower.searchlessFrom === 0
+                    && link.asked === awaitedFrom + 32,
+                JSON.stringify([heldTill, borrower.searchless, borrower.searchlessFrom,
                     link.asked - awaitedFrom]));
             // Words a refusing daemon was left unasked of are asked at its hello, while
             // their rows are drawn: the hello ended the unasked minute and nothing more,
@@ -1162,7 +1212,7 @@ ShellRoot {
             });
             answers("unaskedly");
             Expect.expect("words typed back from to ones found aren't the ones a hello asks",
-                back === "1 unaskedly" && link.asked === awaitedFrom + 33,
+                back === "1 unaskedly" && link.asked === awaitedFrom + 35,
                 JSON.stringify([back, link.asked - awaitedFrom]));
             borrower.drawn = false;
             borrower.searched.disconnect(rowsSaid);
@@ -1177,7 +1227,7 @@ ShellRoot {
                 !borrower.typedAwaits(move, "lunches"), borrower.typedAsking);
             borrower.searched.disconnect(counted);
             Expect.expect("and weighing them asks nothing and tells of no rows changed",
-                link.asked === awaitedFrom + 33 && toldOf === 0 && borrower.typedAsking === "",
+                link.asked === awaitedFrom + 35 && toldOf === 0 && borrower.typedAsking === "",
                 JSON.stringify([link.asked - awaitedFrom, toldOf, borrower.typedAsking]));
             // An ask the link refuses at once, its wire gone, was never out: nobody waits
             // on it, and nothing is said left, or it was said from inside the launcher's
