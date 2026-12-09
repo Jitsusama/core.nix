@@ -23119,6 +23119,76 @@ mod tests {
         }
     }
 
+    /// Writes `text` as `file` of QUEST on `machine` under one time
+    /// long past, the same at each call: one written so over another
+    /// of its size is found by a scan as it was, by its size and
+    /// time, and is hashed no more.
+    fn written_long_since(machine: &Machine, file: &str, text: &str) {
+        machine.write(file, text);
+        let path = machine.places.quests.join(QUEST).join(file);
+        let long_since = std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        let opened = fs::File::options().write(true).open(path).expect("opened");
+        opened.set_modified(long_since).expect("timed");
+    }
+
+    /// What a look of `near` says it holds of QUEST: each file's
+    /// state, by its key.
+    fn states_said(near: &mut Exchange) -> BTreeMap<String, State> {
+        near.watch.hear_anything();
+        let says = near.look().expect("it looks");
+        let held = says.into_iter().filter_map(|say| match say {
+            Say::Holds { quest, files } if quest == QUEST => Some(files),
+            _ => None,
+        });
+        held.flatten().collect()
+    }
+
+    // Our council on the change that kept such a file home (000047,
+    // F2, F7, F8, F10): nothing ever entered what the disk held of
+    // it, since a scan finds it as it was and only an ask hashed it
+    // again, and that machine asks for nothing it isn't told of. So
+    // it stayed home for ever, with no line. And one whose text came
+    // back to what the ledger holds was owed to no later look.
+    #[test]
+    fn a_file_home_as_parted_from_its_state_is_entered_and_said_at_the_next_look() {
+        const PLAN: &str = "record/plans/PLAN-20261117-PARTED.md";
+        let (first, second) = ("# A plan as it was first\n", "# A plan as it now reads\n");
+        assert_eq!(first.len(), second.len(), "of one size");
+        let hash = |text: &str| Some(content(text.as_bytes()).hash);
+        let said = |near: &mut Exchange| {
+            let all = states_said(near);
+            all.get(PLAN).map(|state| state.hash.clone())
+        };
+        let (kestrel, wren) = (Machine::new("kestrel"), Machine::new("wren"));
+        kestrel.write("README.md", "# Shared\n");
+        written_long_since(&kestrel, "plans/PLAN-20261117-PARTED.md", first);
+        share(&kestrel, QUEST);
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        assert_eq!(said(&mut near), Some(hash(first)), "said as first written");
+        written_long_since(&kestrel, "plans/PLAN-20261117-PARTED.md", second);
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        assert_eq!(
+            said(&mut near),
+            None,
+            "home while the ledger holds the first text's hash"
+        );
+        assert_eq!(
+            said(&mut near),
+            Some(hash(second)),
+            "the next look enters what the disk holds and says it"
+        );
+        // Parted the other way, and back before the next look.
+        written_long_since(&kestrel, "plans/PLAN-20261117-PARTED.md", first);
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        assert_eq!(said(&mut near), None, "home again as it parts again");
+        written_long_since(&kestrel, "plans/PLAN-20261117-PARTED.md", second);
+        assert_eq!(
+            said(&mut near),
+            Some(hash(second)),
+            "one come back to what the ledger holds is owed to the next look all the same"
+        );
+    }
+
     // Our council on #2028 (000046, F2, F16, F17, F25): a look says
     // that machine a file by the ledger's state, judged by the
     // disk's text. A file replaced by one of its size under the time
