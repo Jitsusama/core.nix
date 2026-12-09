@@ -15557,13 +15557,21 @@ That a node is unattended is a flag on its command line rather than
 a word declared, since a file can fail to be read, and its node says
 it to its realm as its machine's `attended`.
 No machine's node is started so yet, a room's among them. A room,
-a machine made from a basin, is told by the record it keeps of the
-machine that made it and by its sessions running as an account of
-their own, never by this flag. So at a room's socket the end of the
-link its maker dialled, a process of the node's own account that
-nothing marks an agent's, is judged the person as any such asker
-is, and what these pages say of a node where no person works holds
-of a room only once its node is started so. A
+a machine made from a basin, is one by one of three words
+([The Worker Socket](#the-worker-socket)). This flag is the first
+of them, and tells no room while none is started with it; a room
+as it runs is told by the record its node reads of the machine
+that made it, where it declares itself a worker. So at a room's
+own socket the end of the link its maker dialled, a process of the
+node's own account that nothing marks an agent's, is judged the
+person as any such asker is, and what keeps an agent from being
+judged so there is that its sessions run as an account of their
+own, which can't open that socket. A relay to a room is weighed by
+that record, flag or no flag: every relay but its maker's is taken
+as an agent's ([A Link](#a-link)). What else these pages say of a
+node where no person works, of who is judged at its own socket and
+of a lend kept through a start, holds of a room only once its node
+is started so. A
 `by` the request says only makes it stricter, and an agent runs
 fenced at least. An agent's run goes only where an ordered carry could
 land it (A Carry an Orchestrator Orders): placement is offered only
@@ -15642,10 +15650,12 @@ link's end can't be named, judges it an agent's, unless that machine is
 a worker that keeps which one made it and its link's end says that one
 relayed it ([A Link](#a-link), frame 8), so there it needs that
 machine's launcher too, and a refusal of any start judged so says it
-was, and why. A machine made from a basin is one no person works at,
-where its node is started saying so, which none is yet (above),
+was, and why. A machine made from a basin keeps which one made it,
+so it takes the person's start as theirs from that machine alone
+and as an agent's from any other, a person working on it or not,
 and an offer is screened for `runs` only for an agent's start, so the
-person's start may yet be refused on a machine made and paid for it.
+person's start may yet be refused on a machine made and paid for it
+where another machine than its maker relays it.
 An agent's run naming no machine that every machine refuses, this one for its
 launcher, is told this one's reason and then every other's; one a
 link carried here is told this machine by name, not as here. Each
@@ -16145,7 +16155,8 @@ goes on lending: only on a machine no person works on
 (`--unattended`) whose sessions run as another account than its
 node's. A room's sessions run so, but its node isn't started so
 yet, so a room's node that starts again holds nothing until it is
-handed again. Each hand such a node takes it writes whole to
+handed again. A node that does hold them so writes each hand it
+takes whole to
 `handed.json` in the `mycelium` folder of its login's runtime folder,
 beside its sockets: a file of mode 600 in a folder of mode 700, its
 account's alone, read once as a node starts. The file holds the key
@@ -22230,7 +22241,9 @@ one is asked for:
   as the end of a link it dialled is; or, where no person works and
   sessions run as an account of their own, one that speaks for a link
   as a relayed start's asker does ([A Link](#a-link), `Relayed`), as
-  the end SSH started is on a room. A session is neither. Said by any
+  the end SSH started would be on a room whose node is started
+  `--unattended`, which none is yet: on a room as it runs that end
+  is believed no more than a session. A session is neither. Said by any
   other asker they are dropped, the line reads as it would without
   them, and a line of its own says why:
   `names who asked, which this log leaves out: <why>`. It errs
