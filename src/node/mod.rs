@@ -5212,6 +5212,25 @@ impl From<Unmade> for String {
     }
 }
 
+/// A carry this node made to ease its machine, kept and told, as what
+/// carries it on needs it ([`Shared::carry_eased_on`]).
+struct Eased {
+    /// The session carried, as it stood when it was told.
+    target: Session,
+    /// The quest the quests' record holds it in.
+    quest: String,
+    /// The machine it goes to.
+    to: String,
+    /// Why the look chose it.
+    why: String,
+    /// When it was judged, before it was kept or told.
+    began: jiff::Timestamp,
+    /// The fence its line keeps, which its start declares at least.
+    fence: Option<crate::declared::Kind>,
+    /// Whether it carries its quest's own trees too.
+    whole: bool,
+}
+
 /// What a node says in its log once it eases: how many sessions its
 /// looks carry away in a day at most, `daily`, and whether it makes the
 /// carries they choose, `carries`, or only says which.
@@ -7460,6 +7479,36 @@ fn carried_starts_nowhere(to: &str) -> String {
     )
 }
 
+/// The sessions a node might carry to ease itself, each by id, address
+/// and quest, and the machines it might carry them to, by name.
+type Bound = (Vec<(String, String, Option<String>)>, Vec<String>);
+
+/// What a carry of `address` to `to` is refused with where `to` was
+/// made for another asker and agent-rooms doesn't name it
+/// ([`Shared::carry_fenced_at_least`]): by the carry as it is judged,
+/// and to the look of a node easing itself, which then leaves `to` out
+/// for that session.
+fn made_for_another(to: &str, address: &str) -> String {
+    format!(
+        "{to} was made for another asker and isn't named in {}, so {address} isn't carried \
+         there",
+        made::AGENT_ROOMS
+    )
+}
+
+/// What a carry `by` made of `address`, to ease its machine, is
+/// refused with where `to` was made for `address` itself and
+/// agent-rooms doesn't name it ([`Shared::carry_floor`]): by the
+/// carry as it is judged, and to its look, which then leaves `to`
+/// out for that session.
+fn made_for_its_own(to: &str, address: &str, by: &str) -> String {
+    format!(
+        "{to} was made for {address} and isn't named in {}, and the start that carries it \
+         there is {by}'s own, which that make wasn't for, so {address} isn't carried there",
+        made::AGENT_ROOMS
+    )
+}
+
 /// Why `address` isn't carried to `there`, where a taint it carries
 /// refuses a carried session's arrival outright: one of effect
 /// `never` that it declares, that its measures give or that this
@@ -8191,7 +8240,11 @@ enum ForWhom {
     /// arrival is raised to no fence for who works where it goes. A
     /// room another's make booked still takes it in the agent fence,
     /// as it takes any session carried there
-    /// ([`Shared::carry_fenced_at_least`]).
+    /// ([`Shared::carry_fenced_at_least`]). The node asks its start
+    /// itself ([`Shared::carry_eased_on`]), as an agent that shows no
+    /// session unfenced, so that start is placed in the agent fence
+    /// at the least whatever the session ran in, and the carry is
+    /// judged in that fence too, beside the one it ran in.
     Itself,
     /// A room's seat that asks its own carry on the worker socket,
     /// proved there by the hold its presence came from
@@ -15843,7 +15896,7 @@ impl<S: Store> Shared<S> {
     /// that counts as made too.
     async fn act_to_ease(&self, carries: bool, mut line: serde_json::Value) -> serde_json::Value {
         if carries && let Some(chosen) = easing::chosen(&line) {
-            let done = self.carry_to_ease_or(&chosen, line.get("reading")).await;
+            let done = self.carry_and_on(&chosen, line.get("reading")).await;
             let kept = done.as_ref().err().and_then(|unmade| unmade.kept);
             easing::acted(&mut line, &done.map_err(String::from));
             if let Some(kept) = kept {
@@ -15851,6 +15904,198 @@ impl<S: Store> Shared<S> {
             }
         }
         line
+    }
+
+    /// Carries the session a look `chosen` ([`Self::carry_to_ease_or`])
+    /// and, once it is kept and told, carries it on as this node
+    /// itself ([`Self::carry_eased_on`]). Nobody asked this carry, so
+    /// no command waits to carry it on, and its session's harness only
+    /// leaves its work in the handover and ends, so one told and not
+    /// carried on would end here and start nowhere. Refused before
+    /// anything is kept where this machine shares no quest, as a
+    /// session's own carry is, since no handover is read here then,
+    /// and while the person's stop of agents' starts stands on this
+    /// machine or can't be told ([`Self::starts_as_an_agent`]): what
+    /// each gives is that no session is told to leave for a start
+    /// nothing would ask, or one the person stopped. The carry itself
+    /// refuses, before its keep too, a quest bound for a machine a
+    /// person took it back from ([`Self::taken_back_from`]).
+    async fn carry_and_on(
+        &self,
+        chosen: &easing::Chosen,
+        reading: Option<&serde_json::Value>,
+    ) -> Result<(), Unmade> {
+        let shares = self.shares_to_carry()?;
+        self.starts_as_an_agent()?;
+        let eased = self.carry_to_ease_or(chosen, reading).await?;
+        self.carry_eased_on(eased, shares);
+        Ok(())
+    }
+
+    /// Carries on `eased`, a carry this node made to ease its machine,
+    /// from the places it `shares`, as the node itself: ordered by
+    /// `node@<machine>`, the name its kept line bears, for the look's
+    /// reason. It borrows nobody's standing. What it vouches of the
+    /// start it asks where the session goes is what its own line kept
+    /// as it judged the carry ([`ForWhom::Itself`]): an agent's, in the
+    /// fence that line keeps, and strict where the line keeps no fence
+    /// that can be read; charged to the session carried, sprouted from
+    /// no hold, and shown unfenced to nobody. An agent's start is
+    /// placed in the agent fence at the least, so one whose line keeps
+    /// that it ran in none starts in the agent fence, as the carry was
+    /// judged. The start declares the line's fence or a stricter one
+    /// the node saw since, read again as it is asked
+    /// ([`Self::arrives_in`]). How it ended is told to nobody, since no
+    /// session ordered it: each step is in this node's log and a
+    /// failure is kept beside its line. A session it failed before
+    /// any start is brought back and asked to go on
+    /// ([`Self::carry_failed`]) by that same vouch, so in the agent
+    /// fence at the least too, whatever it ran in: one that ran
+    /// unfenced comes back fenced. Bringing it back is an agent's
+    /// start, so while the person's stop of agents' starts stands, and
+    /// on a machine that holds no agent's start in a fence, as a Mac
+    /// whose node fences no held start, it isn't started again at all,
+    /// which the log alone says. One it failed at its start or after
+    /// is brought back by nobody, since a start asked may have landed.
+    /// It carries on from this node's memory, for as long as any carry
+    /// carried on waits ([`CARRIED_ON_WITHIN`]): a node stopped before
+    /// its session left starts it nowhere.
+    fn carry_eased_on(&self, eased: Eased, shares: Arc<Places>) {
+        let Eased {
+            target,
+            quest,
+            to,
+            why,
+            began,
+            fence,
+            whole,
+        } = eased;
+        let vouched = Vouched {
+            by: By::Agent(fence.unwrap_or(crate::declared::Kind::Strict)),
+            charged: Some(easing::id(&target).to_owned()),
+            unfenced: None,
+            sprouted_from: None,
+        };
+        let ordered = crate::carry::Ordered {
+            by: ease::by(&self.machine),
+            why,
+        };
+        self.carry_on(
+            (vec![target], whole, began),
+            (quest, to, shares),
+            (ordered, None),
+            vouched,
+            None,
+        );
+    }
+
+    /// Refuses a carry this node would carry on itself while the
+    /// person's stop of agents' starts stands, or whether it does
+    /// can't be told ([`starts::Starts::stopped`]). The start that
+    /// carries its session on is this node's, asked as an agent, and
+    /// that stop refuses every agent's start: until this was asked
+    /// first, the session was kept and told all the same, and ended
+    /// here for a start refused. What it gives: no session is told to
+    /// leave while the person holds agents' starts. A stop made once
+    /// the carry is kept still refuses its start, which fails the
+    /// carry there and brings nobody back.
+    fn starts_as_an_agent(&self) -> Result<(), String> {
+        if self.starts.stopped() {
+            return Err(format!(
+                "the person stopped agents starting sessions, or whether they did can't be \
+                 told, and the start that carries a session on is {}'s as an agent, so it \
+                 carries none to ease itself",
+                self.machine
+            ));
+        }
+        Ok(())
+    }
+
+    /// Why this node carries no session of `quest` to `to` to ease
+    /// itself, where a person took the quest back from `to` here
+    /// (`mycelium unshare`) and gave it there by hand no more since, or
+    /// whether they did can't be told. A carry shares its quest with
+    /// the machine it goes to, and gives a room or a worker it to
+    /// write, so this one, which nobody asked, would give again what
+    /// the person took back. What it gives: what a person took back
+    /// from a machine stays back until a person gives it. It refuses
+    /// nothing asked: a carry a person or a cell orders shares as it
+    /// did. It is asked as the carry is chosen and reads the taking
+    /// back `mycelium unshare` keeps alone: a quest taken back once
+    /// its carry is kept is still given by it, and one a person
+    /// narrowed to read there is given to write, as by any carry.
+    /// None where this machine shares no quest, which carries no
+    /// session on at all.
+    fn taken_back_from(&self, quest: &str, to: &str) -> Option<String> {
+        let places = self.shares.as_ref()?;
+        let machine = &self.machine;
+        match places.taken_back(to, quest) {
+            Ok(None) => None,
+            Ok(Some(_)) if places.given_by_hand_since(to, quest) => None,
+            Ok(Some(at)) => Some(format!(
+                "{quest} was taken back from {to} here at {at}, and no person gave it there \
+                 by hand since, so {machine} carries none of it there to ease itself"
+            )),
+            Err(error) => Some(format!(
+                "whether {quest} was taken back from {to} here can't be told ({error}), so \
+                 {machine} carries none of it there to ease itself"
+            )),
+        }
+    }
+
+    /// What [`Self::eased_to_no_more`] asks of: each of `here`, this
+    /// machine's sessions, by id, address and quest, and each other of
+    /// `machines` by name; its own, to read on another thread.
+    fn eased_bound(&self, here: &[&Session], machines: &[facts::Machine]) -> Bound {
+        let sessions = here
+            .iter()
+            .map(|one| {
+                // In capitals, as the carry itself names who it carries.
+                let address = one.address.to_ascii_uppercase();
+                (one.id.clone(), address, one.quest.clone())
+            })
+            .collect();
+        let others = machines
+            .iter()
+            .filter(|one| one.name != self.machine)
+            .map(|one| one.name.clone())
+            .collect();
+        (sessions, others)
+    }
+
+    /// Where this node's own carry takes each session of `bound` to no
+    /// more among its machines, each with why, for what its look can't
+    /// read in the realm: a quest a person took back from the machine
+    /// ([`Self::taken_back_from`]), which is a file read, and a room
+    /// made for one asker, the session's own make among them, that
+    /// agent-rooms doesn't name ([`Self::carry_floor`]). The carry
+    /// refuses each before it is kept, in these words, so the look is
+    /// told and tries the next machine.
+    fn eased_to_no_more(&self, (here, machines): &Bound) -> ease::KeptFrom {
+        let mut kept = ease::KeptFrom::new();
+        for (id, address, quest) in here {
+            for to in machines {
+                let taken = quest
+                    .as_deref()
+                    .and_then(|quest| self.taken_back_from(quest, to));
+                let why = taken.or_else(|| self.carry_floor(to, address, true).err());
+                if let Some(why) = why {
+                    kept.entry(id.clone()).or_default().insert(to.clone(), why);
+                }
+            }
+        }
+        kept
+    }
+
+    /// The places this machine shares quests from, which a carry it
+    /// carries on reads its handover in; refused where it shares none.
+    fn shares_to_carry(&self) -> Result<Arc<Places>, String> {
+        self.shares.clone().ok_or_else(|| {
+            format!(
+                "{} shares no quest, so it carries no session's work",
+                self.machine
+            )
+        })
     }
 
     /// The carries kept here within a day of `now`, or why they can't be
@@ -15946,6 +16191,7 @@ impl<S: Store> Shared<S> {
         // A park says a session is off the person's screen only while
         // its holder keeps it.
         let parks = parked_in_no_host(&here);
+        let bound = self.eased_bound(&here, &machines);
         let read = tokio::task::spawn_blocking(move || {
             let unparked = unparked_among(&parks, &hold::held(&node.held));
             let easing::Records {
@@ -15969,11 +16215,12 @@ impl<S: Store> Shared<S> {
             // Here too, off the node's thread, as it reads the carries and
             // their handovers.
             let on_way = node.easing_on_way(now);
+            let kept_from = node.eased_to_no_more(&bound);
             let looked = (holdings, queued, sizes, orchestrators, unparked);
-            (looked, holds, kept_eases, on_way, sampler)
+            (looked, holds, (kept_eases, kept_from), on_way, sampler)
         })
         .await;
-        let Ok((looked, holds, kept_eases, on_way, sampler)) = read else {
+        let Ok((looked, holds, (kept_eases, kept_from), on_way, sampler)) = read else {
             return (None, easing::Sampler::default());
         };
         let (holdings, queued, sizes, orchestrators, unparked) = looked;
@@ -15999,6 +16246,12 @@ impl<S: Store> Shared<S> {
         let here = ease::Here::of(&self.machine, &machines, &loads, onto);
         easing.doubt(orchestrators.err());
         easing.on_way(on_way, now);
+        easing.kept_from(kept_from);
+        // Its own carry is refused whole while the person's stop of
+        // agents' starts stands, so its look is told and chooses none.
+        // One that shares no quest refuses each too, and its look
+        // isn't told: such a node isn't run to carry.
+        easing.carries_none(self.starts_as_an_agent().err());
         let line = easing.look(&here, reading, cells, &holds, kept_eases, now);
         (line, sampler)
     }
@@ -16706,12 +16959,7 @@ impl<S: Store> Shared<S> {
         address: &str,
     ) -> Result<(Arc<Places>, String, bool), String> {
         let asker = easing::id(target);
-        let Some(shares) = self.shares.clone() else {
-            return Err(format!(
-                "{} shares no quest, so it carries no session's work",
-                self.machine
-            ));
-        };
+        let shares = self.shares_to_carry()?;
         // Its quest names what settles it: the record's where that holds
         // it, or else, where the record holds it in none or there is no
         // record, the one it says it runs, since it asks of itself and
@@ -16932,7 +17180,13 @@ impl<S: Store> Shared<S> {
             .collect::<Vec<_>>()
             .join(", ");
         let asked_as = asker.and_then(|asker| telling.asked_as(asker, by));
-        for address in std::iter::once(by).chain(asked_as.as_deref()) {
+        // A carry this node made to ease itself was ordered by no
+        // session, and its own name is no address to tell: both are
+        // the one word a node's carry is kept by, compared as written.
+        // Telling it would only say in the log that it can't be told.
+        let itself = ease::by(&self.machine);
+        let ordered_by = std::iter::once(by).filter(|by| *by != itself);
+        for address in ordered_by.chain(asked_as.as_deref()) {
             let among = sessions
                 .iter()
                 .any(|one| one.address.eq_ignore_ascii_case(address));
@@ -17667,7 +17921,8 @@ impl<S: Store> Shared<S> {
     /// on: kept first with `extra` in the record of carries, which settles
     /// it, then told. `for_whom` says whether an agent's command asks
     /// it or the node eases itself. One refused says whether it was
-    /// kept by then ([`Unmade`]).
+    /// kept by then ([`Unmade`]); one made answers the fence its line
+    /// keeps.
     async fn carry_from_here(
         &self,
         target: &Session,
@@ -17675,13 +17930,15 @@ impl<S: Store> Shared<S> {
         said: &serde_json::Value,
         by_for_whom: (&str, ForWhom),
         extra: serde_json::Value,
-    ) -> Result<(), Unmade> {
+    ) -> Result<Option<crate::declared::Kind>, Unmade> {
         // Three steps, and a refusal says which it fell at: judged,
         // with nothing written; kept, where a failed write may have
         // left its line; and told, its record standing.
         let (steer, told, kept) = self
             .carry_judged_from_here(target, address, said, by_for_whom, extra)
             .await?;
+        let fence = kept.get("fence").cloned();
+        let fence = fence.and_then(|kind| serde_json::from_value(kind).ok());
         ordered::keep(&self.carries, &kept).map_err(|error| Unmade {
             why: format!("the carry couldn't be kept, so it isn't ordered: {error}"),
             kept: None,
@@ -17692,7 +17949,8 @@ impl<S: Store> Shared<S> {
             .map_err(|why| Unmade {
                 why,
                 kept: Some(true),
-            })
+            })?;
+        Ok(fence)
     }
 
     /// Judges the carry [`Self::carry_from_here`] makes, writing
@@ -17716,13 +17974,7 @@ impl<S: Store> Shared<S> {
         if to == self.machine {
             return Err(format!("{address} already runs on {to}"));
         }
-        let Some(floor) = self.carry_fenced_at_least(to, &address) else {
-            return Err(format!(
-                "{to} was made for another asker and isn't named in {}, so {address} isn't \
-                 carried there",
-                made::AGENT_ROOMS
-            ));
-        };
+        let floor = self.carry_floor(to, &address, matches!(for_whom, ForWhom::Itself))?;
         let ran = self.fence_carried_in(target, for_whom, &address).await?;
         let kind = ran.map(|kind| kind.max(floor));
         let there = self
@@ -17735,16 +17987,27 @@ impl<S: Store> Shared<S> {
         // An unfenced one bound where its node says no person works
         // arrives declaring the agent fence, so it is judged, and its
         // carry kept, as one running in that from here on. Only where
-        // the carry is asked: one the node makes to ease itself is
-        // raised for nobody working there no more than its look raised
-        // it, and is refused below where the strict fence it would
-        // start in holds no agent's session. The floor above, a room
-        // another's make booked sets, is the room's and stands for both.
+        // the carry is asked: the line of one the node makes to ease
+        // itself keeps the fence it ran in, as its look judged it, and
+        // is judged below in that fence first. So an unfenced one is
+        // still refused where no person works and only the fence an
+        // arrival declares is kept, in the words of an arrival that
+        // declares none, though the start the node asks declares the
+        // agent fence: its own carry takes no unfenced session there.
+        // The floor above, a room another's make booked sets, is the
+        // room's and stands for both.
         let (kind, asks) = match for_whom {
             ForWhom::AnAgent(asks) | ForWhom::ASeat(asks, _) => {
                 (ground::arrives_declaring(kind, there.as_ref()), asks)
             }
-            ForWhom::Itself => (kind, None),
+            // Its start is this node's own to ask, as an agent that
+            // shows no session unfenced, so that start is placed in
+            // the agent fence at the least: the ground is judged in
+            // that too, beside the fence the line keeps.
+            ForWhom::Itself => {
+                let asks = kind.map(|kind| kind.max(crate::declared::Kind::Fence));
+                (kind, asks)
+            }
         };
         let here = crate::declared::read(&self.declared);
         ground::firm(kind, here.as_ref(), to, there.as_ref())?;
@@ -17766,8 +18029,14 @@ impl<S: Store> Shared<S> {
             // Placement judges that start's ground in its asker's fence.
             ground::looser_offered(raised, here.as_ref(), to, declared)
                 .or_else(|| look(Some(raised)))
-                .map(|why| {
-                    format!("{why}: {by}, which asks it, runs {raised}, and starts nothing looser")
+                .map(|why| match for_whom {
+                    ForWhom::Itself => format!(
+                        "{why}: {by}, which asks it, shows no session unfenced, and starts \
+                         it {raised} at the least"
+                    ),
+                    ForWhom::AnAgent(_) | ForWhom::ASeat(..) => format!(
+                        "{why}: {by}, which asks it, runs {raised}, and starts nothing looser"
+                    ),
                 })
         });
         if let Some(why) = refused {
@@ -17838,17 +18107,18 @@ impl<S: Store> Shared<S> {
     ) -> Result<(), String> {
         self.carry_to_ease_or(chosen, reading)
             .await
+            .map(drop)
             .map_err(String::from)
     }
 
     /// As [`Self::carry_to_ease`], one refused saying whether it was
     /// kept by then ([`Unmade`]): the node's own act, which says so on
-    /// its line.
+    /// its line. One made answers what carries it on ([`Eased`]).
     async fn carry_to_ease_or(
         &self,
         chosen: &easing::Chosen,
         reading: Option<&serde_json::Value>,
-    ) -> Result<(), Unmade> {
+    ) -> Result<Eased, Unmade> {
         // Its sessions are read once the lock is held, so one carried or
         // in a turn since is seen.
         let _carrying = self.carrying.lock().await;
@@ -17869,6 +18139,9 @@ impl<S: Store> Shared<S> {
         }
         self.kept_parked(target, &address)?;
         let quest = self.quest_holding(session, &address)?;
+        if let Some(why) = self.taken_back_from(&quest, &chosen.to) {
+            return Err(why.into());
+        }
         // The look judged whether its quest runs only here by the quest it
         // claims, so it is carried only where it claims the record's quest.
         if target.quest.as_deref() != Some(quest.as_str()) {
@@ -17914,8 +18187,26 @@ impl<S: Store> Shared<S> {
             "source": easing::SOURCE,
             "reading": reading,
         });
-        self.carry_from_here(target, &address, &said, (&by, ForWhom::Itself), extra)
-            .await
+        let whole = carries_whole(
+            true,
+            (&quest, &[session.as_str()], &self.machine),
+            &sessions,
+        );
+        // Before it is told, so a refusal its session writes at once is
+        // read as this carry's.
+        let began = jiff::Timestamp::now();
+        let fence = self
+            .carry_from_here(target, &address, &said, (&by, ForWhom::Itself), extra)
+            .await?;
+        Ok(Eased {
+            target: target.clone(),
+            quest,
+            to: chosen.to.clone(),
+            why: chosen.why.clone(),
+            began,
+            fence,
+            whole,
+        })
     }
 
     /// Refuses a carry to ease this machine of `target`, standing here
@@ -23799,6 +24090,32 @@ impl<S: Store> Shared<S> {
             }
         }
         Arc::new(dial)
+    }
+
+    /// [`Self::carry_fenced_at_least`], or why `to` takes no carry of
+    /// `address`: one asked, or one this node makes to ease `itself`.
+    /// The start of its own carry it asks itself, as nobody a make
+    /// knows ([`Self::asker_of_a_make`]), and placement gives that
+    /// start no machine booked here but a room agent-rooms names. A
+    /// room the session's own make booked, which an asked carry takes
+    /// it to as it runs, would be kept and told and its start then
+    /// refused, the session ended here and started nowhere. So its
+    /// own carry is refused there before it is kept, and its look is
+    /// told the same.
+    fn carry_floor(
+        &self,
+        to: &str,
+        address: &str,
+        itself: bool,
+    ) -> Result<crate::declared::Kind, String> {
+        let floor = self
+            .carry_fenced_at_least(to, address)
+            .ok_or_else(|| made_for_another(to, address))?;
+        let booked = self.lock().booked.contains_key(to);
+        if itself && booked && !self.book.agent_rooms().contains(to) {
+            return Err(made_for_its_own(to, address, &ease::by(&self.machine)));
+        }
+        Ok(floor)
     }
 
     /// The fence a session carried to `to` by `address` runs in there at

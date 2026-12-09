@@ -896,6 +896,21 @@ impl Easing {
         self.doubt = why;
     }
 
+    /// Takes where its node carries which session no more to ease the
+    /// machine ([`ease::History::kept_from`]), for the looks that
+    /// follow, until it is told again.
+    pub fn kept_from(&mut self, kept: ease::KeptFrom) {
+        self.history.kept_from(kept);
+    }
+
+    /// Takes why its node carries no session at all to ease the
+    /// machine, where it carries none
+    /// ([`ease::History::carries_none`]), for the looks that follow,
+    /// until it is told again.
+    pub fn carries_none(&mut self, why: Option<String>) {
+        self.history.carries_none(why);
+    }
+
     /// Takes the carries its node made to ease the machine that haven't
     /// landed yet, as [`on_way`] says, for the looks that follow.
     /// One refused as its session was told of it, as [`Easing::refused`]
