@@ -572,8 +572,15 @@ fn a_terminal_that_says_no_height_is_said_the_line_of_a_lost_link_anew_each_try(
 }
 
 /// Answers the asks at `socket` in turn, as a node that lists each of
-/// `listed` does, and every ask past them as the last of them.
+/// `listed` does, and every ask past them as the last of them. Its
+/// folder is made its account's alone, as a node makes its own: a
+/// join takes words said at no other socket.
 fn node_listing_in_turn(socket: &Path, listed: &[serde_json::Value]) {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let folder = socket.parent().expect("the socket is in a folder");
+    fs::set_permissions(folder, fs::Permissions::from_mode(0o700))
+        .expect("the folder is made this account's alone");
     let listener = UnixListener::bind(socket).expect("the node's socket");
     let mut replies: Vec<String> = listed.iter().rev().map(listing).collect();
     std::thread::spawn(move || {

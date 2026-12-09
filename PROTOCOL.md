@@ -10337,6 +10337,11 @@ was given. So does one opened through a room (`attach --through`),
 whose way to that room may stand where no link of this node's own
 reaches the session's machine: the node says no words once such a
 link goes, and a way swapped for them would be left reaching nothing.
+And a join takes no words said at a socket whose folder is not this
+account's alone, as a node's is made: where others may write there,
+another account could stand a socket of its own and name a program
+run as this one, so the join reads whether its session still runs
+and keeps its words.
 It exits with any other code the join ends with, and 130
 on Ctrl+C; but where its input and its standard error are a terminal
 and the code is neither 0 nor 130, it first asks this node's
@@ -10355,6 +10360,8 @@ it says at a terminal starts with a carriage return, since a join
 that was killed leaves the terminal going down at a new line and not
 back, and with an erase to the end of the row, so nothing a join
 left there reads as the window's. It runs `WORDS` again at Return,
+or the words one of those answers said where it said some that a
+try takes, as above, and says the same line; it
 exits 130 at Ctrl+C, whether
 the terminal hands it over as a signal or as a key and whatever the
 join ended with, since closing the window is the person's own

@@ -9750,6 +9750,13 @@ fn joined_on(realm: &str, socket: &Path, joined: Far<'_>, waits: rejoin::Waits) 
         closes,
         keeps,
     } = joined;
+    // What answers at the socket says the words a later try runs, so
+    // they are taken only where its folder is this account's alone,
+    // as a node's is made ([`its_accounts_alone`]): a login that
+    // names no runtime folder looks in the temporary one, where any
+    // account could stand a socket and name a program run as this
+    // one. Whether the session still runs is read there as ever.
+    let keeps = keeps || its_accounts_alone(socket, "").is_err();
     let words = if words.is_empty() {
         let joins = match &target {
             rejoin::Target::Held(id) => hold::start::attach_here(realm, id),
