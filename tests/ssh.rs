@@ -140,6 +140,7 @@ fn a_key_asking_to_attach_an_ended_hold_is_told_how_but_not_its_words() {
         asked: false,
         typed: false,
         pid: None,
+        counted: None,
     };
     mycelium::hold::outcome::write(&held, &ended).expect("how it ended is kept");
     let attaching = asking(dir.path(), "mycelium --realm work attach 7bf12940");

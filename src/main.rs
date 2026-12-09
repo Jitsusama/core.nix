@@ -1055,6 +1055,12 @@ enum Action {
         /// first and every one after a park, as a JSON list of its words.
         #[arg(long, value_parser = within)]
         within: Option<Within>,
+        /// Says the session its program resumes has had no terminal
+        /// joined since it began, as the node starting it read of the
+        /// session's last hold, so its record says no time a last one
+        /// left.
+        #[arg(long)]
+        never_joined: bool,
         #[arg(last = true, required = true)]
         command: Vec<String>,
     },
@@ -4282,6 +4288,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             login,
             kit,
             within,
+            never_joined,
             command,
         } => {
             if exactly {
@@ -4289,7 +4296,15 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             }
             let within = within.map(|Within(words)| words).unwrap_or_default();
             let through = held_through(&within, login, &realm, kit.as_deref());
-            hold_here(&realm, &id, &folder, &through, &command, &socket)
+            hold_here(
+                &realm,
+                &id,
+                &folder,
+                &through,
+                &command,
+                never_joined,
+                &socket,
+            )
         }
         Action::Watch {
             groups,
@@ -8642,13 +8657,15 @@ fn enter_exactly(folder: &Path) -> io::Result<()> {
 /// it inside the words `through` ([`held_through`]), until its scope's
 /// stop tells it to end, asking the node at `node` for a turn
 /// first when it resumes a session, and keeping how long each resume
-/// took in the node's timings, where the machine's name reads.
+/// took in the node's timings, where the machine's name reads. Where
+/// `never_joined`, its record says no time a last terminal left.
 fn hold_here(
     realm: &str,
     id: &str,
     folder: &Path,
     through: &[String],
     command: &[String],
+    never_joined: bool,
     node: &Path,
 ) -> io::Result<()> {
     let state = place::state();
@@ -8666,6 +8683,7 @@ fn hold_here(
         journal: &SystemJournal::here(),
         ending: hold::holder::Ending::Signalled,
         node: Some(node),
+        never_joined,
         timed: machine.as_deref().map(|machine| hold::holder::Timed {
             log: &timings,
             machine,
@@ -10787,6 +10805,7 @@ mod tests {
             asked: false,
             typed: false,
             pid: None,
+            counted: None,
         };
         assert_eq!(
             ended_line("a1", Ok(Some(ended))),
@@ -10819,6 +10838,7 @@ mod tests {
             asked: false,
             typed: true,
             pid: None,
+            counted: None,
         };
         mycelium::hold::outcome::write(dir.path(), &ended).expect("it is kept");
         assert_eq!(

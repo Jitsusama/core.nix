@@ -27,7 +27,7 @@ use tokio::task::JoinSet;
 use super::environment::{Environment, keeping_path};
 use super::journal::{Ended, How, Journal, TooOften};
 use super::modes::Modes;
-use super::outcome::{self, Outcome, Tail};
+use super::outcome::{self, Counted, Outcome, Tail};
 use super::steering::{Heard, Steers, Watching};
 use super::title::Title;
 use super::{
@@ -312,6 +312,12 @@ pub struct Holding<'a> {
     /// Where how long each resume of the program took is kept; none keeps
     /// nothing.
     pub timed: Option<Timed<'a>>,
+    /// Whether the session its program resumes is known to have had no
+    /// terminal joined since it began, as whoever starts the holder
+    /// read of the session's last hold ([`Counted`]): its record then
+    /// says no time a last terminal left until one has joined and
+    /// left.
+    pub never_joined: bool,
 }
 
 /// Where a holder keeps how long each resume of its program took: a
@@ -681,9 +687,12 @@ pub async fn hold(
         parked: first.is_none(),
         since: since.clone(),
         // No terminal is joined to it yet: the one that started it
-        // joins once its record is written.
+        // joins once its record is written. None has left it either,
+        // so the time said is its own start, but for one told that its
+        // session never had a terminal joined: that says no time, as
+        // its own start would read as when a last one left.
         joined: Some(0),
-        unjoined_since: Some(since),
+        unjoined_since: (!holding.never_joined).then_some(since),
         windows: Vec::new(),
     };
     let record = Arc::new(Record::write(holding.dir, &held)?);
@@ -753,6 +762,7 @@ pub async fn hold(
                                     asked: false,
                                     typed: false,
                                     pid: None,
+                                    counted: record.counted(),
                                 },
                             );
                             return Err(error);
@@ -965,6 +975,7 @@ pub async fn hold(
         asked: asked_of(last, last.is_none() && files.marked_for(0)),
         typed: shown.typed_in(),
         pid: ran_as,
+        counted: record.counted(),
     };
     // Kept before the record goes, so nobody asking after the hold finds
     // neither, and again once its last output is read, with its last
@@ -2480,6 +2491,16 @@ impl Record {
         let _ = self.save(&kept);
     }
 
+    /// What it says now of the terminals joined, kept with how the
+    /// hold ended.
+    fn counted(&self) -> Option<Counted> {
+        let kept = self.kept();
+        Some(Counted {
+            joined: kept.held.joined?,
+            unjoined_since: kept.held.unjoined_since.clone(),
+        })
+    }
+
     /// Takes the record away for good, so no terminal leaving after can
     /// write it back.
     fn end(&self) {
@@ -2844,6 +2865,7 @@ mod tests {
                     journal: &SystemJournal::at(&root_journal),
                     ending: Ending::Unsignalled,
                     node: node.as_deref(),
+                    never_joined: false,
                     timed: Some(Timed {
                         log: &log,
                         machine: "kestrel",
@@ -5858,6 +5880,7 @@ mod tests {
                     journal: &SystemJournal::at(&journal),
                     ending: Ending::Signalled,
                     node: None,
+                    never_joined: false,
                     timed: None,
                 };
                 hold(&holding, |held| {
@@ -5901,6 +5924,7 @@ mod tests {
             journal: &SystemJournal::at(&root.path().join("journal")),
             ending: Ending::Unsignalled,
             node: None,
+            never_joined: false,
             timed: None,
         };
         let refused = hold(&holding, |_| Ok(())).await;
@@ -5929,6 +5953,7 @@ mod tests {
                 journal: &SystemJournal::at(&root.path().join("journal")),
                 ending: Ending::Unsignalled,
                 node: None,
+                never_joined: false,
                 timed: None,
             };
             hold(&holding, |_| Ok(()))
@@ -5982,6 +6007,7 @@ mod tests {
             journal: &SystemJournal::at(&socket),
             ending: Ending::Unsignalled,
             node: None,
+            never_joined: false,
             timed: None,
         };
         let said = tokio::time::timeout(PATIENCE, hold(&holding, |_| Ok(())))
@@ -6031,6 +6057,7 @@ mod tests {
             journal: &SystemJournal::at(&root.path().join("no-journal")),
             ending: Ending::Unsignalled,
             node: None,
+            never_joined: false,
             timed: None,
         };
         let said = tokio::time::timeout(PATIENCE, hold(&holding, |_| Ok(())))
@@ -6079,6 +6106,7 @@ mod tests {
             journal: &SystemJournal::at(&root.path().join("no-journal")),
             ending: Ending::Unsignalled,
             node: None,
+            never_joined: false,
             timed: None,
         };
         let _ = tokio::time::timeout(PATIENCE, hold(&holding, |_| Ok(())))
@@ -6139,6 +6167,7 @@ mod tests {
             journal: &SystemJournal::at(&root.path().join("no-journal")),
             ending: Ending::Unsignalled,
             node: None,
+            never_joined: false,
             timed: None,
         };
         let _ = tokio::time::timeout(PATIENCE, hold(&holding, |_| Ok(())))
@@ -6179,6 +6208,7 @@ mod tests {
             journal: &SystemJournal::at(&root.path().join("no-journal")),
             ending: Ending::Unsignalled,
             node: None,
+            never_joined: false,
             timed: None,
         };
         let _ = tokio::time::timeout(PATIENCE, hold(&holding, |_| Ok(())))
@@ -6241,6 +6271,7 @@ mod tests {
             journal: &SystemJournal::at(&root.path().join("no-journal")),
             ending: Ending::Unsignalled,
             node: None,
+            never_joined: false,
             timed: None,
         };
         let watching = async {
@@ -6285,6 +6316,7 @@ mod tests {
             journal: &SystemJournal::at(&root.path().join("no-journal")),
             ending: Ending::Unsignalled,
             node: Some(&node),
+            never_joined: false,
             timed: None,
         };
         let said = tokio::time::timeout(PATIENCE, hold(&holding, |_| Ok(())))
@@ -6298,6 +6330,12 @@ mod tests {
         assert!(
             kept.tail.iter().any(|line| line.contains("No such file")),
             "why it couldn't start is its last words: {kept:?}"
+        );
+        let counted = kept.counted.as_ref();
+        assert_eq!(
+            counted.map(|counted| (counted.joined, counted.unjoined_since.as_deref())),
+            Some((0, Some(kept.since.as_str()))),
+            "and what its record counted, none joined since it began: {kept:?}"
         );
     }
 
@@ -6341,6 +6379,7 @@ mod tests {
             asked: false,
             typed: false,
             pid: None,
+            counted: None,
         };
         outcome::write(&dir, &earlier).expect("the earlier one is kept");
         // It exits 0 only where the earlier word is gone as it runs.
@@ -6359,6 +6398,7 @@ mod tests {
             journal: &SystemJournal::at(&root.path().join("no-journal")),
             ending: Ending::Unsignalled,
             node: None,
+            never_joined: false,
             timed: None,
         };
         let said = tokio::time::timeout(PATIENCE, hold(&holding, |_| Ok(())))

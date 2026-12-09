@@ -84,6 +84,63 @@ pub struct Outcome {
     /// to say it leaves it out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pid: Option<u32>,
+    /// What its record last said of the terminals joined to it, as the
+    /// hold ended ([`Counted`]), by which whoever starts its session
+    /// again knows whether one ever was. A holder too old to count
+    /// them leaves it out, and one that is no count is read as none
+    /// ([`Counted::or_none`]), costing the outcome this word alone.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "Counted::or_none"
+    )]
+    pub counted: Option<Counted>,
+}
+
+/// What a hold's record said of the terminals joined to it: how many
+/// were and, while none was, when the last left, as
+/// [`crate::hold::Held`] says both. None joined with no time is a hold
+/// nobody joined whose holder was told nobody had before it either.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Counted {
+    /// How many terminals were joined to it.
+    pub joined: u32,
+    /// While none was, when the last left or its holder began (RFC 3339).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unjoined_since: Option<String>,
+}
+
+impl Counted {
+    /// What `said` counts, held to the record's rule
+    /// ([`Self::held_to_the_record`]), or none where it is no count:
+    /// read from its own JSON as it stands, so no shape of it, a number
+    /// past holding or an array too deep, fails the outcome it is in.
+    fn or_none<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Self>, D::Error> {
+        let said = Option::<Box<serde_json::value::RawValue>>::deserialize(said)?;
+        let counted = said.and_then(|said| serde_json::from_str::<Self>(said.get()).ok());
+        Ok(counted.and_then(Self::held_to_the_record))
+    }
+
+    /// This count as a hold's record says one: a time only while none
+    /// is joined, as [`crate::mesh::joined_as`] holds a link's, and
+    /// only one that is a time. None joined beside a time that is none
+    /// is no count at all: with no time it would say nobody ever was.
+    fn held_to_the_record(self) -> Option<Self> {
+        let Self {
+            joined,
+            unjoined_since,
+        } = self;
+        match unjoined_since.filter(|_| joined == 0) {
+            Some(since) => (since.parse::<jiff::Timestamp>().is_ok()).then_some(Self {
+                joined,
+                unjoined_since: Some(since),
+            }),
+            None => Some(Self {
+                joined,
+                unjoined_since: None,
+            }),
+        }
+    }
 }
 
 /// The most outcomes [`kept`] reads of one folder.
@@ -221,7 +278,8 @@ pub fn kept(dir: &Path) -> Vec<Outcome> {
 /// act on, since anything of this login may have written it.
 fn cleaned(outcome: &mut Outcome) {
     let words = outcome.tail.iter_mut().chain(&mut outcome.command);
-    for word in words.chain([&mut outcome.id, &mut outcome.since, &mut outcome.at]) {
+    let times = [&mut outcome.id, &mut outcome.since, &mut outcome.at];
+    for word in words.chain(times) {
         *word = word.chars().filter(|shown| shows(*shown)).collect();
     }
 }
@@ -432,6 +490,7 @@ mod tests {
             asked: false,
             typed: false,
             pid: None,
+            counted: None,
         }
     }
 
@@ -658,6 +717,11 @@ mod tests {
         planted.since = "a\u{202e}b".to_owned();
         planted.command = vec!["p\u{1b}[2Ji".to_owned()];
         planted.tail = vec!["t\u{7}ail".to_owned()];
+        // A time that holds an escape is no time, so its count is none.
+        planted.counted = Some(Counted {
+            joined: 0,
+            unjoined_since: Some("2026-12-09T08:00:00Z\u{1b}[2J".to_owned()),
+        });
         fs::write(
             path(dir.path(), "plant1"),
             serde_json::to_vec(&planted).expect("JSON"),
@@ -669,6 +733,7 @@ mod tests {
         for said in [&kept.at, &kept.since, &kept.command[0], &kept.tail[0]] {
             assert!(said.chars().all(shows), "cleaned: {said:?}");
         }
+        assert_eq!(kept.counted, None, "and what it counted is none: {kept:?}");
         std::os::unix::fs::symlink(path(dir.path(), "plant1"), path(dir.path(), "link1"))
             .expect("a link");
         assert!(read(dir.path(), "link1").is_err(), "a link is refused");

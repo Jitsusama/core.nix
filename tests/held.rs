@@ -13,7 +13,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use mycelium::hold::{Said, socket};
+use mycelium::hold::{Said, Size, socket};
 
 /// How long anything here has to happen before the test gives up.
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -40,6 +40,12 @@ impl Drop for Running {
 /// A holder of `program` run as a machine whose runtime folder is under
 /// `home`, answering once it says it holds.
 fn holder(home: &Path, program: &str) -> Running {
+    holder_told(home, "ending1", &[], program)
+}
+
+/// A holder of `program` as [`holder`] runs one, as the hold `id`,
+/// told `told` beside it.
+fn holder_told(home: &Path, id: &str, told: &[&str], program: &str) -> Running {
     fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)
@@ -54,9 +60,9 @@ fn holder(home: &Path, program: &str) -> Running {
         // worker socket would be asked where no node is here.
         .env_remove("AGENTS_RUNTIME_DIR")
         .env_remove("MYCELIUM_WORKER_SOCKET")
-        .args([
-            "--realm", "harbour", "holder", "--id", "ending1", "--folder",
-        ])
+        .args(["--realm", "harbour", "holder", "--id", id])
+        .args(told)
+        .arg("--folder")
         .arg(home)
         .args(["--", "sh", "-c", program])
         .stdin(Stdio::null())
@@ -87,6 +93,26 @@ fn sees(window: &mut UnixStream, wanted: &str) {
             "the window never showed {wanted:?}; it showed {seen:?}"
         );
         seen.push_str(&String::from_utf8_lossy(&buffer[..read]));
+    }
+}
+
+/// What the file at `path` says, read as JSON, once `wanted` holds of
+/// it, failing past the test's patience with what it said last.
+fn says(path: &Path, wanted: impl Fn(&serde_json::Value) -> bool) -> serde_json::Value {
+    let asked = Instant::now();
+    loop {
+        let said = fs::read(path)
+            .ok()
+            .and_then(|said| serde_json::from_slice::<serde_json::Value>(&said).ok());
+        if let Some(said) = said.as_ref().filter(|said| wanted(said)) {
+            return said.clone();
+        }
+        assert!(
+            asked.elapsed() < PATIENCE,
+            "{} never said what was waited for; it said {said:?}",
+            path.display()
+        );
+        std::thread::sleep(Duration::from_millis(20));
     }
 }
 
@@ -412,6 +438,53 @@ fn mycelium_in(home: &Path, args: &[&str]) -> std::process::Output {
         .expect("mycelium runs")
 }
 
+// How a hold ended is read whatever else its file says: a word this
+// build knows nothing of, or knows as another shape, costs a reader
+// how the program ended no more than that word. Round
+// council-20261209T080128501-000094: an outcome was to gain what its
+// record last counted, read as none where it is no count, and nothing
+// held a count of any odd shape to costing the outcome that alone.
+#[test]
+fn how_a_hold_ended_is_read_whatever_it_says_was_counted() {
+    let home = short_home();
+    let held = home.path().join("r/mycelium/harbour.held");
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&held)
+        .expect("its folder of holds is made");
+    let deep = format!("{}{}", "[".repeat(300), "]".repeat(300));
+    let odd = [
+        r#""three""#,
+        "null",
+        "7",
+        "1e999",
+        "{}",
+        r#"{"joined": -1}"#,
+        r#"{"joined": 1e999}"#,
+        r#"{"joined": 0, "unjoined_since": 5}"#,
+        r#"{"joined": 0, "unjoined_since": "a while"}"#,
+        r#"{"joined": 2, "unjoined_since": "a while", "more": [1]}"#,
+        deep.as_str(),
+    ];
+    for (at, counted) in odd.iter().enumerate() {
+        let id = format!("odd{at}");
+        let said = format!(
+            r#"{{"id": "{id}", "command": ["sh"], "since": "2026-12-09T08:00:00Z",
+                "at": "2026-12-09T08:00:01Z", "code": 3, "tail": ["its last"],
+                "counted": {counted}}}"#
+        );
+        fs::write(held.join(format!("{id}.ended")), said).expect("one written by hand");
+        let asked = mycelium_in(home.path(), &["holds", &id]);
+        let answered = String::from_utf8_lossy(&asked.stderr);
+        assert!(
+            answered.contains("it exited 3 at 2026-12-09T08:00:01Z")
+                && answered.contains("its last"),
+            "how {id} ended is said whatever it counted as {counted}: {answered}"
+        );
+    }
+}
+
 // WCJQSG afd44ca0: since #777 every start waited three seconds on its
 // program before it answered its id, so each session started into a
 // hold, and each one moving into its host, came up three seconds late.
@@ -461,5 +534,116 @@ fn a_start_answers_as_its_holder_holds_and_never_waits_on_its_program() {
         whole,
         "how it ended, and its last words, are kept with the hold, {:?} on: {last:?}",
         began.elapsed()
+    );
+}
+
+// KP0L6A (2026-12-09): a holder says its own start as when its last
+// terminal left, so a session a program took up again under a new
+// holder, later than the session began, read as having lost a window
+// it never had. One told that none was ever joined says no time.
+#[test]
+fn a_holder_told_none_ever_joined_says_no_time_until_one_joins_and_leaves() {
+    let home = short_home();
+    let _holder = holder_told(home.path(), "never1", &["--never-joined"], "sleep 1000");
+    let held = home.path().join("r/mycelium/harbour.held");
+    let record = held.join("never1.json");
+    let time = |said: &serde_json::Value| -> Option<jiff::Timestamp> {
+        said.get("unjoined_since")?.as_str()?.parse().ok()
+    };
+
+    let none = says(&record, |said| said["joined"] == 0);
+    assert!(
+        none.get("unjoined_since").is_none(),
+        "none ever left it, so it says no such word: {none}"
+    );
+
+    let mut window = UnixStream::connect(socket(&held, "never1")).expect("a window joins");
+    let size = Said::Size(Size { rows: 24, cols: 80 });
+    window
+        .write_all(&size.encode())
+        .expect("the window says its size");
+    let one = says(&record, |said| said["joined"] == 1);
+    assert_eq!(time(&one), None, "none has left it yet: {one}");
+
+    drop(window);
+    let left = says(&record, |said| said["joined"] == 0);
+    assert!(time(&left).is_some(), "the last one left it then: {left}");
+}
+
+// What a holder counted goes with its record as it ends, and whoever
+// starts its session again had nothing to read whether a terminal was
+// ever joined to it (VTE40Q, 2026-12-09: only the holder knows at its
+// end, as one may join and leave after the node last read it).
+#[test]
+fn how_a_hold_ended_keeps_what_its_record_last_counted() {
+    let home = short_home();
+    let held = home.path().join("r/mycelium/harbour.held");
+    let ended = |id: &str| says(&held.join(format!("{id}.ended")), |said| said["id"] == id);
+
+    let _plain = holder_told(home.path(), "counted1", &[], "exit 3");
+    let plain = ended("counted1");
+    assert_eq!(
+        (
+            &plain["counted"]["joined"],
+            &plain["counted"]["unjoined_since"]
+        ),
+        (&serde_json::json!(0), &plain["since"]),
+        "nobody joined it, since its start: {plain}"
+    );
+
+    let _told = holder_told(home.path(), "counted2", &["--never-joined"], "exit 3");
+    let told = ended("counted2");
+    assert_eq!(
+        told["counted"],
+        serde_json::json!({"joined": 0}),
+        "nor, as it was told, before it: {told}"
+    );
+
+    let _joined = holder_told(home.path(), "counted3", &[], "read typed; exit 0");
+    let mut window = UnixStream::connect(socket(&held, "counted3")).expect("a window joins");
+    let size = Said::Size(Size { rows: 24, cols: 80 });
+    window
+        .write_all(&size.encode())
+        .expect("the window says its size");
+    says(&held.join("counted3.json"), |said| said["joined"] == 1);
+    window
+        .write_all(&Said::Typed(b"go\r".to_vec()).encode())
+        .expect("the window types");
+    let joined = ended("counted3");
+    assert_eq!(
+        joined["counted"],
+        serde_json::json!({"joined": 1}),
+        "one was joined as it ended: {joined}"
+    );
+
+    // One that joined and left before the end is told from none ever
+    // joined by a time later than the hold began, whatever the holder
+    // was told of the time before it.
+    let _left = holder_told(
+        home.path(),
+        "counted4",
+        &["--never-joined"],
+        "read typed; exit 0",
+    );
+    let mut window = UnixStream::connect(socket(&held, "counted4")).expect("a window joins");
+    window
+        .write_all(&size.encode())
+        .expect("the window says its size");
+    says(&held.join("counted4.json"), |said| said["joined"] == 1);
+    drop(window);
+    says(&held.join("counted4.json"), |said| said["joined"] == 0);
+    // One that says no size is no terminal, and types all the same.
+    let mut unsized_one = UnixStream::connect(socket(&held, "counted4")).expect("one more joins");
+    unsized_one
+        .write_all(&Said::Typed(b"go\r".to_vec()).encode())
+        .expect("it types");
+    let left = ended("counted4");
+    let time =
+        |said: &serde_json::Value| -> Option<jiff::Timestamp> { said.as_str()?.parse().ok() };
+    assert_eq!(left["counted"]["joined"], 0, "none was joined: {left}");
+    assert!(
+        time(&left["counted"]["unjoined_since"]).is_some()
+            && time(&left["counted"]["unjoined_since"]) > time(&left["since"]),
+        "since its last left, after it began: {left}"
     );
 }
