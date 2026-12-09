@@ -20803,8 +20803,11 @@ unread on a cell nothing woke. Where a start is due, everything held
 for the cell is said together: each but the last as an `fyi` from
 `<source>@<machine>`, and the last as a `question` from the node
 itself, `mycelium@<machine>` with `-` written `_`, which starts the
-cell's turn. None is dropped. One that couldn't be said stays held, an
-`fyi` for the next start and the question for the next pass. A start
+cell's turn. The question names, after its own change, each said
+beside it as an `fyi` in that start, so the turn it starts takes every
+one, since a cell reads an `fyi` as context only. None is dropped. One
+that couldn't be said stays held, an `fyi` for the next start and the
+question for the next pass. A start
 the node holds as ahead of its clock, as after the clock is set back,
 holds no turn off.
 

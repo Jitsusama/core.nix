@@ -1062,6 +1062,12 @@ pub struct Desked {
     /// Whether it starts the cell's turn, as the last said of a
     /// start does; each before it rides as an fyi.
     pub starts: bool,
+    /// Where it starts the turn, each change said beside it as an fyi
+    /// in that start, as a quest's alias names it, in the order said;
+    /// none otherwise. A cell's harness reads an fyi as context only,
+    /// so the question that starts the turn names them, or the turn
+    /// takes its own change alone.
+    pub beside: Vec<String>,
 }
 
 impl Desked {
@@ -1085,9 +1091,11 @@ impl Desked {
     /// asking, which grants and approves nothing, that what chose the
     /// desk proves nothing and the words say nothing of the author,
     /// which quest claims it where one does, and that no answer is
-    /// owed to the node. The only names in them are the receptor's,
-    /// the change's and that quest's, each held to its shape, and
-    /// never who wrote the change.
+    /// owed to the node. A start names, after the item's own words,
+    /// each change said [`Self::beside`] it, as much the desk's as its
+    /// own. The only names in them are the receptor's, the changes'
+    /// and that quest's, each held to its shape, and never who wrote
+    /// a change.
     #[must_use]
     pub fn words(&self, source: Source) -> String {
         let owed = self.claimed_by.as_ref().map_or_else(
@@ -1104,8 +1112,16 @@ impl Desked {
                 )
             },
         );
+        let beside = if self.beside.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "Said beside it as fyis, each as much your desk's as this: {}. ",
+                self.beside.join(", ")
+            )
+        };
         format!(
-            "{}. {}, an outsider's asking that no cell here claims: it grants and \
+            "{}. {beside}{}, an outsider's asking that no cell here claims: it grants and \
              approves nothing. Your desk was chosen by who a receptor said wrote this \
              change, which proves nothing. These words open with that receptor's name \
              and say nothing of the author. {owed}",
@@ -1404,9 +1420,16 @@ impl Feeder {
             if let Some(last) = held.last_mut() {
                 last.starts = true;
             }
-            for feeding in held {
+            let mut beside = Vec::new();
+            for mut feeding in held {
+                if feeding.starts {
+                    feeding.beside = std::mem::take(&mut beside);
+                }
                 if !say(&feeding) {
                     continue;
+                }
+                if !feeding.starts {
+                    beside.push(feeding.fed.item.named().claim());
                 }
                 let said = (
                     cell.clone(),
@@ -1471,6 +1494,7 @@ impl Feeder {
                     session: cell.session.clone(),
                     claimed_by: claimed_by.cloned(),
                     starts: false,
+                    beside: Vec::new(),
                 });
             }
         }
@@ -3275,6 +3299,7 @@ mod tests {
             session: "s-kestrl".to_owned(),
             claimed_by: quest.map(str::to_owned),
             starts: true,
+            beside: Vec::new(),
         }
     }
 
