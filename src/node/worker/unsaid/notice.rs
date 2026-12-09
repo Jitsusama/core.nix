@@ -432,23 +432,13 @@ mod tests {
             ),
             "it says where the words come and what is printed then: {said}"
         );
-    }
-
-    // Our council on those words (000088, F1, F15 and F17): the
-    // command says them off a room too, where the account that
-    // asks is its node's own and the folder it lists holds the
-    // reader's own hold, so a record printed under them may be
-    // the reader's own, and the notice said each is another's. Our
-    // council on this test (000090, F3, F7 and F13): the notice
-    // says nowhere that a record may be the reader's own, as this
-    // was named; it no longer says each is another's, and the words
-    // it says now are held by the test above.
-    #[test]
-    fn a_notice_says_of_no_record_printed_there_that_it_is_another_holds() {
-        let said = of_itself("5e551011");
-
+        // Off a room the folder listed holds the reader's own hold,
+        // so the notice says of none that it is another's (000088,
+        // F1, F15 and F17). A test of that alone held one spelling
+        // and failed only after this one had (000092, F4, F7, F14
+        // and F19), so it is asked here.
         assert!(
-            !said.contains("is another hold's"),
+            !said.contains("is another hold's") && !said.contains("are another hold's"),
             "and of no record that it is another's: {said}"
         );
     }
