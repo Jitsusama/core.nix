@@ -437,3 +437,26 @@ fn the_command_writes_the_words_of_a_hold_its_node_did_not_answer_once() {
         "written once in main.rs"
     );
 }
+
+// Our council on that test (000090, F2, F5, F12 and F17): it counts
+// the words as they are, so one of the two places could say them
+// otherwise, off the constant, and both tests above would pass on
+// the constant alone. Each place says the line by the constant.
+#[test]
+fn each_place_that_says_a_hold_was_not_read_says_it_by_the_one_constant() {
+    let text = std::fs::read_to_string(src().join("main.rs")).expect("a source");
+    let code = before_its_tests(&text);
+    assert_eq!(
+        code.matches(r#"tell!("{HOLD_UNREAD}: {why}")"#).count(),
+        2,
+        "where its node was not asked, and where a room's node answered none"
+    );
+    for says in ["fn held_roomed(", "own_hold_unasked(named.is_some(), held)"] {
+        let (_, after) = code.split_once(says).expect("the place is there");
+        let near: String = after.lines().take(6).collect();
+        assert!(
+            near.contains("{HOLD_UNREAD}"),
+            "said by the constant at {says}"
+        );
+    }
+}

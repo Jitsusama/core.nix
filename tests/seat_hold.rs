@@ -196,6 +196,16 @@ fn listing(home: &Path, worker: &Path, told: &str, held: &str) -> Output {
 /// `holds`: named the worker socket `worker`, told it is held in
 /// `told`, and left `held` as its hold, or left none.
 fn asking(home: &Path, worker: &Path, told: &str, held: Option<&str>, args: &[&str]) -> Output {
+    unnamed(home, told, held, args)
+        .env("MYCELIUM_WORKER_SOCKET", worker)
+        .output()
+        .expect("mycelium runs")
+}
+
+/// `mycelium --realm work` and then `args`, to be run by an account
+/// whose home is `home`: named no worker socket, told it is held in
+/// `told`, and left `held` as its hold, or left none.
+fn unnamed(home: &Path, told: &str, held: Option<&str>, args: &[&str]) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_mycelium"));
     command
         .args(["--realm", "work"])
@@ -204,13 +214,13 @@ fn asking(home: &Path, worker: &Path, told: &str, held: Option<&str>, args: &[&s
         .env("XDG_RUNTIME_DIR", home)
         .env("XDG_STATE_HOME", home)
         .env_remove("AGENTS_RUNTIME_DIR")
-        .env("MYCELIUM_WORKER_SOCKET", worker)
+        .env_remove("MYCELIUM_WORKER_SOCKET")
         .env("MYCELIUM_REALM", told);
     match held {
         Some(held) => command.env("MYCELIUM_HELD", held),
         None => command.env_remove("MYCELIUM_HELD"),
     };
-    command.output().expect("mycelium runs")
+    command
 }
 
 /// The id of each record `output` lists, in the order printed.
@@ -380,6 +390,7 @@ fn one_hold_asked_by_its_id_and_a_hold_left_empty_are_told_the_hold_was_not_read
     assert_eq!(ids(&one.stdout), ["b0b0d1ce"], "and the one is printed");
 
     let empty = asking(home.path(), &worker, "play", Some(""), &["holds"]);
+    assert!(empty.status.success(), "it ends well");
     assert_eq!(said(&empty.stderr), unread_for(why), "left an empty hold");
     assert_eq!(ids(&empty.stdout), ["b0b0d1ce"], "and the list as before");
 
@@ -390,10 +401,72 @@ fn one_hold_asked_by_its_id_and_a_hold_left_empty_are_told_the_hold_was_not_read
         Some("5e551011"),
         &["holds", "b0b0d1ce"],
     );
+    assert!(told.status.success(), "it ends well");
     assert!(
         said(&told.stderr).is_empty(),
         "one told its hold hears none"
     );
+    assert!(asked.lock().expect("heard").is_empty(), "its node unasked");
+}
+
+// Our council on the change after that one (000090, F9): the line
+// is said to a process named a worker socket and told no hold, and
+// each test of it named the socket, so nothing held that a process
+// named none hears nothing. That reader is the one a notice tells
+// it was told of no hold; the command saying its hold wasn't read
+// of a socket nobody named would gainsay it.
+#[test]
+fn a_process_named_no_worker_socket_and_told_no_hold_is_told_nothing() {
+    let home = tempfile::tempdir().expect("a home");
+    holds(home.path(), "b0b0d1ce", "2026-12-01T05:00:00Z");
+    let elsewhere = home.path().join("elsewhere.sock");
+    let named = ["--socket", elsewhere.to_str().expect("a path"), "holds"];
+
+    for (told, args) in [
+        ("play", &["holds"][..]),
+        ("work", &["holds"]),
+        ("work", &named),
+    ] {
+        let listed = unnamed(home.path(), told, None, args)
+            .output()
+            .expect("mycelium runs");
+        let why = said(&listed.stderr);
+        assert!(
+            listed.status.success(),
+            "{told} {args:?}: it ends well: {why}"
+        );
+        assert_eq!(
+            ids(&listed.stdout),
+            ["b0b0d1ce"],
+            "{told} {args:?}: the list"
+        );
+        assert!(
+            why.is_empty(),
+            "{told} {args:?}: and nothing is said: {why}"
+        );
+    }
+}
+
+// The same council (F10): a socket named with `--socket` is the
+// cause said whatever realm the process is told, and each of the
+// three causes was run where one alone holds, so the order they are
+// judged in was held by nothing.
+#[test]
+fn a_socket_named_is_the_cause_said_where_the_realm_told_is_another_too() {
+    let home = tempfile::tempdir().expect("a home");
+    let (worker, asked) = worker(home.path(), format!(r#"{{"Ok":{{"HeldOwn":{OWN}}}}}"#));
+    holds(home.path(), "b0b0d1ce", "2026-12-01T05:00:00Z");
+    let elsewhere = home.path().join("elsewhere.sock");
+    let named = ["--socket", elsewhere.to_str().expect("a path"), "holds"];
+
+    let listed = asking(home.path(), &worker, "play", None, &named);
+    assert!(listed.status.success(), "it ends well");
+    assert_eq!(
+        said(&listed.stderr),
+        unread_for("a socket was named with --socket"),
+        "the socket named, not the realm told"
+    );
+    assert_eq!(ids(&listed.stdout), ["b0b0d1ce"], "and the list as before");
     assert!(asked.lock().expect("heard").is_empty(), "its node unasked");
 }
 
@@ -402,16 +475,23 @@ fn one_hold_asked_by_its_id_and_a_hold_left_empty_are_told_the_hold_was_not_read
 // the reader's own hold is recorded in, so the list under the line
 // can hold it, and first where it is the oldest. Each test before
 // this one left that hold out of the folder, so a notice could say
-// every record then printed is another hold's.
+// every record then printed is another hold's. Our council on this
+// pin (000090, F4, F6, F14 and F18): nothing here makes the older
+// hold the asker's own but the id its node would have answered,
+// which is never asked, and no holder leaves a program without its
+// hold. What is held is that the list under the line is the folder
+// whole, oldest first by what each record says, so a reader's own
+// is among what it prints and first where it is the oldest.
 #[test]
-fn a_list_under_the_line_holds_the_readers_own_hold_where_its_account_is_its_nodes() {
+fn a_list_under_the_line_is_its_accounts_folder_whole_and_oldest_first() {
     let home = tempfile::tempdir().expect("a home");
-    let (worker, _) = worker(home.path(), format!(r#"{{"Ok":{{"HeldOwn":{OWN}}}}}"#));
+    let (worker, asked) = worker(home.path(), format!(r#"{{"Ok":{{"HeldOwn":{OWN}}}}}"#));
     holds(home.path(), "5e551011", "2026-11-30T05:00:00Z");
     holds(home.path(), "b0b0d1ce", "2026-12-01T05:00:00Z");
     fs::write(home.path().join("mycelium").join("work.sock"), b"").expect("a socket's place");
 
     let listed = asking(home.path(), &worker, "work", None, &["holds"]);
+    assert!(listed.status.success(), "it ends well");
     assert_eq!(
         said(&listed.stderr),
         unread_for("a socket stands where this realm's node serves"),
@@ -420,6 +500,7 @@ fn a_list_under_the_line_holds_the_readers_own_hold_where_its_account_is_its_nod
     assert_eq!(
         ids(&listed.stdout),
         ["5e551011", "b0b0d1ce"],
-        "and its own is listed all the same, first as the older"
+        "and the hold its node would have answered is listed all the same, first as the older"
     );
+    assert!(asked.lock().expect("heard").is_empty(), "its node unasked");
 }
