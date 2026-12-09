@@ -9,8 +9,11 @@
 //! said to close are closed on a thread of their own too, each one
 //! asked: what's asked there gives way to nothing. Nor does what
 //! the desktop's shell is handed, on one more, to bring back cells
-//! he closed (shell.rs).
+//! he closed (shell.rs). What the cells wrote is read on a thread
+//! too, from the logs pi keeps of their sessions on this machine
+//! (wrote.rs): a long session's log is hundreds of megabytes.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
@@ -22,6 +25,7 @@ use terminal_kit::{Exit, Failure};
 use crate::cells::{self, Asks, Cell, Waits, Wants};
 use crate::node::{self, Node, Watched};
 use crate::shell::{self, Back};
+use crate::wrote::{Logs, Written};
 
 /// The node a window's cells are read from, and how a join asks it.
 #[derive(Clone, Debug)]
@@ -188,6 +192,9 @@ pub enum Answered {
     /// with what the shell was handed to reopen it by: that it took
     /// them, or why not.
     Reopened(Vec<(Cell, Back)>, Result<(), Failure>),
+    /// What each session asked of wrote, as its log on this machine
+    /// holds it now; a session with no log here is none of them.
+    Wrote(Written),
 }
 
 /// Starts the thread that watches the session of the cell the
@@ -257,6 +264,26 @@ pub fn closing(reach: Reach, answer: impl Fn(Answered) + Send + 'static) -> Send
 /// order sent, however slow the shell.
 pub fn reopening(answer: impl Fn(Answered) + Send + 'static) -> Sender<Vec<(Cell, Back)>> {
     each(|shut| brought(shell::reopen, shut), answer)
+}
+
+/// Starts the thread that reads what sessions wrote from their logs
+/// under `folder`, pi's sessions folder, and gives where to send the
+/// ids of the sessions to read. What's asked gives way to what's
+/// asked after it, and a log read once is read on from where it was
+/// left, so asking again costs what was added. It answers as each
+/// session's log is read, since the first read of many takes long.
+pub fn recalling(
+    folder: Option<PathBuf>,
+    answer: impl Fn(Answered) + Send + 'static,
+) -> Sender<Vec<String>> {
+    let (asked, asks) = mpsc::channel::<Vec<String>>();
+    thread::spawn(move || {
+        let mut logs = Logs::of(folder);
+        while let Some(sessions) = newest(&asks) {
+            logs.read(&sessions, |written| answer(Answered::Wrote(written)));
+        }
+    });
+    asked
 }
 
 /// Hands the shell what reopens each of `shut`, and says what became
@@ -501,6 +528,7 @@ mod tests {
                 Answered::Lines(_) => "lines".to_owned(),
                 Answered::Closed { .. } => "closed".to_owned(),
                 Answered::Reopened(..) => "reopened".to_owned(),
+                Answered::Wrote(_) => "wrote".to_owned(),
             };
             answer.send(said).expect("the test hears");
         });
@@ -524,5 +552,32 @@ mod tests {
             ["words FIRST1", "words LATEST"],
             "a slow node was asked what nobody waits for any more"
         );
+    }
+
+    #[test]
+    fn what_sessions_wrote_is_read_from_their_logs_on_a_thread_of_its_own() {
+        use crate::wrote::{Folder, typed};
+        let folder = Folder::of("reach");
+        let said = [typed("e1", "Hello there")];
+        folder.log("--src--/2026-12-09T10-00-00-000Z_s1.jsonl", None, &said);
+        let (answer, answers) = mpsc::channel();
+        let asked = recalling(Some(folder.0.clone()), move |answered| {
+            answer.send(answered).expect("the test hears");
+        });
+        let sessions = vec!["s1".to_owned(), "s2".to_owned()];
+        asked.send(sessions).expect("it's asked");
+        // With nobody left to ask, the thread ends once it has answered.
+        drop(asked);
+        let wrote = |answered| match answered {
+            Answered::Wrote(written) => written
+                .iter()
+                .map(|(session, wrote)| format!("{session}: {}", wrote[0].words))
+                .collect::<Vec<String>>(),
+            other => vec![format!("{other:?}")],
+        };
+        let said: Vec<Vec<String>> = answers.iter().map(wrote).collect();
+        // As the one log is read, and once all asked of are.
+        let read = vec!["s1: Hello there".to_owned()];
+        assert_eq!(said, [read.clone(), read], "what the logs hold");
     }
 }

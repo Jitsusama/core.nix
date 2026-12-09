@@ -19,6 +19,9 @@ alacritty_terminal = "0.26"
 crossterm = { version = "0.29", features = ["osc52"] }
 # The watch of the node's cells, held mended as each change comes.
 daemon-serve = { path = "../daemon-serve" }
+# How a log is opened so that no link is followed and no pipe waited
+# on (src/wrote.rs).
+libc = "0.2"
 # The poller the cell's screen registers its pseudo-terminal with, named
 # to stand between the two (src/pty.rs): the version alacritty's takes.
 polling = "3"
