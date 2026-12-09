@@ -1608,8 +1608,10 @@ async fn run_paced(
     // The machine that keeps copies is a worker by its way in, so it
     // is refused all a worker is, and is lent this machine as none:
     // what a worker a provider lent is given beside, a gate answered,
-    // a lend, a word kept of who lives beside it, a message that
-    // waits for its link, goes by `lent` and never to it.
+    // a lend, a word kept of who lives beside it, a message taken up
+    // that waited for its link, goes by `lent` and never to it. A
+    // message it is said may still wait for its link: only the
+    // taking up is stopped.
     let keeper = keeps_copies.is_some();
     debug_assert!(
         worker || !keeper,
@@ -1737,9 +1739,11 @@ async fn run_paced(
         Some(Asking::Kept(asks, _)) => asks.at_rest(),
         _ => at_rest::AtRest::default(),
     };
-    // A worker's alone: only its link lets a message wait, and what is
-    // taken is labelled by the link that takes it, so a link of the
-    // same name that is no worker's leaves what waited to lapse.
+    // A lent worker's alone: what waited for a link of its name is
+    // taken up by such a link, and what is taken is labelled by the
+    // link that takes it, so a link of the same name that is no lent
+    // worker's, the machine that keeps copies among them, leaves what
+    // waited to lapse.
     let taken_up = if lent {
         waited_before(&store, &other.machine)
     } else {

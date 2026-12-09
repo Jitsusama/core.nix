@@ -3751,15 +3751,25 @@ Three seams shape a link:
   keeps its documents home nothing is sent, its README among them.
   A file past 256 KiB, one that is no text or holds something
   shaped like a token, and a document whose name is no plain id or
-  says a secret stay home, judged anew at each look and each ask;
-  one deleted is said so by its name alone.
+  says a secret stay home, judged by the disk at each look and each
+  ask and again on the body about to be sent, which goes whole
+  however it was asked for; one deleted is said so by its name
+  alone. A quest is said anew as its README changes, so what stayed
+  home for the README's word is said once it may be. The log says
+  the first such file a link: `FILE of QUEST stays home from NAME,
+  the machine that keeps copies of the quests this machine shares,
+  as an open view would keep it: for what it holds, its length
+  among that, or for its quest's README keeping its documents home;
+  so its copy there lacks it, as it does any other such file, of
+  which no more is said on this link`.
   Nothing else of a quest is sent or named: no attachment,
   the daily files of a journey among them, no file in a folder under
   those four, nothing of its scratch, no folder of scratch and no
   clone, not for a name asked, a gate's result or a gift a person
   made that machine beside. A quest shared only for those under it
   is withheld as from any worker, and it is named no machine a
-  quest was given or that reaches one.
+  quest was given or that reaches one. A quest ended here is not
+  stopped for what that end says of it or leaves unsaid.
   Nothing that end says of a quest
   is taken or kept, a file, a deletion or a quest it names, and the
   log says so once a link: `NAME, the machine that keeps copies of
