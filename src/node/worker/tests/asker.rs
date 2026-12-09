@@ -126,6 +126,48 @@ async fn a_process_that_took_an_askers_number_ends_no_hold_as_its_own() {
     assert_eq!(ending, json!({"Ok": "Ending"}), "a number alone");
 }
 
+// A read of the node's own that fails as a worker is taken up, as
+// where the node is out of files, left the same unread start as a
+// process that had gone, so each ask held to that process was
+// refused as a number taken and nothing said the node's read had
+// failed (a council on the unread start, 9 December 2026). A stat
+// that is a folder stands in for a read that fails.
+#[tokio::test]
+async fn a_workers_start_the_nodes_own_read_failed_at_is_said_in_its_log() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), None);
+    let pid = std::process::id();
+    let stat = dir.path().join("proc").join(pid.to_string()).join("stat");
+    let _ = fs::remove_file(&stat);
+    fs::create_dir(&stat).expect("a stat no read reads");
+
+    let before = crate::lines::said().len();
+    let client = client_with(&room, &Holdings::default());
+    let (_, refused) = asked(client, json!({"EndOwn": {}})).await;
+    let said = crate::lines::said().split_off(before);
+    let opens = format!(
+        "when process {pid}, a worker just taken up, began wasn't read, so what it asks that \
+         is held to its process is refused until it connects again: "
+    );
+    let unread: Vec<&String> = said
+        .iter()
+        .filter(|line| line.starts_with(&opens))
+        .collect();
+    assert_eq!(
+        unread.len(),
+        1,
+        "said once as the worker is taken up, naming its process: {said:?}"
+    );
+    assert!(
+        unread[0].len() > opens.len(),
+        "with the error its read ended in: {unread:?}"
+    );
+    assert!(
+        refuses(&refused, TAKEN),
+        "and its ask is refused: {refused}"
+    );
+}
+
 // The same on the connection that holds a presence, which a process
 // its program started may go on writing to once that program ended.
 #[tokio::test]
