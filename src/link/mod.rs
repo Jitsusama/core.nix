@@ -820,6 +820,39 @@ fn told_keeps_copies(
     Err(refusal(why))
 }
 
+/// Takes away the record an earlier link left of the machine that
+/// keeps copies of the quests this machine shares, by the name this
+/// node was told for it ([`dial::Held::name`]), which its far end
+/// has just said ([`told_keeps_copies`]), and never by a name only a
+/// far end said. No record is kept of that machine
+/// ([`End::keep_machine`]), and one left by a link from before it
+/// was that machine, or by an older build, stood for as long as this
+/// link did: out of reach, it read a linked machine as one no link
+/// reaches; ready, work could be placed on it by facts nothing
+/// renews. Ahead of the admission, so no reader finds the record
+/// beside the marks of a link that stands; the admission may fail
+/// yet, so what is said says the machine was reached and not that
+/// it is linked. One that can't be taken away is said and left: the
+/// link is worth more than the record.
+fn earlier_record_taken_away(store: &impl Store, held: &dial::Held) {
+    let name = &held.name;
+    match store.remove_machine(name) {
+        Ok(false) => {}
+        Ok(true) => said!(
+            "the record an earlier link left of {name} is taken away: the dial held to \
+             the keys in {} reached {name} as the machine that keeps copies of the quests \
+             this machine shares, of which no record is kept, so no work is placed on it \
+             and no session is carried to it",
+            held.keys.display()
+        ),
+        Err(error) => said!(
+            "the record an earlier link left of {name} can't be taken away ({error}), so \
+             it reads as that link left it, though {name} is reached as the machine that \
+             keeps copies of the quests this machine shares"
+        ),
+    }
+}
+
 /// What the log is told as a link is taken with `machine`, reached at
 /// `address`, as the machine that keeps copies of the quests this
 /// machine shares: once a link, so which machine is sent them, by
@@ -1758,6 +1791,9 @@ async fn run_paced(
     // the worker mark it sets as soon as the node can ask anything of
     // the machine, so a worker's first asks would otherwise be judged as
     // a peer's.
+    if let Some(held) = &keeps_copies {
+        earlier_record_taken_away(&store, held);
+    }
     let began = let_in(&store, &other.machine, (lent, name_pinned))?;
     if let Some(held) = &keeps_copies {
         let said = keeps_copies_said(&other.machine, reached.as_deref(), held);
@@ -1775,7 +1811,8 @@ async fn run_paced(
     // new build, has dropped none (round 000015).
     // But for the machine that keeps copies, of which no record is
     // kept ([`End::keep_machine`]): one an earlier link left of its
-    // name stays out of reach, never put back as ready for work.
+    // name was taken away ahead of its admission, so none is here
+    // to put back as ready for work.
     let unsaid = if keeper {
         store::Revived::Whole
     } else {
@@ -12069,7 +12106,8 @@ impl<S: Store> End<S> {
         // nowhere: no work is placed on the machine that keeps
         // copies and no session carried to it, there being no
         // machine of its name to judge, and a record an earlier
-        // link left of it stands as that link left it.
+        // link left of it was taken away as this one was let in
+        // ([`earlier_record_taken_away`]).
         if self.homed.keeps_copies() {
             return relinked;
         }
