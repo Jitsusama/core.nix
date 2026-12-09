@@ -1168,12 +1168,18 @@ async fn a_seat_its_makers_node_carried_to_ease_itself_leaves_a_room_by_the_star
 // it says of who asked.
 #[tokio::test]
 async fn a_carry_a_node_makes_to_ease_itself_keeps_who_started_the_hold_it_leaves() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
     let mut stand_ins = LetGo::default();
     let agent = By::Agent(crate::declared::Kind::Fence);
     let mut lines = Vec::new();
-    for (case, by) in [("an-agents", agent), ("the-persons", By::Person)] {
-        let socket = dir.path().join(case).join("work.sock");
+    // A folder of its own for each case, with nothing between it and
+    // the socket: a socket's whole path is bounded, a case's name in
+    // it made the socket of the hold stood here that much longer, and
+    // a run under a long temporary folder failed at that bound
+    // (9 December 2026).
+    let cases = [("an-agents", agent), ("the-persons", By::Person)];
+    let dirs = cases.map(|_| tempfile::tempdir().expect("a temporary folder"));
+    for ((case, by), dir) in cases.into_iter().zip(&dirs) {
+        let socket = dir.path().join("work.sock");
         let held = held_of(&socket);
         let (holder, program) = holds_for_real(&held, "5e551011");
         stand_ins.0.extend([holder, program]);
