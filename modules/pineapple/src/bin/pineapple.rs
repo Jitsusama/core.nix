@@ -487,9 +487,6 @@ fn resume(context: &terminal_kit::Context, scope: &str) -> Result<(), Failure> {
     } = resume::resume(&folder(), scope, at, "joel").map_err(|error| {
         Failure::new(Exit::Failed, "couldn't mark a stop resumed").because(error.to_string())
     })?;
-    let unkept_said = unkept
-        .as_deref()
-        .map_or_else(String::new, |why| format!("; {why}"));
     // Undone after the records, so what a stop paused is undone even when
     // its record was resumed some other way and its pause left standing.
     // A step the undo couldn't take, a record it couldn't mark undone
@@ -518,27 +515,23 @@ fn resume(context: &terminal_kit::Context, scope: &str) -> Result<(), Failure> {
         .try_this("pineapple stops"));
     }
     let written = match context.format() {
-        Format::Text if resumed.is_empty() => context.say(&format!(
-            "{}{unkept_said}; agents carry on within a minute\n",
-            pause::said("resuming", &undone, None),
-        )),
-        Format::Text if !undone.is_empty() => context.say(&format!(
-            "resumed {}; {}{unkept_said}; agents carry on within a minute\n",
-            resumed.join(", "),
-            pause::said("resuming", &undone, None),
-        )),
         Format::Text => {
-            // serve's tend may have taken the undo, so what it left is read.
-            let left = pause::left(&state());
-            let still = if left.is_empty() {
-                String::new()
+            // Where nothing was undone here, serve's tend may have
+            // taken the undo, so what it left is read; or a stop on
+            // everything stands still, under which none is taken.
+            let left = if undone.is_empty() {
+                pause::left(&state())
             } else {
-                format!("; still {}, tried again each minute", left.join(", "))
+                Vec::new()
             };
-            context.say(&format!(
-                "resumed {}{still}{unkept_said}; agents carry on within a minute\n",
-                resumed.join(", ")
-            ))
+            let stands = pause::stands(&state());
+            context.say(&pause::typed::line(&pause::typed::Typed {
+                resumed: &resumed,
+                undone: &undone,
+                left: &left,
+                stands: stands.as_deref(),
+                unkept: unkept.as_deref(),
+            }))
         }
         _ => context.answer(&json!({
             "schema": "pineapple.resumed/1",

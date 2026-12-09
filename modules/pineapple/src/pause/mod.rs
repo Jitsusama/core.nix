@@ -31,6 +31,7 @@ mod standing;
 mod stopping;
 mod system;
 mod tending;
+pub mod typed;
 mod undoing;
 mod units;
 mod words;
@@ -457,6 +458,9 @@ pub fn recorded(took: &[Took]) -> Vec<&str> {
 /// and together, so its words are said once however many they are,
 /// and without the minute's try: the stop's record is read for again
 /// each minute, and those words say themselves what ends the wait.
+/// Each is named once, though two stops with no record reached it,
+/// and its realm is said in brackets by its name, so one named with
+/// a realm isn't read as lending it to those named before it.
 #[must_use]
 pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
     let reached = recorded(took);
@@ -478,14 +482,21 @@ pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
     let mut unasked: Vec<String> = Vec::new();
     for one in took.iter().filter(|one| !one.failed.is_empty()) {
         let machine = one_line(&one.machine, " ");
-        let at = one.realm.as_ref().map_or_else(
-            || machine.clone(),
-            |realm| format!("{machine} in {}", one_line(realm, " ")),
-        );
+        let realm = one.realm.as_ref().map(|realm| one_line(realm, " "));
         if one.failed == [undoing::NO_RECORD] {
-            unasked.push(at);
+            let at = match realm {
+                Some(realm) => format!("{machine} (in {realm})"),
+                None => machine,
+            };
+            if !unasked.contains(&at) {
+                unasked.push(at);
+            }
             continue;
         }
+        let at = match realm {
+            Some(realm) => format!("{machine} in {realm}"),
+            None => machine,
+        };
         let so = if one.recorded || act == "resuming" {
             after
         } else if !one.reached {

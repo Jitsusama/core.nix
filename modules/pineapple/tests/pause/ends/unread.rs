@@ -129,10 +129,11 @@ const UNTIL_LISTED: &str = "until a look lists the folder, which taking the reco
 /// here is a record of the stop to ask them with.
 const HOLDS_ON: &str = "the stop's record here is gone or is none of its own, so nothing \
                         here can ask a resume there: what the stop holds there holds on \
-                        until its record there is resumed and any starts the stop itself \
-                        refused there are let go, as mycelium starts resume does for their \
-                        realm, and it is told here until the stop's record is back here, \
-                        resumed";
+                        until the stop's record is back here, resumed, which asks the \
+                        resume there and ends this telling; resuming its record there, and \
+                        letting go any starts the stop itself refused there as mycelium \
+                        starts resume does for their realm, ends the hold there and not \
+                        this telling";
 
 /// Leaves the record of the stop under `state` unread, in the `way`
 /// [`WAYS`] names, until what this answers is dropped; none where a
@@ -606,6 +607,8 @@ fn the_machines_no_record_could_ask_are_said_once_together_and_last() {
             took("mac", &[HOLDS_ON], None),
             took("mini", &["its stop's record here can't be read"], None),
             took("studio", &[HOLDS_ON], Some("work")),
+            took("mac", &[HOLDS_ON], None),
+            took("studio", &[HOLDS_ON], Some("home")),
         ],
         None,
     );
@@ -613,11 +616,13 @@ fn the_machines_no_record_could_ask_are_said_once_together_and_last() {
         said,
         format!(
             "resuming every session on here; mini its stop's record here can't be read, \
-             tried again each minute; mac and studio in work {HOLDS_ON}"
+             tried again each minute; mac, studio (in work) and studio (in home) \
+             {HOLDS_ON}"
         ),
         "what ends the wait of machines nothing here can ask is said once for them \
          all, after each other machine's own line, so a stop given to many leaves \
-         none of them unnamed"
+         none of them unnamed; each is named once, though two stops with no record \
+         reached it, and a realm is bound to its own machine's name"
     );
 }
 

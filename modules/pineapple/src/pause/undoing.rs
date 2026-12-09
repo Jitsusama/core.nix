@@ -130,16 +130,22 @@ fn here(host: &str, failed: Vec<String>) -> Took {
 /// under the stop's name here is no record of it: gone, torn or
 /// another stop's. Nothing here asks one anything, at this undo or at
 /// a minute's try after it, which reads for the record again, so it
-/// says what ends on such a machine whatever the stop holds there,
-/// and that only the stop's record back here, resumed, ends the
-/// telling. Starts refused there before the stop are none of the
-/// stop's to let go, and its own are of the realm it was given in
+/// says first what has one asked: the stop's record back here,
+/// resumed, at which the next try asks the machine to resume and this
+/// is told no more. Then it says what ends the hold there by hand,
+/// which leaves the telling here as it is; where that is done and the
+/// record brought back after, the resume is asked there once more.
+/// Nothing is told, either, while the record is back standing or a
+/// newer stop on everything stands, since no undo is tried then.
+/// Starts refused there before the stop are none of the stop's to let
+/// go, and its own are of the realm it was given in
 /// (src/pause/stop.sh).
 pub(super) const NO_RECORD: &str = "the stop's record here is gone or is none of its own, so \
-     nothing here can ask a resume there: what the stop holds there holds on until its \
-     record there is resumed and any starts the stop itself refused there are let go, as \
-     mycelium starts resume does for their realm, and it is told here until the stop's \
-     record is back here, resumed";
+     nothing here can ask a resume there: what the stop holds there holds on until the \
+     stop's record is back here, resumed, which asks the resume there and ends this \
+     telling; resuming its record there, and letting go any starts the stop itself \
+     refused there as mycelium starts resume does for their realm, ends the hold there \
+     and not this telling";
 
 /// The stop `id`'s own record out of what was `read` under its name,
 /// as a listing would take it: by the id it gives, or else its file's
