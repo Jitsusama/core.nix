@@ -1066,7 +1066,12 @@ mod tests {
             Some(None),
             "one naming none is steered with none, as a shell before this sends it"
         );
-        for other in [json!("talk-1796800000000-1"), json!("answer-a/b"), json!(7)] {
+        for other in [
+            json!("talk-1796800000000-1"),
+            json!("answer-a/b"),
+            json!("answer-a.b_c"),
+            json!(7),
+        ] {
             assert_eq!(
                 answer_of(&named(other.clone()), &skiff_asks(), 0),
                 Some(Err(
