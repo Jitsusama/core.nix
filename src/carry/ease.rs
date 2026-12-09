@@ -996,7 +996,9 @@ fn carried(
     // placed instead. A machine may take a session in one fence and
     // none in another, so the machines no session at all could go to
     // are left out first, and the rest screened again for each cell.
-    let (peers, left_out) = bringing_any_back(here.declared, peers);
+    let (peers, mut left_out) = bringing_any_back(here.declared, peers);
+    // A room a run holds whole takes none of them either.
+    let peers = lent_to_no_run(peers, &mut left_out, now);
     // With none left, placement would say the realm knows no machine, so
     // the look says why each was left out instead.
     if peers.is_empty() && aside.is_none() {
@@ -1473,6 +1475,41 @@ fn bringing_any_back(here: Option<&Declared>, peers: &[Machine]) -> (Vec<Machine
         .cloned()
         .collect();
     (taken, left_out)
+}
+
+/// Those of `peers` no run holds whole at `now`, with why each other
+/// is left out added to `left_out`. A room says as its `lent` who
+/// borrowed it whole and until when ([`crate::room::Lent`]): its queue
+/// lets no other run in until then, and a session nobody asked to
+/// carry there would work beside a run promised the room alone. What
+/// the room declares doesn't say so, since that is its image's word
+/// and the lending its queue's. A node passes a lending on with its
+/// end held to no clock, so the look holds it to its own: one whose
+/// end isn't ahead of `now` holds the room no longer, and one whose
+/// end can't be read as a time is held as standing, since nothing
+/// shows the room free.
+fn lent_to_no_run(peers: Vec<Machine>, left_out: &mut Vec<String>, now: Timestamp) -> Vec<Machine> {
+    peers
+        .into_iter()
+        .filter(|machine| {
+            let Some(lent) = machine.room.as_ref().and_then(|room| room.lent.as_ref()) else {
+                return true;
+            };
+            let (name, to) = (&machine.name, &lent.to);
+            match lent.until.parse::<Timestamp>() {
+                Ok(until) if until <= now => return true,
+                Ok(until) => left_out.push(format!(
+                    "{name} is lent whole to {to} until {until}, so it takes no session \
+                     carried there until then"
+                )),
+                Err(_) => left_out.push(format!(
+                    "{name} is lent whole to {to} until a time that can't be read, so it \
+                     takes no session carried there"
+                )),
+            }
+            false
+        })
+        .collect()
 }
 
 /// Those of `peers` a session in the fence `kind` may be carried to by
@@ -2349,6 +2386,89 @@ pub(super) mod tests {
             carries(&chose(&beside, &[cell("s1")], &hot_for(&beside, 11))),
             Some(("s1", "tern")),
             "and is passed over for the next with room"
+        );
+    }
+
+    /// `room` as its queue says it lent whole to one run until `until`.
+    fn lent_whole(mut room: Machine, until: &str) -> Machine {
+        room.room.as_mut().expect("a room").lent = Some(crate::room::Lent {
+            to: "bench-run".to_owned(),
+            until: until.to_owned(),
+        });
+        room
+    }
+
+    // The node owner's row with our placement reader (9 December 2026):
+    // a room a run holds whole still declares that it takes carries,
+    // since what it declares is its image's word and not its queue's,
+    // and the look read nothing of the lending, so it chose such a
+    // room for a session nobody asked to carry there.
+    #[test]
+    fn a_room_a_run_holds_whole_takes_no_eased_session_until_the_lending_ends() {
+        let ahead = ago(-30).to_string();
+        let held = lent_whole(a_room("tern", 4.6), &ahead);
+        let free = [machine("skiff", 86.0), a_room("tern", 4.6)];
+        assert_eq!(
+            carries(&chose(&free, &[cell("s1")], &hot_for(&free, 11))),
+            Some(("s1", "tern")),
+            "a room nobody borrowed takes the session"
+        );
+        let alone = [machine("skiff", 86.0), held.clone()];
+        let none = chose(&alone, &[cell("s1"), cell("s2")], &hot_for(&alone, 11));
+        assert_eq!(carries(&none), None, "one lent whole takes none");
+        let why = format!(
+            "tern is lent whole to bench-run until {ahead}, so it takes no session carried \
+             there until then"
+        );
+        assert_eq!(
+            why_not(&none).matches(why.as_str()).count(),
+            1,
+            "said once, whatever sessions were weighed: {}",
+            why_not(&none)
+        );
+        let beside = [machine("skiff", 86.0), held, a_room("osprey", 4.6)];
+        assert_eq!(
+            carries(&chose(&beside, &[cell("s1")], &hot_for(&beside, 11))),
+            Some(("s1", "osprey")),
+            "and is passed over for the next with room"
+        );
+    }
+
+    // A node passes a lending on with its end held to no clock, so the
+    // look holds it to its own: one that ended, this very second too,
+    // holds the room no longer, and one whose end is no time is held as
+    // standing, since the room can't be shown free.
+    #[test]
+    fn a_lending_holds_a_room_from_the_look_only_while_its_end_is_ahead() {
+        for (until, takes) in [
+            (ago(1).to_string(), true),
+            (NOW.to_owned(), true),
+            (ago(-1).to_string(), false),
+            ("soon".to_owned(), false),
+        ] {
+            let realm = [
+                machine("skiff", 86.0),
+                lent_whole(a_room("tern", 4.6), &until),
+            ];
+            let choice = chose(&realm, &[cell("s1")], &hot_for(&realm, 11));
+            assert_eq!(
+                carries(&choice) == Some(("s1", "tern")),
+                takes,
+                "lent until {until}: {choice:?}"
+            );
+        }
+        let unread = [
+            machine("skiff", 86.0),
+            lent_whole(a_room("tern", 4.6), "soon"),
+        ];
+        let none = chose(&unread, &[cell("s1")], &hot_for(&unread, 11));
+        assert!(
+            why_not(&none).contains(
+                "tern is lent whole to bench-run until a time that can't be read, so it \
+                 takes no session carried there"
+            ),
+            "{}",
+            why_not(&none)
         );
     }
 
