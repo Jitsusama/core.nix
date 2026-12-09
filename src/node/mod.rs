@@ -8213,7 +8213,10 @@ fn full_for_a_carry(to: &str, most: u32, address: &str) -> String {
 /// ([`placement::full`]): by the live ones among `sessions` or what
 /// its node says it holds, the starts `loads` says were placed there
 /// since, and the most it declares or, failing that, its make
-/// `promised`.
+/// `promised`. It keeps none back for the person, which a granted
+/// session's start does on a machine booked for the person
+/// ([`placement::full_keeping`]), so such a start may be refused one
+/// short of this count.
 fn full_among(
     machines: &[facts::Machine],
     sessions: &[Session],
@@ -39929,11 +39932,40 @@ esac
             "refused before anything is kept: {acted}"
         );
         assert_eq!(carries_kept(&socket), Vec::<Value>::new(), "none is kept");
+        // The same council: the count is the sessions held and the
+        // starts this node placed there that its room doesn't show
+        // yet, and only the first was driven. A start placed a moment
+        // ago fills a room holding none, for the look and the act.
+        let placed = jiff::Timestamp::now();
+        shared.lock().starts.placed("tern", placed);
+        let none = last_look_beside(&shared, &[], holding(0)).await;
+        assert!(
+            none["choice"] == "nothing"
+                && none["why"]
+                    .as_str()
+                    .is_some_and(|said| said.starts_with(&left_out)),
+            "a start placed and not yet shown fills it: {none}"
+        );
+        let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
+        assert_eq!(
+            (&acted["refused"], &acted["kept"]),
+            (&json!(why), &json!(false)),
+            "and the act counts it too: {acted}"
+        );
+        shared.lock().starts.unplaced("tern", placed);
         let chose = last_look_beside(&shared, &[], holding(0)).await;
         assert_eq!(
             (&chose["choice"], &chose["to"]),
             (&json!("carry"), &json!("tern")),
             "with room for one more, it is chosen: {chose}"
+        );
+        // And the look tries the next machine, which one full room
+        // never empties.
+        let next = last_look_beside(&shared, &["osprey"], holding(1)).await;
+        assert_eq!(
+            (&next["choice"], &next["to"]),
+            (&json!("carry"), &json!("osprey")),
+            "past a full room the next is chosen: {next}"
         );
     }
 

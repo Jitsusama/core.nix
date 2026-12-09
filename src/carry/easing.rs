@@ -3288,6 +3288,10 @@ mod tests {
         };
         let mut easing = Easing::default();
         easing.gone.insert("s1".to_owned(), ago(60));
+        // One it chose that runs here no more isn't among those handed,
+        // so it isn't counted: our council on this sentence found the
+        // count held only where every one chosen was handed.
+        easing.gone.insert("s9".to_owned(), ago(60));
         let lines = looks(&mut easing, std::slice::from_ref(&waiting));
         assert_eq!(
             lines.last().expect("a line")["why"],
@@ -3313,23 +3317,32 @@ mod tests {
             asleep: false,
             ..cell("s1")
         };
-        let mut easing = Easing::default();
-        let mut made = json!({"at": ago(90).to_string(), "choice": "carry",
-                              "session": "s0", "to": "tern", "why": "skiff is over"});
-        acted(&mut made, &Ok(()));
-        easing.after_act(&made, ago(90));
-        easing.gone.insert("s1".to_owned(), ago(60));
-        let lines = looks(&mut easing, std::slice::from_ref(&waiting));
-        let chose = chosen(&lines);
-        assert!(
-            chose.iter().all(|&one| one == "nothing"),
-            "neither put to sleep nor carried: {chose:?}"
-        );
-        assert_eq!(
-            lines.last().expect("a line")["why"],
-            "no session on skiff is one a look may choose, each of the 1 it chose within \
-             the day being passed over"
-        );
+        // However its first carry went: our council on this rule (9
+        // December 2026) found the pin held only one that went well.
+        for how in ["went well", "was refused once kept"] {
+            let mut easing = Easing::default();
+            let mut made = json!({"at": ago(90).to_string(), "choice": "carry",
+                                  "session": "s0", "to": "tern", "why": "skiff is over"});
+            if how == "went well" {
+                acted(&mut made, &Ok(()));
+            } else {
+                refused_once_kept(&mut made);
+            }
+            easing.after_act(&made, ago(90));
+            easing.gone.insert("s1".to_owned(), ago(60));
+            let lines = looks(&mut easing, std::slice::from_ref(&waiting));
+            let chose = chosen(&lines);
+            assert!(
+                chose.iter().all(|&one| one == "nothing"),
+                "neither put to sleep nor carried, after one that {how}: {chose:?}"
+            );
+            assert_eq!(
+                lines.last().expect("a line")["why"],
+                "no session on skiff is one a look may choose, each of the 1 it chose within \
+                 the day being passed over",
+                "after one that {how}"
+            );
+        }
     }
 
     // Found on the person's laptop on 9 December 2026: its node only
@@ -3365,6 +3378,112 @@ mod tests {
              the day being passed over",
             "counted as passed over, as it was"
         );
+    }
+
+    // Our council on a look parking what it only chose (9 December
+    // 2026) found that test seeded the choice by hand, where a node
+    // that only looks tells its easing of each carry line as it stands,
+    // `would` true: told so, the look still holds its node to make no
+    // carry, and puts the session to sleep once it waits again.
+    #[test]
+    fn a_look_told_of_a_carry_it_only_would_make_still_parks_its_session() {
+        let mut easing = Easing::default();
+        let chose = looks_acted(
+            &mut easing,
+            &[cell("s1")],
+            (20, first_carry_ago()),
+            false,
+            |_| {},
+        );
+        let would = chose.last().expect("a line");
+        assert_eq!(
+            (&would["choice"], &would["session"], &would["would"]),
+            (&json!("carry"), &json!("s1"), &json!(true)),
+            "the look would carry s1, and its node made no carry"
+        );
+        let waiting = Cell {
+            asleep: false,
+            ..cell("s1")
+        };
+        let after = looks_acted(
+            &mut easing,
+            std::slice::from_ref(&waiting),
+            (first_carry_ago() - 1, 0),
+            false,
+            |_| {},
+        );
+        let first = after.first().expect("a line");
+        assert_eq!(
+            (&first["choice"], &first["sessions"]),
+            (&json!("sleep"), &json!(["s1"])),
+            "put to sleep as it waits again: {after:?}"
+        );
+        assert!(
+            after.iter().all(|line| line["choice"] != "carry"),
+            "and chosen to carry no more: {after:?}"
+        );
+    }
+
+    // The same council: no test handed a look one it only chose beside
+    // others. One it chose is none a later sleep says why of, and none
+    // the next carry takes: the look does as where it was handed none
+    // of them.
+    #[test]
+    fn one_a_look_only_chose_stands_aside_among_the_rest() {
+        let waiting = |id: &str| Cell {
+            asleep: false,
+            ..cell(id)
+        };
+        // s2 waits until a look puts it to sleep and then ends; s3
+        // waits anew once the readings after that sleep are in, with
+        // s1, chosen an hour since, the one session asleep beside it.
+        let mut easing = Easing::default();
+        easing.gone.insert("s1".to_owned(), ago(60));
+        let mut slept: Option<i64> = None;
+        let lines: Vec<Value> = (0..=20)
+            .rev()
+            .filter_map(|mins| {
+                let cells = match slept {
+                    None => vec![cell("s1"), waiting("s2")],
+                    Some(slept) if slept - mins >= ease::SETTLE.as_mins() => {
+                        vec![cell("s1"), waiting("s3")]
+                    }
+                    Some(_) => vec![cell("s1")],
+                };
+                let line = look_at(&short_realm(), &mut easing, &cells, &Ok(0), ago(mins))?;
+                if slept.is_none() && line["choice"] == "sleep" {
+                    slept = Some(mins);
+                }
+                Some(line)
+            })
+            .collect();
+        let sleeps: Vec<&Value> = lines
+            .iter()
+            .filter(|line| line["choice"] == "sleep")
+            .collect();
+        let [first, anew] = sleeps.as_slice() else {
+            panic!("two sleeps: {lines:?}");
+        };
+        assert_eq!(first["sessions"], json!(["s2"]));
+        assert_eq!(anew["sessions"], json!(["s3"]));
+        assert_eq!(
+            anew["why"],
+            Value::Null,
+            "no carry was weighed, the one asleep being one it chose"
+        );
+        // And with one asleep beside it that a look may choose, the
+        // carry takes that one.
+        let mut easing = Easing::default();
+        easing.gone.insert("s1".to_owned(), ago(60));
+        let lines = looks(&mut easing, &[cell("s1"), cell("s2")]);
+        let carried: Vec<&Value> = lines
+            .iter()
+            .filter(|line| line["choice"] == "carry")
+            .collect();
+        let [carried] = carried.as_slice() else {
+            panic!("one carry: {lines:?}");
+        };
+        assert_eq!(carried["session"], "s2");
     }
 
     #[test]
