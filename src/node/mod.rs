@@ -16030,9 +16030,9 @@ impl<S: Store> Shared<S> {
     /// fence at the least too, whatever it ran in: one that ran
     /// unfenced comes back fenced. Bringing it back is an agent's
     /// start, so while the person's stop of agents' starts stands, and
-    /// on a machine that holds no agent's start in a fence, as a Mac
-    /// whose node fences no held start, it isn't started again at all,
-    /// which the log alone says. One it failed at its start or after
+    /// on a machine that holds no agent's start in a fence, it isn't
+    /// started again at all, which the log alone says. One it failed
+    /// at its start or after
     /// is brought back by nobody, since a start asked may have landed.
     /// It carries on from this node's memory, for as long as any carry
     /// carried on waits ([`CARRIED_ON_WITHIN`]): a node stopped before
@@ -16091,7 +16091,9 @@ impl<S: Store> Shared<S> {
     /// Why this node carries no session of `quest` to `to` to ease
     /// itself, where a person took the quest back from `to` here
     /// (`mycelium unshare`) and gave it there by hand no more since, or
-    /// whether they did can't be told. A carry shares its quest with
+    /// whether they did can't be told, or stopped sharing the whole
+    /// quest here and nobody shared it here by name since. A carry
+    /// shares its quest by name, which lifts that stop, with
     /// the machine it goes to, and gives a room or a worker it to
     /// write, so this one, which nobody asked, would give again what
     /// the person took back. What it gives: what a person took back
@@ -16106,6 +16108,15 @@ impl<S: Store> Shared<S> {
     fn taken_back_from(&self, quest: &str, to: &str) -> Option<String> {
         let places = self.shares.as_ref()?;
         let machine = &self.machine;
+        // A person's stop of the whole quest keeps no time for any
+        // machine, and a carry's share step shares the quest by name,
+        // which lifts it: asked first, whichever machine it goes to.
+        if places.ledgers().unshared(quest) {
+            return Some(format!(
+                "a person stopped sharing {quest} here and nobody shared it here by name \
+                 since, so {machine} carries none of it to ease itself"
+            ));
+        }
         match places.taken_back(to, quest) {
             Ok(None) => None,
             Ok(Some(_)) if places.given_by_hand_since(to, quest) => None,
@@ -36729,6 +36740,131 @@ esac
             "given by hand since, it is carried there: {acted}"
         );
         assert_eq!(carries_kept(&socket).len(), 1, "and kept");
+    }
+
+    // A person's stop of a whole quest (`mycelium unshare QUEST`) keeps
+    // no time for any machine, and a carry's share step shares the
+    // quest by name, which lifts that stop. The node's own carry,
+    // which nobody asked, is refused before it is kept while the stop
+    // stands, whichever machine it goes to, and the stop stands after;
+    // shared here by name again, the quest is carried.
+    #[tokio::test]
+    async fn a_node_easing_itself_shares_no_quest_again_a_person_stopped_sharing() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (shared, _handover) = easing_a_room_beside_a_room(&socket).await;
+        let _stops = Stops(shared.stopped.clone());
+        let places = shared.shares.clone().expect("it shares quests");
+        let quest = "QEST-20261115-HARBOR";
+        places.ledgers().stop(quest).expect("a person stopped it");
+        let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
+        assert_eq!(
+            acted["refused"],
+            json!(
+                "a person stopped sharing QEST-20261115-HARBOR here and nobody shared it \
+                 here by name since, so skiff carries none of it to ease itself"
+            ),
+            "what a person stopped sharing stays stopped: {acted}"
+        );
+        assert_eq!(acted["kept"], json!(false), "refused before it is kept");
+        assert!(
+            !socket.with_file_name("carries.jsonl").exists(),
+            "nothing is kept"
+        );
+        assert_eq!(
+            held_in(&inboxes(&socket).join("HARBOR")),
+            Vec::<Value>::new(),
+            "and its session is told nothing"
+        );
+        assert!(
+            places.ledgers().unshared(quest),
+            "and the stop still stands"
+        );
+        places.offer(quest, &[]).expect("shared here by name again");
+        let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
+        assert_eq!(
+            acted["refused"],
+            Value::Null,
+            "shared by name since, it is carried: {acted}"
+        );
+        assert_eq!(carries_kept(&socket).len(), 1, "and kept");
+    }
+
+    // The same stop's other half: the look chooses no carry of a
+    // session whose quest a person stopped sharing here, rather than
+    // choose one its node refuses each time it is asked.
+    #[tokio::test]
+    async fn a_look_carries_no_session_of_a_quest_a_person_stopped_sharing() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let skiff = paid_room("skiff", &["remote", "big"]);
+        let tern = paid_room("tern", &["remote"]);
+        let (shared, _handover) = easing_a_room_beside(&socket, &parked_off(), (skiff, tern)).await;
+        over_its_processor(&socket);
+        let plain = |_: &mut facts::Machine| {};
+        let chose = last_look_beside(&shared, &[], plain).await;
+        assert_eq!(
+            (&chose["choice"], &chose["to"]),
+            (&json!("carry"), &json!("tern")),
+            "shared as it was, tern is chosen: {chose}"
+        );
+        let places = shared.shares.clone().expect("it shares quests");
+        let quest = "QEST-20261115-HARBOR";
+        places.ledgers().stop(quest).expect("a person stopped it");
+        let none = last_look_beside(&shared, &[], plain).await;
+        let why = none["why"].as_str().unwrap_or_default();
+        assert!(
+            none["choice"] == "nothing"
+                && why.contains(
+                    "a person stopped sharing QEST-20261115-HARBOR here and nobody shared \
+                     it here by name since, so skiff carries none of it to ease itself"
+                ),
+            "stopped, the look carries nothing of it, saying why: {none}"
+        );
+    }
+
+    // The taking back fails closed: where the time a person's taking
+    // back kept can't be read, the node's own carry is refused before
+    // it is kept and its look leaves that machine out, each saying
+    // that it can't be told, rather than give the quest there again.
+    #[tokio::test]
+    async fn a_node_easing_itself_carries_no_quest_where_a_taking_back_cant_be_told() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let skiff = paid_room("skiff", &["remote", "big"]);
+        let tern = paid_room("tern", &["remote"]);
+        let (shared, _handover) = easing_a_room_beside(&socket, &parked_off(), (skiff, tern)).await;
+        let _stops = Stops(shared.stopped.clone());
+        over_its_processor(&socket);
+        let places = shared.shares.clone().expect("it shares quests");
+        let quest = "QEST-20261115-HARBOR";
+        places.give_to_write("tern", quest).expect("given by hand");
+        places.take_back("tern", quest).expect("taken back by hand");
+        let kept = places.state.join("siblings").join("tern").join(quest);
+        fs::write(kept.join("taken-back"), "no time").expect("written over");
+        let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
+        let refused = acted["refused"].as_str().unwrap_or_default();
+        assert!(
+            refused.starts_with(
+                "whether QEST-20261115-HARBOR was taken back from tern here can't be told ("
+            ) && refused.ends_with("), so skiff carries none of it there to ease itself"),
+            "what can't be told is refused: {acted}"
+        );
+        assert_eq!(acted["kept"], json!(false), "refused before it is kept");
+        assert!(
+            !socket.with_file_name("carries.jsonl").exists(),
+            "nothing is kept"
+        );
+        let plain = |_: &mut facts::Machine| {};
+        let none = last_look_beside(&shared, &[], plain).await;
+        let why = none["why"].as_str().unwrap_or_default();
+        assert!(
+            none["choice"] == "nothing"
+                && why.contains(
+                    "whether QEST-20261115-HARBOR was taken back from tern here can't be told"
+                ),
+            "and the look leaves tern out, saying why: {none}"
+        );
     }
 
     // The same term's other half: where the look has another machine

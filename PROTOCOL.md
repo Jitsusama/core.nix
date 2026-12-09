@@ -5261,7 +5261,9 @@ unshared on that machine, which keeps a mark of it,
 share it there again, which the node's log says once a link, until
 `mycelium share` names it there or a carry from that machine shares
 it, which lifts the mark, as `mycelium share` does even where the
-quest's record isn't on that machine and it shares nothing. A carry
+quest's record isn't on that machine and it shares nothing; the
+carry a node makes to ease itself, which nobody asked, is refused
+before it is kept while the mark stands, and lifts none. A carry
 to that machine lifts no mark: what it hands over of the quest waits
 at the machine it left until the quest is shared there by name. The
 mark holds the quest's ledger as
@@ -8192,7 +8194,9 @@ session says of itself:
   is refused in the same words, with nothing kept. A room another's
   make booked, named in `agent-rooms`, still takes it in the agent
   fence, as it takes any session carried there; one the session's
-  own make booked sets it no such floor. Where `to`
+  own make booked sets it no such floor where `agent-rooms` names
+  it too, and takes none of the node's own carries where it
+  doesn't (see A Machine Easing Itself). Where `to`
   doesn't say `attended`, as a node too old to or one whose
   link's end measures alone, it is read as neither and the session
   is refused, as `tern keeps only the fence a carried session's
@@ -9062,20 +9066,25 @@ them, is refused before it is kept. Refused before it is kept too,
 its line saying `kept: false`, is every carry of a node that shares
 no quest, which reads no handover; every carry while the person's
 stop of agents' starts stands on this machine, or whether it stands
-can't be told, since that stop would refuse the start; and a carry of
+can't be told, since that stop would refuse the start; every carry
+of a quest a person stopped sharing here (`mycelium unshare QUEST`)
+and nobody shared here by name since, which its share step would
+share again; and a carry of
 a quest to a machine a person took it back from here and gave it by
 hand no more since, or where whether they did can't be told. Sharing
 gives a room or a worker the quest to write, as any carry does, and
 what a person took back from a machine stays back until a person
 gives it; a carry a person or a cell orders shares as it did. That
-is asked as the carry is chosen, and of the taking back `mycelium
-unshare` keeps alone: a quest taken back once its carry is kept is
+is asked as the carry is chosen, and of the stop and the taking back
+`mycelium unshare` keeps alone: a quest taken back once its carry is kept is
 still given by it, and one a person narrowed to read there is given
 to write, as by any carry. The look leaves out, for an unfenced
 session, a machine that would refuse its start in the agent fence,
 and for any session a machine its quest was taken back from and a
 room made for one asker that agent-rooms doesn't name, and tries the
-next; it chooses no carry while the stop of agents' starts stands.
+next; it leaves out every machine for a session whose quest a person
+stopped sharing here, and chooses no carry while the stop of agents'
+starts stands.
 The room a session's own make booked is such a room: the node asks
 the start as itself, which that make wasn't for, so its carry there
 is refused before it is kept too.
@@ -9091,8 +9100,8 @@ here by the same node and asked to go on, where any carried-on
 carry's would be: in the agent fence at the least, whatever it ran
 in. Bringing it back is an agent's start too, so it isn't brought
 back while the person's stop of agents' starts stands, nor on a
-machine that holds no agent's start in a fence, as a Mac whose node
-fences no held start; the log alone says so. One whose carry failed
+machine that holds no agent's start in a fence; the log alone says
+so. One whose carry failed
 at its start or after is brought back by nobody, since a start asked
 may have landed: a stop made once the carry was kept fails it there,
 as does a start `to` refuses.
@@ -14661,10 +14670,11 @@ record read only from the harness's own state. Anything that can't be
 read refuses, as on a Mac itself, and each start let through is told
 in the node's log with who asked, their quests, what it declared, its
 folder and its program. A carry to a Mac whose node doesn't say
-`fences_held`, ordered or made by a node easing itself, is refused
-before any session ends unless the session claims and has shown no
-fence and was never seen stricter, and the
-Mac's `none` fence is still judged as firm as here. The person's start is
+`fences_held` is refused before any session ends: one ordered,
+unless the session claims and has shown no fence and was never seen
+stricter, and the Mac's `none` fence is still judged as firm as
+here; one a node makes to ease itself, always, since the node asks
+its start in the agent fence at the least. The person's start is
 relayed as theirs, but a machine no person works at, or one where the
 link's end can't be named, judges it an agent's, unless that machine is
 a worker that keeps which one made it and its link's end says that one
