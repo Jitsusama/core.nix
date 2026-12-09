@@ -16,6 +16,10 @@ by its deadline:
   line says Normal and the cell's newest line is scrolled away, and after
   it turns as far on that line is shown again, which takes the portal
   asking kitty for the mouse and kitty telling it of the wheel;
+- after wlrctl clicks on one of the lines the cell numbered, V and y put
+  that numbered line on the clipboard, and after a click a few rows lower
+  they put there a line the cell numbered higher, which takes kitty telling
+  the portal of a button and the portal putting Normal's cursor under it;
 - after Shift+Escape the portal's line says Normal, which takes kitty
   sending the chord as the portal reads it;
 - after a search, V and y the desktop's clipboard holds the line searched
@@ -121,6 +125,7 @@ opening to its close, each step standing on the screen the last one left.
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -362,6 +367,14 @@ CTRL_E = ("-M", "ctrl", "e", "-m", "ctrl")
 # a few of kitty's rows.
 OVER = ("400", "300")
 TURN = "60"
+# Further than the screen is wide or high, which takes the pointer to its
+# corner from wherever it was, and how far under a first click a second is:
+# a few of kitty's rows too.
+CORNER = ("-5000", "-5000")
+LOWER = "72"
+# A line the cell numbered, as V and y take it: its number, and the same
+# number where the line ends.
+NUMBERED = re.compile(r"(\d+)  the gate reads the room and says what it found, line \1")
 # The cell's last line, as the window shows it.
 NEWEST = "~/src/core.nix  opus  41%  38 cents"
 # The lines his editor keeps over and under its cursor, as the view does.
@@ -595,8 +608,37 @@ def by_the_wheel(desk: Desk, pictures: Path) -> None:
     pointer("scroll", TURN, "0")
     held(lambda: shows(NEWEST), "the wheel turned on hadn't scrolled to the newest line again")
     shot(pictures, "1b-the-wheel-turned-on")
+    by_a_click(desk, pictures)
     press("i")
     held(lambda: opens(CELL), "i hadn't given the cell its keys back")
+
+
+def clicked_on() -> int:
+    """Give the number of the cell's line on the clipboard, or 0 where none it numbered is."""
+    numbered = NUMBERED.fullmatch(clipboard().strip())
+    return int(numbered.group(1)) if numbered else 0
+
+
+def by_a_click(desk: Desk, pictures: Path) -> None:
+    """Click on a line the cell numbered and on one lower, and yank the line under each."""
+    held, opens = desk.held, desk.opens
+    pointer("move", *CORNER)
+    pointer("move", *OVER)
+    pointer("click")
+    press("V")
+    held(lambda: opens(LINES), "V hadn't selected the line clicked on")
+    shot(pictures, "1c-a-click-capital-v")
+    press("y")
+    held(lambda: clicked_on() > 0, "the line clicked on, one the cell numbered, wasn't yanked")
+    first = clicked_on()
+    pointer("move", "0", LOWER)
+    pointer("click")
+    press("V")
+    held(lambda: opens(LINES), "V hadn't selected the line of the click lower down")
+    shot(pictures, "1d-a-click-lower-capital-v")
+    press("y")
+    held(lambda: clicked_on() > first, f"a click lower than line {first}'s hadn't gone under it")
+    held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
 
 
 def through_the_keys(desk: Desk, pictures: Path) -> None:
