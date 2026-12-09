@@ -144,6 +144,15 @@ pub trait Dial: Send + Sync + 'static {
     fn lasting(&self) -> Option<String> {
         None
     }
+
+    /// Whether the way keeps the name its machine says
+    /// ([`Dial::machine`]), though no link may have said one yet: a
+    /// way that does names its machine from its first hello on, so
+    /// its node can see a link over it stand, and one that doesn't
+    /// never names it.
+    fn names(&self) -> bool {
+        self.machine().is_some() || self.lasting().is_some()
+    }
 }
 
 /// A machine reached over SSH, whose end of the link is `mycelium link`
@@ -362,6 +371,10 @@ impl Dial for Ssh {
 
     fn machine(&self) -> Option<String> {
         self.named.as_ref().and_then(|named| named.get().cloned())
+    }
+
+    fn names(&self) -> bool {
+        self.named.is_some()
     }
 }
 
@@ -693,6 +706,13 @@ impl Dial for Way {
         match self {
             Self::Ssh(ssh) => ssh.lasting(),
             Self::Program(program) => program.lasting(),
+        }
+    }
+
+    fn names(&self) -> bool {
+        match self {
+            Self::Ssh(ssh) => ssh.names(),
+            Self::Program(program) => program.names(),
         }
     }
 }

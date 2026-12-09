@@ -460,22 +460,27 @@ impl Budget {
     }
 
     /// The wait a way to `machine` has before it is dialled again,
-    /// where it would wait `wait` undrawn: drawn evenly from `least`,
-    /// or `wait` where that is less, up to `wait`. Where the node
-    /// keeps more ways than one, the most it draws up to is no less
-    /// than `least` and a window as wide as it takes every node that
-    /// dials the machine to reach it [`FAR_STARTS_A_SECOND`] a second
-    /// together: the node counts those as its own ways and one more,
-    /// since each of the machines it dials is dialled by the others
-    /// and by what made them. A machine a window watches is drawn no
-    /// such window, the person's own seat going ahead of the sum.
-    /// The whole of `wait` where the budget draws nothing.
+    /// where it would wait `wait` undrawn: drawn evenly from half of
+    /// `wait`, or from `least`, which every wait keeps, where that
+    /// is more, up to `wait`. Where the node keeps more ways than
+    /// one, the most it draws up to is no less than `least` and a
+    /// window as wide as it takes every node that dials the machine
+    /// to reach it [`FAR_STARTS_A_SECOND`] a second together: the
+    /// node counts those as its own ways and one more, since each
+    /// of the machines it dials is dialled by the others and by what
+    /// made them. The window is laid on `least` and never on the
+    /// half: laid there, as it was for one change of 9 December
+    /// 2026, a node of 55 ways drew a wait of eight seconds up to
+    /// 15.2, past the whole of it. A machine a window watches is
+    /// drawn no such window, the person's own seat going ahead of
+    /// the sum. The whole of `wait` where the budget draws nothing.
     #[must_use]
     pub fn drawn(&self, machine: &str, least: Duration, wait: Duration) -> Duration {
         let Some(part) = &self.0.part else {
             return wait;
         };
-        let least = least.min(wait);
+        let kept = least.min(wait);
+        let least = (wait / 2).max(kept);
         let ways = self.paced().ways;
         let window = if ways < 2 || self.watched(machine).is_some() {
             Duration::ZERO
@@ -483,7 +488,7 @@ impl Budget {
             let diallers = u32::try_from(ways).map_or(u32::MAX, |ways| ways.saturating_add(1));
             Duration::from_secs(1) * diallers / FAR_STARTS_A_SECOND
         };
-        let most = wait.max(least + window);
+        let most = wait.max(kept + window);
         least
             + most
                 .saturating_sub(least)

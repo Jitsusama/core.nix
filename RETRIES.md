@@ -52,9 +52,13 @@ it to its sshd inside about two seconds.
    `REDIAL_MOST`; joins 30 s). A link draws from 2 s (`REDIAL_FIRST`) where
    that is more than half, since what its last dial started is always
    given that long to end. Drawn so, a machine that stays down is dialled
-   a third oftener than its waits say, as a mean. Head 2 drew every wait
-   up to a minute from 2 s, so a way at the cap was dialled every 31 s as
-   a mean, about twice as often as its waits said (council 000041). The
+   a third oftener than its waits say, as a mean. The window a node of
+   many ways draws across (rule 10) is laid on the 2 s and never on the
+   half: for one change it lay on the half, and a node of 55 ways drew a
+   wait of 8 s up to 15.2 s, past the whole (council 000001). Head 2 drew
+   every wait up to a minute from 2 s, so a way at the cap was dialled
+   every 31 s as a mean, about twice as often as its waits said (council
+   000041). The
    wait after is doubled from the whole and never from the part drawn. No
    two loops share a fixed tick.
 3. «THE NETWORK IS BACK» SPREADS, IT DOES NOT FIRE. The hurry marks the way
@@ -310,11 +314,28 @@ case, and none of it by knowing who asks:
    number (KP0L6A f00e2740): the 27 that hung that day and 4 in flight
    fit, so the living ways are never made to wait behind the hung, and
    the worst is 2 GiB. A dozen, reasoned from memory alone, would have
-   held 17 of the 29 that answered four minutes. WEIGHED AGAIN once a
-   connect bound of 13 s is live at home: a dial that hangs before the
-   far banner then ends in 13 s and not four minutes, and the number
-   comes down toward a dozen on a count read at home. Its limits: a way
-   that names no machine is counted 30 s, since the node can't see its
-   link stand; a named one is counted five minutes at the most; a turn
-   asked at the socket is not counted, since the node can't see a
+   held 17 of the 29 that answered four minutes. WHERE THAT SHAPE STOPS
+   (KP0L6A 6b0f76c7): once more ways hang at once than 32 less the 4 in
+   flight, 28, every way not yet dialled waits behind the hung until one
+   ends, a living one among them, and a machine a window watches only
+   goes first of those that wait. A home of sixty ways whose every dial
+   hangs has 32 out and 28 waiting the four minutes a hung tunnel ran
+   that day, and five minutes at the most (a dial is counted no
+   longer). The margin over that day's 27 is one. WHAT ENDS IT is a
+   bound on the dial itself: a provider's program that gives up a tunnel
+   bringing no greeting within 13 s (9R6RA6 9f73010b: twice the slowest
+   of 59 dials measured with sixty redialling at once, 6.11 s) has a
+   hung dial end in 13 s, so a way waits behind the hung for seconds. It
+   bounds the wait for the greeting alone: a tunnel that greeted and
+   then stalled ran 25 s. The number is WEIGHED AGAIN once that bound is
+   live at home, down toward a dozen on a count read at home. Its
+   limits: a way is counted until its hello or its end whether or not a
+   link has said its machine's name yet, five minutes at the most; for
+   one change it was counted so only once named, which no way is on a
+   node just started, so there the 32 held nothing (council 000001). A
+   way that keeps no name, as a destination a node is started with, is
+   counted 30 s, since the node can't see its link stand, and one of its
+   links that stands is still counted those 30 s. A far end that says
+   hello under another name than its way keeps is counted five minutes.
+   A turn asked at the socket is not counted, since the node can't see a
    window's program; ending a dial early is a rule of its own, not made.
