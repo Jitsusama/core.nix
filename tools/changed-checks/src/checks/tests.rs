@@ -131,6 +131,25 @@ fn a_big_idle_builder_evaluates_eight_at_once() {
 }
 
 #[test]
+fn a_room_of_many_cores_evaluates_a_chunk_for_each_four_up_to_twenty_four() {
+    assert_eq!(
+        at_once(96, 345 << 30, true),
+        24,
+        "a room of 96 cores with memory to spare didn't take a place for each four"
+    );
+    assert_eq!(
+        at_once(256, 2 << 40, true),
+        24,
+        "a machine larger than any measured took more than the most"
+    );
+    assert_eq!(
+        at_once(96, 108 << 30, true),
+        18,
+        "a room whose session may hold 108 GiB took more than that has room for"
+    );
+}
+
+#[test]
 fn the_scarcer_of_cores_and_memory_sets_how_many() {
     assert_eq!(at_once(32, 24 << 30, true), 4);
     assert_eq!(at_once(12, 122 << 30, true), 3);

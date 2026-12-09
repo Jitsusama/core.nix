@@ -53,7 +53,7 @@ fn readings(proc: &Path, cgroups: &Path) -> Vec<String> {
 }
 
 /// This process's cgroup, as `/proc/self/cgroup`'s unified line names it.
-fn own_cgroup(proc: &Path) -> Option<PathBuf> {
+pub fn own_cgroup(proc: &Path) -> Option<PathBuf> {
     let text = fs::read_to_string(proc.join("self").join("cgroup")).ok()?;
     text.lines()
         .find_map(|line| line.strip_prefix("0::"))

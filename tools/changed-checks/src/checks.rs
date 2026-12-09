@@ -36,9 +36,14 @@ pub const AT_ONCE: usize = 2;
 /// two halves side by side take this each. The lent builder, with
 /// 32 cores and 125 GB nearly all free, evaluated two at a time for a
 /// median of 8 minutes a side on 5 November, four fifths of a whole run,
-/// while its build took under 2; core's 21 chunks a side go in three turns
-/// of eight.
-const AT_ONCE_MOST: usize = 8;
+/// while its build took under 2, and has taken eight since, one for each
+/// four of its cores. Eight was the most on any machine until 9 December,
+/// when a room of 96 cores took eight too: gates there evaluated 702 to
+/// 748 checks in 282 to 321 s, each chunk waiting its turn at one of eight
+/// places, and a tree whose base went beside it, sharing the eight, took
+/// 569 to 587 s. Twenty-four is a place for each four of
+/// that room's cores; no machine with more has been measured.
+const AT_ONCE_MOST: usize = 24;
 
 /// The cores one evaluation is given room for. Each keeps about one busy,
 /// and the rest are left to the builds beside it.
@@ -51,7 +56,8 @@ const MEMORY_EACH: u64 = 6 << 30;
 /// How many chunks to evaluate at once on a machine with these cores and
 /// this much memory available. On a builder made for the run, as many as
 /// both have room for, between `AT_ONCE` and `AT_ONCE_MOST`: the lent
-/// builder takes eight. On the person's own machine, `AT_ONCE` however much
+/// builder takes eight, and a room of 96 cores twenty-four where the
+/// session it runs in may hold that many. On the person's own machine, `AT_ONCE` however much
 /// is free, since its cores are shared with everything else there: on
 /// 7 November a run given room for four on a 16-core machine with 35 GB
 /// free had three evaluating as its CPU pressure reached 40%, nearly all of
@@ -92,21 +98,29 @@ const MEMINFO: &str = "CHANGED_CHECKS_MEMINFO";
 const CORES: &str = "CHANGED_CHECKS_CORES";
 
 /// This machine's cores, and the bytes of memory `/proc/meminfo` says are
-/// available, or none. `CHANGED_CHECKS_MEMINFO` names the file read in its
-/// place and `CHANGED_CHECKS_CORES` gives the cores counted in the
-/// machine's, so a test of what a machine has room for stands apart from
-/// the machine it runs on.
+/// available, or none, or what the groups this process runs in leave it
+/// where that is less (`bounded.rs`). `CHANGED_CHECKS_MEMINFO` names the
+/// file read in its place, which then stands for all there is, no group
+/// read beside it, and `CHANGED_CHECKS_CORES` gives the cores counted in
+/// the machine's, so a test of what a machine has room for stands apart
+/// from the machine it runs on.
 pub fn room_here() -> (usize, u64) {
     let cores = std::env::var(CORES)
         .ok()
         .and_then(|cores| cores.parse().ok())
         .unwrap_or_else(|| thread::available_parallelism().map_or(0, std::num::NonZero::get));
-    let meminfo = std::env::var_os(MEMINFO).map_or_else(|| "/proc/meminfo".into(), PathBuf::from);
+    let named = std::env::var_os(MEMINFO);
+    let left = if named.is_some() {
+        None
+    } else {
+        crate::bounded::left_here()
+    };
+    let meminfo = named.map_or_else(|| "/proc/meminfo".into(), PathBuf::from);
     let available = fs::read_to_string(meminfo)
         .ok()
         .and_then(|text| available(&text))
         .unwrap_or(0);
-    (cores, available)
+    (cores, left.map_or(available, |left| left.min(available)))
 }
 
 /// The bytes `/proc/meminfo`'s `MemAvailable` line says, or none.

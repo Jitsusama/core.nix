@@ -32,8 +32,9 @@
 //! reads, such as `flake.lock`, touches them all.
 //!
 //! The checks are evaluated a few dozen at a time, in a nix eval each, a VM
-//! test counting four, two evaluations at once, or up to eight on a builder
-//! with the cores and memory for them (`checks.rs` says why, `costs.rs`
+//! test counting four, two evaluations at once, or up to twenty-four on a
+//! builder with the cores and memory for them (`checks.rs` says why,
+//! `bounded.rs` reads what memory its session may hold, `costs.rs`
 //! cuts them smaller where this machine's last runs found them costly, and
 //! `evaluating.rs` evaluates them), rather than all in one, which held
 //! every check at once and reached 24 GB on a machine many sessions
@@ -83,6 +84,7 @@
 
 mod alone;
 mod beside;
+mod bounded;
 mod building;
 mod by_tree;
 mod carry;

@@ -66,7 +66,8 @@ const OWN: u64 = 7_000;
 
 /// The parts an evaluation's known cost is cut into at least, so that
 /// no one chunk holds much more than a place's fair share of it: four
-/// for each of the eight places a builder evaluates at once.
+/// for each of the eight places a builder of 32 cores evaluates at once,
+/// and still more parts than the twenty-four places a room of 96 takes.
 const PARTS: u64 = 32;
 
 /// The least cost a chunk is cut down to, in milliseconds. Below this
