@@ -556,3 +556,9 @@ areas sharing one would hide one from a reader:
   it goes to takes. The steer says that machine's own line, as its
   record declares it, and "unsaid" where it declares none, whatever
   whoever asked the carry said of it.
+- `doubled.rs`: a quest more than one living session works on at
+  once. Each of their cells and forages names the others' ids, one
+  ended or parked is none of them, and the purpose is served on one
+  forage alone, the one that declares a subject or else the least by
+  machine and id, the others naming whose they borrow; it moves as
+  presence does.

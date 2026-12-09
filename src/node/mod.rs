@@ -30189,6 +30189,8 @@ mod tests {
     mod joined_there;
     // And the window a join here says a session elsewhere is in.
     mod windows_joined;
+    // And a quest more than one living session works on at once.
+    mod doubled;
     // And the node's lock, free while a fold reads the day's messages.
     mod fold_unlocked;
     mod from_demand;
