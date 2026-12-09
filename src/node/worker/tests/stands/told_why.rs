@@ -718,3 +718,31 @@ async fn a_lead_a_session_read_answers_to_is_checked_though_the_reading_is_short
     }
     assert_eq!(says("unchecked"), 0, "and the log says none was");
 }
+
+// Council 000080 (F1, F9 and F15): where the orchestrator a seat
+// named is the only cell the book names for its hold, the notice
+// gave the session's word as its one ground, so the reader that is
+// its hold's starter by the node's own record could not tell that
+// from an orchestrator the book never heard of. One cell is told,
+// once, and the notice says the book names it too.
+#[tokio::test(start_paused = true)]
+async fn a_lead_that_is_the_books_only_cell_is_told_the_book_names_it_too() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    started_alone(&shared, "LEAD01");
+    hangs_up(&shared, &holdings, Some("LEAD01"));
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
+    assert_eq!(to, ["peer.lead01"], "the one cell, once");
+    assert!(
+        said[0].1.contains(
+            "and so is the orchestrator it named, whom this is told; the book of starts, \
+             this node's own record, names that address for its hold too."
+        ),
+        "the notice says both its grounds: {}",
+        said[0].1
+    );
+}

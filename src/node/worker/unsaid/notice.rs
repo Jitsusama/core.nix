@@ -300,4 +300,25 @@ mod tests {
              may be its own earlier one, answered to its address."
         );
     }
+
+    // Council 000080 (F2, F8, F14 and F18): a fence passes a room's
+    // session no `MYCELIUM_HELD`, read unset in a room's own
+    // session, so the reader the hold tells apart there had nowhere
+    // to read its hold: its node answers it, which the notice now
+    // names. And it said such a reader reads of no other cell's
+    // connection, more than a shared hold shows (F3, F13 and F19):
+    // two cells one program runs share a hold.
+    #[test]
+    fn a_reader_on_a_room_is_told_where_its_node_says_its_hold() {
+        let said = of_itself("5e551011");
+
+        for part in [
+            "its own earlier one or that of another session its hold ran, which may be \
+             another cell's;",
+            "A reader there reads its own hold in `MYCELIUM_HELD` or, on a room, where a \
+             fence passes it none, as the id of the record `mycelium holds` prints first.",
+        ] {
+            assert!(said.contains(part), "it says {part:?}: {said}");
+        }
+    }
 }
