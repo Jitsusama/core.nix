@@ -165,6 +165,9 @@ struct Held {
     /// The sessions whose presence file is given up unread: a reading
     /// leaves each out and stays whole, saying it left one out.
     given_up: BTreeSet<String>,
+    /// The targets a message to any of which is refused for now, as
+    /// a disk that refuses a write for a while does.
+    untold: BTreeSet<String>,
     /// The messages filed straight to their day, never told of.
     filed: BTreeSet<String>,
     /// How many times a message has been read.
@@ -449,6 +452,14 @@ impl Memory {
             .iter()
             .map(|session| (*session).to_owned())
             .collect();
+    }
+
+    /// Has each message put that is to any of `targets`, as its `to`
+    /// writes them (`@OAR001`), be refused from here on, as a disk
+    /// that refuses a write for a while does, every other still
+    /// kept. With none named, each is kept again.
+    pub fn refuse_messages_to(&self, targets: &[&str]) {
+        self.held().untold = targets.iter().map(|target| (*target).to_owned()).collect();
     }
 
     /// Has the presence of each of `sessions` read as none from here
@@ -894,6 +905,12 @@ impl Store for Memory {
         held.messages_put += 1;
         if held.messages.contains_key(id) {
             return Ok(false);
+        }
+        let to = body["to"].as_array().into_iter().flatten();
+        if (to.filter_map(Value::as_str)).any(|to| held.untold.contains(to)) {
+            return Err(io::Error::other(format!(
+                "the message {id:?} is to a target a test has refused"
+            )));
         }
         // As the folders keep one: no message says a session.
         let mut body = body.clone();
