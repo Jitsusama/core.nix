@@ -302,7 +302,10 @@ fn a_journal_read_in_part_keeps_its_openings_beside_why() {
 fn each_opening_s_time_until_it_could_be_used_is_read_beside_its_time_on_screen() {
     // The first two as the shell's journal held an opening's lines on
     // 5 December 2026, the second's cut short past its colon and ending
-    // as one does that names the stall it was usable only after.
+    // as one does that names the stall it was usable only after: that
+    // stall over 100 ms in, usable from then, and a longer one long
+    // after. The third's head names the stall it waited out and says he
+    // acted in it, as modules/quickshell/tests/pacing.qml holds it.
     let stdout = "1796512362.1 main quickshell-hands-over[799048]:   INFO qml: launcher: \
                   opening presented 32 ms from the chord; 2 frames at 120 Hz from its \
                   swap to the screen (swapped 516943817.5, shown 516943834.1 monotonic \
@@ -313,9 +316,12 @@ fn each_opening_s_time_until_it_could_be_used_is_read_beside_its_time_on_screen(
                   1796512604.2 main quickshell-hands-over[799048]: launcher: opening \
                   presented 28 ms from the ask\n\
                   1796512604.4 main quickshell-hands-over[799048]: launcher: opening \
-                  usable 190 ms from the ask, its longest stall 48 ms, 142 ms in: x; \
+                  usable 100 ms from the ask, its longest stall 48 ms, 342 ms in: x; \
                   usable only after a stall of 40 ms begun 60 ms in, he having acted 75 \
                   ms in: searching 30\n\
+                  1796512650.4 main quickshell-hands-over[799048]: launcher: opening \
+                  usable 256 ms from the ask, its longest stall 200 ms, 56 ms in, he \
+                  having acted 190 ms in: filling 190\n\
                   1796512700.0 main quickshell-hands-over[799048]: launcher: opening \
                   usable soon\n\
                   1796512701.0 main quickshell-hands-over[799048]: launcher: opening \
@@ -328,7 +334,7 @@ fn each_opening_s_time_until_it_could_be_used_is_read_beside_its_time_on_screen(
     );
     assert_eq!(
         (read.usable, read.untold.len(), read.over),
-        (vec![241.0, 190.0], 0, 0),
+        (vec![241.0, 100.0, 256.0], 0, 0),
         "a usable time wasn't read from its line's head, from the chord or the ask, or \
          a line saying no time, or a presented one, was"
     );
