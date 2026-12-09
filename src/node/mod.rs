@@ -25613,6 +25613,8 @@ mod tests {
     mod lent;
     // And who a link's end says asked for a quest.
     mod named;
+    // And who a room keeps as having asked a start relayed to it.
+    mod who_asked;
     // And a line that reached nobody.
     mod nowhere;
     // And a review asked elsewhere than GitHub, fed as GitHub's is.

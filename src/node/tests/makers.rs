@@ -58,7 +58,7 @@ pub(super) fn a_room(dir: &Path, keeps: Keeps, attended: bool) -> (Shared<Memory
 }
 
 /// `fenced`, declaring no fence.
-fn declaring_none(fenced: &Start) -> Start {
+pub(super) fn declaring_none(fenced: &Start) -> Start {
     Start {
         work: work(vec![Need::Machine("skiff".to_owned())]),
         ..fenced.clone()

@@ -204,6 +204,10 @@ areas sharing one would hide one from a reader:
   here or a far end, a group's and the node's own are never told; a
   sender is told once a minute, of every line; and a line passed over
   at a bound is said in the log.
+- `who_asked.rs`: who a room keeps as having asked a start relayed to
+  it. What its maker's node says is kept only of a relay the room
+  reads for itself as its maker's, whoever works there, and of no
+  other; one it can't read costs the start that word alone.
 - `named.rs`: who a link's end says asked for a quest. The node's log
   names that machine and session beside the end only where the asker
   is a link's end, never a session, each cut to one line, on thirty

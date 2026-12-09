@@ -43,14 +43,23 @@ async fn skiff_asking_tern(dir: &Path, store: &Memory, holds: &[&str]) -> Shared
     };
     skiff.declared = dir.join("declared.json");
     fs::write(&skiff.declared, serde_json::to_vec(&here).expect("JSON")).expect("declared");
-    let mut tern = reaching_basin("tern", false, true);
-    let said = tern.declared.get_or_insert_with(Declared::default);
-    said.fence = Some(fencing_agents());
+    let tern = tern_fencing_agents();
     let began = |held: &&str| Ok(Response::Started(began_on_tern(dir, held)));
     let answers = holds.iter().map(began).collect();
     linked_to_one_answering((&skiff, store), dir, tern, answers).await;
     skiff.lock().state.set_sessions(vec![asker()]);
     skiff
+}
+
+/// Tern as its stand-in says it is: reaching basin with room, and
+/// fencing agents as skiff does.
+fn tern_fencing_agents() -> facts::Machine {
+    let mut tern = reaching_basin("tern", false, true);
+    let said = tern
+        .declared
+        .get_or_insert_with(crate::declared::Declared::default);
+    said.fence = Some(fencing_agents());
+    tern
 }
 
 /// The session of the cell on [`QUEST`] that asks, present on skiff.
@@ -84,6 +93,165 @@ async fn asked_of_tern(skiff: &Shared<Memory>, command: &[&str], person: bool) -
         (by, Some("s-asker".to_owned()))
     };
     skiff.counted(by, asked, 0, Whither::Placed, None).await
+}
+
+/// Takes the place of tern's stand-in in `dir`, once skiff is linked
+/// to it ([`skiff_asking_tern`]): a node that says the same of its
+/// machine and answers every start relayed to it as begun, each under
+/// a hold of its own, keeping each start as its line said it. The
+/// starts kept, in the order they were relayed.
+fn tern_keeping_what_it_is_asked(dir: &Path) -> Arc<Mutex<Vec<Value>>> {
+    let (socket, beside) = (dir.join("tern.sock"), dir.join("tern.next"));
+    let listener = UnixListener::bind(&beside).expect("the stand-in node listens");
+    // Renamed over the first stand-in's, so no ask finds none there.
+    fs::rename(&beside, &socket).expect("it takes the first stand-in's place");
+    let kept = Arc::new(Mutex::new(Vec::new()));
+    let (keeps, folder) = (kept.clone(), dir.to_owned());
+    let measured: Reply = Ok(Response::Machine(Box::new(tern_fencing_agents())));
+    tokio::spawn(async move {
+        while let Ok((stream, _)) = listener.accept().await {
+            let (reading, mut writing) = stream.into_split();
+            let Ok(Some(line)) = BufReader::new(reading).lines().next_line().await else {
+                continue;
+            };
+            let reply = match serde_json::from_str::<Request>(&line) {
+                Ok(Request::Machine) => measured.clone(),
+                Ok(Request::Relayed { .. }) => {
+                    let said: Value = serde_json::from_str(&line).expect("its line is JSON");
+                    let mut kept = keeps.lock().expect("no test panicked holding it");
+                    kept.push(said["Relayed"]["start"].clone());
+                    let held = format!("5e55aa{:02x}", kept.len());
+                    Ok(Response::Started(began_on_tern(&folder, &held)))
+                }
+                _ => Err("the stand-in node answers nothing else".to_owned()),
+            };
+            let mut said = serde_json::to_string(&reply).expect("a reply");
+            said.push('\n');
+            let _ = writing.write_all(said.as_bytes()).await;
+        }
+    });
+    kept
+}
+
+/// A sprout's seed as its command hands it to its session, saying its
+/// words, its link and what a node told it after.
+const SEED: &str = r#"QUEST_WORKFLOW_SPROUT={"v":1,"words":"heavily review","link":"https://chat.example/p1","told":"begin"}"#;
+
+/// The SHA-256 of [`SEED`]'s words, a line feed and its link, as
+/// `printf 'heavily review\nhttps://chat.example/p1' | sha256sum`
+/// says it: the vector the harness's half checks its own hash by, so
+/// the two agree byte for byte.
+const SEED_HASH: &str = "2d4e34fa01dac9da68d6b7d7fba42b81ec407b0ad5529f7e4672940348cc09de";
+
+/// A seed that says its words and no link, as a sprout of words does.
+const WORDS_ALONE: &str = r#"QUEST_WORKFLOW_SPROUT={"v":1,"words":"heavily review"}"#;
+
+/// The SHA-256 of [`WORDS_ALONE`]'s words and a line feed, as
+/// `printf 'heavily review\n' | sha256sum` says it.
+const WORDS_ALONE_HASH: &str = "6e0e200db52fb55b83ac85a06452048a660a4d37c023187b910eac73fbfdaea9";
+
+/// A seed that says its link and no words, as a sprout of a link does.
+const LINK_ALONE: &str = r#"QUEST_WORKFLOW_SPROUT={"v":1,"link":"https://chat.example/p1"}"#;
+
+/// The SHA-256 of a line feed and [`LINK_ALONE`]'s link, as
+/// `printf '\nhttps://chat.example/p1' | sha256sum` says it.
+const LINK_ALONE_HASH: &str = "8a3ff054280d3658f5ceaeac6a85d37ff3943928b586a315230916a2b3187edc";
+
+/// What `skiff`'s node answers a start of `command` pinned to tern,
+/// asked as [`asked_of_tern`] asks one, where the ask itself says
+/// `asked` of who asked it, as a client's line may say anything.
+async fn asked_of_tern_saying(
+    skiff: &Shared<Memory>,
+    command: &[&str],
+    person: bool,
+    asked: &Value,
+) -> Reply {
+    let start = Start {
+        work: work(vec![Need::Machine("tern".to_owned())]),
+        command: command.iter().map(|&word| word.to_owned()).collect(),
+        ..start_of_skiff()
+    };
+    let mut said = serde_json::to_value(&start).expect("a start is JSON");
+    said["asked"] = asked.clone();
+    let start = serde_json::from_value(said).expect("a start reads, whatever it says there");
+    let by = if person {
+        (By::Person, None)
+    } else {
+        let by = By::Agent(crate::declared::Kind::None);
+        (by, Some("s-asker".to_owned()))
+    };
+    skiff.counted(by, start, 0, Whither::Placed, None).await
+}
+
+// A harness cell's ask, 8 December 2026: three times that day the
+// person typed a sprout at their own shell, each made a seat on a
+// room, and each seat's finished work was held for a second yes: its
+// harness takes the words a session is handed as nobody's, since
+// whoever starts it can set them, and no node said who asked. The
+// node that counts a start at its own socket says it to the machine
+// it relays the start to: the person or the cell, when, and a hash of
+// the seed's words and link, so a session told who asked can tell the
+// seed it was handed is the one asked. It is this node's reading and
+// never its asker's word: what an ask says there is dropped.
+#[tokio::test]
+async fn a_start_sent_afar_says_who_asked_it_as_this_node_read_and_never_as_the_ask_says() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = skiff_asking_tern(dir.path(), &store, &[]).await;
+    let relayed = tern_keeping_what_it_is_asked(dir.path());
+    let sprout = ["env", SEED, "pi"];
+    let before = jiff::Timestamp::now().as_millisecond();
+    started_on_tern(&skiff, &sprout, true).await;
+    started_on_tern(&skiff, &sprout, false).await;
+    // An ask that says the person asked it, of words of its choosing.
+    let forged = json!({"by": "person", "at": 7, "words": "f0".repeat(32)});
+    let cells = asked_of_tern_saying(&skiff, &sprout, false, &forged).await;
+    assert!(cells.is_ok(), "an agent's ask saying so starts: {cells:?}");
+    let unseeded = asked_of_tern_saying(&skiff, &["pi"], false, &forged).await;
+    assert!(unseeded.is_ok(), "and one with no seed: {unseeded:?}");
+    // A seed says one of the two, as every sprout's does.
+    started_on_tern(&skiff, &["env", WORDS_ALONE, "pi"], true).await;
+    started_on_tern(&skiff, &["env", LINK_ALONE, "pi"], true).await;
+    let after = jiff::Timestamp::now().as_millisecond();
+    let relayed = relayed.lock().expect("no test panicked holding it").clone();
+    let [persons, agents, forging, bare, words, link] = relayed.as_slice() else {
+        panic!("tern was relayed six starts: {relayed:?}");
+    };
+    for (one, hash) in [(words, WORDS_ALONE_HASH), (link, LINK_ALONE_HASH)] {
+        assert_eq!(
+            one["asked"]["words"],
+            json!(hash),
+            "the one it leaves out is empty, and the line feed stands between: {one}"
+        );
+    }
+    assert_eq!(
+        (&persons["asked"]["by"], &persons["asked"]["words"]),
+        (&json!("person"), &json!(SEED_HASH)),
+        "the person's, of the seed's words and link and not what it was told: {persons}"
+    );
+    let at = persons["asked"]["at"].as_i64();
+    assert!(
+        at.is_some_and(|at| (before..=after).contains(&at)),
+        "counted as it was asked, between {before} and {after}: {persons}"
+    );
+    let by_the_cell = json!({"cell": "KESTRL1"});
+    for (cells, which) in [(agents, "an agent's"), (forging, "one saying the person")] {
+        assert_eq!(
+            (&cells["asked"]["by"], &cells["asked"]["words"]),
+            (&by_the_cell, &json!(SEED_HASH)),
+            "{which} names the cell whose session asked: {cells}"
+        );
+    }
+    assert_eq!(
+        forging["asked"]["at"].as_i64().map(|at| at >= before),
+        Some(true),
+        "at this node's time, not the ask's: {forging}"
+    );
+    assert_eq!(
+        bare.get("asked"),
+        None,
+        "and a start whose command hands no seed says nothing: {bare}"
+    );
 }
 
 /// A commit a worker's gate is asked of, and an id a lend is.
