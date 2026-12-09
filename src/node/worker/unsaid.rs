@@ -77,7 +77,9 @@
 //! says one, and its arrival is booked on the machine it left, so it
 //! is said in the log alone. An orchestrator that has itself ended is
 //! told all the same while the store reads a presence of it, and the
-//! book's cells are not. A seat that turns
+//! book's cells are not. A cell the book names that the seat itself
+//! answered to is told as any other, where its session alone may
+//! read it, and the log and the notice say which. A seat that turns
 //! to another session of its own accord is told as one whose start
 //! came up as another. A finding still held back as the node stops
 //! is told to nobody, and one held back is told to the cells chosen
@@ -309,28 +311,22 @@ enum By {
     /// session answers to.
     Lead,
     /// That orchestrator and those the book of starts names for its
-    /// hold, `book` where it names any but the seat: the reading
-    /// came up short, so who answers to the first is not known.
+    /// hold, `book` where it names any: the reading came up short,
+    /// so who answers to the first is not known.
     Both { book: bool },
     /// Those the book names, or nobody where it names none;
     /// `unanswered` where its presence named an orchestrator that no
     /// other session this node reads of answers to.
     Book { unanswered: bool },
-    /// Nobody: the book names none but the seat itself.
-    Itself { unanswered: bool },
 }
 
 impl By {
     /// Why nobody is told of a seat whose presence last read as
     /// `last`, as the log says it. What it named is known only of a
-    /// presence that reads as a session's, and the book may name the
-    /// seat alone.
+    /// presence that reads as a session's.
     fn nobody(&self, last: Option<&Session>) -> String {
         let lead = last.map(|last| last.orchestrated_by.as_deref());
-        let unanswered = matches!(
-            self,
-            Self::Book { unanswered: true } | Self::Itself { unanswered: true }
-        );
+        let unanswered = matches!(self, Self::Book { unanswered: true });
         let known = match lead {
             Some(Some(lead)) if !forage::is_address(lead) => {
                 "its last presence names an orchestrator that reads as no address and the book"
@@ -342,14 +338,7 @@ impl By {
             Some(_) => "its last presence names no orchestrator but itself and the book",
             None => "this node can't read its last presence and the book names",
         };
-        match self {
-            Self::Itself { .. } => {
-                format!("{known} none but the seat itself as starter or owner of its hold")
-            }
-            Self::Lead | Self::Both { .. } | Self::Book { .. } => {
-                format!("{known} no starter or owner of its hold")
-            }
-        }
+        format!("{known} no starter or owner of its hold")
     }
 }
 
@@ -573,7 +562,7 @@ impl<S: Store> Present<'_, S> {
             said!("nobody is told that {of}: {}", by.nobody(last.as_ref()));
             true
         } else {
-            let text = seat.told(became);
+            let text = seat.told(became) + &itself(&answered, &cells, &of);
             let new = Finding {
                 cells,
                 text,
@@ -605,17 +594,16 @@ impl<S: Store> Present<'_, S> {
     /// named, where that reads as an address another session answers
     /// to ([`Self::others`]) by a connection or by a presence that
     /// reads as a session's, and is none of the seat's own, else its
-    /// hold's starter and owner by the book of starts, and never the
-    /// seat itself. Its own are its session's id and the first
-    /// address its connection `seat` took, whatever presence it
-    /// said there after ([`Holding::after`]), which stand where the
-    /// store reads no presence of it, and no other: each further
-    /// name its connection answers to or its presence lists is the
-    /// session's own word, said through the node or past it, so one
-    /// that says its lead is not that lead, and one that says its
-    /// hold's starter is still told of to that starter, at worst the
-    /// seat of itself by a late address. A reading that came up
-    /// short says nothing of who answers to a name, and the
+    /// hold's starter and owner by the book of starts. Its own, by
+    /// which no orchestrator is its own self, are its session's id
+    /// and the first address its connection `seat` took, whatever
+    /// presence it said there after ([`Holding::after`]). Those the
+    /// book names are told whatever the seat calls itself: the book
+    /// is this node's own record and each name of a seat is the
+    /// session's word, so no name it takes keeps its hold's starter
+    /// or owner from being told, at worst the seat of itself, which
+    /// the log and the notice then say ([`itself`]). A reading that
+    /// came up short says nothing of who answers to a name, and the
     /// orchestrator and the book's are both told.
     fn led_by(
         &self,
@@ -635,7 +623,8 @@ impl<S: Store> Present<'_, S> {
             .and_then(|last| last.orchestrated_by.as_deref())
             .and_then(address);
         // A further name of the seat's that it names as its lead is
-        // passed over where no other session answers to it.
+        // passed over where the reading is whole and no other
+        // session answers to it.
         let lead = (said.as_ref())
             .filter(|lead| !own.contains(*lead) && (!whole || others.contains(*lead)));
         if let Some(lead) = lead.filter(|_| whole) {
@@ -645,17 +634,14 @@ impl<S: Store> Present<'_, S> {
         let starter = shared.starts.starters();
         let named = shared.starts.named();
         let owner = (named.of(&shared.machine, held)).and_then(|naming| naming.owner.as_deref());
-        let booked: BTreeSet<String> = (starter.of(&shared.machine, held).into_iter())
+        let mut cells: BTreeSet<String> = (starter.of(&shared.machine, held).into_iter())
             .chain(owner)
             .filter_map(address)
             .collect();
-        let mut cells: BTreeSet<String> = booked.difference(&own).cloned().collect();
         let by = if let Some(lead) = lead {
             let book = !cells.is_empty();
             cells.insert(lead.clone());
             By::Both { book }
-        } else if cells.is_empty() && !booked.is_empty() {
-            By::Itself { unanswered }
         } else {
             By::Book { unanswered }
         };
@@ -684,6 +670,31 @@ impl<S: Store> Present<'_, S> {
         }
         sessions
     }
+}
+
+/// What a notice told to `cells` says of each that `seat`'s own
+/// connection answered to, by a presence it said or by the first
+/// address it took, which the log says too: such a cell may be
+/// read by nobody but that session started again, which must not
+/// take the notice for another cell's. Nothing where there is none.
+fn itself(seat: &Holding, cells: &BTreeSet<String>, of: &str) -> String {
+    let names: BTreeSet<String> = (seat.names.iter())
+        .chain(seat.first.iter())
+        .filter_map(|name| address(name))
+        .collect();
+    let own: Vec<&str> = (cells.intersection(&names).map(String::as_str)).collect();
+    if own.is_empty() {
+        return String::new();
+    }
+    let own = own.join(", ");
+    said!(
+        "of the cells to be told that {of}, its own connection answered to {own}, where no \
+         other reader may hear it"
+    );
+    format!(
+        " Its own connection answered to {own}: read there, this is about an earlier \
+         connection that answered to that address, not about another cell."
+    )
 }
 
 /// `said` as a cell's address, where it could be one.
