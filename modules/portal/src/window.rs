@@ -585,6 +585,7 @@ impl<Out: Write> Window<Out> {
                         Does::Select(span) => self.selects(span, selecting),
                         Does::Yank => self.yanks()?,
                         Does::Pick => self.picks(),
+                        Does::Repick => self.picks_again(),
                         Does::Copy(count) => self.copies(count)?,
                         Does::End(count) => self.ends(count),
                         Does::Close => self.closes(),
@@ -7707,6 +7708,85 @@ mod tests {
         let wrote = handed_since(&opened, before);
         assert!(wrote.contains(LAST_TWO), "not the rows chosen: {wrote:?}");
         assert!(opened.rested_on().contains("Gate on a Room"), "it moved");
+    }
+
+    #[test]
+    fn g_v_selects_again_the_rows_last_selected_from_where_they_began_to_where_they_ended() {
+        let (mut opened, top) = over_three_cells_in(160);
+        let lit = |opened: &Opened| rows_looking(opened, top, Looks::INVERSE);
+        // With no rows selected yet in this finder the line says so,
+        // and the keys are the list's still, with none selected.
+        opened.type_in("gv");
+        assert_eq!(
+            sides(&opened.rows()[23]),
+            (" NOR", "no rows selected here yet")
+        );
+        assert_eq!(lit(&opened), [0]);
+        // Rows selected from the gate's down to the rooms' and let go.
+        opened.type_in("j");
+        opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
+        opened.type_in("j");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("gg");
+        assert_eq!(lit(&opened), [0]);
+        // g v selects them again, the choice on the row it ended on.
+        opened.type_in("gv");
+        assert_eq!(lit(&opened), [1, 2]);
+        assert_eq!(sides(&opened.rows()[23]), (" V-L", "2 lines"));
+        assert!(opened.rested_on().contains("Rooms Link"), "not its end");
+        // y copies them and leaves the choice on the first, and g v
+        // then ends where the selection did all the same.
+        opened.type_in("y");
+        assert_eq!(sides(&opened.rows()[23]).0, " NOR", "y left rows selected");
+        assert!(
+            opened.rested_on().contains("Gate on a Room"),
+            "not the first"
+        );
+        opened.type_in("gv");
+        assert_eq!(lit(&opened), [1, 2]);
+        assert!(opened.rested_on().contains("Rooms Link"), "not its end");
+        // The choice moved takes the selection's end with it, above
+        // the row it began on too, and that is then the last.
+        opened.type_in("kk");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("Ggv");
+        assert_eq!(lit(&opened), [0, 1]);
+        assert!(
+            opened.rested_on().contains("The Mirror Builds"),
+            "not its end"
+        );
+        opened.type_in("jj");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // A cell that comes to need him is listed above the gate's
+        // row and the rooms', and g v selects from the row he began
+        // on to the one he ended on, not the rows where those stood.
+        let keys = turned("KEYS02", "Keys for Rooms", "needs-you", 11);
+        node_says(&mut opened, &[keys]);
+        opened.type_in("gggv");
+        assert_eq!(lit(&opened), [2, 3]);
+        assert_eq!(sides(&opened.rows()[23]), (" V-L", "2 lines"));
+        assert!(opened.rested_on().contains("Rooms Link"), "not the row");
+        // Over rows selected the pair is no key, and they stay.
+        opened.type_in("gv");
+        assert_eq!(
+            line_says(&opened),
+            "2 lines \u{b7} g v not here \u{b7} i types \u{b7} :q closes"
+        );
+        assert_eq!(lit(&opened), [2, 3]);
+        // The list of the portal's keys is another list, and so is a
+        // finder floated again: neither has rows selected before.
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in(":help");
+        opened.returns(Instant::now());
+        opened.type_in("gv");
+        assert_eq!(line_says(&opened), "no rows selected here yet");
+        opened.type_in("Vj");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("ZZ");
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("gv");
+        assert_eq!(line_says(&opened), "no rows selected here yet");
     }
 
     #[test]

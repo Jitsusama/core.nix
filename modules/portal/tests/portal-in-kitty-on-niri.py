@@ -31,6 +31,8 @@ by its deadline:
   each cell's name and its address, the one that needs Joel and then the
   two whose turns were the newest, and the line says three lines were
   yanked, which takes the list's rows being copied as lines of a buffer;
+  after g and v the line says three lines are selected again, and Escape
+  ends that selection;
 - after - the finder names each thing it lists, and after j and
   Return it lists the cell that needs Joel with what that cell asks him;
   after -, j and Return it lists the two cells the check says a window of
@@ -873,7 +875,7 @@ def out_and_in(desk: Desk, pictures: Path) -> None:
 
 
 def rows_copied(desk: Desk, pictures: Path) -> None:
-    """Select the finder's first three rows as lines of a buffer, and copy them as they read."""
+    """Select the finder's first three rows, copy them as they read, and select them again."""
     held, opens, shows = desk.held, desk.opens, desk.shows
     press("Vjj")
     held(lambda: opens(LINES) and shows(THREE), "V, j and j hadn't selected three rows")
@@ -884,6 +886,14 @@ def rows_copied(desk: Desk, pictures: Path) -> None:
     )
     held(lambda: opens(NORMAL) and shows(TOOK), "y hadn't ended the selection and said how many")
     shot(pictures, "7b-y")
+    press("gv")
+    held(
+        lambda: opens(LINES) and shows(THREE) and not shows(TOOK),
+        "g and v hadn't selected again the three rows y copied",
+    )
+    shot(pictures, "7c-g-v")
+    press("-k", "Escape")
+    held(lambda: opens(NORMAL), "Escape hadn't ended the selection g and v made")
 
 
 def to_the_receptors(desk: Desk, pictures: Path) -> None:

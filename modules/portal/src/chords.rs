@@ -447,6 +447,8 @@ mod tests {
             "select" | "select-lines" => {
                 return Some((vec![Does::Pick], Mode::Listed(typed.to_owned())));
             }
+            // The window is to select again the rows last selected.
+            "reselect" => return Some((vec![Does::Repick], Mode::Listed(typed.to_owned()))),
             // One row at y y, and the rows selected at y or Ctrl+C.
             "copy" | "copy-selection" => {
                 return Some((vec![Does::Copy(1)], Mode::Listed(typed.to_owned())));
