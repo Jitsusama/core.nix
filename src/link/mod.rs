@@ -794,18 +794,21 @@ impl Reached {
 /// told for that machine, where it said hello as `said`: that dial
 /// proves a key in its file and no name, so whoever holds such a key
 /// would else be let in under whichever name it chose, and whatever
-/// goes by that machine's name would go by the far end's word. Why
-/// it is refused is kept under the name the node was told, for
-/// health to say; no other way in is asked anything here.
+/// goes by that machine's name would go by the far end's word. It
+/// is asked ahead of all else a hello is held to ([`greet`]), whose
+/// own refusal writes under the name the other end said. Why it is
+/// refused is kept under the name the node was told, which health
+/// says only where a record of that name is kept: the node's log
+/// says it at each dial. No other way in is asked anything here.
 fn told_keeps_copies(
     store: &impl Store,
-    held: Option<&dial::Held>,
+    held: &dial::Held,
     address: Option<&str>,
     said: &str,
 ) -> io::Result<()> {
-    let Some(held) = held.filter(|held| held.name != said) else {
+    if held.name == said {
         return Ok(());
-    };
+    }
     let why = crate::declared::controls_escaped(&format!(
         "the machine reached at {} by the dial held to the keys in {} said hello as {said}, \
          and this node is told that the machine that keeps copies of the quests this machine \
@@ -1714,17 +1717,11 @@ async fn run_paced(
         Greeting {
             releases,
             lists: keeps_shown(starting.as_ref(), lent),
+            copies: (keeps_copies.as_ref()).map(|held| (held, reached.as_deref())),
         },
         hello_within,
     )
     .await
-    .map_err(turned_away)?;
-    told_keeps_copies(
-        &store,
-        keeps_copies.as_ref(),
-        reached.as_deref(),
-        &other.machine,
-    )
     .map_err(turned_away)?;
     pinned(&store, named.as_deref(), way.as_deref(), &other.machine).map_err(turned_away)?;
     let other = taken(other, starting.as_ref());
@@ -4332,21 +4329,27 @@ fn keeps_shown(starting: Option<&Starting>, worker: bool) -> bool {
 
 /// What an end's hello says that its link alone knows, and its
 /// membership doesn't.
-struct Greeting {
+struct Greeting<'a> {
     /// Whether its way in releases the other end's machine.
     releases: bool,
     /// Whether it keeps a word of who lives beside a worker
     /// ([`keeps_shown`]).
     lists: bool,
+    /// What holds its dial to a file of keys and the address it
+    /// dialled, where its far end is the machine that keeps copies
+    /// of the quests this machine shares ([`told_keeps_copies`]).
+    copies: Option<(&'a dial::Held, Option<&'a str>)>,
 }
 
-impl From<bool> for Greeting {
+impl From<bool> for Greeting<'_> {
     /// One that says only whether its way in `releases` the other
-    /// end's machine, and keeps no word of who lives beside a worker.
+    /// end's machine, keeps no word of who lives beside a worker,
+    /// and is no dial held to a file of keys.
     fn from(releases: bool) -> Self {
         Self {
             releases,
             lists: false,
+            copies: None,
         }
     }
 }
@@ -4354,15 +4357,22 @@ impl From<bool> for Greeting {
 /// Says this end's hello, with what its link alone knows (`says`), and
 /// hears and admits the other end's, waiting on it no longer than
 /// `within`, if that says how long. Why one is refused is kept in
-/// `store`, for health to say while no link reaches its machine.
+/// `store`, for health to say while no link reaches its machine. The
+/// far end of the dial of the machine that keeps copies is asked its
+/// name ahead of that ([`told_keeps_copies`]), so nothing is kept or
+/// moved under a name only such a far end said.
 async fn greet(
     writing: &mut Counted<impl AsyncWrite + Unpin>,
     frames: &mut mpsc::UnboundedReceiver<io::Result<Frame>>,
     (store, membership): (&impl Store, &impl Membership),
-    says: impl Into<Greeting>,
+    says: impl Into<Greeting<'_>>,
     within: Option<Duration>,
 ) -> io::Result<Hello> {
-    let Greeting { releases, lists } = says.into();
+    let Greeting {
+        releases,
+        lists,
+        copies,
+    } = says.into();
     let ours = Hello {
         releases,
         lists,
@@ -4378,6 +4388,9 @@ async fn greet(
         });
     }
     let other = hello(frames, within).await?;
+    if let Some((held, address)) = copies {
+        told_keeps_copies(store, held, address, &other.machine)?;
+    }
     if let Err(why) = membership.admit(&other) {
         if let Err(error) = store.refuse_link(&other.machine, &why) {
             said!("why {} was refused isn't kept: {error}", other.machine);

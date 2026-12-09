@@ -3696,7 +3696,9 @@ Three seams shape a link:
   name is the node's to say: a far end of that dial that says hello
   under any other name is refused, having been said this node's hello
   and no more, and why, with the name it said, is kept as why NAME's
-  link was refused. NAME is not empty and holds no space, or the
+  link was refused. Its name is asked ahead of all else its hello is
+  held to, so nothing is kept or moved under the name it said. NAME
+  is not empty and holds no space, or the
   start line is refused. That one dial reads no configuration
   file, the account's or the system's: it says `-F /dev/null` first of
   all, so nothing applies to it but what its own line says, whatever a
