@@ -15851,7 +15851,29 @@ kept of its maker's relay alone), the answer says it too, as
 `"asked": {"by": "person" | {"cell": "<address>"}, "at":
 <milliseconds>, "words": "<hash>", "from": "<machine>"}`: `by`, `at`
 and `words` as that node said them, `at` by its own clock, and `from`
-the machine that said so, the one that made this one. It is left out
+the machine that said so, the one that made this one. It is the
+hold's first start's, and the node says it only until the hold may
+have begun another program by a road the node sees. A process below
+the hold's program may ask the node to name what the hold starts
+next (`AgainOwn`). Once the node has found the hold for such an ask
+and said the agent fence of it, it marks the hold, and the answer
+leaves `asked` out of a marked hold whatever became of the naming
+after: refused as no command of pi's, written, or taken back
+(`UnnameOwn`), since which of them began another session is not the
+node's to tell. An ask refused before that, as one whose command is
+empty, too long or holds a NUL, or whose asker the node can't place
+in a hold, marks nothing. The mark is kept with the node's seats,
+past the node's own life once it is written there. So a seat reads
+`asked` before it names itself. A node that couldn't read which
+holds were so marked leaves it out of every answer and marks each
+hold it sees, so the nodes after it leave it out of those holds too.
+A node from before this rule says it of a marked hold still. The
+node sees no other road: a program one below the hold's own began,
+and one the
+node's own account named from outside (`holds ID again`), each are
+told what the hold's first start was, so a reader holds `words` to the
+seed it was itself handed and takes a match for no more than that.
+It is left out
 of every other answer, a node from before `asked` leaves it out of
 all, and one that reads no `asked` knows nothing of who asked. It is
 answered `{"Err": "why"}` where the

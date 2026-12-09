@@ -401,6 +401,21 @@ impl Seats {
         self.write()
     }
 
+    /// Whether `hold` is marked ([`Self::name`]): the node found
+    /// it, an agent's fence about it, for a process below its
+    /// program that asked to name the command the hold starts next,
+    /// whatever became of the naming after, so what the
+    /// node's book says of the hold's first start is no word of what
+    /// runs there now. Every hold is, to a node that couldn't read
+    /// what was kept before it ([`Self::trusting_none`]), from
+    /// before its first look: it can't tell a marked hold from
+    /// another.
+    #[must_use]
+    pub fn is_marked(&self, hold: &str) -> bool {
+        let kept = self.lock();
+        kept.blind || kept.named.contains_key(hold)
+    }
+
     /// Each session a living hold's command names whose seat is
     /// another hold, as the last look found: the end of the hold
     /// that is its seat is no end of it meanwhile.
