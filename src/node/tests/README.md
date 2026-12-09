@@ -234,7 +234,10 @@ areas sharing one would hide one from a reader:
   where its own carry of that session to that machine kept the same
   cell. And a session a node brings back itself, once its carry
   failed, is booked naming the starter that carry's line kept, and
-  as having left with no starter where that line kept none.
+  as having left with no starter where that line kept none. So is
+  an ordered carry's arrival whose line kept none, whose asker
+  then ends the hold no more through this node. And a carry's line
+  keeps what its node judged over any word its caller hands it.
 - `named.rs`: who a link's end says asked for a quest. The node's log
   names that machine and session beside the end only where the asker
   is a link's end, never a session, each cut to one line, on thirty
