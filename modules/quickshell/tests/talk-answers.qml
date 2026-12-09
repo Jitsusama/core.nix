@@ -367,6 +367,29 @@ QtObject {
                         { asksNow: asksNow }), "again"),
                     Answers.refusedKept(pressed, true, { list: [] }, "again")],
                 [null, null, null]);
+            // The node says an answer is put as its steer is written; its session reads it
+            // after, and takes nothing of one to an ask it has raised again since. It says so
+            // on the talk the answer named, and the answer then reads not delivered.
+            const named = Object.assign({}, putTo, { talk: Answers.receiptId(at, 3) });
+            const both = [named, putTo];
+            const untaken = [{ id: named.talk, stage: "failed", why: "nothing here waits" }];
+            const turned = Answers.receipted(both, untaken, "it had moved on");
+            Expect.same("an answer its session took nothing of reads not delivered, with the"
+                + " launcher's own why, its words never given back, and holds no second"
+                + " answer; one taken, one naming no talk and one turned already stay as"
+                + " they were",
+                [named.talk, turned.map(each => each.stage), turned[0].why,
+                    Answers.shown(turned[0], false, words, dayOf).stands,
+                    Answers.stale(turned, answers.want, gateNow),
+                    Answers.answeredAlready([turned[0]], answers.want, at + 1000, asksNow),
+                    Answers.receipted(both, [{ id: named.talk, stage: "taken", why: "" }],
+                        "x") === both,
+                    Answers.receipted([putTo], untaken, "x").map(each => each.stage),
+                    Answers.receipted(turned, untaken, "x") === turned,
+                    Answers.receipted(undefined, untaken, "x") === undefined],
+                [`answer-${at}-3`, ["failed", "answered"], "it had moved on",
+                    "not delivered \u00b7 it had moved on", [], false, true, ["answered"], true,
+                    true]);
             Expect.same("while it asks its next under the id, his answer to its last no longer"
                 + " shows as answering it; one kept with nothing of what it asked still does",
                 [Answers.standing([putTo], answers.want, at + 1000, asksNow),

@@ -773,8 +773,11 @@ Provider {
             triesMoves += 1;
         if (moved.some(key => String(key).startsWith("closed:")))
             closedMoves += 1;
-        if (moved.some(key => String(key).startsWith("talks:")))
+        if (moved.some(key => String(key).startsWith("talks:"))) {
             talksMoves += 1;
+            for (const key of moved.filter(each => String(each).startsWith("talks:agents:")))
+                receiptsHeard(String(key).slice("talks:agents:".length));
+        }
         if (changed.some(key => String(key).startsWith("start:")))
             sproutsKept(held);
         if (!moved.some(rowKey))
@@ -3666,11 +3669,39 @@ Provider {
             answeredTo = Object.assign({}, answeredTo,
                 { [to]: TalkAnswers.kept(answeredTo[to], changed) });
         };
-        keep(one);
-        answerWant(address, fields, (put, why, unheard) => {
-            keep(TalkAnswers.put(one, put, why, unheard));
+        // It names a talk of its own, which its session says how it went on (receiptsHeard).
+        answersNamed += 1;
+        const sent = Object.assign({}, one,
+            { talk: TalkAnswers.receiptId(Date.now(), answersNamed) });
+        keep(sent);
+        const named = Object.assign({}, fields, { talk: sent.talk });
+        answerWant(address, named, (put, why, unheard) => {
+            keep(TalkAnswers.put(sent, put, why, unheard));
+            // Its session may have said of it before the node did, and the node's word laid
+            // over that would read answered again.
+            receiptsHeard(to);
             then(put, why, unheard);
         });
+    }
+
+    // How many answers have named a talk, each one's own count, so two of one moment name two.
+    property int answersNamed: 0
+    // What the session at `address` said came of his answers, as the agents daemon serves it
+    // beside its talks (modules/agents/src/receipts.rs): the node says an answer is put as
+    // its steer is written, before its session reads it, and a session takes nothing of one
+    // to an ask it has raised again or lowered since. Until this nothing came back, and its
+    // Talk went on saying answered (#9167's round). One it took nothing of reads not
+    // delivered, with why in words of the launcher's own, and the journal says it happened.
+    function receiptsHeard(address) {
+        const to = String(address).toUpperCase();
+        const receipts = (rowsKind?.held ?? {})[`talks:agents:${to}`]?.receipts ?? [];
+        const why = (Words.of("verb:agent:talk").said ?? {}).answerUntakenWhy ?? "";
+        const now = TalkAnswers.receipted(answeredTo[to], receipts, why);
+        if (now === answeredTo[to])
+            return;
+        answeredTo = Object.assign({}, answeredTo, { [to]: now });
+        console.info(`launcher: ${to} took nothing of an answer the node had put, having`
+            + " asked again or moved on by then: its Talk says it wasn't delivered");
     }
 
     property string fedBack: ""
