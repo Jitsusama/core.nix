@@ -5413,6 +5413,70 @@ def test_a_cell_says_who_its_node_found_asking_and_stands_where_it_stood(
         opened.close()
 
 
+# Joel, 9 December 2026: two sessions of his held on other machines lost
+# their windows, and nothing said which they were. A cell whose holder
+# counts the terminals joined to it (`joined`, `unjoined_since`) says so
+# in its drawer, and one that had a terminal and has none now wears a
+# ring and is listed in Now. A cell nobody ever joined wears none, and a
+# cell whose record says no count is said as not known, never as none.
+def test_a_cell_that_lost_its_window_is_marked_and_no_count_is_said_as_not_known(
+    browser: Browser, made_served: Served, made_node: StandIn
+) -> None:
+    root, _ = made_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        body = page.locator("#panel-body")
+        cell = f"cell:{ON_ITS_OWN}"
+        started = "2026-12-09T01:00:00Z"
+        # No record says a count: nothing is marked, and Now says once
+        # for how many cells it is not known.
+        page.keyboard.press(".")
+        expect(page.locator("#panel-title"), "Now didn't open").to_have_text("Now")
+        expect(body, "Now didn't say for how many cells no count is said").to_contain_text(
+            "Whether a terminal is joined is not known for 7 cells"
+        )
+        assert page.evaluate(f"{PAINTED}.unwindowed") == 0, "a cell saying no count was marked"
+        page.evaluate(f"location.hash = '#cell={ON_ITS_OWN}'")
+        the_drawer_is(page, ON_ITS_OWN_TITLE, why=f"{ON_ITS_OWN}'s drawer never opened")
+        said = body.locator("dl.facts > div", has=page.locator("dt", has_text="Terminals"))
+        go = body.locator("a[data-go-to]")
+        expect(said, "no count wasn't said as not known").to_contain_text("not known")
+        expect(go, "a cell saying no count offered to open a window").to_have_text("Go to It")
+        # Nobody ever joined it: its holder says its own start, no later
+        # than the session's. It is said, and never marked as a loss.
+        never = {"key": cell, "since": started, "joined": 0, "unjoined_since": started}
+        made_node.tell("cell", changed=[never])
+        expect(said, "a cell nobody joined didn't say so").to_contain_text(
+            "none has been since it last started", timeout=PACE_MS
+        )
+        expect(go, "a cell with no terminal didn't offer one").to_have_text("Open a Window on It")
+        assert page.evaluate(f"{PAINTED}.unwindowed") == 0, "a cell nobody joined was marked"
+        # One was joined and left: the ring, the words and its row in Now.
+        lost = {**never, "unjoined_since": "2026-12-09T03:30:00Z"}
+        made_node.tell("cell", changed=[lost])
+        page.wait_for_function(f"{PAINTED}.unwindowed === 1", timeout=PACE_MS)
+        expect(said, "a lost window wasn't said").to_contain_text("none joined since its last left")
+        page.evaluate("location.hash = ''")
+        expect(page.locator("#panel-title"), "Now didn't open again").to_have_text("Now")
+        expect(body, "Now didn't list the cell that lost its window").to_contain_text(
+            "One has lost its window:"
+        )
+        expect(body, "Now still counted a cell that says a count").to_contain_text(
+            "not known for 6 cells"
+        )
+        # A terminal joined again: the ring goes, and the drawer counts it.
+        made_node.tell("cell", changed=[{**lost, "joined": 1, "unjoined_since": None}])
+        page.wait_for_function(f"{PAINTED}.unwindowed === 0", timeout=PACE_MS)
+        expect(body, "a cell joined again stayed listed").not_to_contain_text("has lost its window")
+        page.evaluate(f"location.hash = '#cell={ON_ITS_OWN}'")
+        the_drawer_is(page, ON_ITS_OWN_TITLE, why=f"{ON_ITS_OWN}'s drawer never opened")
+        expect(said, "a joined terminal wasn't counted").to_contain_text("one terminal joined")
+        expect(go, "a cell with a terminal offered to open one").to_have_text("Go to It")
+    finally:
+        opened.close()
+
+
 # How far a mark brought to the middle again may sit from where it was,
 # in pixels: a place is rounded to one, on each side.
 NEAR_PX = 2

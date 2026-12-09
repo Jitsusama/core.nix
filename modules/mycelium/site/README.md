@@ -28,6 +28,7 @@ which leaves this note behind.
 | `lineage.ts`   | who started each cell, what it split from, and its branches |
 | `weave.ts`     | which cell each stands by: its maker, else its most talk    |
 | `found.ts`     | which cells a line joins to the one found asking for them   |
+| `windows.ts`   | whether a terminal is joined to a cell, or the last left    |
 | `balance.ts`   | the realm's balance, and each machine's share of the work   |
 | `sprout.ts`    | new work handed to the Launcher: link, words, offer, Return |
 | `acts.ts`      | what a cell's drawer offers, in order, and what it asks     |
@@ -71,7 +72,14 @@ drawer, and drawn as a thin line in short dashes where both are drawn
 and the cell doesn't hang from that one on a made line, a split's among
 them (found.ts). The line is faint until one of its two cells is chosen,
 keeps the hypha's ink when it is, and neither opens anything nor keeps
-a name off it. A cell stands
+a name off it. Whether anybody has a terminal on a cell is its holder's
+count (`joined`, `unjoined_since`), read by windows.ts: a cell that had
+one joined and has none now wears a small empty ring and is listed in
+Now, and one whose record says no count is said as not known, never as
+having none. A hold nobody has joined says its holder's start as when
+the last left, so a session taken up again under a new holder and not
+joined since reads as lost, whether or not it had a window before. A
+cell stands
 by the cell that made it, else by the one it talks with most where that
 one carries more talk, else by none; a ring is drawn round a cell others
 stand by, every making is one solid line, and a tie is an arc where a
