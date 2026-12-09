@@ -460,6 +460,7 @@ async fn a_way_gone_while_its_machine_rests_has_the_other_ways_dial_said_and_awa
         two.at_rest.awaited("wren"),
         "what names it waits for the link the other way brings"
     );
+    assert_eq!(two.dialled_within(minute).await, ["another"], "which dials");
     let line = "wren's link, let rest, is dialled again: a way to it is kept no longer, and \
                 another brings its link";
     let said = crate::lines::said();
@@ -498,8 +499,10 @@ async fn a_lone_way_gone_leaves_neither_the_hour_nor_a_dial_awaited() {
 
     one.near.fail_claims(true);
     assert!(one.at_rest.ask("wren", WHY), "its rest is asked");
-    tokio::task::yield_now().await;
-    assert!(one.at_rest.awaited("wren"), "taken back, its dial awaited");
+    one.at_rest.up("wren").await;
+    assert!(!one.at_rest.rests("wren"), "it is taken back");
+    assert!(one.at_rest.awaited("wren"), "its dial awaited");
+    assert!(!one.at_rest.ask("wren", WHY), "and no rest asked of it");
     let gone = one.keeping.remove(0);
     gone.abort();
     assert!(gone.await.is_err(), "the way is kept no longer");
@@ -510,5 +513,170 @@ async fn a_lone_way_gone_leaves_neither_the_hour_nor_a_dial_awaited() {
     assert!(
         one.at_rest.ask("wren", WHY),
         "and one made again under the name rests as any"
+    );
+}
+
+// VTE40Q's row 9fa1043a (b): the line of several records was said
+// wherever they were read, so a way whose claim couldn't be asked
+// for, which is said and is why nothing was marked, had a record
+// named as why beside it.
+#[test]
+fn a_way_whose_claim_fails_names_no_record_as_why() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let claims = dir.path().join("claims");
+    let store = store::folders::Folders::open(dir.path(), &claims).expect("a folder store");
+    store.put_machine(&wren_ready()).expect("its word is kept");
+    fs::copy(claims.join("wren.machine"), claims.join("a.machine")).expect("a second record");
+    fs::create_dir(claims.join("wren.lock")).expect("its claim can't be asked for");
+    assert_eq!(rest_marked(&store, "wren", 7000), UNMARKED);
+    let said = crate::lines::said();
+    let claim = "couldn't claim wren to mark it out of reach";
+    assert!(
+        said.iter().any(|one| one.starts_with(claim)),
+        "the claim is said: {said:?}"
+    );
+    assert!(
+        !said.iter().any(|one| one.contains("records here")),
+        "and no record is named as why: {said:?}"
+    );
+}
+
+// Council 000033 (F3, F10, F14, F20): a mark whose write failed is
+// said by the store, and is why the machine reads ready still. The
+// line of several records was said beside it, of a record that kept
+// nothing unmarked.
+#[test]
+fn a_mark_that_cant_be_written_names_no_record_as_why() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let claims = dir.path().join("claims");
+    let store = store::folders::Folders::open(dir.path(), &claims).expect("a folder store");
+    store.put_machine(&wren_ready()).expect("its word is kept");
+    fs::rename(claims.join("wren.machine"), claims.join("a.machine")).expect("one record");
+    fs::copy(claims.join("a.machine"), claims.join("b.machine")).expect("a second record");
+    let held = claims.join("wren.machine").join("held");
+    fs::create_dir_all(held).expect("a folder where its own record is written");
+    let read = store.machines();
+    assert_eq!(
+        read.iter().filter(|one| one.name == "wren").count(),
+        2,
+        "two records of the name are read: {read:?}"
+    );
+    assert_eq!(rest_marked(&store, "wren", 7000), UNMARKED);
+    let said = crate::lines::said();
+    let write = "couldn't mark wren out of reach";
+    assert!(
+        said.iter().any(|one| one.starts_with(write)),
+        "the write is said: {said:?}"
+    );
+    assert!(
+        !said.iter().any(|one| one.contains("records here")),
+        "and no record is named as why: {said:?}"
+    );
+}
+
+// Council 000033 (F1, F18): the dial another way makes as a rest is
+// forgotten was said as the rest was forgotten, by the way that
+// went. At a node's stop each way goes in turn, and where both
+// lines of a machine are taken out at once: the first to go said a
+// dial of a way that went a moment on and dialled nothing.
+#[tokio::test(start_paused = true)]
+async fn both_ways_gone_while_their_machine_rests_say_no_dial() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (two, refusals) = Ways::over(dir.path(), &["the first", "another"]);
+    let mut two = two.kept(dir.path(), &refusals);
+    let minute = Duration::from_secs(60);
+    two.dialled_within(minute * 10).await;
+    assert!(two.at_rest.ask("wren", WHY), "its rest is asked");
+    two.dialled_within(minute).await;
+    assert!(two.at_rest.rests("wren"), "it rests");
+
+    for gone in &two.keeping {
+        gone.abort();
+    }
+    for gone in two.keeping.drain(..) {
+        assert!(gone.await.is_err(), "each way is kept no longer");
+    }
+    assert!(!two.at_rest.awaited("wren"), "no way is left to bring it");
+    let said = crate::lines::said();
+    assert!(
+        !said
+            .iter()
+            .any(|one| one.contains("another brings its link")),
+        "no dial is said that nothing makes: {said:?}"
+    );
+}
+
+// VTE40Q's row 9fa1043a (a): a way named no longer while its machine
+// rests forgets the rest from where it waits, and only then ends.
+// Its own count must not read there as another way's, or a dial
+// nothing makes is said and awaited. Nothing held that.
+#[tokio::test(start_paused = true)]
+async fn a_lone_way_named_no_longer_as_its_machine_rests_has_no_dial_said() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut one, refusals) = Ways::over(dir.path(), &["the way"]);
+    let (naming, named) = link::discovery::naming(1);
+    let membership = Realm {
+        name: "work".to_owned(),
+        machine: "skiff".to_owned(),
+    };
+    let keeping = tokio::spawn(keep_linked(
+        Arc::clone(&one.over[0]),
+        one.near.clone(),
+        membership,
+        (None, starting_in(dir.path()), refusals.clone()),
+        Whose::Given(named),
+        || false,
+    ));
+    let minute = Duration::from_secs(60);
+    assert_eq!(one.dialled_within(minute).await, ["the way"]);
+    assert!(one.at_rest.ask("wren", WHY), "its rest is asked");
+    one.dialled_within(minute).await;
+    assert!(one.at_rest.rests("wren"), "it rests");
+
+    naming.unname();
+    let ended = tokio::time::timeout(minute, keeping)
+        .await
+        .expect("named no more, its link ends")
+        .expect("the link's task ends well");
+    assert!(matches!(ended, Linked::Unnamed), "as one nothing names");
+    assert!(!one.at_rest.rests("wren"), "it rests no longer");
+    assert!(
+        !one.at_rest.awaited("wren"),
+        "nothing waits for a link no way brings"
+    );
+    let said = crate::lines::said();
+    assert!(
+        !said
+            .iter()
+            .any(|one| one.contains("another brings its link")),
+        "and no dial is said of a way that isn't: {said:?}"
+    );
+}
+
+// Council 000033 (F10): the line of several records was held only
+// where it is said. One record whose write fails, and two that both
+// read unready, name no record.
+#[test]
+fn one_record_or_none_ready_names_no_record_as_why() {
+    let lone = Memory::default();
+    lone.put_machine(&wren_ready()).expect("its word is kept");
+    lone.fail_machines(true);
+    assert_eq!(rest_marked(&lone, "wren", 7000), UNMARKED);
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let claims = dir.path().join("claims");
+    let store = store::folders::Folders::open(dir.path(), &claims).expect("a folder store");
+    let mut unready = wren_ready();
+    unready.state = Readiness::Unreachable;
+    store.put_machine(&unready).expect("its word is kept");
+    fs::copy(claims.join("wren.machine"), claims.join("a.machine")).expect("a second record");
+    assert_eq!(
+        rest_marked(&store, "wren", 7000),
+        "it reads out of reach, with no ending counted"
+    );
+    let said = crate::lines::said();
+    assert!(
+        !said.iter().any(|one| one.contains("records here")),
+        "no record is named as why: {said:?}"
     );
 }
