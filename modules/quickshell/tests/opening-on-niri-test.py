@@ -2023,6 +2023,65 @@ def test_a_place_kept_over_one_window_is_drawn_as_kept_over_another(shell: Shell
         shell.close(window)
 
 
+def into_shortcuts(shell: Shell) -> tuple[Json, list[str]]:
+    """Open into Shortcuts by its chord over the window focused, and give the opening and its path.
+
+    The path says whose keys it opened on, so a focus the shut shell hadn't heard reads as that.
+    """
+    # The span measured, for the window's focus to reach the shut shell, not a wait for an end.
+    time.sleep(SETTLING_S)
+    shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+    timed = latest(openings(shell))
+    shell.as_account(shell.ipc("collection", "shortcuts"))
+    shell.launcher_ready()
+    each: list[Json] = []
+
+    def timed_after(_: Json) -> bool:
+        each[:] = openings(shell)
+        return latest(each) > timed
+
+    shell.launcher_until(timed_after)
+    settled(shell)
+    path = cast("list[str]", shell.showing()["path"])
+    shell.close_launcher()
+    return each[-1], path
+
+
+def test_shortcuts_gone_back_over_a_window_it_was_kept_over_is_drawn_as_kept(shell: Shell) -> None:
+    """Shortcuts, kept over a terminal and then over another program, draws as kept over the first.
+
+    Its rows follow the keys of the window under it, and it was kept once, as it last opened: so
+    pressed over a terminal, another program and the terminal again it opened whole each time,
+    60 ms to its frame on Joel's against 12 drawn as kept (2026-12-09). The window focused is
+    the one the launcher opens over, and the path says whose keys it opened on.
+    """
+    terminal = shell.opened("Curlew Notes", app="kitty")
+    other: Json | None = None
+    try:
+        _, on_terminal = into_shortcuts(shell)
+        other = shell.opened("Whimbrel Notes", app="plover")
+        between, on_other = into_shortcuts(shell)
+        assert on_other != on_terminal, (
+            f"over another program it opened where the terminal's had, {on_other}, so the two"
+            " windows' keys aren't told apart and going back shows nothing"
+        )
+        assert not between.get("kept"), (
+            f"over a window it never opened over, it drew as kept: {between}"
+        )
+        shell.close(other)
+        other = None
+        shell.as_account(f"niri msg action focus-window --id {terminal['id']}")
+        again, back = into_shortcuts(shell)
+        assert back == on_terminal, f"back over the terminal it opened on {back}, not {on_terminal}"
+        assert again.get("kept"), (
+            f"gone back over the terminal, Shortcuts was made whole: {again}\n{shell.tail()}"
+        )
+    finally:
+        if other is not None:
+            shell.close(other)
+        shell.close(terminal)
+
+
 def test_windows_kept_over_one_window_is_drawn_as_kept_over_another(shell: Shell) -> None:
     """Windows' chord over another window draws it from what was kept, leaving that one out.
 
