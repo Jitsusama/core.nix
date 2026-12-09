@@ -262,6 +262,7 @@
   "launcher/LookWants.js" = [
     "launcher/ForYou.js"
     "launcher/LookForm.js"
+    "launcher/Looks.js"
     "launcher/Raised.js"
     "launcher/Shows.js"
   ];

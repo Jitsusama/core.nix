@@ -8,6 +8,7 @@
 .pragma library
 .import "ForYou.js" as ForYou
 .import "LookForm.js" as LookForm
+.import "Looks.js" as Looks
 .import "Raised.js" as Raised
 .import "Shows.js" as Shows
 
@@ -290,27 +291,29 @@ function staleSaid(stale, kept) {
     return answered ? "shownAnswered" : "shownAgain";
 }
 
-// Why a press on a look's row sends nothing though the look stands, from the answer
-// `kept` under its id, as the words it's told in, or "" where it may send: answered
-// already once the node took one; and, while one is `out` with no word come of it
-// (Looks.js's awaiting, which keeps its choices off the row too, so both ask one thing),
-// still on its way, or, once it's `late`, out past when a word of it comes (Looks.js's
-// unanswered, as the row's side says by then), that nothing has come of it: "on its way"
-// was said of one an hour out (#9289's round). A second can't follow one that may yet
-// reach its session. One that failed may be answered again. Each was refused with no
-// word but a file's taken one, and a Return that did nothing and said nothing read as
-// one unheard (#9271's round).
-function spentAs(kept, out, late) {
+// Why a press on a look's row, drawn as `one`, sends nothing though the look stands, from
+// the answer `answers` (Now.qml's lookAnswers) keeps under its id, as the words it's told
+// in, or "" where it may send: answered already once the node took one; and, while one
+// is out with no word come of it (Looks.js's awaiting, which keeps its choices off the
+// row too, so both ask one thing), still on its way, or, at `nowMs` past when a word of
+// it comes (Looks.js's unanswered, as the row's side says by then), that nothing has
+// come of it: "on its way" was said of one an hour out (#9289's round). A second can't
+// follow one that may yet reach its session. One that failed may be answered again, and
+// so may a file's look gone quiet. Each was refused with no word but a file's taken one,
+// and a Return that did nothing and said nothing read as one unheard (#9271's round).
+function spentAs(one, answers, nowMs) {
+    const kept = keptOf(answers, one.id);
     if (!kept || kept.failed) {
         return "";
     }
     if (kept.taken === true) {
         return "answeredAlready";
     }
-    if (!out) {
+    if (!Looks.awaiting(one, answers)) {
         return "";
     }
-    return late ? "answerUnheard" : "answerOnItsWay";
+    return Looks.unanswered(one, answers, nowMs) === "unheard" ? "answerUnheard"
+        : "answerOnItsWay";
 }
 
 // `held` with one more send tried for `id`, where it holds it.

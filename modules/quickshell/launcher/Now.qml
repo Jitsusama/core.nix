@@ -1681,8 +1681,15 @@ Provider {
     // asked for, so no more is said, whether the look still stands or has left his list:
     // told only where it stood, an opening of a row held still said it was answered
     // already once its session had lowered the want his first opening answered (#9289's
-    // round). One "later" is sent since, at no Return of his, so a refusal of it is said
-    // to the journal alone. Any other word, or none, says nothing either.
+    // round). But for one its session has raised another over, under its id: what he
+    // opened is the row's, no longer what stands on his list, and the foot's word is the
+    // one sign of it (#9296's round). It's told as an act's word is once the launcher is
+    // gone (tellOnOpen): Return on its row shuts the launcher before the look opens, and
+    // said outright it stood on the foot of whichever opening came next, however late.
+    // Opened from the acts he stepped into, the launcher is still up as it's said and
+    // shuts a frame on, so there it's said outright as before. One "later" is sent since,
+    // at no Return of his, so a
+    // refusal of it is said to the journal alone. Any other word, or none, says nothing.
     function lookSent(one, choice, by) {
         // The answer kept for it till now, put back where this one is refused.
         const before = LookWants.keptOf(lookAnswers, one.id);
@@ -1714,9 +1721,11 @@ Provider {
             console.info(`Now: look ${Presented.quoted(one.id)} `
                 + `${stale === "again" ? "was shown again as another" : "is no longer listed"}`
                 + ", so it wasn't answered");
+            const told = [[waitingSaid(LookWants.staleSaid(stale, before), {}), ""]];
             if (by === "press")
-                provider.launcher?.say([[waitingSaid(LookWants.staleSaid(stale, before), {}),
-                    ""]], true);
+                provider.launcher?.say(told, true);
+            else if (by === "opening" && stale === "again")
+                provider.launcher?.tellOnOpen(told, true, one.id);
             return;
         }
         // A want answered once is done with, as its session lowers it, though To Read keeps
@@ -1728,26 +1737,28 @@ Provider {
         // look is told again (looksShownAgain) and a row of another refused above, but
         // for one not told while the looks told aren't whole, which is refused here. And
         // none follows an answer still on its way, which may yet reach its session. His
-        // foot says which for a press of his (LookWants.js's spentAs). One still out is
-        // warned of, the only trace of a later send refused and of a node that never
-        // answers.
-        const out = Looks.awaiting(one, lookAnswers);
-        const spent = LookWants.spentAs(before, out,
-            out && Looks.unanswered(one, lookAnswers, Date.now()) === "unheard");
+        // foot says which for a press of his (LookWants.js's spentAs). One out past when
+        // a word of it comes is warned of, with how long it's been out, the journal's one
+        // trace of a node that never answers; a second Return inside the node's answering
+        // is no fault, and was warned of in the same words. One dated after the clock, as
+        // a clock stepped back leaves it, reads as on its way till the clock passes it.
+        const at = Date.now();
+        const spent = LookWants.spentAs(one, lookAnswers, at);
         if (spent !== "") {
             const unsent = `Now: not sending ${Presented.quoted(choice.label)} to look`
                 + ` ${Presented.quoted(one.id)}, `;
-            if (spent === "answeredAlready")
-                console.info(`${unsent}which was answered already`);
+            if (spent === "answerUnheard")
+                console.warn(`${unsent}whose answer has been out `
+                    + `${Math.round((at - before.at) / 1000)} s with no word of it`);
             else
-                console.warn(`${unsent}whose answer may still reach its session`);
+                console.info(unsent + (spent === "answeredAlready"
+                    ? "which was answered already" : "whose answer may still reach its session"));
             if (by === "press")
                 provider.launcher?.say([[waitingSaid(spent, {}), ""]], true);
             return;
         }
         answersSent += 1;
         const sent = answersSent;
-        const at = Date.now();
         // What it said as he answered it, kept with the answer (looksReworded); a file's
         // look, settled by its file, keeps none, and keeps which showing it was instead,
         // where its record counts them (looksShownAgain).
