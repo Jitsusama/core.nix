@@ -14,7 +14,7 @@ use pineapple::pause::carry;
 use test_pace::Timed;
 
 use super::super::carry::heard;
-use super::super::shell::{on_path, script_bare_with};
+use super::super::shell::{on_path, script_bare_with, shell};
 use super::super::{FORKS, scratch};
 
 /// A mycelium that says starts stand open, and refused once asked.
@@ -102,6 +102,14 @@ const WAITED: Duration = Duration::from_secs(20);
 /// slack besides, more than this is, and a right script waits all of
 /// both: a third of a second each time on an idle host.
 const LOOKED: Duration = Duration::from_millis(100);
+
+/// The file a sync of a record and its folder writes into, which a
+/// run that keeps a record is awaited by; with it that of a sync of
+/// the folder alone, for a run that marks it after; and that alone,
+/// for a run that only takes a record away.
+const RECORD: &[&str] = &["synced2"];
+const BOTH: &[&str] = &["synced2", "synced1"];
+const FOLDER: &[&str] = &["synced1"];
 
 /// What a run left behind it.
 #[derive(Debug, PartialEq, Eq)]
@@ -240,14 +248,14 @@ fn minds(home: &Path, answered: &mpsc::Receiver<()>, gates: [&File; 2], held: [&
 /// Runs `run` while each sync it starts in `home` of a record and
 /// its folder, or of a folder alone, waits at its gate, lets them go
 /// once `run` has answered, and answers `run`'s answer and what it
-/// left behind it, once its sync of the record, and of the `marks`
-/// where it is to leave one, has written down what it synced. A run
+/// left behind it, once each sync `awaited`, by the file it writes
+/// into, has written down what it synced. A run
 /// that waits for such a sync answers only once time alone has let
 /// that sync go, which the sync writes down; any other sync holds no
 /// run, and what it wrote down is answered apart. Its pipes are
 /// taken away as it ends, so what comes to one late finds none and
 /// goes on, where it would wait for good on one nobody writes to.
-fn let_go<T>(home: &Path, marks: bool, run: impl FnOnce() -> T) -> (T, Behind) {
+fn let_go<T>(home: &Path, awaited: &[&str], run: impl FnOnce() -> T) -> (T, Behind) {
     let (gate1, gate2) = (pipe(home, "gate1"), pipe(home, "gate2"));
     let (held, moved) = (pipe(home, "held"), pipe(home, "moved"));
     let _ = fs::remove_file(home.join("asked-once"));
@@ -268,7 +276,7 @@ fn let_go<T>(home: &Path, marks: bool, run: impl FnOnce() -> T) -> (T, Behind) {
     let said = |file: &str| fs::read_to_string(home.join(file)).unwrap_or_default();
     let done = |file: &str| said(file).ends_with("done\n");
     let since = Timed::start();
-    while since.within(WAITED) && !(done("synced2") && (!marks || done("synced1"))) {
+    while since.within(WAITED) && !awaited.iter().all(|file| done(file)) {
         std::thread::sleep(Duration::from_millis(10));
     }
     let [went_on, renamed, other, record, marks] =
@@ -309,7 +317,7 @@ fn a_record_another_machine_keeps_is_in_place_at_once_and_synced_behind_the_scri
         at("stop-all-1.realms-noted"),
         at("stop-all-1.stopped")
     );
-    let (stop, behind) = let_go(&home, true, || {
+    let (stop, behind) = let_go(&home, BOTH, || {
         script_bare_with(&home, &said, "stop", None, &made)
     });
     assert_eq!(
@@ -341,7 +349,7 @@ fn a_record_another_machine_keeps_is_in_place_at_once_and_synced_behind_the_scri
     let mut copy = record.clone();
     copy["carried_from"] = serde_json::json!("listener");
     let given = carry::script("slack-C1-1.000000", &record, "listener");
-    let (ran, behind) = let_go(&home, false, || bare(&home, &given));
+    let (ran, behind) = let_go(&home, RECORD, || bare(&home, &given));
     assert_eq!(
         (ran.0, ran.1.as_str()),
         (Some(0), BEGUN),
@@ -365,7 +373,7 @@ fn a_record_another_machine_keeps_is_in_place_at_once_and_synced_behind_the_scri
          nothing being marked after"
     );
 
-    let (resume, behind) = let_go(&home, true, || {
+    let (resume, behind) = let_go(&home, BOTH, || {
         script_bare_with(&home, &said, "resume", None, &made)
     });
     assert_eq!(
@@ -391,6 +399,57 @@ fn a_record_another_machine_keeps_is_in_place_at_once_and_synced_behind_the_scri
     let _ = fs::remove_dir_all(&home);
 }
 
+#[test]
+fn a_copy_taken_away_is_synced_gone_behind_its_script() {
+    let home = scratch("script copy taken away");
+    let bin = home.join("bare");
+    fs::create_dir_all(&bin).expect("a bare bin folder");
+    for program in ["sh", "mkdir", "mv", "rm", "grep"] {
+        // The shell the cases run under stands as that path's sh.
+        let named = if program == "sh" {
+            shell()
+        } else {
+            program.to_owned()
+        };
+        std::os::unix::fs::symlink(on_path(&named), bin.join(program)).expect("on the path");
+    }
+    {
+        let _held = FORKS.lock().unwrap_or_else(PoisonError::into_inner);
+        crate::shell_written::program(&bin.join("sync"), SYNC);
+    }
+    let stops = home.join(".local/state/pineapple/stops");
+    let record = heard("slack:C1:1.000000");
+    let given = carry::script("slack-C1-1.000000", &record, "listener");
+    let (kept, _) = let_go(&home, RECORD, || bare(&home, &given));
+    assert_eq!(kept.0, Some(0), "the copy is kept there: {}", kept.1);
+    // A stop of that machine's own reader, which no end takes away.
+    let own = stops.join("slack-C2-2.000000.json");
+    fs::write(&own, record.to_string()).expect("its own");
+
+    let taken = carry::taken_away("slack-C1-1.000000");
+    let (ran, behind) = let_go(&home, FOLDER, || bare(&home, &taken));
+
+    let own = own.to_string_lossy();
+    assert_eq!(
+        (ran.0, ran.1.as_str(), behind),
+        (
+            Some(0),
+            BEGUN,
+            Behind {
+                went_on: String::new(),
+                renamed: String::new(),
+                other: String::new(),
+                record: String::new(),
+                marks: format!("begun: {own}\nlet go {ANSWERED}\nfolder: {own}\ndone\n"),
+            }
+        ),
+        "a copy taken away is gone from its folder before the one sync its script \
+         leaves begins, of the folder alone, which the script doesn't wait for: a \
+         power loss after it puts no copy back to stand with nothing left to end it"
+    );
+    let _ = fs::remove_dir_all(&home);
+}
+
 /// Holds that a sync neither script asks is seen, in a `home` whose
 /// bare path a run has made with [`SYNC`] and [`MOVES`] on it: a
 /// script there waits for one given no name and one given three,
@@ -402,7 +461,7 @@ fn others_seen(home: &Path) {
     let asked = "sync\n: >\"$HOME/x\"\nsync \"$HOME/x\" \"$HOME/x\" \"$HOME/x\"\n\
         mv \"$HOME/x\" \"$HOME/y\"\n\
         sync \"$HOME/y\" \"$HOME/y\" >/dev/null 2>&1 </dev/null &\n";
-    let (ran, behind) = let_go(home, false, || bare(home, asked));
+    let (ran, behind) = let_go(home, RECORD, || bare(home, asked));
     let seen = Behind {
         went_on: String::new(),
         renamed: format!("{BEGUN_FIRST}\n"),
@@ -437,7 +496,7 @@ fn a_stop_that_ends_badly_there_has_its_record_and_marks_synced_all_the_same() {
         let stops = home.join(".local/state/pineapple/stops");
         let at = |file: &str| stops.join(file).to_string_lossy().into_owned();
         let made = [("mycelium", mycelium), ("sync", SYNC)];
-        let (stop, behind) = let_go(&home, true, || {
+        let (stop, behind) = let_go(&home, BOTH, || {
             script_bare_with(&home, &said, "stop", None, &made)
         });
         assert_eq!(

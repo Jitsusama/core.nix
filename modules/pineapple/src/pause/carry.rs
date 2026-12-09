@@ -14,7 +14,10 @@
 //! failed included, since a run can fail after its script wrote the stop
 //! there; one that never held it is given nothing. A stop no longer kept
 //! here, such as one read from an answer that couldn't be read, forgotten
-//! once the answer could be, is taken away from each machine given it.
+//! once the answer could be, is taken away from each machine given it,
+//! and so is one whose record here is torn, as a power loss can leave
+//! one placed before it was synced: it stands for no stop here, so no
+//! copy of it is left standing there.
 //! The machines lacking a stop are given it sixteen at a time
 //! (src/pause/system.rs), so one that doesn't answer holds none of its
 //! lot up past their limit, and a later lot up by that limit at most. A
@@ -105,9 +108,11 @@ use serde_json::{Value, json};
 use super::reach::{self, Reached};
 use super::{Plan, Runs, quoted};
 
+mod kept;
 mod look;
 mod waits;
 
+use kept::{gone, kept_no_longer, live, stands};
 pub use look::Looking;
 pub use waits::WAITS;
 use waits::Waiting;
@@ -127,12 +132,6 @@ pub const AGAIN_MS: u64 = 60_000;
 /// resume within the hour, and a machine gone costs a run an hour for
 /// them.
 pub const AGAIN_MOST_MS: u64 = 3_600_000;
-
-/// The ids Joel's stop on everything goes by (src/pause/mod.rs), which
-/// reaches the other machines itself, or says that it asked none where
-/// it couldn't note them (src/pause/beyond.rs) or what it pauses here
-/// (`stood`, src/pause/mod.rs): nothing here asks them.
-const STOP_ALL: &str = "stop-all-";
 
 /// What a machine is given of a stop.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -238,9 +237,7 @@ impl Carrier {
         let unwritten: Vec<String> = self
             .unwritten
             .keys()
-            .filter(|name| {
-                !gone.contains(name) && !state.join("stops").join(format!("{name}.json")).exists()
-            })
+            .filter(|name| !gone.contains(name) && kept_no_longer(&state.join("stops"), name))
             .cloned()
             .collect();
         gone.extend(unwritten);
@@ -591,14 +588,22 @@ pub fn script(name: &str, record: &Value, from: &str) -> String {
 
 /// The script a machine runs to drop the stop it was given under `name`:
 /// only a copy that names where it was carried from, never a stop of its
-/// own reader's.
+/// own reader's. The folder is synced behind the script once the copy
+/// is dropped, as [`script`] syncs what it writes and within the same
+/// limits: a copy a power loss put back would stand there with nothing
+/// here left to take it away, what each machine holds being forgotten
+/// once its end lands.
 #[must_use]
 pub fn taken_away(name: &str) -> String {
     format!(
         "set -e\n\
          echo '{begun}' >&2\n\
-         f=\"${{XDG_STATE_HOME:-$HOME/.local/state}}/pineapple/stops/{name}.json\"\n\
-         if grep -q '\"carried_from\"' \"$f\" 2>/dev/null; then rm -f \"$f\"; fi\n",
+         d=\"${{XDG_STATE_HOME:-$HOME/.local/state}}/pineapple/stops\"\n\
+         f=\"$d/{name}.json\"\n\
+         if grep -q '\"carried_from\"' \"$f\" 2>/dev/null; then\n\
+         rm -f \"$f\"\n\
+         sync \"$d\" >/dev/null 2>&1 </dev/null &\n\
+         fi\n",
         begun = reach::BEGUN,
     )
 }
@@ -663,71 +668,6 @@ fn unnoted(name: &str, gift: Gift, error: &io::Error) -> Carried {
              resume or an end ungiven: {error}"
         )),
     }
-}
-
-/// Each live stop kept in `stops`, by its file name, beside its record:
-/// none in shadow, none of Joel's stops on everything, none carried in
-/// from another machine, none under a name no reader keeps one under, and
-/// none that can't be read, as wherever stops are acted on. Each is without
-/// the mark of Joel's press where it stood, which is weighed here alone.
-fn live(stops: &Path) -> Vec<(String, Value)> {
-    let mut found: Vec<(String, Value)> = names(stops)
-        .into_iter()
-        .filter_map(|name| {
-            let text = fs::read_to_string(stops.join(format!("{name}.json"))).ok()?;
-            let mut record = serde_json::from_str::<Value>(&text).ok()?;
-            record.as_object_mut()?.remove("pressed");
-            Some((name, record))
-        })
-        .filter(|(name, record)| {
-            record["shadow"] == false
-                && record.get("carried_from").is_none()
-                && !name.starts_with(STOP_ALL)
-        })
-        .collect();
-    found.sort_by(|a, b| a.0.cmp(&b.0));
-    found
-}
-
-/// Each stop noted as given whose record is kept here no longer.
-fn gone(state: &Path) -> Vec<String> {
-    let stops = state.join("stops");
-    let mut found: Vec<String> = names(&state.join(CARRIED))
-        .into_iter()
-        .filter(|name| !stops.join(format!("{name}.json")).exists())
-        .collect();
-    found.sort();
-    found
-}
-
-/// The name of each `.json` file in `folder`, without it, that a record
-/// is kept under (src/record.rs), so it stands in a script as it is.
-fn names(folder: &Path) -> Vec<String> {
-    let Ok(entries) = fs::read_dir(folder) else {
-        return Vec::new();
-    };
-    entries
-        .flatten()
-        .map(|entry| entry.path())
-        .filter(|path| path.extension().is_some_and(|kind| kind == "json"))
-        .filter_map(|path| Some(path.file_stem()?.to_string_lossy().into_owned()))
-        .filter(|name| plain(name))
-        .collect()
-}
-
-/// Whether `name` is one a record is kept under (src/record.rs), so it
-/// stands in the script as it is; a file named otherwise wasn't kept by a
-/// reader.
-fn plain(name: &str) -> bool {
-    !name.is_empty()
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
-}
-
-/// Whether a stop's record stands: not resumed.
-fn stands(record: &Value) -> bool {
-    record.get("resumed").is_none_or(Value::is_null)
 }
 
 /// Each machine once, as first found, since a machine keeps one stops

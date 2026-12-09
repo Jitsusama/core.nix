@@ -294,6 +294,43 @@ fn a_stop_kept_here_no_longer_is_taken_away_from_each_machine_given_it() {
 }
 
 #[test]
+fn a_stop_whose_record_here_is_torn_is_taken_away_and_one_unread_is_left() {
+    let state = scratch("carry-torn");
+    let (torn, unread) = ("slack-C1-1.000000", "slack-C2-2.000000");
+    for name in [torn, unread] {
+        keep(&state, name, &heard(&format!("slack:{name}")));
+    }
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    carry(&mut carrier, &state, 0, &mut here);
+    // Half a record, as a power loss leaves one placed before it was
+    // synced, and a folder where the other was, which nothing reads.
+    let stops = state.join("stops");
+    fs::write(stops.join(format!("{torn}.json")), "{\"id\": \"sla").expect("torn");
+    fs::remove_file(stops.join(format!("{unread}.json"))).expect("its record goes");
+    fs::create_dir(stops.join(format!("{unread}.json"))).expect("a folder in its place");
+
+    let gives = carry(&mut carrier, &state, 10, &mut here);
+
+    assert_eq!(
+        gives,
+        vec![gave(torn, "mac", Gift::Removal)],
+        "a record torn here stands for no stop here, so the Mac is given its end; one \
+         that can't be read says nothing of whether it stands, and its copy is left"
+    );
+    assert_eq!(
+        [
+            "carried/slack-C1-1.000000.json",
+            "carried/slack-C2-2.000000.json"
+        ]
+        .map(|note| state.join(note).exists()),
+        [false, true],
+        "and only the torn one's note is forgotten"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn a_stop_is_taken_away_from_every_machine_at_once_and_kept_noted_where_it_failed() {
     let state = scratch("carry-gone-at-once");
     let name = "slack-C1-1.000000";
