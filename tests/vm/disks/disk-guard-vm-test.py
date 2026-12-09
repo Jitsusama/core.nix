@@ -493,7 +493,10 @@ def test_roots_files_in_an_idle_target_go_and_emptying_stops_at_a_mount(
         machine.wait_until_fails(
             f"ls -a {src}/rooted/target | grep -q disk-guard-trash", timeout=FOLLOWING
         )
-        said = f"emptied 1 of the trashes account [0-9]+'s guard handed over in {src}/rooted/target"
+        # The folder is said quoted, so a name with a line break in it stays on its line.
+        said = (
+            f"emptied 1 of the trashes account [0-9]+'s guard handed over in .{src}/rooted/target."
+        )
         machine.succeed(f'journalctl -u disk-guard --no-pager | grep -qE "{said}"')
         machine.wait_until_succeeds(
             f"jq -es 'any(.[]; {failed})' {STATE}/journal.jsonl", timeout=FOLLOWING

@@ -133,7 +133,7 @@
 # ending at a read-only snapshot: that an account with no privilege may
 # remove a subvolume it has emptied, which only a booted kernel's Btrfs
 # answers, and the guard's own cases skip where their folder isn't on it,
-# then by 6 that day for the machine's guard hearing a trash handed over
+# then by 9 that day for the machine's guard hearing a trash handed over
 # only from the account's guard's own unit and saying what it emptied:
 # only a booted machine's managers put each guard in its unit.
 # `held` is the most each may count, and `setOn` the day it was set, so a
@@ -152,7 +152,7 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 46734;
+    vm-test-lines = 46737;
   };
   setOn = {
     duplicated-lines = "2026-12-07";

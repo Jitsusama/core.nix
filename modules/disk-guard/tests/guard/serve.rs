@@ -1021,6 +1021,22 @@ fn a_trash_that_cannot_be_emptied_leaves_the_others_to_go() {
     assert_eq!(left, [".disk-guard-trash-1", ".disk-guard-trash-6"]);
 }
 
+/// The folder is named by whoever asked, any process of the account, so
+/// a line break in it would write a line of its own in the machine's
+/// journal, reading as the guard's.
+#[test]
+fn a_refused_hand_over_is_said_on_one_line_whatever_its_folder_is_named() {
+    use disk_guard::serve::refusal;
+    let named = Path::new("/home/a/x\ndisk-guard: emptied 3 of the trashes");
+    let said = refusal(1000, named, Some(7));
+    assert!(!said.contains('\n'), "{said:?} is two lines");
+    assert!(said.contains("process 7"), "{said:?} names no asker");
+    assert!(
+        refusal(1000, named, None).contains("the kernel didn't name"),
+        "an asker with no pid was named"
+    );
+}
+
 #[test]
 fn only_a_process_in_the_accounts_own_guards_unit_is_its_guard() {
     use disk_guard::serve::guards;

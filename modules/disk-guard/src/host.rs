@@ -221,7 +221,7 @@ impl Looker for Scan {
         // Said why, since the entry's failure names only the permission.
         let handed = vouch::hand(&voucher.socket, folder);
         if let Err(why) = &handed {
-            let folder = folder.display();
+            let folder = crate::quoted(folder);
             say!("disk-guard: root left the trash in {folder}: {why}");
         }
         handed.is_ok()

@@ -114,15 +114,7 @@ pub fn answering(
                                     empty,
                                 );
                             }
-                            let asker = asker.map_or_else(
-                                || "a process the kernel didn't name".to_owned(),
-                                |pid| format!("process {pid}"),
-                            );
-                            say!(
-                                "disk-guard: account {uid}'s hand-over of {} is refused: \
-                                 {asker} isn't its guard",
-                                path.display()
-                            );
+                            say!("{}", refusal(uid, &path, asker));
                             Reply::Error(socket::NOT_THE_GUARD.to_owned())
                         }
                         Request::Collect { path, band } => {
@@ -223,25 +215,39 @@ fn in_the_guards_unit(proc: &Path, pid: u32, uid: u32) -> bool {
         .is_ok_and(|cgroup| guards(&cgroup, uid))
 }
 
+/// What's said of a hand-over refused to the process `asker` of the
+/// account `uid`. The folder is named as its asker wrote it, any process
+/// of the account, so it's said quoted, a line break in it escaped: one
+/// said bare would write a line of its own, reading as the guard's.
+pub fn refusal(uid: u32, folder: &Path, asker: Option<u32>) -> String {
+    let asker = asker.map_or_else(
+        || "a process the kernel didn't name".to_owned(),
+        |pid| format!("process {pid}"),
+    );
+    let folder = crate::quoted(folder);
+    format!("disk-guard: account {uid}'s hand-over of {folder} is refused: {asker} isn't its guard")
+}
+
 /// Empties what the guard of the account `uid` handed over in `folder`,
 /// and says in the journal what came of it: root removed files on an
 /// account's word, and nothing else would tell who asked or for what.
+/// The folder is said quoted, as a refusal says it.
 fn handed_over(folder: &Path, uid: u32) -> Reply {
     let began = std::time::Instant::now();
-    match leftovers(folder, uid) {
+    let emptied = leftovers(folder, uid);
+    let folder = crate::quoted(folder);
+    match emptied {
         Ok(trashes) => {
             say!(
                 "disk-guard: emptied {trashes} of the trashes account {uid}'s guard handed \
-                 over in {}, in {:.1} s",
-                folder.display(),
+                 over in {folder}, in {:.1} s",
                 began.elapsed().as_secs_f64()
             );
             Reply::Emptied
         }
         Err(error) => {
             say!(
-                "disk-guard: emptying what account {uid}'s guard handed over in {}: {error}",
-                folder.display()
+                "disk-guard: emptying what account {uid}'s guard handed over in {folder}: {error}"
             );
             Reply::Error(error.to_string())
         }

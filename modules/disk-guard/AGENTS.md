@@ -448,7 +448,8 @@ or launchd, and [`home.nix`][2] the account's.
   is open to every process of the account, one run fenced among them,
   which root's reach would let past its fence. It tries each trash, says
   the first failure, and says in the machine's journal who handed what
-  over, how many trashes went and in how long, or why none did; the
+  over, how many trashes went and in how long, or why none did, the
+  folder quoted since any process of the account may name one; the
   account's guard says why a hand-over was refused. A trash an earlier
   pass left in a build goes with the next that takes the build, as one
   left in scratch does. With no system daemon answering, or on a
