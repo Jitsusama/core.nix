@@ -8,6 +8,7 @@
 .pragma library
 
 .import "../TalkLine.js" as Said
+.import "Raised.js" as Raised
 
 // How long an answer still shows once its session asks nothing, a quarter hour, so a Talk
 // opened later doesn't lead with an answer long done; and how many are kept for a session.
@@ -43,12 +44,26 @@ function naming(answers) {
     return Object.assign({ want: answers.want }, raised === null ? {} : { raised });
 }
 
-// The count of the raising `answers` are of, as the harness says one: a whole number from
-// one up. Null for anything else, which names none: sent on, the session reads a `raised`
-// that's no count as an answer to no ask it holds, and refuses it.
+// The count of the raising `answers` are of, as the harness says one (Raised.js's count);
+// null where they say none.
 function raising(answers) {
-    const count = answers?.raised;
-    return Number.isSafeInteger(count) && count > 0 ? count : null;
+    return Raised.count(answers?.raised);
+}
+
+// What a row drew of an ask it read by its id `want` and the count of its raising `raised`
+// elsewhere than off the daemon's want, as a look a session raised as its want is read off
+// its presence (LookWants.js): as asked gives it, the id and, where it's a count, the count
+// and what an ask of that raising says (asksOf's), so his answer is held to the raising he
+// was shown as any other's is. With no count, the id alone, held to the want as it stands.
+function drawnAt(want, raised) {
+    const count = Raised.count(raised);
+    return Object.assign({ want }, count === null ? {}
+        : { raised: count, says: saysRaised(count) });
+}
+
+// What an ask of the raising counted `count` says, the count alone.
+function saysRaised(count) {
+    return JSON.stringify({ raised: count });
 }
 
 // How `text` answers `answers`: the choice it names by its label, else by its value, in any
@@ -123,7 +138,7 @@ function asksOf(want) {
     }
     const raised = raising(want.answers);
     if (raised !== null) {
-        return JSON.stringify({ raised });
+        return saysRaised(raised);
     }
     const choices = Array.isArray(want.answers?.choices) ? want.answers.choices : [];
     return JSON.stringify([String(want.said ?? ""), whole(want),

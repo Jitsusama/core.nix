@@ -9,5 +9,5 @@
   answered, never to another ask its session says under the same id, shows under that
   other ask no longer, and goes nowhere once its session asks otherwise than he was shown;
   and where its session counts each raising, the count alone tells its asks apart and his
-  answer names the one drawn
+  answer names the one drawn, a row that read the ask by its id and count held to it the same
 ''

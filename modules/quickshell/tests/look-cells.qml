@@ -343,6 +343,28 @@ QtObject {
             [seen.want.asks, LookWants.look(raised("2026-11-08T13:00:00Z")).want.asks, seen.id],
             ["approval@2026-11-08T13:00:00.000Z", "approval@2026-11-08T13:00:00.000Z",
                 "want:F8BA0979:approval@2026-11-08T13:00:00.000Z"]);
+        // Its session counts each raising (the harness's `ask.raised`): the look keeps the
+        // count beside its want, so his answer names the raising he was shown, and a second
+        // look alike in every word, raised under the same id, reads as another.
+        const counted = count => {
+            const one = raised("2026-11-08T13:00:00.000Z");
+            one.presence.wants.ask.raised = count;
+            return LookWants.look(one);
+        };
+        expect("its answer names the raising it was read at where its session counts them,"
+            + " and none where it says no count",
+            [counted(7).want, seen.want, ["7", 0, 1.5, -2, null].map(none =>
+                Object.keys(counted(none).want).join())],
+            [{ address: "F8BA0979", asks: "approval@2026-11-08T13:00:00.000Z", raised: 7 },
+                { address: "F8BA0979", asks: "approval@2026-11-08T13:00:00.000Z" },
+                ["address,asks", "address,asks", "address,asks", "address,asks",
+                    "address,asks"]]);
+        expect("and a look raised again alike in every word says otherwise than the last,"
+            + " under the same id",
+            [counted(7).id === counted(8).id,
+                LookWants.saysOf(counted(7)) === LookWants.saysOf(counted(8)),
+                LookWants.saysOf(counted(7)) === LookWants.saysOf(counted(7))],
+            [true, false, true]);
         expect("what happened and why it matters, never what it opens",
             [seen.happened, seen.matters, seen.why.includes("Open:")],
             ["A cloud session put this look on your list.", "It proves looks reach you.", false]);

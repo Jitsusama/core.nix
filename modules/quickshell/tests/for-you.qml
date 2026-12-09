@@ -1000,6 +1000,16 @@ QtObject {
                 { address: "m0ved1", presence: { session: "s-p" } }, now),
             { address: "M0VED1", steer: { act: "answer", look: "P", value: "posted",
                 from: "joel", at: "2026-11-08T14:00:00.000Z" } });
+        // Pointing at the same thing again keeps a look's id, so its record counts each
+        // showing (`raised`) and his answer names the one he was shown; a record written
+        // before it counted, or saying no count, names none, and is taken as before.
+        const showing = count => Looks.answer(Object.assign({}, elsewhere, { raised: count }),
+            posted, null, now).steer;
+        expect("an answer names the showing its look's record counted, and none where it"
+            + " says no count",
+            [showing(3).raised, showing(3).look, ["3", 0, 1.5, -1, null, undefined]
+                .map(none => "raised" in showing(none))],
+            [3, "P", [false, false, false, false, false, false]]);
         expect("and to the cell the look names, by its own address",
             (Looks.answer(Object.assign({}, elsewhere, { cell: "CCCCCC" }), posted,
                 { address: "CCCCCC", presence: { addresses: ["07HV3N"] } }, now) ?? {})
