@@ -514,6 +514,8 @@ mod tests {
             pid,
             parked: false,
             since: "2026-11-16T15:00:00Z".to_owned(),
+            joined: None,
+            unjoined_since: None,
             windows: Vec::new(),
         };
         fs::write(

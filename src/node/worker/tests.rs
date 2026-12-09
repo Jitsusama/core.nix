@@ -555,16 +555,11 @@ pub(in crate::node) fn worker_within(dir: &Path, program: Option<u32>) -> Given 
     let held = dir.join("held");
     fs::create_dir(&held).expect("the held folder is made");
     for (id, pid) in [("5e551011", P4242), ("b0b0d1ce", P4343)] {
-        let keeps = crate::hold::Held {
-            id: id.to_owned(),
-            command: vec!["pi".to_owned()],
-            folder: dir.to_owned(),
-            holder: std::process::id(),
-            pid,
-            parked: false,
-            since: "2026-11-28T06:00:00Z".to_owned(),
-            windows: Vec::new(),
-        };
+        let keeps: crate::hold::Held = serde_json::from_value(json!({
+            "id": id, "command": ["pi"], "folder": dir, "holder": std::process::id(),
+            "pid": pid, "parked": false, "since": "2026-11-28T06:00:00Z",
+        }))
+        .expect("a hold's record");
         let record = serde_json::to_vec(&keeps).expect("a record");
         fs::write(held.join(format!("{id}.json")), record).expect("the record is written");
         // A file, not a socket, so an end signals nothing and only takes

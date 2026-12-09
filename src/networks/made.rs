@@ -380,6 +380,8 @@ fn bare(name: String, is: Is) -> Cell {
         started_by_from: None,
         made_by: None,
         asked_by: None,
+        joined: None,
+        unjoined_since: None,
         plan: None,
         cwd: None,
         state: None,
@@ -924,6 +926,9 @@ fn session_cell(session: &Value) -> Option<Cell> {
         .collect();
     let title = swarm::title(session).to_owned();
     let started_by = started_by(session);
+    // What its record says its holder counts, where that is a number a
+    // holder could count: anything else is not known.
+    let joined = (session["joined"].as_u64()).and_then(|joined| u32::try_from(joined).ok());
     Some(Cell {
         kind: "cell",
         name: text("address")?,
@@ -932,10 +937,10 @@ fn session_cell(session: &Value) -> Option<Cell> {
         window: text("title").filter(|window| *window != title),
         title: Some(title),
         standing: Some(standing.counted()),
-        doing: standing.doing(session).map(str::to_owned),
+        doing: standing.doing(session).map(Box::from),
         asks: session["wants"]["said"].as_str().map(str::to_owned),
         asked: session["wants"]["asked"].as_str().and_then(asked_whole),
-        repo: session["presence"]["repo"].as_str().map(str::to_owned),
+        repo: session["presence"]["repo"].as_str().map(Box::from),
         subjects: Subjects::kept(subjects(&session["presence"]["subjects"])),
         usage: Usage::of(session),
         leads: Vec::new(),
@@ -953,11 +958,15 @@ fn session_cell(session: &Value) -> Option<Cell> {
         started_by: started_by.map(|(by, _)| by),
         made_by: made_by(session),
         asked_by: asked_by(session),
+        joined,
+        unjoined_since: (session["unjoined_since"].as_str())
+            .filter(|_| joined == Some(0))
+            .map(Box::from),
         plan: session
             .get("doing")
             .filter(|doing| doing.is_object())
             .cloned(),
-        cwd: session["presence"]["cwd"].as_str().map(str::to_owned),
+        cwd: session["presence"]["cwd"].as_str().map(Box::from),
         state: None,
         busy: None,
         runs: None,

@@ -277,6 +277,8 @@ pub(super) fn lean(session: &Session, machine: &str, standing: Option<&str>) -> 
         started_by,
         made_by,
         asked_by,
+        joined,
+        unjoined_since,
         orchestrated_by,
         wants,
         doing,
@@ -300,6 +302,8 @@ pub(super) fn lean(session: &Session, machine: &str, standing: Option<&str>) -> 
     put("started_by", started_by.into());
     put("made_by", json_of(made_by));
     put("asked_by", json_of(asked_by));
+    put("joined", joined.into());
+    put("unjoined_since", unjoined_since.into());
     put("orchestrated_by", orchestrated_by.into());
     put("wants", json_of(wants));
     put("doing", json_of(doing));
@@ -347,6 +351,10 @@ struct Read<'a> {
     made_by: &'a Option<Box<Maker>>,
     /// Who the node that counted its start found asking it.
     asked_by: &'a Option<Box<Maker>>,
+    /// How many terminals its holder counts joined to it.
+    joined: Option<u32>,
+    /// Since when none is.
+    unjoined_since: Option<&'a str>,
     /// The orchestrator it answers to.
     orchestrated_by: Option<&'a str>,
     /// What it waits on its person for.
@@ -373,6 +381,8 @@ impl<'a> Read<'a> {
             started_by: session.started_by.as_deref(),
             made_by: &session.made_by,
             asked_by: &session.asked_by,
+            joined: session.joined,
+            unjoined_since: session.unjoined_since.as_deref(),
             orchestrated_by: session.orchestrated_by.as_deref(),
             wants: &session.wants,
             doing: &session.doing,

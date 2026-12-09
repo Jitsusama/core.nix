@@ -302,6 +302,8 @@ mod tests {
             starter_quest: None,
             made_by: None,
             asked_by: None,
+            joined: None,
+            unjoined_since: None,
             attach: None,
             host: None,
             conversation: None,

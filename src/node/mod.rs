@@ -2911,6 +2911,10 @@ fn session_held(presence: &store::Presence, machine: &str, held: &[hold::Held]) 
         // A held session is in whichever window joined it last and is
         // still joined, or in none.
         session.window = one.windows.last().cloned();
+        // And as many terminals are joined to it as its holder counts,
+        // said which window each is or not.
+        session.joined = one.joined;
+        session.unjoined_since = one.unjoined_since.clone().filter(|_| one.joined == Some(0));
     }
     Some(session)
 }
@@ -6037,10 +6041,11 @@ enum Relays {
 /// Fields of a session that change while it lives, as hello names them
 /// to a reader that keeps a record by its lasting words. What its
 /// node's book names of it, its title among them, comes once its
-/// start's line is kept and goes with the line. It is no whole list:
-/// what follows a hold joined later (`held`, `window`, `attach`) and
-/// `since` move too and aren't among them yet.
-const SESSION_LIVE: [&str; 17] = [
+/// start's line is kept and goes with the line, and what its holder
+/// counts of the terminals joined to it moves as they join and leave.
+/// It is no whole list: what else follows a hold joined later (`held`,
+/// `window`, `attach`) and `since` move too and aren't among them yet.
+const SESSION_LIVE: [&str; 19] = [
     "state",
     "step",
     "title",
@@ -6049,6 +6054,8 @@ const SESSION_LIVE: [&str; 17] = [
     "starter_quest",
     "made_by",
     "asked_by",
+    "joined",
+    "unjoined_since",
     "wants",
     "landings",
     "doing",
@@ -7128,6 +7135,16 @@ struct KeptSessions {
 /// hold, each where it gives one.
 type BookLine = (Option<String>, Option<starts::Naming>);
 
+/// What a session is made from of the hold found of it: its id, the
+/// window that joined it last, and what it counts of the terminals
+/// joined to it.
+type HeldAs = (
+    String,
+    Option<crate::record::Window>,
+    Option<u32>,
+    Option<String>,
+);
+
 /// What a judgement made of one presence, with all that shaped it: the
 /// presence as its store read it, the hold found of it and what the
 /// book names that hold. A later judgement that finds each as it was
@@ -7144,8 +7161,9 @@ struct KeptSession {
     lives: bool,
     elsewhere: Option<String>,
     unreachable_since: Option<i64>,
-    /// The hold found of it, and the window that joined that last.
-    holding: Option<(String, Option<crate::record::Window>)>,
+    /// The hold found of it, the window that joined that last, how
+    /// many terminals it counts joined and since when none is.
+    holding: Option<HeldAs>,
     /// What the book named its hold.
     book: BookLine,
     /// The session made of it, as the state was given it: none where
@@ -7167,7 +7185,11 @@ impl KeptSession {
             lives: presence.lives,
             elsewhere: presence.elsewhere.clone(),
             unreachable_since: presence.unreachable_since,
-            holding: holding.map(|one| (one.id.clone(), one.windows.last().cloned())),
+            holding: holding.map(|one| {
+                let window = one.windows.last().cloned();
+                let since = one.unjoined_since.clone();
+                (one.id.clone(), window, one.joined, since)
+            }),
             book,
             session,
         }
@@ -7181,8 +7203,12 @@ impl KeptSession {
             && self.lives == presence.lives
             && self.elsewhere == presence.elsewhere
             && self.unreachable_since == presence.unreachable_since
-            && held.map(|(id, window)| (id.as_str(), window.as_ref()))
-                == holding.map(|one| (one.id.as_str(), one.windows.last()))
+            && held.map(|(id, window, joined, since)| {
+                (id.as_str(), window.as_ref(), *joined, since.as_deref())
+            }) == holding.map(|one| {
+                let since = one.unjoined_since.as_deref();
+                (one.id.as_str(), one.windows.last(), one.joined, since)
+            })
     }
 
     /// Whether the book named its hold as `starter` and `naming` say.
@@ -27330,6 +27356,8 @@ mod tests {
             pid: P4242,
             parked: false,
             since: "2026-10-29T06:00:00Z".to_owned(),
+            joined: None,
+            unjoined_since: None,
             windows: Vec::new(),
         };
         let record = serde_json::to_vec(&keeps).expect("a record");
@@ -44765,6 +44793,8 @@ esac
             pid: 4243,
             parked: false,
             since: "2026-10-29T06:00:00Z".to_owned(),
+            joined: None,
+            unjoined_since: None,
             windows: Vec::new(),
         };
         let record = serde_json::to_vec(&keeps).expect("a record");
@@ -46241,6 +46271,8 @@ exec sleep 30 >/dev/null 2>&1
             pid: P4242,
             parked: false,
             since: "2026-11-11T02:00:00Z".to_owned(),
+            joined: None,
+            unjoined_since: None,
             windows: vec![record::Window {
                 terminal: "kitty".to_owned(),
                 id: "7".to_owned(),
@@ -46289,6 +46321,8 @@ exec sleep 30 >/dev/null 2>&1
             pid,
             parked,
             since: "2026-11-11T02:00:00Z".to_owned(),
+            joined: None,
+            unjoined_since: None,
             windows: Vec::new(),
         }
     }
@@ -46480,6 +46514,8 @@ exec sleep 30 >/dev/null 2>&1
             pid: 77,
             parked: false,
             since: "2026-11-11T02:00:00Z".to_owned(),
+            joined: None,
+            unjoined_since: None,
             windows: vec![window.clone()],
         };
         let join = ["node", "host-join.ts", "--session", "01a1", "--", "pi"];
@@ -48451,6 +48487,8 @@ exec sleep 30 >/dev/null 2>&1
             pid: program,
             parked: false,
             since: "2026-11-16T15:00:00Z".to_owned(),
+            joined: None,
+            unjoined_since: None,
             windows: Vec::new(),
         };
         let record = serde_json::to_vec(&record).expect("a record");
@@ -53900,6 +53938,8 @@ esac
                     pid: 1,
                     parked,
                     since: String::new(),
+                    joined: None,
+                    unjoined_since: None,
                     windows: Vec::new(),
                 })
                 .into_iter()

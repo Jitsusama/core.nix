@@ -366,6 +366,8 @@ async fn a_hold_sprouted_below_one_gone_ends_with_its_own_sprouts() {
             pid,
             parked: false,
             since: "2026-11-28T06:00:00Z".to_owned(),
+            joined: None,
+            unjoined_since: None,
             windows: Vec::new(),
         };
         let record = serde_json::to_vec(&keeps).expect("a record");

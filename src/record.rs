@@ -152,6 +152,18 @@ pub struct Session {
     /// `mycelium attach` takes up there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held: Option<String>,
+    /// How many terminals are joined to its holder now, where one holds
+    /// it and counts them: a window of the person's on any machine that
+    /// joined it is one, whether it said which window it is or not.
+    /// None is not known, as of a holder or a node from before the
+    /// count, and never nobody there. A word of its machine's node, or
+    /// of the link that carried it, to be drawn and never weighed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub joined: Option<u32>,
+    /// Since when no terminal is joined to its holder, as an RFC 3339
+    /// time, there only while `joined` is 0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unjoined_since: Option<String>,
     /// The cell its machine's node booked as starting it, if that node
     /// started it for one.
     #[serde(default, skip_serializing_if = "Option::is_none")]

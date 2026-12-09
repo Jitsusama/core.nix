@@ -95,6 +95,16 @@ pub struct Held {
     pub parked: bool,
     /// When it was started, as an RFC 3339 time.
     pub since: String,
+    /// How many terminals are joined to it now, whether each said which
+    /// window it is or not, as one joined from another machine doesn't.
+    /// A holder from before the count says none, which is not known and
+    /// never read as nobody there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub joined: Option<u32>,
+    /// Since when no terminal is joined to it, as an RFC 3339 time: its
+    /// start, or when the last one left. Said only while `joined` is 0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unjoined_since: Option<String>,
     /// The windows joined to it that said which they are, the latest
     /// last; each goes the moment its terminal leaves.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -721,6 +731,8 @@ mod tests {
                 pid: if parked { 0 } else { holder },
                 parked,
                 since: "2026-11-23T13:11:00Z".to_owned(),
+                joined: None,
+                unjoined_since: None,
                 windows: Vec::new(),
             };
             fs::write(

@@ -79,6 +79,8 @@ fn holds(room: &Shared<Memory>, id: &str, program: u32, command: &[&str]) {
         pid: program,
         parked: program == 0,
         since: "2026-12-07T00:00:00Z".to_owned(),
+        joined: None,
+        unjoined_since: None,
         windows: Vec::new(),
     };
     let record = serde_json::to_vec(&keeps).expect("a record");

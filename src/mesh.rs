@@ -492,6 +492,12 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         .filter(|id| !crate::networks::woven::fed_by(id));
     let named = (said.addresses.into_iter()).find(|name| crate::forage::is_address(name));
     let address = named.or(by_id)?;
+    // What a link last carried is the count now only while the session
+    // lives within reach: of one ended, or on a machine out of reach, it
+    // is not known, and the way that dropped is what closes a window.
+    let there = (presence.elsewhere.as_ref())
+        .filter(|_| presence.lives && presence.unreachable_since.is_none())
+        .and_then(|_| joined_as(&presence.body));
     Some(Session {
         id: said.session,
         address,
@@ -545,6 +551,11 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         starter_quest: None,
         made_by: None,
         asked_by: None,
+        // Its own machine's holders count the terminals joined to them; a
+        // link writes what another machine's holder counts into its
+        // presence, beside the held id and only with one.
+        joined: there.as_ref().map(|there| there.0),
+        unjoined_since: there.and_then(|there| there.1),
         attach: None,
         host: said.hosted["host"].as_str().map(str::to_owned),
         conversation: said.hosted["conversation"].as_str().map(str::to_owned),
@@ -561,6 +572,31 @@ pub const HELD_AS: &str = "heldAs";
 /// the session's starter into, as that machine's node's book of starts
 /// names it.
 pub const STARTED_BY_AS: &str = "startedByAs";
+
+/// The field of a presence carried from another machine that the link
+/// which sends it writes what the session's holder counts into: how many
+/// terminals are `joined` to it now and, while none is, the
+/// `unjoined_since` it says.
+pub const JOINED_AS: &str = "joinedAs";
+
+/// What `body`, a presence carried from another machine, says its
+/// session's holder counts: how many terminals are joined to it and,
+/// while none is, since when. None where the link named no holder for
+/// it, where the count is no whole number a holder could count, and of
+/// a node from before the count, each read as not known. A time that is
+/// none is left out, the count kept.
+fn joined_as(body: &Value) -> Option<(u32, Option<String>)> {
+    body.get(HELD_AS)?.as_str()?;
+    let said = body.get(JOINED_AS)?;
+    let joined = u32::try_from(said.get("joined")?.as_u64()?).ok()?;
+    let since = said
+        .get("unjoined_since")
+        .filter(|_| joined == 0)
+        .and_then(Value::as_str)
+        .and_then(|since| since.parse::<jiff::Timestamp>().ok())
+        .map(|since| since.to_string());
+    Some((joined, since))
+}
 
 /// What is held here that holds this machine's session: the holder whose
 /// program is the session's own process, as a session started with
@@ -1738,6 +1774,8 @@ mod tests {
             pid,
             parked: false,
             since: "2026-10-28T23:00:00Z".to_owned(),
+            joined: None,
+            unjoined_since: None,
             windows: Vec::new(),
         };
         let here = [held("5b992038", 4242), held("0d1e2f3a", 77)];
@@ -1771,6 +1809,8 @@ mod tests {
         );
         let parked = Held {
             parked: true,
+            joined: None,
+            unjoined_since: None,
             windows: vec![Window {
                 terminal: "kitty".to_owned(),
                 id: "4".to_owned(),
@@ -1815,6 +1855,8 @@ mod tests {
             pid,
             parked,
             since: "2026-10-28T23:00:00Z".to_owned(),
+            joined: None,
+            unjoined_since: None,
             windows: Vec::new(),
         };
         let presence = |state: &str| Presence {
@@ -1869,6 +1911,8 @@ mod tests {
             pid: 4242,
             parked: false,
             since: "2026-10-28T23:00:00Z".to_owned(),
+            joined: None,
+            unjoined_since: None,
             windows: Vec::new(),
         }];
         assert_eq!(
@@ -1901,6 +1945,8 @@ mod tests {
             pid: 4242,
             parked: false,
             since: "2026-10-28T23:00:00Z".to_owned(),
+            joined: None,
+            unjoined_since: None,
             windows: Vec::new(),
         }];
         (presence, here)
@@ -2030,6 +2076,8 @@ mod tests {
             pid: 77,
             parked: false,
             since: "2026-11-11T02:00:00Z".to_owned(),
+            joined: None,
+            unjoined_since: None,
             windows: Vec::new(),
         };
         let attach = [

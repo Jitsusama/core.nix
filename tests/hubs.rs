@@ -66,12 +66,16 @@ const GROWTH: realm::Growth = realm::Growth {
 const REALM_READ_AT_MOST: usize = 14_220_000;
 
 /// The most the realm's hubs may hold once made, in bytes. It was
-/// 18,440,556 measured as the holders were, and a copy of each subject
-/// kept beside the records until they are made held 1,373,272 more on
-/// 28 November. Set halfway to that, lower than the peak plus 10%. Set
-/// at the flake's rustc 1.99.0 and `serde_json` 1.0.154, and measured
-/// again when either moves.
-const REALM_AT_MOST: usize = 19_120_000;
+/// 19,337,832 as this test tells it on 9 December 2026, once a
+/// session's record said what its holder counts joined and since when
+/// none is: 32 bytes a session over the 19,017,792 it told the
+/// commit before, itself up from 18,440,556 as the record grew under
+/// a bar nobody moved. A copy of each subject kept beside the records
+/// until they are made held 1,373,272 more on 28 November. Set
+/// halfway to that, lower than the peak plus 10%. Set at the flake's
+/// rustc 1.99.0 and `serde_json` 1.0.154, and measured again when
+/// either moves.
+const REALM_AT_MOST: usize = 20_020_000;
 
 /// The most the holders of every cell saying [`MOST_SUBJECTS`] of the
 /// longest subjects may hold once read, in bytes. It was 131,212,878

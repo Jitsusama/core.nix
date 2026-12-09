@@ -602,6 +602,8 @@ pub(super) fn held_alone_as(dir: &Path, id: &str, pid: u32) {
         pid: crate::stand_in::stands_in(pid),
         parked: false,
         since: "2026-11-28T06:00:00Z".to_owned(),
+        joined: None,
+        unjoined_since: None,
         windows: Vec::new(),
     };
     let held = dir.join("held");

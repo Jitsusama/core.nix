@@ -666,6 +666,7 @@ pub async fn hold(
         Some(_) => None,
         None => Some(start(&command, FIRST_SIZE)?),
     };
+    let since = jiff::Timestamp::now().to_string();
     let held = Held {
         id: holding.id.to_owned(),
         command: holding.command.to_vec(),
@@ -678,7 +679,11 @@ pub async fn hold(
         // One waiting for its turn runs no process yet, and a key wakes
         // it, as a parked one.
         parked: first.is_none(),
-        since: jiff::Timestamp::now().to_string(),
+        since: since.clone(),
+        // No terminal is joined to it yet: the one that started it
+        // joins once its record is written.
+        joined: Some(0),
+        unjoined_since: Some(since),
         windows: Vec::new(),
     };
     let record = Arc::new(Record::write(holding.dir, &held)?);
@@ -1987,10 +1992,15 @@ async fn serve(
             record: &record,
             key: None,
         };
+        // It leaves the record's count as its window does.
+        let mut sat = None;
         while let Ok(Some(said)) = Said::read(&mut reading).await {
             let done = match said {
                 Said::Typed(bytes) => typed(&terminal, &shown, bytes).await,
-                Said::Size(size) => terminal.resize(size, std::mem::take(&mut joining)).await,
+                Said::Size(size) => {
+                    sat.get_or_insert_with(|| Sat::at(&record));
+                    terminal.resize(size, std::mem::take(&mut joining)).await
+                }
                 Said::Window(said) => {
                     window.is(said);
                     Ok(())
@@ -2429,6 +2439,28 @@ impl Record {
         let _ = self.save(&kept);
     }
 
+    /// Counts a terminal that joined, said which window it is or not.
+    fn sits(&self) {
+        let mut kept = self.kept();
+        kept.held.joined = Some(kept.held.joined.unwrap_or_default().saturating_add(1));
+        kept.held.unjoined_since = None;
+        // As in `joined`, the next change writes it whole again.
+        let _ = self.save(&kept);
+    }
+
+    /// Counts a terminal that joined as gone, and says since when none
+    /// is joined where it was the last.
+    fn rises(&self) {
+        let mut kept = self.kept();
+        let left = kept.held.joined.unwrap_or_default().saturating_sub(1);
+        kept.held.joined = Some(left);
+        if left == 0 {
+            kept.held.unjoined_since = Some(jiff::Timestamp::now().to_string());
+        }
+        // As in `joined`, the next change writes it whole again.
+        let _ = self.save(&kept);
+    }
+
     /// Says the program is parked, with no process of its own.
     fn parks(&self) {
         let mut kept = self.kept();
@@ -2461,6 +2493,25 @@ impl Record {
 impl Drop for Record {
     fn drop(&mut self) {
         self.end();
+    }
+}
+
+/// A joined terminal in the record's count, taken out of it when
+/// dropped: counted once it says its size, the first thing a terminal
+/// joining says, so what only asks whether the holder answers, as an
+/// end's look and the node's do, is never counted as somebody there.
+struct Sat<'a>(&'a Record);
+
+impl<'a> Sat<'a> {
+    fn at(record: &'a Record) -> Self {
+        record.sits();
+        Self(record)
+    }
+}
+
+impl Drop for Sat<'_> {
+    fn drop(&mut self) {
+        self.0.rises();
     }
 }
 

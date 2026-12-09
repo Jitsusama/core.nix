@@ -1858,6 +1858,7 @@ async fn run_paced(
         spoken: HashMap::new(),
         uncounted: listed::Said::default(),
         sent: BTreeMap::new(),
+        joined: HashMap::new(),
         heard_bodies: patch::Heard::default(),
         pacing: paced::Pacing::default(),
         cuts: interest::Cuts::default(),
@@ -4832,6 +4833,12 @@ struct End<S: Store> {
     uncounted: listed::Said,
     /// Each living session's presence and leases, as last sent.
     sent: BTreeMap<String, Sent>,
+    /// What each holder here counts of the terminals joined to it, by
+    /// its id, as its record said when the holds were last read: what
+    /// goes with the presence of the session it keeps ([`Self::saying`]).
+    /// None is kept for an end told as a worker is, which draws nothing
+    /// of another machine's windows.
+    joined: HashMap<String, Value>,
     /// Each living session's presence as last heard, so a patch the other
     /// end sends of one is made whole.
     heard_bodies: patch::Heard,
@@ -9818,6 +9825,11 @@ impl<S: Store> End<S> {
         if let Some(fields) = body.as_object_mut() {
             fields.remove(mesh::HELD_AS);
             fields.remove(mesh::STARTED_BY_AS);
+            // What a holder counts is said only of a session the other
+            // end says one keeps.
+            if held.is_none() {
+                fields.remove(mesh::JOINED_AS);
+            }
             // A stub says no `at`, so one told with it is kept without:
             // with a time and an address it would read here as a session
             // of the machine that relayed it.
@@ -13663,7 +13675,10 @@ impl<S: Store> End<S> {
             } else {
                 carried.get(&session).cloned().unwrap_or_default()
             };
-            let mut said = Sent::of(body, read, leases, held, started_by);
+            let joined = (held.as_deref())
+                .and_then(|held| self.joined.get(held))
+                .cloned();
+            let mut said = Sent::of(body, read, leases, held, started_by).joined(joined);
             said.judge(&whole, pass);
             // A session new, or whose leases, holder or starter moved,
             // goes at once; one whose far read moved goes when its pace
@@ -13698,12 +13713,11 @@ impl<S: Store> End<S> {
     /// an end that takes patches, of a session it was said, what
     /// moved of it since ([`patch`]).
     fn saying(&self, session: &str, said: &Sent) -> Frame {
-        let body = unclaimed(&said.body);
-        let moved = self
-            .sent
-            .get(session)
+        let body = claimed(&said.body, said.joined.as_ref());
+        let moved = (self.sent.get(session))
             .filter(|_| self.said.patches)
-            .and_then(|before| patch::between(&unclaimed(&before.body), &body));
+            .map(|before| claimed(&before.body, before.joined.as_ref()))
+            .and_then(|before| patch::between(&before, &body));
         match moved {
             Some(moved) => Frame::Patch {
                 session: session.to_owned(),
@@ -13769,9 +13783,11 @@ impl<S: Store> End<S> {
         let Some(before) = self.sent.get_mut(session) else {
             return false;
         };
+        let joined = held.and_then(|held| self.joined.get(held));
         let same = before.judged(body, pass)
             && before.held.as_deref() == held
-            && before.started_by.as_deref() == started_by;
+            && before.started_by.as_deref() == started_by
+            && before.joined.as_ref() == joined;
         if !same {
             before.judge(body, pass);
         }
@@ -14244,7 +14260,7 @@ impl<S: Store> End<S> {
             }
             let last = Frame::Presence {
                 session: presence.session,
-                body: unclaimed(&body),
+                body: claimed(&body, said.joined.as_ref()),
                 leases: Some(said.leases.clone()),
                 held: said.held.clone(),
                 started_by: said.started_by.clone(),
@@ -14290,6 +14306,13 @@ impl<S: Store> End<S> {
         .await
         .map_err(io::Error::other)?;
         let living = self.living_in(&reading, &held);
+        self.joined = if self.sends_to_a_worker() {
+            HashMap::new()
+        } else {
+            held.iter()
+                .filter_map(|one| Some((one.id.clone(), joined_said(one)?)))
+                .collect()
+        };
         Ok((reading, living, read_first))
     }
 
@@ -14647,8 +14670,38 @@ fn unclaimed(body: &Value) -> Value {
     if let Some(fields) = body.as_object_mut() {
         fields.remove(mesh::HELD_AS);
         fields.remove(mesh::STARTED_BY_AS);
+        fields.remove(mesh::JOINED_AS);
     }
     body
+}
+
+/// A session's presence `body` as it goes over a link ([`unclaimed`]),
+/// with `joined`, what its holder here counts of the terminals joined
+/// to it, under the link's own field where there is a count: this
+/// node's word and never the session's, which a hearer draws and
+/// weighs nothing by. It goes in the body, so a patch says a change
+/// to it as any field's, an end from before the count keeps it as a
+/// field it reads nothing of, and no frame says a word more.
+fn claimed(body: &Value, joined: Option<&Value>) -> Value {
+    let mut body = unclaimed(body);
+    if let (Some(fields), Some(joined)) = (body.as_object_mut(), joined) {
+        fields.insert(mesh::JOINED_AS.to_owned(), joined.clone());
+    }
+    body
+}
+
+/// What `held`, a holder's record, counts of the terminals joined to
+/// it, as it goes with its session's presence: how many are `joined`
+/// and, while none is, the `unjoined_since` it says. None of a holder
+/// from before the count.
+fn joined_said(held: &hold::Held) -> Option<Value> {
+    let joined = held.joined?;
+    let mut said = serde_json::Map::new();
+    said.insert("joined".to_owned(), joined.into());
+    if let Some(since) = held.unjoined_since.as_ref().filter(|_| joined == 0) {
+        said.insert("unjoined_since".to_owned(), since.clone().into());
+    }
+    Some(Value::Object(said))
 }
 
 /// Whether a presence saying `body` was parked in this machine's `boot`,
@@ -27987,6 +28040,8 @@ mod tests {
             pid: 4242,
             parked: false,
             since: "2026-11-22T06:00:00Z".to_owned(),
+            joined: None,
+            unjoined_since: None,
             windows: Vec::new(),
         };
         std::fs::write(
@@ -30985,6 +31040,8 @@ mod tests {
             pid: 4242,
             parked: false,
             since: "2026-11-29T06:00:00Z".to_owned(),
+            joined: None,
+            unjoined_since: None,
             windows: Vec::new(),
         };
         std::fs::write(
