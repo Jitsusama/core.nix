@@ -9148,7 +9148,8 @@ fn named_by(session: &mut Session, line: &BookLine) {
 /// each kept only where it reads.
 fn forage_cells(inner: &Inner, machine: &str, starts: &starts::Starts) -> Vec<forage::Cell> {
     // The book names a hold's starter only where one living session
-    // claims it, as every reader of it here does.
+    // claims it, as each reader of it that judges an end or a
+    // reopening does.
     let sessions = inner.state.sessions();
     let starters = starts.starters().but_shared(claims(&sessions));
     let mut cells: Vec<forage::Cell> = sessions
@@ -15887,9 +15888,15 @@ impl<S: Store> Shared<S> {
                 // the person's start but the cell a session it brings in
                 // left with, of their carry's arrival or of a session this
                 // node brings back as theirs, so no cell ends any other of
-                // theirs.
+                // theirs. Nor does it name one of a hold more than one
+                // living session there claims, by what this node last
+                // heard of that machine's sessions, as of one held here
+                // ([`Self::started_here`]): until 9 December 2026 that
+                // was read here without it, and the hold was sent to end
+                // for the cell the book names (G2E0EI, 30cc017b).
                 hold::end::Asker::Session(address)
-                    if self.starts.starters().of(machine, held) == Some(address.as_str()) =>
+                    if (self.starts.starters().but_shared(claims(sessions))).of(machine, held)
+                        == Some(address.as_str()) =>
                 {
                     said!("asking {machine} to end {held}, for {address}, whose start it is");
                     let as_starter = hold::end::Asker::Starter(address);
@@ -15897,16 +15904,29 @@ impl<S: Store> Shared<S> {
                     ended.map_err(|why| why.to_a_session(machine, held))
                 }
                 hold::end::Asker::Session(address) => {
-                    let refused = format!(
-                        "{held} {} {machine}, and {address} didn't start it through this node, \
-                         whose book names who did, nor is its end proved where both run: only \
-                         the person or its starter ends it from here",
-                        if by_book {
-                            "was started, by this node's book, on"
-                        } else {
-                            "is held on"
-                        }
-                    );
+                    let where_held = if by_book {
+                        "was started, by this node's book, on"
+                    } else {
+                        "is held on"
+                    };
+                    // The book names this cell, so the hold is one that
+                    // more than one session claims: said to the cell
+                    // whose start it is, and to no other.
+                    let booked = self.starts.starters().of(machine, held) == Some(&*address);
+                    let refused = if booked {
+                        format!(
+                            "{held} {where_held} {machine}, and more than one session there \
+                             claims it, so this node's book can't say which of them {address} \
+                             started: only the person ends it from here"
+                        )
+                    } else {
+                        format!(
+                            "{held} {where_held} {machine}, and {address} didn't start it \
+                             through this node, whose book names who did, nor is its end \
+                             proved where both run: only the person or its starter ends it \
+                             from here"
+                        )
+                    };
                     let Some(asking) = asking else {
                         return Err(refused);
                     };
@@ -28914,6 +28934,8 @@ mod tests {
     mod lost_clock;
     // And what a session says of its hold, which proves nothing.
     mod said_held;
+    // And a hold elsewhere two sessions claim, ended for no starter.
+    mod shared_afar;
     // And what the kinds a watch is sent are made of, read once.
     mod shared_once;
     // And whose a name is where two sessions say it.
