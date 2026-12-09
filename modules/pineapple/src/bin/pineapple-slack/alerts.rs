@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use pineapple::mcp::Gateway;
-use pineapple::phone::{self, Alert, Missed, OwnIm, UNSURE, done, told_as};
+use pineapple::phone::{self, Alert, Missed, OwnIm, UNSURE, done, told_as, told_as_in};
 use pineapple::record;
 use serde_json::{Value, json};
 use slack_people::{Account, Slack};
@@ -39,7 +39,7 @@ pub struct Phone {
 /// last ten minutes and his phone wasn't told yet. One Slack didn't take
 /// is tried again next round, until it's ten minutes old.
 pub fn tell(slack: &Slack, phone: &mut Phone, account: &Account, state: &Path) {
-    let new = untold(state);
+    let new = untold(state, phone.shadow);
     if phone.own.is_none() && (!phone.looked || !new.is_empty()) {
         phone.looked = true;
         match phone::own_im(&phone.origin, slack, account) {
@@ -67,19 +67,32 @@ pub fn tell(slack: &Slack, phone: &mut Phone, account: &Account, state: &Path) {
 /// whose tool sends to him alone, so no IM is looked for. A reader over a
 /// gateway in shadow tells no phone, so never calls it.
 pub fn tell_through(gateway: &mut Gateway, state: &Path) {
-    tell_each(false, state, untold(state), Some(TO_SELF), |alert| {
+    tell_each(false, state, untold(state, false), Some(TO_SELF), |alert| {
         Some(phone::tell_self(gateway, alert))
     });
 }
 
+/// Whether a reader in shadow or out of it, as `reader` says, takes the
+/// alert of `line` as in shadow: its own shadow stands over the line's,
+/// and a line that doesn't say is in shadow. [`untold`] looks an alert
+/// up by it and [`tell_each`] keeps its line by it, so the two agree.
+fn in_shadow(reader: bool, line: &Value) -> bool {
+    reader || line["shadow"] != false
+}
+
 /// The alerts the launcher's daemon wrote down in the last ten minutes
-/// that Joel's phone wasn't told yet.
-fn untold(state: &Path) -> Vec<Value> {
+/// that Joel's phone wasn't told yet, by a reader in `shadow` or out of
+/// it. One written down in shadow and since written down live is live's
+/// to tell: only a line kept of it as it then was counts it done.
+fn untold(state: &Path, shadow: bool) -> Vec<Value> {
     let told = done(&record::read(&state.join("phoned.jsonl")));
     let since = millis().saturating_sub(LOOK_BACK * MILLIS);
     record::read(&state.join("would-tell.jsonl"))
         .into_iter()
-        .filter(|line| line["at"].as_u64().unwrap_or(0) >= since && !told.contains(&told_as(line)))
+        .filter(|line| {
+            let named = told_as_in(in_shadow(shadow, line), line);
+            line["at"].as_u64().unwrap_or(0) >= since && !told.contains(&named)
+        })
         .collect()
 }
 
@@ -124,7 +137,10 @@ pub fn let_go_from(state: &Path) -> u64 {
 /// too; only those written before `from`, as [`let_go_from`] gives it,
 /// go unsaid. One whose sends may have gone is said so, those left after
 /// their last such send included. An alert the daemon wrote down twice is
-/// said once.
+/// said once. A line a reader in shadow kept of a live alert doesn't
+/// count it told, as Joel's phone never was: a reader gone live on the
+/// folder a shadow one kept sends such an alert while it's under ten
+/// minutes old, and says it let go after, once.
 fn give_up(state: &Path, im: Option<&str>, from: u64) {
     let phoned = state.join("phoned.jsonl");
     let kept = record::read(&phoned);
@@ -181,9 +197,12 @@ fn give_up(state: &Path, im: Option<&str>, from: u64) {
 /// An alert the daemon wrote down twice is tried once a round, so it's
 /// sent once and its sends that may have gone are counted by round. Its
 /// first line stands for both: the daemon writes each from the row its
-/// saying names, shadow and all, so lines of one key and saying differ
-/// at most in when each was written and in a title whose words were
-/// changed between them.
+/// saying names, shadow and all, so lines of one key and saying, both
+/// in shadow or both live, differ at most in when each was written and
+/// in a title whose words were changed between them. To a live reader
+/// a line in shadow and a live one of the same key and saying are two
+/// alerts, the second told as the first never was; a reader in shadow
+/// takes them as one, its own shadow standing over each line's.
 fn tell_each(
     shadow: bool,
     state: &Path,
@@ -194,7 +213,8 @@ fn tell_each(
     let phoned = state.join("phoned.jsonl");
     let mut tried = HashSet::new();
     for line in new {
-        if !tried.insert(told_as(&line)) {
+        let shadow = in_shadow(shadow, &line);
+        if !tried.insert(told_as_in(shadow, &line)) {
             continue;
         }
         let field = |name: &str| line[name].as_str().unwrap_or_default().to_owned();
@@ -204,7 +224,6 @@ fn tell_each(
             words: &words,
             link: &link,
         };
-        let shadow = shadow || line["shadow"] != false;
         let (sent, text) = if shadow {
             eprintln!("<5>Joel's phone, in shadow: {link}");
             (json!(false), phone::text(alert))

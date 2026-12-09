@@ -3,9 +3,10 @@
 //! serves them on its socket in the shell's daemon interface
 //! (docs/daemons.md), for Needs You; it takes Joel's presses back as
 //! asks (src/acts.rs), only from his shell (src/peer.rs); and as a row
-//! first appears, it sends a notice that knocks even in a call, and
-//! closes it once the row stops standing, resumed or left, so Joel's
-//! alarm doesn't outlive what it was about. A notice that couldn't be
+//! first appears, or goes live where it stood in shadow, it sends a
+//! notice that knocks even in a call, and closes it once the row stops
+//! standing, resumed or left or gone back into shadow, so Joel's alarm
+//! doesn't outlive what it was about. A notice that couldn't be
 //! sent, as while the notices server starts again, is sent again every
 //! few looks for two minutes, so a stop said then still knocks.
 //!
@@ -20,13 +21,17 @@
 //! sessions there too; a machine slow to answer never holds up a row.
 //!
 //! While the safe word is in shadow, every stop and alert is too, and
-//! the daemon serves none of them and sends no notice: it writes each row
-//! it would have shown, once, to would-tell.jsonl, with the message it
-//! would send to Joel's own Slack, which nothing sends yet either.
+//! the daemon serves none of them and sends no notice. It writes each
+//! row down in would-tell.jsonl as it first appears, in shadow or live,
+//! and again as it goes from one to the other, with the message for
+//! Joel's own Slack in the alert's one form. A live reader tells his
+//! phone of a live row from that line's title, words and link, making
+//! the message anew (src/bin/pineapple-slack/alerts.rs).
 //!
-//! Long because the cases of a notice tried again drive its private look
-//! with a clock of their own, so they live beside it, as does the case of
-//! the look at what a stop paused, private too and driven the same way.
+//! Long because the cases of what its private look tells live beside
+//! it, those of a notice tried again driving it with a clock of their
+//! own, as does the case of the look at what a stop paused, private too
+//! and driven the same way.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -43,7 +48,7 @@ use serde_json::{Value, json};
 use crate::acts::{self, Refused};
 use crate::pause::{self, Runs};
 use crate::peer::{Peer, may_act};
-use crate::phone::{self, Alert};
+use crate::phone::{self, Alert, told_as};
 use crate::record;
 use crate::tell::{self, KIND};
 use crate::vocabulary::Words;
@@ -442,7 +447,12 @@ impl Shown {
 
 /// What was told, each with the notice it put on screen, if one it can
 /// close. A list, as told.json was kept before notices were closed, is
-/// read as told with no notice to close.
+/// read as told with no notice to close. A name kept from before a
+/// shadow row was named apart reads as a live row's: a row told in
+/// shadow then and live since isn't told anew, till it stops standing,
+/// and one still in shadow is written down once more, under its new
+/// name. Only would-tell.jsonl's lines could tell the two apart, and they
+/// aren't read for it, so no start of this knocks for what stood before.
 fn read_told(state: &Path) -> BTreeMap<String, Option<Shown>> {
     let kept = fs::read_to_string(state.join("told.json"))
         .ok()
@@ -469,22 +479,14 @@ struct Knocking<'a> {
     again: Duration,
 }
 
-/// What a row is told as: its key and the saying it shows, so an alert
-/// dismissed and then said again in its thread is told again.
-fn told_as(row: &Value) -> String {
-    format!(
-        "{}@{}",
-        row["key"].as_str().unwrap_or_default(),
-        row["saying"].as_str().unwrap_or_default()
-    )
-}
-
 /// Tells each row new since the last: a notice for a live one, and for
 /// every one a line in would-tell.jsonl, written as it first appears and
 /// before any notice of the look is knocked, which Joel's phone is told
-/// from (src/bin/pineapple-slack/alerts.rs).
+/// from (src/bin/pineapple-slack/alerts.rs). A row is new by what it is
+/// [`told_as`], so one told in shadow is told anew as it goes live.
 /// What's told is kept only for rows standing, so it never grows past
-/// them, and the notice of one that no longer stands is closed. A live
+/// them, and the notice of one that no longer stands is closed, a live
+/// row's too whose place a shadow row of its key and saying took. A live
 /// row whose notice couldn't be sent isn't told yet: `unknocked` keeps
 /// when it was first and last tried, and it's tried again each time
 /// `knocking.again` has passed, until [`KNOCK_FOR`] has since the first,
@@ -588,8 +590,11 @@ struct Tried {
     last: Instant,
 }
 
-/// Writes a row down in would-tell.jsonl as it first appears, with the
-/// message Joel's phone is told.
+/// Writes a row down in would-tell.jsonl, with the message for Joel's
+/// own Slack in the alert's one form. [`tell_new`] asks it each time a
+/// row comes to stand under a name ([`told_as`]) that is neither kept
+/// as told nor being tried: as it first appears and again each time it
+/// goes between shadow and live, before any notice of it knocks.
 fn write_down(state: &Path, row: &Value, live: bool) {
     let would = json!({
         "at": now_ms(),
@@ -708,8 +713,10 @@ fn close(busctl: &Path, shown: &Shown) {
     }
 }
 
-/// The message Joel's own Slack is sent for a row, in the alert's one
-/// form (src/phone.rs), which the safe word's reader sends.
+/// The message for Joel's own Slack for a row, in the alert's one form
+/// (src/phone.rs). Nothing sends this copy: the safe word's
+/// reader makes its own in that form from the line's title, words and
+/// link, and through a gateway what goes may differ from it.
 fn dm(row: &Value) -> String {
     phone::text(Alert {
         title: row["title"].as_str().unwrap_or_default(),
@@ -927,7 +934,7 @@ mod tests {
         );
         assert!(!lives(&told), "not told while it may yet knock: {told:?}");
         assert!(
-            told.contains_key("slack:C2:1.0@pineapple override"),
+            told.contains_key("in shadow, slack:C2:1.0@pineapple override"),
             "a shadow row is told at once: {told:?}"
         );
         assert_eq!(unknocked.len(), 1, "kept to try again: {unknocked:?}");
@@ -1113,6 +1120,192 @@ mod tests {
         assert!(
             told.contains_key("slack:C3:1.0@pineapple override") && unknocked.is_empty(),
             "with no notify-send, a live row is told at once: {told:?}"
+        );
+        fs::remove_dir_all(&state).expect("the state folder goes");
+    }
+
+    /// What `state` holds of a case's stand-ins: how often notify-send
+    /// knocked, what busctl was asked to close, and whether each line
+    /// written down for Joel's phone is in shadow, as a reader takes
+    /// every line that doesn't say it is live.
+    fn knocked_closed_written(state: &Path) -> (usize, String, Vec<bool>) {
+        let kept = |name: &str| fs::read_to_string(state.join(name)).unwrap_or_default();
+        let written = kept("would-tell.jsonl")
+            .lines()
+            .map(|line| !line.contains("\"shadow\":false"))
+            .collect();
+        (
+            kept("knocks").lines().count(),
+            kept("closed").trim().to_owned(),
+            written,
+        )
+    }
+
+    /// Stand-ins in `state` for notify-send, which notes each knock and
+    /// answers that its notice is 42, and for busctl, which names the
+    /// notices server and notes what else it is asked.
+    fn knock_stand_ins(state: &Path) -> (PathBuf, PathBuf) {
+        let (notify, busctl) = (state.join("notify-send"), state.join("busctl"));
+        let knocks = format!(
+            "#!/bin/sh\necho knocked >> {}\necho 42\n",
+            state.join("knocks").display()
+        );
+        shell_written::program(&notify, &knocks);
+        let names = format!(
+            "#!/bin/sh\ncase \"$*\" in\n*GetNameOwner*) echo 's \":1.7\"' ;;\n\
+             *) echo \"$*\" >> {} ;;\nesac\n",
+            state.join("closed").display()
+        );
+        shell_written::program(&busctl, &names);
+        (notify, busctl)
+    }
+
+    /// A row of one key and saying, in shadow or live.
+    fn one_row(shadow: bool) -> [Value; 1] {
+        [
+            json!({"key": "slack:C7:1.0", "saying": "pineapple override", "shadow": shadow,
+            "title": "Someone stopped agents", "words": "w", "link": "l"}),
+        ]
+    }
+
+    #[test]
+    fn a_name_told_before_shadow_rows_were_named_apart_reads_as_a_live_rows() {
+        let state =
+            std::env::temp_dir().join(format!("pineapple-told-before-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&state);
+        fs::create_dir_all(&state).expect("a state folder");
+        let (notify, busctl) = knock_stand_ins(&state);
+        let knocking = Knocking {
+            notify: Some(&notify),
+            busctl: Some(&busctl),
+            again: Duration::from_secs(10),
+        };
+        let (old, apart) = (
+            "slack:C7:1.0@pineapple override".to_owned(),
+            "in shadow, slack:C7:1.0@pineapple override".to_owned(),
+        );
+        // Each look starts from a told.json as it was kept before, and
+        // the file reads after it as what the look leaves told: the look
+        // in shadow alone moves a name, so it alone writes the file.
+        let look = |kept: String, live: &[Value], shadow: &[Value]| {
+            fs::write(state.join("told.json"), kept).expect("what was told before");
+            let (mut told, mut unknocked) = (read_told(&state), BTreeMap::new());
+            let now = Instant::now();
+            tell_new(
+                &state,
+                live,
+                shadow,
+                &knocking,
+                &mut told,
+                &mut unknocked,
+                now,
+            );
+            assert_eq!(
+                read_told(&state),
+                told,
+                "told.json reads as what a look leaves told"
+            );
+            (told, knocked_closed_written(&state))
+        };
+        // As the build before this kept a row with no notice, and as
+        // told.json listed names before notices were closed.
+        let unnoticed = json!({old.as_str(): null}).to_string();
+        let shadowed = look(unnoticed.clone(), &[], &one_row(true));
+        let live = look(unnoticed, &one_row(false), &[]);
+        let listed = look(json!([old]).to_string(), &one_row(false), &[]);
+        let shown = Shown {
+            id: 7,
+            server: ":1.7".to_owned(),
+        };
+        let noticed = json!({old.as_str(): shown.kept()}).to_string();
+        let noticed = look(noticed, &one_row(false), &[]);
+        // The looks share a folder, so the one line written down is the
+        // first look's, and those after it add none.
+        let nothing_more = (0, String::new(), vec![true]);
+        assert_eq!(
+            shadowed,
+            (BTreeMap::from([(apart, None)]), nothing_more.clone()),
+            "a row in shadow told under the older name is written down once more, in \
+             shadow, and knocks nothing"
+        );
+        assert_eq!(
+            live,
+            (BTreeMap::from([(old.clone(), None)]), nothing_more.clone()),
+            "one told in shadow then and live since reads as told, so nothing is \
+             written down or knocked for it"
+        );
+        assert_eq!(listed, live, "as does one whose name was kept in a list");
+        assert_eq!(
+            noticed,
+            (BTreeMap::from([(old, Some(shown))]), nothing_more),
+            "and a live row's notice kept from before is neither knocked again nor closed"
+        );
+        fs::remove_dir_all(&state).expect("the state folder goes");
+    }
+
+    #[test]
+    fn a_row_told_in_shadow_is_told_anew_as_it_goes_live_and_let_go_as_it_goes_back() {
+        let state =
+            std::env::temp_dir().join(format!("pineapple-shadow-to-live-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&state);
+        fs::create_dir_all(&state).expect("a state folder");
+        let (notify, busctl) = knock_stand_ins(&state);
+        let row = one_row;
+        let knocking = Knocking {
+            notify: Some(&notify),
+            busctl: Some(&busctl),
+            again: Duration::from_secs(10),
+        };
+        let (mut told, mut unknocked) = (BTreeMap::new(), BTreeMap::new());
+        let now = Instant::now();
+        let mut look = |live: &[Value], shadow: &[Value]| {
+            tell_new(
+                &state,
+                live,
+                shadow,
+                &knocking,
+                &mut told,
+                &mut unknocked,
+                now,
+            );
+            let names: Vec<String> = told.keys().cloned().collect();
+            (names, knocked_closed_written(&state))
+        };
+        look(&[], &row(true));
+        let shadowed = look(&[], &row(true));
+        look(&row(false), &[]);
+        let live = look(&row(false), &[]);
+        let back = look(&[], &row(true));
+        let again = look(&row(false), &[]);
+        let (in_shadow, as_live) = (
+            vec!["in shadow, slack:C7:1.0@pineapple override".to_owned()],
+            vec!["slack:C7:1.0@pineapple override".to_owned()],
+        );
+        assert_eq!(
+            shadowed,
+            (in_shadow.clone(), (0, String::new(), vec![true])),
+            "a row in shadow is written down once and knocks nothing"
+        );
+        assert_eq!(
+            live,
+            (as_live.clone(), (1, String::new(), vec![true, false])),
+            "the same key and saying gone live is a row not yet told: written down as \
+             live and knocked, once"
+        );
+        assert_eq!(
+            (back.0, back.1.0, back.1.2),
+            (in_shadow, 1, vec![true, false, true]),
+            "and a shadow row that takes its place is told as that, the live one let go"
+        );
+        assert!(
+            back.1.1.contains("CloseNotification u 42") && back.1.1.lines().count() == 1,
+            "so the live row's notice is closed: {:?}",
+            back.1.1
+        );
+        assert_eq!(
+            (again.0, again.1.0, again.1.2),
+            (as_live, 2, vec![true, false, true, false]),
+            "and live once more it is a row not yet told, written down and knocked again"
         );
         fs::remove_dir_all(&state).expect("the state folder goes");
     }
