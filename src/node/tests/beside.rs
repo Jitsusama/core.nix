@@ -456,7 +456,33 @@ async fn a_seat_carried_from_a_room_beside_renames_none_a_host_here_just_woke() 
                        "at": jiff::Timestamp::now().to_string()});
     link.store.start_here("s-native", woken, false);
     link.read_sessions();
-    native_keeps_its_name(&link, dir.path(), "just woken by its host").await;
+    let how = "woken by its host, its own pi yet to name itself";
+    native_keeps_its_name(&link, dir.path(), how).await;
+}
+
+// The security register's rank of our round on the hold above
+// (000022, 9 December 2026): a wake no host finished stood by its
+// wake for two minutes, a bound cut for who is told of a carry and
+// what a claim keeps, and by nothing after, where before its wake
+// the record held the session as parked. From then the room
+// beside's word named it again.
+#[tokio::test]
+async fn a_seat_carried_from_a_room_beside_renames_none_whose_wake_no_host_finished() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, _) = a_room(dir.path(), Keeps::AsAWorker, true);
+    left_beside(&mut link, dir.path(), ("s-native", "FORGED"));
+    let long_ago = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(10);
+    // A boot is named whether or not this machine's reads, so the
+    // wake is of this boot however lately the machine started.
+    let boot = store::folders::boot_id().unwrap_or_else(|| "a-boot".to_owned());
+    let woken = json!({"session": "s-native", "addresses": ["NATIVE"], "groups": [],
+                       "busy": false, "state": "listening", "quest": CARRIED,
+                       "hosted": {"host": "work-background", "conversation": "c-native"},
+                       "boot": boot, "at": long_ago.to_string()});
+    link.store.start_here("s-native", woken, false);
+    link.read_sessions();
+    let how = "woken by its host, its own pi yet to name itself";
+    native_keeps_its_name(&link, dir.path(), how).await;
 }
 
 // Our round on the hold above (000022): the record makes no session
