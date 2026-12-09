@@ -1,8 +1,9 @@
-//! A stop the script runs twice on one machine, as one whose plan named
-//! the machine twice was: it leaves one mark or the other, its own or
-//! the one that keeps starts as refused before it, and its resume lets
-//! go what the stop asked refused and leaves what it found so, as it
-//! lets go where a script before this one left both.
+//! A stop the script runs twice on one machine, one run after the other,
+//! as one whose plan named the machine twice was: it writes neither
+//! mark beside the other, its own or the one that keeps starts as
+//! refused before it, and its resume lets go what the stop asked
+//! refused and leaves what it found so, as it lets go where a script
+//! before this one left both.
 
 use std::fs;
 use std::path::Path;
@@ -10,8 +11,8 @@ use std::path::Path;
 use pineapple::pause;
 
 use super::super::scratch;
-use super::super::shell::{listing, script_against, script_ends, script_in, script_run};
-use super::{HELD, REFUSAL};
+use super::super::shell::{listing, script_against, script_in, script_run};
+use super::{HELD, OPEN, REFUSAL};
 
 /// Whether the stop `stop-all-1` left its own mark in the stops of
 /// `home`, and whether it left the one that keeps starts as refused
@@ -55,16 +56,28 @@ fn starts_a_stop_refused_are_let_go_though_an_older_run_kept_them_as_refused_bef
     // As a stop before this one left it, run a second time: the starts
     // its first run refused, kept as refused before the stop.
     fs::write(stops.join("stop-all-1.starts-kept-work"), "").expect("the older run's mark");
+    // This script's stop, run there again where the list doesn't say,
+    // asks its hold and leaves the two as they are.
+    let unlisted = listing(&[(HELD, 1)], HELD, 0);
+    let again = script_against(&home, &said, "stop", Some("work"), &unlisted);
+    let both = stops.join("stop-all-1.stopped-work").exists()
+        && stops.join("stop-all-1.starts-kept-work").exists();
     let resume = script_in(&home, &said, "resume", Some("work"), false, 0);
     let after = script_in(&home, &said, "resume", Some("work"), false, 0);
     assert!(
         stop.asked == "starts list --realm work\nstarts stop --realm work\n"
+            && again.asked == stop.asked
+            && both
             && resume.asked == "starts resume --realm work\n"
             && after.asked.is_empty()
-            && (stop.ended, resume.ended, after.ended) == (Some(0), Some(0), Some(0)),
-        "where a stop's own mark says it refused a realm's starts, its resume lets \
-         them go whatever says they were refused before it, and once: {:?} {:?} {:?}",
+            && (stop.ended, again.ended, resume.ended, after.ended)
+                == (Some(0), Some(0), Some(0), Some(0)),
+        "where a stop's own mark says it asked a realm's starts refused, its resume \
+         lets them go whatever says they were refused before it, and once, a run of \
+         the stop since leaving both marks as an older one left them: {:?} {:?} \
+         {both} {:?} {:?}",
         (&stop.asked, stop.ended),
+        (&again.asked, again.ended, again.told()),
         (&resume.asked, resume.ended, resume.told()),
         (&after.asked, after.ended)
     );
@@ -146,22 +159,58 @@ fn a_stop_refused_on_its_second_run_with_no_list_leaves_its_first_runs_mark_to_i
 }
 
 #[test]
-fn a_stop_whose_first_ask_failed_takes_starts_it_then_finds_refused_as_its_own() {
-    let home = scratch("script-twice-failed");
+fn starts_kept_as_refused_before_a_stop_stay_kept_where_its_second_run_is_refused_unlisted() {
+    let home = scratch("script-twice-kept-refused");
     let said = pause::record("stop-all-1", "here", 1);
-    let first = script_ends(&home, &said, "stop", false, 1);
-    let again = script_run(&home, &said, "stop", true);
+    let first = script_run(&home, &said, "stop", true);
+    // The second run's list fails, and the node refuses its hold.
+    let refusing = listing(&[(HELD, 1)], REFUSAL, 0);
+    let again = script_against(&home, &said, "stop", None, &refusing);
     let left = marks(&home);
     let resume = script_run(&home, &said, "resume", false);
+    let told = format!(
+        "agents' starts weren't refused, nor listed before, so a resume leaves them: \
+         mycelium answered {REFUSAL}"
+    );
     assert!(
-        first == ("starts list\nstarts stop\n".to_owned(), Some(70))
-            && again == "starts list\n"
-            && left == (true, false)
-            && resume == "starts resume\n",
-        "a stop whose ask failed leaves its mark, as its hold may have landed, so \
-         starts its second run finds refused are taken as the ones it asked \
-         refused, as a single run's are, and its resume lets them go: {first:?} \
-         {again:?} {left:?} {resume:?}"
+        first == "starts list\n"
+            && (again.asked.as_str(), again.ended) == ("starts list\nstarts stop\n", Some(70))
+            && again.told() == Some(told.as_str())
+            && left == (false, true)
+            && resume.is_empty(),
+        "a second run the node refuses, whose list never said, of a stop that kept \
+         starts as refused before it and asked nothing, is told as a first run is: \
+         the mark it kept stays and its resume leaves them: {first:?} {:?} {left:?} \
+         {resume:?}",
+        (&again.asked, again.ended, again.told())
+    );
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
+fn a_second_run_refused_where_its_lists_say_starts_stand_open_takes_the_first_runs_mark() {
+    let home = scratch("script-twice-open");
+    let said = pause::record("stop-all-1", "here", 1);
+    let first = script_run(&home, &said, "stop", false);
+    // The second run's list says the starts stand open, let go since;
+    // the node refuses its hold, and the list says so again.
+    let open = listing(&[(OPEN, 0), (OPEN, 0)], REFUSAL, 0);
+    let again = script_against(&home, &said, "stop", None, &open);
+    let left = marks(&home);
+    let resume = script_run(&home, &said, "resume", false);
+    let told = format!("agents' starts weren't refused: mycelium answered {REFUSAL}");
+    assert!(
+        first == "starts list\nstarts stop\n"
+            && (again.asked.as_str(), again.ended)
+                == ("starts list\nstarts stop\nstarts list\n", Some(70))
+            && again.told() == Some(told.as_str())
+            && left == (false, false)
+            && resume.is_empty(),
+        "two lists that say the starts stand open show the first run's hold stands no \
+         longer, so a second run the node refuses takes that run's mark away, and its \
+         resume asks nothing of a node that would go on refusing: {first:?} {:?} \
+         {left:?} {resume:?}",
+        (&again.asked, again.ended, again.told())
     );
     let _ = fs::remove_dir_all(&home);
 }

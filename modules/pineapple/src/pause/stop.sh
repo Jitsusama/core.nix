@@ -372,7 +372,9 @@ resume)
 	# named this machine twice was: its second run found the starts its
 	# first had refused, and kept them. They are let go. The same two
 	# were left where its first run kept a refusal of Joel's and its
-	# second's list didn't say, which nothing here tells from that.
+	# second's list said the starts stood open, let go since, or didn't
+	# say. Only the last kept his refusal, and nothing here tells it
+	# from the others.
 	if [ -e "$resumed" ] ||
 		{ [ ! -e "$stopped" ] && { [ -e "$kept" ] || [ -e "$noted" ]; }; }; then
 		: >"$resumed"
@@ -394,21 +396,27 @@ resume)
 	# list that doesn't say, and starts that aren't said refused are
 	# asked refused, which is harmless twice.
 	#
-	# A stop run here a second time writes neither mark beside the
-	# other. Where its own mark is there it asked before, and starts it
-	# finds refused are taken as the ones it asked refused then, as a
-	# single run's are whose list didn't say: nothing is kept, and it
-	# ends well as it is. Where it kept starts as refused before it and
-	# their list now says they stand open, they were let go since, and
-	# what it refuses now is its own. Where that list doesn't say, they
-	# stay kept: the hold is asked, harmless twice, and no mark of its
-	# own is left, so its resume leaves them as the stop found them.
+	# A stop run here a second time, one run after the other, writes
+	# neither mark beside the other. Where its own mark is there it
+	# asked before, and starts it finds refused are taken as the ones it
+	# asked refused then, as a single run's are whose list didn't say:
+	# nothing is kept, and it ends well as it is. The mark is looked for
+	# once the list has answered, so a run that began under another's
+	# sees the mark of a hold its list shows. Where it kept starts as
+	# refused before it and their list now says they stand open, they
+	# were let go since, and what it refuses now is its own. Where that
+	# list doesn't say, they stay kept: the hold is asked and no mark of
+	# its own is written, so its resume leaves them refused. That is as
+	# the stop found them unless they were let go since, which a list
+	# that doesn't say can't show: the hold then lands as this stop's
+	# own and outlasts its resume, untold. Writing its mark there would
+	# instead let a refusal of Joel's go wherever a second list failed.
 	found
+	l=$("$m" starts list "$@" 2>/dev/null) || l=
 	earlier=no
 	if [ -e "$stopped" ]; then
 		earlier=yes
 	fi
-	l=$("$m" starts list "$@" 2>/dev/null) || l=
 	says true "$l"
 	if [ "$said" = yes ]; then
 		if [ "$earlier" = yes ]; then
