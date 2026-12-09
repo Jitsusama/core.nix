@@ -20,9 +20,12 @@
 //! here: the node keeps that as a line of its own beside the carry's
 //! ([`failure`]), since nothing else it sees says it. Until 8 December
 //! 2026 such a carry stood carrying, its session read as on its way for
-//! an hour, and then stuck.
+//! an hour, and then stuck. That line keeps why the step failed, and a
+//! second line of the node's says once it has told of the failure
+//! ([`told_failed`]), so a node started again can tell of one a stop
+//! left untold ([`untold`]).
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs::{self, File};
 use std::io;
 use std::path::Path;
@@ -204,16 +207,28 @@ pub fn cut_short(file: &mut File) -> io::Result<bool> {
 ///
 /// When the file is there but can't be read.
 pub fn read(file: &Path, since: jiff::Timestamp) -> io::Result<Vec<Kept>> {
+    Ok(carries(lines_kept(file)?, since))
+}
+
+/// Each whole line `file` keeps that reads, in order; none where the
+/// file isn't there.
+fn lines_kept(file: &Path) -> io::Result<Vec<Value>> {
     let bytes = match fs::read(file) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(error) => return Err(error),
     };
     // A line torn by a write cut short is passed over, though it end part
-    // way into a letter, as is one ordered before `since`.
-    let lines: Vec<Value> = lines_of(&bytes)
+    // way into a letter.
+    Ok(lines_of(&bytes)
         .filter_map(|line| serde_json::from_str(line).ok())
-        .collect();
+        .collect())
+}
+
+/// The carries among `lines` that were ordered since `since`, newest
+/// first, each saying the step it failed at where a line of the
+/// node's own among them says so ([`failure`]).
+fn carries(lines: Vec<Value>, since: jiff::Timestamp) -> Vec<Kept> {
     let failed = failures(&lines);
     let mut kept: Vec<Kept> = lines
         .into_iter()
@@ -234,7 +249,7 @@ pub fn read(file: &Path, since: jiff::Timestamp) -> io::Result<Vec<Kept>> {
         .filter(|kept| kept.at >= since)
         .collect();
     kept.sort_by_key(|one| std::cmp::Reverse(one.at));
-    Ok(kept)
+    kept
 }
 
 /// The field of a line that says a carry failed: on the node's own
@@ -243,12 +258,96 @@ pub fn read(file: &Path, since: jiff::Timestamp) -> io::Result<Vec<Kept>> {
 const FAILED: &str = "failed";
 
 /// The line this machine's node keeps, beside the carries' own, once
-/// the carry `id` it carried on failed at `step`, said at `at`. It
-/// holds no `session`, so a reader of the carries, of any age, takes
-/// it for no carry.
+/// the carry `id` it carried on failed at `step`, which said `why`,
+/// said at `at`. It holds no `session`, so a reader of the carries,
+/// of any age, takes it for no carry. Why is kept as the step said
+/// it, its first and last [`WHY_KEPT`] characters where it is longer
+/// than both, which is all a telling of it says once it is escaped
+/// and cut: a node started again has it to say of a failure a stop
+/// left untold ([`untold`]), and a failure kept with none, as one a
+/// node kept before 9 December 2026, is told of by none.
 #[must_use]
-pub fn failure(id: &str, step: &str, at: jiff::Timestamp) -> Value {
-    serde_json::json!({ FAILED: id, "step": step, "said": at.to_string() })
+pub fn failure(id: &str, (step, why): (&str, &str), at: jiff::Timestamp) -> Value {
+    let most = 2 * WHY_KEPT;
+    let long = why.chars().count();
+    let why: String = if long > most {
+        let (first, last) = (
+            why.chars().take(WHY_KEPT),
+            why.chars().skip(long - WHY_KEPT),
+        );
+        first.chain(last).collect()
+    } else {
+        why.to_owned()
+    };
+    serde_json::json!({ FAILED: id, "step": step, "said": at.to_string(), WHY: why })
+}
+
+/// The field of the node's own line that keeps why a carry's step
+/// failed, as the step said it ([`failure`]).
+const WHY: &str = "why";
+
+/// How many characters of why a step failed are kept from its start,
+/// and as many from its end: twice what a telling says of it, which
+/// cuts it from the middle once escaped.
+const WHY_KEPT: usize = 2000;
+
+/// The field of the node's own line that says it told of a failed
+/// carry, naming the carry ([`told_failed`]).
+const TOLD: &str = "told";
+
+/// The line this machine's node keeps, beside the carries' own, once
+/// it has told whoever answers for the failed carry `id` of it, or
+/// found nobody to tell, said at `at`. It holds no `session`, so a
+/// reader of the carries, of any age, takes it for no carry.
+#[must_use]
+pub fn told_failed(id: &str, at: jiff::Timestamp) -> Value {
+    serde_json::json!({ TOLD: id, "said": at.to_string() })
+}
+
+/// A carry this machine's node kept as failed, with why, and never
+/// said it told of.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Untold {
+    /// The carry, as [`read`] reads it: the step it failed at with it.
+    pub carry: Kept,
+    /// When the node said it kept the failure, as its line says.
+    pub said: String,
+    /// Why the step failed, as the node kept it.
+    pub why: String,
+}
+
+/// The carries `file` keeps, ordered since `since`, that this
+/// machine's node kept as failed with why ([`failure`]) and of which
+/// no line says it told ([`told_failed`]), newest first: what a node
+/// stopped between keeping a failure and telling of it leaves, and
+/// what one still doing its part of a failed carry holds meanwhile.
+///
+/// # Errors
+///
+/// When the file is there but can't be read.
+pub fn untold(file: &Path, since: jiff::Timestamp) -> io::Result<Vec<Untold>> {
+    let lines = lines_kept(file)?;
+    let own = |line: &&Value| line.get("session").is_none();
+    let told: HashSet<String> = (lines.iter().filter(own))
+        .filter_map(|line| line.get(TOLD).and_then(Value::as_str))
+        .map(str::to_owned)
+        .collect();
+    let owed: HashMap<String, (String, String)> = (lines.iter().filter(own))
+        .filter_map(|line| {
+            let id = line.get(FAILED).and_then(Value::as_str)?;
+            let why = line.get(WHY).and_then(Value::as_str)?;
+            let said = line.get("said").and_then(Value::as_str).unwrap_or_default();
+            Some((id.to_owned(), (said.to_owned(), why.to_owned())))
+        })
+        .collect();
+    Ok(carries(lines, since)
+        .into_iter()
+        .filter(|carry| !told.contains(&carry.id))
+        .filter_map(|carry| {
+            let (said, why) = owed.get(&carry.id)?.clone();
+            Some(Untold { carry, said, why })
+        })
+        .collect())
 }
 
 /// The step each carry failed at, by its id, as the node's own lines

@@ -250,7 +250,11 @@ areas sharing one would hide one from a reader:
   between. At its
   start it starts nothing and says so. The cell that orchestrates the
   quest of one left closed, by the node's own record, is told why,
-  once, and nothing of one that runs here again.
+  once, and nothing of one that runs here again. A failure is kept
+  with why and, once told of, with that; one a stopped node left
+  untold is told of by the node started again, once, at a look, and
+  no look tells of one told of, one kept before why was, or one this
+  run still does its part of.
 - `told_ordered.rs`: whom a node tells how a carry it carried on
   ended. The address its orchestration was claimed by, once; the one
   its orderer goes by as the carry ends, where no other session goes
