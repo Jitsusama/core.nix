@@ -298,29 +298,14 @@ Scope {
         return !!said && (said.parted === true || said.rows.length > 0);
     }
 
-    // What each word asking an answer names it, as the vocabulary does, so
-    // a step into an answer is named as the thing it is ("cpu" is
-    // Processor), not as what was typed.
-    // The names things had, as they're typed, each as it was written, so
-    // a name had asks only whole ("sto" asks nothing of the disk) and its
-    // answer says what it was once called.
-    readonly property var oldWords: {
-        const out = {};
-        for (const entry of Object.values(Words.things))
-            for (const old of entry.once ?? [])
-                out[old.toLowerCase()] = old;
-        return out;
-    }
-
-    readonly property var answerNames: {
-        const out = {};
-        for (const id of Object.keys(Words.things)) {
-            const entry = Words.of(id);
-            for (const asked of entry.answers)
-                out[asked] = entry.name;
-        }
-        return out;
-    }
+    // What each word asking an answer names it, so a step into an answer
+    // is named as the thing it is, not as what was typed, and the names
+    // things had, so a name had asks only whole ("sto" asks nothing of the
+    // disk) and its answer says what it was once called. Both are the
+    // vocabulary's own (Words.qml), which says why they're read safely by
+    // any word typed.
+    readonly property var oldWords: Words.oldWords
+    readonly property var answerNames: Words.answerNames
 
     // The question the answer was asked by when what's typed only starts
     // it, as "batt" starts "battery", or nothing. Its headline is chosen
