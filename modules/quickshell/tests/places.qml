@@ -2187,6 +2187,33 @@ QtObject {
             [SessionStarts.resuming("'/a b/pi'", "s-1", false, ""),
                 SessionStarts.resuming("pi", "s-2", true, "m-1:high")],
             ["'/a b/pi' --session s-1", "pi --session-id s-2 --model m-1:high"]);
+
+        // A hand-over may ask that its session open no window, as the
+        // portal's u does for a cell closed there: only by the word
+        // itself, so every hand-over that says nothing of it, or says it
+        // some other way, opens a window as it did.
+        expect("only a hand-over saying window false asks for no window",
+            [{ window: false }, {}, { window: true }, { window: "false" }, { window: 0 },
+                { window: null }, null, undefined].map(SessionStarts.opensNone),
+            [true, false, false, false, false, false, false, false]);
+        const byWalk = { window: true, home: false };
+        expect("one handed over to open none comes back held, whatever was kept for it",
+            [SessionStarts.backFor({ windowless: true }, byWalk),
+                SessionStarts.backFor({ windowless: true }, { window: true, home: true })],
+            [{ window: false, home: true, asked: true },
+                { window: false, home: true, asked: true }]);
+        expect("any other comes back as the walk reads it",
+            [{ windowless: false }, {}, { windowless: "true" }, null]
+                .map(one => SessionStarts.backFor(one, byWalk)),
+            [byWalk, byWalk, byWalk, byWalk]);
+        expect("one begun with no window says whose word that was",
+            [SessionLines.heldWithout("s-1", true, 80), SessionLines.heldWithout("s-1", false, 80)],
+            ["sessions: reopening s-1 without a window, since it was handed over to open none",
+                "sessions: reopening s-1 without a window, since the boot kept none for it"]);
+        expect("one never saved, handed over to open none, is said left to its decider",
+            SessionLines.freshDecides("s-2", 80),
+            "sessions: s-2 was handed over to open no window, but it was never saved, so its "
+            + "decider says where it starts");
         if (failures.length > 0) {
             for (const failure of failures)
                 console.warn(failure);
