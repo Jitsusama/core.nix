@@ -4621,7 +4621,7 @@ Scope {
         // Each kept place's rows and home's stay worked out while they're
         // kept, so a chord opening one never works them out again.
         listedLately = RowsKept.lately(listedLately, matches,
-            Object.values(placesKept).map(kept => kept.matches).concat([homeKept]));
+            placesKeptEvery().map(kept => kept.matches).concat([homeKept]));
         rowsMade += 1;
         const landing = KeyTimes.now();
         landed();
@@ -12238,6 +12238,23 @@ Scope {
     // what was kept in 27 to 56 (Joel, 2026-11-10, 20:39 to 20:43). Plain,
     // so keeping notifies nothing.
     readonly property var placesKept: ({})
+    // A place whose rows follow the window it opened over, as Shortcuts'
+    // do, as it last opened over each such window (Wanted.keptOverWith),
+    // by the chord's name and then by what was under it: kept by its name
+    // alone it held the last window's, so Joel's Shortcuts over a
+    // terminal, another program and the terminal again opened whole each
+    // time, 60 ms to its frame against 12 as kept (2026-12-09). Only so
+    // many windows' are kept, since each holds its rows.
+    readonly property var placesKeptOver: ({})
+    readonly property int keptOverMost: 4
+    // Every place kept, each once, so its rows stay worked out.
+    function placesKeptEvery() {
+        const every = new Set(Object.values(placesKept));
+        for (const over of Object.values(placesKeptOver))
+            for (const kept of Object.values(over))
+                every.add(kept);
+        return [...every];
+    }
     // The chord a kept opening is to fill in, and the one the opening
     // being timed came by, said in its line.
     property string openInto: ""
@@ -12252,8 +12269,12 @@ Scope {
             || !Arming.keepsSteps(collections.find(one => one.settings.name === name) ?? null,
                 held))
             return;
+        const under = keptUnder(name);
         placesKept[name] = { held: held, matches: matches, depth: homeDepth,
-            under: keptUnder(name), led: ledPlaces.includes(name) };
+            under: under, led: ledPlaces.includes(name) };
+        if (under !== "")
+            placesKeptOver[name] = Wanted.keptOverWith(placesKeptOver[name], under,
+                placesKept[name], keptOverMost);
     }
     // What a place's rows follow of the window the launcher opens over, as
     // its source says (keptOver): Shortcuts' the keys that work there. The
@@ -12266,16 +12287,18 @@ Scope {
         return typeof source?.keptOver === "function" ? source.keptOver(cameFrom()) : "";
     }
     // Draws a place as it was kept, while the closed card holds home and
-    // what its rows follow of the window under it is as it was kept. It's
+    // what its rows follow of the window under it is as it was kept, or
+    // was once kept over a window like it (placesKeptOver). It's
     // filled in after its frame by opening it whole (filled), which lands
     // its rows where the kept ones stood. Asked to list its rows now
     // (`listedNow`), a plain place is listed whole as it stands
     // (keptListing) and a place a source leads to by ledListing, rather
     // than drawn as kept.
     function intoKept(name, listedNow) {
-        const kept = placesKept[name];
+        const underNow = keptUnder(name);
+        const kept = Wanted.keptOver(placesKept[name], placesKeptOver[name], underNow);
         const refused = Wanted.keptRefused({ kept: !!kept, homeHeld, parting,
-            under: kept?.under, underNow: keptUnder(name) });
+            under: kept?.under, underNow });
         if (refused !== "") {
             console.info(`launcher: ${name} opened whole, as ${refused}`);
             return false;
