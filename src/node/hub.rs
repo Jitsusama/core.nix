@@ -17,6 +17,7 @@
 //! sends all its needs to fewer cells than its holders could share them
 //! among.
 
+use std::borrow::Cow;
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::hash::BuildHasher;
@@ -224,20 +225,31 @@ pub fn talked<S: BuildHasher>(
 /// Each declared subject's hubs, by key, a subject read by
 /// [`networks::subject_key`] so two cells saying it differently hold the
 /// same one, as the cap counts it. Holders at one address, in any case,
-/// are one holder of a subject they both say, the first of them, since
-/// a need sent to the address reaches whichever answers to it. Each is held as its bytes as soon as
-/// it is made, so the kind is never held whole as values too.
+/// are one holder, the first of them, of every subject any of them
+/// says, since a need sent to the address reaches whichever answers to
+/// it: the address is one fit of a subject and hubs one subject as a
+/// cell does. Each is held as its bytes as soon as it is made, so the
+/// kind is never held whole as values too.
 #[must_use]
 pub fn records(holders: &[Holder]) -> BTreeMap<String, daemon::Record> {
     let mut held: BTreeMap<String, BTreeSet<usize>> = BTreeMap::new();
-    // Each subject's addresses in capitals, so one address is one fit.
-    let mut seated: HashSet<(String, String)> = HashSet::new();
-    for (at, holder) in holders.iter().enumerate() {
-        let address = holder.address.to_ascii_uppercase();
-        for subject in &holder.subjects {
-            let subject = networks::subject_key(subject);
-            if seated.insert((subject.clone(), address.clone())) {
-                held.entry(subject).or_default().insert(at);
+    {
+        // The first holder at each address in capitals, which stands
+        // for every holder there; an address already in capitals is
+        // borrowed, so the realm's addresses are not copied, and the
+        // map is gone before any record is made.
+        let mut first: HashMap<Cow<'_, str>, usize> = HashMap::new();
+        for (at, holder) in holders.iter().enumerate() {
+            let address = if holder.address.bytes().any(|b| b.is_ascii_lowercase()) {
+                Cow::Owned(holder.address.to_ascii_uppercase())
+            } else {
+                Cow::Borrowed(holder.address.as_str())
+            };
+            let at = *first.entry(address).or_insert(at);
+            for subject in &holder.subjects {
+                held.entry(networks::subject_key(subject))
+                    .or_default()
+                    .insert(at);
             }
         }
     }
