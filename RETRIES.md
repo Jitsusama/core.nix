@@ -17,6 +17,7 @@ named. Where the code holds a number or a name, it is named beside it.
 | A window's join | 3FF1KI | one ssh child a window | 1 s doubling to 30 s; back to 1 s after a 10 s try | none | NONE | TCP, sshd fork, key exchange, login shell, attach |
 | A join waiting for a window | EBA482F1 | home's own node only | fixed 30 s | none | none | nothing far; N asks of home's node in one instant |
 | A join started with a window on its hold (since the 1010th) | EBA482F1 | home's own node only | no retry of its own: one `Sessions` ask as each try of the window's join begins, while it knows no session and none is kept; never twice at once; each read and write of it given 5 s, the connect and the whole ask no bound | none | none | nothing far; one ask of home's node a try |
+| A join telling its node its window (since the 1027th) | J181AW | home's own node only, one kept connection a join | 1 s doubling to 30 s; back to 1 s at each word the node keeps; a refusal ends it | 0 to 999 ms, set by the join's process number | none | nothing far; one ask of home's node a try |
 | A window opening (since the 968th) | EBA482F1 | one new ssh | no retry | n/a | NONE | one handshake |
 | The portal | U30BT9 | nothing: one join child a window | none | n/a | n/a | nothing |
 | Launcher Go To, Talk, Start | Y2YBTS | nothing itself: one join's words in a window; asks go to local sockets | none; nothing rejoins by itself, he presses | n/a | n/a | one join a press |
