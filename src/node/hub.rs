@@ -18,7 +18,7 @@
 //! among.
 
 use std::collections::hash_map::Entry;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::hash::BuildHasher;
 
 use serde_json::json;
@@ -102,41 +102,79 @@ pub fn holders<S: BuildHasher>(
 pub fn holders_by(sessions: Vec<Session>, heard: impl Fn(&Session) -> f64) -> Vec<Holder> {
     sessions
         .into_iter()
-        // One ended, or out of reach, takes no need.
-        .filter(|session| matches!(session.state, State::Busy | State::Idle))
-        .filter(|session| forage::is_address(&session.address))
-        .map(|session| Holder {
-            heard: heard(&session),
-            subjects: networks::subjects(&session.presence["subjects"]),
-            address: session.address,
+        .filter_map(|session| {
+            let subjects = held(&session)?;
+            Some(Holder {
+                heard: heard(&session),
+                subjects,
+                address: session.address,
+            })
         })
-        .filter(|holder| !holder.subjects.is_empty())
         .collect()
 }
 
-/// `sessions` with one for an address, in whatever case: where
-/// several go by one, this machine's own (`here`), whatever its
-/// state, else the first by its machine and then by its id. A fit is
-/// an address and no more, so two holders by one name would send a
-/// need to whichever cell that address finds, on the word of the
-/// machine that said the other. Each of this machine's own is kept,
-/// and where none lives elsewhere nothing is looked at.
+/// The subjects `session` takes a need for, which make it a holder:
+/// those it declares, where it runs and goes by an address. None of
+/// one that declares none.
+fn held(session: &Session) -> Option<Vec<String>> {
+    // One ended, or out of reach, takes no need.
+    if !matches!(session.state, State::Busy | State::Idle) {
+        return None;
+    }
+    if !forage::is_address(&session.address) {
+        return None;
+    }
+    let subjects = networks::subjects(&session.presence["subjects"]);
+    Some(subjects).filter(|subjects| !subjects.is_empty())
+}
+
+/// `sessions` with one holder for a name, in whatever case, of those
+/// living elsewhere than `here`. A fit is an address and no more, so
+/// a need sent to one reaches whichever cell answers to it. Only a
+/// session that would be a holder ([`held`]) keeps a name, this
+/// machine's own first: one living elsewhere stands by no name a
+/// holder of this machine's lists, its own address or another, else
+/// a machine's word would stand a cell of this machine's among a
+/// subject's fits with other subjects or another count. Of the
+/// holders elsewhere that go by one address the one kept is the
+/// first by its machine and then by its id. So one that declares
+/// nothing, or has ended, unseats none, here or elsewhere: lanes of
+/// one quest on two machines share the quest's code, and the lane
+/// elsewhere stands by it where the session here holds no subject.
+/// Each of this machine's own is kept, and where none lives
+/// elsewhere nothing is looked at.
 #[must_use]
 pub fn one_each(mut sessions: Vec<Session>, here: &str) -> Vec<Session> {
     if sessions.iter().all(|session| session.machine == here) {
         return sessions;
     }
-    let rank = |one: &Session| (one.machine != here, one.machine.clone(), one.id.clone());
-    // By address in capitals, where the session that keeps it stands.
+    // Every name a holder of this machine's answers to, in capitals.
+    let mut own: HashSet<String> = HashSet::new();
+    for session in &sessions {
+        if session.machine != here || held(session).is_none() {
+            continue;
+        }
+        own.insert(session.address.to_ascii_uppercase());
+        let more = session.presence["addresses"].as_array();
+        let more = more.into_iter().flatten().filter_map(|name| name.as_str());
+        own.extend(more.map(str::to_ascii_uppercase));
+    }
+    // By address in capitals, where the holder elsewhere that keeps it
+    // stands.
     let mut keeps: HashMap<String, usize> = HashMap::new();
     for (at, session) in sessions.iter().enumerate() {
-        match keeps.entry(session.address.to_ascii_uppercase()) {
+        let address = session.address.to_ascii_uppercase();
+        if session.machine == here || own.contains(&address) || held(session).is_none() {
+            continue;
+        }
+        match keeps.entry(address) {
             Entry::Vacant(free) => {
                 free.insert(at);
             }
-            Entry::Occupied(mut held) => {
-                if rank(session) < rank(&sessions[*held.get()]) {
-                    held.insert(at);
+            Entry::Occupied(mut seat) => {
+                let kept = &sessions[*seat.get()];
+                if (&session.machine, &session.id) < (&kept.machine, &kept.id) {
+                    seat.insert(at);
                 }
             }
         }

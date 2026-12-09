@@ -11113,9 +11113,9 @@ impl<S: Store> Shared<S> {
         // A session that arrived stands as its cell, whose name its talk
         // is heard under.
         self.arrivals.named(&mut sessions);
-        // One holder for an address, this machine's own first: a fit
-        // is an address alone, so a session another machine says at a
-        // name a cell here answers to would stand that name among the
+        // One holder for a name, this machine's own first: a fit is
+        // an address alone, so a session another machine says at a
+        // name a holder here lists would stand that name among the
         // fits by that machine's word.
         let sessions = hub::one_each(sessions, &self.machine);
         let said = self.talk_said();

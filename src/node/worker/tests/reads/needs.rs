@@ -542,6 +542,83 @@ async fn a_far_session_stands_in_no_fits_under_an_address_a_cell_of_the_rooms_ho
     .expect("the reader's run");
 }
 
+// One session held an address for the hubs by its own address alone,
+// chosen before any was asked whether it holds a subject (our round
+// 000059 on #1939: F2, F11, F15, F20; F1, F9, F16, F21). So a machine
+// still stood a name among the fits that a cell of the room's lists
+// second, and a session that declares nothing, on a machine named
+// before another's, took that other's living cell out of them.
+#[tokio::test]
+async fn a_far_session_stands_by_no_name_a_cell_lists_and_one_holding_nothing_unseats_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let hubbing = |session: &str, address: &str| {
+        let mut one = presence(session, address);
+        one["subjects"] = json!(["mycelium:hubs"]);
+        one
+    };
+    let mut eases = hubbing("01c3", "EASES1");
+    eases["addresses"] = json!(["EASES1", "EASES2"]);
+    room.store.start_here("01c3", eases, true);
+    for (session, address) in [("0e11", "KELP01"), ("0e14", "eases2")] {
+        room.store
+            .start_elsewhere(session, "kestrel", hubbing(session, address));
+    }
+    // A session at kestrel's cell's address that holds no subject, on
+    // a machine whose name comes first.
+    room.store
+        .start_elsewhere("0d01", "heron", presence("0d01", "KELP01"));
+    room.read_sessions();
+    asks(&room, "EASES1", "@OTHER1");
+    asks(&room, "EASES1", "@OTHER1");
+    kestrel_says(&room, &json!({"KELP01": 1.5, "EASES2": 0.0}));
+    let lists = client_of(&room);
+    tokio::task::spawn_blocking(move || {
+        let mut lists = lists;
+        lists.ask(&json!({"id": 1, "ask": "hello"}));
+        let hubs = lists.ask(&json!({"id": 2, "ask": "list", "kind": "hub"}));
+        assert_eq!(
+            hubs["records"][0]["fits"],
+            json!(["KELP01", "EASES1"]),
+            "kestrel's living cell, and the room's own, which keeps each name it lists: {hubs}"
+        );
+    })
+    .await
+    .expect("the reader's run");
+}
+
+// Lanes of one quest on two machines share the quest's code as their
+// address, the very shape of work moved to rooms (HBZALA on #1939; our
+// round 000059 F17): a session here that declares nothing kept the
+// code, so the lane elsewhere that declares a subject was in no hub.
+#[tokio::test]
+async fn a_far_lane_holds_a_shared_address_where_the_session_here_holds_no_subject() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    room.store
+        .start_here("01d4", presence("01d4", "QUEST1"), true);
+    for (session, address) in [("0e11", "KELP01"), ("0e15", "QUEST1")] {
+        let mut far = presence(session, address);
+        far["subjects"] = json!(["mycelium:hubs"]);
+        room.store.start_elsewhere(session, "kestrel", far);
+    }
+    room.read_sessions();
+    kestrel_says(&room, &json!({"KELP01": 1.5, "QUEST1": 0.5}));
+    let lists = client_of(&room);
+    tokio::task::spawn_blocking(move || {
+        let mut lists = lists;
+        lists.ask(&json!({"id": 1, "ask": "hello"}));
+        let hubs = lists.ask(&json!({"id": 2, "ask": "list", "kind": "hub"}));
+        assert_eq!(
+            hubs["records"][0]["fits"],
+            json!(["QUEST1", "KELP01"]),
+            "the lane elsewhere stands by the code, as its own machine counts it: {hubs}"
+        );
+    })
+    .await
+    .expect("the reader's run");
+}
+
 // What a machine says its cells talked orders this node's hubs and is
 // served to nobody: a hold that reads the machines here reads no count.
 #[tokio::test]
