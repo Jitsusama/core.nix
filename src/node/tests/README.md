@@ -373,6 +373,14 @@ areas sharing one would hide one from a reader:
   asked of the node that holds it. The person's own login ends it, by
   the holder the kernel names at its socket; a session is told why it
   ends none such, and who does.
+- `recalled.rs`: a recall, the search of what sessions wrote. Only
+  the person's own login is answered, a process a fence marks
+  refused as an agent's is; an ask past its bounds is refused saying
+  which; this machine's reader is handed the ask as read, and a
+  session it answers out of shape, late or not at all is unread, the
+  log saying how a reader that answered nothing failed; a session
+  the record shows on this machine is the reader's, one on another
+  machine not; a mebibyte of text is the most answered.
 - `names_folded.rs`: whose a name is where two sessions say it, as
   the node's ties name cells. A holder elsewhere keeps its own
   address from a session here that holds no subject, one that

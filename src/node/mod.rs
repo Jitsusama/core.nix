@@ -28243,6 +28243,8 @@ mod tests {
     mod unnamed;
     // And the end of a hold whose record is longer than is read.
     mod unread;
+    // And a search of what sessions wrote, asked of a machine's reader.
+    mod recalled;
     // And what the node takes under its own name.
     mod vouched;
     // And a take whose word names its rooms, every room, or none.
