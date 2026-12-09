@@ -2941,8 +2941,8 @@ mod tests {
         /// earlier carry left, written before this one began.
         earlier: Vec<String>,
         /// Whether the words an earlier failure left were taken away
-        /// before `pi-carry` ran, once they were.
-        forgot_before_rest: Option<bool>,
+        /// before anything was shared, once they were.
+        forgot_before_share: Option<bool>,
         /// Each time words were taken away, the sessions whose
         /// alone were, or none where every word was.
         forgot_of: Vec<Option<Vec<String>>>,
@@ -3301,7 +3301,7 @@ mod tests {
             !self.earlier.iter().any(|one| one == session)
         }
         fn forget_failed(&mut self, of: Option<&BTreeSet<&str>>) {
-            self.forgot_before_rest = Some(self.rest.is_none());
+            self.forgot_before_share = Some(self.shared.is_empty());
             self.forgot_of
                 .push(of.map(|of| of.iter().map(|one| (*one).to_owned()).collect()));
         }
@@ -7330,25 +7330,20 @@ mod tests {
     #[test]
     fn the_words_an_earlier_failure_left_go_before_a_carry_pushes() {
         let mut realm = realm();
-        realm.write("s-busy01");
-        gathered_of(&mut realm, &["BUSY01"], true).expect("it gathers");
+        let (done, lines) = carried(&mut realm, "tern");
+        done.unwrap_or_else(|_| panic!("it is carried: {}", last_said(&lines)));
         assert_eq!(
-            realm.forgot_before_rest,
+            realm.forgot_before_share,
             Some(true),
-            "taken away, and before `pi-carry` pushed"
+            "taken away, and before anything was shared"
         );
     }
-    /// As [`gathered_of`], of a carry that starts only what it told
-    /// and carries nothing more.
-    fn gathered_own_of(realm: &mut Realm, addresses: &[&str]) -> Result<usize, String> {
-        let told: Vec<Session> = realm
-            .sessions
-            .iter()
-            .filter(|one| addresses.contains(&one.address.as_str()))
-            .cloned()
-            .collect();
-        let named = (QUEST, "skiff", "tern");
-        super::gathered(realm, named, (&told, false, true), &mut |_| {}).map(|done| done.len())
+
+    /// The sessions whose words `realm`'s carry took away, each time
+    /// it took any.
+    fn forgot(realm: &Realm) -> Vec<Vec<String>> {
+        let of = |of: &Option<Vec<String>>| of.clone().unwrap_or_default();
+        realm.forgot_of.iter().map(of).collect()
     }
 
     // A carry of one session took away the word a sibling's failed
@@ -7358,20 +7353,36 @@ mod tests {
     #[test]
     fn a_carry_that_starts_only_what_it_told_takes_away_only_their_words() {
         let mut own = realm();
-        own.write("s-busy01");
-        gathered_own_of(&mut own, &["BUSY01"]).expect("it gathers");
+        // An earlier carry left NAPS02's done file unstarted.
+        own.write("s-naps02");
+        let _ = itself(&mut own, "s-busy01");
+        let (done, lines) = told(&mut own, "s-busy01", false, "BUSY01");
+        done.unwrap_or_else(|_| panic!("it is carried: {}", last_said(&lines)));
         assert_eq!(
-            own.forgot_of,
-            [Some(vec!["s-busy01".to_owned()])],
+            forgot(&own),
+            [vec!["s-busy01".to_owned()]],
             "the word of the one it told, and no other session's"
         );
-        let mut all = realm();
-        all.write("s-busy01");
-        gathered_of(&mut all, &["BUSY01"], true).expect("it gathers");
+    }
+
+    // A carry of all that rests took every word away as it gathered,
+    // the word of a done file it then found another holding among
+    // them: where that was the node bringing its session back, the
+    // start it had just asked found no word and opened nothing, and
+    // the carry left the done file too (a reader's row of 9 December
+    // 2026).
+    #[test]
+    fn a_carry_takes_away_the_words_of_what_it_holds_alone() {
+        let mut realm = Realm {
+            held_elsewhere: vec!["s-gone".to_owned()],
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        done.unwrap_or_else(|_| panic!("the rest is carried: {}", last_said(&lines)));
         assert_eq!(
-            all.forgot_of,
-            [None],
-            "one that starts all that rests takes every word away"
+            forgot(&realm),
+            [[QUEST, "s-busy01", "s-naps02"].map(str::to_owned).to_vec()],
+            "the word of each done file it holds, and never of the one another holds"
         );
     }
 

@@ -8189,12 +8189,6 @@ mod tests {
         );
     }
 
-    /// Has `hands` take away the words an earlier carry that failed
-    /// left, as a carry does before it pushes.
-    fn words_forgotten(hands: &mut super::Through) {
-        super::Hands::forget_failed(hands, None);
-    }
-
     // 8 December 2026: a second carry pushes again the done
     // file of a session at rest, whose `at` is unchanged, so the word
     // its failed carry left would still answer it once the second went
@@ -8215,7 +8209,7 @@ mod tests {
         ] {
             fs::write(handover.join(name), "{}").expect("a file");
         }
-        words_forgotten(&mut hands);
+        words_forgotten_of(&mut hands, &["s-folder", "s-gone", "s-rested"]);
         let mut left: Vec<String> = fs::read_dir(&handover)
             .expect("it lists")
             .flatten()
@@ -8234,8 +8228,8 @@ mod tests {
         );
     }
     /// Has `hands` take away the words an earlier carry that failed
-    /// left for the sessions `told`, as a carry that starts only what
-    /// it told does before it pushes.
+    /// left for the sessions `told`, as a carry does of those whose
+    /// done files it holds.
     fn words_forgotten_of(hands: &mut super::Through, told: &[&str]) {
         let told: BTreeSet<&str> = told.iter().copied().collect();
         super::Hands::forget_failed(hands, Some(&told));
@@ -8373,6 +8367,42 @@ mod tests {
             super::unstarted_in(&handover),
             ["s-back", "s-rested"],
             "and one written since is carried as any"
+        );
+    }
+
+    // A session brought back whose log never opened here, its start
+    // refused or its program gone at once, had its done file kept
+    // from every carry for good by the mark, so a carry taken again
+    // started nothing of it.
+    #[test]
+    fn a_done_file_its_session_never_opened_here_from_is_a_carrys_again() {
+        let quest = "QEST-20261115-HARBOR";
+        let (_dir, places) = places_holding(quest);
+        let handover = hands_over(&places, quest).handover.clone();
+        fs::create_dir_all(&handover).expect("its handover");
+        let done = handover.join("s-back.done.json");
+        fs::write(&done, r#"{"session": "s-back"}"#).expect("a done file");
+        brought_back(&handover, "s-back");
+        assert_eq!(
+            super::unstarted_in(&handover),
+            Vec::<String>::new(),
+            "marked this minute, it is no carry's to start"
+        );
+        let set_back = |path: &Path, hours: u64| {
+            let before = SystemTime::now() - Duration::from_secs(hours * 3600);
+            fs::File::options()
+                .write(true)
+                .open(path)
+                .and_then(|file| file.set_modified(before))
+                .expect("its time is set back");
+        };
+        set_back(&done, 2);
+        set_back(&handover.join("s-back.carry-back"), 1);
+        assert_eq!(
+            super::unstarted_in(&handover),
+            ["s-back"],
+            "an hour on its done file still stands, so the session never opened \
+             here from it, and a carry starts it as any"
         );
     }
 }
