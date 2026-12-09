@@ -302,7 +302,9 @@ pub struct World<'a> {
     /// The devices of the disks no pass reaches past filling for, by
     /// their band or a forecast's: on them what of quests' `tmp/` no such
     /// pass takes is offered as an earlier survey found it, undated
-    /// (`sources::dated_after`).
+    /// (`sources::dated_after`), and a folder under a root that changed
+    /// waits six hours from its walk for the next
+    /// (`marks::WALK_AGAIN_CHANGED`).
     pub calm: &'a std::collections::BTreeSet<u64>,
     /// The folders those walks couldn't list, or list all of, which the
     /// journal names: what lies past one is offered by nobody.
@@ -349,8 +351,9 @@ fn offer_source(
             let start = offers.len();
             let bytes = budget_bytes(*budget, roots);
             for root in roots {
-                if let Some((root, device, found)) = walks.under(root, *depth, world) {
-                    let (at, budgeted) = ((root.as_path(), device), bytes.is_some());
+                let budgeted = bytes.is_some();
+                if let Some((root, device, found)) = walks.under((root, *depth), budgeted, world) {
+                    let at = (root.as_path(), device);
                     trees_under(at, &found, Kind::Target, budgeted, world, offers);
                 }
             }
@@ -366,7 +369,7 @@ fn offer_source(
         }
         Source::Installs { roots, depth } => {
             for root in roots {
-                if let Some((root, device, found)) = walks.under(root, *depth, world) {
+                if let Some((root, device, found)) = walks.under((root, *depth), false, world) {
                     let at = (root.as_path(), device);
                     trees_under(at, &found, Kind::Install, false, world, offers);
                 }

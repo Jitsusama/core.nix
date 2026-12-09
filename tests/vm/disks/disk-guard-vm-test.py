@@ -385,7 +385,8 @@ def test_a_tree_that_is_a_subvolume_is_walked_again_for_a_write_at_any_depth(
     made two folders down. One holding a subvolume is listed as before, and the one it holds
     is stamped by its own record, since a write in that one moves only its own. A guard
     started again marks at once, and walks the root only because a tree's record moved it.
-    The subvolumes go once it's seen.
+    On a disk as calm as this one a tree that changed waits six hours from its walk, so each
+    walk kept is made that old first. The subvolumes go once it's seen.
     """
     account, machine = on_test_bands, on_test_bands.machine
     whole, nesting = "/home/joel/src/whole", "/home/joel/src/nesting"
@@ -393,7 +394,11 @@ def test_a_tree_that_is_a_subvolume_is_walked_again_for_a_write_at_any_depth(
 
     def marked(tree: str, unlike: str) -> list[str]:
         """Start the guard again; give both trees' stamps in its marks once the tree's is unlike."""
-        account.run("systemctl --user restart disk-guard")
+        account.run("systemctl --user stop disk-guard")
+        kept = f"{STATE}/marks.json"
+        aged = f"jq '.trees |= map(.at -= 6 * 3600)' {kept} > {kept}.aged"
+        account.run(f"! test -e {kept} || ({aged} && mv {kept}.aged {kept})")
+        account.run("systemctl --user start disk-guard")
         stamp = "jq '.trees[] | select(.root == \"{}\") | .stamp' " + f"{STATE}/marks.json"
         waited = f"test \"$({stamp.format(tree)})\" != '{unlike}'"
         machine.wait_until_succeeds(f"test -e {STATE}/marks.json && {waited}", timeout=FOLLOWING)
