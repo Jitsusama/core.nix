@@ -926,7 +926,8 @@ fn hear_logs(
         // Nor does one by a window he opened himself, which answers each
         // prompt he types while its pain goes to another (`route::spare`):
         // taken by it, a pain its holder never answered read as taken up
-        // (#9260's round, F10).
+        // (#9260's round, F10). One the routes keep apart goes to no other,
+        // so its answer still takes its pain up (#9267's round, F3).
         // An answer kept before answers held their turn's opening takes,
         // as it did then, the pains from the message it answered, or
         // every pain said before it where none was kept.
@@ -934,7 +935,8 @@ fn hear_logs(
             let asked = log.carried.asked.take().unwrap_or(i64::MIN);
             let older = log.carried.answered.take().map(|at| (asked, at));
             let answers = std::mem::take(&mut log.carried.answers);
-            if !routes.refuses(&cell.address) && !cell.his_own {
+            let sent_on = cell.his_own && !routes.keeps_apart(&cell.address);
+            if !routes.refuses(&cell.address) && !sent_on {
                 for turn in older.into_iter().chain(answers) {
                     answered(kept, &log.session, turn, &cell.address);
                 }
@@ -1164,9 +1166,11 @@ fn owners_for(
                 return None;
             }
             // Never back to its own cell, which the void's or a refused
-            // one may be, live as it is.
+            // one may be, live as it is. His own window is no hub's holder
+            // already, so it stays: a pain he typed in a hub that is his
+            // window still goes by that hub (#9267's round, F1).
             let mut takers = holders.clone();
-            takers.remove(&cell.address);
+            takers.retain(|taker| cell.his_own || *taker != cell.address);
             let said = route::said(pain, cells, routes);
             // One that names nothing no hub could ever take, so it goes
             // to the fallback at once, never waiting out a blink nor said

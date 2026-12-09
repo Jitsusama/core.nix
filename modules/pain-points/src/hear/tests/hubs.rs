@@ -200,12 +200,25 @@ fn no_pain_is_sent_into_a_window_he_opened_himself() {
 /// A hub is never sent the pain, only a holder it names, so a hub that
 /// is a window he opened himself still gives its subject's pains to its
 /// holders: an orchestrator he starts by hand is such a hub, and passing
-/// it over sent every pain of its subjects to the fallback.
+/// it over sent every pain of its subjects to the fallback. So does one
+/// he typed in that very window, the likeliest of them, go to a holder;
+/// and a holder is no window of his for an ended session he once opened
+/// at its address.
 #[test]
 fn a_hub_that_is_his_own_window_still_gives_its_holders_the_pain() {
     let place = Place::new("hub-is-his-own");
     place.routes();
     a_day(&place);
+    place.log(
+        "hub",
+        "s-hub",
+        Path::new("/home/j/hub"),
+        &[user(
+            "h1",
+            "2026-11-16T19:42:00.000Z",
+            "wtf, the launcher is broken again",
+        )],
+    );
     let cells = r#"{"Ok":{"Sessions":[
         {"id":"s-live","address":"ABC123","state":"idle","machine":"room-1",
          "working_on":"the work in /home/j/src"},
@@ -213,6 +226,7 @@ fn a_hub_that_is_his_own_window_still_gives_its_holders_the_pain() {
          "orchestrated_by":"ORCH01"},
         {"id":"s-other","address":"OWN002","state":"idle","machine":"home"},
         {"id":"s-fit","address":"FIT002","state":"idle","machine":"room-1"},
+        {"id":"s-fit-once","address":"FIT002","state":"ended","machine":"home"},
         {"id":"s-hub","address":"HUB001","state":"idle","machine":"home"}]}}"#;
     let ears = ears_with(
         &place,
@@ -224,6 +238,11 @@ fn a_hub_that_is_his_own_window_still_gives_its_holders_the_pain() {
         ["FIT002"],
         "a hub that is his own window was passed over, so its holder went without the pain: \
          {asked:?}"
+    );
+    assert_eq!(
+        owners_of(&asked, "the launcher is broken again"),
+        ["FIT002"],
+        "a pain typed in the hub that is his own window went past its holder: {asked:?}"
     );
     assert!(
         !asked.iter().any(|(to, _)| to == "HUB001" || to == "OWN002"),
