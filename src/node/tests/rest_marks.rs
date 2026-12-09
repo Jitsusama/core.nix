@@ -484,3 +484,31 @@ fn a_machine_a_second_record_reads_ready_of_says_why_it_cant_be_marked() {
     let said = crate::lines::said();
     assert!(said.iter().any(|one| one == line), "said so: {said:?}");
 }
+
+// Council 000032 (F1, F8): a lone way's own count must be let go
+// before its rest is forgotten, or the dial and the hour stand for
+// a machine no way is left to bring. Nothing held that order.
+#[tokio::test(start_paused = true)]
+async fn a_lone_way_gone_leaves_neither_the_hour_nor_a_dial_awaited() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (one, refusals) = Ways::over(dir.path(), &["the way"]);
+    let mut one = one.kept(dir.path(), &refusals);
+    let minute = Duration::from_secs(60);
+    assert_eq!(one.dialled_within(minute).await, ["the way"]);
+
+    one.near.fail_claims(true);
+    assert!(one.at_rest.ask("wren", WHY), "its rest is asked");
+    tokio::task::yield_now().await;
+    assert!(one.at_rest.awaited("wren"), "taken back, its dial awaited");
+    let gone = one.keeping.remove(0);
+    gone.abort();
+    assert!(gone.await.is_err(), "the way is kept no longer");
+    assert!(
+        !one.at_rest.awaited("wren"),
+        "nothing waits for a link no way brings"
+    );
+    assert!(
+        one.at_rest.ask("wren", WHY),
+        "and one made again under the name rests as any"
+    );
+}
