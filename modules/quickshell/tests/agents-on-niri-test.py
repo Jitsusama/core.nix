@@ -5000,10 +5000,11 @@ def test_super_s_line_shows_a_reply_the_void_wrote_once_in_its_thread_and_not_as
     shell.launcher_until(lambda shown: not shown["line"]["up"])
 
 
-# What the line's foot says over a line that begins a start, and why one said over no pi
-# session, with no start made from Start New Work before it, starts nothing.
-STARTS_SAID = "starts a cell of your own in the cloud"
-UNPLACED = "say which repository: over a session's window, or after a start from Start New Work"
+# What the line's foot says over a line that begins a start where the places to start in
+# aren't listed, and why such a one starts nothing: the agents daemon lists places for
+# the shell its service manager started alone (places.rs), which the sandbox's isn't.
+STARTS_NOWHERE = "starts nothing: the repositories to start in aren't listed"
+UNPLACED = "the repositories to start in weren't listed: only the launcher lists places here"
 
 
 def test_super_s_line_starts_a_line_that_begins_a_start_and_tells_the_void_how_it_went(
@@ -5017,8 +5018,10 @@ def test_super_s_line_starts_a_line_that_begins_a_start_and_tells_the_void_how_i
     before he presses, and any other line goes to the void as it always did. The void is
     then told how it went in the form it keeps for one (8GYNJ6 [984a4e65]): a first line of
     its own, then his words whole with what went with them. Here it's said over a window
-    that's no pi session, with no place chosen before, so it names no repository and the
-    void hears that it failed and why, the words never sent as a line of their own.
+    that's no pi session, the places to start in unlisted, so the foot says nothing would
+    start, and the void hears that it failed and Agents' own why, where it was told to
+    say which repository over a session's window; the words are never sent as a line of
+    their own.
     """
     line = shell.ipc("line")
     shell.as_account(line)
@@ -5037,8 +5040,13 @@ def test_super_s_line_starts_a_line_that_begins_a_start_and_tells_the_void_how_i
     shell.launcher_until(lambda shown: shown["line"]["typed"] == "")
     words = "startup a cell to holistically review the cut title"
     shell.send_chars(words)
+    # The foot says before he presses that nothing would start, and is drawn.
     shell.launcher_until(
-        lambda shown: shown["line"]["typed"] == words and shown["line"]["about"] == STARTS_SAID
+        lambda shown: (
+            shown["line"]["typed"] == words
+            and shown["line"]["about"] == STARTS_NOWHERE
+            and shown["line"]["footEnds"] > 0
+        )
     )
     shell.send_key("ret")
     told = f"start failed: {UNPLACED}\n{words}\n\nAttached:\n- window: "
@@ -5058,6 +5066,19 @@ def test_super_s_line_starts_a_line_that_begins_a_start_and_tells_the_void_how_i
     said = [str(json.loads(one.read_text()).get("text", "")) for one in inbox]
     assert not [one for one in said if one.startswith(words)], said
     assert shell.showing()["line"]["about"] == "to the void", shell.showing()["line"]
+    # With a line listed the foot has keys to offer, and a start's words still show, whole,
+    # the keys giving way to them: they gave way to the keys, so Return started a cell with
+    # nothing said of it.
+    shell.send_chars(words)
+    shell.launcher_until(
+        lambda shown: shown["line"]["typed"] == words and shown["line"]["about"] == STARTS_NOWHERE
+    )
+    led = shell.showing()["line"]
+    assert led["talks"], led
+    assert not led["footCut"], led
+    assert 0 < led["footEnds"] <= led["footKeysAt"], led
+    shell.send_key("ctrl-u")
+    shell.launcher_until(lambda shown: shown["line"]["typed"] == "")
     shell.as_account(line)
     shell.launcher_until(lambda shown: not shown["line"]["up"])
 
