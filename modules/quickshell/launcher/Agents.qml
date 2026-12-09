@@ -195,7 +195,7 @@ Provider {
     }
     // A row an opening made before the sessions were heard, in the shell's first
     // moments or while the node was down, kept that Go To as well, and nothing made
-    // it again: Return on a session's row did nothing until the daemon next told the
+    // it again: Go To on a session's row said "not done" until the daemon next told the
     // row (the round on #9124; older than the rows made ahead). As the sessions are
     // first heard, the rows made by then are let go, so each is made again with its
     // session known, ahead by the timer below or as it's next drawn.

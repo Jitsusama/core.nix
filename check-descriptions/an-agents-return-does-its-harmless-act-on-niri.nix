@@ -20,7 +20,7 @@
   and the first opening at home after the shell restarts owes none of the top level's rows,
   the shell having made them as it started and said how many, and with the node held
   stopped as the shell starts it says them made only once the node goes on, and a row an
-  opening made meanwhile is let go then, so Return on it goes to its session;
+  opening made meanwhile is let go then, so its Go To, a step inside, goes to its session;
   and with the quiet after a key held open, from the shell's own of any key that it began
   with and is set back to, an opening with no key heard since wraps a
   session come while shut and gives no turn away, where one after an arrow the launcher
