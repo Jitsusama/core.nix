@@ -56,6 +56,7 @@ mod build_said;
 #[cfg(test)]
 mod built;
 pub mod carried;
+mod copies;
 mod declared_heard;
 pub mod dial;
 pub mod discovery;
@@ -1610,9 +1611,11 @@ async fn run_paced(
     // is refused all a worker is, and is lent this machine as none:
     // what a worker a provider lent is given beside, a gate answered,
     // a lend, a word kept of who lives beside it, a message taken up
-    // that waited for its link, goes by `lent` and never to it. A
-    // message it is said may still wait for its link: only the
-    // taking up is stopped.
+    // that waited for its link, goes by `lent` and never to it. And
+    // nothing crosses its link either way but a hello, what an end
+    // says of its machine and what it says of a quest ([`copies`]):
+    // the writer holds back every other frame, and the end lets go
+    // every other it hears.
     let keeper = keeps_copies.is_some();
     debug_assert!(
         worker || !keeper,
@@ -1621,6 +1624,9 @@ async fn run_paced(
     let (worker, lent) = (worker || keeper, worker && !keeper);
     let mut changes = store.changes()?;
     let mut writing = Counted::new(writing, now());
+    if keeper {
+        writing.reaches_copies();
+    }
     // Bound after the writer, so it is let go ahead of it: what
     // carries the link is looked at for its end before this end
     // closes its input ([`dial::Connection::keep`]).
@@ -1937,6 +1943,7 @@ async fn run_paced(
         keeps: Keeps::of(lent || releases),
         earlier: Earlier::Uncounted,
         unnamed: Unnamed::default(),
+        let_go: copies::Untaken::default(),
         said_again: said_again::SaidAgain::default(),
         other_words: other_words::OtherWords::default(),
         late: late::Late::default(),
@@ -4985,6 +4992,9 @@ struct End<S: Store> {
     /// one line once the last of them is settled
     /// ([`Self::unnamed_settled`]).
     unnamed: Unnamed,
+    /// What the log said of the frames the machine that keeps
+    /// copies said that aren't taken ([`copies`]).
+    let_go: copies::Untaken,
     /// What the log said lately of the words a worker said back as
     /// it was told them ([`said_again`]).
     said_again: said_again::SaidAgain,
@@ -6688,12 +6698,18 @@ impl<S: Store> End<S> {
     /// end says (council 000195, F1, F12, F21). Which frame is
     /// judged next is settled before this, by the word as said
     /// ([`Homed::unheard`]): so such a take may be judged ahead of
-    /// facts said just before it, which only has more refused.
+    /// facts said just before it, which only has more refused. One
+    /// the machine that keeps copies may not say at all is let go
+    /// ahead of any of it, unanswered
+    /// ([`Self::lets_go_of_copies`]).
     async fn take_as_judged(
         &mut self,
         frame: Frame,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
+        if self.lets_go_of_copies(&frame) {
+            return Ok(());
+        }
         let said = self.homed.made;
         if matches!(frame, Frame::Take { .. }) {
             self.unread.now = self.unread_at_a_take();
@@ -6706,6 +6722,19 @@ impl<S: Store> End<S> {
         self.homed.made = said;
         self.unread.now = false;
         taken
+    }
+
+    /// Whether `frame` is let go as one the machine that keeps
+    /// copies said that doesn't cross its link ([`copies`]): its
+    /// hello, what it says of its machine and what it says of a
+    /// quest alone are taken. The first let go is said in the log
+    /// with its kind, and the rest are counted for the link's end.
+    fn lets_go_of_copies(&mut self, frame: &Frame) -> bool {
+        let let_go = self.homed.keeps_copies() && !copies::crosses(frame);
+        if let_go {
+            self.let_go.heard(&self.other, tally::kind(frame));
+        }
+        let_go
     }
 
     /// Takes `frame` as this end weighs the other: a worker's is
@@ -14841,8 +14870,13 @@ fn parked_in(body: &Value, boot: Option<&str>) -> bool {
 /// a link went on holding its claim on a node restarted at 18:48 on 25
 /// November, so the node's new link was refused there for minutes.
 /// Each line written is counted by its frame's kind, and by whose it was
-/// and which quest's ([`tally`]).
+/// and which quest's ([`tally`]). A frame the far end is never said,
+/// the machine that keeps copies being said few kinds
+/// ([`Counted::holds_back`]), is neither written nor counted.
 async fn send(writing: &mut Counted<impl AsyncWrite + Unpin>, frame: &Frame) -> io::Result<()> {
+    if writing.holds_back(frame) {
+        return Ok(());
+    }
     let mut line = serde_json::to_vec(frame).map_err(io::Error::other)?;
     line.push(b'\n');
     let written = async {

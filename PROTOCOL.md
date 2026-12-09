@@ -3796,6 +3796,13 @@ Three seams shape a link:
   of the name it says opens a session to it,
   and the node's store keeps it as no worker, whatever it says of
   its machine.
+  Nothing crosses that link, either way, but each end's hello,
+  what each says of its machine and what each says of a quest.
+  No message, no presence and no ask is sent that end, and none
+  it says is taken or answered, so an ask it sends waits out its
+  own time. The log says the first frame of another kind it
+  says, with its kind, and as the link ends how many more of
+  each kind were let go.
   As the link is taken
   the log says once `NAME is linked as the machine that keeps copies
   of the quests this machine shares, reached at HOST by a dial that
