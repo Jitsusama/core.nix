@@ -75,7 +75,10 @@ pub fn recorded(took: &[Took]) -> Vec<&str> {
 /// a look undoes nothing while any stop not yet undone stands or went
 /// unread. Where neither holds a machine's steps back, those its plan
 /// leaves for want of a mycelium are said to wait on a plan that
-/// names one ([`undoing::waits`]), which no try each minute mends.
+/// names one ([`undoing::waits`]), which no try each minute mends:
+/// the first such machine's part says that plan whole and the rest
+/// as `until such a plan is read`, unless a cut would take the whole
+/// saying and leave those words, where each says it whole.
 /// One stop's undo has every machine wait so or none, so that
 /// is said only of several stops' undos given as one, as a resume
 /// Joel typed gives them, and of another stop's step than the one
@@ -105,6 +108,20 @@ pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
 /// step here says: a stop not yet undone went unread where its undo
 /// read its record by name ([`super::typed::Beside`]).
 pub(super) fn said_held(act: &str, took: &[Took], sessions: Option<usize>, held: bool) -> String {
+    let line = said_as(act, took, sessions, held, true);
+    // A cut may take the one whole saying of the plan a try must read
+    // and keep the few words that point back to it.
+    if undoing::adrift(&line) {
+        said_as(act, took, sessions, held, false)
+    } else {
+        line
+    }
+}
+
+/// As [`said_held`]; with `once`, the plan a try must read is said
+/// whole of the first machine that waits on it and by a few words of
+/// the rest, and without, whole of each.
+fn said_as(act: &str, took: &[Took], sessions: Option<usize>, held: bool, once: bool) -> String {
     let reached = recorded(took);
     let count = match sessions {
         Some(1) => "1 session".to_owned(),
@@ -157,7 +174,7 @@ pub(super) fn said_held(act: &str, took: &[Took], sessions: Option<usize>, held:
         let so = if act == "resuming" {
             let wait = undoing::waits(&one.failed, held).unwrap_or(after);
             let again = undoing::said_again(wait);
-            if again != wait && std::mem::replace(&mut plan_said, true) {
+            if once && again != wait && std::mem::replace(&mut plan_said, true) {
                 again
             } else {
                 wait

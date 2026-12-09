@@ -126,6 +126,19 @@ fn a_resume_under_a_plan_naming_no_mycelium_says_one_wait_of_starts_and_machines
 }
 
 #[test]
+fn a_line_cut_where_it_said_the_plan_whole_says_it_whole_of_each_machine() {
+    let long = format!("couldn't thaw {}.scope: why", "a".repeat(8_000));
+    let took = [left("s1", &[&long, STARTS]), left("s1", &[THERE])];
+    let line = pause::said("resuming", &took, None);
+    assert!(
+        !line.contains(SUCH) && line.ends_with(&NAMED[NAMED.len() - 90..]),
+        "a cut that takes the first machine's saying of the plan leaves no few \
+         words pointing back to it: the last machine says the plan whole, as far \
+         as the cut keeps a line's end: {line}"
+    );
+}
+
+#[test]
 fn the_plan_a_try_must_read_is_said_whole_once_in_a_line_of_many_machines() {
     let thaw = "couldn't thaw a.scope: why";
     let alone = format!(", and no try finds one{NAMED}");
