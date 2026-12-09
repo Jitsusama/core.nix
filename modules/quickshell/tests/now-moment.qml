@@ -3671,9 +3671,43 @@ ShellRoot {
         now.answerLook(drawnFourth, queue);
         const unreadSent = [now.looksWhole, Sessions.steered.length - steersOut,
             "w" in now.lookAnswers, JSON.stringify(theLauncher.said).includes("on your list")];
+        // Pressed again through that gap once the node took it: the look isn't told, so
+        // it isn't known off his list, and what's kept says it was answered already.
+        theLauncher.said = [];
+        now.answerLook(drawnFourth, queue);
+        const unreadTwice = [Sessions.steered.length - steersOut, theLauncher.said];
         streamShown.answeredThisWatch = wholeShown[0];
         streamShown.sources = wholeShown[1];
+        // A press while his first answer is still on its way sends no second and says so:
+        // it was refused to the journal alone, and a Return that did nothing and said
+        // nothing read as one unheard. The node is held from answering meanwhile.
+        now.lookAnswers = {};
+        const drawnFifth = told(showing(5, "Because."));
+        const steersWay = Sessions.steered.length;
+        Sessions.holds = true;
+        now.answerLook(drawnFifth, queue);
+        theLauncher.said = [];
+        now.answerLook(drawnFifth, queue);
+        const onItsWay = [Sessions.steered.length - steersWay, now.lookAnswers.w?.taken === true,
+            theLauncher.said, theLauncher.saidLoose];
+        // One sent since, at no Return of his, goes no more than his press did, with no word.
+        theLauncher.said = [];
+        now.lookSent(drawnFifth, queue, true);
+        onItsWay.push(Sessions.steered.length - steersWay, theLauncher.said.length);
+        Sessions.holds = false;
+        Sessions.held = [];
         theLauncher.said = footShown;
+        expect("a press on a file's look while his first answer is still on its way sends no"
+            + " second and says so; a send at no Return of his says nothing",
+            JSON.stringify(onItsWay) === JSON.stringify([1, false,
+                [["your answer to it is still on its way, so nothing more was sent", ""]],
+                true, 1, 0]),
+            JSON.stringify(onItsWay));
+        expect("a press again on a row whose look isn't told while the looks told aren't"
+            + " whole, once its answer was taken, sends nothing and says it was answered",
+            JSON.stringify(unreadTwice) === JSON.stringify([1,
+                [["it was answered already, so nothing was sent", ""]]]),
+            JSON.stringify(unreadTwice));
         expect("a press on a row whose look isn't told while the looks told aren't whole is"
             + " sent and kept, as one only unread",
             JSON.stringify(unreadSent) === JSON.stringify([false, 1, true, false]),
@@ -3725,17 +3759,18 @@ ShellRoot {
             agents.refuses = "";
             now.answerLook(wantLook, mergeIt);
             // A second press on its row, held still, once the node took the first: For You
-            // has moved it to History, so the foot says it's off his list; asked after
-            // "answered already", the press did nothing and said nothing.
+            // has moved it to History, and the foot says why it's gone, that it was
+            // answered already, where it said only that it's off his list (#9271's round).
             theLauncher.said = [];
             now.answerLook(wantLook, mergeIt);
             secondSaid = JSON.stringify(theLauncher.said);
             // The cases after read the foot as it stood before these.
             theLauncher.said = footBefore;
         }
-        expect("a second press on a room's look whose answer was taken says it's off his list",
+        expect("a second press on a room's look whose answer was taken says it was answered"
+            + " already",
             secondSaid === JSON.stringify(
-                [["it isn't on your list any more, so nothing was sent", ""]]), secondSaid);
+                [["it was answered already, so nothing was sent", ""]]), secondSaid);
         // Counted once in For You, as a look and not as what its session asks, and gone from
         // it once the node took the answer, though its session hasn't lowered its want yet.
         const trayTaken = ForYouHolds.count;
@@ -3781,16 +3816,29 @@ ShellRoot {
         Sessions.wanting = roomA;
         const listedAgain = now.looks.waiting.find(one => one.want !== undefined) ?? null;
         const answeredTaken = agents.answered.length;
+        let wantOnItsWay = null;
         if (listedAgain !== null) {
             now.lookAnswers = { [listedAgain.id]: { label: "Merge It", at: 1, sent: 0,
                 taken: true } };
             const footTaken = theLauncher.said;
             now.answerLook(listedAgain, mergeIt);
+            // And one whose first answer is still on its way, which For You still lists,
+            // takes no second and says so, where the press said nothing.
+            now.lookAnswers = { [listedAgain.id]: { label: "Merge It", at: Date.now(),
+                sent: 0 } };
+            theLauncher.said = [];
+            now.answerLook(listedAgain, mergeIt);
+            wantOnItsWay = JSON.stringify(theLauncher.said);
             theLauncher.said = footTaken;
         }
         expect("a room's look whose answer the node took isn't answered again, none on its way",
             listedAgain !== null && agents.answered.length === answeredTaken,
             JSON.stringify([listedAgain?.id ?? null, agents.answered.slice(answeredTaken)]));
+        expect("a press on a room's look while his first answer is still on its way sends no"
+            + " second and says so",
+            agents.answered.length === answeredTaken && wantOnItsWay === JSON.stringify(
+                [["your answer to it is still on its way, so nothing more was sent", ""]]),
+            JSON.stringify([agents.answered.slice(answeredTaken), wantOnItsWay]));
         // Opened, a room's look asking nothing back is answered as seen, which lowers it, and
         // one with choices waits for one of them.
         now.lookAnswers = {};
@@ -3822,7 +3870,17 @@ ShellRoot {
         const openedAgain = seenAgain !== null && now.openLook(seenAgain);
         const seenTwice = [openedAgain, agents.answered.length - answeredSeen,
             now.lookAnswers[seenLook?.id]?.taken === true, theLauncher.said.length];
+        // Its one choice pressed again, which opens nothing, is answered no second time
+        // either, and that press is told why: it said nothing (#9271's round).
+        if (seenAgain !== null)
+            now.answerLook(seenAgain, { value: "seen", label: "Seen" });
+        const seenPressed = [agents.answered.length - answeredSeen, theLauncher.said];
         theLauncher.said = footSeen;
+        expect("a room's look to read whose one choice is pressed again once its answer was"
+            + " taken is answered no second time, and says it was answered already",
+            JSON.stringify(seenPressed) === JSON.stringify([1,
+                [["it was answered already, so nothing was sent", ""]]]),
+            JSON.stringify(seenPressed));
         expect("a room's look to read, opened again once its answer was taken, is opened and"
             + " answered no second time, with no word",
             JSON.stringify(seenTwice) === JSON.stringify([true, 1, true, 0]),
@@ -3980,12 +4038,20 @@ ShellRoot {
             heldFacts.includes("Keep It") && heldFacts.includes("Roll It Back"),
             JSON.stringify(heldFacts));
         const steersHeld = Sessions.steered.length;
+        const footHeld = theLauncher.said;
+        theLauncher.said = [];
         if (drawnBefore.length > 1)
             drawnBefore[1].run();
-        expect("a choice drawn before it, run while it's on its way, sends nothing",
+        const saidHeld = JSON.stringify(theLauncher.said);
+        // The cases after read the foot as it stood before this press.
+        theLauncher.said = footHeld;
+        expect("a choice drawn before it, run while it's on its way, sends nothing and says"
+            + " so",
             Sessions.steered.length === steersHeld && Sessions.held.length === 1
-                && now.lookAnswers.s?.label === "Keep It",
-            JSON.stringify([Sessions.steered.length - steersHeld, now.lookAnswers.s]));
+                && now.lookAnswers.s?.label === "Keep It" && saidHeld === JSON.stringify(
+                    [["your answer to it is still on its way, so nothing more was sent", ""]]),
+            JSON.stringify([Sessions.steered.length - steersHeld, now.lookAnswers.s,
+                saidHeld]));
         aged(60 * 60 * 1000);
         expect("unheard an hour on, said so, its choices away still, nothing left to redraw",
             secondRow()?.side === "Keep It not answered yet \u00b7 no answer"

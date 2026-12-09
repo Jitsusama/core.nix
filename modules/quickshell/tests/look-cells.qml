@@ -533,6 +533,25 @@ QtObject {
                 LookWants.staleAs(seen, [filedAsSeen, seen], []),
                 LookWants.staleAs(filedAsSeen, [], [seen, filedAsSeen])],
             ["unlisted", "unlisted", "unlisted", "", ""]);
+        expect("a stale press on one off his list as its answer was taken is told it was"
+            + " answered already; any other off his list only that it is",
+            [LookWants.staleSaid("unlisted", { sent: 1, taken: true }),
+                LookWants.staleSaid("unlisted", undefined),
+                LookWants.staleSaid("unlisted", { sent: 1, failed: "untaken" })],
+            ["answeredAlready", "offList", "offList"]);
+        // A press on a look that still stands: what's kept under its id says whether it goes.
+        const waits = Object.assign({ state: "waiting" }, filed(1));
+        const quiet = Object.assign({ state: "quiet" }, filed(1));
+        expect("a press on a look that stands sends nothing once its answer was taken, or"
+            + " while one is on its way to a session's want or a file's look still waiting;"
+            + " with one that failed, or none kept, it may be answered",
+            [[waits, undefined], [waits, null], [waits, { sent: 1 }], [quiet, { sent: 1 }],
+                [waits, { sent: 1, failed: "dropped" }], [waits, { sent: 1, taken: true }],
+                [quiet, { sent: 1, taken: true }], [seen, { sent: 1 }],
+                [seen, { sent: 1, failed: "untaken" }], [seen, { sent: 1, taken: true }]]
+                .map(row => LookWants.spentAs(row[0], row[1])),
+            ["", "", "answerOnItsWay", "", "", "answeredAlready", "answeredAlready",
+                "answerOnItsWay", "", "answeredAlready"]);
         expect("a stale press is told it's off his list, or shown again: listed as it now"
             + " reads, or answered since where an answer to that is taken or still out",
             [LookWants.staleSaid("unlisted", { sent: 1 }), LookWants.staleSaid("again", undefined),
