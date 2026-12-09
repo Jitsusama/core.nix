@@ -257,9 +257,14 @@ Scope {
     property string findingFor: ""
     // Lets go of what a search left it holding, as the launcher closing
     // does, for a search no closing follows: a terminal's `launcher find`
-    // (Launcher.qml's foundResting). Nothing, for one that holds nothing
-    // past a closing.
+    // (Launcher.qml's foundResting). One that searches a daemon through
+    // its ReadyRows ends that search, whose rows never went undrawn to end
+    // it: Programs, Code, Capture and Tabs took a find's answer with the
+    // launcher shut and listed its words from it at the next opening,
+    // unasked, a file deleted since among them (a council, 2026-12-09).
+    // Nothing else, for one that holds nothing past a closing.
     function searchRests() {
+        searchedThrough?.ended();
     }
     // The ReadyRows its search of a daemon goes through, where it searches
     // one, so the launcher's calls say how that search stands.

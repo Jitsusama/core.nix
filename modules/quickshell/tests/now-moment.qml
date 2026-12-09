@@ -939,27 +939,34 @@ ShellRoot {
                 waitsAnew === true && keptBack === false
                     && JSON.stringify(dropped.slice(droppedBefore)) === "[true]",
                 JSON.stringify([waitsAnew, keptBack, dropped.slice(droppedBefore)]));
-            // A refresh lists the words last listed, inside the wait of a key typed on
-            // from them. Listed from a kept answer it asks nothing, and the key's words
-            // stay the ones wanted: moved to the refresh's, the key's own answer was
-            // said as dropped, which ends no held key's wait, so the key waited out its
-            // bound with its answer come (a council, 2026-12-09).
+            // The words a listing gives are the ones wanted from then, whether it asks
+            // or lists a kept answer, and with no `awaits` before it, as Return's listing
+            // inside a key's turn has none. The launcher lists nothing but a held key's
+            // own words while one is held (awaited.qml holds that), so a listing's words
+            // are never ones typed over. Typed back to kept words and listed with
+            // nothing weighed, the ask typed over is wanted no longer and its answer is
+            // said as dropped: left as the words wanted, it was said as found, and
+            // what's typed was listed once more for nothing (a council, 2026-12-09).
             pastNotices.answers.asking.parx = placed;
-            const heldWaits = pastNotices.awaits("parx");
-            const relisted = pastNotices.search("parcel").rows.length;
+            const typedOn = pastNotices.awaits("parx");
+            const back = pastNotices.search("parcel").rows.length;
             const foundBefore = saidFound;
             const droppedThen = dropped.length;
             pastNotices.searchAnswered("parx", { keys: [] });
-            expect("a refresh listing kept words leaves a held key's answer said as found",
-                heldWaits === true && relisted === 1 && saidFound === foundBefore + 1
-                    && dropped.length === droppedThen,
-                JSON.stringify([heldWaits, relisted, saidFound - foundBefore,
+            expect("kept words listed over an ask leave that ask's answer said as dropped",
+                typedOn === true && back === 1 && saidFound === foundBefore
+                    && JSON.stringify(dropped.slice(droppedThen)) === "[true]",
+                JSON.stringify([typedOn, back, saidFound - foundBefore,
                     dropped.slice(droppedThen)]));
-            // With no ask of the wanted words out, a listing of kept words is what's
-            // wanted from then, as any search's words are.
-            pastNotices.search("parcel");
-            expect("kept words listed with nothing out are the words wanted",
-                pastNotices.answers.wanted === "parcel", pastNotices.answers.wanted);
+            // A listing that asks, nothing weighed before it, wants its own answer: said
+            // as found, so what's typed is listed again with it.
+            pastNotices.answers.asking.pary = placed;
+            const asks = pastNotices.search("pary").rows.length;
+            pastNotices.searchAnswered("pary", { keys: [] });
+            expect("a listing that asks with nothing weighed has its answer said as found",
+                asks === 0 && saidFound === foundBefore + 1
+                    && dropped.length === droppedThen + 1,
+                JSON.stringify([asks, saidFound - foundBefore, dropped.slice(droppedThen)]));
             // An ask out is weighed as the rows' are (ReadyRows' askStands): asked again
             // past its bound, and an ask made again that goes unanswered too left a
             // minute from its making. Unweighed, words a live daemon never answered
@@ -1860,6 +1867,38 @@ ShellRoot {
                 && JSON.stringify(now.looksSeenAway) === "{}"
                 && now.looks.waiting.some(one => one.id === choosing.id),
             JSON.stringify([choosing?.id ?? null, sends(fromChoosing), now.looksSeenAway]));
+        // The row says it only shows; the want, under the same id, came to offer a choice.
+        fresh();
+        Sessions.shownBeyondReach = [away(room("ROOMC1", "Room C"))];
+        const showedOnly = reads()[0];
+        Sessions.shownBeyondReach = [away(several)];
+        now.answerLook(showedOnly, seen);
+        expect("and one whose row only showed, come to offer a choice since, keeps none",
+            showedOnly.shows === true && JSON.stringify(now.looksSeenAway) === "{}",
+            JSON.stringify([showedOnly.shows, now.looksSeenAway]));
+
+        const asked = readAway();
+        const fromAsked = agents.answered.length;
+        Sessions.wanting = [several];
+        expect("one held whose want came to ask is sent nothing and is on his list again",
+            sends(fromAsked).length === 0 && JSON.stringify(now.looksSeenAway) === "{}"
+                && now.looks.waiting.some(one => one.id === asked.id),
+            JSON.stringify([sends(fromAsked), now.looksSeenAway,
+                now.looks.waiting.map(one => one.id)]));
+
+        const quiet = readAway();
+        agents.puts = false;
+        const fromQuiet = agents.answered.length;
+        Sessions.wanting = [room("ROOMC1", "Room C")];
+        const owed = [sends(fromQuiet).length, now.looksBackOwed,
+            now.lookAnswers[quiet.id]?.failed ?? null];
+        agents.puts = true;
+        now.looksSeenBack();
+        expect("one whose send back failed is owed another try with nothing heard anew, and"
+            + " owed none once it went",
+            JSON.stringify(owed) === '[1,true,"untaken"]' && sends(fromQuiet).length === 2
+                && now.looksBackOwed === false,
+            JSON.stringify([owed, sends(fromQuiet), now.looksBackOwed]));
 
         const failing = readAway();
         agents.puts = false;
@@ -1893,11 +1932,12 @@ ShellRoot {
 
         const refused = readAway();
         agents.refuses = "a walk is running";
-        const saidBefore = theLauncher.said.length;
+        const saidBefore = JSON.stringify(theLauncher.said);
         const fromRefused = agents.answered.length;
         Sessions.wanting = [room("ROOMC1", "Room C")];
         const refusedOnce = [sends(fromRefused).length, tries(),
-            theLauncher.said.length - saidBefore, refused.id in now.lookAnswers];
+            JSON.stringify(theLauncher.said) === saidBefore ? 0 : 1,
+            refused.id in now.lookAnswers];
         agents.refuses = "";
         Sessions.wanting = [room("ROOMC1", "Room C, Again")];
         expect("one refused before it went, at no Return of his, says nothing on his foot and"

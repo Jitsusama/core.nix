@@ -392,6 +392,14 @@ QtObject {
         // The same want, by its id, come to take his words too.
         const asksNow = raised("2026-11-08T13:00:00.000Z");
         asksNow.presence.wants.ask.allowOther = true;
+        const third = LookWants.looks([Object.assign({}, room, { address: "THIRD001" })]);
+        expect("one not held is never due, whatever else it is",
+            LookWants.dueBack(third, heldTwo, {}).length, 0);
+        expect("one held that came to ask is named to let go, one still only showing isn't,"
+            + " nor one not held",
+            [LookWants.askedBack(LookWants.looks([asksNow]), heldTwo),
+                LookWants.askedBack(LookWants.looks([room]), heldTwo),
+                LookWants.askedBack(LookWants.looks([asksNow]), {})], [[seen.id], [], []]);
         expect("one held is due once in reach, only showing, and with no answer on its way or"
             + " taken; one that failed is due again",
             [due([room], {}), due([far], {}), due([asksNow], {}),

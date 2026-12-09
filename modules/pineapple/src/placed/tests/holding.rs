@@ -9,6 +9,10 @@ use std::time::Duration;
 const KEPT: &str = "another still holds it after 20ms, and for the next minute, or until one \
                     is taken, a folder asked for here is waited for no longer than 50ms";
 
+/// What a folder that can't be held at all is said with.
+const ONCE: &str = " since it was read; that is said here once and then no more for a \
+                    minute, or until a folder is taken";
+
 /// Whether `folder` is held now, as another open of it finds it.
 fn held_now(folder: &Path) -> bool {
     let other = File::open(folder).expect("the folder opens");
@@ -40,6 +44,27 @@ fn a_folder_another_lets_go_of_in_its_wait_is_held_and_nothing_is_said() {
         !held_now(&folder) && hold::tests::ran_out().is_none(),
         "and it is held no longer than what was answered is kept, by a thread no \
          wait has spent, as its wait got the folder"
+    );
+    let _ = fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_folder_let_go_only_as_its_wait_is_up_is_asked_for_once_more_and_held() {
+    let folder = scratch("hold-last");
+    let other = alone(&folder).sure();
+    let wait = Duration::from_millis(20);
+    // Let go only once the folder was found held, as by one kept from
+    // running.
+    hold::tests::waiting(move || {
+        // Twice the wait passes, so it is up before the folder is asked for again.
+        std::thread::sleep(2 * wait);
+        drop(other);
+    });
+    let (held, said, _) = placing(None, || hold::within(&folder, wait));
+    assert!(
+        held.holds() && said.is_empty() && hold::tests::ran_out().is_none(),
+        "a folder is asked for a last time once its wait is up, so one let go by \
+         then is held however late, and nothing is said: {held:?} {said:?}"
     );
     let _ = fs::remove_dir_all(&folder);
 }
@@ -136,8 +161,9 @@ fn a_thread_that_waited_a_holder_out_waits_in_full_again_once_its_minute_is_up()
 }
 
 #[test]
-fn a_folder_that_cant_be_opened_to_hold_is_gone_on_without_which_is_said() {
-    let folder = scratch("hold-none").join("none");
+fn a_folder_that_cant_be_opened_to_hold_is_gone_on_without_which_is_said_once_a_minute() {
+    let made = scratch("hold-none");
+    let folder = made.join("none");
     let (held, said, _) = placing(None, || alone(&folder));
     let names = unheld(&folder, "it couldn't be opened: ");
     let names = names
@@ -148,4 +174,109 @@ fn a_folder_that_cant_be_opened_to_hold_is_gone_on_without_which_is_said() {
         "no folder to hold refuses nothing: what asked goes on unheld and says why, \
          naming it: {held:?} {said:?}"
     );
+    assert!(
+        said[0].ends_with(ONCE),
+        "and it says last that it isn't said again for a minute: {said:?}"
+    );
+    // The next asks on this thread, as for a resume's later records.
+    let (again, more, _) = placing(None, || [alone(&folder), alone(&folder)]);
+    assert!(
+        again.iter().all(|one| !one.holds()) && more.is_empty(),
+        "it is said once in the thread's minute, not for each record asked for \
+         after: {again:?} {more:?}"
+    );
+    // Half its minute gone: an ask left unsaid leaves the minute
+    // counted from the saying.
+    let at = hold::tests::said_none_since(Duration::from_secs(30));
+    let (within, more, _) = placing(None, || alone(&folder));
+    assert!(
+        !within.holds() && more.is_empty() && hold::tests::said_none() == at,
+        "half a minute on it still says nothing, and its minute isn't begun \
+         again: {within:?} {more:?}"
+    );
+    hold::tests::said_none_since(Duration::from_secs(60));
+    let (after, more, _) = placing(None, || alone(&folder));
+    assert!(
+        !after.holds() && more == said,
+        "and again once that minute is up: {after:?} {more:?}"
+    );
+    // A folder taken ends the minute, as what couldn't be held then is.
+    let there = scratch("hold-none-taken");
+    drop(alone(&there).sure());
+    let (unheld, more, _) = placing(None, || alone(&folder));
+    assert!(
+        !unheld.holds() && more == said,
+        "having taken a folder since, the thread says the next it can't hold: \
+         {unheld:?} {more:?}"
+    );
+    let _ = fs::remove_dir_all(&there);
+    let _ = fs::remove_dir_all(&made);
+}
+
+#[test]
+fn a_folder_whose_ask_is_refused_is_said_in_the_one_minute_with_one_that_cant_be_opened() {
+    let folder = scratch("hold-refused");
+    hold::tests::refusing_the_ask();
+    let (held, said, _) = placing(None, || alone(&folder));
+    let names = unheld(&folder, "it couldn't be asked for: ");
+    let names = names
+        .split_once(", so a record")
+        .map_or(names.as_str(), |(start, _)| start);
+    assert!(
+        !held.holds() && said.len() == 1 && said[0].starts_with(names) && said[0].ends_with(ONCE),
+        "a folder the disk won't hold refuses nothing: what asked goes on unheld \
+         and says why: {held:?} {said:?}"
+    );
+    hold::tests::refusing_the_ask();
+    let (again, more, _) = placing(None, || [alone(&folder), alone(&folder.join("none"))]);
+    assert!(
+        again.iter().all(|one| !one.holds()) && more.is_empty(),
+        "refused again, and for a folder that can't be opened, it says no more \
+         in the same minute, whatever the folder and why: {again:?} {more:?}"
+    );
+    hold::tests::said_none_since(Duration::from_secs(60));
+    hold::tests::refusing_the_ask();
+    let (after, more, _) = placing(None, || alone(&folder));
+    assert!(
+        !after.holds() && more == said,
+        "and again once that minute is up: {after:?} {more:?}"
+    );
+    let _ = fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_folder_waited_out_and_one_that_cant_be_held_are_each_said_in_the_others_minute() {
+    let folder = scratch("hold-apart");
+    let none = folder.join("none");
+    let other = alone(&folder).sure();
+    let wait = Duration::from_millis(20);
+    // Said for real, so the wait meets what the saying leaves.
+    let (_, said, _) = placing(None, || alone(&none));
+    let at = hold::tests::said_none();
+    assert!(
+        said.len() == 1 && at.is_some() && hold::tests::ran_out().is_none(),
+        "a folder that can't be held is said, which spends no wait: {said:?}"
+    );
+    let (gone_on, said, _) = placing(None, || hold::within(&folder, wait));
+    assert!(
+        !gone_on.holds() && said == [unheld(&folder, KEPT)] && hold::tests::said_none() == at,
+        "a thread that said a folder can't be held still waits out in full, and \
+         says, the one another keeps from it, which names a second writer, and \
+         the minute of what it said is left as it was: {gone_on:?} {said:?}"
+    );
+    // The thread is now spent by that wait, and its other minute is up.
+    let spent = hold::tests::ran_out();
+    hold::tests::said_none_since(Duration::from_secs(60));
+    let (unopened, said, _) = placing(None, || alone(&none));
+    assert!(
+        !unopened.holds() && said.len() == 1 && said[0].contains("it couldn't be opened: "),
+        "and one spent by a wait still says a folder it can't hold at all: \
+         {unopened:?} {said:?}"
+    );
+    assert!(
+        spent.is_some() && hold::tests::ran_out() == spent,
+        "which leaves the minute of its wait as it was"
+    );
+    drop(other);
+    let _ = fs::remove_dir_all(&folder);
 }

@@ -334,9 +334,9 @@ pub fn ended(stop: &Value) -> bool {
     !stop.get("resumed").is_none_or(Value::is_null)
 }
 
-/// As [`resume`], but only the stops whose records, as listed, `keep`
-/// picks, so a reader in shadow ends only the stops it wrote in
-/// shadow, never one that stands for real.
+/// As [`resume`], but only the stops whose records `keep` picks, as
+/// listed and again as read with the folder held, so a reader in shadow
+/// ends only the stops it wrote in shadow, never one that stands for real.
 ///
 /// # Errors
 ///
@@ -354,10 +354,11 @@ pub fn resume_only(
         .filter(|stop| names(stop, scope) && keep(&stop.record))
     {
         // Read again with the folder held (src/placed/hold.rs), and left
-        // where it isn't the stop listed and judged, as one pressed since.
+        // where it isn't the stop listed, as one pressed since, or isn't
+        // one picked as it reads now.
         let _alone = crate::placed::alone(folder);
         let Some(mut record) = crate::placed::there(&stop.file)?
-            .filter(|now| !ended(now) && now["heard_at"] == stop.record["heard_at"])
+            .filter(|now| !ended(now) && now["heard_at"] == stop.record["heard_at"] && keep(now))
         else {
             continue;
         };

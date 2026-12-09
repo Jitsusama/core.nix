@@ -174,6 +174,21 @@ Provider {
         laidOut();
         landedWarming.from = 0;
         landedWarming.start();
+        topWarmed = true;
+    }
+
+    // Whether warming has reached Agents since the shell started, and whether
+    // the top level's rows may be made ahead: once it has, the daemon serves
+    // them, and the node's sessions are heard. A session's row made before
+    // its session was heard kept the daemon's Go To for its Return, which
+    // does nothing (topGoTo), until the daemon told the row again; and the
+    // daemon later than a count of turns left them all to the first opening
+    // with nothing said (the round on #9114). Whichever comes last begins it.
+    property bool topWarmed: false
+    readonly property bool topMakes: topWarmed && topServed && Sessions.heard
+    onTopMakesChanged: {
+        if (!topMakes)
+            return;
         topWarming.made = 0;
         topWarming.turns = 0;
         topWarming.start();
@@ -187,24 +202,30 @@ Provider {
     // longest stall of every first opening still slow once the foot's
     // verbs were weighed ahead: 9 of 70 past 30 ms to usable (LAB_WHOLE =
     // "kept", 2026-12-09), as Joel's first after the 23:08 switch stalled
-    // 36 ms with it (8 December). The daemon may not have served them as
-    // warming reaches Agents, so it waits for them, a few seconds at most;
-    // the launcher open, it waits too, and what it hasn't made by an
-    // opening that opening makes, as before.
+    // 36 ms with it (8 December). The launcher open or opening, it waits,
+    // and what it hasn't made by an opening that opening makes, as before.
+    // It ends after `most` turns whatever is left, so a row whose making
+    // throws doesn't have it throw sixty times a second for the shell's life.
     Timer {
         id: topWarming
 
         property int made: 0
         property int turns: 0
         readonly property real budget: 4
-        readonly property int most: 300
+        readonly property int most: 600
 
         interval: 16
         repeat: true
         onTriggered: {
-            if (provider.launcher?.open)
+            if (provider.launcher?.open || provider.launcher?.opening)
                 return;
             turns += 1;
+            if (turns > most) {
+                stop();
+                console.warn(`Agents: ${provider.topOwed().length} top rows were still to make `
+                    + `${most} turns after the shell started: left to an opening`);
+                return;
+            }
             const owed = provider.topOwed();
             const began = KeyTimes.now();
             let at = 0;
@@ -213,7 +234,7 @@ Provider {
                 at += 1;
             }
             made += at;
-            if (at < owed.length || (!provider.topServed && turns < most))
+            if (at < owed.length)
                 return;
             stop();
             Report.say(`top rows made as the shell started: ${made}`);

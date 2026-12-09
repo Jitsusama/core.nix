@@ -85,8 +85,9 @@
   one left by a later boot or carried here again; and a notices daemon that refuses a
   search is said in the journal once for each spell of refusing, by its code and how many
   letters its words held, and left unasked for a minute, the spell's end said once too, by
-  the answer or the hello that ended it and how long the refusing stood; and a refresh
-  listing kept words inside a held key's wait leaves that key's answer said as found; and a
+  the answer or the hello that ended it and how long the refusing stood; and kept words
+  listed over an ask leave that ask's answer said as dropped, while a listing that asks has
+  its own said as found, each with nothing weighed before it; and a
   notices' ask unanswered past ten seconds is asked again and said in the journal, one made
   again and unanswered too is left a minute from its making and awaited by no key, and of two
   asks out for the same words one answer ends the wait once
