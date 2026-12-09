@@ -2520,7 +2520,11 @@ pub const CARRY_HELD: &str = ".carry-held";
 /// let go lingers a moment where its holder was starting a program as
 /// it held: the child has what its parent had open until it runs that
 /// program. A carry holds until it has started from a done file, so a
-/// hold not let go in this long is one.
+/// hold not let go in this long is one. Since it is spent across them
+/// all, one hold that lingers the whole of it leaves each done file
+/// after it a single ask: a second that lingers in the same gather is
+/// answered as held elsewhere at once (a reader's row of 9 December
+/// 2026).
 pub const HELD_ASKED: Duration = Duration::from_millis(500);
 
 /// How often a hold another has is asked for again ([`held`]).

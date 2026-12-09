@@ -7588,10 +7588,12 @@ in order and says each step:
    kept until the done file is marked started, since the mark then
    keeps every carry from it, or until the carry ends where it
    starts nothing of it. One another carry holds is left to that
-   carry, and the handover is read again once held, so one started
-   from meanwhile is left too. Where the one another holds is of a
-   session this carry told, or is the quest's own in a carry of the
-   whole quest, its `push` step fails saying so, as it does where
+   carry, as is one this machine's node holds as it brings its
+   session back, and the handover is read again once held, so one
+   started from meanwhile is left too. Where the one another holds
+   is of a session this carry told, or is the quest's own in a carry
+   of the whole quest, its `push` step fails saying so, naming a
+   carry or the node as who may hold it, as it does where
    that second look leaves out a done file the carry counts on. The
    hold's file is opened to read alone, never through a link nor
    waiting on a pipe, a plain file of that one name, and is made
