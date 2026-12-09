@@ -2205,3 +2205,94 @@ fn a_control_byte_that_says_nothing_closes_no_window_that_stays() {
     window.press("\u{4}");
     assert_eq!(window.ends(), Some(130), "the person's own close");
 }
+
+/// Answers each ask at `socket` as a node listing Harbour work, held
+/// on skiff as 5e55, does, but for a join's word of its window: that
+/// is answered as heard and kept, its line sent on the first channel
+/// this hands back, and the second told once its connection closes.
+fn node_hearing_windows(socket: &Path) -> (mpsc::Receiver<String>, mpsc::Receiver<()>) {
+    let listener = UnixListener::bind(socket).expect("the node's socket");
+    let reply = listing(&serde_json::json!([{
+        "id": "0e50",
+        "address": "HARBOR",
+        "machine": "skiff",
+        "title": "Harbour work",
+        "groups": [],
+        "state": "idle",
+        "held": "5e55",
+        "at": "2026-11-16T10:00:00Z",
+    }]));
+    let (tell, heard) = mpsc::channel();
+    let (tell_closed, closed) = mpsc::channel();
+    std::thread::spawn(move || {
+        for client in listener.incoming() {
+            let Ok(client) = client else { return };
+            let mut reading = BufReader::new(&client);
+            let mut ask = String::new();
+            let _ = reading.read_line(&mut ask);
+            if !ask.starts_with(r#"{"Joined""#) {
+                let _ = writeln!(&client, "{reply}");
+                continue;
+            }
+            let _ = writeln!(&client, r#"{{"Ok":"Joined"}}"#);
+            let _ = tell.send(ask.trim_end().to_owned());
+            let (tell_closed, client) = (tell_closed.clone(), client.try_clone());
+            std::thread::spawn(move || {
+                let Ok(client) = client else { return };
+                let mut rest = Vec::new();
+                let _ = (&client).read_to_end(&mut rest);
+                let _ = tell_closed.send(());
+            });
+        }
+    });
+    (heard, closed)
+}
+
+// KP0L6A's dafc194f, 9 December 2026: a portal showing a cloud room's
+// cell sent the talk line to nobody, since nothing told the node here
+// which window a join of a session elsewhere runs in.
+#[test]
+fn a_join_tells_the_node_here_its_window_for_as_long_as_it_joins() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let go = dir.path().join("go");
+    let made = Command::new("mkfifo")
+        .arg(&go)
+        .status()
+        .expect("mkfifo runs");
+    assert!(made.success(), "the join's fifo is made");
+    stand_ins_ending(
+        dir.path(),
+        1,
+        &format!("read -r end < '{go}'\nexit 0", go = go.display()),
+    );
+    let node = dir.path().join("work.sock");
+    let (heard, closed) = node_hearing_windows(&node);
+
+    let mut attach = attaching(dir.path(), &node, &["--on", "skiff", "5e55"]);
+    attach
+        .env("KITTY_WINDOW_ID", "7")
+        .env("KITTY_LISTEN_ON", "unix:@kitty-41")
+        .env("MYCELIUM_APP_ID", "portal-1")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    let mut joining = attach.spawn().expect("mycelium runs");
+
+    let said = heard.recv_timeout(Duration::from_secs(30));
+    let told = told_to_end(&go);
+    let ended = joining.wait().expect("the join ends");
+    drop(told);
+    let said: serde_json::Value =
+        serde_json::from_str(&said.expect("the join tells the node its window")).expect("JSON");
+    assert_eq!(
+        said,
+        serde_json::json!({"Joined": {"on": "skiff", "held": "5e55", "window": {
+            "terminal": "kitty", "id": "7", "within": "unix:@kitty-41", "app_id": "portal-1",
+        }}}),
+        "which machine and hold it joins, and the window its terminal says it is"
+    );
+    assert_eq!(ended.code(), Some(0), "the join ends as its try did");
+    assert!(
+        closed.recv_timeout(Duration::from_secs(30)).is_ok(),
+        "the word goes as the join ends"
+    );
+}

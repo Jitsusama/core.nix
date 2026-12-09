@@ -3389,6 +3389,41 @@ mod tests {
         watching.sees(asked).await;
     }
 
+    // KP0L6A's dafc194f, 9 December 2026: of two sessions said to be in
+    // one window, nothing said which was joined there last.
+    #[tokio::test]
+    async fn a_window_is_listed_with_when_it_was_joined() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let (dir, held, _holder) = holding_sh(root.path()).await;
+        let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
+        let window: Window = serde_json::from_value(serde_json::json!(
+            {"terminal": "kitty", "id": "13", "within": "unix:@kitty-6753"}
+        ))
+        .expect("a window reads");
+        let before = jiff::Timestamp::now();
+        let _joined = Joined::join(socket(&dir, &held.id), WINDOW, Some(window));
+        let listed = tokio::time::timeout(PATIENCE, async {
+            loop {
+                if let Some(window) = listed(&dir)
+                    .first()
+                    .and_then(|one| one.windows.first().cloned())
+                {
+                    return window;
+                }
+                changes.recv().await;
+            }
+        })
+        .await
+        .expect("the window is listed");
+        let said = serde_json::to_value(&listed).expect("it writes");
+        let at = said["joined_at"].as_str().unwrap_or_default();
+        let at: jiff::Timestamp = at.parse().expect("said when it was joined");
+        assert!(
+            at >= before - jiff::SignedDuration::from_secs(1),
+            "joined as the test ran: {at}"
+        );
+    }
+
     #[tokio::test]
     async fn a_window_is_listed_only_while_it_is_joined() {
         let root = tempfile::tempdir().expect("a temporary folder");
