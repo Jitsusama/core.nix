@@ -127,6 +127,11 @@ pub enum Request {
     Rests,
     /// What this machine is, as its node measures it now.
     Machine,
+    /// Whether the person is at the machine that made this one, as
+    /// that machine last said it ([`crate::facts::HereMark`]): what
+    /// a seat on a room reads to tell here from away. It changes
+    /// nothing and asks no other machine.
+    HereMark,
     /// What every machine of the realm is: this one measured now, then
     /// each other one as its links last carried it.
     Machines,
@@ -2100,6 +2105,10 @@ pub enum Response {
     Carrying,
     /// How the lines of a link fared is noted ([`Request::Fared`]).
     Noted,
+    /// Whether the person is at the machine that made this one, with
+    /// when its file was written there and when this node heard it,
+    /// or none where its maker said none ([`Request::HereMark`]).
+    HereMark(Option<crate::facts::HereMark>),
     /// What was handed is lent from now on.
     Handed,
     /// This machine's own health, or none while it is unknown: one at
