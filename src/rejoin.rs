@@ -356,8 +356,8 @@ fn gone() -> rustix::event::PollFlags {
 /// Whether a read of `terminal` that came back empty is the end of
 /// what is typed there: it answers for its modes, is read by the
 /// line, and says no hang-up asked again at once. An ask a signal
-/// cut short says nothing of a hang-up, as where a terminal is
-/// waited on.
+/// cut short says nothing either way and is asked again, as where
+/// a terminal is waited on.
 fn ended(terminal: &impl std::os::fd::AsFd) -> bool {
     use rustix::event::{PollFd, PollFlags, Timespec, poll};
     use rustix::termios::{LocalModes, tcgetattr};
@@ -368,9 +368,12 @@ fn ended(terminal: &impl std::os::fd::AsFd) -> bool {
         tv_sec: 0,
         tv_nsec: 0,
     };
-    let went = match poll(&mut asked, Some(&at_once)) {
-        Ok(_) => asked[0].revents().intersects(gone()),
-        Err(error) => error != rustix::io::Errno::INTR,
+    let went = loop {
+        match poll(&mut asked, Some(&at_once)) {
+            Ok(_) => break asked[0].revents().intersects(gone()),
+            Err(rustix::io::Errno::INTR) => {}
+            Err(_) => break true,
+        }
     };
     by_line && !went
 }
