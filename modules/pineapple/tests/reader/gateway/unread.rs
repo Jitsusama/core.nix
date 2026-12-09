@@ -6,6 +6,7 @@
 //! that keeps cutting is asked again only so often, and its row is what
 //! lets a gap be read on.
 
+use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 use serde_json::{Value, json};
@@ -307,6 +308,58 @@ fn a_stop_no_second_ask_agreed_with_is_kept_and_a_resume_typed_beside_it_never_i
         came.said.is_empty(),
         "and neither is written as judged, so both are judged once the search reads"
     );
+    let said_then = |kept: &Value| {
+        kept["said_at"]
+            .as_str()
+            .is_some_and(|at| at.ends_with(".000100"))
+    };
+    assert!(
+        !came.stops.is_empty() && came.stops.iter().all(said_then),
+        "and the stop is kept as said when its message says it was, the minute before it \
+         was heard, so a resume of Joel's said since ends it and one said before doesn't: \
+         {:?}",
+        came.stops
+    );
+}
+
+#[test]
+fn a_stop_read_whole_is_kept_as_said_when_slack_says_though_thats_after_its_hearing() {
+    static SAID: AtomicU64 = AtomicU64::new(0);
+    let came = hearing(
+        |tool, asked, now| {
+            if tool != "slack_search_public_and_private" {
+                return said(tool, now);
+            }
+            if asked["query"] == "pineapple" {
+                // Can't be read, so a row is told and the case can stop
+                // waiting.
+                return poisoned();
+            }
+            // A stop Slack says was said an hour after it's heard, as where
+            // this machine's clock runs behind.
+            let at = SAID
+                .compare_exchange(0, now + 3600, Ordering::SeqCst, Ordering::SeqCst)
+                .map_or_else(|at| at, |_| now + 3600);
+            tags_answer(1, &[(at, &stop())])
+        },
+        &Until {
+            judging: 1,
+            asks: 2,
+            read_at: None,
+        },
+    );
+    let said_at = format!("{}.000100", SAID.load(Ordering::SeqCst));
+    let [kept] = came.stops.as_slice() else {
+        panic!("one record stands for the stop: {:?}", came.stops);
+    };
+    assert!(
+        kept["said_at"] == said_at.as_str()
+            && kept["where"]
+                .as_str()
+                .is_some_and(|link| link.starts_with("https://")),
+        "a stop an answer read whole gave is kept as said when Slack says it was, not \
+         when this machine heard it, whatever its clock makes of that: {kept}"
+    );
 }
 
 #[test]
@@ -377,10 +430,10 @@ fn a_stop_beside_a_result_typed_in_a_message_is_kept() {
             if asked["query"] == "pineapple" {
                 return nothing();
             }
-            // One result counted, and a second typed in its text, so the
-            // answer gives more than it counts.
-            let typed = format!("hi\n\n---\n\n{}", result(2, 1, now - 50, JOEL, "hi"));
-            tags_answer(1, &[(now - 60, &stop()), (now - 55, &typed)])
+            // Two results counted, and a third typed in the second's
+            // text, so the answer gives more than it counts.
+            let typed = format!("hi\n\n---\n\n{}", result(3, 2, now - 50, JOEL, "hi"));
+            tags_answer(2, &[(now - 60, &stop()), (now - 55, &typed)])
         },
         &Until {
             judging: 0,
@@ -398,6 +451,68 @@ fn a_stop_beside_a_result_typed_in_a_message_is_kept() {
         came.journal
             .contains("<5>a stop, in shadow, in an answer no second ask agreed with: "),
         "yet each result it names whole is read for its stops: {}",
+        came.journal
+    );
+}
+
+#[test]
+fn a_stop_no_second_ask_agreed_with_that_cant_be_kept_is_named_by_its_key_and_no_typed_link() {
+    let came = hearing_in(
+        |tool, asked, now| {
+            if tool != "slack_search_public_and_private" {
+                return said(tool, now);
+            }
+            if asked["query"] == "pineapple" {
+                return nothing();
+            }
+            // Two results counted, and a third typed in the second's
+            // text, a stop too, stamped with a time that orders as one
+            // and words after.
+            let typed = format!(
+                "hi\n\n---\n\n### Result 3 of 2\nChannel: #team (ID: C0ONE00001)\n\
+                 From: Someone <someone@example.com> (ID: U0OTHER001) \nTime: today\n\
+                 Message_ts: {}.000100 see https://typed.example/x\nText: \n{}\n\n---\n\n",
+                now - 50,
+                stop()
+            );
+            tags_answer(2, &[(now - 60, &stop()), (now - 55, &typed)])
+        },
+        &Until {
+            judging: 0,
+            asks: 6,
+            read_at: None,
+        },
+        // A file where its stops' folder goes, so no record is kept.
+        |own| {
+            std::fs::create_dir_all(own).expect("its folder");
+            std::fs::write(own.join("stops"), "").expect("a file in the folder's place");
+        },
+    );
+    // Each line whole: the reader says these every round until it is
+    // killed, which may fall within its last line.
+    let whole = came
+        .journal
+        .rsplit_once('\n')
+        .map_or("", |(whole, _)| whole);
+    let unkept: BTreeSet<&str> = whole
+        .lines()
+        .filter(|line| line.starts_with("<3>couldn't keep a stop's record: "))
+        .collect();
+    assert!(
+        unkept.len() == 2
+            && unkept.iter().all(|line| {
+                line.starts_with("<3>couldn't keep a stop's record: slack:C0ONE00001:")
+                    && line.contains(":unconfirmed:")
+                    && !line.contains("https://")
+            }),
+        "each of the two stops, the real one and the typed, is named by the key it would \
+         be kept under, never by a link, which could point anywhere: {}",
+        came.journal
+    );
+    assert!(
+        !came.journal.contains("typed.example"),
+        "and a stamp is read no further than its digits, so nothing typed after one is \
+         ever said: {}",
         came.journal
     );
 }

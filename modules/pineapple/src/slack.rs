@@ -45,14 +45,14 @@ impl Message {
 }
 
 /// A timestamp as microseconds since the epoch, which orders them; none
-/// for one that isn't a timestamp.
+/// for one that isn't a timestamp, or is too great to be counted so.
 #[must_use]
 pub fn micros(ts: &str) -> Option<u128> {
     let (seconds, fraction) = ts.split_once('.').unwrap_or((ts, ""));
     let seconds: u128 = seconds.parse().ok()?;
     let fraction = format!("{fraction:0<6}");
     let fraction: u128 = fraction.get(..6)?.parse().ok()?;
-    Some(seconds * 1_000_000 + fraction)
+    seconds.checked_mul(1_000_000)?.checked_add(fraction)
 }
 
 /// The thread a permalink says its message sits in, from its `thread_ts`.
@@ -174,6 +174,21 @@ mod tests {
             "a short fraction is tenths"
         );
         assert_eq!(micros("nope"), None, "a word isn't a timestamp");
+        assert_eq!(
+            micros("340282366920938463463374607431768211455"),
+            None,
+            "nor are digits too many to count as microseconds"
+        );
+        assert_eq!(
+            micros("340282366920938463463374607431768.211455"),
+            Some(u128::MAX),
+            "the last instant that can be counted is"
+        );
+        assert_eq!(
+            micros("340282366920938463463374607431768.211456"),
+            None,
+            "and the one after it, whose seconds can be and whose whole can't, isn't"
+        );
     }
 
     #[test]

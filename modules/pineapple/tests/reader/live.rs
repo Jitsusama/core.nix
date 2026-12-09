@@ -1,18 +1,22 @@
 //! pineapple-slack let go live, against the same stand-in: its stops
 //! stand, the one reply the rules let through is posted in the thread that
 //! asked, an alert goes to Joel's own IM once, and his Slack resume still
-//! ends no live stop until Slack resumes are let go live.
+//! ends no live stop until Slack resumes are let go live. That reply is
+//! posted only once every stop of its round stands, what is written
+//! down after it of a message that says no stop is heard as it's
+//! written, and a stop resumed meanwhile is told nothing.
 
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
 use super::{
-    PATIENCE, TORN, a_stop, answer, answering, decisions, each, home, joel_resumes, reader_with,
-    resumed, the_one_reply, until_a_line, until_decided,
+    Answered, PATIENCE, TORN, a_stop, answer, answering, answering_whole, decisions, each, home,
+    joel_resumes, journal, reader_with, resumed, stop_in, stops_of_a_round, the_one_reply, until,
+    until_a_line, until_decided,
 };
 
 /// What Slack would answer with the reader let go live: a post taken, and
@@ -22,6 +26,66 @@ fn live(line: &str, now: u64) -> Value {
         return json!({"ok": true, "ts": "1800000000.000001"});
     }
     answer(line, now)
+}
+
+/// As `live`, but with Slack refusing each post.
+fn refusing(line: &str, now: u64) -> Value {
+    if line.starts_with("POST /api/chat.postMessage ") {
+        return json!({"ok": false, "error": "channel_not_found"});
+    }
+    answer(line, now)
+}
+
+#[test]
+fn a_reply_slack_doesnt_take_is_told_with_the_message_it_answered() {
+    let (origin, _) = answering(refusing);
+    let home = home();
+    let mut reading = reader_with(&home, &origin, &["--live"]);
+    // Each line whole: the round has a second reply refused just after
+    // the first, and the reader may be killed within that line.
+    let refusals = |journal: &str| -> Vec<String> {
+        let lines = whole(journal).lines();
+        lines
+            .filter_map(|line| line.strip_prefix("<3>Slack didn't take a reply: "))
+            .map(str::to_owned)
+            .collect()
+    };
+    until("no reply was refused", || {
+        !refusals(&journal(&home)).is_empty()
+    });
+    reading.kill().expect("the reader stops");
+    reading.wait().expect("the reader is gone");
+
+    let said = decisions(&home);
+    let through = |line: &&Value| {
+        let gate = line["gate"].as_str().unwrap_or_default();
+        gate.starts_with("through:")
+    };
+    let links: Vec<&str> = said
+        .iter()
+        .filter(through)
+        .filter_map(|line| line["link"].as_str())
+        .collect();
+    let refused = refusals(&journal(&home));
+    let names_one = |refused: &String| {
+        let named = |link: &&str| refused.starts_with(&format!("{link}: "));
+        links.iter().any(named) && refused.contains("channel_not_found")
+    };
+    assert!(
+        !refused.is_empty()
+            && links.iter().all(|link| link.starts_with("https://"))
+            && refused.iter().all(names_one),
+        "each reply let through that Slack refused is told with the message it \
+         answered, so which reply was refused can be told from the journal: \
+         {refused:?} {said:?}"
+    );
+    std::fs::remove_dir_all(&home).expect("the case's home goes");
+}
+
+/// What of a journal is whole lines: all but what follows its last
+/// line end, which a reader killed as it wrote may have left cut.
+pub(super) fn whole(journal: &str) -> &str {
+    journal.rsplit_once('\n').map_or("", |(whole, _)| whole)
 }
 
 /// Sets a line torn inside a character ahead of what the log at `path`
@@ -154,6 +218,193 @@ fn let_go_live_its_stops_stand_and_one_reply_is_posted_in_the_thread_that_asked(
         "one reply, in Joel's words, in the thread that asked"
     );
     assert_eq!(the_one_reply(&home)["shadow"], false, "kept as said");
+    std::fs::remove_dir_all(&home).expect("the case's home goes");
+}
+
+/// Each stop's record in place in `stops`. None where the folder isn't
+/// there yet.
+pub(super) fn records(stops: &Path) -> Vec<Value> {
+    let Ok(records) = std::fs::read_dir(stops) else {
+        return Vec::new();
+    };
+    records
+        .filter_map(|entry| Some(entry.ok()?.path()))
+        .filter(|path| path.extension().is_some_and(|kind| kind == "json"))
+        .filter_map(|path| std::fs::read_to_string(path).ok())
+        .filter_map(|record| serde_json::from_str::<Value>(&record).ok())
+        .collect()
+}
+
+/// Where each stop that stands for real in `stops` was said, by its
+/// link, in order: one whose record is in place, not resumed and not in
+/// shadow.
+fn standing(stops: &Path) -> Vec<String> {
+    let mut links: Vec<String> = records(stops)
+        .into_iter()
+        .filter(|stop| stop["resumed"].is_null() && stop["shadow"] == false)
+        .filter_map(|stop| stop["where"].as_str().map(str::to_owned))
+        .collect();
+    links.sort();
+    links
+}
+
+/// The link of each stop `answer` has Slack find in a round at `now`,
+/// in order: the hour-old one, the one the reply answers, and the one
+/// said again after it in the same thread.
+fn every_stop(now: u64) -> Vec<String> {
+    let mut links: Vec<String> = stops_of_a_round(now)
+        .iter()
+        .filter_map(|stop| stop["permalink"].as_str().map(str::to_owned))
+        .collect();
+    links.sort();
+    links
+}
+
+#[test]
+fn let_go_live_every_stop_of_a_round_stands_before_slack_is_asked_to_take_a_reply() {
+    let home = home();
+    let stops = home.join("state/pineapple/stops");
+    let kept = stops.clone();
+    let stood = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&stood);
+    // The reader waits on the stand-in's answer to its post, so what
+    // stands as the stand-in is asked is what stood before the reader
+    // asked it.
+    let (origin, asked) = answering_whole(move |line, now| {
+        if line.starts_with("POST /api/chat.postMessage ") {
+            let standing = (standing(&stops), every_stop(now), millis());
+            seen.lock().expect("what stood at each post").push(standing);
+            // Slack takes a moment over the post, so a line written
+            // after it is heard later than anything weighed before it.
+            thread::sleep(Duration::from_millis(50));
+        }
+        Answered::ok(live(line, now))
+    });
+    let mut reading = reader_with(&home, &origin, &["--live"]);
+    until_a_line_and_a_round(
+        &home.join("state/pineapple/replies.jsonl"),
+        &asked,
+        "no reply was said",
+    );
+    reading.kill().expect("the reader stops");
+    reading.wait().expect("the reader is gone");
+
+    let stood = stood.lock().expect("what stood at each post");
+    assert_eq!(stood.len(), 1, "one reply was asked of Slack: {stood:?}");
+    let (standing, every, posted) = &stood[0];
+    assert_eq!(
+        standing, every,
+        "each stop of the round stood for real before Slack was asked to take a reply, \
+         which Slack may be ten seconds over: the one the reply answers, and the one said \
+         after it, which would otherwise wait behind that reply"
+    );
+    let said = decisions(&home);
+    let as_kept = |stop: &Value| {
+        said.iter()
+            .any(|line| line["key"] == stop["id"] && line["heard_at"] == stop["heard_at"])
+    };
+    assert!(
+        records(&kept).iter().all(as_kept),
+        "each stop's line says it was heard when its record does, so the stops heard \
+         since one in its thread are counted from either: {said:?}"
+    );
+    let asks: Vec<u64> = said
+        .iter()
+        .filter(|line| line["verdict"] != "stop")
+        .filter_map(|line| line["heard_at"].as_u64())
+        .collect();
+    assert!(
+        asks.len() == 1 && asks[0] >= posted + 50,
+        "the ask without the phrase, said before the last stop and written down after \
+         the reply, is heard as its line is written, after the fifty milliseconds \
+         Slack was over the post before it: Joel may have pressed its row away \
+         meanwhile, and a line heard before that press is never shown: {asks:?} \
+         {posted:?}"
+    );
+    std::fs::remove_dir_all(&home).expect("the case's home goes");
+}
+
+/// The clock now, in milliseconds, as the reader stamps what it hears.
+pub(super) fn millis() -> u64 {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("after the epoch");
+    u64::try_from(now.as_millis()).expect("a time in range")
+}
+
+/// The thread the later of [`two_threads`]' stops is said in.
+const LATER: &str = "1700000000.000003";
+
+/// What Slack would answer, the reader let go live, when what it finds
+/// is two stops of the last minute, each in a thread of its own.
+fn two_threads(line: &str, now: u64) -> Value {
+    if line.contains("/api/search.messages") {
+        let matches = [
+            stop_in(now, 40, "1700000000.000001"),
+            stop_in(now, 20, LATER),
+        ];
+        return json!({"ok": true, "messages": {"matches": matches}});
+    }
+    live(line, now)
+}
+
+/// Marks resumed, as Joel's press in the launcher does, each stop in
+/// `stops` said in the thread [`LATER`].
+fn press_resume(stops: &Path) {
+    for entry in std::fs::read_dir(stops).expect("the stops folder") {
+        let path = entry.expect("a record's entry").path();
+        let Some(mut stop) = std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|record| serde_json::from_str::<Value>(&record).ok())
+        else {
+            continue;
+        };
+        if stop["where"]
+            .as_str()
+            .is_some_and(|link| link.contains(LATER))
+        {
+            stop["resumed"] = json!({"at": millis(), "by": "launcher"});
+            std::fs::write(&path, stop.to_string()).expect("the stop marked resumed");
+        }
+    }
+}
+
+#[test]
+fn let_go_live_a_stop_joel_resumes_while_an_earlier_reply_is_posted_is_told_nothing() {
+    let home = home();
+    let stops = home.join("state/pineapple/stops");
+    // The reader waits on the stand-in's answer to its post, so the
+    // later stop, kept before any reply, is resumed before its own
+    // reply is weighed.
+    let (origin, asked) = answering_whole(move |line, now| {
+        if line.starts_with("POST /api/chat.postMessage ") {
+            press_resume(&stops);
+        }
+        Answered::ok(two_threads(line, now))
+    });
+    let mut reading = reader_with(&home, &origin, &["--live"]);
+    until_decided(&home, 2);
+    until_a_line_and_a_round(
+        &home.join("state/pineapple/replies.jsonl"),
+        &asked,
+        "no reply was said",
+    );
+    reading.kill().expect("the reader stops");
+    reading.wait().expect("the reader is gone");
+
+    let threads: Vec<Value> = posted(&asked)
+        .iter()
+        .map(|post| post["thread_ts"].clone())
+        .collect();
+    let said = decisions(&home);
+    assert!(
+        threads == [json!("1700000000.000001")]
+            && each(&said, "verdict") == ["stop", "stop"]
+            && said[1]["gate"] == "held:resumed-since",
+        "the stop Joel resumed while Slack was over the reply to the one before it is \
+         written down as a stop and its thread told nothing: his agents are no longer \
+         stopped for it, which the reply would say they are: {threads:?} {said:?}"
+    );
     std::fs::remove_dir_all(&home).expect("the case's home goes");
 }
 
