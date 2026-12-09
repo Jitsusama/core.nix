@@ -1013,8 +1013,9 @@ enum Action {
     ///
     /// With `--on MACHINE`, either is joined on that machine by the words
     /// after `--`, or SSH to it by its name, run again each time SSH ends
-    /// 255 as a dropped link does, after saying `Reconnecting to MACHINE.`
-    /// and waiting a second, then twice as long each time up to 30. It ends
+    /// 255 as a dropped link does, after saying on one line when the link
+    /// was lost and which try follows, and waiting a second, then twice
+    /// as long each time up to 30. It ends
     /// as the join there does, with its code; with 0 once this machine's
     /// node says the session has ended; and with 130 on Ctrl+C. A join
     /// that fails on a session the node still lists running keeps its

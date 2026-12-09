@@ -627,7 +627,7 @@ fn a_join_through_a_programs_room_is_tried_again_only_where_the_program_ends_as_
         "it ends as the second try did: {said}"
     );
     assert!(
-        said.contains("Reconnecting to tern."),
+        said.contains("Lost the link to tern at "),
         "the drop is said: {said}"
     );
     let asked = "run sandbox-1 -- mycelium --realm work attach --on tern 5e55aaaa --through-here";
@@ -1079,7 +1079,7 @@ fn attach(dir: &Path, socket: &Path, words: &[&str]) -> (Output, String) {
 /// What skiff is asked, by the way kestrel's node says there, whole:
 /// with a terminal asked of skiff, whose line for its maker's key
 /// gives one (round council-20261206T224446246-000069, F12).
-const ASKED_OF_SKIFF: &str = "-o ConnectTimeout=5 -t -o ServerAliveInterval=5 -o \
+const ASKED_OF_SKIFF: &str = "-o ConnectTimeout=15 -t -o ServerAliveInterval=5 -o \
                               ServerAliveCountMax=3 -- worker@192.0.2.7 mycelium --realm work \
                               attach --on tern 5e55aaaa";
 
@@ -1160,12 +1160,13 @@ fn a_cell_opened_through_a_room_is_joined_again_when_the_way_drops() {
         "it ends as the second join does: {said}"
     );
     assert!(
-        said.contains("Reconnecting to tern.\n"),
+        said.contains("Lost the link to tern at ")
+            && said.contains(". Trying again (try 1); Ctrl+C closes this window.\n"),
         "its node still reads the session on tern, and that is said: {said}"
     );
     assert_eq!(
         ssh_runs(dir.path()),
-        [ASKED_OF_SKIFF, ASKED_OF_SKIFF],
+        [ASKED_OF_SKIFF.to_owned(), ASKED_OF_SKIFF.to_owned()],
         "skiff is asked again in the same words, by a way that ends when it dies"
     );
 }

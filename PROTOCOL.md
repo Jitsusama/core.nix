@@ -10242,17 +10242,37 @@ drops. SSH's words are given `-o ServerAliveInterval=5 -o
 ServerAliveCountMax=3` after `ssh`, served so and added to words that
 name neither, so a way that dies saying nothing, as a dock's address
 does when it is undocked, ends within 15 seconds rather than never.
-The join itself adds `-o ConnectTimeout=5` to SSH's words that name
-no such bound, served or not, so a try begun while the way is down
-ends as a dropped link does within 5 seconds rather than when the
-system gives up on the connection.
+The join itself adds `-o ConnectTimeout=15` to SSH's words that name
+no such bound, served or not: SSH's own bound on each address it
+tries, the lookup of the name aside, and, where a program of the
+person's SSH configuration makes the connection, on that program's
+start and the far SSH's first word together. So a try begun while the
+way is down ends as a dropped link does within seconds rather than
+when the system gives up on the connection, and one slower than the
+bound is tried again. A bound on the line outranks one the person's
+SSH configuration names.
 Each time it puts back the terminal modes the program there left set
 (the kitty keyboard flags, the alternate screen, a hidden cursor, a
 wrap at the last column turned off, mouse and focus reports and
 bracketed paste) when its standard error
-is a terminal, saying `Reconnecting to MACHINE.` and waiting 1
+is a terminal, says `Lost the link to MACHINE at HH:MM:SS. Trying
+again (try N); Ctrl+C closes this window.` and waits 1
 second, then twice as long each time up to 30, back to 1 after a join
-that held 10 seconds. Before each try it asks this node's `Sessions`, and once they
+that held 45 seconds, which is longer than a try that died connecting
+at each of two addresses. `HH:MM:SS` is when the join's SSH ended, by
+this machine's clock, and stays as first said; `N` counts the tries
+since, from 1; both begin anew at the drop that ends a join that held
+45 seconds, or one that ended otherwise. On a terminal that says its
+height the line is kept alone at the window's top. At try 1 the join
+puts the cursor on the last row and writes as many new lines as the
+window has rows, so what the window showed moves up whole and none of
+it is erased. Then, at every try, it clears the window from its first
+row down and says the line there, ended. What a try says, SSH or a
+program that makes SSH's connection, shows beneath the line until the
+next try clears it, as does what a session drew whose join dropped
+within the 45 seconds; SSH is given no `LogLevel`. Elsewhere, and on a
+terminal that says no height, each is a line of its own.
+Before each try it asks this node's `Sessions`, and once they
 list the session `ended` and not parked, it says `TITLE has ended.`
 and exits 0; one they don't list, or a node that doesn't answer, is
 tried again. It exits with any other code the join ends with, and 130

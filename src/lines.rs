@@ -64,6 +64,18 @@ pub fn read_at_a_terminal() -> bool {
     std::io::stderr().is_terminal()
 }
 
+/// How many rows the terminal has that reads what is said here, or 0
+/// where none reads it or it says none: asked here, as whether one
+/// reads it is, so no other module names stderr to learn it.
+pub fn terminal_rows() -> u16 {
+    use std::io::IsTerminal as _;
+    let terminal = std::io::stderr();
+    if !terminal.is_terminal() {
+        return 0;
+    }
+    rustix::termios::tcgetwinsize(terminal).map_or(0, |size| size.ws_row)
+}
+
 /// A log for code that writes to an [`std::io::Write`]: each whole line
 /// written to it is said as [`say`] says one, escaped and in one write,
 /// and a part line waits for the rest of it.
