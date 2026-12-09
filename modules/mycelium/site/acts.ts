@@ -36,7 +36,15 @@ export interface Acting {
    * home never is: the one machine the map knows a cell to be away on.
    */
   readonly lent?: boolean | undefined;
+  /** The quest it is on, as the node says it, where it says one. */
+  readonly quest?: string | null | undefined;
 }
+
+/**
+ * A quest's id, whole or by its six characters: what the launcher's row
+ * offers Carry Home of, and nothing else (modules/agents/src/row.rs).
+ */
+const QUEST = /^(?:QEST-\d{8}-)?[0-9A-Z]{6}$/u;
 
 /** The words of each act, said the same in every drawer. */
 export const ACT_WORDS = {
@@ -69,7 +77,8 @@ export const carryLink = (address: string, host?: string | null): string | null 
 
 /**
  * What the drawer offers, first to last: Go to It, Talk to It, Carry It Home
- * where its machine is a basin's, and Start New Work for a session whose
+ * where its machine is a basin's and it is on a quest, since a quest is what
+ * is carried, and Start New Work for a session whose
  * address a link may carry, and What It Is For where it has a forage. A
  * receptor offers only its forage, since there is no window to go to and
  * nothing to talk with. A cell away on a machine of no basin is offered no
@@ -83,7 +92,8 @@ export const cellActs = (s: Acting): readonly Act[] => {
   if (!s.receptor && go !== null && talk !== null) {
     acts.push({ act: "go", words: ACT_WORDS.go, href: go });
     acts.push({ act: "talk", words: ACT_WORDS.talk, href: talk });
-    const carry = s.lent === true ? carryLink(s.address, s.host) : null;
+    const away = s.lent === true && QUEST.test(s.quest ?? "");
+    const carry = away ? carryLink(s.address, s.host) : null;
     if (carry !== null) {
       acts.push({ act: "carry", words: ACT_WORDS.carry, href: carry });
     }

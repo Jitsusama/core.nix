@@ -170,11 +170,22 @@ const HOME = "verb:agent:carry";
 // `served(key)` gives a row or null. None where its row serves no Carry Home, as one that
 // runs here, where the place serves no row of it, or where a row above it isn't served or
 // names one below it as its parent, so a walk never stops short on a row that isn't its own.
-// It reads rows and nothing more: the walk steps into them, and the carry is his own
-// Return's on the act's row (carry).
+// None either where a step into its row would list no Carry Home: a row that steps into
+// rows lists those and not its acts (ReadyRows.qml's rowActs), so its act is in reach only
+// where the daemon serves it as a row inside, keyed by the row's own key and `carry`, as it
+// does for one with sessions under it or talks (top.rs's act_rows) and not for every row
+// that steps into sessions. An address is a session's alone, so one holding a colon, which
+// could name such a row of an act, names nothing. It reads rows and nothing more: the walk
+// steps into them, and the carry is his own Return's on the act's row (carry).
 function walkedTo(address, place, served) {
     const own = `row:${place}:${address}`;
-    if (address === "" || servedWith(served(own)?.acts, HOME) === undefined) {
+    const acts = served(own)?.acts;
+    if (address === "" || address.includes(":") || servedWith(acts, HOME) === undefined) {
+        return [];
+    }
+    const inside = served(`${own}:carry`);
+    const listed = inside?.parent === own && servedWith(inside.acts, HOME) !== undefined;
+    if (acts.some(one => one?.step === "rows") && !listed) {
         return [];
     }
     const keys = [];

@@ -201,7 +201,8 @@ Nothing on it acts on the network.
   cells as a tree. Full stop, or the last control over the
   map, opens Now. A cell's drawer can go to it, raising its window or
   opening one, talk to it in the Launcher and start new work from it;
-  one on a basin's machine also offers Carry It Home, which opens the
+  one on a basin's machine and on a quest also offers Carry It Home,
+  which opens the
   Launcher on that cell's row with its Carry Home selected, so the
   quest is carried only by your own Return there, never by the map;
   one that asks you something leads with those acts, then says what it

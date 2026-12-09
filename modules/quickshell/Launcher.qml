@@ -1769,15 +1769,16 @@ Scope {
 
     // Opens Agents on the Carry Home of the session `said` names, selected, as `qs ipc call
     // launcher carryTo` asks, the way Carry It Home on a room's cell on the realm's map does
-    // (mycelium-link's `carry` step): stepped into its row as Return on each row above would
-    // step, so - climbs back out the same way. It carries nothing: the act is his own Return's
-    // on that row, which what a link opens holds until he's typed a key (Prompt.qml's linked)
-    // and which carries only from him (CarryBack.carry's own), so a page can put the act
+    // (mycelium-link's `carry` step): stepped into its row as the right arrow on each row above
+    // would step, so - climbs back out the same way. It carries nothing: the act is his own
+    // Return's on that row, which what a link opens holds until he's typed a key (Prompt.qml's
+    // linked) and which carries only from him (CarryBack.carry's own), so a page can put the act
     // under his hand and no more. Only the first word said names one (Agents' carryWalk). A
-    // session no longer here opens Agents saying so, as goToCell does, and so does one whose
-    // row offers no Carry Home, as one running here, in the act's own words, never the
-    // link's, so his click never goes nowhere unsaid. Like talkTo, it does nothing over a
-    // launcher in use. Says what it did as JSON, as talkTo does.
+    // session no longer here opens Agents saying so, as goToCell does, and so does one with no
+    // Carry Home a walk could open, as one running here, one the daemon can't name this machine
+    // for or one whose act no step lists (CarryBack.walkedTo), in the act's own words, never the
+    // link's, so his click never goes nowhere unsaid. Like talkTo, it does nothing over a launcher
+    // in use. Says what it did as JSON, as talkTo does.
     function carryTo(said) {
         const agents = collections.find(one => one.settings.name === "agents") ?? null;
         console.info("launcher: asked from outside to show the carry home of "
@@ -1807,8 +1808,9 @@ Scope {
             goTo({ trail: trail, spot: walk.spot });
         } finally {
             cataloguing = false;
+            // Held whatever the walk did: it has opened the launcher by here.
+            prompt.linked();
         }
-        prompt.linked();
         const named = walk.rows.map(row => row.name).join(" \u203a ");
         if (!Reached.reached(held.map(step => steadyId(step.row)), trail))
             return { done: false, said: `${named} didn't open` };

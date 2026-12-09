@@ -1825,9 +1825,10 @@ Provider {
     // the top level made it, its own last, and `spot`, the act's row a step into that one,
     // keyed as every row of the act is (topCarryBack). Only the first word said names one
     // (TalkTo.js), by its address in either case. `session` is null for nobody here, and
-    // `rows` is empty where its row serves no Carry Home (CarryBack.walkedTo), as one that
-    // runs on this machine, or where the daemon serves no top level. Nothing is carried or
-    // asked: the rows are only made.
+    // `rows` is empty where no walk reaches a Carry Home of it (CarryBack.walkedTo): its row
+    // serves none, as one that runs on this machine or one the daemon has no name of this
+    // machine to carry to, no step into its row lists the act, or the daemon serves no top
+    // level. Nothing is carried or asked: the rows are only made.
     function carryWalk(said) {
         const session = heldAt(TalkTo.named(said).toUpperCase());
         if (session === null)
@@ -1838,8 +1839,9 @@ Provider {
             spot: KeysServed.keyServed("verb:agent:carry", top.servedBy) };
     }
 
-    // What the foot says when carryTo names a session whose row offers no Carry Home: that
-    // the link named one with none, and when a row offers it, in the act's own words.
+    // What the foot says when carryTo names a session with no Carry Home a walk could open:
+    // that the link named one with none to open, and all that must hold for Agents to list
+    // one, in the act's own words.
     function carryless() {
         const said = Words.of("verb:agent:carry").said ?? {};
         return { what: said.unoffered ?? "", why: said.unofferedWhy ?? "" };
