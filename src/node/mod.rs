@@ -32881,6 +32881,101 @@ esac
         );
     }
 
+    // KP0L6A (d3280238, 9 Dec 2026): a seat a carry took to a room
+    // named no starter, or the cell that asked the carry, so the cell
+    // that started it could end it no more. The node keeps on a
+    // carry's line, as it tells the session, the cell its book says
+    // started the hold the session leaves, and books that cell on the
+    // start that brings the session in where it goes. Council 000003
+    // on the first head of this: the arrival is asked once the
+    // session has ended here, when its hold may stand no more, so the
+    // starter is read off the carry's line and never off the session.
+    #[tokio::test]
+    async fn a_carrys_arrival_books_the_starter_its_session_had_here() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let (_node, _held, holder, program) =
+            kestrels_start_held(&store, &socket, &[], false).await;
+        let _let_go = LetGo(vec![holder, program]);
+        let harbours = "QEST-20261115-HARBOR";
+        let carries = socket.with_file_name("carries.jsonl");
+        // The person carries HARBOR's session, held as e0d4, which this
+        // node's book says KESTRL started.
+        asks_as_the_person(&socket);
+        let told = steered(&socket, "harbor", carried_to("tern"), false).await;
+        let kept = fs::read_to_string(&carries).unwrap_or_default();
+        let starters: Vec<Value> = (kept.lines())
+            .map(|line| {
+                serde_json::from_str::<Value>(line).expect("a JSON line")["starter"].clone()
+            })
+            .collect();
+        assert_eq!(
+            starters,
+            [json!("KESTRL")],
+            "the carry's line keeps who started the hold it leaves: {told:?} {kept}"
+        );
+        // Two more carries this node kept, of sessions it holds no
+        // presence of at all, as of ones that have left.
+        let why = "it needs the camera";
+        let now = jiff::SignedDuration::ZERO;
+        let mut ferrys = carry_line(harbours, "s-ferry", "tern", ("WCJQSG", why), now);
+        let mut kelps = carry_line(harbours, "s-kelp", "tern", ("person", ""), now);
+        (ferrys["starter"], kelps["starter"]) = (json!("OSPREY"), json!("OSPREY"));
+        fs::write(&carries, format!("{kept}{ferrys}\n{kelps}\n")).expect("more are kept");
+        let arrival = |session: &str, from: &str| {
+            let one = crate::carry::Done {
+                session: session.to_owned(),
+                started_before: None,
+            };
+            crate::carry::arriving(harbours, from, "tern", &one, None)
+        };
+        // A line was booked, the program its command's first word, and
+        // whom it says the session left with.
+        let booked = |line: &Value| (line["program"].clone(), line["left_started_by"].clone());
+        let (sh, kestrel, osprey) = (json!("sh"), json!("KESTRL"), json!("OSPREY"));
+        let (_, harbour) = asked_and_booked(&socket, arrival("s-harbour", "skiff"), "c-1").await;
+        let (_, kelp) = asked_and_booked(&socket, arrival("s-kelp", "skiff"), "c-2").await;
+        let (_, elsewhere) = asked_and_booked(&socket, arrival("s-kelp", "kite"), "c-3").await;
+        assert_eq!(
+            [booked(&harbour), booked(&kelp), booked(&elsewhere)],
+            [
+                (sh.clone(), kestrel),
+                (sh.clone(), osprey.clone()),
+                (sh.clone(), Value::Null)
+            ],
+            "the person's arrival names the starter its carry's line kept, and none where \
+             it is said to leave another machine: {harbour} {kelp} {elsewhere}"
+        );
+        assert_eq!(
+            (&harbour["by"], &kelp["by"]),
+            (&json!("Person"), &json!("Person")),
+            "each booked as the person's"
+        );
+        // OSPHT4's pi asks WCJQSG's carry's arrival, so the cell that
+        // asks isn't the one the carry names.
+        asks_below(&socket, P7002);
+        let ordered = |why| ordered_start(harbours, "s-ferry", ("skiff", "tern"), why);
+        let (_, ferry) = asked_and_booked(&socket, ordered(why), "o-1").await;
+        let (_, unkept) = asked_and_booked(&socket, ordered("for no carry"), "o-2").await;
+        let (_, unsaid) = asked_and_booked(&socket, arrival("s-kelp", "skiff"), "o-3").await;
+        assert_eq!(
+            [booked(&ferry), booked(&unkept), booked(&unsaid)],
+            [
+                (sh.clone(), osprey),
+                (sh.clone(), Value::Null),
+                (sh, Value::Null)
+            ],
+            "an agent's arrival names it only where it is word for word the arrival of an \
+             ordered carry this node kept, whoever asks it; never for another reason, nor \
+             of the person's carry: {ferry} {unkept} {unsaid}"
+        );
+        assert!(
+            ferry["by"].is_object() && ferry["carried"].is_null(),
+            "an agent's, counted as its asker's: {ferry}"
+        );
+    }
+
     // Council F5, F18 and F23 on #609: where more than one open quest goes
     // by the starter, which is its own can't be told, so its end isn't
     // judged by the record of ended quests in their place.

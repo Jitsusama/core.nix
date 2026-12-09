@@ -2456,6 +2456,64 @@ mod tests {
         }
     }
 
+    // KP0L6A (d3280238, 9 Dec 2026): a seat a carry took to a room
+    // named no starter, or the cell that asked the carry, so the cell
+    // that started it could end it no more. A carry moves a session and
+    // starts none, so the book names of its arrival the cell that
+    // started the session where it left.
+    #[test]
+    fn a_carrys_arrival_names_the_starter_its_session_left_with() {
+        let (dir, _) = book();
+        let line = |by: By, cell: Option<&str>, held: &str, left: Option<&str>| {
+            let mut line = serde_json::to_value(asked(by, cell, NOW)).expect("a line");
+            line["machine"] = serde_json::json!("tern");
+            line["held"] = serde_json::json!(held);
+            line["quest"] = serde_json::json!(cell.map(|_| "QEST-20261112-HARBOR"));
+            if let Some(left) = left {
+                line["left_started_by"] = serde_json::json!(left);
+            }
+            format!("{line}\n")
+        };
+        let agent = By::Agent(Kind::Fence);
+        let lines = [
+            line(By::Person, None, "h-1", Some("OSPREY")),
+            line(By::Person, None, "h-2", None),
+            line(agent, Some("HARBOR"), "h-3", Some("OSPREY")),
+            line(agent, Some("HARBOR"), "h-4", None),
+            line(agent, Some("HARBOR"), "h-5", Some("HARBOR")),
+        ];
+        let file = dir.path().join("carried.jsonl");
+        std::fs::write(&file, lines.concat()).expect("a book");
+        let book = Starts::at(file);
+        let starters = book.starters();
+        assert_eq!(
+            ["h-1", "h-2", "h-3", "h-4", "h-5"].map(|held| starters.of("tern", held)),
+            [
+                Some("OSPREY"),
+                None,
+                Some("OSPREY"),
+                Some("HARBOR"),
+                Some("HARBOR")
+            ],
+            "a carry's arrival names who started its session where it left, in place of \
+             the cell that asked it; the person's other starts name none, and an \
+             agent's its asker"
+        );
+        let named = book.named();
+        let quest = |held| {
+            named
+                .of("tern", held)
+                .and_then(|naming| naming.quest.as_deref())
+        };
+        let harbours = Some("QEST-20261112-HARBOR");
+        assert_eq!(
+            ["h-3", "h-4", "h-5"].map(quest),
+            [None, harbours, harbours],
+            "the quest its line keeps is the asking cell's, so it is named the starter's \
+             only where that cell is"
+        );
+    }
+
     fn book() -> (tempfile::TempDir, Starts) {
         let dir = tempfile::tempdir().expect("a folder");
         let starts = Starts::at(dir.path().join("starts.jsonl"));
