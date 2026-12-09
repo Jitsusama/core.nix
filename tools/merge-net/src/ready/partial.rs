@@ -22,10 +22,11 @@
 //! until that is fetched, and then the files under it, so git is
 //! asked again after each fetch, a few times at the most.
 //!
-//! Each fetch is said as it begins and given five minutes: `needs`
+//! Each fetch is said as it begins and given fifteen minutes: `needs`
 //! comes here too, through the judge of an earlier pass, and a remote
 //! that stopped answering held it for as long as it stalled, with no
-//! word of what it waited on.
+//! word of what it waited on. Git's other reads here still fetch what
+//! they lack as they go, with no limit of their own.
 
 use std::io::{self, Write};
 use std::path::Path;
@@ -40,8 +41,13 @@ use crate::{git_at, gits};
 const PASSES: usize = 4;
 
 /// How long one fetch may take, in seconds, and the program that ends
-/// it then, the fetch's own children with it.
-const WITHIN: u64 = 300;
+/// it then, the fetch's own children with it. Fifteen minutes, as a
+/// build has at the least: a fetch that is ended keeps nothing of
+/// what it had, so a limit a slow link can't meet would end every
+/// ask the same way. That program takes the fetch into a group of
+/// its own, which is how its children end with it, and so a key
+/// pressed to stop the ask doesn't stop the fetch: its time does.
+const WITHIN: u64 = 900;
 const ENDS_IT: &str = "timeout";
 
 /// Has git fetch whatever objects of `commit` the repo at `repo`
@@ -143,11 +149,6 @@ fn fetch_given(
         ])
         .args(["--filter=blob:none", "--stdin", "--end-of-options", &from])
         .env("GIT_TERMINAL_PROMPT", "0");
-    eprintln!(
-        "merge-net: git fetches {} objects this clone lacks from {from}, stopped where it \
-         isn't done within {within} seconds",
-        objects.len()
-    );
     let mut bound = Command::new(ends_it);
     bound
         .args(["-k", "5", &within.to_string()])
@@ -159,11 +160,21 @@ fn fetch_given(
             None => bound.env_remove(name),
         };
     }
-    let mut git = match begun(&mut bound) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => begun(&mut git),
-        other => other,
-    }
-    .map_err(|error| format!("git didn't run: {error}"))?;
+    let (begun, limit) = match begun(&mut bound) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            let none = format!("with no limit, as this machine has no `{ends_it}` to end it");
+            (begun(&mut git), none)
+        }
+        other => {
+            let stopped = format!("stopped where it isn't done within {within} seconds");
+            (other, stopped)
+        }
+    };
+    let mut git = begun.map_err(|error| format!("git didn't run: {error}"))?;
+    eprintln!(
+        "merge-net: git fetches {} objects this clone lacks from {from}, {limit}",
+        objects.len()
+    );
     // Dropped once written, so git reads the list's end.
     let named = git.stdin.take().map(|mut names| {
         let list = objects.join("\n") + "\n";
@@ -172,11 +183,23 @@ fn fetch_given(
     let ran = git
         .wait_with_output()
         .map_err(|error| format!("git didn't end: {error}"))?;
-    // As `timeout` ends where it stopped what it ran, or killed it.
-    if matches!(ran.status.code(), Some(124 | 137)) {
-        return Err(format!(
-            "git fetch from {from} wasn't done within {within} seconds"
-        ));
+    // `timeout` ends 124 where it stopped what it ran. One that didn't
+    // stop it kills with its whole group, itself among them, so it
+    // ends by that signal and with no code; 137 is a shell's word for
+    // the same.
+    match ran.status.code() {
+        Some(124) => {
+            return Err(format!(
+                "git fetch from {from} wasn't done within {within} seconds"
+            ));
+        }
+        Some(137) | None => {
+            return Err(format!(
+                "git fetch from {from} was killed by a signal, as `{ends_it}` does to one \
+                 not done within {within} seconds that doesn't stop when told"
+            ));
+        }
+        Some(_) => {}
     }
     // Git's own reason first: one that ended before it read the list
     // leaves a broken pipe, which says nothing of why.
@@ -352,11 +375,13 @@ pub(crate) mod tests {
         let (from, clone) = cut("whole-stalled", "--filter=blob:none");
         let main = main_moves(&from, &clone);
         let lacked = lacking(&clone, &main).unwrap();
-        // The remote is asked through a program that sleeps far past
-        // the second the fetch is given.
-        let through = ["config", "remote.origin.uploadpack", "sleep 60 #"];
+        // The remote is asked through a program that sleeps five
+        // minutes, far past the second the fetch is given.
+        let through = ["config", "remote.origin.uploadpack", "sleep 300 #"];
         git_in(&clone, &through);
+        let began = std::time::Instant::now();
         let stalled = fetch_given(&clone, &lacked, (ENDS_IT, 1));
+        let took = began.elapsed();
         git_in(&clone, &["config", "--unset", "remote.origin.uploadpack"]);
         let unended = fetch_given(&clone, &lacked, ("no-such-program-ends-it", 1));
         let lacks = lacking(&clone, &main);
@@ -372,6 +397,14 @@ pub(crate) mod tests {
             stalled,
             Err("git fetch from origin wasn't done within 1 seconds".to_owned()),
             "a fetch its remote never answered wasn't ended and said as that"
+        );
+        // Two minutes is over a hundred times what the second needs on
+        // a quiet machine, and under half of what the remote sleeps:
+        // load can't fail this, and a wait for the remote can't pass it.
+        assert!(
+            took < std::time::Duration::from_secs(120),
+            "the fetch was told as ended, but the ask waited {took:?} on what the remote \
+             left running"
         );
     }
 

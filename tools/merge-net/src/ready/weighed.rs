@@ -270,7 +270,10 @@ fn silent(kept: &Weighing, asks: &Asks) -> Option<String> {
         return Some("it was kept more than a day ago, or is dated a day ahead".to_owned());
     }
     match (asks.reached)(&kept.main) {
-        Err(why) => Some(format!("git didn't say what main has moved since: {why}")),
+        Err(why) => Some(format!(
+            "git didn't say what main has moved since: {}",
+            super::plainly(&why)
+        )),
         Ok(reached) if reached.is_empty() => None,
         Ok(reached) => {
             let named: Vec<&str> = reached.iter().take(NAMED).map(String::as_str).collect();
