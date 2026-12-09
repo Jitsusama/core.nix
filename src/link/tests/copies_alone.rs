@@ -629,3 +629,52 @@ async fn a_record_that_cant_be_taken_away_is_said_and_the_link_is_let_in_all_the
         .collect();
     assert_eq!(unmoved.len(), 1, "and the log says so once: {unmoved:?}");
 }
+
+// Beside it: where no earlier link left a record there is none to
+// take away, and the log says nothing of one.
+#[tokio::test]
+async fn no_record_is_said_taken_away_where_no_earlier_link_left_one() {
+    let skiff = Memory::default();
+    let said = crate::lines::said().len();
+    let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), held, None);
+    says(&mut far_writing, &[Frame::Hello(realm("kestrel").hello())]).await;
+    let mut lines = BufReader::new(far_reading).lines();
+    let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+    assert!(
+        matches!(heard.last(), Some(Frame::Machine(_))),
+        "the link came up and skiff said its machine: {heard:?}"
+    );
+    far_writing.shutdown().await.expect("the far end closes");
+    let _ = skiff_end.await;
+    let lines = crate::lines::said();
+    assert!(
+        !(lines[said..].iter()).any(|line| line.starts_with("the record an earlier link left")),
+        "nothing is said of a record there never was"
+    );
+}
+
+// And beside the test that the name is asked first: a far end that
+// says the name this node was told and is refused for itself, as
+// one of another realm, is refused under that name, which is the
+// node's own word.
+#[tokio::test]
+async fn a_far_end_that_says_the_told_name_and_is_refused_for_itself_is_refused_under_it() {
+    let skiff = Memory::default();
+    let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), held, None);
+    let elsewhere = Whole(Realm {
+        name: "play".to_owned(),
+        machine: "kestrel".to_owned(),
+    });
+    says(&mut far_writing, &[Frame::Hello(elsewhere.hello())]).await;
+    let mut lines = BufReader::new(far_reading).lines();
+    let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+    far_writing.shutdown().await.expect("the far end closes");
+    let ended = skiff_end.await.expect("skiff's end ran");
+    let kinds: Vec<&str> = heard.iter().map(tally::kind).collect();
+    assert_eq!(kinds, ["Hello"], "it is said skiff's hello and no more");
+    assert!(ended.is_err(), "the link is refused");
+    assert!(
+        (skiff.link_refused("kestrel")).is_some_and(|kept| kept.contains("realm play")),
+        "why is kept under the name skiff was told, in the words of what refused it"
+    );
+}
