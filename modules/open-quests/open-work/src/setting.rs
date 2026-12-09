@@ -18,7 +18,9 @@
 //! which at worst leaves a short line where one sentence ran on. No
 //! reading of the shape drops a word: a word wider than its line is
 //! broken across lines rather than cut to fit, and the test below holds
-//! every letter of the record at every width.
+//! every letter of the record at every width. One mark does go: a dot
+//! between two spaces parts the items of a run to the kit, which lets a
+//! line break take it, as in every command's lists.
 
 use terminal_kit::layout::{self, Room};
 
@@ -32,6 +34,12 @@ const DASH: &str = "- ";
 /// in; the words are another machine's, and a line set as far in as it
 /// was written could be made to carry a mebibyte of spaces.
 const DEEPEST: usize = 16;
+
+/// The most bytes a run of a broken word holds for each cell of its
+/// line. A letter takes four at most; marks that take no cell ride on
+/// the letter before them, and a run of nothing else is parted here, so
+/// measuring a run whole stays cheap however many the record holds.
+const BYTES_A_CELL: usize = 16;
 
 /// What ends a sentence, or opens what follows it.
 const CLOSES: [char; 4] = ['.', '?', '!', ':'];
@@ -152,22 +160,32 @@ pub fn set(lines: &[String], room: Room) -> Vec<String> {
 /// Words with none wider than `measure` cells: one that is, such as a
 /// link, is broken into runs that fit, a space between them. The kit
 /// fits a word too wide for its line by cutting its middle out, and the
-/// record's words are said whole.
+/// record's words are said whole. A run is measured as the kit measures
+/// a word, whole: a letter after another can change the cells the two
+/// take, as a mark that makes a sign a picture does.
 fn fitted(words: &str, measure: usize) -> String {
+    let most = measure.saturating_mul(BYTES_A_CELL);
     let mut fitted = String::with_capacity(words.len());
     for word in words.split(' ') {
         if !fitted.is_empty() {
             fitted.push(' ');
         }
-        let mut run = 0;
+        // Where the run being fitted opens, and the cells it takes.
+        let (mut opens, mut wide) = (fitted.len(), 0);
         for letter in word.chars() {
-            let wide = layout::width(letter.encode_utf8(&mut [0; 4]));
-            if run > 0 && run + wide > measure {
-                fitted.push(' ');
-                run = 0;
-            }
+            let before = fitted.len();
             fitted.push(letter);
-            run += wide;
+            // A plain letter adds its one cell whatever it follows.
+            wide = if letter.is_ascii() {
+                wide + 1
+            } else {
+                layout::width(&fitted[opens..])
+            };
+            if before > opens && (wide > measure || fitted.len() - opens > most) {
+                fitted.insert(before, ' ');
+                opens = before + 1;
+                wide = layout::width(&fitted[opens..]);
+            }
         }
     }
     fitted
@@ -179,8 +197,27 @@ fn laid(lines: &[String], cells: usize, prose: Room) -> Vec<String> {
     // The cells a line of words has at an inset, and under a hang there.
     let line = |room: usize, inset: usize| room.saturating_sub(inset).max(1);
     let hung = |room: usize, inset: usize| line(room, inset + layout::GAP);
+    // No line sits further in than half the room, so a narrow terminal
+    // keeps words on every line.
+    let held = |piece: Piece| match piece {
+        Piece::Words {
+            inset,
+            listed,
+            words,
+        } => Piece::Words {
+            inset: inset.min(cells / 2),
+            listed,
+            words,
+        },
+        Piece::Row { inset, written } => Piece::Row {
+            inset: inset.min(cells / 2),
+            written,
+        },
+        Piece::Gap => Piece::Gap,
+    };
     pieces(lines)
         .into_iter()
+        .map(held)
         .flat_map(|piece| match piece {
             Piece::Gap => vec![String::new()],
             Piece::Words {
@@ -265,20 +302,35 @@ quests queued; 31 in 14 quests on the bench or someday, kept for later on purpos
             .collect()
     }
 
-    /// A record whose last item holds a link no narrow terminal holds.
-    fn with_a_link() -> Vec<String> {
+    /// A link no narrow terminal holds on a line.
+    fn link() -> String {
+        format!("https://example.org/{}", "a-long-path/".repeat(12))
+    }
+
+    /// A record that ends with words no narrow terminal holds on a line,
+    /// one in each kind of piece: a listed item, a row's name, and a
+    /// paragraph as far in as a line is set, in letters two cells wide.
+    fn with_wide_words() -> Vec<String> {
         let mut written = lines(WRITTEN_SO);
-        written.push(format!(
-            "    - Read https://example.org/{} before the sitting.",
-            "a-long-path/".repeat(12)
-        ));
+        written.extend([
+            format!("    - Read {} before the sitting.", link()),
+            format!("  {}  [QWERTY]", link()),
+            format!(
+                "{}See {} first.",
+                " ".repeat(DEEPEST),
+                "\u{6f22}\u{5b57}".repeat(40)
+            ),
+        ]);
         written
     }
 
+    /// Every width a terminal is opened at, and some no one would.
+    const WIDTHS: [usize; 8] = [8, 20, 40, 60, 80, 100, 140, 200];
+
     #[test]
     fn a_record_fits_every_width_a_terminal_is_opened_at() {
-        let written = with_a_link();
-        for cells in [20, 40, 60, 80, 100, 140] {
+        let written = with_wide_words();
+        for cells in WIDTHS {
             let set_so = set(&written, Room::Cells(cells)).join("\n");
             assert_eq!(
                 layout::overrun(&set_so, Room::Cells(cells)),
@@ -290,8 +342,8 @@ quests queued; 31 in 14 quests on the bench or someday, kept for later on purpos
 
     #[test]
     fn every_letter_of_the_record_is_said_at_every_width() {
-        let written = with_a_link();
-        for cells in [20, 40, 60, 80, 100, 140] {
+        let written = with_wide_words();
+        for cells in WIDTHS {
             let set_so = set(&written, Room::Cells(cells));
             assert_eq!(letters(&set_so), letters(&written), "{cells}");
             // The kit's mark for a word it cut to fit.
@@ -303,12 +355,43 @@ quests queued; 31 in 14 quests on the bench or someday, kept for later on purpos
     fn a_word_wider_than_its_line_is_broken_and_none_of_it_dropped() {
         assert_eq!(fitted("see abcdefgh now", 3), "see abc def gh now");
         assert_eq!(fitted("as written", 7), "as written");
-        // Marks that take no cell stay with the letter they sit on.
+    }
+
+    #[test]
+    fn a_broken_word_is_measured_as_the_kit_measures_it() {
+        // A sign and the mark that makes it a picture take two cells
+        // together, where each alone takes one and none.
+        let pictures = "\u{263a}\u{fe0f}".repeat(9);
+        // Marks that take no cell, more than a run holds.
         let marked = format!("ab{}cd", "\u{301}".repeat(1_000));
+        for (word, measure) in [
+            (pictures.as_str(), 4),
+            (marked.as_str(), 2),
+            ("abcdefgh", 1),
+        ] {
+            let broken = fitted(word, measure);
+            assert_eq!(broken.replace(' ', ""), word, "{measure}");
+            for run in broken.split(' ') {
+                assert!(layout::width(run) <= measure, "{run:?} at {measure}");
+                assert!(run.len() <= measure * BYTES_A_CELL, "{run:?} at {measure}");
+            }
+        }
         assert_eq!(
-            fitted(&marked, 2),
-            format!("ab{} cd", "\u{301}".repeat(1_000))
+            fitted(&pictures, 4).split(' ').count(),
+            5,
+            "two pictures a run"
         );
+    }
+
+    #[test]
+    fn a_line_far_in_keeps_its_words_in_a_narrow_room() {
+        let far = " ".repeat(DEEPEST);
+        let words = [format!("{far}far in")];
+        assert_eq!(set(&words, Room::Cells(8)), ["    far", "    in"]);
+        assert_eq!(set(&words, Room::Cells(40)), words);
+        let row = [format!("{far}name  [M]")];
+        assert_eq!(set(&row, Room::Cells(12)), ["      name", "        [M]"]);
+        assert_eq!(set(&row, Room::Cells(40)), row);
     }
 
     /// A line of words `wide` cells wide that ends no sentence.
@@ -341,8 +424,15 @@ quests queued; 31 in 14 quests on the bench or someday, kept for later on purpos
 
     #[test]
     fn a_line_under_one_that_ends_a_sentence_opens_its_own() {
-        let ended = [format!("{}.", full(97)), "Who is live was read".to_owned()];
-        assert_eq!(pieces(&ended).len(), 2, "{ended:?}");
+        for closes in ['.', '?', '!', ':'] {
+            let ended = [
+                format!("{}{closes}", full(97)),
+                "Who is live was read".to_owned(),
+            ];
+            assert_eq!(pieces(&ended).len(), 2, "{ended:?}");
+        }
+        let open = [format!("{},", full(97)), "who is live was read".to_owned()];
+        assert_eq!(pieces(&open).len(), 1, "{open:?}");
         // Under a listed item the inset says it carries on, whatever ends
         // the line before.
         let listed = [

@@ -28,7 +28,7 @@ mod setting;
 
 use std::env;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -96,24 +96,27 @@ fn state() -> Result<PathBuf, Failure> {
     })
 }
 
+/// Why the record at `path` isn't said, and what to type to learn more.
+fn unsaid(unread: Unread, path: &Path) -> Failure {
+    match unread {
+        Unread::Gone => Failure::new(
+            Exit::NotFound,
+            "no record of open work has come to this machine",
+        )
+        .because(format!("{} isn't there", path.display())),
+        Unread::Unfit(why) => Failure::new(Exit::BadInput, "the record kept can't be read")
+            .because(format!("{}: {why}", path.display())),
+        Unread::Failed(error) => Failure::new(Exit::Failed, "the record kept couldn't be read")
+            .because(format!("{}: {error}", path.display())),
+    }
+    .try_this(ASK_THE_PASS)
+}
+
 /// The record kept, by a clock that reads `now`, or why there's none to
 /// say.
 fn kept(now: u64) -> Result<Record, Failure> {
     let path = state()?.join(KEPT);
-    Record::read(&path, now).map_err(|unread| {
-        match unread {
-            Unread::Gone => Failure::new(
-                Exit::NotFound,
-                "no record of open work has come to this machine",
-            )
-            .because(format!("{} isn't there", path.display())),
-            Unread::Unfit(why) => Failure::new(Exit::BadInput, "the record kept can't be read")
-                .because(format!("{}: {why}", path.display())),
-            Unread::Failed(error) => Failure::new(Exit::Failed, "the record kept couldn't be read")
-                .because(format!("{}: {error}", path.display())),
-        }
-        .try_this(ASK_THE_PASS)
-    })
+    Record::read(&path, now).map_err(|unread| unsaid(unread, &path))
 }
 
 /// How long ago the record came, and whether one has come since.
@@ -129,10 +132,39 @@ fn came(record: &Record, now: u64) -> String {
     }
 }
 
-/// What's told beside the answer of a record that stopped coming.
-fn stopped(record: &Record, now: u64) -> String {
+/// The kit's mark for what's told of a record that stopped coming.
+const STOPPED_MARK: &str = "caution";
+
+/// What's told beside the answer of a record that stopped coming, and
+/// nothing of one that hasn't.
+fn stopped(record: &Record, now: u64) -> Option<String> {
     let ago = time::span(now.saturating_sub(record.came));
-    format!("no whole record of open work has come in {ago}, so what this says may no longer be so")
+    record.stopped(now).then(|| {
+        format!(
+            "no whole record of open work has come in {ago}, so what this says may no longer be so"
+        )
+    })
+}
+
+/// The lines `show` says of a record, its opening, or `list`, all of it.
+fn asked(record: &Record, whole: bool) -> &[String] {
+    if whole {
+        record.lines.as_slice()
+    } else {
+        record.opening()
+    }
+}
+
+/// How the run ends once the answer was written, or couldn't be.
+fn ended(written: io::Result<()>) -> Result<(), Failure> {
+    written.or_else(|error| match error.kind() {
+        // A reader that stopped early, as `head` does, ends the answer.
+        io::ErrorKind::BrokenPipe => Ok(()),
+        _ => {
+            Err(Failure::new(Exit::Failed, "the record couldn't be said")
+                .because(error.to_string()))
+        }
+    })
 }
 
 /// Lines of the record for a person: set to the room, then when it came.
@@ -184,27 +216,17 @@ fn main() -> ExitCode {
         };
         let now = now();
         let record = kept(now)?;
-        let lines = if whole {
-            record.lines.as_slice()
-        } else {
-            record.opening()
-        };
-        let written = if context.format().is_json() {
+        let lines = asked(&record, whole);
+        ended(if context.format().is_json() {
             context.answer(&answered(schema, &record, lines, now))
         } else {
-            if record.stopped(now) {
+            if let Some(stopped) = stopped(&record, now) {
                 // The answer's last line says so too, and a reader such as
                 // `grep` or `head` drops that one. Where stderr is shut
                 // the answer is still owed.
-                let _ = context.tell("!", "warning", &stopped(&record, now));
+                let _ = context.tell(STOPPED_MARK, "warning", &stopped);
             }
             context.say(&said(&record, lines, now, context))
-        };
-        written.or_else(|error| match error.kind() {
-            // A reader that stopped early, as `head` does, ends the answer.
-            io::ErrorKind::BrokenPipe => Ok(()),
-            _ => Err(Failure::new(Exit::Failed, "the record couldn't be said")
-                .because(error.to_string())),
         })
     })
 }
@@ -241,9 +263,61 @@ mod tests {
     #[test]
     fn a_record_that_stopped_coming_is_told_beside_the_answer() {
         assert_eq!(
-            stopped(&record(1_000), 1_000 + 3 * 60 * 60),
-            "no whole record of open work has come in 3 h, so what this says may no longer be so"
+            stopped(&record(1_000), 1_000 + 3 * 60 * 60).as_deref(),
+            Some(
+                "no whole record of open work has come in 3 h, so what this says may no longer \
+                 be so"
+            )
         );
+        assert_eq!(stopped(&record(1_000), 1_840), None);
+    }
+
+    #[test]
+    fn the_mark_a_stopped_record_is_told_under_is_one_the_kit_holds() {
+        assert_eq!(terminal_kit::Pen::plain().mark(STOPPED_MARK), "!");
+    }
+
+    #[test]
+    fn show_says_the_opening_and_list_the_whole() {
+        let mut record = record(0);
+        record.lines.extend(
+            [
+                "",
+                "1. WHAT YOU TYPE IN: 57 items in 24 quests",
+                "",
+                "  A Quest",
+            ]
+            .map(str::to_owned),
+        );
+        assert_eq!(asked(&record, false), &record.lines[..3]);
+        assert_eq!(asked(&record, true), record.lines.as_slice());
+    }
+
+    #[test]
+    fn a_reader_that_stops_early_ends_the_answer() {
+        assert_eq!(ended(Err(io::ErrorKind::BrokenPipe.into())), Ok(()));
+        assert_eq!(ended(Ok(())), Ok(()));
+        let full = ended(Err(io::ErrorKind::StorageFull.into())).expect_err("a full disk fails");
+        assert_eq!(full.exit, Exit::Failed);
+    }
+
+    #[test]
+    fn every_record_unsaid_names_the_pass_that_says_why() {
+        let path = Path::new("/state/open-work-page/open-work.txt");
+        for (unread, exit) in [
+            (Unread::Gone, Exit::NotFound),
+            (Unread::Unfit("it is no plain file"), Exit::BadInput),
+            (
+                Unread::Failed(io::ErrorKind::PermissionDenied.into()),
+                Exit::Failed,
+            ),
+        ] {
+            let failure = unsaid(unread, path);
+            assert_eq!(failure.exit, exit);
+            assert_eq!(failure.then.as_deref(), Some(ASK_THE_PASS), "{exit:?}");
+            let why = failure.why.unwrap_or_default();
+            assert!(why.starts_with("/state/open-work-page/"), "{why}");
+        }
     }
 
     #[test]

@@ -237,26 +237,50 @@ mod tests {
         assert!(!record.stopped(1_000 - AHEAD), "by a clock behind it");
     }
 
+    /// The program that lays the record as a page and keeps it.
+    const PAGE: &str = include_str!("../../open-work-page.py");
+
     #[test]
-    fn what_show_says_is_how_list_opens() {
-        let record = Record::of(WHOLE, 0).expect("it ends as a whole record does");
-        let opening = record.opening();
-        assert!(record.lines.starts_with(opening), "{opening:?}");
-        assert_eq!(opening.len(), 5, "{opening:?}");
-        assert_eq!(record.lines.len(), 10, "{:?}", record.lines);
+    fn the_record_is_read_by_the_bounds_its_page_reads_it_by() {
+        for (bound, written) in [
+            (MOST_READ, "MOST_READ = 1024 * 1024"),
+            (STOPPED, "STOPPED = 2 * 60 * 60"),
+            (AHEAD, "AHEAD = 10 * 60"),
+            (EARLIEST, "EARLIEST = 1_577_836_800"),
+        ] {
+            assert!(PAGE.lines().any(|line| line == written), "{written}");
+            let (_, figures) = written.split_once(" = ").expect("a name and its bound");
+            let product: u64 = figures
+                .split(" * ")
+                .map(|figure| figure.replace('_', "").parse::<u64>().expect("a figure"))
+                .product();
+            assert_eq!(bound, product, "{written}");
+        }
+        let ends = format!("ENDS = b\"{ENDS}\\n\"");
+        assert!(PAGE.lines().any(|line| line == ends), "{ends}");
     }
 
     /// A time records come at, and a clock a minute past it.
     const CAME: u64 = 1_796_000_000;
     const NOW: u64 = CAME + 60;
 
-    /// An empty folder of this test's own, under the system's.
-    fn folder(test: &str) -> PathBuf {
-        let folder = env::temp_dir().join(format!("open-work-{}-{test}", process::id()));
-        // One a run before left is in the way; none there is as wanted.
-        let _ = fs::remove_dir_all(&folder);
-        fs::create_dir_all(&folder).expect("a folder under the system's can be made");
-        folder
+    /// An empty folder of one test's own, under the system's, gone when
+    /// the test is done with it.
+    struct Folder(PathBuf);
+
+    impl Folder {
+        fn of(test: &str) -> Self {
+            let folder = env::temp_dir().join(format!("open-work-{}-{test}", process::id()));
+            fs::create_dir_all(&folder).expect("a folder under the system's can be made");
+            Self(folder)
+        }
+    }
+
+    impl Drop for Folder {
+        fn drop(&mut self) {
+            // One that can't be removed is the system's to clear.
+            let _ = fs::remove_dir_all(&self.0);
+        }
     }
 
     /// A file holding `words` there, dated `came`.
@@ -281,8 +305,8 @@ mod tests {
 
     #[test]
     fn a_kept_record_is_read_with_the_time_it_came() {
-        let folder = folder("whole");
-        let path = kept(&folder, WHOLE.as_bytes(), CAME);
+        let folder = Folder::of("whole");
+        let path = kept(&folder.0, WHOLE.as_bytes(), CAME);
         let record = Record::read(&path, NOW).expect("a whole record is read");
         assert_eq!(record.came, CAME);
         assert_eq!(record.lines.len(), 10, "{:?}", record.lines);
@@ -290,16 +314,16 @@ mod tests {
 
     #[test]
     fn no_record_there_is_none_come() {
-        let folder = folder("gone");
-        let read = Record::read(&folder.join("open-work.txt"), NOW);
+        let folder = Folder::of("gone");
+        let read = Record::read(&folder.0.join("open-work.txt"), NOW);
         assert!(matches!(read, Err(Unread::Gone)), "{read:?}");
     }
 
     #[test]
     fn a_link_to_a_record_is_not_read() {
-        let folder = folder("link");
-        let whole = kept(&folder, WHOLE.as_bytes(), CAME);
-        let link = folder.join("link.txt");
+        let folder = Folder::of("link");
+        let whole = kept(&folder.0, WHOLE.as_bytes(), CAME);
+        let link = folder.0.join("link.txt");
         std::os::unix::fs::symlink(&whole, &link).expect("a link there can be made");
         assert_eq!(
             unfit(&link),
@@ -309,48 +333,48 @@ mod tests {
 
     #[test]
     fn a_folder_is_no_record() {
-        let folder = folder("folder");
-        assert_eq!(unfit(&folder), "it is no plain file");
+        let folder = Folder::of("folder");
+        assert_eq!(unfit(&folder.0), "it is no plain file");
     }
 
     #[test]
     fn a_file_is_read_as_far_as_a_record_runs_and_no_further() {
-        let folder = folder("size");
+        let folder = Folder::of("size");
         let most = usize::try_from(MOST_READ).expect("a record's size is a size");
         let ends = format!("\n{ENDS}\n");
         let mut words = vec![b'a'; most - ends.len()];
         words.extend_from_slice(ends.as_bytes());
-        let path = kept(&folder, &words, CAME);
+        let path = kept(&folder.0, &words, CAME);
         let record = Record::read(&path, NOW).expect("a record of the most bytes is read");
         assert_eq!(record.lines.len(), 1, "one line of the letter");
         words.insert(0, b'a');
-        let path = kept(&folder, &words, CAME);
+        let path = kept(&folder.0, &words, CAME);
         assert_eq!(unfit(&path), "it is larger than a record of open work is");
     }
 
     #[test]
     fn a_file_that_does_not_end_whole_is_no_record() {
-        let folder = folder("cut");
-        let path = kept(&folder, b"OPEN WORK\n", CAME);
+        let folder = Folder::of("cut");
+        let path = kept(&folder.0, b"OPEN WORK\n", CAME);
         assert_eq!(unfit(&path), "it does not end as a whole record does");
     }
 
     #[test]
     fn a_record_dated_ahead_of_the_clock_is_turned_away() {
-        let folder = folder("ahead");
-        let path = kept(&folder, WHOLE.as_bytes(), NOW + AHEAD);
+        let folder = Folder::of("ahead");
+        let path = kept(&folder.0, WHOLE.as_bytes(), NOW + AHEAD);
         let record = Record::read(&path, NOW).expect("one ten minutes ahead is read");
         assert!(!record.stopped(NOW), "it has just come");
-        let path = kept(&folder, WHOLE.as_bytes(), NOW + AHEAD + 1);
+        let path = kept(&folder.0, WHOLE.as_bytes(), NOW + AHEAD + 1);
         assert_eq!(unfit(&path), "it is dated ahead of this machine's clock");
     }
 
     #[test]
     fn a_record_dated_before_any_came_is_turned_away() {
-        let folder = folder("early");
-        let path = kept(&folder, WHOLE.as_bytes(), EARLIEST);
+        let folder = Folder::of("early");
+        let path = kept(&folder.0, WHOLE.as_bytes(), EARLIEST);
         assert!(Record::read(&path, NOW).is_ok(), "the first second is read");
-        let path = kept(&folder, WHOLE.as_bytes(), EARLIEST - 1);
+        let path = kept(&folder.0, WHOLE.as_bytes(), EARLIEST - 1);
         assert_eq!(unfit(&path), "it is dated before any record came");
     }
 }
