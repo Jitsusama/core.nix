@@ -7942,7 +7942,7 @@ impl Exchange {
                 whole.insert(id.clone());
             }
             let mut changed: BTreeSet<String> = scanned.into_iter().collect();
-            let ledger = self.sent_held(&ledgers, &id, ledger, &mut changed)?;
+            let ledger = self.entered_ahead(&ledgers, &id, ledger, &mut changed)?;
             changed.extend(self.unsaid.remove(&id).unwrap_or_default());
             changed.extend(self.moved_since_looked(&id, &ledger));
             self.looked_to_the_end(&id, &changed);
@@ -8638,6 +8638,14 @@ impl Exchange {
         // quest would be hundreds at each link.
         if keeper {
             self.kept_said(id, &home, &late);
+            // Owed to the next look, which enters what the disk
+            // holds of each: a scan finds one written again under
+            // its size and time as it was, and nothing else would
+            // hash it again, since that machine asks for no file it
+            // isn't told of.
+            if let (false, Some(keeper)) = (late.is_empty(), self.untaken.keeper.as_mut()) {
+                keeper.late.entry(id.to_owned()).or_default().extend(late);
+            }
             return said;
         }
         // Given to write and taken back before a look stood, they stay
@@ -8679,6 +8687,77 @@ impl Exchange {
             );
         }
         said
+    }
+
+    /// Quest `id`'s ledger as this look says it, `ledger` with two
+    /// things entered ahead of what is said: that a worker holds
+    /// what it sent here ([`Self::sent_held`]), and what the disk
+    /// holds of each file the last look left home from the machine
+    /// that keeps copies as parted from its state
+    /// ([`Self::late_entered`]). Each names in `changed` what this
+    /// look says for it.
+    fn entered_ahead(
+        &mut self,
+        ledgers: &Ledgers,
+        id: &str,
+        ledger: Arc<Ledger>,
+        changed: &mut BTreeSet<String>,
+    ) -> io::Result<Arc<Ledger>> {
+        let ledger = self.sent_held(ledgers, id, ledger, changed)?;
+        self.late_entered(ledgers, id, ledger, changed)
+    }
+
+    /// Enters in quest `id`'s ledger what the disk holds of each file
+    /// the last look left home from the machine that keeps copies as
+    /// parted from what the ledger held of it
+    /// ([`said_as_it_stands`]), hashing each whatever its size and
+    /// time say, and names each in `changed` so this look judges it
+    /// again: one written again is said as the disk holds it, and
+    /// one come back to what the ledger held is said as it was. One
+    /// that can't be read now is left as it is held, and stays home
+    /// as any such file does. Where the ledger can't be held or kept
+    /// they wait for the next look, and where the quest is shared no
+    /// longer they are let go.
+    fn late_entered(
+        &mut self,
+        ledgers: &Ledgers,
+        id: &str,
+        ledger: Arc<Ledger>,
+        changed: &mut BTreeSet<String>,
+    ) -> io::Result<Arc<Ledger>> {
+        let late = (self.untaken.keeper.as_mut()).and_then(|keeper| keeper.late.remove(id));
+        let Some(late) = late else {
+            return Ok(ledger);
+        };
+        let enter = || -> io::Result<Option<Arc<Ledger>>> {
+            let mut held = ledgers.hold(id)?;
+            if !ledgers.shares(id) {
+                return Ok(None);
+            }
+            let quest = self.quest(id, &held.ledger);
+            let mut entered = false;
+            for shared in late.iter().filter_map(|key| shared_of(key)) {
+                let sight = held.ledger.rescan_one(&quest, &shared, &self.machine);
+                entered |= !matches!(sight, Ok(Sight::Same) | Err(_));
+            }
+            if entered {
+                held.keep()?;
+            }
+            Ok(Some(Arc::new(held.ledger)))
+        };
+        match enter() {
+            Ok(Some(kept)) => {
+                changed.extend(late);
+                Ok(kept)
+            }
+            Ok(None) => Ok(ledger),
+            Err(error) => {
+                if let Some(keeper) = self.untaken.keeper.as_mut() {
+                    keeper.late.insert(id.to_owned(), late);
+                }
+                Err(error)
+            }
+        }
     }
 
     /// Enters in quest `id`'s ledger that the other end, a worker, holds
@@ -13110,6 +13189,11 @@ struct Keeper {
     asked: bool,
     /// That a file a view reads by its name stayed home from it.
     kept: bool,
+    /// The files of each quest that a look left home from it as
+    /// parted from what the ledger holds of them
+    /// ([`said_as_it_stands`]), for the next look to enter as the
+    /// disk holds them ([`Exchange::late_entered`]).
+    late: BTreeMap<String, BTreeSet<String>>,
 }
 
 /// What the log is told the first time on a link that a file an open
@@ -22975,9 +23059,13 @@ mod tests {
         assert!(
             matches!(
                 wanted(&mut near, AGAIN, None).as_slice(),
-                [Say::File { body: None, .. }]
+                [Say::File {
+                    body: None,
+                    state: State { hash: None, .. },
+                    ..
+                }]
             ),
-            "and an ask for it is answered that it is gone"
+            "and an ask for it is answered that it is gone, at no hash"
         );
     }
 
@@ -23251,10 +23339,16 @@ mod tests {
             "the plan stays home until a look enters what the disk holds"
         );
         let lines = crate::lines::said();
+        let kept = |lines: &[String]| {
+            let mut all = lines.iter();
+            all.any(|line| line.contains("stays home from wren"))
+        };
         assert!(
-            !lines[before..]
-                .iter()
-                .any(|line| line.contains("stays home from wren")),
+            kept(&lines[..before]),
+            "the link before it said the plan kept for what it held"
+        );
+        assert!(
+            !kept(&lines[before..]),
             "and is none of those the log says are kept for what they hold"
         );
     }

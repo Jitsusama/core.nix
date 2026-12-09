@@ -3765,8 +3765,10 @@ Three seams shape a link:
   link`. A look says a file by what the ledger holds of it, so
   one deleted or written again since the ledger entered it stays
   home until a look has entered what the disk holds: no hash is
-  said of a text no look judged. An ask for one gone is answered
-  that it is gone.
+  said of a text no look judged. The next look of its quest
+  enters it, hashing the file whatever its size and time say,
+  and says it then. An ask for one gone is answered that it is
+  gone.
   Nothing else of a quest is sent or named: no attachment,
   the daily files of a journey among them, no file in a folder under
   those four, nothing of its scratch, no folder of scratch and no
@@ -3775,7 +3777,8 @@ Three seams shape a link:
   is withheld as from any worker, and it is named no machine a
   quest was given or that reaches one. A quest ended here is not
   stopped for what that end says of it or leaves unsaid: only
-  another end's word, or its naming the quest no longer, stops it.
+  another end stops it, by saying it ended there or by naming
+  it no longer.
   Nothing that end says of a quest
   is taken or kept, a file, a deletion or a quest it names, and the
   log says so once a link: `NAME, the machine that keeps copies of
