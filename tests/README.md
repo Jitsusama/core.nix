@@ -207,7 +207,9 @@ reader.
   whole
 - `rejoined.rs`: a window's join of a session on another machine, run
   again each time SSH drops after saying it reconnects, ending as the
-  join there ends, once the node says the session has, or on Ctrl+C
+  join there ends, once the node says the session has, or on Ctrl+C,
+  and the window that stays on a join that failed, joined again at
+  Return and closed at Ctrl+C or Ctrl+D
 - `room/`: the `mycelium` command run as a room's process, with no
   node's socket of its own and told a worker socket and its realm,
   that `tray_roomed.rs`, `tray_roomed_ends.rs`, `roomed_health.rs`,

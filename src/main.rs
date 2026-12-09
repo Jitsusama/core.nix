@@ -1016,7 +1016,10 @@ enum Action {
     /// 255 as a dropped link does, after saying `Reconnecting to MACHINE.`
     /// and waiting a second, then twice as long each time up to 30. It ends
     /// as the join there does, with its code; with 0 once this machine's
-    /// node says the session has ended; and with 130 on Ctrl+C.
+    /// node says the session has ended; and with 130 on Ctrl+C. A join
+    /// that fails on a session the node still lists keeps its window
+    /// where somebody is at it: Return joins again, and Ctrl+C or
+    /// Ctrl+D closes it, with 130.
     #[command(
         after_help = "Example:\n  mycelium attach --host work-attended \\\n    --session 01a1d045-d580-7000-8000-000000000000"
     )]

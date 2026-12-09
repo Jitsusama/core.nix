@@ -8,9 +8,9 @@
 //! with, but for one that failed, with somebody at it, whose session
 //! the node still lists running: that window stays, says which session
 //! it was and how its join ended, joins again at Return and closes at
-//! Ctrl+C, with the code Ctrl+C ends anything with, or by itself once
-//! the node says the session ended, with the code its join ended
-//! with. Two
+//! Ctrl+C or Ctrl+D, with the code Ctrl+C ends anything with, or by
+//! itself once the node says the session ended, with the code its
+//! join ended with. Two
 //! windows on sessions in rooms closed themselves on 2026-12-09, the
 //! sessions still running, and nothing was left to say which they had
 //! been.

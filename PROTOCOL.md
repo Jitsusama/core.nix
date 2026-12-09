@@ -10205,12 +10205,13 @@ and the code is neither 0 nor 130, it first asks this node's
 the session, and not as `ended` and not parked, it stays: it puts
 the terminal modes back, says `"TITLE" is still listed on MACHINE,
 and its join ended with CODE.`, each quote and backslash of the
-title behind a backslash, then `Return joins it again.` and `Ctrl+C or
-Ctrl+D closes this window.`, a line each and neither wider than 40
-columns, so what the keys do reads whole in a window however narrow and
-however long the names before them (on 9 December 2026 a window 76
-columns wide, its wrap left off by a join that was killed, showed a
-session's name and neither act, all being one line then). Each line
+title behind a backslash, then `Return joins it again.` and
+`Ctrl+C or Ctrl+D closes this window.`, a line each and neither
+wider than 40 columns, so what the keys do reads whole in a window
+however narrow and however long the names before them (on 9 December
+2026 a window 76 columns wide, its wrap left off by a join that was
+killed, showed a session's name and neither act, all being one line
+then). Each line
 it says at a terminal starts with a carriage return, since a join
 that was killed leaves the terminal going down at a new line and not
 back, and with an erase to the end of the row, so nothing a join
@@ -10232,7 +10233,8 @@ a window that stayed after its join was killed passed Ctrl+D over
 and closed at nothing but Ctrl+C). It hears
 keys from the
 moment the join has ended, dropping what was typed before, so
-Ctrl+C closes it in the 2 seconds before it says it stays too; a
+Ctrl+C or Ctrl+D closes it in the 2 seconds before it says it stays
+too; a
 Return typed then joins nothing. It exits with the code the join
 ended with once its terminal answers no more, unless the hang-up
 signal a terminal sends as it goes ends it first, which then is what
