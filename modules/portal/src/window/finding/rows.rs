@@ -23,6 +23,21 @@ impl<Out: Write> Window<Out> {
         self.finding.picked = Some(self.finding.choice.clone());
     }
 
+    /// The first and the last of the rows a key over the list takes:
+    /// those selected, which are selected no more, or the chosen row
+    /// and those after it that make `count`, as many as the list
+    /// still holds. None where the list has no row there.
+    pub(in crate::window) fn rows_taken(&mut self, count: u32) -> Option<(usize, usize)> {
+        let at = self.finding.choice.at();
+        let more = usize::try_from(count.saturating_sub(1)).unwrap_or(usize::MAX);
+        let (first, last) = match self.finding.picked.take() {
+            Some(from) => (from.at().min(at), from.at().max(at)),
+            None => (at, at.saturating_add(more)),
+        };
+        let held = self.finding.found.len();
+        (first < held).then(|| (first, last.min(held - 1)))
+    }
+
     /// Copies rows of the finder's list to his clipboard: those
     /// selected, the choice then going to the first of them, where
     /// his editor leaves the cursor once it has copied a selection,
@@ -36,18 +51,11 @@ impl<Out: Write> Window<Out> {
     /// The window's terminal couldn't be written to.
     pub(in crate::window) fn copies(&mut self, count: u32) -> io::Result<()> {
         let at = self.finding.choice.at();
-        let more = usize::try_from(count.saturating_sub(1)).unwrap_or(usize::MAX);
-        let (first, last) = match self.finding.picked.take() {
-            Some(from) => (from.at().min(at), from.at().max(at)),
-            None => (at, at.saturating_add(more)),
-        };
-        let found = &self.finding.found;
-        let last = last.min(found.len().saturating_sub(1));
-        let rows = found.get(first..=last).unwrap_or_default();
-        if rows.is_empty() {
+        let Some((first, last)) = self.rows_taken(count) else {
             self.modes.note = Some(vec!["no row to yank".to_owned()]);
             return Ok(());
-        }
+        };
+        let rows = self.finding.found.get(first..=last).unwrap_or_default();
         let mut text = String::new();
         for row in rows {
             text.push_str(&finder::reads(row));

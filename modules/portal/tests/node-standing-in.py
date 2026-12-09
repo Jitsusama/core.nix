@@ -16,7 +16,12 @@ to say and its finder a wait. Each cell says it last took a turn so long
 before this started, no two alike, so the finder has an order to lay them in
 and each row how long ago to say; a cell is one that changed where a window
 saw it before its turn, and the session of the one nobody has opened since spring has ended,
-so it has nothing to join. Once a file is there beside SOCKET, named as
+so it has nothing to join. A steer that closes a cell is answered as the node
+answers one it handed on, and a moment later every watch of cells still open
+is told that cell has gone, as a session that closed is no more among the
+node's cells; the one whose session ended is refused, the node holding
+nothing at its address. Every session works in a worktree but the
+steward's, which works in a folder. Once a file is there beside SOCKET, named as
 it is but ending .answered, Joel has answered that cell and none needs him,
 so a portal given no name has only where he was to go by. It serves until
 it's ended.
@@ -98,6 +103,15 @@ ASKS = "Which room does it run in?"
 SESSION = "session:id-"
 # The one cell whose session has ended, which so has nothing to join.
 ENDED = "OLDONE"
+# How long a cell told to close takes to end, in seconds: long enough that
+# the line is read, and pictured, saying it is closing before its row goes.
+ENDS = 6.0
+# The watches of cells still open, each with the id its watch was asked by,
+# and the addresses of the cells closed, which the node lists no more.
+WATCHING: list[tuple[socket.socket, object]] = []
+CLOSED: set[str] = set()
+# Where the one session that works outside a worktree does.
+FOLDERS = {"STEWRD": "/home/joel/notes"}
 # How long the cell that needs Joel has waited on him, which its row in the
 # finder says as "2 h" for the half hour after the check starts.
 WAITED = dt.timedelta(hours=2, minutes=30)
@@ -165,6 +179,7 @@ def cells(*, needing: bool) -> list[dict[str, object]]:
             "usage": {"last_turn": turned(address)},
         }
         for address, name, standing, quest in CELLS
+        if address not in CLOSED
     ]
 
 
@@ -206,10 +221,11 @@ def talks() -> list[dict[str, object]]:
     return records
 
 
-def presence(now: str) -> dict[str, object]:
-    """Give a session's presence: the three lines it keeps, the middle one as given."""
+def presence(now: str, address: str) -> dict[str, object]:
+    """Give a session's presence: the three lines it keeps, and where it works."""
     said = {"landed": LANDED, "now": now, "waitingOn": WAITS_ON}
-    return {"strip": {line: {"text": text} for line, text in said.items()}}
+    works = FOLDERS.get(address, f"/home/joel/core.nix/trees/{address.lower()}")
+    return {"strip": {line: {"text": text} for line, text in said.items()}, "cwd": works}
 
 
 def session(address: str, command: list[str]) -> dict[str, object]:
@@ -221,7 +237,7 @@ def session(address: str, command: list[str]) -> dict[str, object]:
         "held": f"h-{address}",
         "here": True,
         "attach": command,
-        "presence": presence(DOING.get(address, NOW[0])),
+        "presence": presence(DOING.get(address, NOW[0]), address),
     }
 
 
@@ -246,10 +262,15 @@ def lines() -> list[dict[str, object]]:
 
     One that has ended keeps none, and is listed by its key alone.
     """
+
+    def strip(address: str) -> dict[str, object]:
+        if address == ENDED:
+            return {}
+        kept = presence(DOING.get(address, NOW[0]), address)
+        return {"presence": {"strip": kept["strip"]}}
+
     return [
-        {"key": f"{SESSION}{address}", "kind": "session"}
-        | ({} if address == ENDED else {"presence": presence(DOING.get(address, NOW[0]))})
-        | events(address)
+        {"key": f"{SESSION}{address}", "kind": "session"} | strip(address) | events(address)
         for address, _, _, _ in CELLS
     ]
 
@@ -304,6 +325,10 @@ def answered(asked: dict[str, object], command: list[str], quiet: Path) -> dict[
         said |= {"records": lines() if kept else waits(needing=needing)}
     elif (asked.get("ask"), asked.get("kind")) == ("list", "murmur"):
         said |= {"records": murmurs(asked.get("fields"))}
+    elif asked.get("ask") == "steer" and asked.get("address") == ENDED:
+        said |= {"error": {"code": "not-found", "message": f"no session is at {ENDED}"}}
+    elif asked.get("ask") == "steer":
+        said |= {"steered": {"machine": MACHINE}}
     else:
         said |= {"error": "not here"}
     return said
@@ -313,10 +338,22 @@ def moved(stream: socket.socket, asked: dict[str, object]) -> None:
     """Tell a watch of sessions that what each does now has moved, if it is still open."""
     keys = asked.get("keys")
     watched = keys if isinstance(keys, list) else []
-    changed = [{"key": key, "presence": presence(NOW[1])} for key in watched]
+    changed = [
+        {"key": key, "presence": presence(NOW[1], str(key).removeprefix(SESSION))}
+        for key in watched
+    ]
     said = {"id": asked.get("id"), "changed": changed}
     with contextlib.suppress(OSError):
         stream.sendall((json.dumps(said) + "\n").encode())
+
+
+def closed(address: str) -> None:
+    """Tell every watch of cells still open that the cell at this address has gone."""
+    CLOSED.add(address)
+    for stream, watch in WATCHING:
+        said = {"id": watch, "gone": [f"cell:{address}"]}
+        with contextlib.suppress(OSError):
+            stream.sendall((json.dumps(said) + "\n").encode())
 
 
 def serve(stream: socket.socket, command: list[str], quiet: Path) -> None:
@@ -330,6 +367,12 @@ def serve(stream: socket.socket, command: list[str], quiet: Path) -> None:
                 later = threading.Timer(MOVES, moved, args=(stream, asked))
                 later.daemon = True
                 later.start()
+            if (asked.get("ask"), asked.get("kind")) == ("watch", "cell"):
+                WATCHING.append((stream, asked.get("id")))
+            if "steered" in said:
+                ends = threading.Timer(ENDS, closed, args=(str(asked.get("address")),))
+                ends.daemon = True
+                ends.start()
 
 
 def main() -> None:

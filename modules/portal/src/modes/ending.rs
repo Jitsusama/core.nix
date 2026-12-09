@@ -1,0 +1,213 @@
+//! Ending the cells among rows of the finder's list, as his editor
+//! deletes whole lines of a buffer: `dd` takes the chosen row, or as
+//! many as the count before it, and `d` the rows `V` selected. Nothing
+//! is closed by either: the window asks first, once, on its line, and
+//! only the next key pressed answers. Return closes what was asked
+//! about; Escape keeps it and does nothing else; any other key keeps
+//! it too and does what it always does. The ask stands only while the
+//! list has the keys and its line is still what the line says, so
+//! Return never closes a cell under words that ask something else.
+//! `u` brings nothing back yet, and says so in words that can't be
+//! read as a close that failed.
+
+use std::time::Instant;
+
+use crossterm::event::{KeyCode, KeyEvent};
+
+use super::{Does, Mode, Modes, Pressed, parts};
+
+impl Modes {
+    /// Has the window ask whether to close cells among the finder's
+    /// rows: those selected, which ends the selection, or the chosen
+    /// one and as many after it as make the count.
+    pub(super) fn ends(&mut self, count: Option<u32>) -> Vec<Does> {
+        self.rows = false;
+        vec![Does::End(count.unwrap_or(1))]
+    }
+
+    /// Asks on the line, in `asks`, whether to close the cells the
+    /// window names there, until his next key. Nothing is asked
+    /// unless the finder's list has the keys: only a key of its own
+    /// asks, and only there is Return the answer.
+    pub fn asks_to_end(&mut self, asks: &[&str]) {
+        if matches!(self.mode, Mode::Listed(_)) {
+            let asks = parts(asks);
+            self.note = Some(asks.clone());
+            self.ending = Some(asks);
+        }
+    }
+
+    /// Whether the line still asks whether to close cells.
+    pub fn asks_an_end(&self) -> bool {
+        matches!(self.mode, Mode::Listed(_)) && self.ending.is_some() && self.note == self.ending
+    }
+
+    /// What the key pressed next after an ask does, where `asked`
+    /// says the ask still stood: Return closes, held on it doing no
+    /// more, and Escape keeps. None for any other key, and for every
+    /// key with nothing asked, which the list then takes as its own.
+    pub(super) fn answers_an_end(
+        &mut self,
+        asked: bool,
+        key: &KeyEvent,
+        now: Instant,
+    ) -> Option<Vec<Does>> {
+        if !asked {
+            return None;
+        }
+        match key.code {
+            KeyCode::Enter => {
+                self.note = None;
+                self.asked = Some((KeyCode::Enter, now, Pressed::Once));
+                Some(vec![Does::Close])
+            }
+            KeyCode::Esc => {
+                self.note = None;
+                Some(Vec::new())
+            }
+            _ => None,
+        }
+    }
+
+    /// `u` over the finder's list: no cell closed is brought back by
+    /// it yet, said so that it never reads as a close that failed.
+    pub(super) fn brings_nothing_back(&mut self) -> Vec<Does> {
+        let unbuilt = "u can't bring a closed cell back yet";
+        self.note = Some(parts(&[unbuilt, "the launcher's :reopen can"]));
+        Vec::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::slice::from_ref;
+
+    use crossterm::event::{Event, KeyEventKind};
+
+    use super::super::Step;
+    use super::super::rows::tests::over_the_list;
+    use super::super::tests::{letter, noted, pi};
+    use super::*;
+    use crate::pressed::{NONE, key, pressed};
+
+    const ASKS: [&str; 4] = [
+        "close Gate on a Room?",
+        "its worktree and branch stay",
+        "Return closes it",
+        "Escape keeps it",
+    ];
+
+    /// The list's keys with the line asking whether to close a cell.
+    fn asked() -> Modes {
+        let mut modes = over_the_list();
+        modes.asks_to_end(&ASKS);
+        assert!(modes.asks_an_end(), "nothing is asked");
+        assert_eq!(noted(&modes), ASKS, "the line doesn't ask it");
+        modes
+    }
+
+    #[test]
+    fn d_d_asks_to_end_the_chosen_row_or_a_count_of_rows_and_closes_nothing() {
+        let mut modes = over_the_list();
+        // The first d waits for the second, and the line says so.
+        assert_eq!(pressed(&mut modes, &[letter('d')]), []);
+        assert_eq!(noted(&modes), ["d"]);
+        assert_eq!(pressed(&mut modes, &[letter('d')]), [Does::End(1)]);
+        assert!(!modes.asks_an_end(), "the keys asked before the window");
+        // A count before it is that many rows, from the chosen one.
+        assert_eq!(pressed(&mut modes, &[letter('3'), letter('d')]), []);
+        assert_eq!(noted(&modes), ["3d"]);
+        assert_eq!(pressed(&mut modes, &[letter('d')]), [Does::End(3)]);
+        // A d whose pair never comes ends nothing: another key after
+        // it is said not to be here, and Escape lets it go.
+        assert_eq!(pressed(&mut modes, &[letter('d'), letter('j')]), []);
+        assert_eq!(noted(&modes), ["d j not here", "i types", ":q closes"]);
+        let let_go = [letter('d'), key(KeyCode::Esc, NONE), letter('d')];
+        assert_eq!(pressed(&mut modes, &let_go), []);
+        assert_eq!(noted(&modes), ["d"], "Escape kept the first d waiting");
+    }
+
+    #[test]
+    fn d_over_rows_selected_asks_to_end_them_and_ends_the_selection() {
+        let mut modes = over_the_list();
+        assert_eq!(pressed(&mut modes, &[letter('V')]), [Does::Pick]);
+        let down = [Does::Choose(Step::By(1))];
+        assert_eq!(pressed(&mut modes, &[letter('j')]), down);
+        // One d takes them, with no second to wait for.
+        assert_eq!(pressed(&mut modes, &[letter('d')]), [Does::End(1)]);
+        assert!(!modes.selects_rows(), "the selection outlived its d");
+    }
+
+    #[test]
+    fn return_alone_closes_what_the_line_asks_about_and_only_as_the_next_key() {
+        let mut modes = asked();
+        let enter = key(KeyCode::Enter, NONE);
+        // The d that asked is let go, which is no key pressed.
+        let Event::Key(mut let_go) = letter('d') else {
+            panic!("a letter is a key");
+        };
+        let_go.kind = KeyEventKind::Release;
+        assert_eq!(modes.take(&Event::Key(let_go), pi(), Instant::now()), []);
+        assert!(modes.asks_an_end(), "a key let go answered the ask");
+        assert_eq!(pressed(&mut modes, from_ref(&enter)), [Does::Close]);
+        assert!(!modes.asks_an_end(), "the ask outlived its answer");
+        assert_eq!(noted(&modes), [""; 0], "the line asks it still");
+        // Escape keeps the cell, and Return after it is the list's.
+        let mut modes = asked();
+        assert_eq!(pressed(&mut modes, &[key(KeyCode::Esc, NONE)]), []);
+        assert!(!modes.asks_an_end(), "Escape left it asked");
+        assert_eq!(noted(&modes), [""; 0], "the line asks it still");
+        assert_eq!(pressed(&mut modes, from_ref(&enter)), [Does::Open]);
+        // Any other key keeps it too, and does what it always does.
+        let mut modes = asked();
+        let down = [Does::Choose(Step::By(1))];
+        assert_eq!(pressed(&mut modes, &[letter('j')]), down);
+        assert!(!modes.asks_an_end(), "a key that moved left it asked");
+        assert_eq!(pressed(&mut modes, from_ref(&enter)), [Does::Open]);
+    }
+
+    #[test]
+    fn escape_at_an_ask_keeps_the_rows_selected_before_it() {
+        let mut modes = over_the_list();
+        assert_eq!(pressed(&mut modes, &[letter('V')]), [Does::Pick]);
+        modes.asks_to_end(&ASKS);
+        assert_eq!(pressed(&mut modes, &[key(KeyCode::Esc, NONE)]), []);
+        assert!(modes.selects_rows(), "Escape answered and ended more");
+    }
+
+    #[test]
+    fn an_ask_stands_only_while_the_list_has_the_keys_and_the_line_says_it() {
+        // Words that take the line's place take the ask with them.
+        let mut modes = asked();
+        modes.note = Some(vec!["can't open Gate on a Room".to_owned()]);
+        assert!(!modes.asks_an_end(), "asked under other words");
+        let enter = key(KeyCode::Enter, NONE);
+        assert_eq!(pressed(&mut modes, from_ref(&enter)), [Does::Open]);
+        // So does the finder put away, and one asked of no list.
+        let mut modes = asked();
+        modes.stand(&["can't open Gate on a Room"]);
+        assert!(!modes.asks_an_end(), "asked with no list");
+        modes.asks_to_end(&ASKS);
+        assert!(!modes.asks_an_end(), "asked where Return isn't its answer");
+        assert_eq!(noted(&modes), ["can't open Gate on a Room"]);
+    }
+
+    #[test]
+    fn u_says_no_closed_cell_is_brought_back_yet_and_asks_for_nothing() {
+        let mut modes = over_the_list();
+        assert_eq!(pressed(&mut modes, &[letter('u')]), []);
+        let said = noted(&modes).join(" ");
+        assert_eq!(
+            noted(&modes),
+            [
+                "u can't bring a closed cell back yet",
+                "the launcher's :reopen can"
+            ]
+        );
+        // It answers a close that went through, so it never says one
+        // didn't: no word of it reads as failure.
+        for failed in ["fail", "couldn't close", "not closed", "nothing"] {
+            assert!(!said.contains(failed), "it reads as a failed close: {said}");
+        }
+    }
+}

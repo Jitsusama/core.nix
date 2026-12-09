@@ -6,7 +6,9 @@
 //! record, held open while the finder's choice rests on its cell, and
 //! a watch of its `said` kind, what he said to cells through it, and
 //! its `murmur` kind listed, what its cells murmured, with the
-//! sessions' lines where a search reads both.
+//! sessions' lines where a search reads both. One thing alone is told
+//! it rather than asked of it: the steer that closes a session, his
+//! launcher's Close, for a cell Joel said to close (`close`).
 //! Nothing is polled: the node says each cell that moved as it moves,
 //! and the portal mends what it holds (daemon-serve's `watch`).
 
@@ -248,6 +250,35 @@ pub fn session(node: &Node, id: &str) -> Result<Value, Failure> {
             Failure::new(Exit::NotFound, "the node holds no session for that cell")
                 .because(format!("it answered nothing for session {id}"))
                 .try_this("mycelium sessions")
+        })
+}
+
+/// Has the node close the session at `address`, as Joel: the steer
+/// his launcher's Close sends (modules/agents/src/acts.rs), which the
+/// node hands only to that session and its harness takes only from
+/// him. The node's yes is that it was handed on; the session ends
+/// its turn and itself after, and its cell goes from the node's
+/// cells once it has.
+///
+/// # Errors
+///
+/// Unavailable, 69, where the node doesn't answer in time, which
+/// isn't that it handed nothing on: asked and unanswered, it may
+/// have. Refused, 77, where it answers that it won't, in its words.
+pub fn close(node: &Node, address: &str) -> Result<(), Failure> {
+    let address = address.to_uppercase();
+    let steer = json!({"act": "close", "from": "joel"});
+    let ask = json!({"id": 2, "ask": "steer", "address": address, "steer": steer});
+    asked(node, &ask)
+        .map_err(|why| unavailable(node, &why))?
+        .map(|_| ())
+        .map_err(|refused| {
+            Failure::new(
+                Exit::Refused,
+                format!("the node refused to close {address}"),
+            )
+            .because(format!("it answered: {}", reason(&refused)))
+            .try_this("mycelium sessions")
         })
 }
 
