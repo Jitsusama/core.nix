@@ -9906,7 +9906,7 @@ fn held_roomed(worker: &Path, realm: &str, only: Option<&str>) -> io::Result<()>
 /// nothing of the hold this process runs in, for a process named a
 /// worker socket and told no hold of its own ([`hold::HELD_SAID`]):
 /// a notice sends such a reader to the first record printed for its
-/// hold, which is then another's, so it is told in the words
+/// hold, which may then be another's, so it is told in the words
 /// [`held_roomed`] says where its node answers none. A socket was
 /// named to ask where `socket_named`; the process is held in the
 /// realm asked where `held`, and then a socket stands where that
