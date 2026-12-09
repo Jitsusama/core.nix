@@ -661,6 +661,11 @@ Scope {
     // follows to list the words as refused, which reads as an answer come. So whoever
     // marked a key as waiting on this place ends the mark here, with nothing called late,
     // and holds no key for an answer that isn't on its way till the daemon's next hello.
+    // A daemon that refuses, answering with an error, leaves the ask as unanswered as one
+    // that went: its refusal is no answer come late. An ask the link refuses at once, its
+    // wire gone already, says nothing: it was never out, so nobody waits on it, and said
+    // there, it was said from inside the launcher's own weighing of a key and its listing,
+    // at every key and refresh while the daemon was down (a council, 2026-12-08).
     signal leftUnanswered
     // How many asks for words typed inside a row were made or ended, which tells the last.
     // Counted in place, so no binding a listing runs inside is made again by a count.
@@ -692,8 +697,11 @@ Scope {
                 askedAt = Date.now();
             const ask = { ask: "search", place: ready.place, words: words };
             const ending = searchesEnded;
+            // Whether the answer comes inside the asking itself, the link's wire gone.
+            let atOnce = true;
             link.find(most > 0 ? Object.assign(ask, { most: most }) : ask,
-                answer => ready.answered(words, answer, ending, most));
+                answer => ready.answered(words, answer, ending, most, atOnce));
+            atOnce = false;
         }
         return null;
     }
@@ -759,7 +767,7 @@ Scope {
     // didn't come, the daemon gone, is asked again once it's back (`lost`),
     // if it's still what's asked and the rows are drawn, and only once
     // (`reasked`).
-    function answered(words, answer, ending, most) {
+    function answered(words, answer, ending, most, atOnce) {
         if (ending !== searchesEnded)
             return;
         delete onTheirWay[words];
@@ -775,7 +783,7 @@ Scope {
                 console.warn(`launcher: ${place}'s search went unanswered again once asked `
                     + "again, left for the next key");
             }
-            if (awaited)
+            if (awaited && !atOnce)
                 leftUnanswered();
             return;
         }
@@ -789,6 +797,8 @@ Scope {
                     + `minute on: ${ActsSaid.errorShown(answer.error, Options.reports)}`);
             searchless = true;
             searchlessAt = Date.now();
+            if (awaited)
+                leftUnanswered();
             searched(words);
             return;
         }
@@ -884,8 +894,11 @@ Scope {
         typedAsking = `${within}\n${words}`;
         typedAsks.made += 1;
         const ask = typedAsks.made;
+        // As the search's: whether the answer comes inside the asking itself.
+        let atOnce = true;
         link.find({ ask: "search", place: ready.place, words: words, within: within },
-            answer => ready.typedAnswered(within, words, answer, ask));
+            answer => ready.typedAnswered(within, words, answer, ask, atOnce));
+        atOnce = false;
     }
 
     // What was typed inside a row as the daemon went, asked once more as it comes back. It's
@@ -907,7 +920,7 @@ Scope {
     // words are what's typed, never asked again till then. The line timing an answer asked
     // again says so, as its time from the key holds the daemon's whole restart, and one that
     // didn't come is timed by none, as nothing answered it: its warnings say so.
-    function typedAnswered(within, words, answer, ask) {
+    function typedAnswered(within, words, answer, ask, atOnce) {
         const asked = `${within}\n${words}`;
         if (typedAsking !== asked) {
             if (ask === typedAsks.made)
@@ -939,7 +952,7 @@ Scope {
         }
         Object.assign(typedHeld, records);
         typing = { within, words, keys: refused ? [] : answer.keys ?? [], refused };
-        if (answer === null)
+        if (refused && !atOnce)
             leftUnanswered();
         searched(words);
     }
