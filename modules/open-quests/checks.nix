@@ -30,6 +30,12 @@ let
       };
     }
   ]);
+  # One that serves the sites and names no folder, which no other
+  # machine here is.
+  unkept = account (bareNixos [
+    self.nixosModules.workstation
+    { home-manager.users.someone.imports = [ self.homeModules.local-sites ]; }
+  ]);
   carries = home: lib.any (package: lib.getName package == "open-work") home.home.packages;
 in
 onLinux {
@@ -139,13 +145,7 @@ onLinux {
   # or names no folder, lays neither the unit nor the timer.
   open-work-is-laid-as-a-page-as-it-comes =
     let
-      # One that serves the sites and names no folder, which no other
-      # machine here is.
-      unnamed =
-        (account (bareNixos [
-          self.nixosModules.workstation
-          { home-manager.users.someone.imports = [ self.homeModules.local-sites ]; }
-        ])).systemd.user;
+      unnamed = unkept.systemd.user;
       inherit (served.systemd.user) services timers tmpfiles;
       page = "${served.xdg.dataHome}/jitsusama/sites/open-work";
       line = toString services.open-work-page.Service.ExecStart;
@@ -191,12 +191,16 @@ onLinux {
 
   # Typed in a terminal, open-work says the record its page keeps, so
   # wherever that record is kept it's on the account's path, and nowhere
-  # else. commands-agree runs it against a stand-in of the kept record,
-  # at each width a terminal is opened at.
+  # else: not where the account serves no sites, nor where it names no
+  # folder, since no record is kept for it to read at either.
+  # commands-agree runs it against a stand-in of the kept record, at each
+  # width a terminal is opened at.
   open-work-is-on-the-path =
     holds "open-work-is-on-the-path"
-      "open-work should be on the path of every account that keeps the record of open work for its page, and of no other"
-      (served.systemd.user.services ? open-work-page && carries served && !carries named);
+      "open-work isn't on the path of an account that keeps the record of open work for its page, or is on the path of one that serves no sites or names no folder, where no record is kept for it to read"
+      (
+        served.systemd.user.services ? open-work-page && carries served && !carries named && !carries unkept
+      );
 
   # clippy finds nothing in open-work, its tests included.
   open-work-passes-clippy = passesClippy "open-work-passes-clippy" (
