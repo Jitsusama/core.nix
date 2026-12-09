@@ -536,6 +536,9 @@ pub struct Refusals {
     /// How often this machine's own addresses have moved, one for the
     /// node as what is carried is.
     pub moved: super::moved::Moved,
+    /// The machines whose link the node lets rest, one for the node
+    /// as what is carried is.
+    pub at_rest: super::at_rest::AtRest,
 }
 
 impl Default for Refusals {
@@ -548,6 +551,7 @@ impl Default for Refusals {
             bringing: Bringing::default(),
             holds: Holds::default(),
             moved: super::moved::Moved::default(),
+            at_rest: super::at_rest::AtRest::default(),
         }
     }
 }

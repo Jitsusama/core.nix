@@ -6,6 +6,12 @@ Many entries because each area is kept out of `../mod.rs`, so that
 file's tests grow no further, and has a file of its own, so two
 areas sharing one would hide one from a reader:
 
+- `at_rest.rs`: the links a node lets rest and dials again. A room
+  nothing keeps has its link dropped once its row rested at every
+  look for as long as the pace says, reads rested to who asks and
+  out of reach to the node, and is dialled before anything is asked
+  of it, as a room beside tells of a session there, as none names it,
+  as ground runs short and after an hour.
 - `apart.rs`: a lend handed here while no link reaches the machine
   that handed it. It stands past when it would with a link, in the same
   day's count, said in the log once and not each lend. A link back

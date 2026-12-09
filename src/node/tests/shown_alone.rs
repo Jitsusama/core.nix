@@ -117,6 +117,18 @@ pub(super) fn home_of(
     machines: &[(&'static str, bool)],
     book: &[&str],
 ) -> (Home, Vec<Room>) {
+    home_given(dir, store, machines, book, |_| ())
+}
+
+/// Skiff's node as [`home_of`] runs it, what it is given changed by
+/// `change` first.
+pub(super) fn home_given(
+    dir: &Path,
+    store: &Memory,
+    machines: &[(&'static str, bool)],
+    book: &[&str],
+    change: impl FnOnce(&mut Given),
+) -> (Home, Vec<Room>) {
     for worker in book {
         store.mark_worker(worker, true);
     }
@@ -138,7 +150,9 @@ pub(super) fn home_of(
             (played, room)
         })
         .unzip();
-    let node = node(store, "skiff", dials, None, &socket);
+    let mut given = given_beside(&socket, None, None);
+    change(&mut given);
+    let node = node_given(store, "skiff", dials, &socket, given);
     let home = Home {
         _node: node,
         socket,

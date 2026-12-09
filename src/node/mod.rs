@@ -95,6 +95,7 @@ mod link_end;
 mod network;
 mod nowhere;
 mod once;
+mod rested;
 mod rests;
 mod stood;
 pub use network::{Holding, Standing, records as network_records};
@@ -2582,6 +2583,10 @@ pub struct Given {
     /// Where it keeps what it would do to ease its machine, and how
     /// often it looks, if it looks (`carry::easing`).
     pub eases: Option<Eases>,
+    /// How it lets the links of machines nothing keeps rest, if it
+    /// does (`rested`): said as it starts and read never after, so a
+    /// node that starts dials every way it is given.
+    pub rests: Option<link::at_rest::Pace>,
     /// The file of the machines its looks may carry onto, a name a
     /// line, if it is held to one ([`EasesOnto`]).
     pub eases_onto: Option<PathBuf>,
@@ -3287,6 +3292,14 @@ fn refusal<'a>(described: &str, said: Option<&'a refused::Said>, unheard: bool) 
          so that was said there and it is dialled again"
     );
     None
+}
+
+/// Marks `machine` out of reach as of `at`, in milliseconds, as the
+/// link this node kept with it is let rest, and says which it did: a
+/// stand-in that does nothing yet.
+fn rest_marked(store: &impl Store, machine: &str, at: i64) -> &'static str {
+    drop((store.machines(), machine.len(), at));
+    todo!()
 }
 
 /// Keeps a link up as [`linking`] does, and for a machine the node was
@@ -5533,6 +5546,9 @@ struct Shared<S> {
     /// The machines that hold this one off now, as its ways in note
     /// them as each dial ends ([`hold_noted`]).
     holds: refused::Holds,
+    /// The machines whose link this node lets rest, as its ways in
+    /// drop them and what dials them again says ([`rested`]).
+    at_rest: link::at_rest::AtRest,
     machine: String,
     realm: String,
     /// The realm's folder of held sessions on this machine.
@@ -8558,6 +8574,7 @@ impl<S: Store> Shared<S> {
             health,
             scratch,
             eases: _,
+            rests: _,
             eases_onto: _,
             settles,
             lends_from,
@@ -8617,6 +8634,7 @@ impl<S: Store> Shared<S> {
         let shared = Self {
             run: given::Run::now(),
             holds: refusals.holds.clone(),
+            at_rest: refusals.at_rest.clone(),
             processes: processes.into(),
             // Beside the carries it judges, so it needs no place of its own.
             fences: Arc::new(fences::Seen::at(carries.with_file_name("fences.json"))),
@@ -27249,6 +27267,8 @@ mod tests {
     mod rests_asked;
     mod rests_more;
     mod rests_weighed;
+    // And the links it lets rest, and dials again.
+    mod at_rest;
     // And which machine a node says made its own.
     mod says_its_maker;
     // And a claim kept while its session is woken.
@@ -27579,6 +27599,7 @@ mod tests {
             settles: None,
             scratch: None,
             eases: None,
+            rests: None,
             eases_onto: None,
             lends_from: None,
             feeds_to: None,
@@ -28010,6 +28031,7 @@ mod tests {
             health: None,
             scratch,
             eases: None,
+            rests: None,
             eases_onto: None,
             settles,
             lends_from: None,

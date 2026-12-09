@@ -4927,6 +4927,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         health: node.health_socket,
         eases_onto: node.easing.eases_onto_file.clone(),
         eases: node.easing.given(&state),
+        rests: None,
         settles: Some(settles_kept(&state, &membership.name)),
         lends_from: node.lends_from,
         feeds_to: feeds_to(&node.feeds_dir)?,

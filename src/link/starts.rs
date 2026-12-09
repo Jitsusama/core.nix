@@ -18,6 +18,8 @@ use std::time::Duration;
 
 use tokio::sync::{mpsc, oneshot};
 
+use crate::link::at_rest::AtRest;
+
 use crate::client::Client;
 use crate::hold::end::Asker;
 use crate::lend::{Lend, Lent};
@@ -284,6 +286,11 @@ impl Ask {
     }
 }
 
+/// How long an ask waits for the link of a machine dialled again for
+/// it, whose link was let rest: as long as a start waits for a link
+/// that dropped lately.
+pub const DIALLED_WITHIN: Duration = Duration::from_secs(25);
+
 /// What [`Asks::word`] returns: what is told once the ask's frame
 /// is written, and where its answer comes.
 pub(super) type Word = (oneshot::Receiver<()>, oneshot::Receiver<Reply>);
@@ -423,6 +430,15 @@ impl Asks {
         let asks = Self::default();
         asks.lock().realm = Some(realm.to_owned());
         asks
+    }
+
+    /// These, dialling again a machine of `at_rest`, those whose link
+    /// the node lets rest, before anything is asked of it: a stand-in
+    /// that does nothing yet.
+    #[must_use]
+    pub fn resting(self, at_rest: AtRest) -> Self {
+        drop(at_rest);
+        todo!()
     }
 
     /// The words that join, from a terminal here, what `machine`

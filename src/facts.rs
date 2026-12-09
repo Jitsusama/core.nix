@@ -1094,6 +1094,20 @@ impl Stopped {
     pub fn holds_off(&self) -> bool {
         self.by.ends_with(crate::link::membership::HOLD_OFF)
     }
+
+    /// Whether this is a machine whose link the node that answers let
+    /// rest: a stand-in that says nothing yet.
+    #[must_use]
+    pub fn rests(&self) -> bool {
+        todo!()
+    }
+
+    /// Whether the machine runs still, though it reads stopped: a
+    /// stand-in that says nothing yet.
+    #[must_use]
+    pub fn runs_still(&self) -> bool {
+        todo!()
+    }
 }
 
 /// A machine's processor.

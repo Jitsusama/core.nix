@@ -1,0 +1,211 @@
+//! The links a node lets rest: of the machines it links itself, those
+//! whose link it dropped because nothing was on them, kept to be
+//! dialled again before anything names them. One record for the node,
+//! as every copy of its [`super::refused::Refusals`] shares it, kept
+//! while the node runs and no longer: a node that starts dials every
+//! way it is given, so nothing rests across a start.
+//!
+//! What judges a link idle asks its rest ([`AtRest::ask`]); each way
+//! that reaches the machine hears it ([`AtRest::down`]) and drops its
+//! link, the first of them taking the rest ([`AtRest::taken`]) so it
+//! is marked and said once; and each waits until the machine is
+//! dialled again ([`AtRest::dial`], [`AtRest::up`]). A machine at rest
+//! says nothing: what judges reads it as a machine out of reach, so
+//! a rest is never evidence of anything, and what would act on it
+//! dials it first.
+
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    time::Duration,
+};
+
+use tokio::sync::Notify;
+
+/// The words that end what a machine at rest is said stopped by, in
+/// what a node answers of its machines
+/// ([`crate::facts::Stopped::rests`]).
+pub const SAID: &str = "its link is let rest";
+
+/// How a node that lets links rest paces it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Pace {
+    /// How often it looks at the links it would let rest.
+    pub every: Duration,
+    /// For how many seconds a machine's row must have said its link
+    /// would rest, at every look, before it is let rest.
+    pub apart: i64,
+    /// After how many seconds a machine at rest is dialled again
+    /// whatever is known of it, so that what the node hears of it by
+    /// no other road is heard that often.
+    pub most: i64,
+}
+
+impl Pace {
+    /// A look a minute, a rest after ten minutes, a dial after an
+    /// hour.
+    pub const USUAL: Self = Self {
+        every: Duration::from_secs(60),
+        apart: 10 * 60,
+        most: 60 * 60,
+    };
+}
+
+/// The machines at rest, and those whose rest is asked.
+#[derive(Debug, Clone, Default)]
+pub struct AtRest(Arc<Kept>);
+
+#[derive(Debug, Default)]
+struct Kept {
+    of: Mutex<Of>,
+    /// Told at each change.
+    moved: Notify,
+}
+
+#[derive(Debug, Default)]
+struct Of {
+    /// Each machine whose rest is asked and no way has taken, with
+    /// why.
+    asked: BTreeMap<String, String>,
+    /// Each machine at rest.
+    resting: BTreeMap<String, Rest>,
+}
+
+/// A machine's rest.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Rest {
+    /// When its link was dropped, in seconds since the epoch.
+    pub since: i64,
+    /// Why it was let rest.
+    pub why: String,
+}
+
+impl AtRest {
+    /// Asks that `machine`'s link rest, saying `why`: false of one
+    /// asked already or at rest, whose first why stands.
+    pub fn ask(&self, machine: &str, why: &str) -> bool {
+        todo!()
+    }
+
+    /// Takes the rest asked of `machine`, as its link is dropped at
+    /// `since`: the rest, for the first way to take it, which marks
+    /// and says it; none for any other, and where none was asked.
+    pub fn taken(&self, machine: &str, since: i64) -> Option<Rest> {
+        todo!()
+    }
+
+    /// Has `machine` dialled again, saying `why` in the one line the
+    /// log holds of it: whether it was at rest, so whoever needs its
+    /// link waits for it. A rest asked that no way took yet is taken
+    /// back unsaid: nothing was dropped for it.
+    pub fn dial(&self, machine: &str, why: &str) -> bool {
+        todo!()
+    }
+
+    /// Forgets `machine`'s rest, and one asked of it, saying nothing:
+    /// whether it was at rest.
+    pub fn forget(&self, machine: &str) -> bool {
+        todo!()
+    }
+
+    /// `machine`'s rest, where it is at rest.
+    pub fn of_machine(&self, machine: &str) -> Option<Rest> {
+        todo!()
+    }
+
+    /// Each machine at rest, by name.
+    pub fn all(&self) -> Vec<(String, Rest)> {
+        todo!()
+    }
+
+    /// Whether `machine`'s link is to be down: its rest is asked, or
+    /// it is at rest.
+    fn is_down(&self, machine: &str) -> bool {
+        todo!()
+    }
+
+    /// Waits until the machine a way reaches, as `machine` names it
+    /// at each look, is to be down, and names it: never, of a way
+    /// that keeps no machine's name.
+    pub async fn down(&self, machine: impl Fn() -> Option<String>) -> String {
+        todo!()
+    }
+
+    /// Waits until `machine` is dialled again.
+    pub async fn up(&self, machine: &str) {
+        todo!()
+    }
+
+    fn of(&self) -> MutexGuard<'_, Of> {
+        self.0.of.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn named(machine: &'static str) -> impl Fn() -> Option<String> {
+        move || Some(machine.to_owned())
+    }
+
+    #[tokio::test]
+    async fn a_rest_asked_is_heard_by_each_way_and_taken_by_the_first() {
+        let at_rest = AtRest::default();
+        let (first, second) = (at_rest.clone(), at_rest.clone());
+        let first = tokio::spawn(async move { first.down(named("wren")).await });
+        let second = tokio::spawn(async move { second.down(named("wren")).await });
+
+        assert!(at_rest.ask("wren", "nothing is on it"));
+        assert!(!at_rest.ask("wren", "said again"), "its first why stands");
+
+        assert_eq!(first.await.expect("the first way hears"), "wren");
+        assert_eq!(second.await.expect("the second way hears"), "wren");
+        let rest = at_rest.taken("wren", 7).expect("the first takes it");
+        assert_eq!((rest.since, rest.why.as_str()), (7, "nothing is on it"));
+        assert_eq!(at_rest.taken("wren", 9), None, "no other way takes it");
+        assert_eq!(at_rest.of_machine("wren"), Some(rest.clone()));
+        assert_eq!(at_rest.all(), vec![("wren".to_owned(), rest)]);
+    }
+
+    #[tokio::test]
+    async fn a_machine_at_rest_is_waited_on_until_it_is_dialled() {
+        let at_rest = AtRest::default();
+        at_rest.ask("wren", "nothing is on it");
+        at_rest.taken("wren", 7);
+        let waits = at_rest.clone();
+        let (waits_now, waited) = tokio::sync::oneshot::channel();
+        let waiting = tokio::spawn(async move {
+            let up = waits.up("wren");
+            tokio::pin!(up);
+            tokio::select! {
+                biased;
+                () = up.as_mut() => panic!("one at rest is waited on"),
+                () = std::future::ready(()) => {}
+            }
+            waits_now.send(()).expect("the test listens");
+            up.await;
+        });
+        waited.await.expect("the way waits");
+
+        assert!(at_rest.dial("wren", "a start names it"), "it was at rest");
+        waiting.await.expect("its way stops waiting");
+        assert!(!at_rest.dial("wren", "a start names it"), "dialled once");
+        assert_eq!(at_rest.of_machine("wren"), None);
+        at_rest.up("gull").await;
+    }
+
+    #[tokio::test]
+    async fn a_rest_asked_and_never_taken_goes_as_the_machine_is_dialled() {
+        let at_rest = AtRest::default();
+        at_rest.ask("wren", "nothing is on it");
+
+        assert!(
+            !at_rest.dial("wren", "a start names it"),
+            "nothing was dropped, so no link is waited for"
+        );
+        assert_eq!(at_rest.taken("wren", 7), None, "nothing is left to take");
+        at_rest.up("wren").await;
+        assert_eq!(at_rest.all(), Vec::new(), "and none is at rest");
+    }
+}
