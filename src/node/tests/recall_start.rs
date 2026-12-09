@@ -190,6 +190,48 @@ fn a_start_is_read_whatever_bytes_its_process_is_named_in() {
     );
 }
 
+// What tells a process that had gone from a read that failed, each
+// by the read's own answer: one gone is none, and a stat that holds
+// no start is a failed read in words of its own, which the log then
+// says. Nothing asked either of the read itself.
+#[test]
+fn a_stat_with_no_start_is_a_failed_read_and_a_process_gone_is_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let process = dir.path().join("7");
+    let read = || asker::start(dir.path(), 7);
+    assert!(matches!(read(), Ok(None)), "no such process");
+    fs::create_dir(&process).expect("its folder is made");
+    assert!(matches!(read(), Ok(None)), "one whose stat has gone");
+
+    let stat = process.join("stat");
+    fs::write(&stat, "7 (mycelium) S 1\n").expect("a stat cut short");
+    let short = read().expect_err("a stat that holds no start");
+    assert_eq!(
+        short.to_string(),
+        "its stat holds no start where one is looked for"
+    );
+    assert_eq!(
+        short.raw_os_error(),
+        None,
+        "which is no error of the kernel's"
+    );
+
+    let bracketed = "7 (a) 1 2 3) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 4242 0 0\n";
+    fs::write(&stat, bracketed).expect("a name that holds a bracket");
+    assert!(
+        matches!(read(), Ok(Some(4242))),
+        "read past the last bracket"
+    );
+
+    fs::remove_file(&stat).expect("its stat is taken away");
+    fs::create_dir(&stat).expect("and is a folder, which no read reads");
+    let failed = read().expect_err("a read that failed");
+    assert!(
+        failed.raw_os_error().is_some(),
+        "the kernel's own: {failed}"
+    );
+}
+
 // The unread words are said only once both judgements have passed:
 // said ahead of them, an agent's process on such a connection would
 // be told to connect again, which mends nothing for it.
@@ -208,6 +250,35 @@ async fn an_agents_process_whose_start_was_never_read_is_refused_as_an_agents() 
             "this asks from mycelium-pi-f3d9.scope, an agent's, so it can't recall what \
              sessions wrote: only the person's own login does"}),
         "an agent is refused as one, its start read or not"
+    );
+}
+
+// That pin reaches the first judgement alone. The second catches a
+// fenced session's command that left its pi's line, which stands in
+// the person's own unit and differs from his shell only in the marks
+// a fence leaves: it too is refused as what it is, not told to
+// connect again.
+#[tokio::test]
+async fn a_fenced_process_in_the_persons_unit_whose_start_was_never_read_is_refused_as_fenced() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (_node, socket) = skiff_read(dir.path()).await;
+    fs::remove_file(stat_of(&socket)).expect("its stat is taken away");
+    let mut late = Speaking::greeted(&socket).await;
+
+    asks_as_the_person(&socket);
+    let asker = procs_of(&socket).join(std::process::id().to_string());
+    fs::write(
+        asker.join("status"),
+        "Name:\tmycelium\nPPid:\t1\nNoNewPrivs:\t1\n",
+    )
+    .expect("its status is written");
+    let refused = recalls(&mut late, json!([seeks("s-a")])).await;
+    assert_eq!(
+        refused["error"],
+        json!({"code": "refused", "message":
+            "this asker, judged a strictly fenced agent, can't recall what sessions wrote: \
+             only the person's own login does"}),
+        "one the second judgement refuses is refused as it, its start read or not"
     );
 }
 
