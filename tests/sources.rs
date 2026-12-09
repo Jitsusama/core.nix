@@ -206,15 +206,23 @@ fn the_guard_reads_the_code_on_both_sides_of_the_tests() {
     assert!(code.contains("eprint!(\"raw\")"), "{code}");
 }
 
+/// The two names a taking-in of a file as text goes by, each short of
+/// its bracket. `scripts/red-first.sh` reads such a name with its
+/// bracket as a file named for the compiler, and one with no string
+/// on its line or the two under it sets every pin of a head aside:
+/// from the 869th main until this was written so, a line of this
+/// file that spelled the two with their brackets, no string under
+/// it, did, and every head's pins were judged as reds.
+const TAKES_IN: [&str; 2] = ["include_str!", "include_bytes!"];
+
 /// Whether `line`, a line of a source, reads the crate's sources: it
 /// names the folder cargo builds from, or takes a Rust file in as text.
 /// Those two spellings alone, each on one line: a read by a path from
 /// the folder a test runs in, by `file!()`, or by a taking-in whose
 /// path is on the line after, is not seen.
 fn reads_the_source(line: &str) -> bool {
-    let takes_in = ["include_str!(", "include_bytes!("];
     line.contains("CARGO_MANIFEST_DIR")
-        || (takes_in.iter().any(|taking| line.contains(taking)) && line.contains(".rs\""))
+        || (TAKES_IN.iter().any(|taking| line.contains(taking)) && line.contains(".rs\""))
 }
 
 // The 797th main to the 800th: a test of the library's that read the
@@ -269,7 +277,6 @@ fn takings_in_of_what_is_written() -> Vec<String> {
     let mut found = Vec::new();
     walk(&src, &[], &mut found);
     found.sort();
-    let takes_in = ["include_str!(", "include_bytes!("];
     found
         .iter()
         .flat_map(|path| {
@@ -278,7 +285,7 @@ fn takings_in_of_what_is_written() -> Vec<String> {
             text.lines()
                 .map(str::trim)
                 .filter(|line| !line.starts_with("//"))
-                .filter(|line| takes_in.iter().any(|taking| line.contains(taking)))
+                .filter(|line| TAKES_IN.iter().any(|taking| line.contains(taking)))
                 .filter(|line| line.contains("PROTOCOL.md\""))
                 .map(|line| format!("{}: {line}", file.display()))
                 .collect::<Vec<_>>()
