@@ -70,11 +70,10 @@ pub type Peaks = BTreeMap<String, Peak>;
 /// The day `at`, in wall seconds, falls on in UTC.
 #[must_use]
 pub fn day(at: f64) -> String {
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "a wall clock's seconds fit, and a float past them saturates"
-    )]
-    let mut day = terminal_kit::time::rfc3339(at as i64);
+    // A wall clock's seconds since 1970 are never negative here, and
+    // fit; one past what fits names no day anyone kept.
+    let seconds = i64::try_from(crate::units::whole(at)).unwrap_or(i64::MAX);
+    let mut day = terminal_kit::time::rfc3339(seconds);
     day.truncate(10);
     day
 }
