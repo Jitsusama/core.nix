@@ -384,7 +384,7 @@ const HELD_HERE: &str = "tern answered its start as a hold held on skiff, so thi
 // ended itself, or its own lane, believing it ended tern's. A hold
 // held here is the hold of no start there, whoever asked.
 #[tokio::test]
-async fn a_start_answered_as_a_hold_held_here_is_refused_and_kept_in_no_book() {
+async fn a_start_answered_as_a_hold_held_here_is_refused_and_nothing_is_kept_under_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let answers = ["5e55aa01", "5e55aa01", "5e55aa02"];
@@ -693,7 +693,7 @@ async fn a_start_begun_here_is_started_though_its_hold_lies_here() {
 }
 
 /// The lines skiff's log holds of the start held as `held`.
-fn said_of(held: &str) -> Vec<String> {
+pub(super) fn said_of(held: &str) -> Vec<String> {
     let held = format!("held as {held}");
     crate::lines::said()
         .into_iter()

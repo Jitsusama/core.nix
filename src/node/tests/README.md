@@ -83,6 +83,10 @@ areas sharing one would hide one from a reader:
   the hold and the quest, and ends nothing. A start answered as a hold
   that is no id, one held here, or one known as a third machine's is
   refused and kept under no hold.
+- `far_kept.rs`: how a start refused as a hold held here is kept: in
+  the book as one that failed and not as one refused, under no hold,
+  and no session of it looked for. This node lets its name go, so one
+  asked again under it is kept as a start of its own.
 - `joined_there.rs`: the words that join a start another machine's
   node answered as started. This node builds them, in its own realm
   and by the hold's id, the same whatever that machine said joins it,

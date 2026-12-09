@@ -28147,6 +28147,8 @@ mod tests {
     mod desked;
     // And a start another machine's node answered as started.
     mod far;
+    // And how such a start is kept where its hold is one held here.
+    mod far_kept;
     // And the words that join a start another machine's node answered.
     mod joined_there;
     // And the node's lock, free while a fold reads the day's messages.

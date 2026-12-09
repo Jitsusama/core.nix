@@ -534,7 +534,7 @@ async fn a_hold_a_room_answers_that_is_no_id_reaches_its_cell_by_no_character() 
 // node and by one started since. It is refused where it is answered
 // now: kept as a start that failed, under no hold, its name let go.
 #[tokio::test]
-async fn a_hold_a_room_answers_that_is_no_id_is_kept_in_no_book_and_holds_no_name() {
+async fn a_hold_a_room_answers_that_is_no_id_is_kept_under_no_hold_and_holds_no_name() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, _given, book) = skiff_beside_rooms(dir.path());
     let _ends = room
