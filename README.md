@@ -457,3 +457,12 @@ nothing asked, and a second window of the realm lists the
 buffer the window before kept, numbered anew from one. From the
 kept check as it stands at that commit, run once. Its own README
 has the table, the keys and what the run doesn't show.
+
+## alternate-1
+
+Core's branch `jitsusama/portal-alternate-over-a-list` at
+b9e510e68106: Ctrl+^, said by this terminal as Ctrl+6, pressed
+over the list `:ls` floats leaves the list for the cell shown
+before, the keys still the window's. From the kept check as it
+stands at that commit, run once. Its own README has the table,
+the keys and what the run doesn't show.
