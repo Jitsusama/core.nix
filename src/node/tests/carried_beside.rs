@@ -219,24 +219,27 @@ async fn a_carry_home_or_past_the_rooms_beside_or_of_one_seat_of_several_goes_as
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
     let asked = as_its_links_end(dir.path(), &room);
-    for (to, why) in [
-        ("kestrel", "the machine that made this room"),
-        ("wren", "a machine its maker never named"),
-    ] {
-        let told = tells_its_seat(&asked, to).await;
-        assert!(
-            told_carrying(&told, false),
-            "a carry to {to}, {why}, is told and not carried on here: {told:?}"
-        );
-    }
+    let home = tells_its_seat(&asked, "kestrel").await;
+    let past = tells_its_seat(&asked, "wren").await;
     let other = json!({"session": "01b3", "addresses": ["8WRKR2"], "groups": [],
                        "busy": false, "state": "listening", "quest": QUEST,
                        "at": jiff::Timestamp::now().to_string()});
     store.start_here("01b3", other, true);
     room.read_sessions();
     let told = tells_its_seat(&asked, "tern").await;
+    // Before any is read: a node that carried one of them on would
+    // wait on its seat for an hour, and a failed assertion with it.
     room.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
+    for (to, why, told) in [
+        ("kestrel", "the machine that made this room", &home),
+        ("wren", "a machine its maker never named", &past),
+    ] {
+        assert!(
+            told_carrying(told, false),
+            "a carry to {to}, {why}, is told and not carried on here: {told:?}"
+        );
+    }
     assert!(
         told_carrying(&told, false),
         "with another session of its quest standing here, its steps run where the \
