@@ -9,7 +9,10 @@
   the list and the thread reading who has it by one rule; a line picked or open stays in
   the list and on its line as the list moves; a follow refused is said on
   the thread's foot by its why alone; the foot's hints give way whole; a line that begins
-  by starting a cell or a session is his own start, begun where the session it's said over
-  works or where he last started work, the void told that it started and the cell's
-  address, or that it failed and why, then his words whole, and any other line is the void's
+  by starting a cell or a session, with only how many and what kind between, is his own
+  start, begun where the session it's said over works or where he last started work, seeded
+  with his words and the rows shown read plain, heard only by the hold it started under,
+  the void told that it started and the cell's address, or that it failed and why, then his
+  words whole, and any other line, one that forbids or asks or speaks of a session there
+  already among them, is the void's
 ''

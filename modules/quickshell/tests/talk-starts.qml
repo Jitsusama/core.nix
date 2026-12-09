@@ -17,7 +17,8 @@ QtObject {
             "start a cell to review the launcher", "Start a session on the net page",
             "please spin up a cloud cell to look at the gate", "start up a cell: tidy the rows",
             "sprout a cell for this", "spawn two cells, one for each", "START-UP a new cell",
-            "  start   a\tcell  now", "start a fresh cloud pi session for it"];
+            "  start   a\tcell  now", "start a fresh cloud pi session for it",
+            "start 3 cells", "start me another cell", "start a cell: is the gate red?"];
         Expect.same("a line that begins by starting a cell or a session begins a start",
             begun.filter(line => !Starts.begins(line)), []);
         // Any other line goes to the void as it always did: one that only mentions a cell,
@@ -27,6 +28,15 @@ QtObject {
             "start a really very thorough and long cell", "restart a cell", "starting a cell",
             "can you start a cell", "please please start a cell", "start", "", "   ",
             "spin a cell up", "started a cell yesterday", "cell start", "start upcell"];
+        // A line that names a cell or a session among its first words for another reason
+        // is the void's too, each of these started as a cloud cell of his own before: one
+        // that forbids, one about a session there already, one that asks.
+        const turned = ["start no cells until I say so", "start by reviewing the cell layout",
+            "start with session TERN02: ask it why it stalled", "start the session over",
+            "start a cell? or wait", "spawn nothing, the cells are fine",
+            "please start without a session", "start 300 cells"];
+        Expect.same("a line whose start verb turns elsewhere before its cell is the void's",
+            turned.filter(line => Starts.begins(line)), []);
         Expect.same("a line that doesn't begin by starting one is the void's",
             voids.filter(line => Starts.begins(line)), []);
         Expect.same("nothing typed, or no words at all, begins nothing",
@@ -65,6 +75,40 @@ QtObject {
 
         // How it stands as Agents says it: nothing yet while a started one's session comes
         // up, since the node's answer names a hold and a machine but no address.
+        // Every start typed on the line is asked on one key, so what Agents says on it is
+        // the line's only where it's of the start asked: how the ask ended while the line
+        // holds none yet, and a session up or lost only by the hold it started under.
+        const up = held => ({ started: true, up: true, address: "TERN02", machine: "osprey",
+            held });
+        const lost = held => ({ started: false, why: "it wasn't up in time", held });
+        Expect.same("how the ask ended is the line's while it holds no start yet",
+            [Starts.mine({ started: true, machine: "osprey", held: "h2" }, ""),
+                Starts.mine({ started: false, why: "no provider" }, ""),
+                Starts.mine({ started: false, unanswered: true, why: "nothing" }, ""),
+                Starts.mine(null, ""), Starts.mine({ started: true, machine: "osprey" }, "h2")],
+            [true, true, true, true, false]);
+        Expect.same("an earlier start's session, up or lost late, is never the line's",
+            [Starts.mine(up("h1"), ""), Starts.mine(lost("h1"), ""), Starts.mine(up("h1"), "h2"),
+                Starts.mine(lost("h1"), "h2"), Starts.mine(up(undefined), "h2"),
+                Starts.mine(up(""), "")],
+            [false, false, false, false, false, false]);
+        Expect.same("the session of the start the line holds, up or lost, is the line's",
+            [Starts.mine(up("h2"), "h2"), Starts.mine(lost("h2"), "h2")], [true, true]);
+
+        // The seed is the opening words of a cell that stands as him, so a row a window
+        // or a page wrote goes in by its lines, each read plain, and is otherwise as it was.
+        const plain = line => line.replace("\u200b", "").toUpperCase();
+        Expect.same("each row of a start's seed sends its lines read plain, and is else as it was",
+            Starts.seedRows([{ kind: "window", text: "kitty \u200b\u00b7 logs" },
+                { kind: "selection", text: "2 lines", sent: "one\u200b\ntwo" }, { kind: "tab" }],
+                plain),
+            [{ kind: "window", text: "kitty \u200b\u00b7 logs", sent: "KITTY \u00b7 LOGS" },
+                { kind: "selection", text: "2 lines", sent: "ONE\nTWO" },
+                { kind: "tab", sent: "" }]);
+        Expect.same("no rows, or none in a list, seed none",
+            [Starts.seedRows(undefined, plain), Starts.seedRows(null, plain),
+                Starts.seedRows([], plain)], [[], [], []]);
+
         const words = { startUnnamed: "it started on {machine}, but can't be found" };
         const stands = how => Starts.stood(how, words);
         Expect.same("a start still coming up stands as nothing yet",

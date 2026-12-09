@@ -30,6 +30,18 @@ const VERBS = [["start", "up"], ["spin", "up"], ["start"], ["startup"], ["start-
 // What a start must name, soon after: a cell or a session, one or several.
 const THINGS = ["cell", "cells", "session", "sessions"];
 
+// What may stand between the verb and the thing it starts: how many, and what
+// kind of one. Any other word there turns the line elsewhere, so it's the
+// void's: "start no cells until I say", "start with session TERN02: ask it
+// why it stalled" and "start the session over" each named a cell or a session
+// among their first words and were started, a cloud cell of his own from a
+// line that was never a task (a council, 2026-12-09).
+const KINDS = ["a", "an", "another", "me", "one", "two", "three", "four", "five", "six",
+    "new", "fresh", "cloud", "pi"];
+
+// How many, in figures.
+const COUNT = /^\d{1,2}$/u;
+
 // How many of a line's first words may come before the thing it starts, that
 // one counted, so "please spin up a cloud cell" is one and a line that only
 // mentions a cell further on isn't.
@@ -43,17 +55,22 @@ const ROUND = /^[^a-z0-9]+|[^a-z0-9]+$/gu;
 const BETWEEN = /\s+/u;
 
 // Whether `text` begins a start: its first word, or its second after a polite
-// one, is a verb that starts, and a cell or a session is named among its first
-// WITHIN words. Only how it begins is read, never what it goes on to say.
+// one, is a verb that starts, and the first word after it that isn't how many
+// or what kind (KINDS) is a cell or a session, among its first WITHIN words and
+// not asked as a question ("start a cell? or wait"). Only how it begins is
+// read, never what it goes on to say.
 function begins(text) {
-    const words = String(text ?? "").trim().toLowerCase().split(BETWEEN).slice(0, WITHIN)
-        .map(word => word.replace(ROUND, ""));
+    const typed = String(text ?? "").trim().toLowerCase().split(BETWEEN).slice(0, WITHIN);
+    const words = typed.map(word => word.replace(ROUND, ""));
     const from = POLITE.includes(words[0]) ? 1 : 0;
     const verb = VERBS.find(one => one.every((word, at) => words[from + at] === word));
     if (verb === undefined) {
         return false;
     }
-    return words.slice(from + verb.length).some(word => THINGS.includes(word));
+    const after = from + verb.length;
+    const thing = words.findIndex((word, at) => at >= after && !KINDS.includes(word)
+        && !COUNT.test(word));
+    return thing >= 0 && THINGS.includes(words[thing]) && !typed[thing].endsWith("?");
 }
 
 // Whether `folder` is `under` or inside it.
@@ -98,6 +115,30 @@ function placeOf(session, made, wheres) {
 // a session gives in any other shape, as with a line break in it, is never said
 // (HBZALA [b5b7f73f]): the start then stands as one with nothing to find it by.
 const ADDRESS = /^[A-Z0-9]{1,12}$/u;
+
+// The rows that go into a start's seed with his words, of `rows` as the line
+// shows them (TalkLine.js's shownRows): each as it is but for the words it
+// sends, every line of them read by `plain`, which drops what's never seen. A
+// window or a page writes its own title, and the seed is the opening words of a
+// cell that stands as him.
+function seedRows(rows, plain) {
+    return (Array.isArray(rows) ? rows : []).map(row => Object.assign({}, row,
+        { sent: String(row.sent ?? row.text ?? "").split("\n").map(plain).join("\n") }));
+}
+
+// Whether what Agents says on the line's key (`how`, its sproutStood) is of the
+// start the line asked, `held` the hold that one started under, "" until it
+// has. Every start typed here is asked on the one key, so one that ended
+// unanswered and came up late was told as the next line's: its address, under
+// words it wasn't started by, and the next one's own end then told to nobody
+// (a council, 2026-12-09). A session come up, or lost, names the hold it
+// started under and is the line's only by that hold; how the ask itself ended
+// is the line's while it holds none yet, since Agents asks one at a time.
+function mine(how, held) {
+    const under = String(how?.held ?? "");
+    const later = how?.up === true || (how?.started !== true && under !== "");
+    return later ? held !== "" && under === held : held === "";
+}
 
 // How the start stands once Agents says `how` of it (its sproutStood), in
 // `words` (the line's own): null while its session is still coming up, since
