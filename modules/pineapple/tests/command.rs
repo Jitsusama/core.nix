@@ -21,6 +21,7 @@ use test_pace::Timed;
 
 mod pause_plan;
 mod shell_written;
+mod typed_resume;
 
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("pineapple-command-{name}-{}", std::process::id()));
@@ -123,41 +124,6 @@ fn it_refuses_a_resume_where_pi_says_it_runs() {
         record(&state)["resumed"],
         Value::Null,
         "the stop still stands"
-    );
-}
-
-#[test]
-fn it_resumes_what_a_scope_names_out_of_pis_reach() {
-    let state = scratch("resumed");
-    let under_pi =
-        std::env::var_os("PI_SESSION_ID").is_some() || in_agents_cgroup("the scoped resume");
-    let missed = pineapple(&state, &["resume", "pr:example/other#1"], false);
-    let said = pineapple(&state, &["resume", "pr:example/shop#12"], false);
-    if under_pi {
-        // An agent running this case is under pi, or where only agents
-        // and services run, whatever it clears.
-        assert!(!said.status.success(), "refused under pi: {said:?}");
-        assert_eq!(
-            record(&state)["resumed"],
-            Value::Null,
-            "the stop still stands"
-        );
-        return;
-    }
-    assert!(
-        !missed.status.success(),
-        "a scope naming nothing resumes nothing: {missed:?}"
-    );
-    assert!(said.status.success(), "resumes: {said:?}");
-    assert_eq!(
-        record(&state)["resumed"]["by"],
-        "joel",
-        "marked, not removed"
-    );
-    let left = pineapple(&state, &["stops"], false);
-    assert!(
-        String::from_utf8_lossy(&left.stdout).contains("no stop stands"),
-        "nothing stands after: {left:?}"
     );
 }
 

@@ -282,10 +282,7 @@ fn tend_minding(
     // What the look couldn't read of a record's stop. One that was
     // read is held or undone as it reads, whatever of its folder went
     // unread.
-    let unread_of = |paused: &Value| {
-        let id = paused["id"].as_str().unwrap_or_default();
-        unread.of(&file_of(id))
-    };
+    let unread_of = |paused: &Value| undoing::unread_of(paused, &unread);
     // Whether a stop holds every other stop's undo back: one not yet
     // undone that stands, or that the look couldn't read and so may
     // stand. Undone is as the record here says: a pause a look undid
@@ -455,7 +452,15 @@ pub fn recorded(took: &[Took]) -> Vec<&str> {
 /// "stopping", or for an undo "resuming", or another word where its
 /// sessions stay stopped: how many sessions, on which machines, and
 /// each step a machine couldn't take, with why, and for "resuming"
-/// that it is tried again each minute. The machines nothing
+/// that it is tried again each minute, or, where a step says the
+/// stop's own record can't be read or reads as standing, not until
+/// what that step waits on ([`undoing::until`]), since no look undoes
+/// before. A step beside such a one is said tried by no look meanwhile:
+/// a look undoes nothing while any stop not yet undone stands or went
+/// unread. One stop's undo has every machine wait so or none, so that
+/// is said only of several stops' undos given as one, as a resume
+/// Joel typed gives them, and of another stop's step than the one
+/// whose record it is. The machines nothing
 /// here is a record to ask with ([`undoing::NO_RECORD`]) are said last
 /// and together, so its words are said once however many they are,
 /// and without the minute's try: the stop's record is read for again
@@ -466,6 +471,13 @@ pub fn recorded(took: &[Took]) -> Vec<&str> {
 /// lending it to those named before it.
 #[must_use]
 pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
+    said_held(act, took, sessions, false)
+}
+
+/// As [`said`], where `held` says a look undoes nothing for what no
+/// step here says: a stop not yet undone went unread where its undo
+/// read its record by name ([`typed::Beside`]).
+fn said_held(act: &str, took: &[Took], sessions: Option<usize>, held: bool) -> String {
     let reached = recorded(took);
     let count = match sessions {
         Some(1) => "1 session".to_owned(),
@@ -482,6 +494,12 @@ pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
     } else {
         ""
     };
+    // A look undoes nothing while one stop's record is unread or
+    // reads as standing, so no step of another stop is tried either.
+    let held = held
+        || took
+            .iter()
+            .any(|one| one.failed.iter().any(|step| undoing::may_stand(step)));
     let mut unasked: Vec<(&str, Option<&str>)> = Vec::new();
     for one in took.iter().filter(|one| !one.failed.is_empty()) {
         if one.failed == [undoing::NO_RECORD] {
@@ -496,7 +514,12 @@ pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
             Some(realm) => format!("{machine} in {}", one_line(realm, " ")),
             None => machine,
         };
-        let so = if one.recorded || act != "stopping" {
+        let waits = one.failed.iter().find_map(|step| undoing::until(step));
+        let so = if let Some(until) = waits.filter(|_| act == "resuming") {
+            until
+        } else if held && act == "resuming" {
+            undoing::HELD_BACK
+        } else if one.recorded || act != "stopping" {
             after
         } else if !one.reached {
             ", so its agents run on"
@@ -545,7 +568,12 @@ pub fn refused_again(realms: &[String]) -> String {
 /// and whose pause isn't undone.
 #[must_use]
 pub fn stands(state: &Path) -> Option<String> {
-    let standing = standing_ids(state);
+    stands_among(state, &standing_ids(state))
+}
+
+/// As [`stands`], of the stops `standing` by id, for whoever has read
+/// them already and would have one read say all it says.
+fn stands_among(state: &Path, standing: &[String]) -> Option<String> {
     pauses(state)
         .into_iter()
         .filter(|(_, paused)| paused["undone"].is_null())
