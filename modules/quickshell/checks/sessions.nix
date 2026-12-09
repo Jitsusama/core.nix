@@ -81,7 +81,10 @@ in
   # socket, and the first count was six, so five went on under the node's
   # bare name with no check to say so (#8948's round). A Daemon is read from
   # its opening line to the first line that only closes a brace, so its
-  # reader is said before any handler of its own.
+  # reader is said before any handler of its own. No two say one reader,
+  # and a node's socket is named in none but a connection, so none goes
+  # uncounted under another name; planted shells see the reading refuse
+  # each (#8991's round).
   every-connection-to-a-node-says-who-reads-it =
     let
       qml = lib.fileset.fileFilter (file: file.hasExt "qml") ../.;
@@ -92,6 +95,7 @@ in
     in
     pkgs.runCommandLocal "every-connection-to-a-node-says-who-reads-it" { } ''
       ${lib.getExe pkgs.bash} ${../tests/node-readers.sh} ${shell}
+      ${lib.getExe pkgs.bash} ${../tests/node-readers-planted.sh} ${../tests/node-readers.sh}
       touch $out
     '';
 
