@@ -299,6 +299,9 @@ let
       # which the account here isn't, so it's read as if it were.
       cp ${../../to-do/Caught.qml} qs/launcher/caught.qml
       cp ${../../to-do/Caught.js} qs/launcher/Caught.js
+      # The record of open work's row comes only where its page is laid,
+      # which the account here doesn't, so it's read as if it were.
+      cp ${../../open-quests/OpenWork.qml} qs/launcher/open-work.qml
       # Neovim's and Chrome's acts are installed only where a machine brings
       # Neovim or Chrome, as the graphical example doesn't, so they're read
       # here as if one had.

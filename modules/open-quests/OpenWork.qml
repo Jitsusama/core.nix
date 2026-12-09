@@ -8,7 +8,8 @@
 // It reads nothing and asks nothing: the page says how much is open, what
 // no cell is carrying and how old the record is, so none of that is said
 // a second time here. Told no page, it makes no row, so no row leads
-// nowhere.
+// nowhere; home.nix lays it only with its page, so that is a fault in
+// what laid it, said once on the shell's log.
 import qs
 import QtQuick
 
@@ -36,4 +37,13 @@ Provider {
     })
 
     things: opening ? [opening] : []
+
+    // How many times it has said it was told no page, for its check.
+    property int unledSaid: 0
+    Component.onCompleted: {
+        if (provider.page !== "")
+            return;
+        provider.unledSaid += 1;
+        console.warn("launcher: Open Work was laid with no page to open, so it makes no row");
+    }
 }

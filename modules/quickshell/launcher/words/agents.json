@@ -829,6 +829,17 @@
         "gone": "{cwd} is gone \u00b7 starts in {folder}",
         "nowhere": "{cwd} is gone"
       }
+    },
+    {
+      "id": "open-work:page",
+      "in": "agents",
+      "name": "Open Work",
+      "verb": "open",
+      "glyph": "document",
+      "words": ["unowned", "no owner", "dropped", "balls", "ledger", "record"],
+      "said": {
+        "note": "what's open, and what no cell is carrying"
+      }
     }
   ]
 }
