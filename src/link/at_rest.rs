@@ -429,4 +429,21 @@ mod tests {
             "and no way is left to bring its link"
         );
     }
+
+    // Council 000031 (F5, F12, F21): forgetting a rest left standing
+    // the hour in which none is asked, said of a machine that may be
+    // made again under the name, which then was not linked as any.
+    #[tokio::test(start_paused = true)]
+    async fn a_machine_forgotten_is_held_from_no_rest_by_what_went_before() {
+        let at_rest = AtRest::default();
+        assert!(at_rest.ask("wren", "nothing is on it"));
+        at_rest.taken("wren", 7).expect("the first takes it");
+        assert!(at_rest.unmarkable("wren"), "its rest is taken back");
+        assert!(!at_rest.ask("wren", "said again"), "and asked no more");
+        assert!(!at_rest.forget("wren"), "it rests no longer");
+        assert!(
+            at_rest.ask("wren", "nothing is on it"),
+            "one made again under the name rests as any"
+        );
+    }
 }
