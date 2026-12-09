@@ -78,7 +78,7 @@ pub fn by_address<'a>(records: impl Iterator<Item = &'a Value>) -> HashMap<Strin
     let mut by: HashMap<String, Vec<Talk>> = HashMap::new();
     for record in records {
         let talk = folded(record);
-        if talk.words.is_empty() || talk.id.starts_with(receipts::BEGINS) {
+        if talk.words.is_empty() || receipts::is_answers(&talk.id) {
             continue;
         }
         by.entry(text(&record["address"]).to_uppercase())

@@ -176,7 +176,7 @@ fn newest<'a>(
         let (Some(address), Some(id)) = (talk["address"].as_str(), talk["id"].as_str()) else {
             continue;
         };
-        if id.starts_with(crate::receipts::BEGINS) {
+        if crate::receipts::is_answers(id) {
             continue;
         }
         let newer = newest
@@ -496,11 +496,24 @@ mod tests {
                 ],
             ),
             talk("HARBOR", "answer-1796800000000-2", &[delivered("high")]),
+            // Beside a talk of his, sent before it: the talk is still its session's newest.
+            talk("LAMPLT", "talk-5", &[delivered("lit?"), replied("Yes.")]),
+            talk(
+                "LAMPLT",
+                "answer-1796800000000-3",
+                &[delivered("high"), replied("Taken.")],
+            ),
+            talk("MOLE01", "talk-6", &[delivered("there?")]),
+            talk("MOLE01", "answer-1796800000000-4", &[delivered("high")]),
         ];
         assert_eq!(
             (answered(&talks), stages(&talks)),
-            (vec![], vec![]),
-            "neither an answer to read nor a talk on its way"
+            (
+                vec![("LAMPLT".to_owned(), "Yes.".to_owned())],
+                vec![("MOLE01".to_owned(), "delivered".to_owned())]
+            ),
+            "neither an answer to read nor a talk on its way, and none in the place of a \
+             talk of his to its session"
         );
     }
 

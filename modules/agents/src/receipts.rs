@@ -14,48 +14,62 @@
 //! copied the steer's `from` or any text onto them made each taken answer
 //! a talk row and an unread answer (#9217's round). It's served beside
 //! its session's talks as a receipt, `{ id, stage, why }`, its stage
-//! `failed` or `taken`. Only an id beginning `answer-` is one, so a talk
-//! of another kind that says nothing is never taken for an answer's.
+//! `failed` or `taken`. Only an id as the launcher mints one is an
+//! answer's (`is_answers`), so a talk of another kind that says nothing
+//! is never taken for one, and the same shape is what an answer may
+//! name, what's read as a receipt and what's passed over as no talk:
+//! what's kept from his talks is only what this daemon would steer. The
+//! shell's own fold of the node's talk records (Orchestrators.qml's
+//! `talksOf`) still tells one by its words alone.
 
 use std::collections::HashMap;
 
 use serde_json::{Value, json};
 
-/// How an answer's talk id begins, which tells its record from a talk's.
-pub const BEGINS: &str = "answer-";
+/// How an answer's talk id begins.
+const BEGINS: &str = "answer-";
 
 /// How many receipts a session is served, the newest: as many as the
 /// answers the launcher keeps of one (TalkAnswers.js's `KEPT`).
 pub const KEPT: usize = 3;
 
-/// An answer named a talk whose id the harness wouldn't take, or that
-/// isn't an answer's.
+/// An answer named a talk whose id isn't an answer's as the launcher
+/// mints one (`is_answers`).
 #[derive(Debug, PartialEq, Eq)]
 pub struct Unfit;
 
 /// The talk id an answer names, its ask's `talk` (the ask's own `id` is
 /// the one its reply is told by): none where it names none, as an answer
 /// from a shell before this does, and `Unfit` where it names one that
-/// isn't an answer's as the launcher mints one, `answer-<ms>-<n>`, each a
-/// whole number `sent` can read, so a writer's mistake is refused rather
-/// than sent on to be dropped unsaid. That shape is within what the
-/// harness takes for a file's name, and the only one whose order among a
-/// session's receipts is known: one of any other letters was taken and
-/// then read as the oldest, the first dropped (#9217's round).
+/// isn't an answer's (`is_answers`), so a writer's mistake is refused
+/// rather than sent on to be dropped unsaid.
 pub fn id_of(said: &Value) -> Result<Option<&str>, Unfit> {
     if said.is_null() {
         return Ok(None);
     }
-    let whole =
-        |part: &str| part.bytes().all(|one| one.is_ascii_digit()) && part.parse::<u64>().is_ok();
     said.as_str()
-        .filter(|id| {
-            id.strip_prefix(BEGINS)
-                .and_then(|rest| rest.split_once('-'))
-                .is_some_and(|(at, nth)| whole(at) && whole(nth))
-        })
+        .filter(|id| is_answers(id))
         .map(Some)
         .ok_or(Unfit)
+}
+
+/// Whether `id` is an answer's talk as the launcher mints one,
+/// `answer-<ms>-<n>`: each a whole number `sent` can read, written as
+/// itself with no zero before it, so no two ids read as one moment's and
+/// none runs past the 48 letters two such numbers make, which is within
+/// what the harness takes for a file's name. It's the only shape whose
+/// order among a session's receipts is known: one of any other letters
+/// was taken and then read as the oldest, the first dropped (#9217's
+/// round).
+pub fn is_answers(id: &str) -> bool {
+    let whole = |part: &str| {
+        part.bytes().all(|one| one.is_ascii_digit())
+            && (part == "0" || !part.starts_with('0'))
+            && part.parse::<u64>().is_ok()
+    };
+    id.strip_prefix(BEGINS)
+        .and_then(|rest| rest.split_once('-'))
+        .is_some_and(|(at, nth)| whole(at) && whole(nth))
 }
 
 /// When an answer was sent and which of that moment's it was, from its
@@ -69,7 +83,7 @@ fn sent(id: &str) -> (u64, u64) {
 /// One talk record as a receipt, where it's an answer's and its session
 /// has said how it went.
 fn receipt_of(record: &Value) -> Option<Value> {
-    let id = record["id"].as_str().filter(|id| id.starts_with(BEGINS))?;
+    let id = record["id"].as_str().filter(|id| is_answers(id))?;
     let lines = record["lines"].as_array()?;
     let failed = lines.iter().rfind(|line| line["stage"] == "failed");
     let taken = lines
@@ -131,12 +145,14 @@ pub fn joined<S: std::hash::BuildHasher>(
 mod tests {
     use super::*;
 
+    type Fixed = std::hash::BuildHasherDefault<std::collections::hash_map::DefaultHasher>;
+
     fn record(address: &str, id: &str, lines: &Value) -> Value {
         json!({"address": address, "id": id, "lines": lines})
     }
 
     #[test]
-    fn an_answer_names_a_talk_only_by_an_id_the_harness_takes() {
+    fn an_answer_names_a_talk_only_by_an_id_the_launcher_mints() {
         let named = [
             (json!(null), Ok(None)),
             (
@@ -151,6 +167,9 @@ mod tests {
             (json!("answer-7-1-2"), Err(Unfit)),
             (json!("answer-+7-1"), Err(Unfit)),
             (json!("answer-7-99999999999999999999"), Err(Unfit)),
+            (json!("answer-07-1"), Err(Unfit)),
+            (json!("answer-7-00"), Err(Unfit)),
+            (json!(format!("answer-{}1-1", "0".repeat(60))), Err(Unfit)),
             (json!("talk-1796800000000-1"), Err(Unfit)),
             (json!("answer-a/b"), Err(Unfit)),
             (json!("answer-7 -1"), Err(Unfit)),
@@ -217,6 +236,7 @@ mod tests {
             record("SKIFF", "answer-6-1", &both),
             record("SKIFF", "answer-9-1", &json!([])),
             record("SKIFF", "talk-8-1", &failed),
+            record("SKIFF", "answer-08-1", &taken),
             record("REEF", "answer-1-1", &json!([{"stage": "reading"}])),
         ];
         let by = by_address(records.iter());
@@ -233,7 +253,7 @@ mod tests {
                 {"id": "answer-6-1", "stage": "failed", "why": "nothing here waits for it"},
             ]),
             "the newest three by when they were sent, a talk's record never one, nor one \
-             with no line of how it went"
+             with no line of how it went, nor one whose id is no answer's"
         );
     }
 
@@ -243,12 +263,24 @@ mod tests {
             json!({"key": format!("talks:agents:{address}"),
             "kind": "talks", "address": address})
         };
-        let receipts: HashMap<String, Vec<Value>> = [
-            ("SKIFF".to_owned(), vec![json!({"id": "answer-1-1"})]),
-            ("REEF".to_owned(), vec![json!({"id": "answer-2-1"})]),
-            ("ATOLL".to_owned(), vec![json!({"id": "answer-3-1"})]),
-        ]
-        .into();
+        // A map of one fixed order, which isn't that of its addresses, so the order
+        // given is `joined`'s own on every run.
+        let mut receipts: HashMap<String, Vec<Value>, Fixed> = HashMap::default();
+        for (address, nth) in ["SKIFF", "REEF", "ATOLL", "WEIR", "JETTY", "KEDGE"]
+            .into_iter()
+            .zip(1..)
+        {
+            receipts.insert(
+                address.to_owned(),
+                vec![json!({"id": format!("answer-{nth}-1")})],
+            );
+        }
+        let unsorted: Vec<&String> = receipts.keys().filter(|one| *one != "SKIFF").collect();
+        assert!(
+            !unsorted.is_sorted(),
+            "the map gives its addresses in their order already, {unsorted:?}, so nothing \
+             here shows who orders them"
+        );
         let talks = vec![
             json!({"key": "talks:agents:SKIFF", "kind": "talks", "address": "SKIFF",
                 "talks": [{"id": "talk-1"}]}),
@@ -264,8 +296,14 @@ mod tests {
                     "talks": []},
                 {"key": "talks:agents:ATOLL", "kind": "talks", "address": "ATOLL",
                     "talks": [], "receipts": [{"id": "answer-3-1"}]},
+                {"key": "talks:agents:JETTY", "kind": "talks", "address": "JETTY",
+                    "talks": [], "receipts": [{"id": "answer-5-1"}]},
+                {"key": "talks:agents:KEDGE", "kind": "talks", "address": "KEDGE",
+                    "talks": [], "receipts": [{"id": "answer-6-1"}]},
                 {"key": "talks:agents:REEF", "kind": "talks", "address": "REEF",
                     "talks": [], "receipts": [{"id": "answer-2-1"}]},
+                {"key": "talks:agents:WEIR", "kind": "talks", "address": "WEIR",
+                    "talks": [], "receipts": [{"id": "answer-4-1"}]},
             ]),
             "a session's receipts beside its talks, one with none left as it was, and those \
              with receipts alone given a record each, in the order of their addresses"
