@@ -8415,24 +8415,40 @@ mod tests {
             "a link at its name is no hold"
         );
         assert!(!elsewhere.exists(), "and nothing is made where it leads");
+        let stands = dir.path().join("stands");
+        fs::write(&stands, "").expect("a file elsewhere");
+        std::os::unix::fs::symlink(&stands, handover.join(".s-stands.carry-held")).expect("a link");
+        assert!(
+            hold_asked(&handover, "s-stands").is_err(),
+            "nor is a link to a file that stands, which is never locked"
+        );
         fs::create_dir(handover.join(".s-folder.carry-held")).expect("a folder");
         assert!(
             hold_asked(&handover, "s-folder").is_err(),
             "nor is a folder"
         );
+        let pipe = handover.join(".s-pipe.carry-held");
         let made = std::process::Command::new("mkfifo")
-            .arg(handover.join(".s-pipe.carry-held"))
+            .arg(&pipe)
             .status()
             .expect("mkfifo runs");
         assert!(made.success(), "a pipe is made");
         let (says, hears) = std::sync::mpsc::channel();
+        let asked_in = handover.clone();
         std::thread::spawn(move || {
-            let _ = says.send(hold_asked(&handover, "s-pipe").is_err());
+            let _ = says.send(hold_asked(&asked_in, "s-pipe").is_err());
         });
         assert_eq!(
             hears.recv_timeout(Duration::from_secs(10)),
             Ok(true),
             "and a pipe nobody reads is asked nothing of, waited on by nobody"
+        );
+        let reading = rustix::fs::OFlags::RDONLY | rustix::fs::OFlags::NONBLOCK;
+        let _read = rustix::fs::open(&pipe, reading, rustix::fs::Mode::empty())
+            .expect("its other end is read");
+        assert!(
+            hold_asked(&handover, "s-pipe").is_err(),
+            "nor is a pipe somebody reads"
         );
     }
 
