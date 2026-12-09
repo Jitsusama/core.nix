@@ -68,6 +68,45 @@ it("offers a receptor only what it is for, since there is no window to go to", (
   );
 });
 
+// A cell on a machine borrowed from a basin runs away from home, which
+// no basin's machine is, so its drawer offers to carry its quest home:
+// a link the launcher opens on the cell's own row, its Carry Home
+// selected, where only his Return carries it. The map knows no other
+// machine as away, so it offers a cell on any other no carry.
+it("offers to carry home a cell on a basin's machine, after talking to it", () => {
+  const acts = cellActs({ ...session, lent: true });
+  assert.deepEqual(
+    acts.map((each) => each.act),
+    ["go", "talk", "carry", "sprout", "forage"],
+    "Carry It Home should come after talking and before new work",
+  );
+  assert.deepEqual(
+    acts[2],
+    { act: "carry", words: "Carry It Home", href: "mycelium:cell/TERN02@kestrel/carry" },
+    "it should hand the launcher the cell and the machine it runs on, at the carry step",
+  );
+  assert.equal(
+    ACT_WORDS.carry,
+    "Carry It Home",
+    "its words should be said the same in every drawer",
+  );
+});
+
+it("offers no carry to a cell on a machine of no basin, a receptor or one no link reaches", () => {
+  const offers = (cell: Parameters<typeof cellActs>[0]) =>
+    cellActs(cell).some((each) => each.act === "carry");
+  assert.deepEqual(
+    [
+      offers(session),
+      offers({ ...session, lent: false }),
+      offers({ ...session, lent: true, receptor: true }),
+      offers({ ...session, lent: true, address: "not-an-address" }),
+    ],
+    [false, false, false, false],
+    "only a session on a basin's machine whose address a link may carry should be offered it",
+  );
+});
+
 it("says what a cell asks whole, its paragraphs, lines and indentation kept", () => {
   const asked =
     "\n  The signing key is ready to deploy, and the house reports sign with it.\r\n\r\n" +
