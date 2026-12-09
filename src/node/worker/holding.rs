@@ -24,6 +24,10 @@ pub(super) struct Holding {
     pub(super) session: String,
     /// Its id and every address its presence lists.
     pub(super) names: Vec<String>,
+    /// The first address its connection took: the first its first
+    /// presence there listed, kept through each it says after
+    /// ([`Self::after`]), and none where that one listed none.
+    pub(super) first: Option<String>,
     /// Its own quest's group, if its presence names a quest.
     pub(super) quest: Option<Group>,
     /// The groups its presence lists, each as the mesh writes one, lower
@@ -85,6 +89,16 @@ pub(super) const MOST_TOLD: usize = 64;
 pub(super) const GROUP_SHOWN: usize = 40;
 
 impl Holding {
+    /// This holding as its connection holds it after `was`: of the
+    /// same session, it keeps the first address that one took, so
+    /// no presence said later moves which address is its first.
+    pub(super) fn after(mut self, was: Option<&Self>) -> Self {
+        if let Some(was) = was.filter(|was| was.session == self.session) {
+            self.first.clone_from(&was.first);
+        }
+        self
+    }
+
     /// Whether the session hears what is sent to `group`: its own quest,
     /// one of its names, this machine's own group, which every session of
     /// the machine hears, or a group its presence lists, as the mesh
@@ -126,9 +140,12 @@ pub(super) fn judged(presence: &Value) -> Result<(Holding, Uncounted), String> {
         .and_then(Value::as_str)
         .and_then(|quest| quest.rsplit('-').next())
         .and_then(|tail| mesh::group_for(&format!("#quest/{}", tail.to_lowercase())));
+    let names = names(session, presence);
+    let first = names.split_last().and_then(|(_, listed)| listed.first());
     let mut holding = Holding {
         session: session.to_owned(),
-        names: names(session, presence),
+        first: first.cloned(),
+        names,
         quest,
         groups: Vec::new(),
     };

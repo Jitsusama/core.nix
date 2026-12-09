@@ -146,8 +146,9 @@ async fn a_seat_the_book_names_alone_is_said_so_in_the_log() {
 // a seat's own names were taken from it in place of the presence
 // read, not beside it: one that listed more and named its 65th as
 // its orchestrator was told there, where nothing hears, and its
-// hold's starter and owner were not (council 000053). Each address
-// the presence read lists is its own too.
+// hold's starter and owner were not (council 000053). No further
+// address is its own now, and none is its lead that no other
+// session answers to.
 #[tokio::test(start_paused = true)]
 async fn a_seat_that_names_its_65th_address_is_told_by_the_book() {
     let room = tempfile::tempdir().expect("a temporary folder");
@@ -527,6 +528,7 @@ fn connected(holdings: &Holdings, session: &str, address: &str) {
     let holding = Holding {
         session: session.to_owned(),
         names: vec![address.to_owned(), session.to_owned()],
+        first: Some(address.to_owned()),
         quest: None,
         groups: Vec::new(),
     };
@@ -568,26 +570,6 @@ fn answered_more(shared: &Shared<Memory>, holdings: &Holdings) {
         .start_here("05f6", presence("05f6", "3WRKR5"), true);
 }
 
-// A name its connection answered to past the first is none of its
-// own: the node let the seat present by it once, and a session
-// elsewhere lists it now.
-#[tokio::test(start_paused = true)]
-async fn a_name_its_connection_answered_to_that_another_session_lists_is_not_its_own() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
-    let holdings = Holdings::default();
-    started_alone(&shared, "ALT002");
-    answered_more(&shared, &holdings);
-    answers(&shared, "ALT002");
-    later(5).await;
-    holdings.let_go_ended(&shared);
-    assert_eq!(
-        told_to(&shared),
-        ["peer.alt002"],
-        "the starter, which another session answers to"
-    );
-}
-
 // The first address is the one its connection took, not the first
 // its presence lists now: a presence written again with its lead
 // first makes that lead no name of the seat's.
@@ -607,30 +589,6 @@ async fn a_seat_whose_presence_lists_its_lead_first_is_told_of_to_that_lead() {
         told_to(&shared),
         ["peer.lead01"],
         "the lead, which a session on another machine answers to"
-    );
-}
-
-// A presence that reads as no session's answers no lead, and still
-// keeps the names it lists from being the seat's own: its writer
-// may be the cell the book names. No test held that half (council
-// 000059).
-#[tokio::test(start_paused = true)]
-async fn a_name_a_presence_that_reads_as_no_sessions_lists_is_not_the_seats_own() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
-    let holdings = Holdings::default();
-    started_alone(&shared, "ALT002");
-    answered_more(&shared, &holdings);
-    let mut other = presence("0b17", "ALT002");
-    other["addresses"] = json!(["ALT002"]);
-    other["at"] = json!(7);
-    shared.store.start_here("0b17", other, true);
-    later(5).await;
-    holdings.let_go_ended(&shared);
-    assert_eq!(
-        told_to(&shared),
-        ["peer.alt002"],
-        "the starter, which a presence this node can't read as a session's lists"
     );
 }
 
@@ -655,4 +613,116 @@ async fn a_cell_of_the_book_its_connection_answered_to_later_is_still_told() {
         "the starter the book names, which the seat's connection answered to as well"
     );
     assert_eq!(says("none but the seat itself"), 0, "and no such log line");
+}
+
+// The plain case had no test: a seat whose connection and presence
+// both say its hold's starter beside its own address, with nothing
+// written past the node (council 000061). The starter is told.
+#[tokio::test(start_paused = true)]
+async fn a_cell_of_the_book_its_connection_and_presence_both_say_is_still_told() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    started_alone(&shared, "ALT002");
+    let seat = connects(&shared, &holdings, Some(500));
+    let mut said = presence("05f6", "3WRKR5");
+    said["addresses"] = json!(["3WRKR5", "ALT002"]);
+    let answer = seat.be(said);
+    assert!(answer.is_ok(), "it is present: {answer:?}");
+    seat.leave();
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    assert_eq!(
+        told_to(&shared),
+        ["peer.alt002"],
+        "the starter the book names, which the seat says it is too"
+    );
+}
+
+// A seat that names a further name of its own connection as its
+// orchestrator names one no other session answers to, and the
+// book's cells read that in their notice. No test read it (council
+// 000061).
+#[tokio::test(start_paused = true)]
+async fn a_later_name_of_its_own_that_a_seat_names_as_its_lead_is_said_as_unanswered() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    booked(&shared);
+    let seat = connects(&shared, &holdings, Some(500));
+    let mut said = presence("05f6", "3WRKR5");
+    said["addresses"] = json!(["3WRKR5", "ALT002"]);
+    said["orchestratedBy"] = json!("ALT002");
+    let answer = seat.be(said);
+    assert!(answer.is_ok(), "it is present: {answer:?}");
+    seat.leave();
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    let said = told(&shared);
+    assert_eq!(said.len(), 2, "the starter and the owner: {said:?}");
+    assert!(
+        said[0].1.contains(
+            "It named an orchestrator, ALT002, that no other session this node reads of \
+             answers to, so this is told to the starter and owner the book of starts names \
+             for its hold."
+        ),
+        "the notice names the lead passed over: {}",
+        said[0].1
+    );
+}
+
+// A seat's first address was read off the presence its connection
+// said last, not the first it took: one that said itself again
+// with its hold's starter listed first took that starter as its
+// own, and nobody was told (council 000061). The first address a
+// connection took stays its first through each presence after.
+#[tokio::test(start_paused = true)]
+async fn a_seat_that_says_itself_again_with_its_starter_first_has_that_starter_told() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    started_alone(&shared, "ALT002");
+    let seat = connects(&shared, &holdings, Some(500));
+    let answer = seat.be(presence("05f6", "3WRKR5"));
+    assert!(answer.is_ok(), "it is present: {answer:?}");
+    let mut said = presence("05f6", "ALT002");
+    said["addresses"] = json!(["ALT002", "3WRKR5"]);
+    let answer = seat.be(said);
+    assert!(answer.is_ok(), "it is present again: {answer:?}");
+    seat.leave();
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    assert_eq!(
+        told_to(&shared),
+        ["peer.alt002"],
+        "the starter the book names, which the seat listed first as it said itself again"
+    );
+    assert_eq!(says("none but the seat itself"), 0, "and no such log line");
+}
+
+// The same of its lead: a seat that said itself again with its
+// lead listed first made that lead its own, and the lead, which
+// another session answers to, was passed over (council 000061).
+#[tokio::test(start_paused = true)]
+async fn a_lead_a_seat_lists_first_as_it_says_itself_again_is_still_told() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    let seat = connects(&shared, &holdings, Some(500));
+    let answer = seat.be(presence("05f6", "3WRKR5"));
+    assert!(answer.is_ok(), "it is present: {answer:?}");
+    let mut said = presence("05f6", "LEAD01");
+    said["addresses"] = json!(["LEAD01", "3WRKR5"]);
+    said["orchestratedBy"] = json!("LEAD01");
+    let answer = seat.be(said);
+    assert!(answer.is_ok(), "it is present again: {answer:?}");
+    seat.leave();
+    answers(&shared, "LEAD01");
+    later(5).await;
+    holdings.let_go_ended(&shared);
+    assert_eq!(
+        told_to(&shared),
+        ["peer.lead01"],
+        "the lead, which a session on another machine answers to"
+    );
 }

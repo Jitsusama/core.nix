@@ -349,6 +349,7 @@ impl Holdings {
             .connections
             .get_mut(&id)
             .ok_or_else(|| "the connection is closed".to_owned())?;
+        let holding = holding.after(connection.holding.as_ref());
         Ok(connection.holding.replace(holding))
     }
 
