@@ -84,6 +84,23 @@ struct Kept {
     /// stand again it keeps the bound it had rather than being read from
     /// its file and bounded anew.
     stands: bool,
+    /// The machine its session arrived at.
+    machine: String,
+}
+
+/// The cells that stand, by session id, each with the machine its
+/// session arrived at.
+struct Stood(BTreeMap<String, (String, String)>);
+
+impl Stood {
+    /// The cell `session` arrived with. A cell is a fact of its
+    /// session on the machine it arrived at: one carried on is said
+    /// by the next machine under the same id, and is no cell here,
+    /// whatever address that machine says for it.
+    fn of(&self, session: &Session) -> Option<&String> {
+        let (machine, cell) = self.0.get(&session.id)?;
+        (*machine == session.machine).then_some(cell)
+    }
 }
 
 /// A carry started here, waited on for its session to run here, and
@@ -241,6 +258,7 @@ impl Arrivals {
                     ran: now,
                     bounded: false,
                     stands: true,
+                    machine: session.machine.clone(),
                 };
                 kept.insert(session.id.clone(), one);
                 arrived.push((session.id.clone(), waited.carry.clone()));
@@ -263,18 +281,28 @@ impl Arrivals {
             carries.remove(&earliest);
         }
         drop(carries);
-        // A cell that another live session goes by, as its address or
-        // any other, or that two sessions running here say, stands as
-        // none of them, so no session takes the name, and the talk, of
-        // another cell; one whose session ended never takes a live
-        // one's, and two that ended stand as neither.
+        // A cell that another live session goes by, or that two
+        // sessions running here say, stands as none of them, so no
+        // session takes the name, and the talk, of another cell; one
+        // whose session ended never takes a live one's, and two that
+        // ended stand as neither. A session of this machine's goes by
+        // its address or any other it lists, and one elsewhere by its
+        // own address alone: a presence lists what it likes, and one
+        // that listed a cell's name would stand it down.
         let taken: Vec<String> = kept
             .iter()
             .map(|(id, one)| (id, &one.brought))
             .filter(|(id, brought)| {
-                let other_is = sessions.iter().any(|other| {
-                    other.id != **id && other.state != State::Ended && other.goes_by(&brought.cell)
-                });
+                let goes_by = |other: &Session| {
+                    if other.machine == machine {
+                        other.goes_by(&brought.cell)
+                    } else {
+                        other.address.eq_ignore_ascii_case(&brought.cell)
+                    }
+                };
+                let other_is = sessions
+                    .iter()
+                    .any(|other| other.id != **id && other.state != State::Ended && goes_by(other));
                 let twice = kept.iter().any(|(other, said)| {
                     other != *id
                         && (runs(other) || !runs(id))
@@ -307,17 +335,29 @@ impl Arrivals {
     }
 
     /// Each session's cell, by session id.
+    #[cfg(test)]
     fn cells(&self) -> BTreeMap<String, String> {
         cells_of(&self.kept.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    /// The cells that stand, each with the machine it arrived at.
+    fn stood(&self) -> Stood {
+        let kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        let stood = kept.iter().filter(|(_, one)| one.stands);
+        Stood(
+            stood
+                .map(|(id, one)| (id.clone(), (one.machine.clone(), one.brought.cell.clone())))
+                .collect(),
+        )
     }
 
     /// `sessions` as they stand as cells: each that arrived named by the
     /// cell it brought, its own address kept among its presence's, so
     /// the networks name it as before it was carried.
     pub(super) fn named(&self, sessions: &mut [Session]) {
-        let cells = self.cells();
+        let cells = self.stood();
         for session in sessions {
-            let Some(cell) = cells.get(&session.id) else {
+            let Some(cell) = cells.of(session) else {
                 continue;
             };
             if session.address.eq_ignore_ascii_case(cell) {
@@ -343,11 +383,11 @@ impl Arrivals {
         &self,
         sessions: impl IntoIterator<Item = &'a Session>,
     ) -> HashMap<String, String> {
-        let cells = self.cells();
+        let cells = self.stood();
         sessions
             .into_iter()
             .filter_map(|session| {
-                let cell = cells.get(&session.id)?;
+                let cell = cells.of(session)?;
                 (!session.address.eq_ignore_ascii_case(cell))
                     .then(|| (cell.to_ascii_uppercase(), session.address.clone()))
             })
@@ -356,9 +396,10 @@ impl Arrivals {
 
     /// `aliases`, as the tie kind names cells, with each session's
     /// address, and every alias of it, naming the cell it arrived with
-    /// instead, as `sessions`, this machine's, say each session's
-    /// address: a session carried on is said under its own id by the
-    /// machine it runs on, whose word names no cell here. A session
+    /// instead, as `sessions` say each session's address. One that
+    /// another machine says under an arrived session's id is passed
+    /// over ([`Stood::of`]), as it is where the sessions are named
+    /// ([`Self::named`]) and said to go by ([`Self::own`]). A session
     /// whose address is none ([`forage::is_address`]) is passed over,
     /// as [`tie::aliases`] passes over it: one that lists no name
     /// that is an address goes by its id ([`crate::mesh::session`]),
@@ -368,9 +409,9 @@ impl Arrivals {
         sessions: impl IntoIterator<Item = &'a Session>,
         aliases: &mut HashMap<String, String>,
     ) {
-        let cells = self.cells();
+        let cells = self.stood();
         for session in sessions {
-            let Some(cell) = cells.get(&session.id) else {
+            let Some(cell) = cells.of(session) else {
                 continue;
             };
             if !forage::is_address(&session.address) {

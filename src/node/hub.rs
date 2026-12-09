@@ -128,6 +128,13 @@ fn held(session: &Session) -> Option<Vec<String>> {
     Some(subjects).filter(|subjects| !subjects.is_empty())
 }
 
+/// Whether `session` is a holder ([`held`]): what a node's fold of
+/// names asks, so the fold and the hubs give a name to the same cell.
+#[must_use]
+pub fn holds(session: &Session) -> bool {
+    held(session).is_some()
+}
+
 /// `sessions` with one holder for a name, in whatever case, of those
 /// living elsewhere than `here`. A fit is an address and no more, so
 /// a need sent to one reaches whichever cell answers to it. Only a
