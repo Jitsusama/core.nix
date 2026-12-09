@@ -16,7 +16,7 @@ const WHY: &str = "skiff is short of memory";
 /// Skiff with its seat present as a room's node keeps one: the
 /// seat's connection to the worker socket presented it, so the node
 /// wrote its presence itself, its own process the owner.
-struct Seated {
+pub(super) struct Seated {
     room: Shared<Memory>,
     /// The presences its worker socket keeps, by connection.
     holdings: Holdings,
@@ -35,7 +35,7 @@ impl std::ops::Deref for Seated {
 /// [`skiff_room`], with one session present through its worker
 /// socket from this process, which runs below the hold its node
 /// started in the agent fence.
-async fn skiff_seated(dir: &Path, store: &Memory) -> Seated {
+pub(super) async fn skiff_seated(dir: &Path, store: &Memory) -> Seated {
     let room = skiff_room(dir, store);
     let holdings = Holdings::default();
     let (seat, said) = presents(&room, &holdings, ("01b2", "7WRKR1")).await;
@@ -151,7 +151,7 @@ fn carry_to(to: &str) -> Value {
 }
 
 /// Each steer in the inbox of skiff's seat, all `dir` holds of them.
-fn told_its_seat(dir: &Path) -> Vec<Value> {
+pub(super) fn told_its_seat(dir: &Path) -> Vec<Value> {
     let Ok(inbox) = fs::read_dir(dir.join("steer").join("7WRKR1")) else {
         return Vec::new();
     };

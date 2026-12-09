@@ -3171,8 +3171,8 @@ mod tests {
         by: Option<String>,
         /// Who it proves ordered one session's instead, by its address.
         by_each: BTreeMap<String, String>,
-        /// The sessions, by address, whose ordered carry the node says it
-        /// carries on itself.
+        /// The sessions, by address, whose ordered carry, or the
+        /// person's, the node says it carries on itself.
         carrying_on: BTreeSet<String>,
         /// Whether the node carries on, with the last session told, every
         /// session its steer names `with`, as one new enough to does.
@@ -3413,8 +3413,12 @@ mod tests {
                 let refusing = self.refusing.iter().find(|one| one.session == id);
                 self.refused.extend(refusing.cloned());
             }
-            let carries_on =
-                carries_with || (steer_is_ordered && self.carrying_on.contains(address));
+            let persons = self
+                .steered
+                .last()
+                .is_some_and(|(_, steer)| steer["act"] == "carry");
+            let carries_on = carries_with
+                || ((steer_is_ordered || persons) && self.carrying_on.contains(address));
             Ok(Told {
                 by,
                 carries_on,
@@ -5705,6 +5709,27 @@ mod tests {
         );
     }
 
+    // The room a person's carry goes to lets its arrival by what the
+    // machine that made it told of that carry, as the person's, so
+    // one the leaving room's node carries on must arrive naming no
+    // cell: said as ordered by the word a person's carry is kept by,
+    // it would be held to a cell of that name, which none is.
+    #[test]
+    fn the_node_carrying_on_the_persons_carry_starts_it_as_the_persons() {
+        let mut realm = realm();
+        let _ = itself(&mut realm, "s-busy01");
+        let (done, lines) = told(&mut realm, "s-busy01", false, "person");
+        done.expect("carried");
+        assert_eq!(arrivals(&realm.started), ["s-busy01"], "{lines:?}");
+        let start = &realm.started[0];
+        assert_eq!(
+            (start.command.len(), start.command[2].contains("--by=")),
+            (8, false),
+            "its arrival names nobody as having ordered it, and no reason: {:?}",
+            start.command
+        );
+    }
+
     #[test]
     fn the_node_carrying_on_starts_only_the_sessions_own_work() {
         for (whole, own) in [(false, vec!["s-busy01"]), (true, vec!["s-busy01", QUEST])] {
@@ -6425,6 +6450,42 @@ mod tests {
         assert!(
             last_said(&lines).contains("node carries the rest"),
             "and the push says who carries on: {lines:?}"
+        );
+    }
+
+    // A room's node carries on the person's carry of its seat to a room
+    // beside it, so a start that room refuses is the node's to answer:
+    // it runs the seat again where it was. Until 9 December 2026 the
+    // command ran the start itself and a refusal left the seat ended,
+    // its work in the handover «for the person's carry to start» (a
+    // lead's ruling and the steward's bar of that day).
+    #[test]
+    fn a_persons_carry_the_node_carries_on_is_handed_to_it() {
+        let mut realm = Realm {
+            sessions: vec![session("BUSY01", "skiff", QUEST, "busy", &json!({}))],
+            carries: ["s-busy01".to_owned()].into(),
+            carrying_on: ["BUSY01".to_owned()].into(),
+            refuses: Some("s-busy01".to_owned()),
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        let carried = done.unwrap_or_else(|failed| panic!("handed, not {failed:?}: {lines:?}"));
+        assert_eq!(carried.step, "handed", "its last line says so: {lines:?}");
+        assert_eq!(
+            carried.handed,
+            ["BUSY01"],
+            "the one the node carries on, so the node alone keeps its timing"
+        );
+        assert!(
+            realm.started.is_empty() && realm.shared.is_empty(),
+            "nothing is shared or started from the command, so a start tern refuses \
+             leaves nothing of it for the person to start: {lines:?}"
+        );
+        let said = last_said(&lines);
+        assert!(
+            said.contains("the node runs each again here") && !said.contains("ordered"),
+            "and the push says what the node does where nothing starts there, naming \
+             no orderer, since the person asked: {said}"
         );
     }
 

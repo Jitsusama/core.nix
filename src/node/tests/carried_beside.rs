@@ -1,0 +1,118 @@
+//! What a room's node does of a carry the person asks of its seat,
+//! bound for a room beside it: asked at the machine that made the
+//! room and said here by this room's own end of that machine's link.
+//! The node carries it on itself, as it carries on a seat's own
+//! carry, so a start the room beside refuses is the node's to answer
+//! and its seat runs again here; a carry bound anywhere else, or
+//! asked on a room where no person works, goes as it did.
+
+use super::carries_itself::{skiff_seated, told_its_seat};
+use super::seated::QUEST;
+use super::*;
+
+/// The person's carry of a session to the machine `to`, as a carry's
+/// steps tell it.
+fn persons_carry(to: &str) -> Value {
+    json!({"act": "carry", "to": to, "from": "person"})
+}
+
+/// `room` as it answers this process once `dir`'s stand-in for
+/// `/proc` says it is the end of a link another machine dialled:
+/// `mycelium ssh`, under the ssh daemon's session for the account,
+/// in its login session. A node on a machine where a person may work
+/// tells such an end as the person's own login, and every room's
+/// node is started so.
+fn as_its_links_end(dir: &Path, room: &Shared<Memory>) -> Shared<Memory> {
+    let procs = dir.join("proc");
+    let own = procs.join(std::process::id().to_string());
+    let sshd = procs.join(P7100.to_string());
+    for (folder, status) in [
+        (&own, format!("Name:\tmycelium\nPPid:\t{P7100}\n")),
+        (&sshd, "Name:\tsshd-session\nPPid:\t1\n".to_owned()),
+    ] {
+        fs::create_dir_all(folder).expect("its folder is made");
+        fs::write(folder.join("status"), status).expect("its status is written");
+        fs::write(
+            folder.join("cgroup"),
+            "0::/user.slice/user-1000.slice/session-12.scope\n",
+        )
+        .expect("its group is written");
+    }
+    let mut asked = room.clone();
+    asked.client = Some(std::process::id().cast_signed());
+    asked
+}
+
+/// What `asked` answers the person's carry of skiff's seat to `to`,
+/// marked as a link's end marks one its key proved.
+async fn tells_its_seat(asked: &Shared<Memory>, to: &str) -> Answer {
+    let steer = Request::Steer {
+        address: "7wrkr1".to_owned(),
+        steer: persons_carry(to),
+        proven: true,
+    };
+    answered(asked, Ok(steer)).await
+}
+
+/// Whether `told` says skiff's seat was told, and that its node
+/// carries the carry on where `carries_on`.
+fn told_carrying(told: &Answer, carries_on: bool) -> bool {
+    matches!(
+        told,
+        Answer::Ok(Response::Steered { machine, by: None, carries_on: on, carries_with: false })
+            if machine == "skiff" && *on == carries_on
+    )
+}
+
+// The person's hand at home moved no seat from one room to another:
+// the carry's steps ran in the leaving room's end of the link, which
+// started the seat on the room beside itself, and a start that room
+// refused left the seat ended, its work in the handover (the lead's
+// reads of 9 December 2026: every room's node is started as one a
+// person may work on, so the seat is told). The steward's bar of
+// that day: a room that refuses leaves the seat running where it
+// was. So the leaving room's node carries it on, which runs its seat
+// again where nothing started.
+#[tokio::test]
+async fn a_room_carries_on_the_persons_carry_of_its_seat_to_the_room_beside() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let asked = as_its_links_end(dir.path(), &room);
+    let told = tells_its_seat(&asked, "tern").await;
+    // Whatever follows, the carry it may have begun ends with the test.
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(
+        told_carrying(&told, true),
+        "its seat is told, and its node carries the carry on: {told:?}"
+    );
+    let seat = told_its_seat(dir.path());
+    assert_eq!(
+        seat,
+        [persons_carry("tern")],
+        "told once, as the person's, word for word as the carry said it"
+    );
+    let kept = fs::read_to_string(dir.path().join("carries.jsonl")).expect("the carry is kept");
+    let line: Value = serde_json::from_str(kept.trim_end()).expect("one JSON line");
+    assert_eq!(
+        (
+            &line["by"],
+            &line["session"],
+            &line["address"],
+            &line["quest"],
+            &line["from"],
+            &line["to"]
+        ),
+        (
+            &json!("person"),
+            &json!("01b2"),
+            &json!("7WRKR1"),
+            &json!(QUEST),
+            &json!("skiff"),
+            &json!("tern")
+        ),
+        "kept as the person's, for the quest its seat says, so a failure has a line \
+         to stand beside and its seat a fence to come back in: {line}"
+    );
+}

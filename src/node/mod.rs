@@ -29237,6 +29237,8 @@ mod tests {
     pub(in crate::node) mod carried;
     // And a carry a room's seat asks of itself.
     mod carries_itself;
+    // And one the person asks of a room's seat, for the room beside.
+    mod carried_beside;
     // And what a node does of a carry it carried on that failed.
     mod carry_failed;
     // And the build a node says it runs.
