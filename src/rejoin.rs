@@ -22,6 +22,15 @@
 //! had a session no terminal ever joined read as joined, and as a
 //! window lost once its hold here ended (9 December 2026).
 //!
+//! While a link is down the join keeps one line of it ([`Lost`]):
+//! when the link was lost, and the tries since, which count. Where a
+//! terminal shows it, each is said in the place of the one before,
+//! and SSH is told to say of a try only what ends a link for good.
+//! With the network down some three minutes, each try of each window
+//! had added a line of SSH's and a line of the join's beneath the
+//! last, none saying when the link went (Joel's home, 9 December
+//! 2026).
+//!
 //! Long because its tests, over half of it, each walk a window through
 //! its tries, what the node said of its session and the keys pressed.
 
@@ -105,7 +114,28 @@ const CONNECTS_WITHIN: &str = "ConnectTimeout=5";
 /// words a node served before it gave them itself. Words that run
 /// anything but `ssh` are as they are.
 #[must_use]
-pub fn kept_alive(mut words: Vec<String>) -> Vec<String> {
+pub fn kept_alive(words: Vec<String>) -> Vec<String> {
+    let [interval, count] = KEPT_ALIVE;
+    over_ssh_with(words, &[interval, count, CONNECTS_WITHIN])
+}
+
+/// What SSH is told to say while a join tries again for a link it
+/// lost: only what ends a link for good, as a key refused does. A try
+/// that cannot connect ends as a dropped way does, which the line of
+/// [`Lost`] counts; SSH's own line of why, said each try, stood
+/// between that line and the next, so neither could stay in place.
+const QUIET: &str = "LogLevel=FATAL";
+
+/// `words` that join over SSH, with [`QUIET`] given after `ssh` where
+/// they name no such level themselves.
+fn quieted(words: Vec<String>) -> Vec<String> {
+    over_ssh_with(words, &[QUIET])
+}
+
+/// `words` that run `ssh`, with each of `options` they give none of
+/// that name given after `ssh`, ahead of all they say. Words that run
+/// anything but `ssh` are as they are.
+fn over_ssh_with(mut words: Vec<String>, options: &[&str]) -> Vec<String> {
     let ssh = words.first().is_some_and(|program| {
         Path::new(program)
             .file_name()
@@ -115,23 +145,69 @@ pub fn kept_alive(mut words: Vec<String>) -> Vec<String> {
         return words;
     }
     // SSH reads options up to its destination; `--` before it ends them.
-    let options = words
+    let ends = words
         .iter()
         .skip(1)
         .position(|word| word == "--")
         .map_or(words.len(), |at| at + 1);
-    let given: Vec<String> = words[1..options]
+    let given: Vec<String> = words[1..ends]
         .iter()
         .map(|word| named(word.strip_prefix("-o").unwrap_or(word)))
         .collect();
-    let adding: Vec<String> = KEPT_ALIVE
+    let adding: Vec<String> = options
         .iter()
-        .chain([&CONNECTS_WITHIN])
         .filter(|option| !given.contains(&named(option)))
         .flat_map(|option| ["-o".to_owned(), (*option).to_owned()])
         .collect();
     words.splice(1..1, adding);
     words
+}
+
+/// A link to a machine lost and tried for again, as the one line a
+/// join keeps of it says.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Lost {
+    /// The machine the link went to.
+    pub on: String,
+    /// The time of day the link was lost, by this machine's clock.
+    pub at: String,
+    /// How many tries have followed, the one about to be made among
+    /// them.
+    pub tries: u32,
+}
+
+impl Lost {
+    /// The line, whole.
+    #[must_use]
+    pub fn said(&self) -> String {
+        format!("{}; Ctrl+C closes this window.", self.counted())
+    }
+
+    /// The line up to what Ctrl+C does, unended.
+    fn counted(&self) -> String {
+        let Self { on, at, tries } = self;
+        format!("Lost the link to {on} at {at}. Trying again (try {tries})")
+    }
+
+    /// The line as one row of a terminal `columns` wide holds it, the
+    /// last column left free so nothing wraps: whole where it fits,
+    /// without what Ctrl+C does where only that fits, and cut short
+    /// where neither does. A line that wrapped could not be said
+    /// again in its place without the count of rows it took, which a
+    /// window resized between two tries changes.
+    #[must_use]
+    pub fn fitted(&self, columns: usize) -> String {
+        let room = columns.saturating_sub(1);
+        let whole = self.said();
+        if whole.chars().count() <= room {
+            return whole;
+        }
+        let counted = format!("{}.", self.counted());
+        if counted.chars().count() <= room {
+            return counted;
+        }
+        counted.chars().take(room).collect()
+    }
 }
 
 /// How long a join waits before each try again.
@@ -251,6 +327,16 @@ pub trait Joining {
 
     /// Says `line` to the person.
     fn say(&mut self, line: &str);
+
+    /// The time of day, by this machine's clock, as [`Lost`] says it.
+    fn now(&self) -> String;
+
+    /// Says the line of `lost` to the person before a try for the
+    /// link again: where a terminal shows it, in the place of the
+    /// line said before the try that just dropped, and ending in no
+    /// new line, so one line stays and counts and the next thing said
+    /// takes its row.
+    fn counts(&mut self, lost: &Lost);
 
     /// Whether somebody is there to ask what to do once a try has
     /// ended with `code`, which no dropped way ends with.
@@ -972,6 +1058,31 @@ impl Joining for Over {
         said!("{line}");
     }
 
+    fn now(&self) -> String {
+        jiff::Zoned::now().strftime("%H:%M:%S").to_string()
+    }
+
+    fn counts(&mut self, lost: &Lost) {
+        // Each try from here is one for a link already lost: what SSH
+        // would say of it failing again is what this line counts.
+        self.words = quieted(std::mem::take(&mut self.words));
+        if !crate::lines::read_at_a_terminal() {
+            said!("{}", lost.said());
+            return;
+        }
+        // A terminal that says no width is said the whole line.
+        let line = rustix::termios::tcgetwinsize(io::stderr())
+            .ok()
+            .map(|size| usize::from(size.ws_col))
+            .filter(|columns| *columns > 0)
+            .map_or_else(|| lost.said(), |columns| lost.fitted(columns));
+        let line = crate::declared::controls_escaped(&line);
+        // The row is cleared from its left edge, as before any line
+        // said, and the line left unended on it: the next line said,
+        // this one's own next among them, clears it the same way.
+        crate::lines::to_terminal(&format!("\r\x1b[K{line}"));
+    }
+
     fn stays(&self, code: i32) -> bool {
         use std::io::IsTerminal as _;
         !self.closes.contains(&code)
@@ -1143,10 +1254,12 @@ async fn ends_with(
 /// be joined again ([`ends_with`]). After each drop it asks whether the
 /// session still runs and
 /// puts the terminal back, answering 0 once it has ended, and
-/// otherwise says it reconnects to `on` and tries again after a wait:
+/// otherwise says when the link to `on` was lost and which try
+/// follows ([`Lost`]) and tries again after a wait:
 /// `waits.first`, doubling with each drop in a row up to `waits.most`,
-/// and `first` again after a try that held. Ctrl+C, as `interrupted`
-/// resolves, ends it with [`INTERRUPTED`].
+/// and `first` again after a try that held, whose drop is a link lost
+/// anew. One line is said a try, so no faster than the least wait.
+/// Ctrl+C, as `interrupted` resolves, ends it with [`INTERRUPTED`].
 pub async fn rejoin(
     on: &str,
     joining: &mut impl Joining,
@@ -1155,6 +1268,7 @@ pub async fn rejoin(
 ) -> io::Result<u8> {
     let mut interrupted = std::pin::pin!(interrupted);
     let mut wait = waits.first;
+    let mut lost: Option<Lost> = None;
     loop {
         let began = tokio::time::Instant::now();
         let code = tokio::select! {
@@ -1167,18 +1281,27 @@ pub async fn rejoin(
                 return Ok(ended);
             }
             wait = waits.first;
+            lost = None;
             continue;
         }
         if began.elapsed() >= waits.held {
             wait = waits.first;
+            lost = None;
         }
+        let at = joining.now();
         let still = joining.still().await;
         joining.reset();
         if let Still::Ended(name) = still {
             joining.say(&format!("{name} has ended."));
             return Ok(0);
         }
-        joining.say(&format!("Reconnecting to {on}."));
+        let lost = lost.get_or_insert_with(|| Lost {
+            on: on.to_owned(),
+            at,
+            tries: 0,
+        });
+        lost.tries += 1;
+        joining.counts(lost);
         tokio::select! {
             () = tokio::time::sleep(wait) => {}
             () = &mut interrupted => return Ok(INTERRUPTED),
@@ -1224,6 +1347,8 @@ mod tests {
         presses_at: Option<(usize, Key)>,
         /// Whether the node answers that ask at once all the same.
         prompt: bool,
+        /// When its test began, which its clock counts from.
+        began: Option<Instant>,
     }
 
     impl Scripted {
@@ -1233,6 +1358,7 @@ mod tests {
                     .iter()
                     .map(|&(code, lasts)| (code, Duration::from_secs(lasts)))
                     .collect(),
+                began: Some(Instant::now()),
                 ..Self::default()
             }
         }
@@ -1292,6 +1418,17 @@ mod tests {
         fn say(&mut self, line: &str) {
             self.said.push(line.to_owned());
             self.told.push(line.to_owned());
+        }
+
+        /// A clock that read midnight as the test began.
+        fn now(&self) -> String {
+            let since = self.began.map_or(0, |began| began.elapsed().as_secs());
+            let (hours, minutes, seconds) = (since / 3600, since / 60 % 60, since % 60);
+            format!("{hours:02}:{minutes:02}:{seconds:02}")
+        }
+
+        fn counts(&mut self, lost: &Lost) {
+            self.say(&lost.said());
         }
 
         fn stays(&self, _code: i32) -> bool {
