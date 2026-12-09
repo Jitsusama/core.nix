@@ -33,7 +33,8 @@ const notTimes = ["bedtime", "uptime", "timer", "bed time", "kitty",
 // itself and telling its time threw; and as the machine's own the time is told
 // as it is with no zone known here. A zone tzdata does name is still found.
 function memberNames(failures, zones) {
-    const noon = Common.at("2026-01-15T12:00");
+    const at = Common.at;
+    const noon = at("2026-01-15T12:00");
     const rows = answer => Common.quoted(answer?.rows?.map(row => [row.part, row.text]));
     const typed = Zones.answer("time in constructor", zones, noon, "America/Toronto", 0);
     if (typed?.unknown !== "constructor") {
