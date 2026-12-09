@@ -46,7 +46,9 @@ fn stand_in(path: &Path) -> Arc<Mutex<Vec<Value>>> {
 /// a node that notes a hold's end by when it last saw the session
 /// running says it, `0c5a` by `own` alone, as a node older than
 /// `seen` noted it, `0c5b` by the two the other way about, `0c5c`
-/// to `0c5f` by lists near the two that aren't them, any other as
+/// to `0c5f` by lists near the two that aren't them, `0c6a` by
+/// `own` alone as this is asked and `0c6b` so with no time that
+/// reads, any other as
 /// not known, `0c9a` left out of its answer, and an ask naming
 /// `0bad` or `0zad` refused.
 fn node(asked: &Value) -> Value {
@@ -88,6 +90,8 @@ fn node(asked: &Value) -> Value {
                 "0c5f" => {
                     json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen", "seen"]})
                 }
+                "0c6a" => json!({"is": "ended", "since": now, "by": ["own"]}),
+                "0c6b" => json!({"is": "ended", "since": "no time", "by": ["own"]}),
                 ended if ended.starts_with("0f") => {
                     json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen"]})
                 }
@@ -215,7 +219,7 @@ fn a_tree_may_go_only_where_each_session_that_claims_it_ended_past_the_grace() {
             ("j-seat.json", "kept", "seat"),
             ("k-later-rule.json", "kept", "rules"),
             ("l-no-time.json", "kept", "unjudged"),
-            ("m-own-alone.json", "kept", "rules"),
+            ("m-own-alone.json", "lesser", "lesser"),
             ("n-other-order.json", "kept", "rules"),
         ],
         "a line each, in the order of the claims' names: {printed}"
@@ -232,10 +236,11 @@ fn a_tree_may_go_only_where_each_session_that_claims_it_ended_past_the_grace() {
     );
     assert_eq!(
         lines[14],
-        json!({"claims": 14, "free": 2, "kept": 12, "runs": 1, "parked": 1, "carried": 1,
-               "unknown": 2, "grace": 1, "unjudged": 2, "seat": 1, "rules": 3,
-               "shared": 0, "unnamed": 0, "unread": 0}),
-        "the count of each last, those kept by unknown and carried among them"
+        json!({"claims": 14, "free": 2, "lesser": 1, "kept": 11, "runs": 1, "parked": 1,
+               "carried": 1, "unknown": 2, "grace": 1, "unjudged": 2, "seat": 1,
+               "rules": 2, "shared": 0, "unnamed": 0, "unread": 0}),
+        "the count of each last, those kept by unknown and carried among them, and an \
+         end by lesser rules counted as neither kept nor free"
     );
     assert_eq!(lines.len(), 15, "{printed}");
     let ids = ["0c51", "0c52", "0c53", "0c54", "0c55", "0c56", "0c57"];
@@ -277,7 +282,6 @@ fn one_session_that_keeps_among_ended_ones_keeps_the_tree() {
         ("0c57", "seat"),
         ("0c58", "rules"),
         ("0c59", "unjudged"),
-        ("0c5a", "rules"),
         ("0c5b", "rules"),
         ("0c5c", "rules"),
         ("0c5d", "rules"),
@@ -295,6 +299,11 @@ fn one_session_that_keeps_among_ended_ones_keeps_the_tree() {
         claimed(&claims, &format!("{keeper}-first"), &[keeper, "0cff"]);
         claimed(&claims, &format!("{keeper}-last"), &["0c00", keeper]);
     }
+    // An end by `own` alone frees none either, and keeps none: its
+    // tree is said apart wherever its id falls among those ended.
+    claimed(&claims, "0c5a-between", &["0c00", "0c5a", "0cff"]);
+    claimed(&claims, "0c5a-first", &["0c5a", "0cff"]);
+    claimed(&claims, "0c5a-last", &["0c00", "0c5a"]);
     claimed(&claims, "all-ended", &["0c00", "0c54", "0cff"]);
 
     let (ran, printed) = on_a_machine(home.path(), &words(&claims, &socket));
@@ -303,8 +312,8 @@ fn one_session_that_keeps_among_ended_ones_keeps_the_tree() {
     let mut lines = lines(&printed);
     let counts = lines.pop().expect("the counts");
     assert_eq!(
-        (&counts["claims"], &counts["free"]),
-        (&json!(49), &json!(1))
+        (&counts["claims"], &counts["free"], &counts["lesser"]),
+        (&json!(49), &json!(1), &json!(3))
     );
     for line in lines {
         let claim = line["claim"].as_str().expect("its claim");
@@ -312,9 +321,107 @@ fn one_session_that_keeps_among_ended_ones_keeps_the_tree() {
         let keeper = keeps.iter().find(|(keeper, _)| claim.starts_with(keeper));
         match keeper {
             Some((_, why)) => assert_eq!(said, (Some("kept"), Some(*why)), "{line}"),
+            None if claim.starts_with("0c5a") => {
+                assert_eq!(said, (Some("lesser"), Some("lesser")), "{line}");
+            }
             None => assert_eq!(said, (Some("free"), Some("ended")), "{line}"),
         }
     }
+}
+
+// KP0L6A's ruling of 9 December 2026 (40acbbed): an end by fewer
+// rules than are taken is said apart from a kept tree and a free
+// one, so nothing reads it as free and what removes trees can weigh
+// it by what else it reads. It is no end taken: whatever keeps a
+// tree keeps it over such an end, a grace and a time that doesn't
+// read among them, and it is one claim's for every claim of its
+// tree, of one around it and of one within it.
+#[test]
+fn an_end_by_fewer_rules_is_said_apart_from_a_kept_tree_and_a_free_one() {
+    let (home, socket, claims) = home();
+    let _asked = stand_in(&socket);
+    let tree = |name: &str, path: &str, sessions: &[&str]| {
+        claim(
+            &claims,
+            &format!("{name}.json"),
+            &json!({"path": path, "sessions": sessions}),
+        );
+    };
+    tree("a-alone", "/trees/a", &["0c5a"]);
+    tree("b-runs-too", "/trees/b", &["0c5a", "0c51"]);
+    tree("c-fresh", "/trees/c", &["0c6a"]);
+    tree("d-no-time", "/trees/d", &["0c6b"]);
+    tree("e-seat-too", "/trees/e", &["0c57", "0c5a"]);
+    tree("f-rules-too", "/trees/f", &["0c5a", "0c58"]);
+    tree("g-same", "/trees/g", &["0c5a"]);
+    tree("h-same-ended", "/trees/g/", &["0c54"]);
+    tree("i-around", "/trees/i", &["0c54"]);
+    tree("j-within", "/trees/i/inner", &["0c5a"]);
+    tree("k-within-ended", "/trees/k/inner", &["0c54"]);
+    tree("l-around", "/trees/k", &["0c5a"]);
+    tree("m-kept-around", "/trees/m", &["0c51"]);
+    tree("n-within-kept", "/trees/m/inner", &["0c5a"]);
+    tree("o-beside", "/trees/gh", &["0c54"]);
+
+    let (ran, printed) = on_a_machine(home.path(), &words(&claims, &socket));
+    let failed = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "{failed}");
+    let lines = lines(&printed);
+    let said: Vec<(&str, &str)> = (lines.iter())
+        .take(15)
+        .map(|line| {
+            let word = |key: &str| line[key].as_str().expect("a word");
+            (word("is"), word("why"))
+        })
+        .collect();
+    assert_eq!(
+        said,
+        [
+            ("lesser", "lesser"),
+            ("kept", "runs"),
+            ("kept", "grace"),
+            ("kept", "unjudged"),
+            ("kept", "seat"),
+            ("kept", "rules"),
+            ("lesser", "lesser"),
+            ("lesser", "lesser"),
+            ("lesser", "lesser"),
+            ("lesser", "lesser"),
+            ("lesser", "lesser"),
+            ("lesser", "lesser"),
+            ("kept", "runs"),
+            ("kept", "shared"),
+            ("free", "ended"),
+        ],
+        "{printed}"
+    );
+    assert_eq!(
+        (&lines[15]["free"], &lines[15]["lesser"], &lines[15]["kept"]),
+        (&json!(1), &json!(7), &json!(7)),
+        "each counted once, a tree neither kept nor free in neither count: {printed}"
+    );
+}
+
+// Beside a claim that names no tree that reads, which may claim
+// any, a tree whose session ended by fewer rules is kept as one
+// said free is.
+#[test]
+fn a_claim_that_cant_be_read_keeps_a_tree_ended_by_fewer_rules() {
+    let (home, socket, claims) = home();
+    let _asked = stand_in(&socket);
+    claimed(&claims, "a-own-alone", &["0c5a"]);
+    std::fs::write(claims.join("b-torn.json"), "{\"path\": ").expect("a torn claim");
+
+    let (ran, printed) = on_a_machine(home.path(), &words(&claims, &socket));
+    let failed = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "{failed}");
+    let lines = lines(&printed);
+    assert_eq!(
+        (lines[0]["is"].as_str(), lines[0]["why"].as_str()),
+        (Some("kept"), Some("shared")),
+        "{printed}"
+    );
+    assert_eq!(lines[2]["lesser"], json!(0), "{printed}");
 }
 
 // A grace is the caller's to say, in hours, a day unsaid and an
@@ -623,6 +730,7 @@ fn each_claim_is_said_in_a_line_and_the_counts_last() {
     claimed(&claims, "a-ended", &["0c54"]);
     claimed(&claims, "b-carried", &["0c53"]);
     claimed(&claims, "c\u{1b}[2J", &["0c99"]);
+    claimed(&claims, "d-own-alone", &["0c5a"]);
     let text = |path: &Path| path.to_str().expect("a path of text").to_owned();
     let (ran, printed) = on_a_machine(home.path(), &[&text(&claims), "--socket", &text(&socket)]);
     let failed = String::from_utf8_lossy(&ran.stderr);
@@ -637,9 +745,14 @@ fn each_claim_is_said_in_a_line_and_the_counts_last() {
              whose node says how it stands",
             "/trees/c\\u{1b}[2J is kept: this node doesn't know that a session that claims it \
              ended",
-            "3 claims: 1 may go, 2 kept (0 run, 0 parked, 1 carried, 1 unknown, 0 in grace, \
-             0 unjudged, 0 by a seat's end, 0 by rules not taken, 0 by another claim, 0 \
-             unnamed, 0 unread)",
+            "/trees/d-own-alone is neither kept nor free: each session that claims it ended \
+             here more than 24 hours ago, and one that claims it, a tree it is within or one \
+             within it by fewer rules than are taken here, as an older node noted it: no \
+             other machine's record of that session is held here, and what removes the tree \
+             reads its quest's handover first",
+            "4 claims: 1 may go, 1 ended by lesser rules, 2 kept (0 run, 0 parked, 1 carried, \
+             1 unknown, 0 in grace, 0 unjudged, 0 by a seat's end, 0 by rules not taken, 0 \
+             by another claim, 0 unnamed, 0 unread)",
         ],
         "what a claim names is escaped"
     );
