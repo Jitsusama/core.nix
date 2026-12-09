@@ -64,7 +64,10 @@ The map lays its cells out by two kinds of edge and nothing else
 (weave.ts): which cell made which, as the node's book of starts says,
 as a cell's start says of the cell that asked for it,
 and as a cell says itself of what it split from, and which cells talk,
-as its ties say. A cell stands
+as its ties say. Who a cell's node found asking for it, read off that
+node's own book (`asked_by`), lays out nothing: it is said in the cell's
+drawer, and drawn as a thin line in short dashes where the cell doesn't
+stand by that one on a made line. A cell stands
 by the cell that made it, else by the one it talks with most where that
 one carries more talk, else by none; a ring is drawn round a cell others
 stand by, every making is one solid line, and a tie is an arc where a

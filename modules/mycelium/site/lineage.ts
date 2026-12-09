@@ -18,6 +18,16 @@ interface Started {
   readonly by: string;
 }
 
+/**
+ * A cell and who its node found asking for it: a cell, by its name
+ * where it is drawn and else its address, or the person.
+ */
+interface Found {
+  readonly cell: string;
+  readonly by?: string;
+  readonly person?: true;
+}
+
 /** A cell and the cell its purpose split from, each by its address. */
 interface Split {
   readonly cell: string;
@@ -133,14 +143,12 @@ function startedOf(cells: readonly Fields[], forages: Held | undefined): Started
 const BOOK = "book";
 
 /**
- * The cell each cell's record says asked for it, its `made_by`, by the
- * name that cell is drawn under: the cell of exactly that name, else,
- * since the node says the asker's address in capitals and a cell's name
- * as written, the first told whose name is the same but for its case.
- * One said to be asked for by a person, by itself or by a cell no record
- * here is of names nobody, as does anything but the shape the node says.
+ * The name the cell an address says is drawn under among `cells`: the
+ * cell of exactly that name, else, since the node says an address in
+ * capitals and a cell's name as written, the first told whose name is
+ * the same but for its case, and none where no record here is of it.
  */
-function askedOf(cells: readonly Fields[]): Map<string, string> {
+function drawnAs(cells: readonly Fields[]): (address: string | undefined) => string | undefined {
   const drawn = new Set<string>();
   const folded = new Map<string, string>();
   for (const record of cells) {
@@ -152,8 +160,48 @@ function askedOf(cells: readonly Fields[]): Map<string, string> {
       folded.set(name.toUpperCase(), name);
     }
   }
-  const named = (asker: string | undefined): string | undefined =>
-    asker === undefined || drawn.has(asker) ? asker : folded.get(asker.toUpperCase());
+  return (address) =>
+    address === undefined || drawn.has(address) ? address : folded.get(address.toUpperCase());
+}
+
+/**
+ * Who the node that counted each cell's start found asking it, its
+ * record's `asked_by`: the person, or a cell, by the name it is drawn
+ * under where a record here is of it and else by its address as the
+ * node said it, since the cell that asked may have ended. The node
+ * reads it off its own book, never the asker's word, and says it beside
+ * `made_by`, never in its place, so the map says each apart and lays
+ * nothing out by this one: it is a node's reading and no proof. One
+ * found asking for itself names nobody, as does anything but the shape
+ * the node says, and a cell is read off the copy the map draws.
+ */
+function foundOf(cells: readonly Fields[]): Found[] {
+  const once = oneCopyEach(cells);
+  const named = drawnAs(once);
+  const found: Found[] = [];
+  for (const record of once) {
+    const cell = text(record, "name");
+    const asker = text(object(record, "asked_by") ?? {}, "cell");
+    const by = named(asker) ?? asker;
+    if (cell && record["asked_by"] === "person") {
+      found.push({ cell, person: true });
+    } else if (cell && by && by !== cell) {
+      found.push({ cell, by });
+    }
+  }
+  return found;
+}
+
+/**
+ * The cell each cell's record says asked for it, its `made_by`, by the
+ * name that cell is drawn under: the cell of exactly that name, else,
+ * since the node says the asker's address in capitals and a cell's name
+ * as written, the first told whose name is the same but for its case.
+ * One said to be asked for by a person, by itself or by a cell no record
+ * here is of names nobody, as does anything but the shape the node says.
+ */
+function askedOf(cells: readonly Fields[]): Map<string, string> {
+  const named = drawnAs(cells);
   const by = new Map<string, string>();
   for (const record of cells) {
     const cell = text(record, "name");
@@ -459,9 +507,10 @@ function splitSaid(split: string | undefined, start: string | undefined): string
   return split && split !== start ? split : undefined;
 }
 
-export type { Grew, Grown, Network, Origin, Split, Started };
+export type { Found, Grew, Grown, Network, Origin, Split, Started };
 export {
   foragedOf,
+  foundOf,
   grewWords,
   grownOf,
   isLaterCopy,
