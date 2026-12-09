@@ -397,11 +397,11 @@ fn resume_among(
 }
 
 /// Ends the stops Joel's own resume, said where a reader heard it, names
-/// in `scope`, as his press in the launcher does. Only stops whose
-/// records keep no time after `said` (in microseconds), since a search
-/// can index late and a round can judge a resume beside a stop said
-/// after it (KP0L6A); a stop whose record says neither when it was said
-/// nor heard is left for his press. A stop he pressed is weighed by his
+/// in `scope`, as his press in the launcher does. Only stops said by
+/// `said` (in microseconds), since a search can index late and a round
+/// can judge a resume beside a stop said after it (KP0L6A); a stop
+/// whose record says neither when it was said nor heard is left for
+/// his press. A stop he pressed is weighed by his
 /// press, not by the saying it is of, and one he widened, or pressed
 /// where it stood, by that too ([`all_before`]). With `only_shadow`, as
 /// a reader in shadow or one whose resumes aren't let go live, it ends
@@ -432,10 +432,16 @@ pub fn as_joel(
 }
 
 /// Whether a resume of Joel's said at `said`, in microseconds on its
-/// platform's clock, came after every time `record` keeps of its stop,
-/// so that it may end it. A stop said is said when its record writes
-/// Slack's timestamp, on that clock too, else when it was heard. A stop
-/// Joel pressed (src/acts.rs) is his from the press, which its record
+/// platform's clock, came after `record`'s stop was said, and after
+/// each time Joel pressed or widened it, so that it may end it. A stop
+/// said is said when its record writes its platform's timestamp, else
+/// when it was heard. That timestamp is weighed as it is written: it is
+/// on the resume's clock where both were said on one platform, and on
+/// another's, with nothing allowed between the two, where a resume said
+/// on one is weighed against a stop said on the other. When such a stop
+/// was heard isn't weighed beside it: one said before the resume and
+/// heard after it is ended. A stop Joel
+/// pressed (src/acts.rs) is his from the press, which its record
 /// keeps as when it was heard, beside when the saying it is of was
 /// said: so it is said at his press, and a resume of his said after
 /// that saying and before the press, weighed again once the stop

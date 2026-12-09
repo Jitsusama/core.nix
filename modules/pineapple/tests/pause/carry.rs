@@ -408,6 +408,46 @@ fn a_changed_stop_goes_to_each_machine_holding_it_though_none_is_listed() {
 }
 
 #[test]
+fn a_stop_joel_presses_where_it_stands_is_given_again_to_no_machine_for_its_mark() {
+    let state = scratch("carry-marked");
+    let mut record = heard("slack:C1:1.000000");
+    keep(&state, "slack-C1-1.000000", &record);
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    carry(&mut carrier, &state, 0, &mut here);
+    let unmarked = record.clone();
+    record["pressed"] = json!({"at": 3000, "by": "joel"});
+    keep(&state, "slack-C1-1.000000", &record);
+
+    let pressed = carry(&mut carrier, &state, 1, &mut here);
+
+    assert!(
+        pressed.is_empty() && runs_on_mac(&here) == 1,
+        "a stop marked as pressed where it stood is as the Mac holds it, the mark \
+         being this machine's alone, so nothing is given again: {pressed:?} {:?}",
+        here.asked
+    );
+    record["reaches"] = json!(["everything"]);
+    keep(&state, "slack-C1-1.000000", &record);
+    let mut widened = unmarked;
+    widened["reaches"] = json!(["everything"]);
+
+    let gives = carry(&mut carrier, &state, 2, &mut here);
+
+    let noted = json(&state.join("carried/slack-C1-1.000000.json"));
+    assert!(
+        gives == vec![gave("slack-C1-1.000000", "mac", Gift::Stop)]
+            && here
+                .asked
+                .contains(&on_mac(&script("slack-C1-1.000000", &widened, "here")))
+            && noted["machines"][0]["holds"] == widened,
+        "and widened since, it is given as it stands without the mark, which is \
+         what the Mac is noted as holding: {gives:?} {noted} {:?}",
+        here.asked
+    );
+}
+
+#[test]
 fn the_scripts_write_the_record_whole_under_its_name_there_and_drop_only_a_copy() {
     let home = scratch("carry-script");
     // Kept apart from the stop of the same message, as one read from an

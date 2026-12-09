@@ -174,7 +174,7 @@ fn joels_resume_said_before_his_press_leaves_the_stop_he_pressed_standing() {
 }
 
 #[test]
-fn joels_resume_ends_a_stop_only_where_each_time_its_record_keeps_is_before_it() {
+fn joels_resume_ends_a_stop_only_where_it_was_said_pressed_and_widened_before_it() {
     // Each a live stop said ten seconds before the resume and heard a
     // second on, with what `with` names set over that. The resume is
     // said 1,700,000,050 seconds in, so a time of this machine's is
@@ -225,6 +225,7 @@ fn joels_resume_ends_a_stop_only_where_each_time_its_record_keeps_is_before_it()
         ),
         ("l-said-at-it", json!({"said_at": "1700000050.000000"})),
         ("m-said-after", json!({"said_at": "1700000050.000001"})),
+        ("n-heard-after", json!({"heard_at": 1_700_000_060_000_u64})),
     ];
     let dir = folder("as-joel-each", &cases.iter().map(made).collect::<Vec<_>>());
     let mut ended = as_joel(&dir, "all", 1, 1_700_000_050_000_000, false).expect("resumes");
@@ -240,11 +241,13 @@ fn joels_resume_ends_a_stop_only_where_each_time_its_record_keeps_is_before_it()
             "e-pressed-before",
             "h-heard-before",
             "j-stopped-before",
-            "l-said-at-it"
+            "l-said-at-it",
+            "n-heard-after"
         ],
-        "a stop is ended where it was said by the resume on the platform's clock, and \
-         where each time this machine wrote of it, heard for want of a saying's time, \
-         pressed or widened, is five seconds or more before the resume"
+        "a stop is ended where it was said by the resume on the platform's clock, \
+         though it was heard after, and where each time this machine wrote that is \
+         weighed, heard for want of a saying's time, pressed or widened, is five \
+         seconds or more before the resume"
     );
     assert_eq!(
         left,

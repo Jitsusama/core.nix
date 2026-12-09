@@ -146,23 +146,25 @@ fn stopped(row: &Value, words: &Value, now: u64) -> Value {
     })
 }
 
-/// Makes `stop`, Joel's own of the saying `id`, stand. Where a record
-/// is already kept under that saying, keeping leaves it as it is,
-/// which is right for a live stop that stands, the same stop said
-/// again: that one is marked as pressed, when and by whom, so a resume
-/// of his said before the press doesn't end what he pressed after it
-/// (`all_before` in src/resume.rs). The mark is synced before it
-/// takes the record's place, as a widening is, and one that can't be
-/// written is said in the journal and fails no press: the stop stands
-/// as it did. Keeping is wrong for a record that holds nothing: a stop
-/// resumed since,
+/// Makes `stop`, Joel's own of the saying `id`, stand. Where a live
+/// stop already stands under that saying, the same stop said again,
+/// it is left as it stands and marked as pressed, when and by whom,
+/// so a resume of his said before the press doesn't end what he
+/// pressed after it (`all_before` in src/resume.rs). The mark is
+/// synced before it takes the record's place, as a widening is, and
+/// one that can't be written is said in the journal and fails no
+/// press: the stop stands as it did. The mark is this machine's
+/// alone: the carrier leaves it off what it gives and compares
+/// (src/pause/carry.rs), so a press gives no machine its stop again.
+/// A record that holds nothing isn't left: a stop resumed since,
 /// as his own earlier press on the saying may have been, one a reader
 /// wrote in shadow, or what reads and is no record. His stop is
 /// written over such a one, in place at once as a stop said is, so no
 /// press answers that it stopped with nothing made to stand. What is
 /// there is read once, with the folder held (src/placed/hold.rs), so
 /// a resume that listed the record before can't put its copy back
-/// over his stop. What the record there said goes with it, its resume
+/// over his stop, and what is marked or written over is what was
+/// read. What the record there said goes with it, its resume
 /// too where that was of a stop in shadow, which is kept nowhere
 /// else, so what it said is written to the journal, and before his
 /// stop takes its place, so a daemon ended at the stop's syncs has
@@ -181,27 +183,20 @@ fn stopped(row: &Value, words: &Value, now: u64) -> Value {
 fn stand(stops: &Path, id: &str, stop: &Value) -> io::Result<()> {
     std::fs::create_dir_all(stops)?;
     let _alone = placed::alone(stops);
-    let mut standing = None;
-    record::kept(stops, id, stop, Unsynced::Stands, |there| {
-        let holds = there["shadow"] == false && !resume::ended(there);
-        if holds {
-            standing = Some(there.clone());
-        } else {
-            let was = was(there);
-            journalled(&format!(
-                "<5>writing Joel's stop of {id} over what held nothing there: {was}"
-            ));
+    let path = stops.join(format!("{}.json", record::file_name(id)));
+    let mut pressed = match placed::there(&path)? {
+        Some(there) if there["shadow"] == false && !resume::ended(&there) => there,
+        there => {
+            if let Some(was) = there.as_ref().map(was) {
+                journalled(&format!(
+                    "<5>writing Joel's stop of {id} over what held nothing there: {was}"
+                ));
+            }
+            return placed::place(&path, stop, Unsynced::Stands);
         }
-        holds
-    })?;
-    let Some(mut pressed) = standing else {
-        return Ok(());
     };
-    if let Some(fields) = pressed.as_object_mut() {
-        let mark = json!({"at": stop["heard_at"], "by": BY});
-        fields.insert("pressed".to_owned(), mark);
-    }
-    if let Err(error) = record::kept(stops, id, &pressed, Unsynced::Left, |_| false) {
+    pressed["pressed"] = json!({"at": stop["heard_at"], "by": BY});
+    if let Err(error) = placed::place(&path, &pressed, Unsynced::Left) {
         journalled(&format!(
             "<4>couldn't mark the stop of {id} as pressed where it stands, so a resume \
              of Joel's said before this press may still end it: {error}"
@@ -616,11 +611,12 @@ mod tests {
         );
         let resumed = json!({"id": "s1", "shadow": false, "said_by": "U0OTHER001",
             "words": "pineapple", "heard_at": 5, "reaches": ["quest:QEST-A"],
-            "widened": {"at": 6, "by": "joel"}, "resumed": {"at": 7, "by": "joel"}});
+            "widened": {"at": 6, "by": "joel"}, "pressed": {"at": 6, "by": "joel"},
+            "resumed": {"at": 7, "by": "joel"}});
         fs::write(stops.join("s1.json"), resumed.to_string()).expect("one resumed");
         let was = json!({"said_by": "U0OTHER001", "stopped_by": null, "heard_at": 5,
             "shadow": false, "reaches": ["quest:QEST-A"], "widened": {"at": 6, "by": "joel"},
-            "pressed": null, "resumed": {"at": 7, "by": "joel"}});
+            "pressed": {"at": 6, "by": "joel"}, "resumed": {"at": 7, "by": "joel"}});
         let over = |was: &Value| {
             vec![format!(
                 "<5>writing Joel's stop of s1 over what held nothing there: {was}"
