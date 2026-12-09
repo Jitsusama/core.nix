@@ -6,5 +6,7 @@
   never by a figure that moves, so one made again is found by the words kept for it, makes
   no row for a reading in the minute its row names, makes again only the row a change moves, holds
   every row as it last stood and says the node isn't answering while it is gone, and says so too
-  of a realm whose node was never there
+  of a realm whose node was never there: at home's right by the rule home's row is said with, where
+  a place holding none says none, said again as the node is found gone, inside in place of its
+  sentence for holding none, and after another realm's count by its realm's name
 ''

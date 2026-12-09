@@ -3554,6 +3554,26 @@ ShellRoot {
             waitsShown(), now.lookAnswers.w?.raised ?? null];
         told(showing(1, "Because, said otherwise."));
         const sameShowing = [waitsShown(), now.lookAnswers.w?.taken === true];
+        // A second press on its row, held still, once the node took the first, at the same
+        // showing: its file waits until its session writes it resolved, so it read as
+        // his to answer, was sent again and laid an answer still out over the one taken
+        // (#9261's round). It sends nothing, keeps the taken one and says so, loosely as a
+        // refusal is. The node is held from answering, since one that answers at once
+        // takes a second send too, and the answer read taken either way.
+        const footSecond = theLauncher.said;
+        theLauncher.said = [];
+        Sessions.holds = true;
+        now.answerLook(drawnOnce, queue);
+        const pressedTwice = [Sessions.steered.length - steersShown, waitsShown(),
+            now.lookAnswers.w?.taken === true, theLauncher.said, theLauncher.saidLoose];
+        Sessions.holds = false;
+        Sessions.held = [];
+        theLauncher.said = footSecond;
+        expect("a second press on a file's look whose answer was taken sends nothing, keeps it"
+            + " taken and off his list, and says it was answered already",
+            JSON.stringify(pressedTwice) === JSON.stringify([1, false, true,
+                [["it was answered already, so nothing was sent", ""]], true]),
+            JSON.stringify(pressedTwice));
         told(showing(2, "Because."));
         const shownAgain = [waitsShown(), "w" in now.lookAnswers];
         expect("an answer to a file's look is kept for the showing it names, and let go once"
@@ -3792,6 +3812,21 @@ ShellRoot {
             openedSeen === true
                 && JSON.stringify(seenAnswers) === JSON.stringify([["ROOMB1", "seen"]]),
             JSON.stringify([seenLook?.id ?? null, openedSeen, seenAnswers]));
+        // Opened again while its want still stands, as To Read keeps one asking nothing back
+        // until its session lowers it, it's opened and answered no second time: the want's
+        // own "answered already" alone holds it, since a look to read never leaves his
+        // list as taken and none is on its way (#9261's round). Nothing is said of it.
+        const seenAgain = now.looks.reading.find(one => one.want !== undefined) ?? null;
+        const footSeen = theLauncher.said;
+        theLauncher.said = [];
+        const openedAgain = seenAgain !== null && now.openLook(seenAgain);
+        const seenTwice = [openedAgain, agents.answered.length - answeredSeen,
+            now.lookAnswers[seenLook?.id]?.taken === true, theLauncher.said.length];
+        theLauncher.said = footSeen;
+        expect("a room's look to read, opened again once its answer was taken, is opened and"
+            + " answered no second time, with no word",
+            JSON.stringify(seenTwice) === JSON.stringify([true, 1, true, 0]),
+            JSON.stringify(seenTwice));
         // Its side never says it asks: one that only shows him something says why it's there
         // alone, and one that also takes his words waits, and says it asks (Shows.js).
         const posted = more => [{ address: "ROOMC1", title: "Room C", presence: { wants: {

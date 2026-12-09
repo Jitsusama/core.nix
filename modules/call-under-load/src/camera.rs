@@ -18,7 +18,9 @@
 //! gives its frames to one program at a time and Meet must always get it.
 //! Frames arriving is what's checked, not what's in them. When the camera
 //! gives nothing, a notice from Camera says so, with the meeting and how
-//! soon it starts.
+//! soon it starts; when PipeWire lists no source for it, the notice says
+//! that instead, as nothing was read. A notice that isn't the day's first
+//! says so.
 //!
 //! Long because each way a check can go wrong under load, a relay mending
 //! itself, a camera not there yet, systemd slow to answer, is a case its
@@ -96,9 +98,13 @@ pub enum Fault {
     /// whether the relay started again while they did, so they may be its
     /// placeholder. It says nothing sure of the camera.
     Unsure,
-    /// The machine's camera, or the file naming it, isn't there, or
-    /// PipeWire doesn't offer it to a reader.
+    /// The machine's camera, or the file naming it, isn't there.
     Missing,
+    /// PipeWire lists no video source for the camera, so a program that
+    /// takes it through PipeWire finds none, though its device may stand
+    /// and give frames to one that opens it directly, as on 9 December.
+    /// Nothing was read, so it says nothing of the camera's picture.
+    Unoffered,
     /// PipeWire couldn't be asked, as under the heaviest load, which camera
     /// it offers the loopback as. It says nothing of the camera.
     Unlisted,
@@ -147,6 +153,7 @@ pub fn settled(gave: Result<(), Fault>, start: u64, now: u64) -> Outcome {
             | Fault::Unsure
             | Fault::Unlisted
             | Fault::Missing
+            | Fault::Unoffered
             | Fault::Ended(_)
             | Fault::Paused),
         ) if !last_chance(start, now) => Outcome::Again(fault),
@@ -168,6 +175,7 @@ impl std::fmt::Display for Fault {
                 "frames came, but systemd couldn't say whether its relay started again meanwhile",
             ),
             Fault::Missing => f.write_str("it isn't there"),
+            Fault::Unoffered => f.write_str("PipeWire lists no video source for it"),
             Fault::Unlisted => f.write_str("PipeWire couldn't be asked which camera it is"),
             Fault::Paused => f.write_str("the machine slept or stalled, so it wasn't read in time"),
         }
@@ -342,7 +350,7 @@ pub fn judged(
     let known = before.is_some() && after.is_some();
     match gave {
         Ok(()) if !known => Err(Fault::Unsure),
-        Ok(()) | Err(Fault::Ended(_) | Fault::Missing) if known && before != after => {
+        Ok(()) | Err(Fault::Ended(_) | Fault::Unoffered) if known && before != after => {
             Err(Fault::Restarted)
         }
         gave => gave,
@@ -551,8 +559,16 @@ fn plain(text: &str) -> String {
 
 /// What a camera that gave no picture is told as: a notice's summary and
 /// its body, saying which meeting, how soon, and what the camera did, in
-/// Joel's words rather than the program's, which the journal keeps.
-pub fn told(meeting: &Meeting, now: u64, read: bool, fault: &Fault) -> (String, String) {
+/// Joel's words rather than the program's, which the journal keeps. One
+/// PipeWire doesn't offer is told as that, since no picture was read. A
+/// telling after `earlier` others in a day says it isn't the first.
+pub fn told(
+    meeting: &Meeting,
+    now: u64,
+    read: bool,
+    fault: &Fault,
+    earlier: usize,
+) -> (String, String) {
     let minutes = meeting.start.saturating_sub(now).div_ceil(MIN_MS);
     let camera = match (read, fault) {
         (true, Fault::Silent) => "The camera gave no picture in 2 minutes",
@@ -560,18 +576,40 @@ pub fn told(meeting: &Meeting, now: u64, read: bool, fault: &Fault) -> (String, 
         (true, Fault::Restarted) => "The camera gave no picture and had to start again",
         (true, Fault::Unsure) => "The camera's picture couldn't be told from its placeholder",
         (_, Fault::Missing) => "The camera isn't there",
+        (_, Fault::Unoffered) => "PipeWire lists no video source for the camera",
         (true, Fault::Unlisted) => "The camera couldn't be found in time",
         (true, Fault::Paused) => "The camera couldn't be read in time",
         (false, _) => "The camera didn't answer",
     };
+    let (summary, more) = if *fault == Fault::Unoffered {
+        (
+            "PipeWire doesn't offer your camera",
+            " A call that takes it through PipeWire finds none; its picture wasn't read.",
+        )
+    } else {
+        ("Your camera gives no picture", "")
+    };
+    let again = again(earlier).map_or_else(String::new, |nth| format!(" It's {nth}."));
     (
-        "Your camera gives no picture".to_string(),
+        summary.to_string(),
         format!(
-            "{camera}, and {} starts in {minutes} min. Choose another camera in the call, \
-             or join with video off.",
+            "{camera}, and {} starts in {minutes} min.{more} Choose another camera in the \
+             call, or join with video off.{again}",
             plain(&meeting.title)
         ),
     )
+}
+
+/// How a telling after `earlier` others in a day says it isn't the first,
+/// as the one at 15:41 on 9 December didn't, though the same fault was
+/// told at 09:41: a fault that comes back is a pattern worth his knowing.
+pub fn again(earlier: usize) -> Option<String> {
+    match earlier {
+        0 => None,
+        1 => Some("the second time in a day".to_owned()),
+        2 => Some("the third time in a day".to_owned()),
+        more => Some(format!("{} times now in a day", more + 1)),
+    }
 }
 
 /// The last line `program` said on its errors, for the journal, at most
@@ -658,7 +696,7 @@ pub fn gives(camera: &Path, read: bool, by: u64) -> Result<(), Fault> {
     // A source missing while its relay started again is only between runs.
     let Some(node) = serial(&dump, camera) else {
         return judged(
-            Err(Fault::Missing),
+            Err(Fault::Unoffered),
             before.as_deref(),
             relay_run().as_deref(),
         );
@@ -1034,7 +1072,7 @@ mod tests {
             end: 40 * MIN_MS,
         };
         assert_eq!(
-            told(&meeting, 5 * MIN_MS - 1, true, &Fault::Silent),
+            told(&meeting, 5 * MIN_MS - 1, true, &Fault::Silent, 0),
             (
                 "Your camera gives no picture".to_string(),
                 "The camera gave no picture in 2 minutes, and Joel:Steve \
@@ -1044,17 +1082,24 @@ mod tests {
             ),
             "a camera giving nothing wasn't told plainly, or a title's markup was kept"
         );
-        let opening = told(&meeting, 6 * MIN_MS, true, &Fault::Ended("exit 1".into())).1;
+        let opening = told(
+            &meeting,
+            6 * MIN_MS,
+            true,
+            &Fault::Ended("exit 1".into()),
+            0,
+        )
+        .1;
         assert!(
             opening.starts_with("The camera couldn't be opened,"),
             "a camera that failed at once was said to have waited: {opening}"
         );
-        let asked = told(&meeting, 6 * MIN_MS, false, &Fault::Silent).1;
+        let asked = told(&meeting, 6 * MIN_MS, false, &Fault::Silent, 0).1;
         assert!(
             asked.starts_with("The camera didn't answer,"),
             "a camera only asked was said to have been read: {asked}"
         );
-        let again = told(&meeting, 6 * MIN_MS, true, &Fault::Restarted).1;
+        let again = told(&meeting, 6 * MIN_MS, true, &Fault::Restarted, 0).1;
         assert!(
             again.starts_with("The camera gave no picture and had to start again,"),
             "a relay that started again wasn't told: {again}"
@@ -1063,10 +1108,82 @@ mod tests {
             title: "x".repeat(200),
             ..meeting
         };
-        let cut = told(&long, 6 * MIN_MS, true, &Fault::Silent).1;
+        let cut = told(&long, 6 * MIN_MS, true, &Fault::Silent, 0).1;
         assert!(
             cut.contains(&format!("{}... starts", "x".repeat(57))),
             "a long title wasn't cut short: {cut}"
+        );
+    }
+
+    /// On 9 December PipeWire held the camera's device and listed no source
+    /// for it; the notice said «gives no picture», which nothing had read.
+    #[test]
+    fn a_camera_pipewire_doesnt_offer_is_told_as_what_was_read() {
+        let meeting = Meeting {
+            title: "Hype Up".to_string(),
+            start: 30 * MIN_MS,
+            end: 90 * MIN_MS,
+        };
+        assert_eq!(
+            told(&meeting, 11 * MIN_MS, true, &Fault::Unoffered, 0),
+            (
+                "PipeWire doesn't offer your camera".to_string(),
+                "PipeWire lists no video source for the camera, and Hype Up starts in 19 min. \
+                 A call that takes it through PipeWire finds none; its picture wasn't read. \
+                 Choose another camera in the call, or join with video off."
+                    .to_string()
+            ),
+            "a camera PipeWire didn't offer was told as giving no picture, which wasn't read"
+        );
+        assert_eq!(
+            Fault::Unoffered.to_string(),
+            "PipeWire lists no video source for it",
+            "the journal said a camera PipeWire didn't offer isn't there"
+        );
+        let start = 100 * MIN_MS;
+        assert_eq!(
+            (
+                settled(Err(Fault::Unoffered), start, start - LEAD_MS + 10_000),
+                settled(Err(Fault::Unoffered), start, start - 20 * MIN_MS + 1),
+            ),
+            (
+                Outcome::Again(Fault::Unoffered),
+                Outcome::Tell(Fault::Unoffered)
+            ),
+            "a camera PipeWire didn't offer wasn't looked at again, then told at the last chance"
+        );
+    }
+
+    /// The same fault was told at 09:41 and 15:41 on 9 December, and the
+    /// second notice read as the first had.
+    #[test]
+    fn a_telling_that_isnt_the_days_first_says_so() {
+        let meeting = Meeting {
+            title: "Hype Up".to_string(),
+            start: 30 * MIN_MS,
+            end: 90 * MIN_MS,
+        };
+        let bodies: Vec<String> = (0..4)
+            .map(|earlier| told(&meeting, 11 * MIN_MS, true, &Fault::Silent, earlier).1)
+            .collect();
+        let ends: Vec<&str> = bodies
+            .iter()
+            .map(|body| body.rsplit("video off.").next().unwrap_or_default().trim())
+            .collect();
+        assert_eq!(
+            ends,
+            [
+                "",
+                "It's the second time in a day.",
+                "It's the third time in a day.",
+                "It's 4 times now in a day."
+            ],
+            "a fault told again in a day read as the day's first: {bodies:?}"
+        );
+        assert_eq!(
+            (again(0), again(1).as_deref()),
+            (None, Some("the second time in a day")),
+            "the journal's line didn't say a telling was the day's second"
         );
     }
 
@@ -1511,18 +1628,18 @@ mod tests {
     #[test]
     fn a_source_missing_while_its_relay_started_again_is_only_between_runs() {
         assert_eq!(
-            judged(Err(Fault::Missing), Some("run-a"), Some("run-b")),
+            judged(Err(Fault::Unoffered), Some("run-a"), Some("run-b")),
             Err(Fault::Restarted),
             "a source gone while its relay started again was told as no camera"
         );
         assert_eq!(
-            judged(Err(Fault::Missing), Some("run-a"), Some("run-a")),
-            Err(Fault::Missing),
+            judged(Err(Fault::Unoffered), Some("run-a"), Some("run-a")),
+            Err(Fault::Unoffered),
             "a source missing on the same run wasn't said as missing"
         );
         assert_eq!(
-            judged(Err(Fault::Missing), None, Some("run-a")),
-            Err(Fault::Missing),
+            judged(Err(Fault::Unoffered), None, Some("run-a")),
+            Err(Fault::Unoffered),
             "a source missing while systemd couldn't be asked wasn't said as missing"
         );
     }

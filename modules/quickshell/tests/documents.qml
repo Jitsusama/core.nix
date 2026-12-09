@@ -1011,6 +1011,12 @@ ShellRoot {
             // as one that went, inside a row and in the search: taken as an answer come,
             // its refusal was journalled as one come late.
             const no = { code: "unknown-ask", message: "no" };
+            // The refusal after a hello and the second refusing's are each said in words
+            // of their own length, which the journal's line gives, so the script reading
+            // the lines tells each from the first refusing's two: counted as one, a line
+            // said twice and one unsaid were the four wanted (a council, 2026-12-09).
+            const noStill = { code: "unknown-ask", message: "still no" };
+            const noYet = { code: "unknown-ask", message: "not yet" };
             ends = [];
             borrower.typedAwaits(move, "soonishest");
             const refusedIn = `find-${link.asked}`;
@@ -1121,6 +1127,14 @@ ShellRoot {
             // 42 or 43 s, where any number passed (the later council).
             Expect.expect("a refusing goes on from its first refusal, each one after it refused",
                 borrower.searchlessFrom === began, borrower.searchlessFrom - began);
+            // Aged anew here, beside the hellos and the answer that say its lines, as the
+            // notices' case ages its own: aged the once, some ninety lines back, a
+            // builder stalled a second and a half between had a line read 44 s and the
+            // script fail as a miscount. That the stamp was made, and stood, the expects
+            // before this hold; the lines hold that they're told by it (a council,
+            // 2026-12-09).
+            borrower.searchlessFrom = Date.now() - 42000;
+            const stoodFrom = borrower.searchlessFrom;
             const stood = { state: link.state, sources: link.sources, offered: link.offered };
             const hello = () => link.said(JSON.stringify(
                 { id: "hello", state: stood.state, sources: stood.sources, kinds: stood.offered }));
@@ -1132,22 +1146,22 @@ ShellRoot {
             // The script counts the hellos said.
             hello();
             const greetedAsks = !borrower.searchless && link.asked === awaitedFrom + 28
-                && borrower.searchlessFrom === began;
+                && borrower.searchlessFrom === stoodFrom;
             borrower.search("refusedly");
             Expect.expect("a daemon's hello ends the minute, and the next search asks it",
                 greetedAsks && link.asked === awaitedFrom + 29,
                 JSON.stringify([greetedAsks, borrower.searchless, link.asked - awaitedFrom,
-                    borrower.searchlessFrom - began]));
+                    borrower.searchlessFrom - stoodFrom]));
             // A hello has the daemon asked and ends no refusing: whoever is there says it,
             // the same daemon come back as readily as a new one. Refusing still, it's said
             // so again and the refusing goes on from when it first began: ended at the
             // hello, the journal told of a mending that hadn't happened and counted the
             // next refusing from the hello (a council, 2026-12-09).
             const greetedOf = `find-${link.asked}`;
-            link.awaited[greetedOf]({ id: greetedOf, error: no });
+            link.awaited[greetedOf]({ id: greetedOf, error: noStill });
             Expect.expect("a refusal after a hello goes on from when the refusing began",
-                borrower.searchless && borrower.searchlessFrom === began,
-                JSON.stringify([borrower.searchless, borrower.searchlessFrom - began]));
+                borrower.searchless && borrower.searchlessFrom === stoodFrom,
+                JSON.stringify([borrower.searchless, borrower.searchlessFrom - stoodFrom]));
             // An answer come ends the refusing, and says so though a hello had the daemon
             // asked and it's held as refusing no longer.
             hello();
@@ -1170,7 +1184,7 @@ ShellRoot {
             // launcher's own, begun by a refusal and aged 42 s for the script.
             borrower.search("mended");
             const mendingOf = `find-${link.asked}`;
-            link.awaited[mendingOf]({ id: mendingOf, error: no });
+            link.awaited[mendingOf]({ id: mendingOf, error: noYet });
             borrower.searchlessFrom -= 42000;
             borrower.searchlessAt = Date.now() - borrower.searchlessFor - 1;
             borrower.search("mended");

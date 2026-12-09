@@ -8,12 +8,14 @@
 # search's ask left once it too went unanswered says so once, however often its words are
 # searched meanwhile, and so does the ask made a minute on, each by an age of ten seconds
 # and some, the bound its case aged it by: any number passed a line measured from another
-# ask's making, or by another clock. A daemon that refuses is said once each refusing, of
-# two, and once more where it refuses after a hello, twice, the first of them the case's
-# own clearing of what a hello clears; each hello as having it asked again, and each
-# refusing's end once, by the answer that ended it, a hello before it or none, and how
-# long it stood: each is set to have begun 42 s back, the first two by ageing the
-# launcher's own stamp, so a line measured from anything but that beginning, a hello among
+# ask's making, or by another clock. A daemon that refuses is said four times, each line
+# counted by the length of its refusal's words: as the first refusing begins and again
+# once the case has cleared what a hello clears, both in the same words; where it refuses
+# still after a hello; and as the second refusing begins. Each hello is said as having it
+# asked again, and each refusing's end once, by the answer that ended it, a hello before
+# it or none, and how long it stood: each is set to have begun 42 s back, the first aged
+# again beside the hellos and the answer that say its lines, the launcher's own stamp
+# both times, so a line measured from anything but that beginning, a hello among
 # them, is counted as none, and a hello said twice running is said once. Four of the
 # hellos and three of the ends are the case's that has a hello ask the words a refusing
 # daemon was left unasked of, and one refusing and its end are the case's whose daemon is
@@ -57,7 +59,13 @@ heard "an ask for words typed inside a row made again past its bound" 2 \
   " typed in .* went unanswered, asked [0-9]+ ms ago, and is asked again"
 heard "an answer to words typed inside a row that were asked again past their bound" 1 \
   " typed in .* ms after its key, asked again past its bound"
-heard "a daemon that can't search, at each of two refusings and twice after a hello" 4 \
+cant="launcher: calendar's daemon can't search, asked again a minute on: "
+cant="$cant\{\"code\":\"unknown-ask\",\"message\":\""
+heard "a daemon that can't search, as its first refusing begins and once the case clears it" 2 \
+  "${cant}2 letters\"\}"
+heard "a daemon refusing still after a hello" 1 "${cant}8 letters\"\}"
+heard "a daemon that can't search, as its second refusing begins" 1 "${cant}7 letters\"\}"
+heard "a daemon that can't search, each counted above" 4 \
   "launcher: calendar's daemon can't search, asked again a minute on: "
 heard "a refusing daemon's hello, by how long the refusing has stood" 7 \
   "launcher: calendar's daemon said hello and is asked again, 4[23] s after it first refused"

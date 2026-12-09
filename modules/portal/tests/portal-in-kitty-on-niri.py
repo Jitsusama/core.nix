@@ -207,6 +207,9 @@ PAGED = "^[[5~^[[5;1:3~"
 # which it showed last and so is the one to go back to, and before the
 # cell that window opens on, listed after it.
 BEFORE = "[b"
+# His editor's own keys for the last buffer and the first.
+TO_THE_LAST = "]B"
+TO_THE_FIRST = "[B"
 BUFFERS = "Buffers"
 SHOWN = "1 %a"
 ALTERNATE = "2 #h"
@@ -625,7 +628,10 @@ def listed_as_buffers(desk: Desk) -> None:
 
 
 def among_buffers(desk: Desk, pictures: Path, title: str, left: str) -> None:
-    """Go back a buffer, list the two, leave the list and come back, unlist one and browse."""
+    """Go back a buffer, list the two, leave the list and come back, unlist one and browse.
+
+    And go to the last buffer and the first between, by his editor's keys for them.
+    """
     held, opens, shows = desk.held, desk.opens, desk.shows
     press(BEFORE)
     held(lambda: titles() == [title], "[ and b hadn't opened the buffer before the chosen cell's")
@@ -639,6 +645,11 @@ def among_buffers(desk: Desk, pictures: Path, title: str, left: str) -> None:
     shot(pictures, "29c1-ctrl-6-over-ls")
     press(*CTRL_6)
     held(lambda: titles() == [title], "Ctrl and 6 hadn't come back to the buffer left")
+    press(TO_THE_LAST)
+    held(lambda: titles() == [left], "] and B hadn't opened the last buffer, the chosen cell's")
+    shot(pictures, "29c2-bracket-capital-b")
+    press(TO_THE_FIRST)
+    held(lambda: titles() == [title], "[ and B hadn't opened the first buffer")
     listed_as_buffers(desk)
     press(UNLISTS)
     held(lambda: shows(UNLISTED), "j, d and d hadn't said the second buffer taken off the list")

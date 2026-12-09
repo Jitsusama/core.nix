@@ -19,6 +19,7 @@ import "launcher" as Launcher
 import "launcher/Becoming.js" as Becoming
 import "launcher/Catalogue.js" as Catalogue
 import "launcher/ForYou.js" as ForYou
+import "launcher/Showing.js" as Showing
 import "launcher/Targets.js" as Targets
 
 ShellRoot {
@@ -232,6 +233,15 @@ ShellRoot {
         // drawer it holds is never shown (a council on #9232, 9 Dec).
         expect("the offer says it's a thing, so the drawer it holds is shown",
             offer.thing === true, JSON.stringify(offer.thing));
+        // Shown, the drawer names what the row does by the launcher's own
+        // rule (Showing.js's acted), which gives a row's first verb Return's
+        // mark: the offer's only verb is No Thanks, and Return takes it.
+        const acts = (Showing.acted(plate, offer).acts ?? [])
+            .map(act => `${act.key} ${act.name}`.trim());
+        expect("the offer's drawer, as the launcher shows it, marks Return on Choose by Ear"
+            + " and never on No Thanks",
+            JSON.stringify(acts) === JSON.stringify(["\u21b5 Choose by Ear", "No Thanks"]),
+            JSON.stringify(acts));
         // What Sound gives For You for an offer is a thing to try since the
         // offer was made, so it waits a day from then and is done as not
         // tried after, where a to-do, or a thing with no time, would wait

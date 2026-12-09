@@ -5,9 +5,10 @@
 # daemon's code and how many letters its words held, and once more where it refuses after
 # a hello, each ending once, by the answer that ended it and how long the refusing stood,
 # and each hello once, as having the daemon asked again, one said twice running said once.
-# Each refusing is set to have begun 42 s back, the first by ageing the notices' own stamp,
-# so a line measured from anything but that beginning, a hello among them, is counted as
-# none. Three searches left unanswered are asked again past their
+# Each refusing is set to have begun 42 s back, the notices' own stamp aged in the block of
+# the answer or hello that says its line, where a builder's stall between the two can't be
+# read as a miscount, so a line measured from anything but that beginning, a hello among
+# them, is counted as none. Three searches left unanswered are asked again past their
 # bound, two once and one twice, each said as made, and the two of them searched once the
 # ask made again went unanswered too are each said as left, once, however often they're
 # searched meanwhile, as is the ask made a minute on for one of them: each by an age of

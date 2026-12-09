@@ -6001,13 +6001,14 @@ def answered_again(shell: Shell, inbox: Path, before: set[Path], wants: Json) ->
     return [cast("Json", json.loads(one.read_text())) for one in later]
 
 
-def untaken_says_so(shell: Shell, inbox: Path, steer: Json) -> Path:
+def untaken_says_so(shell: Shell, inbox: Path, steer: Json) -> None:
     """Have the cell say it took nothing of his answer, and wait for its Talk to say so.
 
     The node says an answer is put as its steer is written, so its Talk read answered though
     its session, reading it after, took nothing of one to an ask it had raised again. The
     steer names a talk of its own, and the session says how it went on that talk's file, as
-    pi does. Gives the file, to be taken away.
+    pi does. Only that answer turns: one before it, whose talk says nothing, reads as it did.
+    The file is the caller's to take away, however this ends.
     """
     talk = str(steer.get("id", ""))
     assert talk.startswith("answer-"), f"his answer's steer names no talk of its own: {steer}"
@@ -6016,14 +6017,19 @@ def untaken_says_so(shell: Shell, inbox: Path, steer: Json) -> Path:
     at = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     failed = {"stage": "failed", "why": "nothing here waits for it any more", "at": at}
     said.write_text(json.dumps(failed) + "\n")
-    untaken = "not delivered \u00b7 it had asked again or moved on before reading it"
-    shell.launcher_until(
-        lambda shown: any(
-            (one.get("line"), str(one.get("stands", "")).replace("\xa0", " ")) == ("Left", untaken)
+    untaken = "not delivered \u00b7 its session took nothing of it"
+    stands: list[tuple[str, str]] = []
+
+    def says_so(shown: Json) -> bool:
+        stands[:] = [
+            (str(one.get("line")), str(one.get("stands", "")).replace("\xa0", " "))
             for one in cast("list[Json]", shown["talks"] or [])
-        )
-    )
-    return said
+        ]
+        return ("Left", untaken) in stands
+
+    shell.launcher_until(says_so)
+    others = [one for one in stands if one[0] != "Left" and one[1].startswith("not delivered")]
+    assert not others, f"an answer whose talk said nothing reads not delivered too: {stands}"
 
 
 def test_a_talk_to_an_asking_cell_shows_its_question_and_answers_it_from_return(
@@ -6099,10 +6105,14 @@ def test_a_talk_to_an_asking_cell_shows_its_question_and_answers_it_from_return(
         assert [(one["value"], one["want"]) for one in later] == [("left", f"question@{since}")], (
             later
         )
-        untaken_says_so(shell, inbox, later[0]).unlink()
+        untaken_says_so(shell, inbox, later[0])
     finally:
         (PRESENCE / "choose.json").unlink(missing_ok=True)
-        for one in set(inbox.glob("*.json")) - steered:
+        # The receipt too, though the wait for it failed: a receipt alone is a record served,
+        # which later cases, sharing this shell and node, would read as one they never laid.
+        for one in (set(inbox.glob("*.json")) - steered) | set(
+            inbox.glob("replies/answer-*.jsonl")
+        ):
             one.unlink()
         shell.close_launcher()
         left_the_node("s-choose")

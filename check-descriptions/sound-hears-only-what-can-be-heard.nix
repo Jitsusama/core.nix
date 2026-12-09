@@ -11,6 +11,7 @@
   and the sound daemon down, its one row's Return starts it again and it is a thing, so the
   drawer it holds is shown, as the offer is; and For You's offer of
   Choose by Ear says No Thanks as the ending d does, and as no ending inside its step, where
-  one Return declines, and is a thing to try, said so in its drawer, that a day after it was
-  made is done as not tried
+  one Return declines, and is a thing to try, said so in its drawer, whose acts as the launcher
+  shows them mark Return on Choose by Ear and never on No Thanks, that a day after it was made
+  is done as not tried
 ''

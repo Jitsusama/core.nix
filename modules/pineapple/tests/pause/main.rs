@@ -66,8 +66,8 @@ struct Unit {
 /// thaws what it's asked to, refuses whatever `refusing` names, saying
 /// `refusal` or "refused here", and answers as mycelium does a command it
 /// never ran for what `unreached` names, and one whose link dropped once
-/// it began for what `dropped` names. Its clock reads `clock` as a give
-/// answers, or the caller's time where none is set. When `peek` names a
+/// it began for what `dropped` names. Its clock reads `clock`, moved on
+/// by `tick` at each run, or the caller's time where none is set. When `peek` names a
 /// file, what it holds as the Mac is asked is kept in `peeked`, and when
 /// `block` names one, a folder is made there as the Mac is asked, so no
 /// file can be written in its place. How many
@@ -97,6 +97,7 @@ struct Machine {
     dropped: Option<&'static str>,
     refusal: Option<&'static str>,
     clock: Option<u64>,
+    tick: u64,
     peek: Option<PathBuf>,
     peeked: Option<String>,
     block: Option<PathBuf>,
@@ -137,6 +138,7 @@ impl Runs for Machine {
 
     fn run(&mut self, program: &Path, args: &[String]) -> Result<String, String> {
         let asked = format!("{} {}", program.to_string_lossy(), args.join(" "));
+        self.clock = self.clock.map(|clock| clock + self.tick);
         self.asked.push(asked.clone());
         if let Some(peek) = self.peek.as_ref().filter(|_| asked.contains("machine=mac")) {
             self.peeked = fs::read_to_string(peek).ok();

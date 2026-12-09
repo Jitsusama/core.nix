@@ -14,7 +14,10 @@
 # plan's line is and held back as one is. A plan holds only the asks a
 # session wrote down; this is how that record learns of one said to a
 # quest no session works on any more. Only a line said to an open quest
-# listed with its lines is written; any other is counted, under why.
+# listed with its lines is written whole. One said to a session with no
+# quest is written as when, to which session and how, with none of its
+# words, so that record can tell when the one window carrying it has
+# gone; any other is counted, under why.
 #
 # It is a program a timer runs, with no daemon. It reads files alone and
 # asks no node anything, and a pass after the first reads only the files
@@ -240,8 +243,10 @@ in
       last three days, as the harness records it, each with when, its
       session, quest and machine and its words, cut and withheld as a
       plan's are. Only what was said to an open quest listed with its
-      own lines is written; what was said to no quest, to a quest
-      marked `documents: home` or to one that has ended is counted.
+      own lines is written whole; what was said to a quest marked
+      `documents: home` or to one that has ended is counted, and what
+      was said to a session with no quest is written as when and to
+      which session, with none of its words.
       The folder must be there already. Left unset, nothing is written and no timer is
       laid; set and then unset, the last list stays where it was, its
       `at` no longer moving. Linux alone: on a Mac nothing is written.
