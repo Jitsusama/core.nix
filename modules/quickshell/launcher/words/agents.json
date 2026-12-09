@@ -842,7 +842,10 @@
       "glyph": "document",
       "words": ["unowned", "no owner", "dropped", "balls", "ledger", "record"],
       "said": {
-        "note": "what's open, and what no cell is carrying"
+        "note": "what's open, and what no cell is carrying",
+        "count": "{count} with no owner",
+        "stopped": "record stopped coming",
+        "silent": "count stopped coming"
       }
     }
   ]

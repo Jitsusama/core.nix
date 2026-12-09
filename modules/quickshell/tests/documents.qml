@@ -658,7 +658,17 @@ ShellRoot {
             Expect.expect("come back to from other words as it is while still asked",
                 link.asked === spacedFrom + 3 && borrower.asking === "spaced",
                 JSON.stringify([link.asked - spacedFrom, borrower.asking]));
-            borrower.onTheirWay.get("spaced").at -= borrower.searchlessFor;
+            // The minute is from the ask's making and no longer: a second short of it the
+            // words are left still, and a moment past it they're asked. Aged by a minute
+            // on top of the bound, any leaving from just over the bound to seventy
+            // seconds passed (a council on the minute, 2026-12-09).
+            const shortOfIt = borrower.searchlessFor - borrower.onTheirWayFor - 1000;
+            borrower.onTheirWay.get("spaced").at -= shortOfIt;
+            borrower.search("spaced");
+            Expect.expect("and is left still a second short of a minute from its making",
+                link.asked === spacedFrom + 3 && borrower.asking === "spaced",
+                JSON.stringify([link.asked - spacedFrom, borrower.asking]));
+            borrower.onTheirWay.get("spaced").at -= 1001;
             spaced.push(asked("spaced"));
             Expect.expect("and is asked once more a minute from its making",
                 link.asked === spacedFrom + 4 && borrower.onTheirWay.get("spaced").again,
@@ -718,7 +728,12 @@ ShellRoot {
                 !borrower.typedAwaits(move, "lunch") && link.asked === boundFrom + 1
                     && leftListed.length === 0 && borrower.typedAsking === `${move}\nlunch`,
                 JSON.stringify([link.asked - boundFrom, leftListed, borrower.typedAsking]));
-            borrower.typedAsks.mark.at -= borrower.searchlessFor;
+            borrower.typedAsks.mark.at -= shortOfIt;
+            borrower.typedIn(move, "lunch");
+            Expect.expect("and is left still a second short of a minute from its making",
+                link.asked === boundFrom + 1 && !borrower.typedAwaits(move, "lunch"),
+                JSON.stringify([link.asked - boundFrom, borrower.typedAsks.mark]));
+            borrower.typedAsks.mark.at -= 1001;
             borrower.typedIn(move, "lunch");
             lunches.push(`find-${link.asked}`);
             Expect.expect("and is asked once more a minute from its making",
@@ -994,14 +1009,29 @@ ShellRoot {
             // A daemon that refused is left unasked for a minute from its refusal. A stamp
             // ahead of the clock, as one is once the clock is set back, reads as the minute
             // gone: weighed by the stamp alone, the daemon went unasked for the minute and
-            // however far the clock had stepped (a council, 2026-12-09).
+            // however far the clock had stepped (a council, 2026-12-09). The minute runs
+            // out by the clock, too: a refusal a second short of it still leaves the daemon
+            // unasked, and one just past it is asked. No case aged a refusal, so the
+            // minute's far end could go and every check stay green (a later council, the
+            // same day). Refused, that ask begins another minute, as the one below does.
+            borrower.searchlessAt = Date.now() - borrower.searchlessFor + 1000;
+            borrower.search("refusing");
+            const shortOf = link.asked === awaitedFrom + 26;
+            borrower.searchlessAt = Date.now() - borrower.searchlessFor - 1;
+            borrower.search("refusing");
+            Expect.expect("a refusal a second short of its minute leaves the daemon unasked, "
+                + "and one just past it is asked",
+                shortOf && link.asked === awaitedFrom + 27,
+                JSON.stringify([shortOf, link.asked - awaitedFrom]));
+            const pastOf = `find-${link.asked}`;
+            link.awaited[pastOf]({ id: pastOf, error: no });
             borrower.search("refused");
-            const heldUnasked = link.asked === awaitedFrom + 26;
+            const heldUnasked = link.asked === awaitedFrom + 27;
             borrower.searchlessAt = Date.now() + 3600000;
             borrower.search("refused");
             Expect.expect("a daemon that refused is left unasked inside its minute, and "
                 + "asked where its stamp is ahead of the clock",
-                heldUnasked && link.asked === awaitedFrom + 27,
+                heldUnasked && link.asked === awaitedFrom + 28,
                 JSON.stringify([heldUnasked, link.asked - awaitedFrom]));
             // Refused again past its minute, it's left unasked for another: stamped by the
             // first refusal alone, one refusing for good was asked at every key from then.
@@ -1009,27 +1039,47 @@ ShellRoot {
             link.awaited[aheadOf]({ id: aheadOf, error: no });
             borrower.search("refusedly");
             Expect.expect("a refusal past the minute begins another",
-                borrower.searchless && link.asked === awaitedFrom + 27,
+                borrower.searchless && link.asked === awaitedFrom + 28,
                 JSON.stringify([borrower.searchless, link.asked - awaitedFrom]));
             // A daemon's hello ends the minute: one put in a refusing daemon's place by a
             // switch was left unasked for the rest of the old one's minute, and for good by
             // a place that asks nothing while it's searchless. Its hello says the daemon
-            // stands as it did, so no later case finds it changed.
+            // stands as it did, so no later case finds it changed. The refusing is set to
+            // have begun 42 s back, so the journal's line for its end, and the one for the
+            // answer after it, say how long it stood by when it began: the script reading
+            // them wants 42 or 43 s, where any number passed (the later council).
+            borrower.searchlessFrom = Date.now() - 42000;
+            const began = borrower.searchlessFrom;
             const stood = { state: link.state, sources: link.sources, offered: link.offered };
             const hello = () => link.said(JSON.stringify(
                 { id: "hello", state: stood.state, sources: stood.sources, kinds: stood.offered }));
             hello();
-            const greetedAsks = !borrower.searchless && link.asked === awaitedFrom + 27;
+            const greetedAsks = !borrower.searchless && link.asked === awaitedFrom + 28;
             borrower.search("refusedly");
             Expect.expect("a daemon's hello ends the minute, and the next search asks it",
-                greetedAsks && link.asked === awaitedFrom + 28,
+                greetedAsks && link.asked === awaitedFrom + 29,
                 JSON.stringify([greetedAsks, borrower.searchless, link.asked - awaitedFrom]));
-            // An answer come ends the refusing too, as one asked past the minute may.
-            borrower.searchless = true;
+            // A hello has the daemon asked and ends no refusing: whoever is there says it,
+            // the same daemon come back as readily as a new one. Refusing still, it's said
+            // so again and the refusing goes on from when it first began: ended at the
+            // hello, the journal told of a mending that hadn't happened and counted the
+            // next refusing from the hello (a council, 2026-12-09).
+            const greetedOf = `find-${link.asked}`;
+            link.awaited[greetedOf]({ id: greetedOf, error: no });
+            Expect.expect("a refusal after a hello goes on from when the refusing began",
+                borrower.searchless && borrower.searchlessFrom === began,
+                JSON.stringify([borrower.searchless, borrower.searchlessFrom - began]));
+            // An answer come ends the refusing, and says so though a hello had the daemon
+            // asked and it's held as refusing no longer.
+            hello();
+            borrower.search("refusedly");
             const answeredOf = `find-${link.asked}`;
             link.awaited[answeredOf]({ id: answeredOf, words: "refusedly", keys: [] });
-            Expect.expect("and so does an answer come", !borrower.searchless,
-                borrower.searchless);
+            Expect.expect("and an answer come ends it, a hello before it or none",
+                !borrower.searchless && borrower.searchlessFrom === 0
+                    && link.asked === awaitedFrom + 30,
+                JSON.stringify([borrower.searchless, borrower.searchlessFrom,
+                    link.asked - awaitedFrom]));
             borrower.searched.disconnect(rowsSaid);
             borrower.typedDropped.disconnect(gone);
             borrower.ended();
@@ -1042,7 +1092,7 @@ ShellRoot {
                 !borrower.typedAwaits(move, "lunches"), borrower.typedAsking);
             borrower.searched.disconnect(counted);
             Expect.expect("and weighing them asks nothing and tells of no rows changed",
-                link.asked === awaitedFrom + 28 && toldOf === 0 && borrower.typedAsking === "",
+                link.asked === awaitedFrom + 30 && toldOf === 0 && borrower.typedAsking === "",
                 JSON.stringify([link.asked - awaitedFrom, toldOf, borrower.typedAsking]));
             // An ask the link refuses at once, its wire gone, was never out: nobody waits
             // on it, and nothing is said left, or it was said from inside the launcher's
@@ -1070,6 +1120,13 @@ ShellRoot {
                 borrower.asking === "" && borrower.found.words === null,
                 JSON.stringify([borrower.asking, borrower.found.words]));
             link.wire = { write: line => {}, flush: () => {} };
+            // The daemon before was refusing as this one says hello: it's held as refusing
+            // no longer before what was lost is asked again, or, held so still inside its
+            // minute, the one come was left unasked of it (the later council; only the
+            // code's comment held that order). Its answer below ends the refusing.
+            borrower.searchless = true;
+            borrower.searchlessAt = Date.now();
+            borrower.searchlessFrom = Date.now() - 42000;
             const greeted = link.asked;
             hello();
             // With it, the words a row's daemon couldn't answer, typed before the rows were
@@ -1077,8 +1134,9 @@ ShellRoot {
             Expect.expect("and is asked again once the daemon says hello, as are the words a "
                 + "row's daemon couldn't answer",
                 link.asked === greeted + 2 && borrower.asking === "road"
-                    && borrower.typedAsking === `${move}\nlunches`,
-                JSON.stringify([link.asked - greeted, borrower.asking, borrower.typedAsking]));
+                    && borrower.typedAsking === `${move}\nlunches` && !borrower.searchless,
+                JSON.stringify([link.asked - greeted, borrower.asking, borrower.typedAsking,
+                    borrower.searchless]));
             const again = `find-${link.asked}`;
             link.awaited[again]({ id: again, words: "road", keys: ["row:calendar:own"] });
             Expect.expect("its answer taken", borrower.found.words === "road",
