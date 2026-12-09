@@ -103,12 +103,18 @@ pub(super) fn system() -> String {
 }
 
 /// What nix evaluates to the merge-net `main` holds, from the
-/// repository at `root`, for `system`.
+/// repository at `root`, for `system`: built without its tests, which
+/// ran where the merge that put it on main was gated. On 9 December
+/// they were 52 of the 73 seconds the build took where the store held
+/// none of it, which each writer's first ask after each merge of this
+/// crate waited out; and a case that failed on the asker's machine
+/// alone would refuse every head asked there.
 pub(super) fn expression(root: &str, main: &str, system: &str) -> String {
     format!(
         "let f = builtins.getFlake \"git+file://{root}?rev={main}\"; in \
-         f.inputs.nixpkgs.legacyPackages.{system}.callPackage \
-         (f.outPath + \"/{FOLDER}package.nix\") {{ }}"
+         (f.inputs.nixpkgs.legacyPackages.{system}.callPackage \
+         (f.outPath + \"/{FOLDER}package.nix\") {{ }}).overrideAttrs \
+         (_: {{ doCheck = false; }})"
     )
 }
 
@@ -264,6 +270,7 @@ mod tests {
             "result/bin/merge-net",
             "merge-net needs",
             "legacyPackages.a-system.callPackage",
+            "{ }).overrideAttrs (_: { doCheck = false; })",
         ] {
             assert!(said.contains(part), "the step lacks {part:?}: {said}");
         }

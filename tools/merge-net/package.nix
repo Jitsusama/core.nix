@@ -1,4 +1,6 @@
-# merge-net, built from this directory's crate. Its tests run as it builds.
+# merge-net, built from this directory's crate. Its tests run as it builds,
+# but for the build `ready` makes of main's to hand an ask to
+# (src/ready/built.rs), which a gate has tested already.
 # It reads which crates read which from modules/crate-reach, and takes its
 # help from the terminal kit (modules/terminal-kit), and reads its quarantine
 # list by modules/quarantine-list, so the source is cut from the repository's
