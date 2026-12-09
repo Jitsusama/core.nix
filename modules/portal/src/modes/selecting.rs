@@ -97,7 +97,9 @@ impl Modes {
             KeyCode::Char('c') if control => self.yanks(now),
             // Vim's own takes no count either: one typed is spent.
             KeyCode::Char('o') if plain => vec![Does::OtherEnd],
-            KeyCode::Char('i' | 'a') | KeyCode::Enter if plain => {
+            // In his editor these two seek what's selected and not
+            // the word under the cursor, which nothing here does yet.
+            KeyCode::Char('i' | 'a' | '*' | '#') | KeyCode::Enter if plain => {
                 self.note = Some(self.not_here(&named(key.code, control, plain)));
                 // A count typed before it is spent with it.
                 self.count = None;
@@ -252,6 +254,8 @@ mod tests {
         for (refused, said) in [
             (letter('i'), "i"),
             (letter('a'), "a"),
+            (letter('*'), "*"),
+            (letter('#'), "#"),
             (key(KeyCode::Enter, NONE), "that key"),
         ] {
             assert_eq!(pressed(&mut modes, &[letter('2'), refused]), [], "{said}");

@@ -233,6 +233,10 @@ pub enum Seek {
     Again { turned: bool, times: u32 },
     /// The matches lit are put out until the pattern is sought again.
     Unlights,
+    /// The word under the cursor is sought, on from it or back, as
+    /// many matches as the count before the key said, and kept as
+    /// the pattern.
+    Word { back: bool, times: u32 },
 }
 
 /// The letters that move Normal's cursor, each Vim's own for it.
@@ -922,15 +926,21 @@ impl Modes {
         send(event).into_iter().collect()
     }
 
-    /// Normal's four keys of a search: `/` and `?` begin one to be
-    /// typed, on from the cursor or back, and `n` and `N` go on with
-    /// the last, the way it was sought or the other, a count that
-    /// many matches.
+    /// Normal's six keys of a search: `/` and `?` begin one to be
+    /// typed, on from the cursor or back, `n` and `N` go on with the
+    /// last, the way it was sought or the other, and `*` and `#` seek
+    /// the word under the cursor, on or back; a count goes that many
+    /// matches.
     fn seeks(&mut self, key: char, count: Option<u32>) -> Vec<Does> {
+        let times = count.unwrap_or(1);
         let seek = match key {
             'n' | 'N' => Seek::Again {
                 turned: key == 'N',
-                times: count.unwrap_or(1),
+                times,
+            },
+            '*' | '#' => Seek::Word {
+                back: key == '#',
+                times,
             },
             way => {
                 let (typed, said, back) = (String::new(), String::new(), way == '?');
@@ -1136,7 +1146,7 @@ impl Modes {
                 self.commands(None);
                 vec![]
             }
-            (_, KeyCode::Char(sought @ ('/' | '?' | 'n' | 'N'))) if plain => {
+            (_, KeyCode::Char(sought @ ('/' | '?' | 'n' | 'N' | '*' | '#'))) if plain => {
                 self.seeks(sought, count)
             }
             _ if scrolls.is_some() => scrolls.map(Does::Scroll).into_iter().collect(),
@@ -3416,6 +3426,24 @@ mod tests {
             sought(&mut modes, &[key(KeyCode::Enter, NONE)]),
             [Seek::Unlights]
         );
+    }
+
+    #[test]
+    fn star_and_hash_seek_the_word_under_the_cursor_as_many_on_as_counted() {
+        let mut modes = normal();
+        let word = |back, times| [Seek::Word { back, times }];
+        assert_eq!(sought(&mut modes, &[letter('*')]), word(false, 1));
+        assert_eq!(sought(&mut modes, &[letter('#')]), word(true, 1));
+        assert_eq!(
+            sought(&mut modes, &[letter('4'), letter('*')]),
+            word(false, 4)
+        );
+        // As a terminal says them, with Shift held.
+        let shifted = key(KeyCode::Char('#'), KeyModifiers::SHIFT);
+        assert_eq!(sought(&mut modes, &[letter('2'), shifted]), word(true, 2));
+        // The count was spent with its key: the next has none.
+        assert_eq!(sought(&mut modes, &[letter('*')]), word(false, 1));
+        assert_eq!(modes.mode, Mode::Normal);
     }
 
     #[test]

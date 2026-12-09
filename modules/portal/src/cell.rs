@@ -988,7 +988,7 @@ impl Joined {
     }
 
     /// Searches the screen and all that scrolled off it as Vim's `/`,
-    /// `?`, `n` and `N` search a buffer, the window's own cursor going
+    /// `?`, `n`, `N`, `*` and `#` search a buffer, the window's own cursor going
     /// to what's found and the view with it, and says how a search
     /// that was to go somewhere came out.
     pub fn seek(&self, seek: &Seek) -> Option<Found> {
@@ -1028,6 +1028,7 @@ impl Joined {
             }
             Seek::Keeps { said, back } => Some(seeking.keeps(&mut screen, said, *back)),
             Seek::Again { turned, times } => Some(seeking.again(&mut screen, *turned, *times)),
+            Seek::Word { back, times } => Some(seeking.word(&mut screen, *back, *times)),
         };
         // Where he's left is said to the screen with the search read
         // anew, which this hold of it would keep waiting.
@@ -3548,6 +3549,41 @@ mod tests {
         assert_eq!(lit(&joined).0.len(), 9);
         assert_eq!(joined.seek(&Seek::Unlights), None);
         assert_eq!(lit(&joined), (vec![], vec![]));
+    }
+
+    #[test]
+    fn star_seeks_the_word_under_the_cursor_whole_and_hash_seeks_it_back() {
+        let script = "printf 'one two\\ntones one\\n\\none end'; sleep 30";
+        let (joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        let word = |back: bool, times: u32| Seek::Word { back, times };
+        // The cell's own cursor is past the last word of its line.
+        assert_eq!(joined.seek(&word(false, 1)), Some(Found::Wordless));
+        assert_eq!(stood(&joined).0, (7, 3));
+        assert_eq!(lit(&joined), (vec![], vec![]));
+        // From inside a word it's sought from the word's start, and
+        // the one in `tones` is none of its matches.
+        joined.go(Motion::WordBack, 2);
+        joined.go(Motion::Right, 1);
+        let round = Some(Found::At(Some(End::Bottom)));
+        assert_eq!(joined.seek(&word(false, 1)), round);
+        assert_eq!(stood(&joined).0, (0, 0));
+        assert_eq!(joined.found(), Some(Place { nth: 1, of: 3 }));
+        let (found, current) = lit(&joined);
+        assert_eq!(current, [(0, 0), (1, 0), (2, 0)]);
+        assert_eq!(found, [(6, 1), (7, 1), (8, 1), (0, 3), (1, 3), (2, 3)]);
+        // A count goes that many on.
+        assert_eq!(joined.seek(&word(false, 2)), Some(Found::At(None)));
+        assert_eq!(stood(&joined).0, (0, 3));
+        // `#` seeks it back, and `n` after it goes back again.
+        assert_eq!(joined.seek(&word(true, 1)), Some(Found::At(None)));
+        assert_eq!(stood(&joined).0, (6, 1));
+        let again = Seek::Again {
+            turned: false,
+            times: 1,
+        };
+        assert_eq!(joined.seek(&again), Some(Found::At(None)));
+        assert_eq!(stood(&joined).0, (0, 0));
     }
 
     #[test]

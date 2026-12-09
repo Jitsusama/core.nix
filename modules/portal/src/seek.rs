@@ -8,7 +8,8 @@
 //! is matched without regard to case until it holds a capital, as his
 //! editor's `ignorecase` and `smartcase` have it, and a search that
 //! passes an end of what the screen holds goes round to the other, as
-//! `wrapscan` does.
+//! `wrapscan` does. `*` and `#` seek the word under the cursor, which
+//! `word` holds.
 
 use alacritty_terminal::event::EventListener;
 use alacritty_terminal::grid::{Dimensions, Scroll};
@@ -18,6 +19,8 @@ use alacritty_terminal::term::search::{Match, RegexIter, RegexSearch};
 
 use crate::folds::Hidden;
 use crate::view::{self, Bare};
+
+mod word;
 
 /// The most matches the place among them is counted to, as his status
 /// line's `searchcount` has it: past it the count says so and stops.
@@ -30,6 +33,10 @@ pub struct Sought {
     /// Whether it was sought backwards, by `?`.
     pub back: bool,
     finds: RegexSearch,
+    /// Whether only a whole word is a match, as of a word `*` sought.
+    whole: bool,
+    /// The word `*` or `#` sought, where one of them sought it.
+    word: Option<String>,
 }
 
 impl Sought {
@@ -41,6 +48,8 @@ impl Sought {
             said: said.to_owned(),
             back,
             finds,
+            whole: false,
+            word: None,
         })
     }
 }
@@ -60,6 +69,32 @@ fn ends<T>(screen: &Term<T>) -> (Point, Point) {
         Point::new(screen.topmost_line(), Column(0)),
         Point::new(screen.bottommost_line(), screen.last_column()),
     )
+}
+
+/// The first match a square on from one, the way a search goes and
+/// round an end as it goes. Where the pattern is a word sought whole,
+/// a match that is a part of a longer word is passed, and back at the
+/// first one passed the screen holds no whole one.
+fn step<T>(screen: &Term<T>, sought: &mut Sought, from: Point, way: Direction) -> Option<Match> {
+    let mut point = from;
+    let mut first = None;
+    loop {
+        // The search takes in a match at the square it starts from,
+        // so it starts a square on, round an end as the search goes.
+        let origin = match way {
+            Direction::Right => point.add(screen, Boundary::None, 1),
+            Direction::Left => point.sub(screen, Boundary::None, 1),
+        };
+        let matched = screen.search_next(&mut sought.finds, origin, way, Side::Left, None)?;
+        if !sought.whole || word::whole(screen, &matched) {
+            return Some(matched);
+        }
+        point = *matched.start();
+        if first == Some(point) {
+            return None;
+        }
+        first = first.or(Some(point));
+    }
 }
 
 /// The match `times` on from a cursor, the way the pattern was sought
@@ -85,13 +120,7 @@ pub fn next<T>(
     let mut first = None;
     let (mut left, mut lap) = (times.max(1), 0);
     while left > 0 {
-        // The search takes in a match at the square it starts from,
-        // so it starts a square on, round an end as the search goes.
-        let origin = match way {
-            Direction::Right => point.add(screen, Boundary::None, 1),
-            Direction::Left => point.sub(screen, Boundary::None, 1),
-        };
-        let matched = screen.search_next(&mut sought.finds, origin, way, Side::Left, None)?;
+        let matched = step(screen, sought, point, way)?;
         let at = *matched.start();
         // A step that lands no further on went round an end.
         round |= match way {
@@ -117,7 +146,9 @@ pub fn next<T>(
 pub fn placed<T>(screen: &Term<T>, sought: &mut Sought, at: &Match) -> Place {
     let (top, bottom) = ends(screen);
     let mut place = Place { nth: 0, of: 0 };
-    for matched in RegexIter::new(top, bottom, Direction::Right, screen, &mut sought.finds) {
+    let whole = sought.whole;
+    let all = RegexIter::new(top, bottom, Direction::Right, screen, &mut sought.finds);
+    for matched in all.filter(|matched| !whole || word::whole(screen, matched)) {
         place.of += 1;
         if matched.start() <= at.start() {
             place.nth = place.of;
@@ -145,7 +176,10 @@ pub fn shown<T>(screen: &Term<T>, sought: &mut Sought, more: i32) -> Vec<Match> 
     // starts on a row above the first shown is lit where it shows.
     let first = screen.line_search_left(first);
     let last = screen.line_search_right(last);
-    RegexIter::new(first, last, Direction::Right, screen, &mut sought.finds).collect()
+    let whole = sought.whole;
+    RegexIter::new(first, last, Direction::Right, screen, &mut sought.finds)
+        .filter(|matched| !whole || word::whole(screen, matched))
+        .collect()
 }
 
 /// How a search came out.
@@ -160,6 +194,9 @@ pub enum Found {
     Unread(String),
     /// No pattern has been sought yet.
     Unsought,
+    /// No word is under the cursor or after it on its line for `*`
+    /// or `#` to seek.
+    Wordless,
 }
 
 /// An end of what the screen holds, which a search went round.
@@ -341,12 +378,24 @@ impl Seeking {
         turned: bool,
         times: u32,
     ) -> Found {
+        let from = screen.vi_mode_cursor.point;
+        self.on(screen, from, turned, times)
+    }
+
+    /// Goes `times` matches on from a square as `again` goes from
+    /// the cursor, which stays where it is while nothing matches.
+    fn on<T: EventListener>(
+        &mut self,
+        screen: &mut Term<T>,
+        from: Point,
+        turned: bool,
+        times: u32,
+    ) -> Found {
         let Some(kept) = &mut self.kept else {
             return Found::Unsought;
         };
         self.lit = true;
         self.place = None;
-        let from = screen.vi_mode_cursor.point;
         let Some((matched, round)) = next(screen, kept, from, turned, times) else {
             return Found::Nowhere(kept.said.clone());
         };
@@ -369,10 +418,7 @@ impl Seeking {
     #[must_use]
     pub fn carried(&self) -> Self {
         Self {
-            kept: self
-                .kept
-                .as_ref()
-                .and_then(|kept| Sought::new(&kept.said, kept.back)),
+            kept: self.kept.as_ref().and_then(Sought::anew),
             lit: self.lit,
             ..Self::default()
         }

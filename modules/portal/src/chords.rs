@@ -501,10 +501,9 @@ mod tests {
             let tries = Does::Seek(Seek::Tries { said, back });
             (vec![tries], Mode::Search { typed, back })
         };
-        let again = |turned: bool| {
-            let again = Seek::Again { turned, times: 1 };
-            (vec![Does::Seek(again)], Mode::Normal)
-        };
+        let sought = |seek: Seek| (vec![Does::Seek(seek)], Mode::Normal);
+        let again = |turned: bool| sought(Seek::Again { turned, times: 1 });
+        let word = |back: bool| sought(Seek::Word { back, times: 1 });
         // The command line's menu writes on the line what it chooses.
         let wrote = |name: &str| (vec![], Mode::Command(name.to_owned()));
         match act {
@@ -529,6 +528,8 @@ mod tests {
             "search-backward" => seeks(true),
             "next" => again(false),
             "previous" => again(true),
+            "search-word-forward" => word(false),
+            "search-word-backward" => word(true),
             "left" => went(Motion::Left),
             "down" => went(Motion::Down),
             "up" => went(Motion::Up),
@@ -777,8 +778,10 @@ mod tests {
     fn selecting_takes_normal_s_keys_and_its_own_but_the_ones_that_give_the_cell_the_keys() {
         // `viw` is in his hand: its i, taken as normal's, would hand
         // the w to the cell, so the keys that type are refused there.
-        let types = [one("i"), one("a"), one("Return")];
-        says_not_here_but_where_listed(selecting, &["", SELECTING], &types);
+        // And his editor's `*` and `#` there seek what's selected and
+        // not a word, which nothing here does: refused, not done wrong.
+        let not = ["i", "a", "Return", "*", "#"].map(one);
+        says_not_here_but_where_listed(selecting, &["", SELECTING], &not);
     }
 
     #[test]
