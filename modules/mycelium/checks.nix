@@ -6410,7 +6410,9 @@ onLinux {
           # e677cd1b, changes src/link/dial.rs again, so it was
           # read again there in each line the file changes,
           # and it changes what the call of `lends_to` says.
-          # A connection gains `keeps_copies`, which holds the
+          # A connection gains `keeps_copies` (its own word, no
+          # kin of the membership's word of that name above),
+          # which holds the
           # `Held` its dial was held by: none as `carried`
           # makes it, and filled in one line above the file's
           # tests, where an SSH dial makes its connection.
@@ -6427,7 +6429,9 @@ onLinux {
           # held only where its node was started with
           # `--ssh-keeps-copies`, by `held` and `dials` of
           # src/main.rs, each the same line for line at both
-          # locks; no file of core says that word, so by
+          # locks; no file of core hands a node that word
+          # (this record alone says it, and no check holds
+          # that), so by
           # those lines no dial of a node core starts is
           # held, and `keeps_copies` is none on its links.
           # `run_paced` takes `keeps_copies` from the
@@ -6437,7 +6441,23 @@ onLinux {
           # filled, and `lent`, true where the connection
           # says a worker and `keeps_copies` is none. So
           # `lent` is the connection's `worker` or less, and
-          # is that word wherever no dial is held. From
+          # is that word wherever no dial is held. The two
+          # lines that set `keeper` and `lent` are this
+          # check's from here on, with every `let lent` the
+          # file says above its tests, so a lock that sets
+          # the word another way fails here; and what the
+          # words hold is to be read again too at a lock
+          # that changes `held` or `dials` of src/main.rs.
+          # The widened `worker` goes on in five lines of
+          # the run: an `if worker`, `exchange_with`, the
+          # end's own `worker` by shorthand, its `shows`
+          # and `Reached::by`. So on a held dial the runs
+          # this check pins that read `self.worker`,
+          # `carried_back` and `asks_no_carry_back`, weigh
+          # the link as a worker's where at 0a260dcc they
+          # did not: the same text, read for the text
+          # alone, and what they then let was not read.
+          # From
           # there to its call of `lends_to`, `lent` stands
           # where `worker` stood in the greeting's
           # `keeps_shown`, in `let_in`, in the taking up of
@@ -6452,17 +6472,31 @@ onLinux {
           # `lent || releases` where it read `worker ||
           # releases`, and this check's lines say it as the
           # lock has it: `lends_to`, the same line for line,
-          # is told to lend where it was or less, and to the
-          # machine that keeps copies not at all. No line of
+          # is told to lend where it was or less, and to a
+          # machine a held dial reaches not at all (one that
+          # keeps copies by its key's line was not read
+          # here). No line of
           # them sets `booked`, `releases`, the way's pin or
           # `starting`. Past the call `Sensing::new` and
           # `Keeps::of` take `lent || releases` the same way,
           # and the end is given `at_rest`. `for_keeper` was
           # read in the lines src/share/exchange.rs changes
           # for it, which the record of what a lock taken
-          # back leaves says of; `at_rest` and what
-          # `Reached::KeepingCopies` does were not read past
-          # their names. Held beside 0a260dcc's the same way:
+          # back leaves says of; what
+          # `Reached::KeepingCopies` does was not read past
+          # its name. Of `at_rest`, read: a rest is asked in
+          # one line outside the tests, in `rest_look` of
+          # src/node/rested.rs, which `rest_links` alone
+          # calls, a run the node starts only where it was
+          # started with `--rests-links` (`given` of
+          # `RestsAsked` in src/main.rs answers none
+          # without it). No file of core hands a node that
+          # word, so no link of a node core starts rests,
+          # and `dial` of src/link/at_rest.rs answers false
+          # there. What it keeps of rests is in memory
+          # alone: neither file names one on disk. What a
+          # rest is to the far end was not read. Held
+          # beside 0a260dcc's the same way:
           # src/link/hands.rs and every file of src/lend are
           # unchanged; `pinned`, `lends_to`, `lend_beside`,
           # `lend_here`, `handing_through`, `let_in`,
@@ -6473,9 +6507,13 @@ onLinux {
           # and no other. Above the tests of src/node/mod.rs
           # one line more says `dialled(`: it calls not that
           # run but one of its name in src/node/rested.rs,
-          # given a machine and a reason, which by the
-          # comment over the call dials a machine whose link
-          # the node let rest, and which was not read. The
+          # given a machine and a reason, read: it makes no
+          # way and fills no `booked`. It has `at_rest`
+          # forget the machine's rest, returns at once
+          # where there was none, and else waits for the
+          # link, which `keep_linked` of src/node/mod.rs
+          # brings up by running `keep_up` once more over
+          # the dial it was given. The
           # other three are the same, each the same, the
           # runs they stand in not read again. What
           # else is held is which calls hand the
@@ -6837,6 +6875,26 @@ onLinux {
               codeSays "src/link/mod.rs, above its tests" linkCode "lends_to" [
                 "        lender: lends_to(starting.as_ref(), lent || releases, name_booked),"
                 "fn lends_to(starting: Option<&Starting>, borrows: bool, name_booked: bool) -> Lending {"
+              ]
+            )
+            # What sets the word that call hands, and the word it
+            # is set by: each the one line that says it, and every
+            # other `let lent` of the file, which holds an answer
+            # lent and not the word.
+            && reading (
+              codeSays "src/link/mod.rs, above its tests" linkCode "(worker, lent)" [
+                "    let (worker, lent) = (worker || keeper, worker && !keeper);"
+              ]
+            )
+            && reading (
+              codeSays "src/link/mod.rs, above its tests" linkCode "let keeper" [
+                "    let keeper = keeps_copies.is_some();"
+              ]
+            )
+            && reading (
+              codeSays "src/link/mod.rs, above its tests" linkCode "let lent" [
+                "        let lent = tokio::select! {"
+                "        let lent = lent.unwrap_or_else(|| Lent::Refused {"
               ]
             )
             && reading (
@@ -10266,7 +10324,11 @@ onLinux {
         # `starts_nowhere_back`, `answer_back` and
         # `names_its_own` are the same line for line, and
         # src/carry/mod.rs, src/share/asked_back.rs and
-        # src/share/ledger.rs are unchanged.
+        # src/share/ledger.rs are unchanged. The
+        # `self.worker` the first two read is true on a
+        # held dial from that lock on, as the record over
+        # the lender's lines says, and no dial of a node
+        # core starts is held.
         # src/share/exchange.rs changes, for the machine that
         # keeps copies of the quests a machine shares, read
         # in each line it changes: an exchange made
@@ -10465,8 +10527,11 @@ onLinux {
         # read: a machine whose link the node let rest is
         # dialled again before anything is asked of it, the
         # ask waiting 25 seconds at most for the link
-        # (`dialled_first`). What lets a link rest was not
-        # read; the search for an asker more was not made
+        # (`dialled_first`), and waiting for nothing where
+        # the machine was not at rest. What lets a link rest
+        # the record over the lender's lines says: nothing
+        # on a node core starts. The search for an asker
+        # more was not made
         # again there, nor what the answer holds read.
         "frame Stood"
         # Another machine asking that this machine stay on the build it
