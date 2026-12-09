@@ -938,13 +938,17 @@ Provider {
         });
         // Its quest, said as the act it is (VKCF3Z, 2026-11-08: acts are
         // imperatives), its title at its side; Return opens the quest's row
-        // as Quests has it, which never closes the launcher.
+        // as Quests has it, which never closes the launcher. It stands for
+        // the quest, a thing, so the quest's drawer is its own: held with no
+        // word that it's a thing, the drawer was never shown (Launcher.qml's
+        // detailed).
         const quest = one => {
             const found = (source("quests")?.everything() ?? [])
                 .find(row => row.key === `quest:${one.quest}`) ?? null;
             return found === null ? null : act(one, "quest", {
                 side: found.name,
                 stays: true,
+                thing: true,
                 drawer: found.drawer,
                 run: () => provider.launcher?.enter(found)
             });

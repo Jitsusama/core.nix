@@ -85,7 +85,10 @@ pub enum Line {
     /// served carries its seconds, so passes of one step at the same
     /// seconds shared one walk. Each says too what it read from disk, and
     /// what its survey did, where that can be told, so the walk that costs
-    /// the disk most is named.
+    /// the disk most is named; and what the whole guard read while it ran,
+    /// the commands it ran and waited for among them, which its own count
+    /// leaves out: on 9 December three passes collecting Nix's garbage
+    /// said they read 6 MB while their deletes read 8 GB.
     Pass {
         at: f64,
         band: Band,
@@ -98,6 +101,7 @@ pub enum Line {
         surveyed: Option<f64>,
         read: Option<u64>,
         survey_read: Option<u64>,
+        whole_read: Option<u64>,
     },
     /// A pass at work, written once as its survey begins, or its judging
     /// when another's survey served it, on the disk mounted at `path`, in
@@ -213,10 +217,12 @@ impl Line {
                 surveyed,
                 read,
                 survey_read,
+                whole_read,
             } => json!({
                 "event": "pass", "at": at, "band": band, "end": end, "freed": freed,
                 "seconds": seconds, "why": why, "offered": offered, "judged": judged,
                 "surveyed": surveyed, "read": read, "survey_read": survey_read,
+                "whole_read": whole_read,
             }),
             Line::Walk {
                 at,

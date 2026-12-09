@@ -3,14 +3,16 @@
 // `the-launcher-says-how-each-receptor-stands` check copies
 // modules/quickshell/launcher/ReceptorRows.js beside this file and runs
 // `qml -platform offscreen receptors.qml`, over receptor records as the
-// realms' mycelium nodes serve them (kind `receptor`). Those failing come
-// first, then those off, reading and quiet, each by name; a row's note
+// realms' mycelium nodes serve them (kind `receptor`). Those whose node
+// isn't answering come first, then those failing, off, reading and quiet,
+// each by name, and one standing a way this doesn't know last; a row's note
 // says what it took in this hour and today and how much was for Joel,
 // its realm only with two realms; its side says how it stands in the
 // node's own word and when it last read; the drawer says each figure
-// once and leaves out what no node said; and the count says how many
-// stand each way. It exits 0 once every case holds, and otherwise 1,
-// saying which didn't.
+// once and leaves out what no node said; the count says how many stand
+// each way, every one listed among them; and a field holding what no node
+// should say there is read as nothing said. It exits 0 once every case
+// holds, and otherwise 1, saying which didn't.
 import QtQuick
 import "Expect.js" as Expect
 import "ReceptorRows.js" as Receptors
@@ -21,12 +23,14 @@ QtObject {
     // The words the vocabulary gives Receptors, as words.json says them.
     readonly property var said: ({
         yesterday: "yesterday", reading: "reading", quiet: "quiet", failing: "failing",
-        off: "off", asOf: "as of {time}", lastRead: "last read {time}",
+        off: "off", silent: "not answering", asOf: "as of {time}",
+        lastRead: "last read {time}",
         hour: "{count} this hour", today: "{count} today", addressed: "{count} for you",
         minutes: "every {count} min", seconds: "every {count} s",
         on: "on {realm} \u00b7 receptor", "count:failing": "{count} failing",
         "count:off": "{count} off", "count:reading": "{count} reading",
-        "count:quiet": "{count} quiet"
+        "count:quiet": "{count} quiet", "count:silent": "{count} not answering",
+        "count:other": "{count} other"
     })
 
     // A part's name, as the vocabulary's receptors: parts are named, and its
@@ -90,6 +94,8 @@ QtObject {
         rowsSaid();
         drawers();
         counting();
+        silence();
+        strangeFields();
     }
 
     function ordering() {
@@ -157,8 +163,56 @@ QtObject {
     }
 
     function counting() {
-        Expect.same("the count says how many stand each way, those wanting a look first",
-            Receptors.counted(records, said), "1 failing, 1 off, 3 reading, 1 quiet");
+        Expect.same("the count says how many stand each way, those wanting a look first, and"
+            + " counts every one listed, one standing a way it doesn't know among the others",
+            Receptors.counted(records, said), "1 failing, 1 off, 3 reading, 1 quiet, 1 other");
         Expect.same("with none listed it says nothing", Receptors.counted([], said), "");
+    }
+
+    // A realm whose node isn't answering: its records are held as they last
+    // stood and marked so (Receptors.qml's records), since "reading" would
+    // be said of them for as long as the node is down.
+    function silence() {
+        const one = place(1);
+        const held = records.map(record => Object.assign({}, record,
+            { silent: record.realm === "work" }));
+        const slack = held.find(record => record.source === "slack" && record.silent);
+        Expect.same("one whose node isn't answering says so, and when it last read as its last",
+            [Receptors.side(slack, one), Receptors.way(slack), Receptors.stands(slack)],
+            ["not answering \u00b7 last read 01:58", "silent", false]);
+        Expect.same("its drawer says the same of its state and keeps its figures",
+            Receptors.drawer(slack, one).facts.slice(0, 2), [
+                { label: "State", value: "not answering" },
+                { label: "Last Read", value: "01:58" }]);
+        Expect.same("those whose node isn't answering lead the list, by name",
+            Receptors.ordered(held, named).map(record => `${record.realm}/${record.source}`),
+            ["work/calendar", "work/calls", "work/github", "work/ledgers", "work/mail",
+                "work/slack", "personal/slack"]);
+        Expect.same("and lead the count, each counted once", Receptors.counted(held, said),
+            "6 not answering, 1 reading");
+        Expect.same("a mark that isn't the shell's own true marks nothing",
+            ["yes", 1, null, undefined].map(silent => Receptors.way({ source: "mail",
+                state: "quiet", silent })), ["quiet", "quiet", "quiet", "quiet"]);
+    }
+
+    // A record is another program's: a field holding a number, a list or an
+    // object where a word belongs is read as nothing said, never made into
+    // text, which an object with no way to be text refuses by throwing.
+    function strangeFields() {
+        const one = place(2);
+        const bare = Object.create(null);
+        const odd = { source: "mail", realm: bare, machine: ["anchor"], state: { is: "off" },
+            read_at: bare, since: 7, counts: "many", every: bare, pid: bare, wanted: bare };
+        Expect.same("a field that holds no word says nothing: its row is still made",
+            [Receptors.rowKey(odd), Receptors.note(odd, one), Receptors.side(odd, one),
+                Receptors.way(odd), Receptors.drawer(odd, one)],
+            ["receptors:/mail@", "", "", "other",
+                { eyebrow: "on  \u00b7 receptor", title: "Mail", facts: [] }]);
+        Expect.same("a source that isn't a word is no receptor's",
+            [bare, 7, ["mail"], null].map(source => Receptors.sourced({ source })),
+            [false, false, false, false]);
+        Expect.same("and is neither listed nor counted",
+            [Receptors.ordered([{ source: bare, state: "reading" }], named).length,
+                Receptors.counted([{ source: bare, state: "reading" }], said)], [0, ""]);
     }
 }

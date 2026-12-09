@@ -381,7 +381,7 @@ impl<Out: Write> Window<Out> {
     /// buffer to the next.
     pub(super) fn back(&mut self) {
         let Some(before) = self.before.clone() else {
-            self.modes.stand(&["no cell before this one"]);
+            self.opens_none(&["no cell before this one"]);
             return;
         };
         if let Some(cell) = cells::at(&self.held, &before.address) {
@@ -392,7 +392,20 @@ impl<Out: Write> Window<Out> {
             // for the whole of a note cuts it from its end, and a
             // name left alone would read as the cell he had come to.
             let gone = format!("gone: {}", cut(&before.name, NAMED));
-            self.modes.stand(&[&gone]);
+            self.opens_none(&[&gone]);
+        }
+    }
+
+    /// Says why a key or a command that names a cell opened none.
+    /// Over a list the list stays, and the keys with it, as his
+    /// editor's list stays under an error; with none floating the
+    /// note stands over the cell, as a finder that couldn't open
+    /// leaves one.
+    fn opens_none(&mut self, note: &[&str]) {
+        if self.sought().is_some() {
+            self.notes(note);
+        } else {
+            self.modes.stand(note);
         }
     }
 

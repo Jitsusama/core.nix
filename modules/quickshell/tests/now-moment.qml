@@ -142,6 +142,8 @@ ShellRoot {
         property var movedRows: []
         property var shown: []
         property var lookedAsked: []
+        // Every quest's row, as Quests lists them.
+        property var rows: []
 
         function moved() {
             return movedRows;
@@ -153,7 +155,7 @@ ShellRoot {
             lookedAsked = lookedAsked.concat([seen]);
         }
         function everything() {
-            return [];
+            return rows;
         }
         function folders() {
             return [];
@@ -4135,6 +4137,19 @@ ShellRoot {
             JSON.stringify(formActs) === JSON.stringify(
                 [["Deal With It", ""], ["talk", "ACTED"], ["Go To", ""]]),
             JSON.stringify(formActs));
+        // Its quest's act stands for the quest, so it says it's a thing and
+        // the quest's drawer is shown on it; with no quest listed, none.
+        const questAct = () => forYou().find(row => row.key === formKey).verbs()
+            .find(act => act.key.startsWith("verb:on:waiting:quest:")) ?? null;
+        expect("a to-do whose quest isn't listed offers no act for it", questAct() === null,
+            JSON.stringify(questAct()?.key));
+        const plate = () => ({ title: "Quest E" });
+        quests.rows = [{ key: "quest:QEST-E", name: "Quest E", drawer: plate }];
+        const opens = questAct();
+        expect("a to-do's quest act shows the quest's drawer, as a thing does",
+            opens?.thing === true && opens?.drawer === plate && opens?.side === "Quest E",
+            JSON.stringify([opens?.thing, typeof opens?.drawer, opens?.side]));
+        quests.rows = [];
         WaitingOnYou.now = [Object.assign({}, form, { window: "forms" })];
         const ownActs = actsOf();
         expect("one done in a window of its own leads with Go To, then Deal With It and Talk",

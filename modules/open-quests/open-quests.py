@@ -843,7 +843,7 @@ class Seen:
         self.was: Json = {}
         self.now: Json = {}
         self.read_now = 0
-        self.unkept = False
+        self.unkept = ""
         # What it kept is what this program made of each file, so another program's is no use.
         self.program = hashlib.sha256(pathlib.Path(__file__).read_bytes()).hexdigest()
         if path is None:
@@ -924,7 +924,10 @@ class Seen:
             lay(self.path, json.dumps(kept).encode(), 0o600)
         except OSError as why:
             print(f"open-quests: {NOT_KEPT}: {why}", file=sys.stderr)
-            self.unkept = True
+            # Where the system was stopped, which may be the folder and not the record,
+            # and its few words for why.
+            at = why.filename2 or why.filename or self.path
+            self.unkept = f"{at}: {why.strerror or str(why)}"
 
 
 def there(name: str) -> bool:
@@ -937,6 +940,22 @@ def there(name: str) -> bool:
     except OSError:
         return True
     return True
+
+
+def sent() -> None:
+    """Send out what the pass has said so far, so that what it says next is its last word.
+
+    Where there is nowhere to send it, there is nothing to send. Where it can't be sent
+    it is let go: sent again as the program ends, its failure would be said after the
+    last word, and would end the pass as something other than what it was.
+    """
+    if not sys.stdout:
+        return
+    try:
+        sys.stdout.flush()
+    except OSError:
+        with pathlib.Path(os.devnull).open("wb") as nowhere:
+            os.dup2(nowhere.fileno(), sys.stdout.fileno())
 
 
 def lay(path: pathlib.Path, holds: bytes, mode: int = 0o644) -> None:
@@ -1535,12 +1554,11 @@ def main() -> int:
         )
     if seen.unkept:
         # A pass that couldn't keep what it read has laid its list and fails all the same: a
-        # failed unit is seen, and one line among an hour's is not. Its last word is why,
-        # whatever becomes of what it said before it.
-        with contextlib.suppress(OSError):
-            sys.stdout.flush()
-        print(f"open-quests: {FAILED_UNKEPT}: {told.seen}", file=sys.stderr)
-    return int(seen.unkept)
+        # failed unit is seen, and one line among an hour's is not. Its last word is where
+        # and why, in the system's few words: a unit's state shows its last lines, cut to fit.
+        sent()
+        print(f"open-quests: {FAILED_UNKEPT}: {seen.unkept}", file=sys.stderr)
+    return int(bool(seen.unkept))
 
 
 if __name__ == "__main__":

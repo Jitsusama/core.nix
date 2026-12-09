@@ -28,6 +28,7 @@ pub fn quoted(path: &std::path::Path) -> String {
 /// show it as written, so there it's left off.
 pub const WARNING_LEVEL: &str = if cfg!(target_os = "linux") { "<4>" } else { "" };
 
+pub mod accounting;
 pub mod activity;
 pub mod age;
 pub mod anchor;
