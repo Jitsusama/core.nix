@@ -15,6 +15,10 @@ onLinux {
   vm-cargo-builds-on-their-own-filesystem = import ./cargo-builds.nix {
     inherit self pkgs;
   };
+  # Whether a disk is counted from its own trees, and a run two trees
+  # share told from one only a tree holds, shows only on a mounted Btrfs
+  # disk, searched as root.
+  vm-disk-guard-counts-the-disk = import ./disk-account.nix { inherit self pkgs; };
   vm-disk-guard-keeps-the-disk = import ./disk-guard.nix { inherit self pkgs; };
   # Whether the kernel panics once a disk is gone, and only then, shows
   # only with a disk to take away.

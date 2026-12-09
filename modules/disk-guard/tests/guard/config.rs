@@ -527,3 +527,78 @@ fn refusals_say_why() {
         assert!(error.contains(reason), "{error:?} doesn't say {reason:?}");
     }
 }
+
+#[test]
+fn a_machine_declares_the_classes_its_disks_account_is_divided_by() {
+    let config = Config::parse(
+        r#"{"version": 1, "scope": "system", "boot": "/boot",
+            "account": {"classes": {
+              "work trees": {"roots": ["/home/u/trees", "/home/u/more"], "each": true,
+                             "made_by": "the harness", "for": "one for each session's work"},
+              "the store": {"roots": ["/nix"]}}},
+            "sources": {"cores": {"kind": "coredumps", "path": "/var/lib/systemd/coredump"}}}"#,
+    )
+    .unwrap();
+    let classes = &config.account.classes;
+    let names: Vec<&str> = classes.keys().map(String::as_str).collect();
+    assert_eq!(names, ["the store", "work trees"]);
+    let trees = &classes["work trees"];
+    assert_eq!(
+        trees.roots,
+        [
+            PathBuf::from("/home/u/trees"),
+            PathBuf::from("/home/u/more")
+        ]
+    );
+    assert!(trees.each, "each folder in its roots is counted apart");
+    assert_eq!(trees.made_by, "the harness");
+    assert_eq!(trees.what_for, "one for each session's work");
+    assert!(
+        !classes["the store"].each,
+        "a class is one whole unless told"
+    );
+    assert_eq!(
+        config.account.hours,
+        Some(disk_guard::hours::Hours::parse("01:30-07:00").unwrap()),
+        "counted by night unless told, as the store's files are linked"
+    );
+    let any = Config::parse(&with_account(r#"{"hours": null}"#)).unwrap();
+    assert_eq!(any.account.hours, None, "null is any hour");
+    assert!(
+        any.account.classes.is_empty(),
+        "and no class is none counted"
+    );
+}
+
+/// A machine's config whose account section is `account`.
+fn with_account(account: &str) -> String {
+    format!(
+        r#"{{"version": 1, "scope": "system", "boot": "/boot", "account": {account},
+             "sources": {{"cores": {{"kind": "coredumps", "path": "/var/lib/systemd/coredump"}}}}}}"#
+    )
+}
+
+#[test]
+fn a_class_whose_root_isnt_a_plain_whole_path_or_that_says_more_is_refused() {
+    for (account, why) in [
+        (
+            r#"{"classes": {"a": {"roots": ["home/u"]}}}"#,
+            "a root from nowhere",
+        ),
+        (
+            r#"{"classes": {"a": {"roots": ["/home/../etc"]}}}"#,
+            "a root that climbs",
+        ),
+        (r#"{"classes": {"a": {}}}"#, "a class with no root"),
+        (
+            r#"{"classes": {"a": {"roots": ["/a"], "budget": 1}}}"#,
+            "a key it doesn't read",
+        ),
+        (r#"{"hours": "sometime"}"#, "hours that aren't"),
+    ] {
+        let refused = Config::parse(&with_account(account));
+        assert!(refused.is_err(), "{why} was taken: {account}");
+    }
+    let taken = Config::parse(&with_account(r#"{"classes": {"a": {"roots": ["/a"]}}}"#));
+    assert!(taken.is_ok(), "a plain class is taken: {taken:?}");
+}

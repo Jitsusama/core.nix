@@ -10,10 +10,12 @@ takes away or stands in for.
 | File                                 | Holds                                                          |
 | ------------------------------------ | -------------------------------------------------------------- |
 | `cargo-builds.nix`, `-vm-test.py`    | cargo's own filesystem in an image on Btrfs, kept and remade   |
+| `disk-account.nix`, `-vm-test.py`    | a Btrfs disk counted from its trees, by class, tree and quest  |
 | `disk-guard.nix`, `-vm-test.py`      | the disk guard taking idle build targets as the disk fills     |
 | `disk-loss-panic.nix`, `-vm-test.py` | the kernel panicking once its disk drops off its bus           |
 | `full-swap.nix`, `-vm-test.py`       | systemd-oomd ending what filled memory and swap, first         |
 | `full-swap-grow.py`                  | that test's program, taking memory as a repack's grows         |
+| `guarded-account.nix`               | the guards both disk guard tests run, and their account        |
 | `hibernate.nix`, `-vm-test.py`       | a machine laid out as the laptops are, hibernating and back    |
 | `hibernate-entry.nix`, `-vm-test.py` | an image read back through the boot entry its start came from  |
 | `subvolumes.nix`, `-vm-test.py`      | an account's folders moved into subvolumes, failing open       |

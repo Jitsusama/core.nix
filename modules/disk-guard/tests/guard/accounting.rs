@@ -3,7 +3,9 @@
 //! files the kernel lists, and what `disk-guard account` says of any
 //! disk. The lines of a mounted Btrfs disk are the VM test's to prove.
 
-use disk_guard::accounting::{Account, Chunks, Class, Pool, SWAP, Swap, pool, swap_files};
+use disk_guard::accounting::{
+    Account, Chunks, Class, Counted, Item, Pool, SWAP, Swap, keep, kept, pool, swap_files,
+};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -42,11 +44,14 @@ fn account(pool: Pool) -> Account {
             used: 34_726_125_568,
         }],
         classes: vec![Class {
-            name: SWAP,
+            name: SWAP.to_owned(),
             own: 137_438_949_376,
-            shared: 0,
             roots: vec![PathBuf::from("/swap/swapfile")],
+            ..Class::default()
         }],
+        between: 0,
+        counted_at: None,
+        notes: Vec::new(),
     }
 }
 
@@ -110,7 +115,8 @@ fn what_no_class_counted_is_the_data_stored_less_every_class() {
         "as the guard's bands count"
     );
     let said = account.json();
-    assert_eq!(said["schema"], "disk-guard.account/1", "{said}");
+    assert_eq!(said["schema"], "disk-guard.account/2", "{said}");
+    assert!(said["counted_at"].is_null(), "no count was kept: {said}");
     assert_eq!(said["uncounted_bytes"], 514_327_830_528_u64, "{said}");
     assert_eq!(said["classes"][0]["name"], "swap files", "{said}");
     assert_eq!(
@@ -132,6 +138,132 @@ fn what_no_class_counted_is_the_data_stored_less_every_class() {
     );
     assert_eq!(
         said["swap_files"][0]["used_bytes"], 34_726_125_568_u64,
+        "{said}"
+    );
+}
+
+const GIB: u64 = 1 << 30;
+
+/// A class as the machine's guard counts one that counts each folder
+/// in its root apart: `trees` work trees, the first holding most.
+fn trees(trees: u64) -> Class {
+    Class {
+        name: "work trees".to_owned(),
+        own: 40 * GIB,
+        shared: 6 * GIB,
+        roots: vec![PathBuf::from("/home/u/trees")],
+        made_by: "the harness".to_owned(),
+        what_for: "one for each session's work".to_owned(),
+        items: (1..=trees)
+            .map(|tree| Item {
+                name: format!("tree-{tree}"),
+                own: (trees + 1 - tree) * GIB,
+                shared: GIB,
+            })
+            .collect(),
+    }
+}
+
+/// A count of the disk numbered `disk`, ended at `at`.
+fn counted(disk: u64, at: f64) -> Counted {
+    Counted {
+        disk,
+        at,
+        classes: vec![trees(7)],
+        between: 2 * GIB,
+        runs: 1_000,
+        subvolumes: 9,
+        read: 3,
+        seconds: 1.5,
+        disk_read: Some(4096),
+        kept_bytes: 2_000,
+        notes: Vec::new(),
+    }
+}
+
+#[test]
+fn what_classes_share_between_them_is_counted_once_and_isnt_said_as_uncounted() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut account = account(pool(&sysfs(dir.path())).unwrap());
+    account.classes.push(trees(2));
+    account.between = 2 * GIB;
+    account.counted_at = Some(1_796_850_000.0);
+    assert_eq!(
+        account.uncounted(),
+        651_766_779_904 - 137_438_949_376 - 42 * GIB,
+        "each class's own and, once, what they share between them"
+    );
+    let said = account.json();
+    assert_eq!(said["counted_at"], 1_796_850_000.0, "{said}");
+    assert_eq!(said["shared_between_classes_bytes"], 2 * GIB, "{said}");
+    let class = &said["classes"][1];
+    assert_eq!(class["shared_bytes"], 6 * GIB, "{said}");
+    assert_eq!(class["made_by"], "the harness", "{said}");
+    assert_eq!(class["for"], "one for each session's work", "{said}");
+    assert_eq!(class["items"][0]["name"], "tree-1", "{said}");
+    assert_eq!(class["items"][0]["own_bytes"], 2 * GIB, "{said}");
+    assert_eq!(class["items"][1]["shared_bytes"], GIB, "{said}");
+    account.between = u64::MAX / 2;
+    assert_eq!(
+        account.uncounted(),
+        0,
+        "a count older than the disk's lines never says less than nothing"
+    );
+}
+
+#[test]
+fn a_count_is_kept_for_any_account_to_read_in_place_of_the_last_of_its_disk() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = dir.path().join("state");
+    assert_eq!(kept(&state), [], "a guard that never counted kept none");
+    fs::create_dir_all(&state).unwrap();
+    keep(&state, counted(1, 10.0)).unwrap();
+    keep(&state, counted(2, 20.0)).unwrap();
+    keep(&state, counted(1, 30.0)).unwrap();
+    let all = kept(&state);
+    let read: Vec<(u64, f64)> = all.iter().map(|count| (count.disk, count.at)).collect();
+    assert_eq!(
+        read,
+        [(2, 20.0), (1, 30.0)],
+        "one for each disk, the latest"
+    );
+    assert_eq!(all[1], counted(1, 30.0), "kept whole");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(state.join("account.json"))
+            .unwrap()
+            .permissions();
+        assert_eq!(
+            mode.mode() & 0o777,
+            0o644,
+            "the machine's guard writes it and any account reads it"
+        );
+    }
+    fs::write(state.join("account.json"), "{ cut sho").unwrap();
+    assert_eq!(kept(&state), [], "one that won't read is a count not made");
+}
+
+#[test]
+fn a_count_thirty_days_older_than_the_one_kept_is_of_a_disk_gone_and_let_go() {
+    let dir = tempfile::tempdir().unwrap();
+    let day = 24.0 * 3600.0;
+    keep(dir.path(), counted(1, 100.0)).unwrap();
+    keep(dir.path(), counted(2, 100.0 + day)).unwrap();
+    keep(dir.path(), counted(3, 100.0 + 30.0 * day)).unwrap();
+    let disks: Vec<u64> = kept(dir.path()).iter().map(|count| count.disk).collect();
+    assert_eq!(disks, [2, 3], "the one thirty days older is let go");
+}
+
+#[test]
+fn what_a_count_says_of_the_declaration_is_said_with_the_account() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut account = account(pool(&sysfs(dir.path())).unwrap());
+    assert_eq!(account.json()["count_notes"], serde_json::json!([]));
+    account.notes = vec!["/home/u/trees is reached through a link".to_owned()];
+    let said = account.json();
+    assert_eq!(
+        said["count_notes"][0], "/home/u/trees is reached through a link",
         "{said}"
     );
 }
@@ -191,6 +323,7 @@ fn the_swap_files_the_kernel_lists_are_read_and_a_partition_left_out() {
 mod said {
     use crate::cli::{Machine, write_file};
     use serde_json::Value;
+    use std::fs;
 
     /// A machine whose kernel lists a swap file on its disk, one on a
     /// path that isn't there and a partition.
@@ -216,7 +349,7 @@ mod said {
         let (code, out, err) = machine.run(&format!("account --json {}", machine.root.display()));
         assert_eq!((code, err.as_str()), (0, ""), "{out}");
         let said: Value = serde_json::from_str(&out).unwrap();
-        assert_eq!(said["schema"], "disk-guard.account/1", "{out}");
+        assert_eq!(said["schema"], "disk-guard.account/2", "{out}");
         let whole: u64 = said["lines"]
             .as_array()
             .unwrap()
@@ -267,6 +400,108 @@ mod said {
             assert!(out.contains(said), "{said:?} isn't said: {out}");
         }
         assert!(!out.contains("gone/swapfile"), "not on this disk: {out}");
+    }
+
+    /// Keeps a count of the machine's disk as its guard would.
+    fn count_kept(machine: &Machine) {
+        let disk = disk_guard::pool::pool(&machine.root).unwrap();
+        fs::create_dir_all(&machine.env.system_state).unwrap();
+        super::keep(
+            &machine.env.system_state,
+            super::counted(disk, 1_796_850_000.0),
+        )
+        .unwrap();
+        // Another disk's count, which this one's account never says.
+        super::keep(&machine.env.system_state, super::counted(disk ^ 1, 5.0)).unwrap();
+    }
+
+    #[test]
+    fn an_account_says_the_classes_the_machines_guard_counted_and_when() {
+        let machine = swapping();
+        count_kept(&machine);
+        let (code, out, err) = machine.run(&format!("account --json {}", machine.root.display()));
+        assert_eq!((code, err.as_str()), (0, ""), "{out}");
+        let said: Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(said["counted_at"], 1_796_850_000.0, "{out}");
+        let names: Vec<&str> = said["classes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|class| class["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            names,
+            ["work trees", "swap files"],
+            "a swap file the count placed in no class is still the kernel's to say: {out}"
+        );
+        assert_eq!(said["classes"][0]["items"].as_array().unwrap().len(), 7);
+        assert_eq!(said["shared_between_classes_bytes"], 2 * super::GIB);
+        assert_eq!(said["count_notes"], serde_json::json!([]), "{out}");
+    }
+
+    #[test]
+    fn an_account_in_words_says_what_the_count_said_of_the_declaration() {
+        let machine = swapping();
+        let disk = disk_guard::pool::pool(&machine.root).unwrap();
+        fs::create_dir_all(&machine.env.system_state).unwrap();
+        let mut counted = super::counted(disk, 1_796_850_000.0);
+        counted.notes = vec!["/home/u/trees is reached through a link".to_owned()];
+        super::keep(&machine.env.system_state, counted).unwrap();
+        let (code, out, err) = machine.run(&format!("account {}", machine.root.display()));
+        assert_eq!((code, err.as_str()), (0, ""), "{out}");
+        let said = "The count says: /home/u/trees is reached through a link.";
+        assert!(out.contains(said), "{said:?} isn't said: {out}");
+    }
+
+    #[test]
+    fn an_account_in_words_lists_the_largest_of_each_class_and_how_many_more() {
+        let machine = swapping();
+        count_kept(&machine);
+        let (code, out, err) = machine.run(&format!("account {}", machine.root.display()));
+        assert_eq!((code, err.as_str()), (0, ""), "{out}");
+        for said in [
+            "work trees",
+            "40.0 GiB",
+            "/home/u/trees",
+            "shared between classes",
+            "counted them at 2026-12-09T21:00:00Z",
+            "THE LARGEST IN EACH",
+            "work trees: tree-1",
+            "7.0 GiB",
+            "work trees: tree-5",
+            "work trees: 2 more",
+        ] {
+            assert!(out.contains(said), "{said:?} isn't said: {out}");
+        }
+        assert!(!out.contains("tree-6"), "only the largest five: {out}");
+        let trees = out.find("work trees").unwrap();
+        let swap = out.find("swap files").unwrap();
+        assert!(trees < swap, "the class holding most comes first: {out}");
+    }
+
+    #[test]
+    fn counting_is_refused_to_an_account_that_isnt_root() {
+        // SAFETY: geteuid only reads the process's own credentials.
+        if unsafe { libc::geteuid() } == 0 {
+            // Root would count the test's own disk, which is the VM
+            // test's to prove on a Btrfs one.
+            return;
+        }
+        let machine = Machine::new();
+        let (code, out, err) = machine.run(&format!("account --count {}", machine.root.display()));
+        assert_eq!((code, out.as_str()), (77, ""), "{err}");
+        assert!(err.contains("only root can read a disk's trees"), "{err}");
+        let words = vec!["account".to_owned(), "--count".to_owned()];
+        let (refused, ..) = machine.ended(words, terminal_kit::layout::Room::Unbounded);
+        assert_eq!(
+            refused.unwrap_err().then.as_deref(),
+            Some("sudo disk-guard account --count"),
+            "and says what to type"
+        );
+        assert!(
+            !machine.env.system_state.join("account.json").exists(),
+            "and nothing is kept"
+        );
     }
 
     #[test]

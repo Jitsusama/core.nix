@@ -285,18 +285,16 @@ pub fn share<T: Serialize>(path: &Path, value: &T) -> io::Result<()> {
 }
 
 /// Makes everything in the state folder `state` its owner's alone but the
-/// journal, before the folder lets other accounts through to it: an
-/// earlier guard saved under the umask, readable by anyone, which a
-/// folder of root's alone hid. A link is left as it is, since its mode
-/// means nothing.
+/// journal and the disks' count, which every account reads, before the
+/// folder lets other accounts through to it: an earlier guard saved
+/// under the umask, readable by anyone, which a folder of root's alone
+/// hid. A link is left as it is, since its mode means nothing.
 pub fn private(state: &Path) -> io::Result<()> {
     for entry in fs::read_dir(state)? {
         let entry = entry?;
-        if entry
-            .file_name()
-            .to_string_lossy()
-            .starts_with("journal.jsonl")
-        {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with("journal.jsonl") || name == crate::accounting::KEPT {
             continue;
         }
         let kind = entry.file_type()?;
