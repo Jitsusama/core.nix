@@ -509,7 +509,7 @@
   # launcher/SessionRow.js and SessionDrawer.js to them in Qt's own engine, and
   # Landed what they landed, kept past their end (Landed.js), and how Agents
   # says what a Reopen Them All walk found gone (ReopenTally.js), which Sessions
-  # counts (Reopening.js). How Agents lays sessions out, and what its drawer
+  # counts (Reopening.js), and what a row to reopen says at its side. How Agents lays sessions out, and what its drawer
   # says, is the agents daemon's, proven in its crate.
   the-launcher-says-how-each-session-stands =
     let
