@@ -9130,15 +9130,23 @@ are all there is it carries nothing,
 and the look says with the rest, once of each, `NAME hasn't said its
 room lately, so nothing shows a session carried there would start`
 or `NAME is cordoned, so being emptied, and a session carried there
-would move again`. The first is said of a machine whose facts are
-fresh while its room's word is old, as one whose queue's record
-stopped being written: a machine gone quiet altogether is too stale
-to place by half a minute sooner, and is no machine with room at
-all, as the look's first words then say. One that refuses by the
-cordon's key, said as `never`, is refused in its own words, as any
-taint refuses. And `no session runs on NAME`, said where the look
-has none to choose, is followed by why each machine was left out
-or set aside. Rooms and workers alike are ranked as placement
+would move again`. The first is a backstop few machines reach. A
+node gives a machine no room at all once its queue's record has
+gone two minutes without a beat, and a look places by no facts over
+two and a half minutes old, so a machine gone quiet, or one whose
+queue stopped, mostly reads as no machine with room first. The
+sentence is said of one between the two: facts young enough to
+place by, whose room's word was old when they were measured and is
+over three minutes old by the look. One that refuses outright, by
+the cordon's key said as `never` or by any other, is refused in its
+own words, as any taint refuses, whatever it would rather not. And
+`no session runs on NAME`, said where the look has none to choose,
+is followed by why each machine was left out or set aside; where
+each session there was chosen within the day, which a look passes
+over whether or not anything carried it, it says instead `no
+session on NAME is one a look may choose, each of the N it chose
+within the day being passed over`. Rooms and workers alike are
+ranked as placement
 ranks machines it heard: within its limits, then over one, then
 saturated, and in each, one kept lively after one that isn't; then
 the most headroom, then by name. That order is among the machines
@@ -12495,7 +12503,8 @@ on the file it opened. A machine it names that said nothing of itself
 is passed over, never held out of reach. A machine that says
 `cordoned` of itself keeps its own word. Nothing is held between
 reads, so a file refused, gone or unread costs at most a start on a
-machine that still takes work. Each change in why it cordons none,
+machine that still takes work, or a session eased onto it (below).
+Each change in why it cordons none,
 and in the machine it names, is said in the node's journal once, in
 the node's words and none of the file's but the machine's name. Why
 is one of a closed few: the file isn't there, can't be read, doesn't
