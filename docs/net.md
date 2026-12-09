@@ -130,8 +130,11 @@ after either is as it was. The others are said, in the order they are
 met: a gate goes in the tree asked from, or a run `ready` started at
 the head goes on, didn't pass or can't be asked after; git didn't say
 what main moved; main has moved a `Cargo.toml` or `Cargo.lock` since
-the pass, or the change took a path away, which a file main moved may
-name, so the head's run names a check no pass named; the run named a
+the pass that reaches the change, one in a crate its crates are in, read
+or are read by, or one whose folder holds a file of its own
+(`ready/rewired.rs`: one that reaches nothing is said as passed over and
+turns no head), or the change took a path away, which a file main moved
+may name, so the head's run names a check no pass named; the run named a
 check nix can't be handed, or no one check; `needs` wasn't heard or
 named a VM test that nix didn't answer for, or one the merge builds
 otherwise than the head does whose pass at the head doesn't stand, so
@@ -451,12 +454,16 @@ runs alone, and its writer merges on its yes: nothing queues a head. A
 head that shares files with what main moved has the checks its pass
 named built again at the merge, by `ready` itself; where that can't be
 done it takes main in, and on the head that makes `ready` starts the run
-again itself. `ready` makes that merge too, in a tree at the head asked
+again itself. Asked with `MERGE_NET_TAKES_MAIN_IN=1` set, `ready` makes
+that merge too, in a tree at the head asked
 of, on a branch of its own, asked from its top, with nothing uncommitted
 or half merged and no run speaking for that head, where git merges main
 with no clash and over no file that isn't committed, and says the head it
 made and the push left to its writer; any other tree is left as it is
-and its writer told to take main in, and so is lock-follows' clone. Until
+and its writer told to take main in, and so is lock-follows' clone. Asked
+without it, `ready` moves no tree, and a writer whose tree it would have
+moved is told how to ask: until 2026-12-09 it merged main into a
+writer's branch whoever asked. Until
 2026-12-07 such a change boarded a merge train, which merged every
 change aboard on one run of the merged tree; it was a queue, and two
 changes that break each other on main are now mended by whoever landed

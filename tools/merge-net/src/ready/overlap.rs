@@ -41,9 +41,10 @@
 //!   head that holds main is the head merged: `ready` asks for each
 //!   one's pass at the head, as of any head (`own.rs`), and what the
 //!   earlier pass named is built all the same.
-//! - main moved a crate's manifest or lock since the pass. That is how
-//!   a crate comes to read another, and a check of one that newly
-//!   reads the change's was named by no pass.
+//! - main moved a crate's manifest or lock since the pass that can
+//!   reach the change (`rewired.rs`). That is how a crate comes to
+//!   read another, and a check of one that newly reads the change's
+//!   was named by no pass.
 //! - the change took a path away. A file main moved since may name it,
 //!   read by a check the change never moved, as on #2597.
 //! - the run that passed kept no names, or named a check by letters
@@ -66,15 +67,14 @@
 //! Still not built: a check main first made to read the change's
 //! files under the name it had, or, where main moved no such nix
 //! file, one it added or renamed outside the crates the change shares
-//! with main. The net runs each after the merge, as it does all of main's, and a head whose
-//! files main left alone merges on its pass with the same left
-//! unbuilt. Nor
-//! is a VM test asked of that main has since made read the change:
-//! `needs` named the tests the change moved from its own base, and
-//! only those are held to the merge (`carried.rs`). A
-//! Mac's comparison isn't run again either: a machine that builds its
-//! own checks reaches no Mac, so its gate skipped one, which marks the
-//! head for the net as for any other (`own.rs`).
+//! with main. The net runs each after the merge, as it does all of
+//! main's, and a head whose files main left alone merges on its pass
+//! with the same left unbuilt. Nor is a VM test asked of that main has
+//! since made read the change: `needs` named the tests the change
+//! moved from its own base, and only those are held to the merge
+//! (`carried.rs`). A Mac's comparison isn't run again either: a machine
+//! that builds its own checks reaches no Mac, so its gate skipped one,
+//! which marks the head for the net as for any other (`own.rs`).
 
 use std::ffi::OsString;
 use std::fs;
@@ -182,9 +182,9 @@ pub struct Asked<'a> {
     /// What this machine's nix-offload kept of the commit the change
     /// passed at.
     pub record: &'a str,
-    /// Each file main moved since it and that pass parted, or none
-    /// where git didn't say.
-    pub moved: Option<&'a [String]>,
+    /// Each manifest or lock main moved since it and that pass parted
+    /// that can reach the change, or none where git didn't say.
+    pub rewired: Option<&'a [String]>,
     /// Each path the change took away, or none where git didn't say.
     pub gone: Option<&'a [String]>,
     /// Whether a VM test stands before the merge (`owes_vm`). Asked
@@ -242,19 +242,17 @@ fn cheaply(asked: &Asked) -> Result<Vec<String>, Uncarried> {
                 .to_owned(),
         ));
     }
-    let (Some(moved), Some(gone)) = (asked.moved, asked.gone) else {
+    let (Some(rewired), Some(gone)) = (asked.rewired, asked.gone) else {
         return Err(Uncarried::owed(
             "git didn't say what main has moved since the pass, or what the change took away"
                 .to_owned(),
         ));
     };
-    let rewires =
-        |file: &&String| matches!(file.rsplit('/').next(), Some("Cargo.toml" | "Cargo.lock"));
-    if let Some(file) = moved.iter().find(rewires) {
+    if let Some(file) = rewired.first() {
         return Err(Cause::Manifest.turns(format!(
-            "main has moved {} since the pass, and a crate's manifest or lock can make \
-             a check read this change that its pass never named: with main taken in, the \
-             head's run names that check before the merge",
+            "main has moved {} since the pass, which reaches this change, and a manifest or \
+             lock can make a check read this change that its pass never named: with main \
+             taken in, the head's run names that check before the merge",
             super::plainly(file)
         )));
     }
@@ -288,7 +286,8 @@ fn parted(repo: &Path, ours: &str, theirs: &str, gone: bool) -> Option<Vec<Strin
         asked.push("--diff-filter=D");
     }
     asked.extend([since.as_str(), "--"]);
-    let said = crate::git_at(repo, &asked).ok()?;
+    // Whole: a path may begin with a space, and `rewired.rs` matches these by name.
+    let said = crate::said_at(repo, &asked).ok()?;
     Some(
         said.split('\0')
             .filter(|file| !file.is_empty())
@@ -298,14 +297,15 @@ fn parted(repo: &Path, ours: &str, theirs: &str, gone: bool) -> Option<Vec<Strin
 }
 
 /// The head [`weighs_here`] is asked of: `commit`, `behind` main or on
-/// it, whose change passed at `checked`, a pass main's moves in
-/// `shared` left stale, and whose `needs` is `heard` so: asked only
+/// it, whose change of `files` passed at `checked`, a pass main's moves
+/// in `shared` left stale, and whose `needs` is `heard` so: asked only
 /// where the VM tests are, last, since hearing it may ask `needs`.
 pub struct Here<'a> {
     pub commit: &'a str,
     pub checked: &'a str,
     pub main: &'a str,
     pub shared: &'a [String],
+    pub files: &'a [String],
     pub heard: &'a dyn Fn() -> Option<Heard>,
     pub behind: bool,
     pub on_main: &'a dyn Fn(&str) -> bool,
@@ -321,6 +321,7 @@ pub fn weighs_here(asked: &Here) -> Result<(Vec<String>, usize), Uncarried> {
         checked,
         main,
         shared,
+        files: _,
         heard,
         behind,
         on_main,
@@ -340,9 +341,11 @@ pub fn weighs_here(asked: &Here) -> Result<(Vec<String>, usize), Uncarried> {
     let owes = || super::carried::owes_vm(heard().as_ref(), behind, &carried);
     let added = |file: &str| super::added::added((checked, commit), main, file);
     let with_added = |named: Vec<String>| super::added::with_added(named, shared, &added);
+    let moved = parted(here, checked, main, false);
+    let rewired = moved.map(|moved| super::rewired::of(asked, &moved));
     weighs(&Asked {
         record: &record.unwrap_or_default(),
-        moved: parted(here, checked, main, false).as_deref(),
+        rewired: rewired.as_deref(),
         gone: parted(here, main, checked, true).as_deref(),
         owes_vm: &owes,
         added: &with_added,
@@ -467,11 +470,11 @@ mod tests {
         }
     }
 
-    /// What `weighs` is asked of a head it weighs at the merge.
-    fn weighed<'a>(record: &'a str, moved: &'a [String]) -> Asked<'a> {
+    /// What `weighs` is asked of a head main moved `rewired` under.
+    fn weighed<'a>(record: &'a str, rewired: &'a [String]) -> Asked<'a> {
         Asked {
             record,
-            moved: Some(moved),
+            rewired: Some(rewired),
             gone: Some(&[]),
             owes_vm: &|| Ok(false),
             added: &|named| Ok((named, 0)),
@@ -495,12 +498,12 @@ mod tests {
     #[test]
     fn a_stale_pass_is_weighed_at_the_merge_only_where_that_weighs_what_a_run_would() {
         let record = run(&OURS, "changed  one\n");
-        let plain = files(&["tools/a/src/main.rs", "docs/Cargo.toml.md"]);
+        let plain = files(&[]);
         assert_eq!(
             weighs(&weighed(&record, &plain)),
             Ok((vec!["one".to_owned()], 0)),
             "a stale pass that names its checks, on a machine that builds them, with no VM \
-             test owed, no manifest moved and no path taken away, wasn't weighed at the merge"
+             test owed, no manifest moved that reaches it and no path taken away, wasn't weighed"
         );
         // A nix that said nothing of the VM tests says so, and that
         // the ask is made again: main taken in would cure nothing.
@@ -522,9 +525,9 @@ mod tests {
     #[test]
     fn each_cause_turns_a_head_from_the_merge_under_its_own_name() {
         let record = run(&OURS, "changed  one\n");
-        let plain = files(&["tools/a/src/main.rs", "docs/Cargo.toml.md"]);
+        let plain = files(&[]);
         let (no_names, odd) = (run(&OURS, "KIND     CHECK\n"), run(&OURS, "changed  a.b\n"));
-        let (manifest, lock) = (files(&["a", "b\n/Cargo.toml"]), files(&["Cargo.lock"]));
+        let manifest = files(&["b\n/Cargo.toml"]);
         let taken = files(&["tools/a/run\n.sh"]);
         let refused = [
             (
@@ -548,7 +551,7 @@ mod tests {
             (
                 "what main moved unsaid",
                 Asked {
-                    moved: None,
+                    rewired: None,
                     ..weighed(&record, &plain)
                 },
                 "git didn't say what main has moved",
@@ -564,15 +567,9 @@ mod tests {
                 Cause::Unsaid,
             ),
             (
-                "a manifest main moved",
+                "a manifest or lock main moved that reaches the change",
                 weighed(&record, &manifest),
                 "main has moved b /Cargo.toml since the pass ... the head's run names that check",
-                Cause::Manifest,
-            ),
-            (
-                "a lock main moved",
-                weighed(&record, &lock),
-                "main has moved Cargo.lock since the pass",
                 Cause::Manifest,
             ),
             (
@@ -622,7 +619,7 @@ mod tests {
     #[test]
     fn what_main_added_since_the_pass_is_asked_after_and_given_on_as_it_is_said() {
         let record = run(&OURS, "changed  one\n");
-        let plain = files(&["tools/a/src/main.rs"]);
+        let plain = files(&[]);
         let more = |mut named: Vec<String>| {
             named.push("two".to_owned());
             Ok::<_, Uncarried>((named, 1))
@@ -655,7 +652,7 @@ mod tests {
     #[test]
     fn a_full_run_at_the_head_takes_main_in() {
         let record = run(&OURS, "changed  one\n");
-        let plain = files(&["tools/a/src/main.rs"]);
+        let plain = files(&[]);
         let full = Asked {
             full_run: true,
             owes_vm: &|| panic!("a VM test was asked after of a head refused anyway"),

@@ -671,6 +671,32 @@ Scope {
     property bool searchless: false
     property double searchlessAt: 0
     readonly property int searchlessFor: 60000
+    // When the refusing began, a later refusal going on from it, so its end says how long
+    // it stood.
+    property double searchlessFrom: 0
+
+    // Whether a refusal stamped `at` still leaves its daemon unasked, as it does for a minute.
+    // A stamp ahead of the clock, as one is once the clock is set back, reads as the minute
+    // gone: weighed by the stamp alone, the daemon went unasked for the minute and however
+    // far the clock had stepped (a council, 2026-12-09). The notices weigh their own stamp
+    // here too (PastNotices.qml), so the rule is written once.
+    function refusedLately(at) {
+        const since = Date.now() - at;
+        return since >= 0 && since <= searchlessFor;
+    }
+
+    // The daemon is taken as one that can search, since it answered a search or a daemon said
+    // hello: one put in a refusing daemon's place by a switch was left unasked for the rest
+    // of the old one's minute, and for good by Quests and Capture, which ask nothing while
+    // it's searchless. Said in the journal once, as the refusing was, with how long it
+    // stood, so its reader knows the refusing ended and when (the same council).
+    function searchesAgain(how) {
+        if (!searchless)
+            return;
+        searchless = false;
+        const stood = Math.max(0, Math.round((Date.now() - searchlessFrom) / 1000));
+        console.warn(`launcher: ${place}'s daemon ${how}, ${stood} s after it first refused`);
+    }
     // Said once an answer to `words` is held, for the place to show it.
     signal searched(string words)
     // Said as the answer to the last ask made for words typed inside a row comes and is
@@ -713,7 +739,7 @@ Scope {
             foundTakes(foundKept.get(words));
             return found;
         }
-        const asks = !searchless || Date.now() - searchlessAt > searchlessFor;
+        const asks = !searchless || !refusedLately(searchlessAt);
         const since = onTheirWay.get(words)?.at;
         const age = since === undefined ? 0 : Date.now() - since;
         const out = since !== undefined && age >= 0 && age < onTheirWayFor;
@@ -754,6 +780,9 @@ Scope {
         function onTold(answer) {
             if (answer?.id !== "hello")
                 return;
+            // Before what was lost is asked again: held as refusing still, the daemon
+            // would be left unasked of it.
+            ready.searchesAgain("said hello");
             if (ready.typedLost !== null)
                 ready.typedReask();
             if (ready.lost === null)
@@ -854,9 +883,11 @@ Scope {
         if (reasked === words)
             reasked = "";
         if (answer.error) {
-            if (!searchless)
+            if (!searchless) {
                 console.warn(`launcher: ${place}'s daemon can't search, asked again a `
                     + `minute on: ${ActsSaid.errorShown(answer.error, Options.reports)}`);
+                searchlessFrom = Date.now();
+            }
             searchless = true;
             searchlessAt = Date.now();
             // One to words typed over says nothing, as one that never came does: the ask
@@ -868,7 +899,7 @@ Scope {
             searched(words);
             return;
         }
-        searchless = false;
+        searchesAgain("answered a search");
         const one = Found.foundOf(words, answer);
         if (!wanted) {
             // The answer to an ask made again, come once the first ask's was taken, is

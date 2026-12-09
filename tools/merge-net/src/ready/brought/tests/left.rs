@@ -56,6 +56,7 @@ fn a_tree_left_with_a_file_in_the_merges_way_is_told_the_file_last() {
         main: &main,
         going: false,
         leaves: false,
+        takes: true,
     };
     let did = bring(&asked, &|_| (true, None));
     let kept = fs::read_to_string(repo.join("theirs")).unwrap_or_default();

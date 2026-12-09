@@ -6,7 +6,6 @@
 //! that keeps cutting is asked again only so often, and its row is what
 //! lets a gap be read on.
 
-use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 use serde_json::{Value, json};
@@ -488,25 +487,27 @@ fn a_stop_no_second_ask_agreed_with_that_cant_be_kept_is_named_by_its_key_and_no
             std::fs::write(own.join("stops"), "").expect("a file in the folder's place");
         },
     );
-    // Each line whole: the reader says these every round until it is
-    // killed, which may fall within its last line.
+    // Each line whole: the reader tries these every round until it is
+    // killed, which may fall within its last line, and says each once.
     let whole = came
         .journal
         .rsplit_once('\n')
         .map_or("", |(whole, _)| whole);
-    let unkept: BTreeSet<&str> = whole
+    let unkept: Vec<&str> = whole
         .lines()
         .filter(|line| line.starts_with("<3>couldn't keep a stop's record: "))
         .collect();
     assert!(
         unkept.len() == 2
+            && unkept[0] != unkept[1]
             && unkept.iter().all(|line| {
                 line.starts_with("<3>couldn't keep a stop's record: slack:C0ONE00001:")
                     && line.contains(":unconfirmed:")
                     && !line.contains("https://")
             }),
-        "each of the two stops, the real one and the typed, is named by the key it would \
-         be kept under, never by a link, which could point anywhere: {}",
+        "each of the two stops, the real one and the typed, is named once, however many \
+         rounds tried to keep it, by the key it would be kept under, never by a link, \
+         which could point anywhere: {}",
         came.journal
     );
     assert!(

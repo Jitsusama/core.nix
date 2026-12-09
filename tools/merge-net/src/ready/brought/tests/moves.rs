@@ -265,6 +265,7 @@ fn the_move_heeds_no_merge_option_or_strategy_however_its_asker_sets_them() {
         main: &main,
         going: false,
         leaves: false,
+        takes: true,
     };
     let carrying = || {
         let mut git = crate::gits::git();
@@ -309,6 +310,7 @@ fn a_move_git_refuses_over_a_file_is_the_last_thing_said_and_the_file_kept() {
         main: &main,
         going: false,
         leaves: false,
+        takes: true,
     };
     let ran = RefCell::new(0);
     let did = moved(
@@ -438,6 +440,7 @@ fn a_tree_that_moved_while_the_merge_was_weighed_is_moved_nowhere() {
         main: &main,
         going: false,
         leaves: false,
+        takes: true,
     };
     let merges = || merged(&asked, "head", &merge.tree, &crate::gits::git);
     let git = |arguments: &[&str]| crate::git_at(&repo, arguments);

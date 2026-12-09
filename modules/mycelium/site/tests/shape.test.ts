@@ -25,6 +25,7 @@ const READS: ShapeReads = {
   at: (id) => PLACES.get(id),
   home: () => "repo.kestrel",
   net: () => "repo.kestrel",
+  found: () => undefined,
   machines: ["kestrel"],
 };
 const SHAPE = shapeOf(READING, READS);
@@ -62,6 +63,7 @@ it("changes with each thing the whole draw reads", () => {
     ["how a head stands by another", { ...READING, hubs: [{ ...HUB, by: "made" }] }, READS],
     ["a cell's home", READING, { ...READS, home: () => "repo.osprey" }],
     ["a cell's network", READING, { ...READS, net: () => undefined }],
+    ["who a cell's node found asking", READING, { ...READS, found: () => "SKIFF1" }],
     ["a cell's place", READING, { ...READS, at: () => [10, 21] }],
     ["a cell unplaced", READING, { ...READS, at: () => undefined }],
     ["a cell's extra networks", { ...READING, cells: [{ ...CELL, also: [HUB] }] }, READS],

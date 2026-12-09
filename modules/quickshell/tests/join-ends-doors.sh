@@ -4,8 +4,9 @@
 # end badly by themselves, which tells the shell the session's address,
 # how they ended and the window's app id; they end well, or the window is
 # hung up under them as Joel closing it does, which tells it nothing; and
-# a shell that doesn't hear is said in the window. Each run ends as its
-# words did. What the script tells the shell is held to what
+# a shell that doesn't hear is told once more, and said in the window
+# and to the journal where it doesn't hear then either. Each run ends as
+# its words did. What the script tells the shell is held to what
 # Sessions.qml's handler takes and passes on, so the two can't drift
 # apart while both pass alone.
 # usage: join-ends-doors.sh <sh> <join-ends.sh> <shell-hears.sh> <join-words.sh> <Sessions.qml>
@@ -18,9 +19,11 @@ words=$4
 sessions=$5
 work=$(mktemp -d)
 mkdir -p "$work/bin"
-printf '#!%s\n' "$sh" > "$work/bin/qs"
-cat "$hears" >> "$work/bin/qs"
-chmod +x "$work/bin/qs"
+for stood in qs systemd-cat; do
+  printf '#!%s\n' "$sh" > "$work/bin/$stood"
+  cat "$hears" >> "$work/bin/$stood"
+  chmod +x "$work/bin/$stood"
+done
 export PATH="$work/bin:$PATH" JOIN_ENDS_ASKED="$work/asked"
 failed=0
 
@@ -63,16 +66,30 @@ word=$(cat "$work/word")
 [ "$ended $told $word" = "3 qs ipc call sessions joinEnded DORY02 3  a  b" ] ||
   fail "each word reaches the join as given" "$ended $told $word"
 
-# A shell that doesn't hear is said, and the run still ends as its words.
+# A shell that doesn't hear, as one starting again doesn't, is told once
+# more, and nothing is said where it hears then.
+touch "$JOIN_ENDS_ASKED.once"
+ended=0
+"$sh" "$script" SKIFF1 "$sh" "$words" ends 255 2> "$work/said" || ended=$?
+told=$(asked)
+said=$(cat "$work/said")
+once="qs ipc call sessions joinEnded SKIFF1 255 "
+[ "$ended$said" = 255 ] && [ "$told" = "$once
+$once" ] || fail "a shell that hears the second time is told twice" "$ended $said $told"
+
+# One that hears neither time is said, in the window and to the journal,
+# and the run still ends as its words.
 touch "$JOIN_ENDS_ASKED.unheard"
 ended=0
 "$sh" "$script" SKIFF1 "$sh" "$words" ends 255 2> "$work/said" || ended=$?
 rm -f "$JOIN_ENDS_ASKED.unheard"
 told=$(asked)
 said=$(cat "$work/said")
-[ "$ended" = 255 ] && [ -n "$told" ] &&
-  [ "$said" = "sessions: the shell didn't hear that the join of SKIFF1 ended 255" ] ||
-  fail "a shell that doesn't hear is said" "$ended $said"
+unheard="sessions: the shell didn't hear that the join of SKIFF1 ended 255"
+[ "$ended" = 255 ] && [ "$said" = "$unheard" ] && [ "$told" = "$once
+$once
+systemd-cat --identifier=join-ends --priority=warning echo $unheard" ] ||
+  fail "a shell that doesn't hear is said" "$ended $said $told"
 
 # A window hung up under its join, as Joel closing it does: the script
 # and its words are both hung up, the script first, which ends there, so
@@ -87,6 +104,21 @@ ended=0
 wait "$closing" || ended=$?
 told=$(asked)
 [ "$ended$told" = 129 ] || fail "a window he closed tells the shell nothing" "$ended $told"
+
+# And hung up as a window's closing does it, the script and its words at
+# once, as one group: no order is this case's to pick, and the script
+# still ends there, hung up before it can read how its words ended.
+rm -f "$work/joined"
+set -m
+"$sh" "$script" SKIFF1 "$sh" "$words" hangs "$work/joined" &
+closing=$!
+set +m
+until [ -s "$work/joined" ]; do sleep 0.1; done
+kill -HUP -- "-$closing"
+ended=0
+wait "$closing" || ended=$?
+told=$(asked)
+[ "$ended$told" = 129 ] || fail "a window closed on both at once tells nothing" "$ended $told"
 
 # The shell's handler takes the three words in the order the script says
 # them, and passes them on to the shell's own joinEnded in that order.

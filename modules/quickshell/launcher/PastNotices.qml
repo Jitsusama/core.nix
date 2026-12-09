@@ -537,9 +537,18 @@ Provider {
     function search(typed) {
         const words = Fuzzy.words(typed);
         const asked = words.join(" ");
-        answers.wanted = asked;
         const kept = answers.kept.find(one => one.words === asked
             && one.at === mixed.placings) ?? null;
+        // A listing from a kept answer asks nothing, so it leaves the wanted
+        // words be while their ask is out. The launcher's refresh lists the
+        // words last listed, not a held key's: moved to them, the key's own
+        // answer was said as dropped, which ends no held key's wait, and the
+        // key waited out its bound with its answer come (a council,
+        // 2026-12-09). Typed back to kept words, `awaits` has moved it by
+        // then; where no key could be held, so nothing asked `awaits`, that
+        // ask's answer is said as found and what's typed is listed once more.
+        if (kept === null || !(answers.wanted in answers.asking))
+            answers.wanted = asked;
         if (kept === null) {
             searchAsked(asked);
             return { rows: [], grade: 3 };
@@ -579,7 +588,8 @@ Provider {
     // placings when it was asked, so one from before a change is asked
     // again, with the rows it found that the place doesn't serve and those
     // made of them; the words being asked, with theirs; and the words
-    // searched last, the only ones an answer is worth searching again for.
+    // searched last, the only ones an answer is worth searching again for
+    // (`wanted`; a listing from a kept answer leaves them be, `search`).
     // The last few, so typing back over what was typed finds it at once.
     // `told` is the wanted words an ending has spoken for since a wait last
     // began (Awaited.js's endSays), or null.
@@ -593,10 +603,36 @@ Provider {
     // place can search once it's back. Unsaid, a daemon refusing every
     // search left no line at all, its refusal ending a key's wait inside
     // the hold with nothing called late, and it was asked again at every
-    // listing (a council, 2026-12-08).
+    // listing (a council, 2026-12-08). The minute, and what a stamp ahead
+    // of the clock means, are ReadyRows' (`refusedLately`). `searchlessFrom`
+    // is when the refusing began, a later refusal going on from it.
     property bool searchless: false
     property double searchlessAt: 0
-    readonly property int searchlessFor: 60000
+    property double searchlessFrom: 0
+    readonly property int searchlessFor: mixed.searchlessFor
+
+    // The daemon is taken as one that can search, since it answered a search
+    // or a daemon said hello: one put in a refusing daemon's place by a
+    // switch went unasked for the rest of the old one's minute, the notices
+    // having nothing of their own to search with meanwhile. Said in the
+    // journal once, as the refusing was, with how long it stood, so its
+    // reader knows the refusing ended and when (a council, 2026-12-09).
+    function searchesAgain(how) {
+        if (!searchless)
+            return;
+        searchless = false;
+        const stood = Math.max(0, Math.round((Date.now() - searchlessFrom) / 1000));
+        console.warn(`launcher: the notices daemon ${how}, ${stood} s after it first refused`);
+    }
+    Connections {
+        target: mixed.link
+        ignoreUnknownSignals: true
+
+        function onTold(answer) {
+            if (answer?.id === "hello")
+                provider.searchesAgain("said hello");
+        }
+    }
 
     // Asks the daemon what `asked` finds, unless it's being asked already,
     // and says whether an answer is coming: none is from a daemon that
@@ -615,7 +651,7 @@ Provider {
         const link = mixed.link;
         if (!link || link.wire === null)
             return false;
-        if (searchless && Date.now() - searchlessAt <= searchlessFor)
+        if (searchless && mixed.refusedLately(searchlessAt))
             return false;
         answers.asking[asked] = mixed.placings;
         answers.told = null;
@@ -644,14 +680,16 @@ Provider {
         delete answers.asking[asked];
         const came = Array.isArray(answer?.keys);
         if (came) {
-            searchless = false;
+            searchesAgain("answered a search");
             answers.kept = answers.kept.filter(one => one.words !== asked)
                 .concat([{ words: asked, keys: answer.keys, rows: answer.rows ?? {}, made: {},
                     found: answer.found ?? answer.keys.length, at: at }]).slice(-answersKept);
         } else if (answer !== null) {
-            if (!searchless)
+            if (!searchless) {
                 console.warn("launcher: the notices daemon can't search, asked again a minute "
                     + `on: ${ActsSaid.errorShown(answer.error ?? null, Options.reports)}`);
+                searchlessFrom = Date.now();
+            }
             searchless = true;
             searchlessAt = Date.now();
         }
