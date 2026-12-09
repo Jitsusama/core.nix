@@ -2482,6 +2482,53 @@ QtObject {
         check(failures, "and so does a thing whose stamp is null", makes.join(), "left");
     }
 
+    // Battery's Health was unfound from the root for a whole opening where
+    // the machine daemon first answered after the spots were made (the
+    // net's goes-places runs, 6 to 9 Dec 2026): a place its source had said
+    // nothing of stayed as it was made, empty, until the next closing.
+    function owing(failures) {
+        let asked = [];
+        const said = ids => id => {
+            asked.push(id);
+            return ids.includes(id);
+        };
+        const power = { from: "power", id: "power", unsaid: true };
+        const heat = { from: "heat", id: "heat", unsaid: false };
+        check(failures, "a place unsaid at its making is late once it can be made",
+            Spots.late(power, said(["power"])), true);
+        check(failures, "and not while it still can't", Spots.late(power, said([])), false);
+        asked = [];
+        check(failures, "one that was made is never late",
+            Spots.late(heat, said(["heat"])), false);
+        check(failures, "and isn't read to say so", asked.length, 0);
+        check(failures, "nor is one never made at all",
+            Spots.late(undefined, said(["power"])), false);
+
+        const pieces = [heat, power];
+        check(failures, "its source answering leaves the spots owed",
+            Spots.owed(pieces, "power", said(["power", "heat"])), true);
+        check(failures, "another's answer owes nothing, though its place could be made",
+            Spots.owed(pieces, "heat", said(["power", "heat"])), false);
+        check(failures, "nor does its own while the place can't be made yet",
+            Spots.owed(pieces, "power", said(["heat"])), false);
+        check(failures, "nor one with no place kept",
+            Spots.owed(pieces, "networks", said(["power"])), false);
+
+        // The shell's first making and an opening's due one were let pass
+        // unweighed: asked whether any stood before whether one was under
+        // way, an answer during either was dropped.
+        const can = said(["power", "heat"]);
+        const during = (under, stands) => Spots.owes({ under, stands }, pieces, "power", can);
+        check(failures, "an answer during a making is weighed after it, the first and a"
+            + " due one too", [during(true, true), during(true, false)].join(), "after,after");
+        check(failures, "one after a making that stands is owed now", during(false, true),
+            "now");
+        check(failures, "and one before any, or with one due, is left to that making",
+            during(false, false), "no");
+        check(failures, "as is one that owes nothing",
+            Spots.owes({ under: false, stands: true }, pieces, "heat", can), "no");
+    }
+
     // Joel's windows changes waited up to 190 ms in the shell while his
     // opening's sources woke, each behind another source's refresh a few
     // milliseconds dear, for the rest of a quarter second (2026-11-12,
@@ -2952,6 +2999,7 @@ QtObject {
         weighing(failures);
         weighingPlaces(failures);
         spotting(failures);
+        owing(failures);
         flashing(failures);
 
         for (const failure of failures)

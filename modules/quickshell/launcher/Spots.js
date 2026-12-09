@@ -30,6 +30,36 @@ function eachKept(before, things, stampOf, make) {
     return { kept, made };
 }
 
+// Whether a kept piece (`piece`, one place's among Launcher.qml's
+// spotsFrom) wants making again whatever its stamp says: its place
+// couldn't be made at the last making (`unsaid`), its source having said
+// nothing of it, and `canMake` says of its `id` that it can be now. Asked
+// only of an unsaid piece, so a place that was made costs no reading.
+function late(piece, canMake) {
+    return piece?.unsaid === true && canMake(piece.id) === true;
+}
+
+// Whether an answer from the source `name` leaves the spots owed: one of
+// the `pieces` kept is its own and late. Any other answer owes nothing,
+// so a source that answers each second makes nothing more.
+function owed(pieces, name, canMake) {
+    return pieces.some((one) => one.from === name && late(one, canMake));
+}
+
+// What an answer from the source `name` does to the spots, as `making`
+// stands: "after" while one is `under` way, whichever it is, the shell's
+// first and one that was due among them, since it may have passed the
+// source's place already, so the answer is weighed again once it ends;
+// "now" where the last making `stands`, made with none due, and the answer
+// leaves the spots owed; else "no", as none made yet, or one due, makes the
+// place as it comes to it.
+function owes(making, pieces, name, canMake) {
+    if (making.under === true) {
+        return "after";
+    }
+    return making.stands === true && owed(pieces, name, canMake) ? "now" : "no";
+}
+
 // The spots of everything kept, in the things' order.
 function spotsOf(things, kept) {
     let spots = [];

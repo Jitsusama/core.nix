@@ -6149,7 +6149,10 @@ class StandIn:
         between a watch's records and its being told.
         """
         if watching in self.later:
-            self.later[watching].wait(launcher_on_niri.WAITING.total_seconds())
+            # Until it's let or closed, however slow the run: a wait that ended by itself
+            # answered the watch before the case's own let, which a case that reads what's
+            # shown unanswered took for its source saying it early (round 000087).
+            self.later[watching].wait()
         with self.lock:
             if watching is not None:
                 records = [record for record in self.held.values() if self.theirs(watching, record)]
@@ -6843,28 +6846,24 @@ def test_a_part_served_before_a_closing_is_found_from_the_root_at_the_next_openi
     shell.close_launcher()
 
 
-def test_a_part_first_served_in_an_opening_is_found_from_the_root_in_it(
-    shell: Shell, machine: StandIn
-) -> None:
-    """A part Power first serves during an opening is found from the root in that opening.
+HEALTH_LIVES = "Machine \u203a Power \u203a Battery"
 
-    A place its source has said nothing of has no parts among the spots, and they were made
-    again only as the launcher closed. With the machine daemon answering late, as it does under
-    the net's load, Battery's Health stayed unfound from the root until the next closing: 8 of
-    the net's 92 goes-places runs from 6 to 9 Dec 2026, and a lab run that held the daemon
-    still through a shell's start. Here the shell starts with Power's watch left unanswered,
-    so its first spots are made without the battery; inside Machine's Power the watch is
-    answered, and, back at the root in the same opening, Health is found.
+
+def health_listed(shown: Json) -> bool:
+    """Say whether the battery's Health is listed, saying where it lives."""
+    return any(
+        thing["reads"].startswith("Health ") and HEALTH_LIVES in thing["reads"]
+        for thing in shown["things"]
+    )
+
+
+@contextlib.contextmanager
+def power_said_late(shell: Shell, machine: StandIn) -> Iterator[StandIn]:
+    """Open a shell started with Power's watch held, its first spots made without the battery.
+
+    Gives the stand-in that holds it, for the case to let. The shell's making is waited on
+    from a mark made once the old shell has ended, so only the new one's is read.
     """
-    where = "Machine \u203a Power \u203a Battery"
-
-    def health(shown: Json) -> bool:
-        """Say whether the battery's Health is listed, saying where it lives."""
-        return any(
-            thing["reads"].startswith("Health ") and where in thing["reads"]
-            for thing in shown["things"]
-        )
-
     said = "92% of design"
     row = {
         "key": "row:power:health",
@@ -6881,12 +6880,42 @@ def test_a_part_first_served_in_an_opening_is_found_from_the_root_in_it(
     back = StandIn(machine.path, later=("place:power",))
     try:
         back.told([*battery(80), {"key": "row:power:health", "kind": "row", "row": row}], [])
-        started = shell.mark()
         shell.restart()
-        shell.reported("spots made while closed", lambda _: True, started)
+        shell.reported("spots made while closed", lambda _: True, shell.mark())
         shell.unshared()
         shell.as_account(shell.ipc("toggle"))
         shell.launcher_ready()
+        yield back
+    finally:
+        back.close()
+
+
+def health_found(shell: Shell) -> tuple[bool, list[str]]:
+    """Wait for Health under what's typed and close: whether it came, and what was listed."""
+    try:
+        shell.launcher_until(health_listed)
+        found = True
+    except AssertionError:
+        found = False
+    things = [thing["reads"] for thing in shell.showing()["things"]]
+    shell.close_launcher()
+    return found, things
+
+
+def test_a_part_first_served_in_an_opening_is_found_from_the_root_in_it(
+    shell: Shell, machine: StandIn
+) -> None:
+    """A part Power first serves during an opening is found from the root in that opening.
+
+    A place its source has said nothing of has no parts among the spots, and they were made
+    again only as the launcher closed. With the machine daemon answering late, as it does under
+    the net's load, Battery's Health stayed unfound from the root until the next closing: 8 of
+    the net's 92 goes-places runs from 6 to 9 Dec 2026, and a lab run that held the daemon
+    still through a shell's start. Here the shell starts with Power's watch left unanswered,
+    so its first spots are made without the battery; inside Machine's Power the watch is
+    answered, and, back at the root in the same opening, Health is found.
+    """
+    with power_said_late(shell, machine) as back:
         shell.type_in("machine", selecting="Machine")
         shell.step_in()
         shell.launcher_until(holds("Power"))
@@ -6905,19 +6934,31 @@ def test_a_part_first_served_in_an_opening_is_found_from_the_root_in_it(
         shell.as_account("wtype " + " ".join(["-k BackSpace"] * len("machine")))
         shell.launcher_until(lambda shown: shown["typed"] == "")
         shell.type_in("health")
-        try:
-            shell.launcher_until(health)
-            found = True
-        except AssertionError:
-            found = False
-        things = [thing["reads"] for thing in shell.showing()["things"]]
-        shell.close_launcher()
-    finally:
-        back.close()
+        found, things = health_found(shell)
     assert "Battery" not in unsaid, (
         f"Battery was listed before Power's watch was answered: {unsaid}"
     )
     assert found, f"Health, first served in this opening, wasn't found from the root: {things}"
+
+
+def test_a_part_first_served_under_a_search_is_listed_as_its_letters_stand(
+    shell: Shell, machine: StandIn
+) -> None:
+    """A part Power first serves while its name stands typed at the root is listed there.
+
+    The step the net's runs stopped at: the launcher open on "health" with nothing listed.
+    The spots owed as its source answers are made after the opening's frames, and a search
+    that read them before is said again in place, with no key pressed.
+    """
+    with power_said_late(shell, machine) as back:
+        shell.type_in("health")
+        unsaid = [thing["reads"] for thing in shell.showing()["things"]]
+        back.let("place:power")
+        found, things = health_found(shell)
+    assert not any(HEALTH_LIVES in one for one in unsaid), (
+        f"Health was listed before Power's watch was answered: {unsaid}"
+    )
+    assert found, f"Health wasn't listed under the letters that asked for it: {things}"
 
 
 def heat(degrees: int) -> list[Json]:
