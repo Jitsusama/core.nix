@@ -27,7 +27,8 @@
   once the node says it ended, and at u hands that cell's session, its folder, the fence it
   ran under and the word that it opens no window of its own to a stand-in for the desktop's shell in the words
   its door takes, the line saying it is being brought back and its row returns once it runs, its row
-  returning and the line saying it is back once the node says it runs,
+  returning and the line saying it is back once the node says it runs, and at 2 and u
+  hands over the cells of two closes at once, the line saying both are back once they run,
   lists at F1 every key it takes under where each works, finds by words of what they do
   the two that close the window and no place but theirs, says at Return on one that it
   opens nothing and where that key is pressed, puts the list away at :q, and lists the
