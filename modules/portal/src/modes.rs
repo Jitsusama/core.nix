@@ -256,6 +256,11 @@ pub enum Does {
     /// back, whole, as his editor's `u` takes back one change: those
     /// of as many closes as the count before it says.
     Undo(u32),
+    /// He is asked again as the last close from the finder's list
+    /// asked, from the chosen row, as his editor's `.` does its last
+    /// change again: over as many rows as that close took, or as the
+    /// count before it says.
+    Again(Option<u32>),
     /// The window closes; the cell runs on.
     Leave,
     /// The finder's choice moves, over what's now typed.
@@ -1225,6 +1230,10 @@ impl Modes {
             // As many changes taken back as were counted, one where
             // none was, and a selection of rows left standing.
             (_, KeyCode::Char('u')) if plain => return vec![Does::Undo(count.unwrap_or(1))],
+            // The last close asked again from the chosen row, a
+            // count before it in place of the rows that one took.
+            // Over rows selected it is no key, as in his editor.
+            (_, KeyCode::Char('.')) if plain && !self.rows => return vec![Does::Again(count)],
             // A row has no letters to choose among, so `v` is `V`:
             // either begins selecting at the chosen row, and either
             // ends it.
