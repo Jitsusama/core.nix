@@ -591,6 +591,25 @@ EOF_GIT
 PATH="${work}/failing-git:${PATH}" expect "ends 4" "${recrack_tip}" \
   "git couldn't say what commit ${cracked:0:12} names, which" \
   "nor one that fails saying what commit a taking back names"
+# What git said as it failed is heard above the gate's answer,
+# though the gate keeps git's words of a name that is no commit to
+# itself; and a git that fails so the once and answers when asked
+# again is judged by its first answer.
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${recrack_tip}" \
+  "fatal: the objects can't be read" \
+  "and what git said as it failed is heard above the gate's answer"
+rm -f "${work}/failed-once"
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
+if [[ " \$* " == *" rev-parse --verify --quiet ${cracked}^{commit} "* && ! -e "${work}/failed-once" ]]; then
+  : > "${work}/failed-once"
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${recrack_tip}" \
+  "git couldn't say what commit ${cracked:0:12} names, which" \
+  "nor one that fails so the once and answers when asked again"
 cat > "${work}/failing-git/git" << EOF_GIT
 #!${BASH}
 if [[ " \$* " == *" merge-base --is-ancestor ${cracked} ${both} "* ]]; then
@@ -960,10 +979,11 @@ expect merges "${settle_tip}" \
 # begin nothing else.
 #
 # Whether the gate, asked of `$1`, says a word of git's beside its
-# own.
+# own. Git is known by the words it opens with in English, so the
+# gate is asked where git speaks no other tongue.
 gits_words() {
   local said
-  said=$(bash "${gate}" ${gate_flag:+"${gate_flag}"} "$1" 2>&1) || true
+  said=$(LC_ALL=C bash "${gate}" ${gate_flag:+"${gate_flag}"} "$1" 2>&1) || true
   if [[ ${said} == *"error:"* || ${said} == *"fatal:"* || ${said} == *"warning:"* || ${said} == *"hint:"* ]]; then
     echo "FAIL git says something beside the gate's answer, $2: ${said}" >&2
     failed=1
@@ -1341,6 +1361,31 @@ fi
 expect refuses "${repare_tip}" \
   "${repare:0:12} says it takes back ${pared:0:12}, ${other} ${braced:0:12}" \
   "and one whose words name the merge in under seven, the folder left to another"
+# A name git reads as one commit is still asked what else begins
+# with it, so a git that fails listing that, or saying what one
+# that does is, leaves the gate nothing to judge by there too.
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
+if [[ " \$* " == *" rev-parse --disambiguate=${short} "* ]]; then
+  echo "fatal: the objects can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${repare_tip}" \
+  "git couldn't list what begins with ${short}, which" \
+  "a git that fails listing what begins with a name it reads as one commit is no yes"
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
+if [[ " \$* " == *" rev-parse --verify ${snagged}^{} "* ]]; then
+  echo "fatal: the objects can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${repare_tip}" \
+  "git couldn't say what ${snagged:0:12} is, one that begins with ${short}, which" \
+  "nor one that fails saying what begins with such a name is"
 # So does a name the merge shares with another commit, which git
 # reads as none: the gate asks each commit that begins with it, and
 # the merge among them counts. The merge of the snag is made over,
@@ -1397,6 +1442,9 @@ shared_refused() {
   expect refuses "${reblur_tip}" \
     "${reblur:0:12} says it takes back ${blurred:0:12}, ${other} ${rebraced:0:12}" \
     "and one whose words name the merge by letters two commits share, git listing it ${listed}"
+  expect refuses "${reblur_tip}" \
+    "by letters another name shares, and what" \
+    "and its refusal says the letters found a commit, git listing it ${listed}"
   sole_of "${reblur_tip}" "$1"
   if ((sole)); then
     expect refuses "${reblur_tip}" \
@@ -1465,29 +1513,60 @@ git tag -d fade > /dev/null
 # A branch or a tag adds its commit to what a name names and hides
 # none: one named by the merge's own letters, marking a commit main
 # never held, leaves the merge those letters begin still asked.
-git tag "${snagged:0:4}" "${slither_of}"
+# The case, of a `$1` so named, kept under refs/`$2`.
+ref_ahead() {
+  git update-ref "refs/$2/${snagged:0:4}" "${slither_of}"
+  git checkout -q -B head "${braced}"
+  git revert --no-commit -m 1 "${snagged}" > /dev/null
+  git checkout -q HEAD -- src/share
+  git commit -q -m "Take one back" -m "This reverts commit ${snagged:0:4}."
+  git checkout -q "${unsnag}" -- src/share
+  veil=$(commit "the snag out by hand, its merge's letters a $1's name too")
+  tests_kept "${veil}"
+  veiled=$(lands "${braced}" "${veil}")
+  reveil=$(taken_back "${veiled}" "${veiled}")
+  reveil_tip=$(laid "${veiled}" "${reveil}")
+  pass "${reveil_tip}"
+  expect refuses "${reveil_tip}" \
+    "${reveil:0:12} says it takes back ${veiled:0:12}, ${other} ${braced:0:12}" \
+    "and one whose words name the merge by letters that are a $1's name too"
+  expect refuses "${reveil_tip}" \
+    "by letters another name shares, and what" \
+    "and its refusal says the letters found a commit, a $1 ahead of it"
+  sole_of "${reveil_tip}" "${snagged}"
+  if ((sole)); then
+    expect refuses "${reveil_tip}" \
+      "brought, which names ${snagged:0:12} by letters another name shares, and what" \
+      "and its refusal says which commit those letters found, a $1 ahead of it"
+  fi
+  gits_words "${reveil_tip}" "of letters that are a $1's name too"
+  git update-ref -d "refs/$2/${snagged:0:4}"
+}
+ref_ahead tag tags
+ref_ahead branch heads
+# Where git reads the name as a commit that counts, the refusal
+# names none found by shared letters, though one of those counts
+# too: a tag of the merge's letters marks the head main took after
+# the merge, which changed the folder as the merge did.
+git update-ref "refs/tags/${snagged:0:4}" "${brace}"
 git checkout -q -B head "${braced}"
 git revert --no-commit -m 1 "${snagged}" > /dev/null
 git checkout -q HEAD -- src/share
 git commit -q -m "Take one back" -m "This reverts commit ${snagged:0:4}."
 git checkout -q "${unsnag}" -- src/share
-veil=$(commit "the snag out by hand, its merge's letters a tag's name too")
-tests_kept "${veil}"
-veiled=$(lands "${braced}" "${veil}")
-reveil=$(taken_back "${veiled}" "${veiled}")
-reveil_tip=$(laid "${veiled}" "${reveil}")
-pass "${reveil_tip}"
-expect refuses "${reveil_tip}" \
-  "${reveil:0:12} says it takes back ${veiled:0:12}, ${other} ${braced:0:12}" \
-  "and one whose words name the merge by letters that are a tag's name too"
-sole_of "${reveil_tip}" "${snagged}"
-if ((sole)); then
-  expect refuses "${reveil_tip}" \
-    "brought, which names ${snagged:0:12} by letters another name shares, and what" \
-    "and its refusal says which commit those letters found, a tag ahead of it"
-fi
-gits_words "${reveil_tip}" "of letters that are a tag's name too"
-git tag -d "${snagged:0:4}" > /dev/null
+pair=$(commit "the snag out by hand, its merge's letters a tag of a head main held")
+tests_kept "${pair}"
+paired=$(lands "${braced}" "${pair}")
+repair=$(taken_back "${paired}" "${paired}")
+repair_tip=$(laid "${paired}" "${repair}")
+pass "${repair_tip}"
+expect refuses "${repair_tip}" \
+  "${repair:0:12} says it takes back ${paired:0:12}, ${other} ${braced:0:12}" \
+  "and one whose words name by a tag a commit that counts, the merge sharing its letters"
+expect refuses "${repair_tip}" \
+  "brought, and what main went back from" \
+  "and its refusal names no commit found by shared letters where the one read counts"
+git update-ref -d "refs/tags/${snagged:0:4}"
 # A tag that begins with the letters is asked by the commit it
 # marks: a mark of the merge is made over until two of its makings
 # share four letters, and a taking back that names those is one of
