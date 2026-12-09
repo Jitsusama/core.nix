@@ -6,6 +6,9 @@
 //! as joined, and as a window lost once its hold here ended (9
 //! December 2026). Each case runs a holder of its own, with stand-ins
 //! for SSH and, where one is asked, for the node.
+//!
+//! Long because each case walks a holder, its join, a stand-in node
+//! and a window through one path end to end.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -13,6 +16,7 @@ use std::os::unix::fs::DirBuilderExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
@@ -483,25 +487,81 @@ fn forgotten() -> String {
     serde_json::json!({"SessionForgotten": {"id": "0e50"}}).to_string()
 }
 
+/// What a node answers an ask it refuses with.
+const REFUSED: &str =
+    r#"{"id":1,"error":{"code":"refused","message":"the carries can't be read now"}}"#;
+
+/// A node's answer to a list of its `carry` records that holds
+/// `records`.
+fn listing(records: &serde_json::Value) -> String {
+    serde_json::json!({"id": 1, "records": records}).to_string()
+}
+
+/// A stand-in for this machine's node.
+struct Node {
+    /// Says to the watch asked last each run of lines sent, whole in
+    /// one write.
+    says: mpsc::Sender<String>,
+    /// Told each time a watch is asked and answered.
+    watching: mpsc::Receiver<()>,
+    /// What it answers a list of its `carry` records with: none of
+    /// them at first ([`listing`]).
+    carries: Arc<Mutex<String>>,
+    /// How many times its carries were asked for.
+    asked: Arc<AtomicUsize>,
+    /// What it lists as each watch begins, every session at once as
+    /// a node does: the session [`listed`] says, at first.
+    lists: Arc<Mutex<String>>,
+}
+
 /// A node at `socket` that answers each watch asked of it with the
-/// session [`listed`], says so through the second of what this
-/// answers, and from then says to the watch asked last each run of
-/// lines sent through the first, whole in one write. Each watch stays
-/// open until the test ends, so only what is said ends a join.
-fn node_watched(socket: &Path) -> (mpsc::Sender<String>, mpsc::Receiver<()>) {
+/// sessions it lists and each list of its carries with those it is
+/// given, none at first. Each watch stays open until the test ends,
+/// so only what is said ends a join.
+fn node_saying(socket: &Path) -> Node {
     let listener = UnixListener::bind(socket).expect("the node's socket");
     let (says, said) = mpsc::channel::<String>();
     let (watched, watching) = mpsc::channel::<()>();
     let clients = Arc::new(Mutex::new(Vec::<UnixStream>::new()));
-    let asked = Arc::clone(&clients);
+    let carries = Arc::new(Mutex::new(listing(&serde_json::json!([]))));
+    let asked = Arc::new(AtomicUsize::new(0));
+    let one: serde_json::Value = serde_json::from_str(&listed()).expect("a change");
+    let all = serde_json::json!({"SessionsChanged": {
+        "sessions": [one["SessionChanged"]["session"]],
+    }});
+    let lists = Arc::new(Mutex::new(all.to_string()));
+    let begins = Arc::clone(&lists);
+    let (open, kept, count) = (
+        Arc::clone(&clients),
+        Arc::clone(&carries),
+        Arc::clone(&asked),
+    );
     std::thread::spawn(move || {
         for client in listener.incoming().map_while(Result::ok) {
+            let mut reading = BufReader::new(&client);
             let mut ask = String::new();
-            let _ = BufReader::new(&client).read_line(&mut ask);
+            let _ = reading.read_line(&mut ask);
+            if ask.contains("hello") {
+                // The daemon interface: a list of the carries follows,
+                // and whatever else does is refused as a node does.
+                let mut list = String::new();
+                let _ = reading.read_line(&mut list);
+                let list: serde_json::Value = serde_json::from_str(&list).unwrap_or_default();
+                let records = kept.lock().expect("no thread panicked").clone();
+                let answer = if list["ask"] == "list" && list["kind"] == "carry" {
+                    records
+                } else {
+                    REFUSED.to_owned()
+                };
+                let _ = (&client).write_all(format!("{answer}\n").as_bytes());
+                count.fetch_add(1, Ordering::SeqCst);
+                continue;
+            }
             assert!(ask.contains("Watch"), "the node is asked to watch: {ask}");
             let answer = serde_json::json!({"Ok": "Watching"});
-            let _ = (&client).write_all(format!("{answer}\n{}\n", listed()).as_bytes());
-            asked.lock().expect("no thread panicked").push(client);
+            let listed = begins.lock().expect("no thread panicked").clone();
+            let _ = (&client).write_all(format!("{answer}\n{listed}\n").as_bytes());
+            open.lock().expect("no thread panicked").push(client);
             let _ = watched.send(());
         }
     });
@@ -513,7 +573,94 @@ fn node_watched(socket: &Path) -> (mpsc::Sender<String>, mpsc::Receiver<()>) {
             }
         }
     });
-    (says, watching)
+    Node {
+        says,
+        watching,
+        carries,
+        asked,
+        lists,
+    }
+}
+
+/// A node at `socket` as [`node_saying`] makes one, by what says to
+/// its newest watch and what is told of each watch asked.
+fn node_watched(socket: &Path) -> (mpsc::Sender<String>, mpsc::Receiver<()>) {
+    let node = node_saying(socket);
+    (node.says, node.watching)
+}
+
+/// An `ssh` in `home` that says each run in `asked` with the words it
+/// was given, shows `far joined` and stays until it is ended.
+fn ssh_that_names(home: &Path) {
+    program(
+        home,
+        "ssh",
+        &format!(
+            "echo \"run $*\" >> '{asked}'\necho 'far joined'\nexec sleep 1000\n",
+            asked = home.join("asked").display()
+        ),
+    );
+}
+
+/// The words this machine's node says join the session held as `ke57`
+/// on kestrel from a terminal here, asking the node at `home`'s
+/// `node.sock`.
+fn kestrel_words(home: &Path) -> Vec<String> {
+    let node = home.join("node.sock");
+    let node = node.to_string_lossy();
+    [
+        env!("CARGO_BIN_EXE_mycelium"),
+        "--realm",
+        "harbour",
+        "--socket",
+        &*node,
+        "attach",
+        "--on",
+        "kestrel",
+        "ke57",
+        "--first-wait",
+        "5",
+        "--",
+        "ssh",
+        "-t",
+        "--",
+        "kestrel",
+        "mycelium",
+        "attach",
+        "ke57",
+    ]
+    .map(str::to_owned)
+    .to_vec()
+}
+
+/// Has the node say `lines` to its newest watch in one write.
+fn says_all(says: &mpsc::Sender<String>, lines: &[&str]) {
+    says.send(lines.join("\n"))
+        .expect("the node says what it lists");
+}
+
+/// The session `id` as a node lists it on `machine`, held as `ke57`
+/// there and standing as `state`, with the `words` that join it from
+/// here.
+fn seat_on(machine: &str, id: &str, state: &str, words: &[String]) -> serde_json::Value {
+    serde_json::json!({
+        "id": id,
+        "address": "HARBOR",
+        "machine": machine,
+        "title": "Harbour work",
+        "groups": [],
+        "state": state,
+        "held": "ke57",
+        "at": "2026-11-16T10:05:00Z",
+        "attach": words,
+    })
+}
+
+/// The session `id` as a node says it changed once it is listed on
+/// kestrel ([`seat_on`]).
+fn on_kestrel(id: &str, state: &str, words: &[String]) -> String {
+    let session = seat_on("kestrel", id, state, words);
+    serde_json::json!({"SessionChanged": {"session": session}}).to_string()
 }
 
 // A join that isn't there hears of no end from the session's machine,
@@ -616,5 +763,182 @@ fn a_join_waiting_for_a_window_joins_once_its_holds_record_says_one_is_joined() 
         lines_of(&home.path().join("asked"), "run"),
         1,
         "it joined once the record said a window was there"
+    );
+}
+
+// A carry starts its session's arrival on the machine it goes to
+// before the session leaves the one it runs on, and may fail after:
+// the seat then still runs where it was. A store refuses a second
+// machine's word of an id while the first's stands (its own tests
+// hold that), so a node should never list the arrival; but each
+// session's change is said by itself, and should one say the id on
+// the other machine a moment before the hold's own session is said
+// again, the join must not have gone. Said so, with the session then
+// forgotten, it ends its hold as one whose session left, having
+// named no other program for it.
+#[test]
+fn a_join_waiting_for_a_window_follows_no_session_said_in_its_hold_again_at_once() {
+    let home = short_home();
+    ssh_that_names(home.path());
+    let (node, watching) = node_watched(&home.path().join("node.sock"));
+    let mut holder = holder_told(
+        home.path(),
+        "stays1",
+        &["--never-joined"],
+        &join_words(home.path(), true),
+    );
+    let watched = watching.recv_timeout(PATIENCE);
+    assert!(watched.is_ok(), "never: the join watches the node");
+    let record = home.path().join("r/mycelium/harbour.held/stays1.json");
+    let was = says(&record, |said| said["command"].is_array())["command"].clone();
+
+    // In one write, so each is read before any wait is looked at.
+    let arrival = on_kestrel("0e50", "idle", &kestrel_words(home.path()));
+    says_all(&node, &[&arrival, &listed(), &forgotten()]);
+
+    until("the hold ends as its program does", || {
+        if let Ok(said) = fs::read(&record)
+            && let Ok(said) = serde_json::from_slice::<serde_json::Value>(&said)
+        {
+            assert_eq!(said["command"], was, "the hold names no other program");
+        }
+        holder.0.try_wait().ok().flatten()
+    });
+    let said = home.path().join("said");
+    let gone = "Harbour work is listed on skiff no more, so it is taken to have ended.";
+    assert_eq!(
+        (lines_of(&said, gone), lines_of(&said, "moved to")),
+        (1, 0),
+        "it is said to have left, and not to have moved"
+    );
+    assert!(
+        !home.path().join("asked").exists(),
+        "and nothing was joined"
+    );
+}
+
+// A hold here that ended, its session taken to have ended, leaves
+// nothing that stands in the way of a later hold of the same name
+// whose program joins that session where it runs after all: the
+// holder takes its record with it, and a holder started under that
+// name holds, counts its windows and joins as any does.
+#[test]
+fn a_hold_that_ended_waiting_here_leaves_its_name_free_for_a_join_where_the_session_runs() {
+    let home = short_home();
+    ssh_that_names(home.path());
+    let (says, watching) = node_watched(&home.path().join("node.sock"));
+    let mut holder = holder_told(
+        home.path(),
+        "later1",
+        &["--never-joined"],
+        &join_words(home.path(), true),
+    );
+    let watched = watching.recv_timeout(PATIENCE);
+    assert!(watched.is_ok(), "never: the join watches the node");
+    says.send(forgotten())
+        .expect("the node says the session forgotten");
+    until("the hold ends as its program does", || {
+        holder.0.try_wait().ok().flatten()
+    });
+    let held = home.path().join("r/mycelium/harbour.held");
+    until("the hold's record is taken away", || {
+        (!held.join("later1.json").exists()).then_some(())
+    });
+
+    let words = format!("exec {}", kestrel_words(home.path()).join(" "));
+    let _later = holder_told(home.path(), "later1", &["--never-joined"], &words);
+    let mut opened = window(&held, "later1");
+    sees(&mut opened, "far joined");
+
+    let asked = home.path().join("asked");
+    assert_eq!(
+        (lines_of(&asked, " kestrel "), lines_of(&asked, " skiff ")),
+        (1, 0),
+        "its window is joined where the session runs"
+    );
+}
+
+// A node keeps one record of a session's id, so it lists a session on
+// one machine alone: one it comes to list on another machine it lists
+// no more on the first. Which of two machines' words of one id
+// stands is the store's to say, not this map's.
+#[test]
+fn a_node_lists_a_session_on_one_machine_alone() {
+    let on = |machine: &str| -> mycelium::record::Session {
+        serde_json::from_value(serde_json::json!({
+            "id": "0e50",
+            "address": "HARBOR",
+            "machine": machine,
+            "groups": [],
+            "state": "idle",
+            "at": "2026-11-16T10:00:00Z",
+        }))
+        .expect("a session")
+    };
+    let mut state = mycelium::state::State::default();
+    state.set_sessions(vec![on("skiff")]);
+
+    state.set_moved(|_| true, vec![on("kestrel")]);
+    let listed: Vec<String> = (state.sessions().into_iter())
+        .map(|session| session.machine)
+        .collect();
+    assert_eq!(listed, ["kestrel"], "moved, it is listed where it moved to");
+
+    state.set_sessions(vec![on("skiff"), on("kestrel")]);
+    assert_eq!(
+        state.sessions().len(),
+        1,
+        "and said of two, it is one record"
+    );
+}
+
+// A node says each session's change by itself, so the arrival a
+// carry started may be said on the machine it goes to in one write
+// and the hold's own session in the next: a join that followed at
+// the first would have left a seat that still runs where it was.
+// Nothing here follows inside the time a move must stand, half a
+// minute in this case, so the session's end said next ends the hold
+// as it always did, naming no other program for it. (A join that
+// read both writes together would pass this whatever it waited; the
+// writes are two, a channel apart.)
+#[test]
+fn a_join_waiting_for_a_window_follows_no_session_said_in_its_hold_again_a_write_later() {
+    let home = short_home();
+    ssh_that_names(home.path());
+    let (node, watching) = node_watched(&home.path().join("node.sock"));
+    // Thirty of these first waits are how long a session listed no
+    // more is waited for here, and a three-hundredth of that how
+    // long a move stands before it is followed.
+    let words = join_words(home.path(), true).replace("--first-wait 5 ", "--first-wait 300000 ");
+    assert!(words.contains("--first-wait 300000 "), "the wait is given");
+    let mut holder = holder_told(home.path(), "stood1", &["--never-joined"], &words);
+    let watched = watching.recv_timeout(PATIENCE);
+    assert!(watched.is_ok(), "never: the join watches the node");
+    let record = home.path().join("r/mycelium/harbour.held/stood1.json");
+    let was = says(&record, |said| said["command"].is_array())["command"].clone();
+
+    let arrival = on_kestrel("0e50", "idle", &kestrel_words(home.path()));
+    node.send(arrival).expect("the node says the arrival");
+    let mut ended: serde_json::Value = serde_json::from_str(&listed()).expect("a change");
+    ended["SessionChanged"]["session"]["state"] = "ended".into();
+    node.send(ended.to_string())
+        .expect("the node says the session ended where it was");
+
+    until("the hold ends as its program does", || {
+        if let Ok(said) = fs::read(&record)
+            && let Ok(said) = serde_json::from_slice::<serde_json::Value>(&said)
+        {
+            assert_eq!(said["command"], was, "the hold names no other program");
+        }
+        holder.0.try_wait().ok().flatten()
+    });
+    let said = home.path().join("said");
+    assert_eq!(
+        (
+            lines_of(&said, "Harbour work has ended."),
+            lines_of(&said, "moved to")
+        ),
+        (1, 0),
+        "it is said to have ended, and not to have moved"
     );
 }
