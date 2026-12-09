@@ -14,6 +14,31 @@ fn says(session: &str, addresses: &[&str], subjects: &[&str]) -> Value {
            "at": jiff::Timestamp::now().to_string()})
 }
 
+/// `session` of `shared`'s machine arrived from kestrel as `cell`,
+/// its cell's file read from a scratch folder that is handed back to
+/// be kept.
+fn arrived(shared: &mut Shared<Memory>, session: &str, cell: &str) -> tempfile::TempDir {
+    const QUEST: &str = "QEST-20261115-HARBOUR";
+    let scratch = tempfile::tempdir().expect("a scratch folder");
+    let handover = scratch.path().join(QUEST).join("handover/kestrel");
+    fs::create_dir_all(&handover).expect("a handover");
+    let brought = json!({"session": session, "cell": cell, "ties": []});
+    fs::write(
+        handover.join(format!("{session}.cell.json")),
+        brought.to_string(),
+    )
+    .expect("written");
+    shared.scratch = Some(scratch.path().to_owned());
+    let carried = arrival::Carried {
+        quest: QUEST.to_owned(),
+        from: "kestrel".to_owned(),
+        at: jiff::Timestamp::now().as_millisecond(),
+    };
+    shared.arrivals.carried(session, carried);
+    shared.read_arrivals();
+    scratch
+}
+
 // Every own address elsewhere was laid before a name a session here
 // lists (our round 000063 F2, F8, F15), a session's that holds no
 // subject or has ended too: so a machine's bare word took a name a
@@ -42,22 +67,9 @@ async fn a_session_elsewhere_that_holds_no_subject_takes_no_name_one_here_lists(
 // KELP01.
 #[tokio::test]
 async fn a_holder_elsewhere_keeps_its_address_from_a_cell_one_that_holds_nothing_brought() {
-    const QUEST: &str = "QEST-20261115-HARBOUR";
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let scratch = tempfile::tempdir().expect("a scratch folder");
     let (mut shared, store, _) = skiff_asked_of_both(dir.path());
-    let handover = scratch.path().join(QUEST).join("handover/kestrel");
-    fs::create_dir_all(&handover).expect("a handover");
-    let brought = json!({"session": "s-kelp", "cell": "DRIFT1", "ties": []});
-    fs::write(handover.join("s-kelp.cell.json"), brought.to_string()).expect("written");
-    shared.scratch = Some(scratch.path().to_owned());
-    let carried = arrival::Carried {
-        quest: QUEST.to_owned(),
-        from: "kestrel".to_owned(),
-        at: jiff::Timestamp::now().as_millisecond(),
-    };
-    shared.arrivals.carried("s-kelp", carried);
-    shared.read_arrivals();
+    let _scratch = arrived(&mut shared, "s-kelp", "DRIFT1");
     assert_eq!(
         shared.who().get("KELP01").map(String::as_str),
         Some("DRIFT1"),
@@ -70,6 +82,57 @@ async fn a_holder_elsewhere_keeps_its_address_from_a_cell_one_that_holds_nothing
         shared.who().get("KELP01").map(String::as_str),
         Some("KELP01"),
         "the holder elsewhere is counted under the address it is a fit by"
+    );
+}
+
+// A session kept from the cell it brought left the cell's own name
+// to whoever listed it (our round 000066 F7): a holder elsewhere at
+// the session's address that lists the cell's name second took the
+// address and the name, on its machine's word. KELP01's session
+// arrives as DRIFT1, declaring nothing; kestrel's holder goes by
+// KELP01 and lists DRIFT1.
+#[tokio::test]
+async fn a_cell_kept_from_its_sessions_address_still_names_itself() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut shared, store, _) = skiff_asked_of_both(dir.path());
+    let _scratch = arrived(&mut shared, "s-kelp", "DRIFT1");
+    let holds = says("s-gull", &["KELP01", "DRIFT1"], &["harbour:tides"]);
+    store.start_elsewhere("s-gull", "kestrel", holds);
+    shared.read_sessions();
+    let who = shared.who();
+    assert_eq!(
+        who.get("KELP01").map(String::as_str),
+        Some("KELP01"),
+        "the holder elsewhere keeps the address"
+    );
+    assert_eq!(
+        who.get("DRIFT1").map(String::as_str),
+        Some("DRIFT1"),
+        "the cell that stands is no name of a session that lists it"
+    );
+}
+
+// The address was kept from a cell only for a holder elsewhere (the
+// same round, F14): a holder of this machine's at the address a
+// session that arrived runs under, the session holding nothing, lost
+// it to the cell and read as never heard. WADE01's session arrives as
+// DRIFT2 declaring nothing, and a holder here goes by WADE01 too.
+#[tokio::test]
+async fn a_holder_here_keeps_its_address_from_a_cell_one_that_holds_nothing_brought() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut shared, store, _) = skiff_asked_of_both(dir.path());
+    store.start_here("a-wade", says("a-wade", &["WADE01"], &[]), true);
+    store.start_here(
+        "s-wade",
+        says("s-wade", &["WADE01"], &["harbour:tides"]),
+        true,
+    );
+    shared.read_sessions();
+    let _scratch = arrived(&mut shared, "a-wade", "DRIFT2");
+    assert_eq!(
+        shared.who().get("WADE01").map(String::as_str),
+        Some("WADE01"),
+        "the holder here is counted under the address it is a fit by"
     );
 }
 
