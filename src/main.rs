@@ -4099,7 +4099,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         if let (Tree::Holds | Tree::Held(_), Some(why)) =
             (&asked, own_hold_unasked(named.is_some(), held))
         {
-            tell!("mycelium: the hold this runs in wasn't read of its node: {why}");
+            tell!("{HOLD_UNREAD}: {why}");
         }
         let through = match asked {
             Tree::Machines(_) | Tree::Machine(..) => reads,
@@ -9851,6 +9851,14 @@ fn end_started(id: &str, tree: Option<hold::end::Tree>) -> io::Result<()> {
     asked_of_own(&ask, "no lane sprouted beside is ended")
 }
 
+/// What `mycelium holds` says, ahead of why, where the hold a process
+/// runs in wasn't read of its node: a room's node gave none
+/// ([`held_roomed`]), or the process is named a worker socket that
+/// wasn't asked ([`own_hold_unasked`]). A hang-up notice repeats these
+/// words to the reader it sends to this command, so they are written
+/// here alone.
+const HOLD_UNREAD: &str = "mycelium: the hold this runs in wasn't read of its node";
+
 /// Prints what a session on a room reads of what is held: the record
 /// of the hold it runs in, asked of its node at `worker`
 /// (`{"HeldOwn": {}}`), since the folder of holds there is the node's
@@ -9864,7 +9872,7 @@ fn end_started(id: &str, tree: Option<hold::end::Tree>) -> io::Result<()> {
 fn held_roomed(worker: &Path, realm: &str, only: Option<&str>) -> io::Result<()> {
     let dir = place::held(realm);
     let own = own_held(worker)
-        .inspect_err(|why| tell!("mycelium: the hold this runs in wasn't read of its node: {why}"))
+        .inspect_err(|why| tell!("{HOLD_UNREAD}: {why}"))
         .ok();
     let Some(id) = only else {
         own.iter().try_for_each(print_line)?;

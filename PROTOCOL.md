@@ -16433,7 +16433,7 @@ passes it no hold, as the id of the record `mycelium holds` prints
 first, which its node answers, such a reader being one that can't
 tell its own hold where that command says the hold it runs in
 wasn't read of its node, which it says on standard error and still
-ends well, since any record it then prints is another hold's; and
+ends well, since any record it then prints may be another hold's; and
 that a reader left neither was told of no hold and can't tell its
 own either. The hold a finding names is
 the node's own reading, which no session shapes, and each session
