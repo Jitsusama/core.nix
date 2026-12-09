@@ -60,6 +60,14 @@ function run(failures, fromRoot) {
             failures.push(`${year}-${month + 1}-${date} was day ${got}, not ${day}`);
         }
     }
+    // A place named by a member every object has is no zone, said as none: the
+    // table of names gave Object itself for it while it had a prototype, and
+    // what was found was neither a zone nor none.
+    asked++;
+    const found = Zones.find(zones, "constructor");
+    if (found !== null) {
+        failures.push(`the zone named constructor was found as ${typeof found}, not none`);
+    }
     const told = Zones.answer("time in auckland", zones, at("2026-01-15T12:00"),
         "America/Toronto", 0);
     asked++;

@@ -50,11 +50,15 @@ const notConversions = ["5 km in kg", "5 km in km", "100 usd in cad",
     "100 USD in CAD", "255 in hex", "km in mi", "kitty", "4k", "3d", "1st", "100 c",
     "ws 3", "2fa", "5 km + 3 kg", "1 m / 1 cm", "12*7", "5 m"];
 
-// A word every object has a member by is no unit, alone, asked from, asked
-// into or in a sum: the table of names gave Object itself for it while it
-// had a prototype, and a measure alone in it threw.
-const memberWords = ["5 constructor", "5 __proto__", "5 constructor in km",
-    "5 km in constructor", "5 constructor + 3 km", "5 __proto__ + 3 km in m"];
+// A word every object has a member by is no unit, alone, in a sum, or asked
+// into from a sum or from a name the table lacks: the table of names gave
+// Object itself for it while it had a prototype, and each of these threw.
+// Asked from or into a unit the table has ("5 constructor in km"), it never
+// threw, and an underscore ends a word in a sum, so "__proto__" never reached
+// the table there: neither is listed, since both held on the old table (a
+// council, 2026-12-09).
+const memberWords = ["5 constructor", "5 __proto__", "5 constructor + 3 km",
+    "5 constructor + 3 km in m", "5 km + 3 m in constructor", "5 parsecs in constructor"];
 
 // Each is asked by itself, so a throw is said with the words it came at.
 function membersAsked(failures, Maths) {
