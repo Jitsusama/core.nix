@@ -46,6 +46,24 @@ ends 0 "holds main and every check a merge waits for passed there" \
 pass_as_main "${first}"
 ends 0 "passed every Linux check" "its yes to a main ends 0" --after "${first}"
 ends 0 "checks.x86_64-linux.merge-gate-holds" "naming its checks ends 0" --asks
+# With no folder named, or one named as nothing, the gate reads the
+# keeper's folder where this machine runs a keeper, which holds
+# nothing of a commit made here and so refuses, else the account's
+# own, and either way its words name the folder it read.
+mkdir -p "${work}/state/nix-offload/passed"
+cp "${MERGE_GATE_PASSED}/${head}" "${work}/state/nix-offload/passed/${head}"
+unnamed=(0 "passed there, by what ${work}/state/nix-offload/passed keeps. No Mac")
+if [[ -e /etc/systemd/system/nix-offload-keep.socket ]]; then
+  unnamed=(1 "nothing kept in /var/lib/nix-offload-passed says these passed at")
+fi
+cat > "${work}/unnamed.sh" << EOF
+unset MERGE_GATE_PASSED
+exec bash "${gate}" "\$@"
+EOF
+XDG_STATE_HOME="${work}/state" gate="${work}/unnamed.sh" ends "${unnamed[@]}" \
+  "with no folder named the gate reads the machine's own, and says which" "${head}"
+XDG_STATE_HOME="${work}/state" MERGE_GATE_PASSED="" ends "${unnamed[@]}" \
+  "a folder named as nothing is no folder named" "${head}"
 # A refusal it chose ends 1.
 ends 1 "Name the commit by its whole sha" "a commit not named whole ends 1" "${head:0:12}"
 ends 1 "isn't on main" "a head asked of as a landing ends 1" --after "${head}"

@@ -30,45 +30,11 @@ git push -q origin HEAD:main
 head=$(commit head)
 
 pass_as_main "${head}"
-expect merges "${head}" "No Mac built it" \
-  "a head on main with every check passed there merges"
-# The yes names the folder whose word it took, so whoever reads it
-# knows a pass carried to a folder of the writer's own from the
-# keeper's.
-expect merges "${head}" \
-  "passed there, by what ${MERGE_GATE_PASSED} keeps. No Mac built it" \
-  "and its yes names the folder whose word it took"
-# With no folder named, or one named as nothing, the gate reads the
-# keeper's folder where this machine runs a keeper, which holds
-# nothing of a commit made here, else the account's own.
-state=${work}/state
-mkdir -p "${state}/nix-offload/passed"
-cp "${MERGE_GATE_PASSED}/${head}" "${state}/nix-offload/passed/${head}"
-unnamed() {
-  local why=$1 said code=0 did=merges meant=merges
-  shift
-  local words="passed there, by what ${state}/nix-offload/passed keeps. No Mac"
-  if [[ -e /etc/systemd/system/nix-offload-keep.socket ]]; then
-    meant=refuses
-    words="nothing kept in /var/lib/nix-offload-passed says these passed at"
-  fi
-  said=$(env "$@" XDG_STATE_HOME="${state}" bash "${gate}" "${head}" 2>&1) || code=$?
-  ((code == 0)) || did=refuses
-  ((code == 0 || code == 1)) || did="ends ${code}"
-  if [[ ${did} != "${meant}" || ${said} != *"${words}"* ]]; then
-    echo "FAIL ${why}: it ${did}, saying: ${said}" >&2
-    failed=1
-  fi
-}
-unnamed "with no folder named the gate reads the machine's own, and says which" \
-  -u MERGE_GATE_PASSED
-unnamed "a folder named as nothing is no folder named" MERGE_GATE_PASSED=
+expect merges "${head}" "by what ${MERGE_GATE_PASSED} keeps. No Mac built it" \
+  "a head on main with every check passed there merges, the folder read named"
 echo '{"check":"checks.aarch64-darwin.mycelium","dir":null}' \
   >> "${MERGE_GATE_PASSED}/${head}"
-expect merges "${head}" "a Mac built it" "a Mac's build is said"
-expect merges "${head}" \
-  "passed there, by what ${MERGE_GATE_PASSED} keeps, and a Mac built it" \
-  "and that yes names the folder too"
+expect merges "${head}" "by what ${MERGE_GATE_PASSED} keeps, and a Mac built it" "a Mac's build is said"
 
 # A merge waits for every check but the tests in a debug build and the
 # release builds with theirs, which are left for main, and named so they
@@ -108,11 +74,8 @@ expect refuses "${head}" "nothing kept in ${MERGE_GATE_PASSED} says" \
 # Main as it landed may be taken, by a lock or a node, only once the checks
 # left for it passed there too.
 gate_flag=--after expect merges "${first}" \
-  "a lock or a node may take it. No Mac built it, so no Mac takes it until" \
+  "by what ${MERGE_GATE_PASSED} keeps, so a lock or a node may take it. No Mac built it, so" \
   "main with every check passed there may be taken, though by no Mac yet"
-gate_flag=--after expect merges "${first}" \
-  "among them, by what ${MERGE_GATE_PASSED} keeps, so a lock or a node may" \
-  "and that yes names the folder whose word it took"
 echo '{"check":"checks.aarch64-darwin.mycelium","dir":null}' \
   >> "${MERGE_GATE_PASSED}/${first}"
 gate_flag=--after expect merges "${first}" "may take it, and a Mac built it" \
@@ -586,9 +549,6 @@ expect refuses "${new}" "nothing kept in" \
 remade merges "${old}" "${new}" \
   "${new:0:12} holds main and is ${old:0:12} made again there: the same 2 heads" \
   "a passed tip made again on a main that moved merges on the pass kept at it"
-remade merges "${old}" "${new}" \
-  "passed at ${old:0:12}, by what ${MERGE_GATE_PASSED} kept " \
-  "and its yes names the folder that pass was read from"
 every=$(printf ' checks.x86_64-linux.%s' "${waited_for[@]}" "${left_for_main[@]}")
 remade merges "${old}" "${new}" "once it's main, build${every} there" \
   "and names every check to build at main, since none was built at the tip made again"
@@ -610,8 +570,8 @@ remade refuses "${old}" "${new}" "more than the fifteen minutes a pass carries f
 # and whatever lands a train reads that end rather than the words.
 ended 3 "a pass too old to carry is one a build at the tip made again would answer"
 touch -d '14 minutes ago' "${MERGE_GATE_PASSED}/${old}"
-remade merges "${old}" "${new}" "made again there" \
-  "one a little younger does"
+remade merges "${old}" "${new}" "passed at ${old:0:12}, by what ${MERGE_GATE_PASSED} kept " \
+  "one a little younger does, and its yes names the folder that pass was read from"
 touch -d '5 minutes' "${MERGE_GATE_PASSED}/${old}"
 remade refuses "${old}" "${new}" "is dated ahead of this machine's clock" \
   "a record dated ahead of the clock says nothing of its age"
