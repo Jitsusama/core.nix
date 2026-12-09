@@ -4714,13 +4714,18 @@ Three seams shape a link:
   saying which, and none is started narrower.
   Where the asking room's end said `seats` in its hello, an arrival
   no such carry was told for is let on another word of that maker,
-  as a seat's own: one a cell on that room ordered carried. It
-  names the cell that ordered it by a cell's address, letters and
-  digits, 32 at most, and never as `person`; and a reason of at
+  as a seat's own: one a cell on that room ordered carried, or
+  one that room's node carried to ease its machine. It names who
+  ordered it: either a cell, by a cell's address, letters and
+  digits, 32 at most, and never as `person`; or that room's own
+  node, by `node@` and that room's name, letter for letter as
+  this end knows it, and the node of no other machine. And it
+  says a reason of at
   most 1024 bytes that holds no control character, no line or
   paragraph separator and no format character, so it shows whole
   on one line. Both are the asking room's words alone: nothing
-  here proves which cell ordered it.
+  here proves which cell ordered it, or that the room's node
+  carried it.
   It bears no mark as the person's carry, so this machine's node
   starts it as an agent's, in its agent fence or stricter, and it
   stands here as a new cell. And the machine kept as having made
@@ -4735,8 +4740,8 @@ Three seams shape a link:
   of it, and there, or where a person stopped sharing the quest
   here, or it is kept only as the quest above another, or its
   ledger can't be read, no seat of it starts.
-  An arrival that names its cell or its reason wrongly is refused
-  saying how, since those are its asker's words. One refused by
+  An arrival that names who ordered it or its reason wrongly is
+  refused saying how, since those are its asker's words. One refused by
   what this machine keeps, its maker's word or its own share of
   the quest, is told only why no told carry let it, as a room
   given nothing is, whichever of them failed and whether or not

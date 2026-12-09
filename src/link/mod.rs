@@ -11218,9 +11218,11 @@ impl<S: Store> End<S> {
     /// and the log says either way, naming the room that asked and,
     /// where it is let, on whose word, as the end or the machine
     /// that made this one and never by name. The log's words are
-    /// this end's own but for a quest, a session and a cell, each held
-    /// to an id's letters; what this machine's node then answers of
-    /// one let goes to the room that asked.
+    /// this end's own but for a quest and a session, each held to an
+    /// id's letters, and who it says ordered it: a cell's address,
+    /// or the asking room's node by that room's name, which the line
+    /// says already. What this machine's node then answers of one
+    /// let goes to the room that asked.
     ///
     /// Where the room's end said it carries a seat's own arrival
     /// (`seats` in its hello), one its maker told of no carry that
@@ -11370,7 +11372,8 @@ impl<S: Store> End<S> {
     /// carried itself from the room at the other end, which the end
     /// that made this machine told of no carry for, or why none does.
     /// It is such an arrival by what it says
-    /// ([`crate::carry::seats_own_arrival`]): ordered by a cell and
+    /// ([`crate::carry::seats_own_arrival`]): ordered by a cell, or
+    /// carried by that room's own node to ease its machine, and
     /// never marked the person's carry, so this machine's node starts
     /// it as an agent's, in its agent fence or stricter. And the
     /// machine kept as having made this one said that room was given
@@ -57407,6 +57410,103 @@ mod tests {
         );
     }
 
+    // The owner seat's order of 9 December 2026, on the packing
+    // cell's read: tern's node carries a seat to skiff to ease tern,
+    // under its own name, `node@tern`. Skiff's maker is told of no
+    // such carry and the name is no cell's address, so by reading
+    // skiff would start nothing for it. It is let as a seat's own
+    // is, on the same word of skiff's maker, and handed on whole;
+    // the node of any other machine is refused in words, as is one
+    // that says it left another room than the one that asks.
+    #[tokio::test]
+    async fn an_arrival_a_rooms_node_carried_to_ease_it_starts_as_a_seats_own_does() {
+        let made = || MadeBy::Kept("kestrel");
+        let asked = |by: &str| vec![seats_own("s1", by, "to spread load")];
+        let seated = (asked("node@tern"), Seats::GIVEN);
+        let (answers, handed, marked) =
+            arrivals_asked_seated(made(), true, &[], (Proof::Key, false), seated).await;
+        assert!(
+            matches!(answers.as_slice(), [Ok(Response::Started(started))]
+                if started.held == "arrived"),
+            "skiff's node starts what tern's own node carried to ease tern: {answers:?}"
+        );
+        assert!(
+            marked && handed.len() == 1,
+            "handed on once, its quest's handover marked as taken from tern: {handed:?}"
+        );
+        // The end pins it to skiff once more as it hands it on.
+        let mut whole = asked("node@tern").remove(0);
+        let skiff = crate::placement::Need::Machine("skiff".to_owned());
+        whole.work.needs.push(skiff);
+        assert!(!whole.carries, "it bears no mark as the person's carry");
+        let as_handed = crate::wire::Request::Relayed {
+            from: "tern".to_owned(),
+            start: whole,
+            proven: true,
+            made: false,
+        };
+        assert_eq!(
+            handed,
+            vec![as_handed],
+            "whole, the node's name in its command, as relayed from tern, proven, as no \
+             maker's and as no carry of the person's"
+        );
+        let said = crate::lines::said();
+        let let_in = format!(
+            "carry: let tern, a sibling room, ask the arrival of s1 in QEST-20261124-SKIFF1, \
+             its seat's own, which it says node@tern ordered, on the word of the machine that \
+             made this one that tern was given that quest; {UNTOLD}"
+        );
+        assert!(
+            said.contains(&let_in),
+            "the log names the node as who it says ordered it: {said:?}"
+        );
+        // Wren's node orders no seat of tern's, though wren is a
+        // machine and its node's name is shaped the same.
+        let other = (asked("node@wren"), Seats::GIVEN);
+        let (answers, handed, marked) =
+            arrivals_asked_seated(made(), true, &[], (Proof::Key, false), other).await;
+        assert!(
+            matches!(answers.as_slice(), [Err(why)]
+                if why.contains("nor the node of the room that asks")),
+            "another machine's node is refused in words: {answers:?}"
+        );
+        assert!(
+            handed.is_empty() && !marked,
+            "and nothing is started or marked for it: {handed:?}"
+        );
+        // Tern can't say its seat left wren to name wren's node: the
+        // machine an arrival says it left is held to the room that
+        // asks before who ordered it is read.
+        let one = crate::carry::Done {
+            session: "s1".to_owned(),
+            started_before: None,
+        };
+        let ordered = crate::carry::Ordered {
+            by: "node@wren".to_owned(),
+            why: "to spread load".to_owned(),
+        };
+        let mut left_wren = crate::carry::arriving(CARRIED, "wren", "skiff", &one, Some(&ordered));
+        left_wren.once = Some("wren-0123456789abcdef".to_owned());
+        let (answers, handed, marked) = arrivals_asked_seated(
+            made(),
+            true,
+            &[],
+            (Proof::Key, false),
+            (vec![left_wren], Seats::GIVEN),
+        )
+        .await;
+        assert!(
+            matches!(answers.as_slice(), [Err(why)]
+                if why.contains("it names another machine than tern as the one its session left")),
+            "an arrival that says it left wren is none of tern's: {answers:?}"
+        );
+        assert!(
+            handed.is_empty() && !marked,
+            "and nothing is started or marked for it: {handed:?}"
+        );
+    }
+
     #[tokio::test]
     async fn a_seats_own_arrival_that_says_too_little_is_refused_as_nothing_started() {
         let made = || MadeBy::Kept("kestrel");
@@ -57426,13 +57526,13 @@ mod tests {
             ),
             (
                 seats_own("s1", "a cell", "its room is full"),
-                "the cell it says ordered it isn't a cell's address, letters and digits, 32 at \
-                 most",
+                "who it says ordered it is neither a cell's address, letters and digits, 32 at \
+                 most and never the person, nor the node of the room that asks",
             ),
             (
                 seats_own("s1", "person", "its room is full"),
-                "the cell it says ordered it isn't a cell's address, letters and digits, 32 at \
-                 most",
+                "who it says ordered it is neither a cell's address, letters and digits, 32 at \
+                 most and never the person, nor the node of the room that asks",
             ),
             (
                 seats_own("s1", "ORCH01", &long),
