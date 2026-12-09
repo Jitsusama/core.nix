@@ -60,6 +60,17 @@ function opensNone(handed) {
     return handed?.window === false;
 }
 
+// `one` with no word to open none on it, for the two ways an entry reaches
+// the walk that the word isn't for. One never saved goes to its decider,
+// which hands it back to the walk when it keeps it out of a host: with the
+// word still on it, it was begun held with no window after the journal had
+// said the word was left. And one of the restore list's comes whole from a
+// file the daemon serves, where a field of this name would have asked for
+// no window with no hand-over behind it (a council, 2026-12-09).
+function wordLeft(one) {
+    return Object.assign({}, one, { windowless: false });
+}
+
 // How `one` comes back: held with no window where its hand-over asked
 // for none (`windowless`, as Sessions.qml's handedOver keeps it), said
 // as `asked` so the journal says whose word it was, whatever place was

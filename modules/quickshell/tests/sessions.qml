@@ -1138,6 +1138,12 @@ ShellRoot {
             Sessions.lastBoot.every(Reopening.satHere)
             && Sessions.apart.every(one => one.way !== undefined && !Reopening.satHere(one)),
             JSON.stringify(Sessions.toReopen.map(one => [one.id, one.way])));
+        // s-given-back's entry says `windowless` as the daemon serves it,
+        // a field the restore list could come to carry: only a hand-over's
+        // word asks for no window, so none comes in on an entry served.
+        expect("no word to open no window comes in on one the daemon serves",
+            Sessions.toReopen.every(one => one.windowless === false),
+            JSON.stringify(Sessions.toReopen.map(one => [one.id, one.windowless])));
         expect("the boot they're of, which places are kept by",
             Sessions.restoring.boot === "an-earlier-boot", JSON.stringify(Sessions.restoring));
         // Where that boot's windows sat, as the daemon keeps it, never
@@ -3996,7 +4002,8 @@ ShellRoot {
                 { env: { PI_SANDBOX: "fence; rm -rf ~", LD_PRELOAD: "/tmp/x.so" } })],
             ["boot", session("s-fresh", "FRESH7", "Fresh", { fresh: true, quest: "QEST-FRESH",
                 env: { PI_SANDBOX: "fence", PI_SPAWNER: "on" } })],
-            ["boot", session("s-given-back", "GIVENB", "Given Back", { cwd: "/given-back" })],
+            ["boot", session("s-given-back", "GIVENB", "Given Back",
+                { cwd: "/given-back", windowless: true })],
             ["boot", session("s-hosted", "HOSTED", "Hosted", { hosted: true })],
             ["boot", session("s-far", "FARLST", "Far",
                 { lostAt: "", machine: "lighthouse", attach: far })],
