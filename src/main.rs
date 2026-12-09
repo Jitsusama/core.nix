@@ -1921,6 +1921,12 @@ impl Node {
         Ok(())
     }
 
+    /// The name this node is told the machine that keeps copies
+    /// says, none where it is given no word of one.
+    fn copies(&self) -> Option<String> {
+        (self.keeps_copies.as_ref()).map(|keeper| keeper.name.clone())
+    }
+
     /// What holds the dial of `destination` to a file of keys, where
     /// it is the machine that keeps copies: the mark that dial
     /// carries, and no other.
@@ -4955,47 +4961,74 @@ fn ways_given(
 /// comes in reads it, and holds it for the node's own links
 /// ([`link::copies::node_started`]): a far end of any way but that
 /// machine's own dial that says the name is refused. A node started
-/// without the word takes the name away, and says so where one was
-/// kept, since what was refused by it is let in from then on.
-fn copies_name_kept(store: &Folders, told: Option<&Keeper>) -> io::Result<()> {
-    let told = told.map(|keeper| keeper.name.as_str());
+/// without the word takes the name away, and one told another
+/// writes it over; each says which name is kept no longer, since
+/// what was refused by it is let in from then on. A node started
+/// without the word starts whatever lies in the name's place: one
+/// that can't be taken away is said and left, as it keeps no copies
+/// and has no use for the name.
+///
+/// # Errors
+///
+/// When the node is told a name and it can't be kept.
+fn copies_name_kept(store: &Folders, told: Option<&str>) -> io::Result<()> {
+    const WHOSE: &str = "the machine that keeps copies of the quests this machine shares";
+    // Held for the node's own links whatever the store then takes.
+    link::copies::node_started(told);
     // Read ahead of its going, and said once it is gone.
     let was = match store.copies_named() {
-        _ if told.is_some() => None,
-        Ok(was) => was,
+        Ok(was) => was.filter(|was| Some(was.as_str()) != told),
         Err(error) => Some(format!("a name that can't be read ({error})")),
     };
-    store.keep_copies_named(told).map_err(|error| {
-        let kept = told.map_or_else(|| "taken away".to_owned(), |name| format!("kept as {name}"));
-        let why = format!(
-            "the name of the machine that keeps copies of the quests this machine shares \
-             can't be {kept} where each link of this machine reads it: {error}"
-        );
-        io::Error::new(error.kind(), why)
-    })?;
+    match (store.keep_copies_named(told), told) {
+        (Ok(()), _) => {}
+        (Err(error), None) => {
+            tell!(
+                "the name of {WHOSE} can't be taken away where each link of this machine \
+                 reads it ({error}): this node is started without --ssh-keeps-copies and \
+                 starts all the same, and a link that comes in still reads what lies there"
+            );
+            return Ok(());
+        }
+        (Err(error), Some(name)) => {
+            let why = format!(
+                "the name of {WHOSE} can't be kept as {name} where each link of this \
+                 machine reads it: {error}"
+            );
+            return Err(io::Error::new(error.kind(), why));
+        }
+    }
     if let Some(was) = was {
+        let now = told.map_or_else(
+            || "started without --ssh-keeps-copies".to_owned(),
+            |name| format!("told that machine is {name}"),
+        );
         tell!(
-            "{was} is kept no longer as the name of the machine that keeps copies of \
-             the quests this machine shares: this node is started without \
-             --ssh-keeps-copies, so a link by any way that says that name is let in \
-             as any machine's is"
+            "{was} is kept no longer as the name of {WHOSE}: this node is {now}, so a link \
+             by any way that says that name is let in as any machine's is"
         );
     }
-    link::copies::node_started(told);
     Ok(())
 }
 
-/// Opens the store of a node that is starting ([`open_node`]), and
-/// keeps in it the name the node is told the machine that keeps
-/// copies says ([`copies_name_kept`]), ahead of any link.
-fn node_opened(
-    here: Here,
-    realm: String,
-    told: Option<&Keeper>,
-) -> io::Result<(Folders, Realm, Places)> {
-    let opened = open_node(here, realm)?;
-    copies_name_kept(&opened.0, told)?;
-    Ok(opened)
+/// Binds the socket of a node that is starting
+/// ([`bound_where_it_serves`]) and only then keeps in `store` the
+/// name the node is told the machine that keeps copies says
+/// ([`copies_name_kept`]): as the one node that serves here, since
+/// one started beside a node that serves ends at the bind, and
+/// would else have kept its own word, or taken the name away, for
+/// every link of the node that goes on serving. It is still ahead
+/// of any link: the node dials none until it runs, and one that
+/// comes in opens its store only once this socket answers it.
+fn bound_told(
+    socket: &Path,
+    former: Option<&Path>,
+    store: &Folders,
+    told: Option<&str>,
+) -> io::Result<node::Socket> {
+    let bound = bound_where_it_serves(socket, former)?;
+    copies_name_kept(store, told)?;
+    Ok(bound)
 }
 
 /// Starts what a node keeps for as long as it runs: its probing of
@@ -5016,7 +5049,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     process_readied(&node)?;
     let state = node.here.state.clone().unwrap_or_else(place::state);
     let mut builds = builds_given(&node, &state, &realm);
-    let (queue_record, builders) = (node.queue_record()?, node.builders());
+    let (queue_record, builders, copies) = (node.queue_record()?, node.builders(), node.copies());
     if queue_record.is_none()
         && let Some(why) = place::found_queue_unlooked()
     {
@@ -5045,7 +5078,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     // store settles the realm again, as every command's does, and finds
     // it settled.
     place::settle_named(&state, &realm, &machine)?;
-    let (store, membership, shares) = node_opened(here, realm, node.keeps_copies.as_ref())?;
+    let (store, membership, shares) = open_node(here, realm)?;
     builds.linked = linked_by(&store, &membership.machine);
     let mut given = node::Given {
         // Read before the shares go to `sharing`, in the order written.
@@ -5112,7 +5145,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     }
     let runtime = runtime()?;
     let ran = runtime.block_on(async {
-        let bound = bound_where_it_serves(&socket, former.as_deref())?;
+        let bound = bound_told(&socket, former.as_deref(), &store, copies.as_deref())?;
         // Only now, as the one node that serves here: one started beside
         // it ended above, and is no second start of a build on trial.
         on_trial_at_start(builds, &store, socket.clone())?;

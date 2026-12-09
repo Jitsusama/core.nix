@@ -196,3 +196,20 @@ fn the_fake_fails_the_read_of_a_told_name_and_nothing_else() {
         "and reads again"
     );
 }
+
+// Our council on the change that kept the name (000061): a link to
+// nothing in the name's place read as no name kept, the one spoiled
+// shape the read did not tell from no file.
+#[test]
+fn a_link_to_nothing_in_a_told_names_place_is_an_error_and_never_no_name() {
+    let (_dir, store, claims) = folders();
+    let file = claims.join(KEPT_IN);
+    std::os::unix::fs::symlink(claims.join("gone"), &file).expect("a link to nothing");
+    let why = named(&store).err().map(|error| error.to_string());
+    assert!(
+        why.as_ref().is_some_and(|why| why.contains(KEPT_IN)),
+        "it is an error naming the file: {why:?}"
+    );
+    kept(&store, None).expect("and the link itself is taken away");
+    assert_eq!(named(&store).ok(), Some(None), "none is kept once it is");
+}
