@@ -12,6 +12,8 @@ rustPlatform.buildRustPackage rec {
       ./Cargo.toml
       ./Cargo.lock
       ./src
+      # A test holds the bounds the record is read by to its page's.
+      ../open-work-page.py
       ../../terminal-kit/Cargo.toml
       ../../terminal-kit/src
     ];
