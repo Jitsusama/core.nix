@@ -11030,45 +11030,43 @@ impl<S: Store> Shared<S> {
         // A session that arrived stands as its cell, whose name its talk
         // is heard under.
         self.arrivals.named(&mut sessions);
-        let Some(said) = self.talk_said(&sessions) else {
+        let said = self.talk_said();
+        if said.is_empty() {
             return hub::records(&hub::holders(sessions, &fold.heard));
-        };
-        let mut heard = fold.heard.clone();
-        heard.extend(said);
-        hub::records(&hub::holders(sessions, &heard))
+        }
+        // A machine's count is of the sessions living on it and of no
+        // other: one it says for an address a cell of this machine's
+        // holds, or another machine's, is not that cell's.
+        hub::records(&hub::holders_by(sessions, |session| {
+            let address = session.address.to_ascii_uppercase();
+            let its_machines = (session.machine != self.machine)
+                .then(|| said.get(&session.machine)?.get(&address))
+                .flatten();
+            (its_machines.or_else(|| fold.heard.get(&address)))
+                .copied()
+                .unwrap_or_default()
+        }))
     }
 
-    /// How much each of `sessions` living on another machine talked, by
-    /// its address in capitals, as that machine said with its facts
+    /// How much the cells living on each other machine talked, by the
+    /// machine and then by a cell's address in capitals, as that
+    /// machine said with its facts
     /// ([`facts::Machine::talked`]): read by a node that is another's
     /// worker alone. A room is carried only the talk that goes to its
     /// own cells, so by its own fold a cell living elsewhere reads as
     /// never heard and is offered a need first; by its machine's word
     /// it is ordered as its own node orders it. A node that is nobody's
-    /// worker holds its realm's talk and counts by that alone. None
-    /// where no other machine says any, and no count of a cell its
-    /// machine says none of, which the fold then counts.
-    fn talk_said(&self, sessions: &[Session]) -> Option<Vec<(String, f64)>> {
+    /// worker holds its realm's talk and counts by that alone. Empty
+    /// where no other machine says any; a cell its machine says no
+    /// count of is counted by the fold.
+    fn talk_said(&self) -> HashMap<String, BTreeMap<String, f64>> {
         if self.relays == Relays::Stubs {
-            return None;
+            return HashMap::new();
         }
-        let said: HashMap<String, BTreeMap<String, f64>> = (self.store.machines().into_iter())
+        (self.store.machines().into_iter())
             .filter(|one| one.name != self.machine)
             .filter_map(|one| Some((one.name, one.talked?)))
-            .collect();
-        if said.is_empty() {
-            return None;
-        }
-        let counted = sessions
-            .iter()
-            .filter(|session| session.machine != self.machine)
-            .filter_map(|session| {
-                let address = session.address.to_ascii_uppercase();
-                let count = *said.get(&session.machine)?.get(&address)?;
-                Some((address, count))
-            })
-            .collect();
-        Some(counted)
+            .collect()
     }
 
     /// This machine as [`Self::measure`] says it, with how much each of

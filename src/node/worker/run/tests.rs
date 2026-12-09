@@ -342,9 +342,12 @@ async fn a_run_is_asked_only_by_the_one_session_in_its_hold_that_says_a_quest() 
         refused(&room, on("tern")).await,
         "more than one session is listed in 5e551011, so whose run it is can't be told"
     );
+    // One that lists no name is no session of this machine's; one
+    // that lists a name that is no address goes by its id.
     for session in ["01a1", "01a2"] {
-        room.store
-            .start_here(session, owned(session, "no address"), true);
+        let mut unnamed = owned(session, "4UHC5Q");
+        unnamed["addresses"] = json!([]);
+        room.store.start_here(session, unnamed, true);
     }
     room.read_sessions();
     assert_eq!(

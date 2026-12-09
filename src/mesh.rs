@@ -468,6 +468,12 @@ pub fn crossed(message: &Message, from_realm: &str, pid: u32) -> Value {
 /// machine. One of this machine's own that lists none
 /// is still none: its harness gives each an address, and a carry of
 /// its quest would stop at one it can't steer.
+/// A session's address is the first name it lists that is one,
+/// letters and digits alone ([`crate::forage::is_address`]): a name
+/// that is none is a source's, or made to read as one, and no session
+/// goes by it. One that lists names and none an address goes by its
+/// id on either machine, so a name passed over ends no living
+/// session.
 pub fn session(presence: &Presence, here: &str) -> Option<Session> {
     let said = Said::deserialize(&*presence.body).ok()?;
     let state = match (presence.lives, said.busy, said.state.as_deref()) {
@@ -476,8 +482,10 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         (true, true, _) | (true, _, Some("busy")) => State::Busy,
         (true, _, _) => State::Idle,
     };
-    let by_id = presence.elsewhere.as_ref().map(|_| said.session.clone());
-    let address = said.addresses.into_iter().next().or(by_id)?;
+    let by_id =
+        (presence.elsewhere.is_some() || !said.addresses.is_empty()).then(|| said.session.clone());
+    let named = (said.addresses.into_iter()).find(|name| crate::forage::is_address(name));
+    let address = named.or(by_id)?;
     Some(Session {
         id: said.session,
         address,
@@ -1165,6 +1173,40 @@ mod tests {
             "one that lists a name reads by its first"
         );
         assert_eq!(here, None, "one of this machine's own is still none");
+    }
+
+    // A session's address was the first name its presence says, held
+    // to no shape, so one that said a receptor's name first wrote that
+    // name into its own cell's record and, where it arrived by a
+    // carry, into a network's (our round on #1928, 000057 F1, F10,
+    // F12, F14).
+    #[test]
+    fn a_presence_reads_as_a_session_by_the_first_name_that_is_an_address() {
+        let id = "019a1d04-d581-7000-8000-0000000001a1";
+        let kept = |addresses: &[&str], elsewhere: Option<&str>| Presence {
+            session: id.to_owned(),
+            body: json!({
+                "session": id, "addresses": addresses, "groups": ["#quest/4uhc5q"],
+                "state": "idle", "at": "2026-12-04T08:50:00Z",
+            })
+            .into(),
+            elsewhere: elsewhere.map(str::to_owned),
+            lives: true,
+            unreachable_since: None,
+        };
+        let read = |presence: &Presence| session(presence, "skiff").map(|session| session.address);
+        assert_eq!(
+            read(&kept(&["slack@skiff", "4UHC5Q"], None)).as_deref(),
+            Some("4UHC5Q"),
+            "a name that is no address is passed over for the first that is one"
+        );
+        for machine in [None, Some("kestrel")] {
+            assert_eq!(
+                read(&kept(&["slack@skiff", "receptor:slack", "MAÏL"], machine)).as_deref(),
+                Some(id),
+                "one with no name that is one goes by its id, so it is still a session"
+            );
+        }
     }
 
     #[test]

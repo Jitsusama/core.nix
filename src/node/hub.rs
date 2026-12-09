@@ -84,17 +84,28 @@ pub fn holders<S: BuildHasher>(
     sessions: Vec<Session>,
     heard: &HashMap<String, f64, S>,
 ) -> Vec<Holder> {
+    holders_by(sessions, |session| {
+        // Tie records are keyed in upper case.
+        heard
+            .get(&session.address.to_ascii_uppercase())
+            .copied()
+            .unwrap_or_default()
+    })
+}
+
+/// [`holders`], each heard as `heard` says of its session whole: an
+/// address alone doesn't tell a cell of this machine's from a session
+/// another machine says at the same one, so a node that counts by
+/// more than its own fold says which count is whose.
+#[must_use]
+pub fn holders_by(sessions: Vec<Session>, heard: impl Fn(&Session) -> f64) -> Vec<Holder> {
     sessions
         .into_iter()
         // One ended, or out of reach, takes no need.
         .filter(|session| matches!(session.state, State::Busy | State::Idle))
         .filter(|session| forage::is_address(&session.address))
         .map(|session| Holder {
-            // Tie records are keyed in upper case.
-            heard: heard
-                .get(&session.address.to_ascii_uppercase())
-                .copied()
-                .unwrap_or_default(),
+            heard: heard(&session),
             subjects: networks::subjects(&session.presence["subjects"]),
             address: session.address,
         })
