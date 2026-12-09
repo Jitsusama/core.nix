@@ -451,7 +451,7 @@ pub(crate) const RECORD_MOST: u64 = 8 << 20;
 /// What the record at `path` says is held, read as [`read_small`]
 /// reads: without waiting, through no link and only from a plain file
 /// of at most [`RECORD_MOST`] bytes; none where it is none of those.
-fn recorded(path: &Path) -> Option<Held> {
+pub(crate) fn recorded(path: &Path) -> Option<Held> {
     use std::io::Read as _;
     let file = open_small(path).ok()?;
     let looked = file.metadata().ok()?;

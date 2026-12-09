@@ -15,6 +15,13 @@
 //! sessions still running, and nothing was left to say which they had
 //! been.
 //!
+//! A join that is its hold's own program, as the one a session carried
+//! to another machine leaves running in its hold here, joins only
+//! while a terminal is joined to that hold ([`Windows`]). The holder
+//! there counts each join as a terminal, so a join with nobody at it
+//! had a session no terminal ever joined read as joined, and as a
+//! window lost once its hold here ended (9 December 2026).
+//!
 //! Long because its tests, over half of it, each walk a window through
 //! its tries, what the node said of its session and the keys pressed.
 
@@ -25,13 +32,16 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use notify::Watcher as _;
 use serde_json::Value;
-use tokio::sync::oneshot;
+use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _};
+use tokio::sync::{mpsc, oneshot};
 
 use crate::client::Client;
+use crate::hold;
 use crate::link::dial::{KEPT_ALIVE, named};
 use crate::record::{Session, State};
-use crate::wire::{Request, Response};
+use crate::wire::{Event, Reply, Request, Response};
 
 /// The code SSH ends with when it couldn't connect or its connection
 /// dropped, rather than one the command there ended with.
@@ -494,6 +504,299 @@ fn acts(joining: &mut impl Joining) {
     }
 }
 
+/// The terminals joined to the hold a join is the program of, as that
+/// hold's record counts them, heard of as the record changes: the
+/// hold's folder is watched, and nothing is read on a clock.
+pub struct Windows {
+    /// The folder the hold's record lies in.
+    dir: PathBuf,
+    /// The hold's id.
+    id: String,
+    /// This process's parent, which the record names as the hold's
+    /// holder where this is the hold's own program.
+    parent: u32,
+    /// Whether it is yet judged that the hold is this process's own
+    /// ([`Self::counts`]).
+    judged: bool,
+    /// Told each time anything of the hold's own changes in `dir`.
+    changed: mpsc::UnboundedReceiver<()>,
+    /// The watch, which lasts as long as this is kept.
+    _watching: notify::RecommendedWatcher,
+}
+
+/// How long a join waits for the record of the hold it is named to
+/// be written: a holder writes it once its first program has
+/// started, so a join that is that program may read before it is
+/// there, as one a holder starts again never does.
+const RECORDED_WITHIN: Duration = Duration::from_secs(2);
+
+/// How long what a join started has to end, once hung up, before the
+/// process it started is killed.
+const HUNG_UP_WITHIN: Duration = Duration::from_secs(2);
+
+impl Windows {
+    /// Those of the hold this process was named: the one its holder
+    /// named it ([`hold::HELD_SAID`]), in the folder of the mark it
+    /// named ([`hold::PARKED_SAID`]), its folder watched from here
+    /// on. None for a process named no hold, or where that folder
+    /// can't be watched: it joins as it did before. Whether the hold
+    /// is this process's own is judged as it first waits
+    /// ([`Self::counts`]).
+    #[must_use]
+    pub fn of_own_hold() -> Option<Self> {
+        let said = |name: &str| std::env::var_os(name).filter(|said| !said.is_empty());
+        let id = said(hold::HELD_SAID)?.into_string().ok()?;
+        let dir = PathBuf::from(said(hold::PARKED_SAID)?).parent()?.to_owned();
+        let parent = rustix::process::getppid()?.as_raw_nonzero().get();
+        let (tell, changed) = mpsc::unbounded_channel();
+        let own = format!("{id}.");
+        let mut watching = crate::watching::watcher(move |event: notify::Result<notify::Event>| {
+            // What can't be read as an event may be one of its own.
+            let its = event.map_or(true, |event| {
+                event.need_rescan() || event.paths.iter().any(|path| named_as(path, &own))
+            });
+            if its {
+                let _ = tell.send(());
+            }
+        })
+        .ok()?;
+        watching
+            .watch(&dir, notify::RecursiveMode::NonRecursive)
+            .ok()?;
+        Some(Self {
+            dir,
+            id,
+            parent: u32::try_from(parent).ok()?,
+            judged: false,
+            changed,
+            _watching: watching,
+        })
+    }
+
+    /// Whether the hold is this process's own and counts the
+    /// terminals joined to it: its record says this process's parent
+    /// is its holder and says a count of its own. Not so of a join a
+    /// held program started, which inherits that program's names but
+    /// is no child of its holder; of a hold whose holder is from
+    /// before the count, whatever marks its joins left beside the
+    /// record; or of a record not there within [`RECORDED_WITHIN`],
+    /// waited for by the watch set before it was first read, or one
+    /// that can't be read: each joins as it did before.
+    async fn counts(&mut self) -> bool {
+        let read = async {
+            loop {
+                if let Some(held) = recorded(&self.dir, &self.id) {
+                    return held;
+                }
+                if self.changed.recv().await.is_none() {
+                    std::future::pending::<()>().await;
+                }
+            }
+        };
+        let held = tokio::time::timeout(RECORDED_WITHIN, read).await;
+        held.is_ok_and(|held| held.holder == self.parent && held.joined.is_some())
+    }
+
+    /// Whether a terminal is joined to the hold. A record that can't
+    /// be read says one is, so a join is never held back by what the
+    /// record doesn't say.
+    fn open(&self) -> bool {
+        recorded(&self.dir, &self.id).is_none_or(|held| held.joined != Some(0))
+    }
+
+    /// Waits until [`Self::open`] answers `open`, reading the record
+    /// again at each change of it, and for good once the watch ends.
+    async fn turns(&mut self, open: bool) {
+        while self.open() != open {
+            if self.changed.recv().await.is_none() {
+                std::future::pending::<()>().await;
+            }
+        }
+    }
+}
+
+/// Whether the file at `path` is named as one of the hold whose files
+/// all open with `own`, its id and a dot.
+fn named_as(path: &Path, own: &str) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.starts_with(own))
+}
+
+/// What the record of the hold `id` in `dir` itself says, none where
+/// it isn't there or can't be read. Its own words and no more: what
+/// lists the holds fills a count the record doesn't say from the
+/// marks its joins left, which is no word of its holder's.
+fn recorded(dir: &Path, id: &str) -> Option<hold::Held> {
+    hold::recorded(&dir.join(format!("{id}.json")))
+}
+
+/// What a join waiting for a window says as it starts to wait. No
+/// window is there to read it, so it is for whoever reads what the
+/// hold showed.
+fn waits_line(on: &str) -> String {
+    format!("No window is open here, so this isn't joined on {on} until one is.")
+}
+
+/// What a join that waited says to the window that opened, which
+/// shows nothing else until the join on the other machine draws.
+fn joins_line(on: &str) -> String {
+    format!("Joining it on {on}.")
+}
+
+/// What to say of the session `target` on `on` once this machine's
+/// node, watched at `node`, says it has left: listed as ended, or
+/// listed and then no more for `returns`. A node says a session of
+/// another machine no more both once it has ended and while it runs
+/// on, where that machine's node was replaced and the session has
+/// not yet said its presence to the new one, which it tries every
+/// 30 seconds at the least ([`crate::link`]): one listed again
+/// within `returns` has not left. It costs no ask while it waits:
+/// the node says each change as it comes, to each join that waits,
+/// of every session it lists. A node that went, or that let the
+/// watch fall behind, is watched again after `again`, as one that
+/// knows nothing of the session: started again, it lists no session
+/// of another machine until its link carries it, so a session that
+/// ended while no watch stood is never said to have left. One that
+/// serves no watch here is asked no more, and nothing is learnt.
+async fn leaves(
+    node: &Path,
+    on: &str,
+    target: &Target,
+    (again, returns): (Duration, Duration),
+) -> String {
+    loop {
+        match watched(node, on, target, returns).await {
+            Watched::Left(said) => return said,
+            Watched::Unserved => return std::future::pending().await,
+            Watched::Went => tokio::time::sleep(again).await,
+        }
+    }
+}
+
+/// How a watch of the node ended.
+enum Watched {
+    /// The session left: what to say of it, by its title or else its
+    /// id.
+    Left(String),
+    /// The node, or the watch, went.
+    Went,
+    /// The node answered the ask otherwise than by watching.
+    Unserved,
+}
+
+/// Watches the node at `node` until it says the session `target` on
+/// `on` has left, listed as ended or listed no more for `returns`, or
+/// the watch ends.
+async fn watched(node: &Path, on: &str, target: &Target, returns: Duration) -> Watched {
+    let Ok(stream) = tokio::net::UnixStream::connect(node).await else {
+        return Watched::Went;
+    };
+    let (reading, mut writing) = stream.into_split();
+    let watch = Request::Watch {
+        groups: None,
+        recent: 0,
+    };
+    let Ok(mut ask) = serde_json::to_vec(&watch) else {
+        return Watched::Unserved;
+    };
+    ask.push(b'\n');
+    if writing.write_all(&ask).await.is_err() {
+        return Watched::Went;
+    }
+    let mut lines = tokio::io::BufReader::new(reading).lines();
+    let Ok(Some(first)) = lines.next_line().await else {
+        return Watched::Went;
+    };
+    if !matches!(
+        serde_json::from_str::<Reply>(&first),
+        Ok(Ok(Response::Watching))
+    ) {
+        return Watched::Unserved;
+    }
+    // The session as the node last listed it, its id there and name;
+    // and, once the node lists it no more, what to say of it and when.
+    let mut listed: Option<(String, String)> = None;
+    let mut unlisted: Option<(String, tokio::time::Instant)> = None;
+    loop {
+        let line = match &unlisted {
+            None => lines.next_line().await,
+            Some((said, at)) => tokio::select! {
+                // What the node said first is read first.
+                biased;
+                line = lines.next_line() => line,
+                () = tokio::time::sleep_until(*at) => return Watched::Left(said.clone()),
+            },
+        };
+        let Ok(Some(line)) = line else {
+            return Watched::Went;
+        };
+        // An event this build can't read is of nothing it waits for.
+        let Ok(event) = serde_json::from_str::<Event>(&line) else {
+            continue;
+        };
+        let said = match event {
+            Event::SessionsChanged { sessions } => {
+                let its = sessions
+                    .into_iter()
+                    .find(|session| session.machine == on && target.is(session));
+                if its.is_none() {
+                    unlisted = unlisted
+                        .or_else(|| listed.take().map(|one| listed_no_more(&one.1, on, returns)));
+                }
+                its
+            }
+            Event::SessionChanged { session } => {
+                Some(*session).filter(|session| session.machine == on && target.is(session))
+            }
+            Event::SessionForgotten { id } => {
+                if listed.as_ref().is_some_and(|(its, _)| *its == id) {
+                    unlisted = listed.take().map(|one| listed_no_more(&one.1, on, returns));
+                }
+                None
+            }
+            Event::MessagesChanged { .. } | Event::Message { .. } => None,
+        };
+        if let Some(session) = said {
+            match still(std::slice::from_ref(&session), on, target) {
+                Still::Ended(name) => return Watched::Left(format!("{name} has ended.")),
+                Still::Runs(name) => (listed, unlisted) = (Some((session.id, name)), None),
+                Still::Unknown => {}
+            }
+        }
+    }
+}
+
+/// What a join that waits says of the session `name`, which the node
+/// lists on `on` no more, and when it is taken to have left: once it
+/// has not been listed again for `returns`.
+fn listed_no_more(name: &str, on: &str, returns: Duration) -> (String, tokio::time::Instant) {
+    let said = format!("{name} is listed on {on} no more, so it is taken to have ended.");
+    (said, tokio::time::Instant::now() + returns)
+}
+
+/// Ends what `joined`, a process this one started, and all it started
+/// in this process's own group: the group is hung up, as a terminal
+/// that goes hangs up those reading it, and `joined` is waited for no
+/// longer than [`HUNG_UP_WITHIN`] before it is killed as it is let
+/// go. A holder's program leads a group of its own and no terminal
+/// ([`hold::holder`]), so its exit alone would signal nobody, and
+/// killing the one process would leave what that started, as a
+/// provider's program's own SSH, joined and reading the terminal the
+/// next join reads. Only what left the group, or a session of its
+/// own, is not reached. Where this process leads no group, or can't
+/// hear the signal itself, `joined` alone is killed.
+async fn hung_up(joined: &mut tokio::process::Child) {
+    use tokio::signal::unix::{SignalKind, signal};
+    let leads = rustix::process::getpgrp() == rustix::process::getpid();
+    // Heard here from now on, so it ends what this started and not
+    // this, which is still to exit as a parked program does.
+    if leads && signal(SignalKind::hangup()).is_ok() {
+        let _ = rustix::process::kill_current_process_group(rustix::process::Signal::HUP);
+        let _ = tokio::time::timeout(HUNG_UP_WITHIN, joined.wait()).await;
+    }
+}
+
 /// A join run from this terminal by `words`, asking the node at `node`
 /// whether the session `target` still runs on `on`.
 pub struct Over {
@@ -509,6 +812,76 @@ pub struct Over {
     /// node says of the session, as one that says it was asked wrongly:
     /// asked again, it would end the same.
     pub closes: Vec<i32>,
+    /// The terminals joined to the hold this join is the program of,
+    /// which it joins only while there is one; none for a join that
+    /// is no hold's program, which joins whoever is at it or not.
+    pub windows: Option<Windows>,
+    /// How long after this machine's node went it is watched again,
+    /// by a join that waits for a window.
+    pub watches_again: Duration,
+    /// How long a session the node lists no more has to be listed
+    /// again before a join that waits for a window takes it to have
+    /// left.
+    pub returns_within: Duration,
+}
+
+impl Over {
+    /// Waits, where this join is its hold's program and no terminal
+    /// is joined to that hold, until one is, saying so before and
+    /// after; or until this machine's node says the session has left,
+    /// answering the code the join then ends with: a join that isn't
+    /// there hears of no end from the session's machine.
+    async fn waits_for_a_window(&mut self) -> Option<i32> {
+        let mut windows = self.windows.take()?;
+        if !std::mem::replace(&mut windows.judged, true) && !windows.counts().await {
+            // Let go for good: this join is no counted hold's own.
+            return None;
+        }
+        let ended = if windows.open() {
+            None
+        } else {
+            let on = self.on.clone();
+            self.reset();
+            self.say(&waits_line(&on));
+            let left = {
+                let waits = (self.watches_again, self.returns_within);
+                let leaving = leaves(&self.node, &on, &self.target, waits);
+                tokio::select! {
+                    () = windows.turns(true) => None,
+                    said = leaving => Some(said),
+                }
+            };
+            match left {
+                None => {
+                    self.say(&joins_line(&on));
+                    None
+                }
+                Some(said) => {
+                    self.say(&said);
+                    Some(0)
+                }
+            }
+        };
+        self.windows = Some(windows);
+        ended
+    }
+
+    /// Whether this join, its last window gone, is handed back to its
+    /// holder to be started again: its wake written, so that exiting
+    /// as a parked program does starts its command again at once
+    /// ([`hold::WAKE_SAID`]). Before it exits so it ends the words it
+    /// ran and what they started ([`hung_up`]). Started again, it
+    /// waits for a window. False where no wake is named or it can't
+    /// be written: the join then stays, as it did before.
+    fn hands_back(&mut self) -> bool {
+        let wake = std::env::var_os(hold::WAKE_SAID).filter(|wake| !wake.is_empty());
+        let written = wake.is_some_and(|wake| std::fs::write(wake, b"{}\n").is_ok());
+        if written {
+            // Whatever the node says of the session, this window is gone.
+            self.closes.push(hold::holder::PARKED);
+        }
+        written
+    }
 }
 
 impl Joining for Over {
@@ -519,13 +892,34 @@ impl Joining for Over {
                 "no words to join it by",
             ));
         };
+        let (program, arguments) = (program.clone(), arguments.to_vec());
+        if let Some(ended) = self.waits_for_a_window().await {
+            return Ok(ended);
+        }
         // Ctrl+C drops this join midway; SSH goes with it, so none is
         // left behind.
-        let ended = tokio::process::Command::new(program)
+        let mut joined = tokio::process::Command::new(program)
             .args(arguments)
             .kill_on_drop(true)
-            .status()
-            .await?;
+            .spawn()?;
+        let ended = match self.windows.take() {
+            None => joined.wait().await?,
+            Some(mut windows) => {
+                let ended = tokio::select! {
+                    ended = joined.wait() => Some(ended?),
+                    () = windows.turns(false) => None,
+                };
+                self.windows = Some(windows);
+                match ended {
+                    Some(ended) => ended,
+                    None if self.hands_back() => {
+                        hung_up(&mut joined).await;
+                        return Ok(hold::holder::PARKED);
+                    }
+                    None => joined.wait().await?,
+                }
+            }
+        };
         // A signal that ended it is said as a shell says one.
         Ok(ended
             .code()
@@ -1716,6 +2110,9 @@ mod tests {
             on: "skiff".to_owned(),
             target: Target::Held("5e55".to_owned()),
             closes: Vec::new(),
+            windows: None,
+            watches_again: Waits::default().most,
+            returns_within: Waits::default().most,
         };
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()

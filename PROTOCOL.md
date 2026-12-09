@@ -10274,7 +10274,41 @@ running, and nothing was left to say which they had been. A
 provider's program's words are served the same since then, `WORDS`
 being `PROGRAM run PLACE --` and the join there, so a `run` that ends
 255 is read as SSH's is, a way that dropped; served bare until then,
-they ran once. A session
+they ran once. Run as a holder's own program, as a session carried to
+another machine leaves it in its hold here, it joins only while a
+terminal is joined to that hold. It is so run where its holder named
+it the hold (`MYCELIUM_HELD`, in the folder of `MYCELIUM_PARKED`) and
+the hold's record names its parent as `holder` and says `joined`.
+While the record says `joined` 0 it runs no `WORDS`, having said `No
+window is open here, so this isn't joined on MACHINE until one is.`;
+it hears of a window by the record alone, whose folder it watches
+and never reads on a clock, then says `Joining it on MACHINE.` and
+runs them. When `joined` falls to 0 as they run it writes its wake
+(`MYCELIUM_WAKE`), hangs up its own process group, waits no more than
+2 seconds for `WORDS` to end, and exits 75, as a parked program that
+wakes itself does, so its holder starts it again at once and it waits
+again. The hang-up ends `WORDS` and what they started in that group,
+as a provider's program's own SSH: a holder's program leads a group
+and no terminal, so its exit alone would signal nobody; what left
+the group is not reached. Where no wake is named, or it can't be
+written, the join stays. While it waits it keeps one `Watch` of this
+node open, which is sent each change of every session the node lists.
+Once that says the session `ended` and not parked it says `TITLE has
+ended.` and exits 0. Once it lists the session no more, having listed
+it, and has not listed it again for 30 seconds, it says `TITLE is
+listed on MACHINE no more, so it is taken to have ended.` and exits
+0: a node also lists no more a session that runs on while its
+machine's node is replaced, until the session says its presence
+again, which it tries every 30 seconds at the least. A session that
+ended while no watch stood is never said to have left, and its join
+waits until a window opens. A watch that ends is asked again after 30 seconds, and
+a node that answers the ask otherwise is asked no more. The holder
+there counts each join as a terminal: on 9 December 2026 a session
+no terminal ever joined read as joined once it was carried, and as a
+window lost once its hold here ended. A record that says no `joined`
+of its own, whatever marks its joins left beside it, one not there
+within 2 seconds or that can't be read, and a join that is no child
+of the holder named, join as before. A session
 that runs among others in one pi host, whose presence says `hosted`
 (`host`, the host's own key, and `conversation`, the id that outlives
 the host's restarts), says its `host` and `conversation` too, and is
