@@ -378,3 +378,71 @@ fn a_guard_marks_every_disk_it_watches_when_it_starts_with_spent_builds_unjudged
         "every disk's upkeep judged its own, yet the builds were still kept as due"
     );
 }
+
+#[test]
+fn a_daemon_offers_scratch_as_found_until_a_forecast_s_pass_reaches_past_filling() {
+    // A filling disk's pass takes no scratch under a week unwritten, so
+    // its survey offers as found what it offered before: here its times
+    // are set back, which only a reading shows. The pass a forecast of
+    // nearly full sends takes it at a day, and its disk is still filling.
+    let _held = writes_a_share();
+    let home = on_shm();
+    let (workspace, _, aged) = crate::survey_spares::quest_at_work(&home.root);
+    let lab = aged(workspace.join("tmp/lab"), 2.0 * 86_400.0);
+    let (margin, free) = margin_and_free(&home.root);
+    let mut config = owned_trees(&home);
+    (config.bands.filling, config.bands.target) = (Size::Percent(100.0), Size::Percent(100.0));
+    config.bands.nearly_full = Size::Bytes(free - margin * 3);
+    let start = wall();
+    let mut guard = home.guard(config);
+    guard.step(&after(start, 0.0), &CALM).unwrap();
+    aged(lab.clone(), 10.0 * 86_400.0);
+    let later = 7.0 * 3_600.0;
+    guard.step(&after(start, later), &CALM).unwrap();
+    assert!(
+        lab.exists(),
+        "a filling disk's second survey dated again what its pass can't take"
+    );
+    // Two hundredths of the disk in two seconds fill the next in moments.
+    fill(&home.root.join("filler"), margin * 2);
+    guard.step(&after(start, later + 2.0), &CALM).unwrap();
+    let passes: Vec<_> = home
+        .journal()
+        .into_iter()
+        .filter(|line| line["event"] == "pass")
+        .map(|line| (line["band"].clone(), line["offered"].clone()))
+        .collect();
+    let pass = |band: &str| (serde_json::json!(band), serde_json::json!(1));
+    assert_eq!(
+        passes,
+        [pass("filling"), pass("filling"), pass("nearly-full")],
+        "a filling disk's two passes and a forecast's were offered other than a quest's \
+         scratch each"
+    );
+    assert!(
+        !lab.exists(),
+        "a forecast's pass was offered scratch as its disk's last survey found it"
+    );
+}
+
+#[test]
+fn a_clear_asked_for_dates_again_what_a_calm_disk_s_survey_offers_as_found() {
+    // A clear takes at six hours unwritten, as a critically full disk
+    // does, and what its disk's last survey found two days unwritten was
+    // written since: offered as found, it was kept as written since.
+    let home = Home::new();
+    let (workspace, _, aged) = crate::survey_spares::quest_at_work(&home.root);
+    let lab = aged(workspace.join("tmp/lab"), 2.0 * 86_400.0);
+    let start = wall();
+    let mut guard = home.guard(owned_trees(&home));
+    guard.step(&after(start, 0.0), &CALM).unwrap();
+    aged(lab.clone(), 7.0 * 3_600.0);
+    let asked = fs::canonicalize(&workspace).unwrap();
+    disk_guard::clears::ask(&home.root.join("state"), &asked, 0.0).unwrap();
+    guard.step(&after(start, 60.0), &CALM).unwrap();
+    assert!(
+        !lab.exists(),
+        "a clear left scratch seven hours unwritten: {:?}",
+        home.journal()
+    );
+}

@@ -252,6 +252,7 @@ impl Guard {
                     space: None,
                     rest,
                     backing: crate::pool::backed_by(path),
+                    reach: None,
                 }
             });
             seen.insert(device, watched);
@@ -413,6 +414,7 @@ impl Guard {
         if let Some((path, aimed)) = first {
             self.tell_passing(tick, &path, aimed.band, aimed.why);
         }
+        self.note_reaches(due);
         let (scan, offers, walked) = self.survey_whole(tick)?;
         Ok((scan, offers, Some(walked)))
     }
