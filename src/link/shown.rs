@@ -145,6 +145,16 @@ impl Shown {
         rows.filter(|row| !linked.contains(&row.machine)).count()
     }
 
+    /// How many sessions are told of on `machine` now, by any teller:
+    /// what a node that let its own link with `machine` rest dials it
+    /// again by, and reads nothing else from.
+    #[must_use]
+    pub fn on(&self, machine: &str) -> usize {
+        let told = self.told();
+        let rows = told.tellers.values().flat_map(|tells| tells.rows.values());
+        rows.filter(|row| row.machine == machine).count()
+    }
+
     /// The rows to list after `held`, the sessions the node on `here`
     /// holds: each a session no row before it named, on a machine that
     /// isn't `here`, that isn't among those `linked` gives nor tells

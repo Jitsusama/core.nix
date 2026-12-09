@@ -9532,7 +9532,8 @@ that names it. `weighs` names what the node weighed, by the names of
 of it moves, since with no session or program there nothing reads its
 copy; a carry asked back of the machine, a lend that goes through it,
 a program its node holds parked and the machine's own load are not
-weighed yet, and no link rests until they are. `says` is the whole in
+weighed yet, so no node is to be started letting links rest until
+they are. `says` is the whole in
 one line, which names what is not weighed yet. The reply is made apart
 from the node's one thread. `mycelium rests` prints it, and fails,
 printing no machine, as `mycelium business` does: where the node
@@ -9540,6 +9541,36 @@ refuses the word, where the answer names nothing in `weighs`, where
 `weighs` names what its own build reads none of, and where it names
 less than its own build weighs, as a node started on an older build
 does, saying to restart it.
+
+A node started with `--rests-links` acts on that judgement, and no
+other node does. It judges again each minute, and a machine whose
+`rests` was true at every look for ten minutes has its link let rest:
+each way in the node keeps to it drops its link and dials it no more,
+the machine is marked out of reach with no ending of its link counted,
+and it stays in the node's book. The log says so in one line, with
+why. Every judge of the node reads such a machine as any out of reach,
+so a rest is never evidence of anything. Only `Machines` answers it as
+`stopped`, since its link was dropped, by words that end `its link is
+let rest`: `mycelium machines` reads that as `rested`, and a balance
+counts the machine as one that runs still. The node names it in no
+`stands` it says, and keeps what a room tells of a session on it, as
+of a machine it links no longer. A machine at rest is dialled again,
+one line in the log saying why: before anything is asked of it over
+its link, a start, a run, a lend, a carry, a steer, an end, a take or
+how a take went, which waits up to 25 seconds for the link; as a
+start, a run or a carry names it, which waits as long; and at a look
+where the node holds a session there, a start, a run or a carry of its
+own names it, a room beside tells of a session on it, no room whose
+own link is kept names it in `stands`, it has rested an hour, or fewer
+than three rooms stand linked as ground, the one that rested longest
+first. So a session a machine at rest gains by a road that is not the
+node's, as a carry between two rooms brings one, is heard within a
+minute of a room beside telling of it, and a run there, which no room
+tells of another, within the hour. A row on its way to a rest that
+comes to be kept is said in the log with what keeps it. Nothing of a
+rest is kept across a start of the node, which dials every way it is
+given. Not dialled first yet: a machine a quest is shared with by
+name, which nothing is asked of over its link.
 
 A `Present` connection counts the process at its other end, as the
 kernel names it, present until the connection closes; then every session

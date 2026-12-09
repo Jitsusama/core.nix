@@ -28,7 +28,7 @@ use std::path::Path;
 use crate::builders::Builder;
 use crate::declared::Declared;
 use crate::disk::Band;
-use crate::facts::{Machine, Readiness, RunsBeside};
+use crate::facts::{Machine, Readiness, RunsBeside, Stopped};
 use crate::room::Limit;
 use crate::swarm::{GAP, Look, drawn_width, fit, padded, unmarked, wrapped};
 
@@ -175,7 +175,7 @@ pub fn one(machine: &Machine, look: &Look) -> String {
             look.when(&machine.measured_at).unwrap_or_default(),
         ),
     ];
-    let heading = unmarked(&format!("{}  {}", named(machine), state(machine.state)));
+    let heading = unmarked(&format!("{}  {}", named(machine), state(machine)));
     let mut out = fit(&heading, look.width);
     out.push('\n');
     out.push_str(&labelled(&lines, look));
@@ -320,7 +320,7 @@ fn columns(headings: &[&str], rows: &[Vec<String>], look: &Look) -> String {
 fn row(machine: &Machine, look: &Look) -> Vec<String> {
     vec![
         named(machine),
-        state(machine.state).to_owned(),
+        state(machine).to_owned(),
         machine.cpu.busy.map(percent).unwrap_or_default(),
         memory(machine),
         disk(machine),
@@ -651,11 +651,14 @@ fn worth_a_look(machine: &Machine, look: &Look) -> Vec<String> {
     worth.iter().map(|line| unmarked(line)).collect()
 }
 
-/// How `state` reads.
-fn state(state: Readiness) -> &'static str {
-    match state {
+/// How `machine`'s state reads: one whose link its node let rest as
+/// `rested`, which is neither lost nor stopped by anyone.
+fn state(machine: &Machine) -> &'static str {
+    let rests = || machine.stopped.as_ref().is_some_and(Stopped::rests);
+    match machine.state {
         Readiness::Ready => "ready",
         Readiness::Unreachable => "unreachable",
+        Readiness::Stopped if rests() => "rested",
         Readiness::Stopped => "stopped",
     }
 }

@@ -3024,6 +3024,7 @@ where
     redial_standing(&given.book, &given.providers, &store, &to_dial);
     let eases = given.eases.clone();
     let eases_onto = given.eases_onto.clone();
+    let rests = given.rests;
     // Asked before any task is spawned, so a store that can't tell its
     // changes leaves nothing running.
     let mut changes = store.changes()?;
@@ -3040,6 +3041,7 @@ where
     let sensing = tokio::spawn(shared.clone().gather_senses());
     let indexing = tokio::spawn(shared.clone().index_hyphae());
     let easing = eases.map(|eases| tokio::spawn(shared.clone().ease(eases, eases_onto)));
+    let resting = rests.map(|pace| tokio::spawn(shared.clone().rest_links(pace)));
     // Only where it serves workers, whose sessions reach the mesh's
     // messages through it: elsewhere the harness's own sweep tidies
     // them.
@@ -3205,9 +3207,9 @@ where
     feeding.abort();
     sensing.abort();
     indexing.abort();
-    // Neither the easing, the keeping of receptors nor the tidying of
-    // messages outlives the node.
-    for task in [&easing, &keeping_receptors, &tidying]
+    // Neither the easing, the resting of links, the keeping of
+    // receptors nor the tidying of messages outlives the node.
+    for task in [&easing, &resting, &keeping_receptors, &tidying]
         .into_iter()
         .flatten()
     {
@@ -3275,6 +3277,15 @@ impl Whose {
             Self::Given(named) => named.write(),
         }
     }
+
+    /// Waits until what named the machine no longer does: never, for
+    /// one this node made.
+    async fn unnamed(&self) {
+        match self {
+            Self::Made => std::future::pending().await,
+            Self::Given(named) => named.unnamed().await,
+        }
+    }
 }
 
 /// The refusal a way in described as `described` said, where it counts:
@@ -3294,33 +3305,92 @@ fn refusal<'a>(described: &str, said: Option<&'a refused::Said>, unheard: bool) 
     None
 }
 
-/// Marks `machine` out of reach as of `at`, in milliseconds, as the
-/// link this node kept with it is let rest, and says which it did: a
-/// stand-in that does nothing yet.
-fn rest_marked(store: &impl Store, machine: &str, at: i64) -> &'static str {
-    drop((store.machines(), machine.len(), at));
-    todo!()
-}
-
 /// Keeps a link up as [`linking`] does, and for a machine the node was
 /// given, until what named it no longer does, as when its line is taken
 /// out of the links file.
+///
+/// Where the node lets the machine's link rest
+/// ([`link::at_rest::AtRest`]), the link is dropped, and dialled
+/// again only once something has it dialled: the first way to drop
+/// it marks the machine out of reach, with no ending counted, so a
+/// rest reads as no drop, and says so in one line. A way that keeps
+/// no machine's name never rests.
 async fn keep_linked(
+    dial: Arc<impl Dial>,
+    store: impl Store,
+    membership: impl Membership + Clone,
+    carries: (Option<Places>, Starting, Refusals),
+    whose: Whose,
+    kept: impl Fn() -> bool + Clone,
+) -> Linked {
+    let at_rest = carries.2.at_rest.clone();
+    loop {
+        let up = keep_up(
+            Arc::clone(&dial),
+            store.clone(),
+            membership.clone(),
+            carries.clone(),
+            &whose,
+            kept.clone(),
+        );
+        let machine = tokio::select! {
+            linked = up => return linked,
+            machine = at_rest.down(|| dial.machine()) => machine,
+        };
+        let at = jiff::Timestamp::now();
+        if let Some(rest) = at_rest.taken(&machine, at.as_second()) {
+            let marked = rest_marked(&store, &machine, at.as_millisecond());
+            said!(
+                "{machine}'s link is let rest: {}; {marked}, and it is dialled again before \
+                 anything is asked of it",
+                rest.why
+            );
+        }
+        tokio::select! {
+            () = at_rest.up(&machine) => {}
+            // Its rest goes with what named it, and the link's own
+            // ending says the rest.
+            () = whose.unnamed() => drop(at_rest.forget(&machine)),
+        }
+    }
+}
+
+/// Marks `machine` out of reach as of `at`, in milliseconds, as the
+/// link this node kept with it is let rest, and says which it did:
+/// with no ending counted ([`Store::mark_ended`]), since a rest is no
+/// drop, and only where no other link holds the machine's claim,
+/// whose link it is to mark.
+fn rest_marked(store: &impl Store, machine: &str, at: i64) -> &'static str {
+    match store.claim(machine) {
+        Ok(Some(_claim)) => {
+            store::out_of_reach(store, machine, at, Some(at));
+            "it reads out of reach, with no ending counted"
+        }
+        Ok(None) => "another link holds it still",
+        Err(error) => {
+            said!("couldn't claim {machine} to mark it out of reach: {error}");
+            "it was not marked out of reach"
+        }
+    }
+}
+
+/// Keeps a link up as [`keep_linked`] says, but for a rest.
+async fn keep_up(
     dial: Arc<impl Dial>,
     store: impl Store,
     membership: impl Membership,
     carries: (Option<Places>, Starting, Refusals),
-    whose: Whose,
+    whose: &Whose,
     kept: impl Fn() -> bool,
 ) -> Linked {
-    let Whose::Given(named) = &whose else {
-        return linking(dial, store, membership, carries, &whose, kept).await;
+    let Whose::Given(named) = whose else {
+        return linking(dial, store, membership, carries, whose, kept).await;
     };
     let (named, described) = (named.clone(), dial.describe());
     let (ending, marking) = (Arc::clone(&dial), store.clone());
     let resting = carries.2.clone();
     tokio::select! {
-        linked = linking(dial, store, membership, carries, &whose, kept) => linked,
+        linked = linking(dial, store, membership, carries, whose, kept) => linked,
         () = named.unnamed() => {
             said!("nothing names {described} now, so its link ends");
             // What its way in said that rested it goes with what named
@@ -8630,7 +8700,7 @@ impl<S: Store> Shared<S> {
         let hyphae = Arc::new(hyphae::Hyphae::at(quests.clone()));
         // Told its realm, so it builds the words that join what another
         // machine starts for it itself and takes none from that machine.
-        let asks = Asks::in_realm(&hello.realm);
+        let asks = Asks::in_realm(&hello.realm).resting(refusals.at_rest.clone());
         let shared = Self {
             run: given::Run::now(),
             holds: refusals.holds.clone(),
@@ -12432,8 +12502,33 @@ impl<S: Store> Shared<S> {
                 one.stopped = None;
             }
             self.as_held_off(one);
+            self.as_at_rest(one);
         }
         machines
+    }
+
+    /// `one`, a machine out of reach, said stopped where this node let
+    /// its link rest ([`rested`]), on the node's own word and since
+    /// the link was dropped, so a list reads it rested and not lost
+    /// ([`facts::Stopped::rests`]). As with one that holds this
+    /// machine off, the node's own readers don't read it so: its
+    /// record isn't touched, and every judge reads a machine out of
+    /// reach.
+    fn as_at_rest(&self, one: &mut facts::Machine) {
+        if one.state != Readiness::Unreachable {
+            return;
+        }
+        let Some(rest) = self.at_rest.of_machine(&one.name) else {
+            return;
+        };
+        let said = jiff::Timestamp::now().as_second();
+        let by = format!("{}; {}", rest.why, link::at_rest::SAID);
+        one.state = Readiness::Stopped;
+        one.stopped = Some(facts::Stopped {
+            since: rest.since,
+            said,
+            by,
+        });
     }
 
     /// Puts `one` out of reach, its stop dropped, where it reads stopped
@@ -12543,7 +12638,7 @@ impl<S: Store> Shared<S> {
         let since = redial_since();
         let others = self.others();
         let Some(machine) = redial_awaited(work, &self.machine, &others, |name| {
-            self.store.endings(name, since) > 0
+            self.store.endings(name, since) > 0 || self.at_rest.dial(name, "a start names it")
         }) else {
             return;
         };
@@ -13028,6 +13123,19 @@ impl<S: Store> Shared<S> {
     /// [`Self::rests`] as of `now`.
     fn rests_at(&self, now: jiff::Timestamp) -> crate::wire::Rests {
         let claimed = self.store.claimed_here();
+        let linked = self.seen_on(&claimed, &claimed, now);
+        rests::of(&linked, &self.others(), now)
+    }
+
+    /// What the node itself has of each of `machines` as of `now`,
+    /// `claimed` being those its own process links: what a link would
+    /// rest by, and what a machine at rest is dialled again by.
+    fn seen_on(
+        &self,
+        machines: &std::collections::BTreeSet<String>,
+        claimed: &std::collections::BTreeSet<String>,
+        now: jiff::Timestamp,
+    ) -> BTreeMap<String, rests::Seen> {
         let (out, marks) = (
             self.carries_out(),
             rests::Marks::read(self.shares.as_deref()),
@@ -13035,22 +13143,21 @@ impl<S: Store> Shared<S> {
         let (held, starting) = {
             let inner = self.lock();
             let placed = |machine: &&String| inner.starts.placed_on(machine, now);
-            let starting: Vec<&String> = claimed.iter().filter(placed).collect();
+            let starting: Vec<&String> = machines.iter().filter(placed).collect();
             (business::counted(inner.state.each_session()), starting)
         };
         let seen = |machine: &String| {
             let seen = rests::Seen {
                 worker: self.store.is_worker(machine),
                 held: held.get(machine).copied().unwrap_or_default(),
-                tells: self.shown.told_by(machine, &claimed),
+                tells: self.shown.told_by(machine, claimed),
                 starting: starting.contains(&machine),
                 handed: self.demand.runs_on(machine),
                 carried: out.contains(machine) || marks.name(machine),
             };
             (machine.clone(), seen)
         };
-        let linked = claimed.iter().map(seen).collect();
-        rests::of(&linked, &self.others(), now)
+        machines.iter().map(seen).collect()
     }
 
     fn answer(&self, request: Request) -> Reply {
@@ -13678,6 +13785,9 @@ impl<S: Store> Shared<S> {
         })
         .await
         .map_err(|error| format!("who asks couldn't be told: {error}"))??;
+        // One whose link this node let rest is dialled before it is
+        // carried to.
+        self.dialled(to, "a carry names it").await;
         let sessions = self.lock().state.sessions();
         let from = crate::carry::runs_on(&sessions, quest)?;
         if from != self.machine {
@@ -24754,7 +24864,7 @@ impl<S: Store> Shared<S> {
     /// Whether `made`'s link keeps it as its work hands over, as
     /// [`demand::kept_past_handover`] judges it each time, by whether it
     /// is a room then.
-    fn kept_past_handover(&self, made: &Made) -> impl Fn() -> bool + Send + 'static {
+    fn kept_past_handover(&self, made: &Made) -> impl Fn() -> bool + Clone + Send + 'static {
         let (book, machine, until) = (self.book.clone(), made.machine.clone(), made.until);
         move || {
             let room = book.agent_rooms().contains(&machine);
@@ -25100,8 +25210,10 @@ impl<S: Store> Shared<S> {
         }
         let since = redial_since();
         let others = self.others();
+        // One whose link this node let rest is dialled as the start is
+        // asked, and waited for as one that dropped lately is.
         let awaited = redial_awaited(work, &self.machine, &others, |name| {
-            self.store.endings(name, since) > 0
+            self.store.endings(name, since) > 0 || self.at_rest.of_machine(name).is_some()
         });
         let answered = awaiting_redial(placement.clone(), awaited);
         // The placement kept in the log is what the work missed; the
@@ -26410,6 +26522,9 @@ async fn hand_on_run<S: Store>(
     mut lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
     mut writing: tokio::net::unix::OwnedWriteHalf,
 ) {
+    // A machine it names whose link this node let rest is dialled
+    // before the run is placed.
+    shared.dialled_for(&asked.work, "a run names it").await;
     let (machine, mut said) = match shared.run(asked).await {
         Ok(running) => running,
         Err(why) => {

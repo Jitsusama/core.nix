@@ -1065,7 +1065,8 @@ where
 /// Since when, and on whose word, a machine reads [`Readiness::Stopped`]:
 /// its provider's, said by the way in to it, or, in what a node
 /// answers of a machine out of reach, that machine's own that it holds
-/// the node's off for a while ([`Stopped::holds_off`]).
+/// the node's off for a while ([`Stopped::holds_off`]), or the node's
+/// own that it let the machine's link rest ([`Stopped::rests`]).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Stopped {
     /// When it was first said stopped, in whole seconds since the epoch,
@@ -1096,17 +1097,21 @@ impl Stopped {
     }
 
     /// Whether this is a machine whose link the node that answers let
-    /// rest: a stand-in that says nothing yet.
+    /// rest, by the words that end what it is said stopped by
+    /// ([`crate::link::at_rest::SAID`]): nothing was on it, it runs
+    /// still, and the node dials it again before anything is asked
+    /// of it.
     #[must_use]
     pub fn rests(&self) -> bool {
-        todo!()
+        self.by.ends_with(crate::link::at_rest::SAID)
     }
 
-    /// Whether the machine runs still, though it reads stopped: a
-    /// stand-in that says nothing yet.
+    /// Whether the machine runs still, though it reads stopped: it
+    /// holds the node's own off for a while, or the node let its
+    /// link rest.
     #[must_use]
     pub fn runs_still(&self) -> bool {
-        todo!()
+        self.holds_off() || self.rests()
     }
 }
 

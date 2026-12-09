@@ -84,14 +84,25 @@ impl AtRest {
     /// Asks that `machine`'s link rest, saying `why`: false of one
     /// asked already or at rest, whose first why stands.
     pub fn ask(&self, machine: &str, why: &str) -> bool {
-        todo!()
+        let mut of = self.of();
+        if of.asked.contains_key(machine) || of.resting.contains_key(machine) {
+            return false;
+        }
+        of.asked.insert(machine.to_owned(), why.to_owned());
+        drop(of);
+        self.0.moved.notify_waiters();
+        true
     }
 
     /// Takes the rest asked of `machine`, as its link is dropped at
     /// `since`: the rest, for the first way to take it, which marks
     /// and says it; none for any other, and where none was asked.
     pub fn taken(&self, machine: &str, since: i64) -> Option<Rest> {
-        todo!()
+        let mut of = self.of();
+        let why = of.asked.remove(machine)?;
+        let rest = Rest { since, why };
+        of.resting.insert(machine.to_owned(), rest.clone());
+        Some(rest)
     }
 
     /// Has `machine` dialled again, saying `why` in the one line the
@@ -99,41 +110,75 @@ impl AtRest {
     /// link waits for it. A rest asked that no way took yet is taken
     /// back unsaid: nothing was dropped for it.
     pub fn dial(&self, machine: &str, why: &str) -> bool {
-        todo!()
+        let rested = self.forget(machine);
+        if rested {
+            said!("{machine}'s link, let rest, is dialled again: {why}");
+        }
+        rested
     }
 
     /// Forgets `machine`'s rest, and one asked of it, saying nothing:
     /// whether it was at rest.
     pub fn forget(&self, machine: &str) -> bool {
-        todo!()
+        let mut of = self.of();
+        let asked = of.asked.remove(machine).is_some();
+        let rested = of.resting.remove(machine).is_some();
+        drop(of);
+        if asked || rested {
+            self.0.moved.notify_waiters();
+        }
+        rested
     }
 
     /// `machine`'s rest, where it is at rest.
     pub fn of_machine(&self, machine: &str) -> Option<Rest> {
-        todo!()
+        self.of().resting.get(machine).cloned()
     }
 
     /// Each machine at rest, by name.
     pub fn all(&self) -> Vec<(String, Rest)> {
-        todo!()
+        let of = self.of();
+        of.resting
+            .iter()
+            .map(|(machine, rest)| (machine.clone(), rest.clone()))
+            .collect()
     }
 
     /// Whether `machine`'s link is to be down: its rest is asked, or
     /// it is at rest.
     fn is_down(&self, machine: &str) -> bool {
-        todo!()
+        let of = self.of();
+        of.asked.contains_key(machine) || of.resting.contains_key(machine)
     }
 
     /// Waits until the machine a way reaches, as `machine` names it
     /// at each look, is to be down, and names it: never, of a way
     /// that keeps no machine's name.
     pub async fn down(&self, machine: impl Fn() -> Option<String>) -> String {
-        todo!()
+        loop {
+            // Listening before it looks, so an ask between the look
+            // and the wait isn't missed.
+            let moved = self.0.moved.notified();
+            tokio::pin!(moved);
+            moved.as_mut().enable();
+            if let Some(machine) = machine().filter(|machine| self.is_down(machine)) {
+                return machine;
+            }
+            moved.await;
+        }
     }
 
     /// Waits until `machine` is dialled again.
     pub async fn up(&self, machine: &str) {
-        todo!()
+        loop {
+            let moved = self.0.moved.notified();
+            tokio::pin!(moved);
+            moved.as_mut().enable();
+            if !self.is_down(machine) {
+                return;
+            }
+            moved.await;
+        }
     }
 
     fn of(&self) -> MutexGuard<'_, Of> {

@@ -234,7 +234,8 @@ pub struct Load {
     /// machine someone stopped is, so it is told from one out of
     /// reach: its provider's own words, kept as [`why_kept`] keeps a
     /// why, and empty where it said no more. Never said of one that
-    /// holds the node's own off for a while ([`Stopped::holds_off`]),
+    /// holds the node's own off for a while, nor of one whose link
+    /// the node let rest ([`Stopped::runs_still`]),
     /// which runs still and reads as out of reach, as the machines
     /// that cost money count it ([`Paid::stopped`]). Left out where it
     /// isn't stopped, so a row kept before it was said reads so.
@@ -506,7 +507,7 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
         .ok()
         .map(|measured| now.duration_since(measured).as_secs());
     let said = machine.stopped.as_ref();
-    let stopped = (machine.state == Readiness::Stopped && !said.is_some_and(Stopped::holds_off))
+    let stopped = (machine.state == Readiness::Stopped && !said.is_some_and(Stopped::runs_still))
         .then(|| why_kept(said.map_or("", |said| said.by.as_str())));
     Load {
         machine: machine.name.clone(),
