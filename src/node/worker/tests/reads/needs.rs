@@ -563,9 +563,9 @@ async fn a_name_a_far_session_lists_takes_no_talk_from_a_cell_of_the_rooms_own()
     room.store.start_here("01c3", eases, true);
     room.store
         .start_elsewhere("0e11", "kestrel", hubbing("0e11", "KELP01"));
-    // Sessions are read by id: one whose id comes before the room's
-    // own cell's lists the cell's second name, and one whose id comes
-    // after lists its first.
+    // Whatever their ids, since this machine's sessions are read
+    // first: one whose id comes before the room's own cell's lists
+    // the cell's second name, and one whose id comes after its first.
     for (session, own, listed) in [("00a1", "FAR001", "EASES2"), ("0e14", "FAR002", "EASES1")] {
         let mut far = presence(session, own);
         far["addresses"] = json!([own, listed]);

@@ -11205,17 +11205,25 @@ impl<S: Store> Shared<S> {
 
     /// Each name a cell goes by, by that name, as its ties name it: each
     /// session's addresses its own, and a session that arrived as the
-    /// cell it brought. This machine's sessions are read first and
-    /// whole, so a name one of them goes by or lists is no other
-    /// machine's session's to take, by its own address or a listed one.
+    /// cell it brought. The fold follows the hubs ([`hub::one_each`]):
+    /// this machine's own addresses come first, then the names its
+    /// holders list, then the own addresses of sessions elsewhere,
+    /// then every other listed name, this machine's first. So no
+    /// session elsewhere takes a name a holder here goes by or lists,
+    /// and none here that holds no subject takes the own address of a
+    /// cell elsewhere, which stands among a subject's fits all the
+    /// same and would read as never heard.
     fn who(&self) -> woven::Who {
         let inner = self.lock();
         let here = |session: &&Session| session.machine == self.machine;
-        let mut aliases = tie::aliases(inner.state.each_session().filter(here));
-        let far = inner.state.each_session().filter(|session| !here(session));
-        tie::aliases_beneath(&mut aliases, far);
-        // A cell brought is a fact of a session that arrived here.
-        let own = inner.state.each_session().filter(here);
+        let (own, far): (Vec<&Session>, Vec<&Session>) = inner.state.each_session().partition(here);
+        let (holders, others): (Vec<&Session>, Vec<&Session>) =
+            own.iter().copied().partition(|session| hub::holds(session));
+        let mut aliases = woven::Who::new();
+        tie::lay_own(&mut aliases, own.iter().copied());
+        tie::fold_listed(&mut aliases, holders);
+        tie::lay_own(&mut aliases, far.iter().copied());
+        tie::fold_listed(&mut aliases, others.into_iter().chain(far));
         self.arrivals.alias(own, &mut aliases);
         aliases
     }

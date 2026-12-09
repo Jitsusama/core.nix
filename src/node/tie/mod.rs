@@ -176,33 +176,40 @@ pub(super) fn faded(since: i64) -> f64 {
 /// a presence lists what it likes, and one listing another cell's
 /// name would have that cell's talk told as its own.
 pub fn aliases<'a>(sessions: impl IntoIterator<Item = &'a Session>) -> HashMap<String, String> {
+    let sessions: Vec<&Session> = sessions.into_iter().collect();
     let mut aliases = HashMap::new();
-    aliases_beneath(&mut aliases, sessions);
+    lay_own(&mut aliases, sessions.iter().copied());
+    fold_listed(&mut aliases, sessions);
     aliases
 }
 
-/// `aliases` with the names of `sessions` laid beneath what it holds,
-/// as [`aliases`] reads them: a name it holds stays whose it is. So
-/// the sessions a node reads first keep every name of theirs, an own
-/// address and a listed one alike, from those it reads after, and one
-/// of those whose own address is such a name has no name folded to
-/// it.
-pub fn aliases_beneath<'a>(
+/// Lays the own address of each of `sessions` in `aliases`, naming
+/// itself, where no name there is it yet: a name `aliases` holds
+/// stays whose it is. So a node lays in turn whose names come first,
+/// as [`fold_listed`] lets it for the names they list.
+pub fn lay_own<'a>(
     aliases: &mut HashMap<String, String>,
     sessions: impl IntoIterator<Item = &'a Session>,
 ) {
-    let named: Vec<(String, &Session)> = sessions
-        .into_iter()
-        .filter(|session| forage::is_address(&session.address))
-        .map(|session| (session.address.to_ascii_uppercase(), session))
-        .collect();
-    for (address, _) in &named {
-        aliases
-            .entry(address.clone())
-            .or_insert_with(|| address.clone());
+    for session in sessions {
+        if forage::is_address(&session.address) {
+            let address = session.address.to_ascii_uppercase();
+            aliases.entry(address.clone()).or_insert(address);
+        }
     }
-    for (address, session) in named {
-        // Its own address is another's name: it names no cell here.
+}
+
+/// Folds each name `sessions` list to its session's own address in
+/// `aliases`, where no name there is it yet, as `sessions` come. A
+/// session whose own address `aliases` gives to another, or not at
+/// all, is passed over: it names no cell, so no name it lists is
+/// folded to it.
+pub fn fold_listed<'a>(
+    aliases: &mut HashMap<String, String>,
+    sessions: impl IntoIterator<Item = &'a Session>,
+) {
+    for session in sessions {
+        let address = session.address.to_ascii_uppercase();
         if aliases.get(&address) != Some(&address) {
             continue;
         }
