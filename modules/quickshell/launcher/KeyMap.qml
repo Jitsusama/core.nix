@@ -251,22 +251,31 @@ Provider {
         openedOver(provider.launcher?.cameFrom() ?? null);
     }
 
-    // As it opens over `window`, or over none: said by the launcher too as
-    // the shell warms, for each kind of window open then, so Shortcuts is
-    // kept ahead of its first chord over each (Launcher.qml's warmOver).
+    // As it opens over `window`, or over none.
     function openedOver(window) {
         const now = KeyLayers.over(window?.app_id ?? "", window?.title ?? "", Theme.glyph.portal);
         if (now.length !== leads.length || now.some((name, at) => name !== leads[at]))
             leads = now;
     }
 
-    // As the launcher closes: the desktop's lead again. Said by the launcher
-    // too once it has kept Shortcuts over a window as the shell warms
-    // (warmOver), which told it that window with no launcher open to close:
-    // left so, the shell's first opening ranked that window's keys first
-    // from home, whatever was in front by then.
+    // As the launcher closes: the desktop's lead again.
     function shut() {
         leads = ["desktop"];
+    }
+
+    // As over `window`, or over none, only while `then` runs, and as a close
+    // leaves it after, whatever `then` did: how the launcher keeps Shortcuts
+    // ahead of its first chord over each kind of window open as the shell
+    // warms (Launcher.qml's warmOver), with no launcher open to close. Told
+    // the window and left so, the shell's first opening ranked that
+    // window's keys first from home, whatever was in front by then.
+    function whileOver(window, then) {
+        openedOver(window);
+        try {
+            then();
+        } finally {
+            shut();
+        }
     }
 
     // What its rows follow of the window the launcher opens over, the layers

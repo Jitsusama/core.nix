@@ -13807,7 +13807,7 @@ Scope {
         // whole warm pass threw at this turn and home was never kept.
         return [...new Set(Shortcuts.actions.map(action => action.opens))].reduce((all, name) => {
             const source = collections.find(one => one.settings.name === name);
-            if (typeof source?.keptOver !== "function" || typeof source.openedOver !== "function")
+            if (typeof source?.keptOver !== "function" || typeof source.whileOver !== "function")
                 return all;
             return all.concat(Wanted.oversAhead(windows, front, window => source.keptOver(window),
                 keptOverMost).map(one => ({ name: name, window: one.window, under: one.under })));
@@ -13818,40 +13818,36 @@ Scope {
     // its source told the window, its rows listed whole, and the part it
     // leads into held as a step with its rows listed, as intoWhole's step
     // in leaves them, but stepping into none, since a step in is timed,
-    // counted as a look and may teach what was typed (enter). Says whether
-    // it kept it: not where an opening since the shell started kept it
-    // over that already, which is the newer (as warmPlace steps aside),
-    // nor where it threw. Its source is left as a close leaves it, since
-    // no launcher was open to close (KeyMap.qml's shut).
+    // counted as a look and may teach what was typed (enter). Its source
+    // is over the window only while it's kept (KeyMap.qml's whileOver).
+    // Says whether the place is held over that now, which keepPlace alone
+    // decides: it keeps none whose steps can't be kept, and a throw keeps
+    // none.
     function warmOver(one) {
         const source = collections.find(each => each.settings.name === one.name);
-        if (Object.keys(placesKeptOver[one.name] ?? {}).includes(one.under))
-            return false;
         unhold(`warming was keeping ${one.name}`);
         keeping = true;
         try {
-            source.openedOver(one.window);
-            held = [placeStep(source)];
-            restart("");
-            const lead = source.leading ? source.leading() : null;
-            if (lead) {
-                const into = inside(lead, asThing(lead, collecting), {});
-                held = held.concat([Object.assign(here(),
-                    { key: steadyId(lead), row: lead, rows: into ?? [] })]);
-                restart(lead.words?.() ?? "");
-            }
-            homeDepth = held.length;
-            keepPlace(one.name, one.under);
-            return true;
+            source.whileOver(one.window, () => {
+                held = [placeStep(source)];
+                restart("");
+                const lead = source.leading ? source.leading() : null;
+                if (lead) {
+                    const into = inside(lead, asThing(lead, collecting), {});
+                    held = held.concat([Object.assign(here(),
+                        { key: steadyId(lead), row: lead, rows: into ?? [] })]);
+                    restart(lead.words?.() ?? "");
+                }
+                homeDepth = held.length;
+                keepPlace(one.name, one.under);
+            });
         } catch (thrown) {
             console.warn(`launcher: ${one.name} wasn't kept over ${one.under} as the shell`
                 + ` started: ${thrown}`);
-            return false;
         } finally {
             keeping = false;
-            if (typeof source?.shut === "function")
-                source.shut();
         }
+        return Object.keys(placesKeptOver[one.name] ?? {}).includes(one.under);
     }
 
     // Whether the opening began from what was kept, and what filled it in:

@@ -371,15 +371,27 @@ ShellRoot {
             expect("closed, the desktop's again", map.leading() === null
                 && names(map.everything())[0] === "Desktop", names(map.everything()).join(", "));
             opener.open = true;
-            // Told a window with no launcher open to close, as the shell
-            // warms, it's put back as a close leaves it by being told so.
-            map.openedOver({ app_id: "kitty", title: "~" });
-            const ledOver = map.leading()?.name ?? "";
-            map.shut();
-            expect("told a window while shut, then told it's shut, the desktop's again",
-                ledOver === "Terminal" && map.leading() === null
-                    && names(map.everything())[0] === "Desktop",
-                [ledOver, names(map.everything()).join(", ")].join(" | "));
+            // With no launcher open to close, as the shell warms, it's over
+            // a window only while what's given runs, though that throws.
+            opener.open = false;
+            const ledOver = [];
+            map.whileOver({ app_id: "kitty", title: "~" },
+                () => ledOver.push(map.leading()?.name ?? ""));
+            ledOver.push(map.leading()?.name ?? "");
+            try {
+                map.whileOver({ app_id: "kitty", title: "~" }, () => {
+                    ledOver.push(map.leading()?.name ?? "");
+                    throw new Error("planted");
+                });
+            } catch (planted) {
+                ledOver.push(planted.message);
+            }
+            ledOver.push(map.leading()?.name ?? "", names(map.everything())[0]);
+            opener.open = true;
+            expect("over a window only while what's given runs, the desktop's after, though"
+                + " it threw",
+                ledOver.join(" | ") === "Terminal |  | Terminal | planted |  | Desktop",
+                ledOver.join(" | "));
 
             const lock = map.search("lock the screen").rows[0];
             lock.run();

@@ -2054,22 +2054,19 @@ def test_shortcuts_gone_back_over_a_window_it_was_kept_over_is_drawn_as_kept(she
     pressed over a terminal, another program and the terminal again it opened whole each time,
     60 ms to its frame on Joel's against 12 drawn as kept (2026-12-09). The window focused is
     the one the launcher opens over, and the path says whose keys it opened on. Over the
-    other program, whose keys are the desktop's alone, it's drawn as kept too, since it's
-    kept ahead over the bare desktop as the shell warms.
+    other program, whose keys are the desktop's alone, it may be drawn as kept too, since
+    it's kept ahead over the bare desktop as the shell warms; the case that starts a shell
+    of its own holds that.
     """
     terminal = shell.opened("Curlew Notes", app="kitty")
     other: Json | None = None
     try:
         _, on_terminal = into_shortcuts(shell)
         other = shell.opened("Whimbrel Notes", app="plover")
-        between, on_other = into_shortcuts(shell)
+        _, on_other = into_shortcuts(shell)
         assert on_other != on_terminal, (
             f"over another program it opened where the terminal's had, {on_other}, so the two"
             " windows' keys aren't told apart and going back shows nothing"
-        )
-        assert between.get("kept"), (
-            "over a program with the desktop's keys alone, Shortcuts was made whole, though"
-            f" kept ahead over the bare desktop: {between}\n{shell.tail()}"
         )
         shell.close(other)
         other = None
@@ -2088,16 +2085,15 @@ def test_shortcuts_gone_back_over_a_window_it_was_kept_over_is_drawn_as_kept(she
 
 
 def kept_ahead_said(shell: Shell) -> list[str]:
-    """Give what the shell last said it kept ahead as it started, sorted, or nothing.
+    """Give what the shell running now said it kept ahead as it started, sorted, or nothing.
 
-    Sorted, since which is kept last follows the window in front, which niri may tell the
-    shell either side of its warming.
+    Read from where this shell's log began, since the log holds every shell's before it, and
+    one that said nothing would be answered for by an earlier one's line. Sorted, since which
+    is kept last follows the window in front, which niri may tell the shell either side of
+    its warming.
     """
-    said = [
-        line
-        for line in shell.log.read_text(errors="replace").splitlines()
-        if "kept ahead as the shell started: " in line
-    ]
+    since = shell.log.read_bytes()[shell.launched :].decode(errors="replace")
+    said = [line for line in since.splitlines() if "kept ahead as the shell started: " in line]
     if not said:
         return []
     return sorted(said[-1].split("kept ahead as the shell started: ")[1].split(", "))
@@ -2129,6 +2125,8 @@ def test_a_shells_first_shortcuts_is_drawn_as_kept_over_what_was_open_as_it_warm
     terminal = shell.opened("Dunlin Notes", app="kitty")
     shut = False
     try:
+        # Only it open as the shell warms: a window the case before closed may still be listed.
+        shell.launcher_until(lambda _: len(shell.windows()) == 1)
         shell.restart()
         shell.unshared()
         launcher_on_niri.warmed(shell)
@@ -2166,10 +2164,13 @@ def test_shortcuts_over_a_kind_of_window_opened_since_the_shell_warmed_is_whole_
 ) -> None:
     """Shortcuts over a kind of window not open as the shell warmed is made whole, then kept.
 
-    Only the kinds open as the shell warms are kept ahead, with the bare desktop's, so the
-    first press over another kind makes it whole, as every first press did before, and the
-    next over it draws what that one kept.
+    Only the kinds open as the shell warms are kept ahead, with the bare desktop's. So over a
+    program whose keys are the desktop's alone the first press draws what was kept ahead; and
+    over another kind it makes it whole, as every first press did before, and the next over
+    it draws what that one kept.
     """
+    # None open as the shell warms: a window the case before closed may still be listed.
+    shell.launcher_until(lambda _: not shell.windows())
     shell.restart()
     shell.unshared()
     launcher_on_niri.warmed(shell)
@@ -2177,12 +2178,21 @@ def test_shortcuts_over_a_kind_of_window_opened_since_the_shell_warmed_is_whole_
     assert ahead == ['shortcuts over "desktop"'], (
         f"over no window, the shell said it kept ahead {ahead}\n{shell.tail()}"
     )
+    plain = shell.opened("Whimbrel Notes", app="plover")
+    try:
+        over_plain, _ = into_shortcuts(shell)
+        assert over_plain.get("kept"), (
+            "over a program with the desktop's keys alone, Shortcuts was made whole, though"
+            f" kept ahead over the bare desktop: {over_plain}\n{shell.tail()}"
+        )
+    finally:
+        shell.close(plain)
     player = shell.opened("Godwit Notes", app="mpv")
     try:
         first, on_player = into_shortcuts(shell)
         assert not first.get("kept"), (
             f"over a kind of window opened since the shell warmed, on {on_player}, Shortcuts"
-            f" was drawn as kept, so of another window's keys: {first}"
+            f" was drawn as kept, though nothing had kept it over that kind: {first}"
         )
         again, back = into_shortcuts(shell)
         assert back == on_player, f"pressed again over the player it opened on {back}"
