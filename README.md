@@ -430,3 +430,12 @@ for the chosen row and `V` then `y` for a run of them, each as
 it reads. From the kept check as it stands at that commit, run
 once. Its own README has the table, the keys and what the run
 doesn't show.
+
+## names-the-cell-1
+
+Core's branch `jitsusama/portal-names-the-cell` at 889269ca2495:
+a cell's name stands large over its screen for a second and a
+half as a window comes to show it, and is gone with no key
+pressed. From the kept check as it stands at that commit, run
+once. Its own README has the table, the keys and what the run
+doesn't show.
