@@ -31218,6 +31218,25 @@ esac
         );
     }
 
+    // What a holder counts of the terminals joined to it moves as
+    // windows join and leave, so a reader keys nothing lasting on it.
+    #[tokio::test]
+    async fn hello_names_what_a_holder_counts_joined_among_what_changes_while_a_record_lives() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let (_stop, _node) = alone(&store, "skiff", &socket);
+        let (_client, hello) = Speaking::hello(&socket).await;
+        for kind in ["cell", "session"] {
+            let live = hello["kinds"][kind]["live"].as_array();
+            let live = live.expect("its live fields");
+            assert!(
+                ["joined", "unjoined_since"].map(|field| live.contains(&json!(field))) == [true; 2],
+                "in a {kind}'s record: {hello}"
+            );
+        }
+    }
+
     #[tokio::test]
     async fn a_client_opening_with_hello_is_answered_in_the_daemon_interface() {
         let dir = tempfile::tempdir().expect("a temporary folder");

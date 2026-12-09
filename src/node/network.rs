@@ -549,6 +549,9 @@ mod tests {
     /// apart: by REEF01, which says the first of each, REEF03 the
     /// second, REEF04 a quest's title, a pause and a maker it goes by
     /// itself, and REEF06 a park said only by its presence elsewhere.
+    /// REEF03 is held, and says what its holder counts joined (Joel, 9
+    /// December 2026: sessions that lost their windows were marked by
+    /// nothing).
     fn reefs() -> Vec<Session> {
         let reef = |address: &str, more: Value| -> Session {
             let mut said = json!({
@@ -585,6 +588,8 @@ mod tests {
                 json!({
                     "working_on": "the far reef", "step": "sounding",
                     "orchestrated_by": "OAR003", "asked_by": "person",
+                    "held": "5e551011", "joined": 0,
+                    "unjoined_since": "2026-12-09T03:30:00Z",
                     "presence": {
                         "addresses": ["REEF03"],
                         "shares": [{"key": "quest:QEST-20261115-REEF01", "for": "The reef",
@@ -686,6 +691,7 @@ mod tests {
             ("REEF03", "/shared/reef"),
             ("REEF03", "1000000"),
             ("REEF03", "2026-11-15T15:49:00Z"),
+            ("REEF03", "2026-12-09T03:30:00Z"),
             ("REEF04", "Chart the far reef"),
             ("REEF04", "paused"),
         ]

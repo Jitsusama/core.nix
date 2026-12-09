@@ -1641,6 +1641,54 @@ fn a_cell_says_who_its_sessions_node_found_asking_its_start() {
     );
 }
 
+// Joel, 9 December 2026: two sessions of his held on other machines
+// lost their windows, and the map had nothing to mark them by. A
+// session's record says how many terminals its holder counts joined
+// and, while none is, since when; its cell says both, and nothing
+// where the record says no count a holder could keep.
+#[test]
+fn a_cell_says_how_many_terminals_its_sessions_holder_counts_joined() {
+    let since = "2026-12-09T03:30:00Z";
+    let counting = |address: &str, n: u8, joined: Value| {
+        let mut one = session(address, n, address, "busy", &[]);
+        one["joined"] = joined;
+        one["unjoined_since"] = json!(since);
+        pruned(&one, &RECORD)
+    };
+    let sessions = [
+        counting("NONE01", 1, json!(0)),
+        counting("TWOS01", 2, json!(2)),
+        counting("ODDS01", 3, json!("none")),
+        pruned(&session("OLDR01", 4, "OLDR01", "busy", &[]), &RECORD),
+    ];
+    let mycelium = Mycelium::of("work", &[], &sessions, &[]);
+    let lines = mycelium.lines();
+    let says = |address: &str| {
+        let line = lines.iter().find(|line| line["name"] == address);
+        let line = line.expect("its line");
+        (
+            line.get("joined").cloned(),
+            line.get("unjoined_since").cloned(),
+        )
+    };
+    assert_eq!(
+        says("NONE01"),
+        (Some(json!(0)), Some(json!(since))),
+        "nobody is joined to it, and since when"
+    );
+    assert_eq!(
+        says("TWOS01"),
+        (Some(json!(2)), None),
+        "a time is said only while none is joined"
+    );
+    for (unknown, why) in [
+        ("ODDS01", "a count that is no number is not known"),
+        ("OLDR01", "a record that says none is not known"),
+    ] {
+        assert_eq!(says(unknown), (None, None), "{why}");
+    }
+}
+
 #[test]
 fn a_cell_says_who_asked_for_it_as_its_record_names_them_and_never_itself() {
     let saying = |address: &str, n: u8, fields: Value| {

@@ -28103,6 +28103,112 @@ mod tests {
         .expect("the next keep asks again and says the starter");
     }
 
+    /// What `store` keeps, beside the presence of `session`, of what its
+    /// holder counts joined.
+    fn joined_kept(store: &Memory, session: &str) -> Value {
+        store
+            .presences()
+            .into_iter()
+            .find(|presence| presence.session == session)
+            .map(|presence| presence.body["joinedAs"].clone())
+            .expect("its presence is kept")
+    }
+
+    // Joel, 9 December 2026: two sessions of his held on other machines
+    // lost their windows, and nothing at home said which they were. What
+    // a holder counts of the terminals joined to it goes with its
+    // session's presence, and again as the count moves, though nothing
+    // the session says does.
+    #[tokio::test(start_paused = true)]
+    async fn what_a_holder_counts_joined_goes_with_its_sessions_presence_as_it_moves() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let node = dir.path().join("node.sock");
+        let (_naming, named_as) = watch::channel(Naming::Nobody);
+        let (holding, mut held) = mpsc::unbounded_channel();
+        naming_node(&node, named_as, holding);
+        let (skiff, _ends) = holding_kestrel(dir.path(), node);
+        held.recv().await.expect("the node hears the first ask");
+        until(&skiff, |store| !store.presences().is_empty()).await;
+        assert_eq!(
+            joined_kept(&skiff, "0e50"),
+            Value::Null,
+            "a holder from before the count says none, which is not known"
+        );
+
+        let record = dir.path().join("held").join("5e551011.json");
+        let counts = |counted: Value| {
+            let said = std::fs::read(&record).expect("its record");
+            let mut kept: Value = serde_json::from_slice(&said).expect("a record");
+            kept["joined"] = counted["joined"].clone();
+            kept["unjoined_since"] = counted["unjoined_since"].clone();
+            std::fs::write(&record, serde_json::to_vec(&kept).expect("a record"))
+                .expect("its record written");
+        };
+        let mut changes = skiff.changes().expect("a memory store tells its changes");
+        for (counted, why) in [
+            (
+                json!({"joined": 0, "unjoined_since": "2026-12-09T03:30:00Z"}),
+                "nobody is joined, and since when",
+            ),
+            (json!({"joined": 2}), "two joined, so no time is said"),
+        ] {
+            counts(counted.clone());
+            // Two keeps, so a reading a keep's answer outran is read again.
+            let kept = tokio::time::timeout(2 * KEEP_EVERY + PATIENCE, async {
+                while joined_kept(&skiff, "0e50") != counted {
+                    changes.changes.recv().await;
+                }
+            })
+            .await;
+            let now = joined_kept(&skiff, "0e50");
+            assert!(kept.is_ok(), "{why}: {now} is kept, not {counted}");
+        }
+    }
+
+    // What a holder counts is the sending end's to say, as it reads its
+    // holders, and only of a session one keeps: a session saying a count
+    // of its own is never believed.
+    #[tokio::test]
+    async fn a_count_of_the_joined_is_kept_only_for_a_hold_and_never_as_a_session_says_it() {
+        let skiff = Memory::default();
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _skiff_end = end(&skiff, "skiff", near);
+        let (_far_reading, mut far_writing) = tokio::io::split(far);
+        let counted = json!({"joined": 0, "unjoined_since": "2026-12-09T03:30:00Z"});
+        let saying = |session: &str, held: bool| Frame::Presence {
+            session: session.to_owned(),
+            body: json!({"session": session, "joinedAs": counted}),
+            leases: None,
+            held: held.then(|| format!("held-{session}")),
+            started_by: None,
+        };
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("kestrel").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(["held", "unheld"].map(str::to_owned).to_vec()),
+                },
+                saying("held", true),
+                saying("unheld", false),
+            ],
+        )
+        .await;
+        until(&skiff, |store| store.presences().len() == 2).await;
+        assert_eq!(
+            (joined_kept(&skiff, "held"), joined_kept(&skiff, "unheld")),
+            (counted.clone(), Value::Null),
+            "kept for the hold the far end names, and for no other"
+        );
+        let own = json!({"session": "0e50", "joinedAs": counted});
+        assert_eq!(
+            unclaimed(&own),
+            json!({"session": "0e50"}),
+            "and what a session says of itself under the link's field never goes"
+        );
+    }
+
     #[tokio::test]
     async fn an_older_end_hears_nothing_of_machines_and_none_speaks_for_another() {
         let skiff = Memory::default();

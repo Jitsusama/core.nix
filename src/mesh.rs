@@ -1437,6 +1437,97 @@ mod tests {
         );
     }
 
+    // Joel, 9 December 2026: sessions of his on other machines lost
+    // their windows and nothing here said which. The link that sends a
+    // held session's presence writes what its holder counts beside the
+    // held id, and the session made of it says so.
+    #[test]
+    fn a_session_held_elsewhere_says_what_its_holder_counts_joined() {
+        let presence = |more: Value| {
+            let mut body = json!({"session": "01a1", "addresses": ["KESTRL"],
+                "at": "2026-12-09T04:00:00Z"});
+            let fields = body.as_object_mut().expect("an object");
+            fields.extend(more.as_object().expect("an object").clone());
+            Presence {
+                session: "01a1".to_owned(),
+                body: body.into(),
+                elsewhere: Some("kestrel".to_owned()),
+                lives: true,
+                unreachable_since: None,
+            }
+        };
+        let says = |more: Value| {
+            let read = session(&presence(more), "skiff").expect("a presence reads");
+            let said = serde_json::to_value(read).expect("a record");
+            (
+                said.get("joined").cloned(),
+                said.get("unjoined_since").cloned(),
+            )
+        };
+        let since = "2026-12-09T03:30:00Z";
+        assert_eq!(
+            says(json!({"heldAs": "5e551011",
+                "joinedAs": {"joined": 0, "unjoined_since": since}})),
+            (Some(json!(0)), Some(json!(since))),
+            "nobody joined, and since when"
+        );
+        assert_eq!(
+            says(json!({"heldAs": "5e551011",
+                "joinedAs": {"joined": 2, "unjoined_since": since}})),
+            (Some(json!(2)), None),
+            "a time is said only while none is joined"
+        );
+        assert_eq!(
+            says(json!({"heldAs": "5e551011",
+                "joinedAs": {"joined": 0, "unjoined_since": "a while"}})),
+            (Some(json!(0)), None),
+            "a time that is none is left out, the count kept"
+        );
+        for unknown in [
+            json!({"heldAs": "5e551011"}),
+            json!({"joinedAs": {"joined": 0, "unjoined_since": since}}),
+            json!({"heldAs": "5e551011", "joinedAs": {"joined": -1}}),
+            json!({"heldAs": "5e551011", "joinedAs": {"joined": "none"}}),
+            json!({"heldAs": "5e551011", "joinedAs": 0}),
+        ] {
+            assert_eq!(says(unknown.clone()), (None, None), "not known: {unknown}");
+        }
+        let counted = json!({"heldAs": "5e551011", "joinedAs": {"joined": 1}});
+        for (gone, why) in [
+            (
+                Presence {
+                    unreachable_since: Some(1_796_789_000_000),
+                    ..presence(counted.clone())
+                },
+                "a machine out of reach",
+            ),
+            (
+                Presence {
+                    lives: false,
+                    ..presence(counted.clone())
+                },
+                "a session that ended",
+            ),
+        ] {
+            let said = serde_json::to_value(session(&gone, "skiff")).expect("a record");
+            assert_eq!(
+                (said.get("joined"), said.get("unjoined_since")),
+                (None, None),
+                "the last count heard of {why} is not the count now, so is not known"
+            );
+        }
+        let own = Presence {
+            elsewhere: None,
+            ..presence(json!({"heldAs": "5e551011", "joinedAs": {"joined": 0}}))
+        };
+        let own = serde_json::to_value(session(&own, "skiff")).expect("a record");
+        assert_eq!(
+            own.get("joined"),
+            None,
+            "its own machine's holders are read where they run, never from a presence"
+        );
+    }
+
     #[test]
     fn a_session_says_what_it_does_next_leaving_it_out_when_it_cant_be_read() {
         let presence = |doing: Value| Presence {
