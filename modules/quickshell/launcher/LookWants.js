@@ -221,7 +221,7 @@ function reworded(found, answers, held) {
     const other = (kept, one) => kept !== undefined && kept.says !== undefined
         && kept.says !== saysOf(one);
     return found.waiting.concat(found.reading)
-        .filter(one => other(answers[one.id], one) || other(held[one.id], one))
+        .filter(one => other(keptOf(answers, one.id), one) || other(held[one.id], one))
         .map(one => one.id);
 }
 
@@ -238,13 +238,18 @@ function shownAt(one) {
 // session had refused for its count left the look shown again off his list as answered
 // (#9183's round). A look a session raised as its want is `reworded`'s, never one of these.
 function shownAgain(listed, answers) {
-    // Only an answer kept under the id itself: a look named as a member every object has,
-    // as "constructor", read as answered with nothing kept (#9209's round). Qt's engine
-    // has no Object.hasOwn to ask with.
-    const kept = Object.keys(answers);
-    return listed.filter(one => one.want === undefined && kept.includes(one.id)
-        && answers[one.id] !== undefined
-        && (answers[one.id].raised ?? null) !== shownAt(one)).map(one => one.id);
+    return listed.filter(one => one.want === undefined && keptOf(answers, one.id) !== undefined
+        && (keptOf(answers, one.id).raised ?? null) !== shownAt(one)).map(one => one.id);
+}
+
+// The answer `answers` (Now.qml's lookAnswers) keeps under the id itself, or undefined. A
+// file's look is named by its session, and one named as a member every object has, as
+// "constructor", read as answered with nothing kept: off his list in shownAgain (#9209's
+// round), and never answerable wherever else the answers were read by the id alone, since
+// an answer that isn't there read as one still out (#9227's round; Looks.js reads its own
+// the same way). Qt's engine has no Object.hasOwn to ask with.
+function keptOf(answers, id) {
+    return Object.keys(answers ?? {}).includes(id) ? answers[id] : undefined;
 }
 
 // Why a press on a look's row, drawn as `one`, answers nothing now, or "" where it may:
@@ -254,18 +259,31 @@ function shownAgain(listed, answers) {
 // (the files' looks as they're told, answered or not) names as another showing. A file's
 // look is read as told, never as listed: one whose answer was taken leaves the list, so a
 // row of an older showing found nothing there, sent, and laid its answer over the one
-// kept for the newer (#9209's round). One told no longer is settled by its file.
+// kept for the newer (#9209's round). One told no longer, its file resolved or its time
+// past since the row was drawn, is "unlisted" too: read as answerable, a row held still
+// sent its answer to a look already settled and kept it as one still out (#9227's round).
+// Each is found among its own kind alone, since a file's look may carry a want look's id.
 function staleAs(one, listed, told) {
-    const under = all => all.find(each => each.id === one.id);
-    if (one.want === undefined) {
-        const now = under(told);
-        return now !== undefined && shownAt(now) !== shownAt(one) ? "again" : "";
-    }
-    const now = under(listed);
+    const wants = one.want !== undefined;
+    const now = (wants ? listed : told)
+        .find(each => each.id === one.id && (each.want !== undefined) === wants);
     if (now === undefined) {
         return "unlisted";
     }
-    return saysOf(now) !== saysOf(one) ? "again" : "";
+    const moved = wants ? saysOf(now) !== saysOf(one) : shownAt(now) !== shownAt(one);
+    return moved ? "again" : "";
+}
+
+// The words a stale press is told in (words/on.json's waiting): off his list; or shown
+// again, where what now stands is his to answer as it reads, or was answered since
+// (`kept`, the answer kept under its id, taken or still out), so it's listed no more:
+// "it's listed as it now reads" was said of one that had just left his list as answered
+// (#9227's round).
+function staleSaid(stale, kept) {
+    if (stale !== "again") {
+        return "offList";
+    }
+    return kept !== undefined && !kept.failed ? "shownAnswered" : "shownAgain";
 }
 
 // `held` with one more send tried for `id`, where it holds it.
@@ -300,7 +318,7 @@ function heardAs(found, one) {
 // its way or taken. One whose send failed is due again, and one refused before it went.
 function dueBack(found, held, answers) {
     return found.waiting.concat(found.reading).filter(one => {
-        const answer = answers[one.id];
+        const answer = keptOf(answers, one.id);
         return one.unreached !== true && one.shows === true && held[one.id] !== undefined
             && (answer === undefined || Boolean(answer.failed));
     });
@@ -313,7 +331,7 @@ function dueBack(found, held, answers) {
 function saidBack(found, held, answers) {
     const heard = found.waiting.concat(found.reading).map(one => one.id);
     return Object.keys(held)
-        .filter(id => answers[id]?.taken === true && !heard.includes(id));
+        .filter(id => keptOf(answers, id)?.taken === true && !heard.includes(id));
 }
 
 // The ids `held` names whose look `found` hears as one that no longer only shows him

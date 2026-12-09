@@ -1634,7 +1634,8 @@ Provider {
             const kept = looksSeenAway[one.id];
             // Left for the next time this runs, with no try counted, and not given up on
             // either: its last send may yet have arrived (#9146's round).
-            if (LookWants.tooSoon(lookAnswers[one.id], Date.now(), TalkAnswers.SENT_STANDS_MS))
+            if (LookWants.tooSoon(LookWants.keptOf(lookAnswers, one.id), Date.now(),
+                TalkAnswers.SENT_STANDS_MS))
                 continue;
             if (kept.tries >= LookWants.AWAY_TRIES) {
                 looksSeenAway = LookWants.readAway(looksSeenAway, one.id, null);
@@ -1671,18 +1672,8 @@ Provider {
     // and its session can be reached, then or since. `later` is one sent since, at no Return
     // of his, so a refusal of it is said to the journal alone, never on his foot.
     function lookSent(one, choice, later) {
-        if (Looks.awaiting(one, lookAnswers)) {
-            console.warn(`Now: not sending ${Presented.quoted(choice.label)} to look`
-                + ` ${Presented.quoted(one.id)}, whose answer may still reach its session`);
-            return;
-        }
-        // A want answered once is done with, as its session lowers it, though To Read keeps
-        // one asking nothing back until it does; one refused or unsent may be answered again.
-        if (one.want !== undefined && lookAnswers[one.id] !== undefined
-            && !lookAnswers[one.id].failed) {
-            console.info(`Now: look ${Presented.quoted(one.id)} was answered already`);
-            return;
-        }
+        // The answer kept for it till now, put back where this one is refused.
+        const before = LookWants.keptOf(lookAnswers, one.id);
         // A row held still on screen (Steady.js) can offer a want-look's choices after its
         // session lowered its want, its machine went out of reach or he put it off, so one
         // is answered only while For You still lists it. One read away is off his list
@@ -1691,11 +1682,13 @@ Provider {
         // answer where it offers the same choice. A file's look told as another showing
         // than the row was drawn at is one its session would refuse the answer for, and
         // it's read as told, whether or not an answer to it is kept (LookWants.js's
-        // staleAs). Each is said on his foot where the press was his, since a Return that
-        // did nothing and said nothing read as one unheard; it's asked before anything is
-        // kept, so a stale press lays nothing over the answer kept for what now stands. A
-        // send made since, at no Return of his, is of a look drawn from those heard as it's
-        // sent (looksSeenBack), so it's never one of these.
+        // staleAs), and one told no longer is off his list. Each is said on his foot where
+        // the press was his, since a Return that did nothing and said nothing read as one
+        // unheard; it's asked before anything else, so a stale press lays nothing over the
+        // answer kept for what now stands, and says so though that answer is still on its
+        // way: asked after, it was refused with no word (#9227's round). A send made since,
+        // at no Return of his, is of a look drawn from those heard as it's sent
+        // (looksSeenBack), so it's none of these; were it ever one, the journal alone says.
         const stale = LookWants.staleAs(one,
             (listed => listed.waiting.concat(listed.reading))(
                 looksSeenAway[one.id] === undefined ? looks : wantLooksHeard),
@@ -1704,8 +1697,20 @@ Provider {
             console.info(`Now: look ${Presented.quoted(one.id)} `
                 + `${stale === "again" ? "was shown again as another" : "is no longer listed"}`
                 + ", so it wasn't answered");
-            provider.launcher?.say([[waitingSaid(stale === "again" ? "shownAgain"
-                : "offList", {}), ""]], true);
+            if (later !== true)
+                provider.launcher?.say([[waitingSaid(LookWants.staleSaid(stale, before), {}),
+                    ""]], true);
+            return;
+        }
+        if (Looks.awaiting(one, lookAnswers)) {
+            console.warn(`Now: not sending ${Presented.quoted(choice.label)} to look`
+                + ` ${Presented.quoted(one.id)}, whose answer may still reach its session`);
+            return;
+        }
+        // A want answered once is done with, as its session lowers it, though To Read keeps
+        // one asking nothing back until it does; one refused or unsent may be answered again.
+        if (one.want !== undefined && before !== undefined && !before.failed) {
+            console.info(`Now: look ${Presented.quoted(one.id)} was answered already`);
             return;
         }
         answersSent += 1;
@@ -1729,7 +1734,6 @@ Provider {
                 { [one.id]: keeping({ failed: "nobody" }) });
             return;
         }
-        const before = lookAnswers[one.id];
         lookAnswers = Object.assign({}, lookAnswers, { [one.id]: keeping({}) });
         const heard = (put, answer, reached, refused) => {
             const left = Object.assign({}, provider.lookAnswers);
@@ -2030,7 +2034,8 @@ Provider {
             return waitingSaid("answering", { choice: given });
         const failed = Looks.unanswered(one, lookAnswers, now);
         if (failed !== "")
-            return waitingSaid(`unanswered:${failed}`, { choice: lookAnswers[one.id].label });
+            return waitingSaid(`unanswered:${failed}`,
+                { choice: LookWants.keptOf(lookAnswers, one.id).label });
         if (one.state !== "waiting")
             return ForYou.historySide(one, say);
         const reason = ForYou.reason(lookThing(one), now, say);
@@ -3054,7 +3059,7 @@ Provider {
             thing: provider.lookThing(one),
             cell: () => provider.lookCell(one),
             // Read here so an answer given relists it, saying so.
-            answered: provider.lookAnswers[one.id] ?? null,
+            answered: LookWants.keptOf(provider.lookAnswers, one.id) ?? null,
             make: now => provider.keptLook(one, now)
         })), looks.reading.map(one => ({
             // A look that asks nothing, To Read's, its row a look's as any.
