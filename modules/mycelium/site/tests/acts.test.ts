@@ -122,8 +122,15 @@ it("offers a carry only to a cell on a quest, as the launcher's row does", () =>
     "a quest's six characters are one; a cell that says no quest has none to carry",
   );
   assert.deepEqual(
-    [withQuest("Mend the Sails"), withQuest("QEST-2026-TIDES1"), withQuest("tides1")],
-    [false, false, false],
+    [
+      withQuest("Mend the Sails"),
+      withQuest("QEST-2026-TIDES1"),
+      withQuest("tides1"),
+      withQuest("TIDES12"),
+      withQuest("QEST-20261115-TIDES1 and more"),
+      withQuest("a QEST-20261115-TIDES1"),
+    ],
+    [false, false, false, false, false, false],
     "what isn't shaped as a quest's id is none the launcher would carry",
   );
 });

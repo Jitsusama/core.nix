@@ -12,14 +12,15 @@
 # the first.
 # usage: mycelium-links-open-in-the-launcher.sh <desktop entry> <niri's defaults>
 #   <mycelium-link asking a stand-in qs> <Launcher.qml> <mycelium-link's main.rs>
+#   <the launcher's Agents.qml>
 set -euo pipefail
 
 entry=$1
 defaults=$2
 asking_stand_in=$3
 launcher=$4
-agents=$6
 link_source=$5
+agents=$6
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
@@ -168,34 +169,47 @@ fi
 # link to a row that offers the act, none laying a session on a second
 # machine, so its source is held to the calls it makes now, by name: the
 # launcher's carryTo and the two of Agents it asks, which read the rows
-# served, make them, walk there and say why. One more is a change to read
-# here, against this list, before it lands.
-calls_only='carryTo carryWalk carryless concat find freshen goTo heldAt includes info
-intoAgentsToTell inUse join keyServed landed linked map name named of reached rowAt
-served steadyId String toldGone toldThat toUpperCase typedShown walkedTo'
-shows=$(sed -n '/^    function carryTo(said) {$/,/^    }$/p' "$launcher")
-walks=$(sed -n '/^    function carryWalk(said) {$/,/^    }$/p;
-  /^    function carryless() {$/,/^    }$/p' "$agents")
-if [ -z "$shows" ] || [ -z "$walks" ]; then
-  echo "the launcher has no carryTo, or Agents no carryWalk, for a carry step to ask"
-  failed=1
-else
-  more=$(grep -oE '[A-Za-z_][A-Za-z0-9_]*\(' <<< "$shows
-$walks" | tr -d '(' | sort -u \
-    | grep -vxFf <(tr ' ' '\n' <<< "$calls_only") || true)
-  if [ -n "$more" ]; then
-    echo "the launcher's carryTo, or what it asks of Agents, calls more than shows the row:" \
-      "${more//$'\n'/ }"
+# served, make them, walk there and say why, each held to its own list,
+# since Agents' find is the node's own ask. One more is a change to read
+# here, against its list, before it lands. A call written so no name
+# stands before its bracket, the node, and the names of what carries are
+# refused in all three, called or handed on.
+shown_by='carryTo carryWalk carryless concat find freshen goTo info intoAgentsToTell inUse
+join landed linked map name of reached steadyId String toldGone toldThat typedShown'
+walked_by='carryWalk heldAt includes keyServed map named offered rowAt served toUpperCase
+walkedTo'
+told_by='carryless of'
+carries='\?\.\(|\]\(|\)\(|(^|[^A-Za-z])node\.|carryHome|carryBack|CarryBack\.carry([^A-Za-z]|$)'
+# Whether what stands at "$1" in the launcher's file "$2", named "$3", is
+# there and calls only the names "$4".
+only_calls() {
+  local body more
+  body=$(sed -n "/^    function $1 {\$/,/^    }\$/p" "$2")
+  if [ -z "$body" ]; then
+    echo "the launcher has no $3 for a carry step to ask"
+    failed=1
+    return
+  fi
+  more=$(grep -oE '[A-Za-z_][A-Za-z0-9_]*\(' <<< "$body" | tr -d '(' | sort -u \
+    | grep -vxFf <(tr ' ' '\n' <<< "$4") || true)
+  if [ -n "$more" ] || grep -qE "$carries" <<< "$body"; then
+    echo "the launcher's $3 does more than show the row: ${more//$'\n'/ }: $body"
     failed=1
   fi
-fi
+}
+only_calls 'carryTo(said)' "$launcher" carryTo "$shown_by"
+only_calls 'carryWalk(said)' "$agents" "Agents' carryWalk" "$walked_by"
+only_calls 'carryless(unlisted)' "$agents" "Agents' carryless" "$told_by"
+shows=$(sed -n '/^    function carryTo(said) {$/,/^    }$/p' "$launcher")
 # On the row that offers the act, only his first keys being held stands
 # between a page's click and a Return meant for another window, and no VM
 # check walks that path: none lays a session on a second machine. So the
-# walk there must be followed by the hold before anything is returned.
+# walk there must be followed by the hold before anything is returned, in
+# the walk's finally, so that a walk that throws is held too.
 held=$(awk '
   /goTo\(/ { walked = 1; next }
-  walked && /prompt\.linked\(\)/ { print "held"; exit }
+  walked && /finally/ { after = 1; next }
+  walked && /prompt\.linked\(\)/ { print (after ? "held" : "unheld where it throws"); exit }
   walked && /return / { print "returned"; exit }
 ' <<< "$shows")
 if [ -n "$shows" ] && [ "$held" != held ]; then

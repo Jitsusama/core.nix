@@ -380,11 +380,18 @@ QtObject {
         const talk = { key: "verb:agent:talk", ask: { ask: "talk", address: "HERE01" } };
         const more = { key: "verb:more", step: "rows" };
         const rows = {
-            // One with sessions under it steps into rows, where the daemon serves each of
-            // its acts as a row (top.rs's acts_inside), and so one with talks; any other
-            // that steps into sessions is served none (top.rs's members).
+            // An orchestration's own row with sessions under it steps into rows, where the
+            // daemon serves each of its acts as a row (top.rs's acts_inside), as it does
+            // one with talks; a session inside one that has sessions under it is served
+            // none (top.rs's members).
             "row:agents-top:HEAD02": { acts: [talk, more, carry] },
             "row:agents-top:HEAD02:carry": { parent: "row:agents-top:HEAD02", acts: [carry] },
+            // Rows the daemon serves none like: an act's row inside another's, and one
+            // keyed as Carry Home's that serves another act.
+            "row:agents-top:STRAY1": { acts: [more, carry] },
+            "row:agents-top:STRAY1:carry": { parent: "row:agents-top:HEAD02", acts: [carry] },
+            "row:agents-top:BARE01": { acts: [more, carry] },
+            "row:agents-top:BARE01:carry": { parent: "row:agents-top:BARE01", acts: [talk] },
             "row:agents-top:DEEP01": { parent: "row:agents-top:HEAD02", acts: [more, carry] },
             "row:agents-top:LEAF01": { parent: "row:agents-top:DEEP01", acts: [talk] },
             "row:agents-top:HEAD01": { acts: [talk] },
@@ -414,6 +421,12 @@ QtObject {
             to("HEAD02"), ["row:agents-top:HEAD02"]);
         Expect.same("and by no row where it isn't: a step into it would list no Carry Home",
             to("DEEP01"), []);
+        Expect.same("nor where the row keyed as its act's is inside another, or serves none",
+            [to("STRAY1"), to("BARE01")], [[], []]);
+        const offered = address => CarryBack.offered(address, "agents-top", served);
+        Expect.same("one served a Carry Home no walk reaches is told from one served none",
+            [offered("DEEP01"), offered("AWAY01"), offered("HERE01"), offered("GONE42"),
+                offered("")], [true, true, false, false, false]);
         Expect.same("only its own address names it: no part of another's, nor an act's row",
             [to("AWAY"), to("AWAY01:carry"), to("HEAD02:carry"), to("")], [[], [], [], []]);
     }
