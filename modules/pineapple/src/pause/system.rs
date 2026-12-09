@@ -78,8 +78,9 @@ impl Runs for System {
 
     /// The wall clock, read once the last lot of a give has answered or
     /// been killed, so a run killed at its limit counts its minute from
-    /// then at the soonest, and as each machine is sent a stop or its
-    /// resume.
+    /// then at the soonest; as each machine is sent a stop or its
+    /// resume; and once a resume's asks are done, which its next try
+    /// is counted from.
     fn now_ms(&self) -> Option<u64> {
         let since = SystemTime::now().duration_since(UNIX_EPOCH).ok()?;
         u64::try_from(since.as_millis()).ok()

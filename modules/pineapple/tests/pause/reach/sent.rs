@@ -9,7 +9,7 @@ use pineapple::pause::{self, Plan};
 use super::super::{Machine, asked_with, machine, plan, resumed, scratch};
 
 #[test]
-fn a_machine_is_sent_when_its_stop_was_said_and_when_each_resume_is_sent() {
+fn with_no_clock_a_machine_is_stamped_with_the_moment_its_caller_gave() {
     let state = scratch("turns-sent");
     let mut here = machine();
     pause::stop(&plan(), &state, "stop-all-1", "here", 65_000, &mut here).expect("stops");
@@ -122,32 +122,37 @@ fn a_resume_typed_before_its_stop_was_sent_is_sent_again_a_turn_past_that_sendin
     let state = scratch("turns-sent-again");
     // The stop is said at 65 s and reaches the Mac at 119 s. Its resume
     // is typed at 70 s, waits for the stop's asks to end, and is sent
-    // at 121 s, where it fails as one that waits its turn does.
+    // from 121 s, each run taking a second, where it fails as one that
+    // waits its turn does.
     let mut here = Machine {
         clock: Some(119_500),
         ..machine()
     };
     pause::stop(&plan(), &state, "stop-all-1", "here", 65_000, &mut here).expect("stops");
     resumed(&state, 70_000);
-    here.clock = Some(121_000);
+    (here.clock, here.tick) = (Some(121_000), 1_000);
     here.refusing = Some("mycelium run --need machine=mac");
     pause::settle(&plan(), &state, "here", 70_000, &mut here).expect("settles");
     let mut sent = stamps(&here, "mac");
+    let done = here.clock.expect("the clock the case set");
     here.refusing = None;
     here.clock = None;
-    // A minute from the resume's own moment is too soon; a minute
-    // from its sending isn't.
-    for look in [130_000, 181_000] {
+    // A minute from the resume's own moment is too soon, and so is
+    // any moment short of a minute from when its asks were done.
+    for look in [130_000, done + 59_999, done + 60_000] {
         super::super::standing::tended(&plan(), &state, look, &mut here);
         sent.extend(stamps(&here, "mac"));
     }
-    assert_eq!(
-        sent,
-        vec![119, 121, 181],
-        "a resume that failed is sent again a minute from when it was sent, not from \
-         when it was typed, so it is stamped a turn or more past its stop's sending \
-         and goes ahead there: {} seconds",
-        pause::TURN
+    let again = (done + 60_000) / 1000;
+    assert!(
+        sent.len() == 3 && sent[0] == 119 && sent[1] >= 121 && sent[2] == again,
+        "a resume that failed is sent again a minute from when its asks were done, \
+         read after them, and not from when it was typed or a moment sooner: {sent:?}"
+    );
+    assert!(
+        again >= sent[0] + pause::TURN && done > sent[1] * 1000,
+        "so it is stamped a turn or more past its stop's sending and goes ahead \
+         there: {sent:?}, done at {done}"
     );
     let _ = fs::remove_dir_all(&state);
 }

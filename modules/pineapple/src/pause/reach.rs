@@ -606,10 +606,11 @@ pub fn script(said: &Value, act: &str, realm: Option<&str>, sent: u64) -> String
     format!("{}\n{SCRIPT}", named.join("\n"))
 }
 
-/// When a run asked now is sent, in milliseconds: as this machine's
-/// clock reads, and no sooner than `since`, which stands for it
-/// where the runner reads no clock.
-pub(super) fn sent_at(runs: &dyn Runs, since: u64) -> u64 {
+/// The moment now, in milliseconds: as this machine's clock reads,
+/// and no sooner than `since`, which stands for it where the runner
+/// reads no clock. A run asked now is stamped as sent then, and a
+/// resume's next try is counted from it once its asks are done.
+pub(super) fn now_from(runs: &dyn Runs, since: u64) -> u64 {
     runs.now_ms().unwrap_or(since).max(since)
 }
 
@@ -643,7 +644,7 @@ pub fn elsewhere(
     let args = run_there(
         &at.machine,
         at.realm.as_deref(),
-        script(said, act, at.realm.as_deref(), sent_at(runs, since) / 1000),
+        script(said, act, at.realm.as_deref(), now_from(runs, since) / 1000),
     );
     let (failed, reached) = match runs.run(mycelium, &args) {
         Ok(_) => (Vec::new(), true),

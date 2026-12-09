@@ -142,8 +142,10 @@ sweep() {
 # mark holds its turn until `within` seconds after that run was sent
 # and no longer, whether its stop still asks or its killed shell left
 # it: a resume waits that long, which for a stop sent before it is
-# until it is sent again at most, and then goes ahead as each did
-# before there were turns. A resume that ends well takes away
+# until its sender sends it again a minute on, and then goes ahead
+# as each did before there were turns; one sent again sooner, as one
+# typed twice or one whose sender couldn't keep when it is due,
+# waits once more. A resume that ends well takes away
 # what marks of either are left, as a stop come after it does nothing
 # and a resume after it lets nothing go. A mark that can't be written
 # fails no run, which then takes its turn unseen. The times are the
