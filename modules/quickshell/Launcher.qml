@@ -16574,9 +16574,11 @@ Scope {
                                 root.drafted();
                         }
                         // How the place it's in stands, where its source
-                        // says that presses, as People's down daemon.
-                        placeStands: root.held.length === 0 ? ""
-                            : root.held[0].row.from?.pressing ?? ""
+                        // says that presses, as People's down daemon, or
+                        // stands in part: the place he's in however he
+                        // walked there (PlaceRow.js's entered).
+                        placeStands: PlaceRow.entered(root.held)?.pressing ?? ""
+                        placeInPart: PlaceRow.entered(root.held)?.inPart ?? ""
                         onTextChanged: {
                             // Put back to home while closed, nothing is
                             // searched or timed (keepHome).

@@ -80,10 +80,14 @@ function resting(text, at) {
 // in stands where that presses, as "not answering", or else how far a find
 // narrowed the rows where that's said (`narrowing`). Pressing comes first,
 // since a found count from a place that can't answer would claim more than
-// it knows (VKCF3Z, 2026-11-10).
-function noteOf(pressing, narrowed, narrowing) {
+// it knows (VKCF3Z, 2026-11-10). Last, how it stands in part (`inPart`), as
+// a realm of Receptors' whose node isn't answering beside one that is: the
+// rows it lists are whole, so their count is said ahead of it, where as
+// pressing it took the count's place for as long as that node stayed away
+// (a council, 2026-12-09).
+function noteOf(pressing, narrowed, narrowing, inPart = "") {
     if (pressing !== "") {
         return pressing;
     }
-    return narrowing ? narrowed : "";
+    return narrowing ? narrowed : inPart;
 }

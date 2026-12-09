@@ -229,20 +229,27 @@ Provider {
     readonly property string emptyState: Listed.emptyState(unheardRealms.length, realms.length)
     // Home's row says it again as a node goes or answers with none listed.
     onUnheardChanged: changed()
-    // What the head says of Receptors while it's entered, where a find's
-    // count is (Launcher.qml reads it), as Windows says its daemon isn't
-    // answering: the realms no row speaks for. Beside a realm that lists
-    // any, nothing inside said a node was gone, which home's row had just
-    // said (a council, 2026-12-09).
-    readonly property string pressing: Listed.unheardSaid(
+    // What the head says of Receptors while it's entered (Launcher.qml
+    // reads both): the realms no row speaks for. Where no realm is heard
+    // it presses, in a find's count's stead, as Windows says its daemon
+    // isn't answering. Beside a realm that is heard it's said in part,
+    // after the place's ask and giving way to a find's count: pressing
+    // there, it hid the count and the ask over rows that were whole for as
+    // long as that node stayed away, which on a machine joined to a realm
+    // with no node here is for good (a council, 2026-12-09).
+    readonly property string unheardTold: Listed.unheardSaid(
         { unheard: unheardRealms, realms: realms.length }, Words.of("receptors").said ?? {})
+    readonly property string pressing: emptyState === "silent" ? unheardTold : ""
+    readonly property string inPart: emptyState === "partial" ? unheardTold : ""
 
     // "1 failing, 5 reading, 1 quiet", those that want a look first, then
     // each realm whose node isn't answering with no row to say so on.
     function counted() {
         const said = Words.of("receptors").said ?? {};
+        // Read from `unheard` itself, whose change is what says this again:
+        // the list made of it may not be made anew yet as that's told.
         const told = Listed.counted(provider.records, said, {
-            unheard: unheardRealms, realms: realms.length });
+            unheard: unheard === "" ? [] : unheard.split("\n"), realms: realms.length });
         return told !== "" ? told : "empty";
     }
 

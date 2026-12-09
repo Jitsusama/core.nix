@@ -37,6 +37,24 @@ function side(stands, counted, none = "") {
     return none !== "" ? none : counted;
 }
 
+// The source of the place the head is in, of the steps `held`: the innermost
+// step a place's own source made (`row.from`), a row stepped into inside a
+// place keeping to that place. Read from the outermost step, a place walked
+// to through a place that only groups others said nothing in the head of how
+// it stood, since that step's row has no source: Receptors under Machine,
+// Windows under Desktop (a council, 2026-12-09). Null at home and where no
+// step held is a source's.
+function entered(held) {
+    const steps = Array.isArray(held) ? held : [];
+    for (let at = steps.length - 1; at >= 0; at -= 1) {
+        const from = steps[at]?.row?.from ?? null;
+        if (from !== null) {
+            return from;
+        }
+    }
+    return null;
+}
+
 // A place's members as the run they are, joined by middle dots (VKCF3Z,
 // 00ca9231: "Power · Bluetooth · Sound"). The drawer lays it
 // as a run (`runs`), wrapping between two members with the dot going

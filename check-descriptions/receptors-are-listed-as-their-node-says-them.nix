@@ -11,5 +11,7 @@
   inside in place of its sentence for holding none, and after another realm's count by its
   realm's name; beside a realm whose node answers, the realm never there is still said: at
   home's right though the other holds only a record naming no source, inside as the sentence
-  for none listed by the nodes answering, and in the head while the place is entered
+  for none listed by the nodes answering, and in the head while the place is entered, walked
+  to through Machine as well: pressing, in the count's and the ask's place, only where no
+  node answers, and in part where one does, after the ask and behind a find's count
 ''

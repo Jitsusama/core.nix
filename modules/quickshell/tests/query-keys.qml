@@ -3492,6 +3492,12 @@ QtObject {
         holds("a place that can't answer says so in a count's stead",
             Typing.noteOf("not answering", "3 found", true), "not answering");
         holds("whatever's typed", Typing.noteOf("not answering", "", false), "not answering");
+        holds("how a place stands in part is said where nothing else is, a count ahead of it",
+            [Typing.noteOf("", "", false, "absent not answering"),
+                Typing.noteOf("", "3 found", true, "absent not answering"),
+                Typing.noteOf("not answering", "", false, "absent not answering"),
+                Typing.noteOf("", "3 found", false)].join(" | "),
+            "absent not answering | 3 found | not answering | ");
 
         operating(holds);
 
