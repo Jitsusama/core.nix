@@ -20,7 +20,8 @@ const UNMARKED: &str = "nothing marks it an agent's";
 /// What [`not_the_persons_because`] says of an asker nothing marks
 /// an agent's as it is listed now: only a listing that told nothing
 /// as it was judged can have made it one, where no hold was counted.
-pub(super) const TOLD_NOTHING: &str = "its listing told nothing of it as it asked, though                                        nothing marks it an agent's now: ask again";
+pub(super) const TOLD_NOTHING: &str = "its listing told nothing of it as it asked, though nothing \
+                                      marks it an agent's now: ask again";
 
 /// Whether process `asker`, which started at `started` as it connected,
 /// may speak as the link's end that relays a start here: one the kernel

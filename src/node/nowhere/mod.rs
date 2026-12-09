@@ -705,8 +705,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// `starts` tells each process's start, listed once however many
     /// ends are asked of. A listing that tells nothing is no word
     /// that the end left: its word counts on, for as long as a word
-    /// does, since a Mac under load would else tell a sender early
-    /// of a line its link holds back.
+    /// does, since a Mac under load would else leave a sender
+    /// untold of a line its link holds back: a word dropped has the
+    /// node say nothing of the line, as of one an end apart holds.
     pub(super) fn ends_yet(&self, machine: &str, process: &Ender, starts: &Starts) -> bool {
         match process {
             Ender::Claiming(pid, ticks) => self.still_ends(machine, (*pid, *ticks)),
