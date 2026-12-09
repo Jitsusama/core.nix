@@ -18,6 +18,9 @@ let
     version = 1;
     scope = "system";
     sources = lib.filterAttrs (_: source: source != null) settings.sources;
+    account = (settings.account or { }) // {
+      classes = lib.filterAttrs (_: class: class != null) (settings.account.classes or { });
+    };
   };
 in
 {
@@ -28,8 +31,9 @@ in
       description = ''
         The machine's guard's config: its bands, its sources, and its policy
         for Nix's garbage, generations and linking. A source set to null is
-        dropped. `keep` names what the machine keeps, a reason by path, which
-        the guard never offers to clear or asks about.
+        dropped, and so is a class of `account.classes`. `keep` names what
+        the machine keeps, a reason by path, which the guard never offers to
+        clear or asks about.
       '';
     };
     configFile = lib.mkOption {

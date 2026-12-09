@@ -3,6 +3,7 @@
 //! that needs it, journalling what it did and keeping what it learned.
 
 mod asked;
+mod counting;
 mod deletes;
 mod hearing;
 mod holds;
@@ -22,6 +23,9 @@ mod survey_says;
 mod surveying;
 mod swapping;
 mod wont_run;
+
+#[cfg(target_os = "linux")]
+pub use counting::Counter;
 
 use crate::band::{Band, Space};
 use crate::config::{Config, GARBAGE, Source};
@@ -429,6 +433,9 @@ pub struct Guard {
     measured: Measured,
     /// The thread measuring them, while it does, and what stops it.
     measuring: Option<measuring::Measuring>,
+    /// The counts of the disks for their account, and the one under way.
+    #[cfg(target_os = "linux")]
+    counts: counting::Counts,
     /// When the measure the last guard left unfinished began, said as
     /// this one measures again, so `plan` and `explain`, which build a
     /// guard on the daemon's state and never measure, don't say it.

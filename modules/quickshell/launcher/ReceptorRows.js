@@ -225,26 +225,47 @@ function drawer(record, place) {
 
 // The realms of `quiet`, those whose node isn't answering, that hold no
 // receptor to say so on: a node that was never there, or one gone with none
-// listed. A realm that holds any says it on each of its rows.
+// listed. A realm that holds any says it on each of its rows. Only a record
+// that names its source is a receptor, as a row is made of none other: held
+// to count, one that named none left its silent realm unsaid (a council,
+// 2026-12-09).
 function unheard(quiet, records) {
-    return quiet.filter(realm => !records.some(record => record.realm === realm));
+    return quiet.filter(realm => !records.some(record => sourced(record)
+        && record.realm === realm));
+}
+
+// Which of its sentences for holding none the place says: "silent" where no
+// realm of the `realms` this machine runs is heard, `absent` of them unheard;
+// "partial" where some aren't, so what's said is of the nodes answering; ""
+// where every node answers, its own.
+function emptyState(absent, realms) {
+    if (absent <= 0 || realms <= 0) {
+        return "";
+    }
+    return absent >= realms ? "silent" : "partial";
+}
+
+// What's said of the realms no row speaks for, `nodes` their `{ unheard,
+// realms }`, the realms unheard (above) and how many this machine runs: that
+// the node isn't answering, by its realm where there's more than one; "" with
+// none unheard.
+function unheardSaid(nodes, said) {
+    return (nodes?.unheard ?? []).map(realm => (nodes?.realms ?? 1) > 1
+        ? filled(said, "realmSilent", { realm }) : filled(said, SILENT)).join(", ");
 }
 
 // How many stand each way, those that want a look first: "1 failing, 5
 // reading, 1 quiet"; "" with none listed. Every one listed is counted, one
 // standing a way this doesn't know among the others, so the count never
-// says fewer than the rows under it. Then the realms no row speaks for,
-// `nodes` their `{ unheard, realms }`, the realms unheard (above) and how
-// many this machine runs: that the node isn't answering, by its realm where
-// there's more than one, so a node that was never there isn't unsaid as
-// soon as another realm lists a receptor (a council, 2026-12-09).
+// says fewer than the rows under it. Then the realms no row speaks for
+// (unheardSaid), so a node that was never there isn't unsaid as soon as
+// another realm lists a receptor (a council, 2026-12-09).
 function counted(records, said, nodes) {
     const ways = WAYS.map(state => {
         const many = records.filter(record => sourced(record) && way(record) === state)
             .length;
         return many === 0 ? "" : filled(said, `count:${state}`, { count: many });
     }).filter(part => part !== "");
-    const absent = (nodes?.unheard ?? []).map(realm => (nodes?.realms ?? 1) > 1
-        ? filled(said, "realmSilent", { realm }) : filled(said, SILENT));
-    return ways.concat(absent).join(", ");
+    const absent = unheardSaid(nodes, said);
+    return ways.concat(absent === "" ? [] : [absent]).join(", ");
 }

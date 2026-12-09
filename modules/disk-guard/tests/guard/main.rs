@@ -17,6 +17,7 @@ mod collecting;
 mod commands;
 mod config;
 mod coredumps;
+mod counting;
 #[cfg(target_os = "linux")]
 mod daemon;
 mod dead;
@@ -68,6 +69,7 @@ mod pass;
 mod pass_keeps;
 mod pass_lines;
 mod pass_skips;
+mod places;
 mod plan;
 mod pmset;
 mod pool;
@@ -82,6 +84,7 @@ mod reclaim;
 mod replaced;
 #[cfg(target_os = "linux")]
 mod replaced_survey;
+mod runs;
 mod sandbox;
 mod scratch;
 #[cfg(target_os = "linux")]
@@ -104,6 +107,7 @@ mod swap;
 mod telling;
 mod temp;
 mod trash;
+mod tree_search;
 mod trees;
 mod units;
 #[cfg(target_os = "linux")]

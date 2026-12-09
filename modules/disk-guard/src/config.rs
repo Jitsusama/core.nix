@@ -721,6 +721,56 @@ pub struct Config {
     /// while one says so, a writers' hold stands as a mark's does, and no
     /// measure of what holds the disks or hourly marks begins either.
     pub calls_heard: Option<PathBuf>,
+    /// What the machine's guard divides its disks' account by.
+    pub account: Counting,
+}
+
+/// One class of what a disk stores, as its machine declares it.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Class {
+    /// The folders, or files, all beneath which is this class's, but
+    /// what lies beneath another class's root nearer to it.
+    pub roots: Vec<PathBuf>,
+    /// Whether each folder straight in a root is counted apart, as a
+    /// work tree or a quest's scratch is.
+    #[serde(default)]
+    pub each: bool,
+    /// Who makes it, and what it's for: said beside its bytes, so
+    /// whoever reads the account can judge them.
+    #[serde(default)]
+    pub made_by: String,
+    #[serde(default, rename = "for")]
+    pub what_for: String,
+}
+
+/// How the machine's guard counts its Btrfs disks for their account.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Counting {
+    /// The classes, by name. With none declared, nothing is counted.
+    #[serde(default)]
+    pub classes: BTreeMap<String, Class>,
+    /// The local hours a count may start and go on in, as `HH:MM-HH:MM`;
+    /// null for any hour. A count reads every changed subvolume's tree.
+    #[serde(default = "Counting::hours")]
+    pub hours: Option<Hours>,
+}
+
+impl Counting {
+    /// The night, as for linking the store's files.
+    fn hours() -> Option<Hours> {
+        Dedupe::hours()
+    }
+}
+
+impl Default for Counting {
+    fn default() -> Counting {
+        Counting {
+            classes: BTreeMap::new(),
+            hours: Counting::hours(),
+        }
+    }
 }
 
 /// Where the guard looks for what holds a disk, beside its sources.
@@ -764,6 +814,8 @@ struct Rendered {
     writer_holds: Vec<PathBuf>,
     #[serde(default)]
     calls_heard: Option<PathBuf>,
+    #[serde(default)]
+    account: Counting,
 }
 
 fn yes() -> bool {
@@ -882,6 +934,13 @@ impl Config {
             .chain(roots)
             .chain(&rendered.writer_holds)
             .chain(&rendered.calls_heard)
+            .chain(
+                rendered
+                    .account
+                    .classes
+                    .values()
+                    .flat_map(|class| &class.roots),
+            )
         {
             if !plain_absolute(path) {
                 return Err(format!("{} is not a plain absolute path", path.display()));
@@ -910,6 +969,7 @@ impl Config {
             keep: rendered.keep,
             writer_holds: rendered.writer_holds,
             calls_heard: rendered.calls_heard,
+            account: rendered.account,
         })
     }
 }

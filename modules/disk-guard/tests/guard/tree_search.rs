@@ -1,0 +1,212 @@
+//! What a Btrfs tree search's items say, read from buffers built as the
+//! kernel builds them: a header in the machine's own order, then the
+//! item as the disk keeps it. The searches themselves, which ask the
+//! kernel, are the VM test's to prove.
+
+use disk_guard::tree_search::{
+    EXTENT_DATA, INODE_EXTREF, INODE_REF, Item, Key, Lies, ROOT_BACKREF, ROOT_ITEM, Root, items,
+};
+use std::ffi::OsString;
+
+fn key(objectid: u64, kind: u32, offset: u64) -> Key {
+    Key {
+        objectid,
+        kind,
+        offset,
+    }
+}
+
+/// One result as the kernel writes it: the transaction, the key's
+/// object and offset, its type and the body's length, then the body.
+fn result(key: Key, body: &[u8]) -> Vec<u8> {
+    let mut result = Vec::new();
+    result.extend(7u64.to_ne_bytes());
+    result.extend(key.objectid.to_ne_bytes());
+    result.extend(key.offset.to_ne_bytes());
+    result.extend(key.kind.to_ne_bytes());
+    result.extend(u32::try_from(body.len()).unwrap().to_ne_bytes());
+    result.extend(body);
+    result
+}
+
+/// A file's part: the kind of part it is, and the run it's kept in.
+fn part(kind: u8, at: u64, bytes: u64) -> Vec<u8> {
+    let mut body = vec![0u8; 53];
+    body[20] = kind;
+    body[21..29].copy_from_slice(&at.to_le_bytes());
+    body[29..37].copy_from_slice(&bytes.to_le_bytes());
+    // What the part reads of its run: less than the run, as after a
+    // rewrite in part.
+    body[45..53].copy_from_slice(&4096u64.to_le_bytes());
+    body
+}
+
+/// A subvolume's root as the tree of roots keeps one.
+fn root(generation: u64, at: u64, tree_bytes: u64, references: u32) -> Vec<u8> {
+    let mut body = vec![0u8; 439];
+    body[160..168].copy_from_slice(&generation.to_le_bytes());
+    body[176..184].copy_from_slice(&at.to_le_bytes());
+    body[192..200].copy_from_slice(&tree_bytes.to_le_bytes());
+    body[216..220].copy_from_slice(&references.to_le_bytes());
+    body
+}
+
+/// The one item `bytes` holds.
+fn only(bytes: &[u8]) -> Item<'_> {
+    let found = items(bytes, 1);
+    assert_eq!(found.len(), 1, "one result holds one item");
+    found[0]
+}
+
+#[test]
+fn a_buffers_items_are_read_in_order_and_one_cut_short_ends_them() {
+    let first = key(257, INODE_REF, 256);
+    let second = key(257, EXTENT_DATA, 0);
+    let mut buffer = result(first, b"\0\0\0\0\0\0\0\0\x01\0a");
+    buffer.extend(result(second, &part(1, 1 << 30, 8192)));
+    let found = items(&buffer, 2);
+    let keys: Vec<Key> = found.iter().map(|item| item.key).collect();
+    assert_eq!(keys, [first, second], "each with its key");
+    assert_eq!(found[1].body.len(), 53, "and its body, as long as it says");
+    assert_eq!(
+        items(&buffer, 1).len(),
+        1,
+        "no more than the kernel counted"
+    );
+    assert_eq!(
+        items(&buffer[..buffer.len() - 1], 2).len(),
+        1,
+        "a body the buffer ends within isn't read as a shorter one"
+    );
+    assert_eq!(
+        items(&buffer, 3).len(),
+        2,
+        "nor one counted that isn't there"
+    );
+    assert!(items(&[], 1).is_empty(), "an empty buffer holds none");
+}
+
+#[test]
+fn a_files_part_gives_the_whole_run_it_names_and_data_kept_in_the_tree_gives_none() {
+    let at = key(300, EXTENT_DATA, 4096);
+    let regular = result(at, &part(1, 13 << 30, 128 << 10));
+    assert_eq!(
+        only(&regular).run(),
+        Some((13 << 30, 128 << 10)),
+        "the run's whole length on the disk, whatever the part reads of it"
+    );
+    let reserved = result(at, &part(2, 5 << 30, 1 << 30));
+    assert_eq!(
+        only(&reserved).run(),
+        Some((5 << 30, 1 << 30)),
+        "room reserved and not yet written is held all the same"
+    );
+    let inline = result(at, &part(0, 0x006f_6c6c_6568, 5));
+    assert_eq!(only(&inline).run(), None, "data kept in the tree itself");
+    let hole = result(at, &part(1, 0, 0));
+    assert_eq!(only(&hole).run(), None, "a hole is kept nowhere");
+    let other = result(key(300, INODE_REF, 256), &part(1, 13 << 30, 4096));
+    assert_eq!(only(&other).run(), None, "only a file's part names a run");
+    let short = result(at, &part(1, 13 << 30, 4096)[..30]);
+    assert_eq!(only(&short).run(), None, "nor one that ends before it does");
+}
+
+#[test]
+fn a_files_name_gives_the_folder_it_lies_in() {
+    let mut body = vec![0u8; 8];
+    body.extend(9u16.to_le_bytes());
+    body.extend(b"notes.txtsecond");
+    let beside = result(key(300, INODE_REF, 280), &body);
+    assert_eq!(
+        only(&beside).named(),
+        Some((280, OsString::from("notes.txt"))),
+        "the key's offset is the folder, and the first name is taken"
+    );
+    let mut body = Vec::new();
+    body.extend(281u64.to_le_bytes());
+    body.extend(3u64.to_le_bytes());
+    body.extend(4u16.to_le_bytes());
+    body.extend(b"long");
+    let apart = result(key(300, INODE_EXTREF, 0xdead_beef), &body);
+    assert_eq!(
+        only(&apart).named(),
+        Some((281, OsString::from("long"))),
+        "a name kept apart says its folder itself"
+    );
+    let cut = result(
+        key(300, INODE_REF, 280),
+        &[0, 0, 0, 0, 0, 0, 0, 0, 9, 0, b'n'],
+    );
+    assert_eq!(only(&cut).named(), None, "a name the item ends within");
+    let part = result(key(300, EXTENT_DATA, 0), &part(1, 4096, 4096));
+    assert_eq!(only(&part).named(), None, "only a name names a folder");
+}
+
+#[test]
+fn a_root_is_a_subvolume_that_stands_with_its_stamp_and_its_trees_size() {
+    let stands = result(key(257, ROOT_ITEM, 0), &root(88, 5 << 30, 3 << 20, 1));
+    assert_eq!(
+        only(&stands).root(),
+        Some(Root {
+            id: 257,
+            generation: 88,
+            at: 5 << 30,
+            tree_bytes: 3 << 20
+        })
+    );
+    let first = result(key(5, ROOT_ITEM, 0), &root(9, 4096, 16_384, 1));
+    assert_eq!(only(&first).root().map(|root| root.id), Some(5));
+    let going = result(key(258, ROOT_ITEM, 0), &root(88, 5 << 30, 3 << 20, 0));
+    assert_eq!(only(&going).root(), None, "one being deleted holds no name");
+    for own in [2, 7, 255, u64::MAX - 8] {
+        let tree = result(key(own, ROOT_ITEM, 0), &root(88, 5 << 30, 3 << 20, 1));
+        assert_eq!(
+            only(&tree).root(),
+            None,
+            "tree {own} is the filesystem's own"
+        );
+    }
+    let short = result(key(257, ROOT_ITEM, 0), &root(88, 4096, 4096, 1)[..200]);
+    assert_eq!(only(&short).root(), None, "one that ends before its count");
+}
+
+#[test]
+fn where_a_subvolume_lies_is_the_subvolume_and_folder_that_hold_it_and_its_name() {
+    let mut body = Vec::new();
+    body.extend(301u64.to_le_bytes());
+    body.extend(12u64.to_le_bytes());
+    body.extend(6u16.to_le_bytes());
+    body.extend(b"tree-a");
+    let lies = result(key(260, ROOT_BACKREF, 257), &body);
+    assert_eq!(
+        only(&lies).lies_in(),
+        Some(Lies {
+            tree: 257,
+            folder: 301,
+            name: OsString::from("tree-a")
+        }),
+        "the key's offset is the subvolume that holds it"
+    );
+    let root = result(key(260, ROOT_ITEM, 0), &root(1, 4096, 4096, 1));
+    assert_eq!(only(&root).lies_in(), None, "only that item says where");
+}
+
+#[test]
+fn keys_order_by_object_then_type_then_offset_and_the_next_carries() {
+    assert!(key(1, 200, u64::MAX) < key(2, 0, 0), "the object first");
+    assert!(key(2, 12, u64::MAX) < key(2, 108, 0), "then the type");
+    assert!(key(2, 108, 1) < key(2, 108, 2), "then the offset");
+    assert_eq!(key(2, 108, 1).next(), Some(key(2, 108, 2)));
+    assert_eq!(
+        key(2, 108, u64::MAX).next(),
+        Some(key(2, 109, 0)),
+        "past the last offset the type steps"
+    );
+    assert_eq!(
+        key(2, 255, u64::MAX).next(),
+        Some(key(3, 0, 0)),
+        "a type is a byte on the disk, so past 255 the object steps"
+    );
+    assert_eq!(Key::MOST.next(), None, "nothing follows the last key");
+    assert_eq!(Key::LEAST, key(0, 0, 0));
+}

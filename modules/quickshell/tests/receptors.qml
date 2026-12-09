@@ -190,6 +190,26 @@ QtObject {
             "absent not answering, away not answering");
         Expect.same("and none unheard says nothing more",
             Receptors.counted([], said, { unheard: [], realms: 2 }), "");
+        // Only a record naming its source is a receptor, as a row is made of none
+        // other: held to count, one naming none left its silent realm unsaid.
+        Expect.same("a silent realm holding only records that name no source is unheard",
+            [Receptors.unheard(["absent"], [{ realm: "absent" }, { realm: "absent", source: 7 }]),
+                Receptors.unheard(["absent"], [{ realm: "absent", source: "mail" }])],
+            [["absent"], []]);
+        // The head says the same of them while the place is entered, with no count.
+        Expect.same("the realms no row speaks for are said alone, by realm where two are run",
+            [Receptors.unheardSaid({ unheard: ["absent"], realms: 1 }, said),
+                Receptors.unheardSaid({ unheard: ["absent", "away"], realms: 3 }, said),
+                Receptors.unheardSaid({ unheard: [], realms: 2 }, said),
+                Receptors.unheardSaid(undefined, said)],
+            ["not answering", "absent not answering, away not answering", "", ""]);
+        // Which sentence for holding none the place says: its own while every node
+        // answers, of the nodes answering while some don't, and that none does.
+        Expect.same("what's said for holding none goes by how many realms aren't heard",
+            [Receptors.emptyState(0, 2), Receptors.emptyState(1, 2), Receptors.emptyState(2, 2),
+                Receptors.emptyState(1, 1), Receptors.emptyState(3, 2), Receptors.emptyState(1, 0),
+                Receptors.emptyState(0, 0)],
+            ["", "partial", "silent", "silent", "silent", "", ""]);
     }
 
     // A realm whose node isn't answering: its records are held as they last

@@ -6007,7 +6007,10 @@ def untaken_says_so(shell: Shell, inbox: Path, steer: Json) -> None:
     The node says an answer is put as its steer is written, so its Talk read answered though
     its session, reading it after, took nothing of one to an ask it had raised again. The
     steer names a talk of its own, and the session says how it went on that talk's file, as
-    pi does. Only that answer turns: one before it, whose talk says nothing, reads as it did.
+    pi does. Only that answer turns: one before it, whose talk says nothing, reads as it did,
+    and the journal says the turn by the talk, with the session's own why. That it says it
+    once, and which of the node's word and the session's comes first, aren't held here:
+    each is talk-answers.qml's.
     The file is the caller's to take away, however this ends.
     """
     talk = str(steer.get("id", ""))
@@ -6030,6 +6033,16 @@ def untaken_says_so(shell: Shell, inbox: Path, steer: Json) -> None:
     shell.launcher_until(says_so)
     others = [one for one in stands if one[0] != "Left" and one[1].startswith("not delivered")]
     assert not others, f"an answer whose talk said nothing reads not delivered too: {stands}"
+    journal = f"took nothing of the answer {talk}, which the node"
+    deadline = time.monotonic() + 10
+    told: list[str] = []
+    while not told:
+        told = [
+            line for line in launcher_on_niri.logged_since(shell, 0).splitlines() if journal in line
+        ]
+        assert told or time.monotonic() < deadline, f"the journal never said {journal!r}"
+        time.sleep(0.1)
+    assert failed["why"] in told[0], f"the journal's line lacks the session's why: {told}"
 
 
 def test_a_talk_to_an_asking_cell_shows_its_question_and_answers_it_from_return(

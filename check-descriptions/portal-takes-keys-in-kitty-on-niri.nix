@@ -25,7 +25,8 @@
   typed to it and what its model wrote back, a row each, and nothing a tool printed or the
   model thought, and a word only a cell with no log on this machine wrote keeps that cell
   with the lines a stand-in node answers a recall with, as a reader on that cell's machine
-  would, and a row that counts the older ones, asks at d twice
+  would, and a row that counts the older ones, the row he typed on saying at its end how
+  many cells on other machines the word wasn't looked for in, asks at d twice
   over a cell's row whether to close it, keeps it at Escape, and at d twice and Return
   says it is closing, its row going and the line saying it closed with no key pressed
   once the node says it ended, and at u hands that cell's session, its folder, the fence it

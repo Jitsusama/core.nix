@@ -111,7 +111,12 @@ fn what_an_earlier_guard_left_readable_is_made_private_but_the_journal() {
     let open = |path: &std::path::Path, mode: u32| {
         fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
     };
-    for name in ["memory.json", "journal.jsonl", "journal.jsonl.1"] {
+    for name in [
+        "memory.json",
+        "journal.jsonl",
+        "journal.jsonl.1",
+        "account.json",
+    ] {
         fs::write(dir.path().join(name), "{}").unwrap();
         open(&dir.path().join(name), 0o644);
     }
@@ -139,6 +144,11 @@ fn what_an_earlier_guard_left_readable_is_made_private_but_the_journal() {
         mode("journal.jsonl"),
         0o644,
         "the journal should stay readable"
+    );
+    assert_eq!(
+        mode("account.json"),
+        0o644,
+        "the disks' count, which every account reads, should too"
     );
     assert_eq!(
         mode("journal.jsonl.1"),

@@ -62,6 +62,39 @@ pub struct Heard {
     pub why: &'static str,
 }
 
+/// The session each window is, by the windows daemon's key, from the
+/// agent-window records `served`: the one whose own it is, else the one
+/// the node says is shown in it from another's, as the portal shows a
+/// cell (windows.rs's `SHOWN`), so a line said over the portal names the
+/// session it shows: it named none, and the void heard the line with no
+/// session beside it (Joel, 2026-12-09 21:02Z). A window two say they're
+/// shown in names neither, since which pane he's in isn't known here.
+fn in_windows<'a>(served: impl Iterator<Item = &'a Value>) -> HashMap<String, String> {
+    let mut own: HashMap<String, String> = HashMap::new();
+    let mut shown: HashMap<String, Option<String>> = HashMap::new();
+    for record in served.filter(|record| record["kind"] == windows::KIND) {
+        let Some(address) = record["address"].as_str() else {
+            continue;
+        };
+        let said = |key: &str| record[key].as_str().filter(|window| !window.is_empty());
+        if let Some(window) = said("window") {
+            own.insert(window.to_owned(), address.to_owned());
+        }
+        if let Some(window) = said(windows::SHOWN) {
+            shown
+                .entry(window.to_owned())
+                .and_modify(|one| *one = None)
+                .or_insert_with(|| Some(address.to_owned()));
+        }
+    }
+    for (window, address) in shown {
+        if let Some(address) = address {
+            own.entry(window).or_insert(address);
+        }
+    }
+    own
+}
+
 impl Routes {
     /// Holds who may hear a line now: the sessions, the node's quests and
     /// the agent-window records served.
@@ -73,16 +106,7 @@ impl Routes {
     ) {
         let text = |value: &Value| value.as_str().unwrap_or("").to_owned();
         let map = Map {
-            windows: served
-                .filter(|record| record["kind"] == windows::KIND)
-                .filter_map(|record| {
-                    Some((
-                        text(&record["window"]),
-                        record["address"].as_str()?.to_owned(),
-                    ))
-                })
-                .filter(|(window, _)| !window.is_empty())
-                .collect(),
+            windows: in_windows(served),
             sessions: sessions
                 .filter(|one| matches!(one.lives(), Lives::Running | Lives::Parked))
                 .filter(|one| one.reachable() && !one.address().is_empty())
@@ -285,7 +309,16 @@ mod tests {
                 session(&["BUOY"], "QEST-1-BUOY", "parked"),
             ],
             &[],
-            &[json!({"kind": "agent-window", "address": "SKIFF", "window": "window:17"})],
+            &[
+                json!({"kind": "agent-window", "address": "SKIFF", "window": "window:17"}),
+                // As the portal shows a cell: no window of its own, one it's shown in.
+                json!({"kind": "agent-window", "address": "BUOY", "window": null,
+                    "shown": "window:19"}),
+                json!({"kind": "agent-window", "address": "BUOY", "window": null,
+                    "shown": "window:17"}),
+                json!({"kind": "agent-window", "address": "BUOY", "shown": "window:21"}),
+                json!({"kind": "agent-window", "address": "SKIFF", "shown": "window:21"}),
+            ],
         );
         let void = Some(Heard {
             to: "VOID".to_owned(),
@@ -307,6 +340,15 @@ mod tests {
             ),
             json!({"to": "VOID", "name": "The Void", "why": "top"}),
             "a window that's no session's names none"
+        );
+        let within = |window: u64| {
+            answer(&json!({"ask": "tell", "window": window}), &routes, None, 7)["in"]["to"].clone()
+        };
+        assert_eq!(
+            [within(19), within(17), within(21)],
+            [json!("BUOY"), json!("SKIFF"), json!(null)],
+            "a window a session is shown in from another's, as the portal's, names it; one \
+             that's a session's own names that one; and one two are shown in names neither"
         );
         assert_eq!(routes.heard(""), void, "nothing named, the void");
         assert_eq!(

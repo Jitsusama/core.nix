@@ -79,9 +79,10 @@ pub enum Command {
         paths: Vec<PathBuf>,
     },
     /// Where the bytes of the disk a path is on are, `/` when none is
-    /// named.
+    /// named, its classes counted afresh first when asked.
     Account {
         path: Option<PathBuf>,
+        count: bool,
     },
 }
 
@@ -453,7 +454,8 @@ pub fn parse(args: &[String]) -> Result<Command, Failure> {
                 [one] => Some(named(one)),
                 _ => return Err(asked("account takes one path at most")),
             };
-            Command::Account { path }
+            let count = options.flag("--count");
+            Command::Account { path, count }
         }
         "explain" => {
             let config = options.path("--config");
@@ -545,7 +547,7 @@ struct Options {
 }
 
 /// The options that take no value.
-const FLAGS: [&str; 1] = ["--fresh"];
+const FLAGS: [&str; 2] = ["--fresh", "--count"];
 
 impl Options {
     fn read(args: &[String]) -> Result<Options, Failure> {
@@ -667,8 +669,11 @@ pub fn run(
         Command::Unkeep { path } => acts::unkeep(env, &path, context, out),
         Command::Clear { path } => acts::clear(env, &path, context, out),
         Command::Footprint { paths } => acts::footprint(env, &paths, context, out),
-        Command::Account { path } => {
+        Command::Account { path, count } => {
             let path = path.unwrap_or_else(|| PathBuf::from("/"));
+            if count {
+                accounting::count(env, &path)?;
+            }
             accounting::account(env, &path, context, out)
         }
     }

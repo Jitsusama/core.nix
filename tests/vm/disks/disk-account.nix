@@ -1,0 +1,96 @@
+# Boots a machine whose /home is Btrfs, compressed as a workstation's is,
+# with the machine's disk guard and an account's, and checks the disk's
+# account against what the test laid on it. The kernel's own lines for
+# /home sum to the disk. The machine's guard counts the disk by itself
+# from its trees, which only root may search. Counted when asked, two
+# work trees that are subvolumes and one that is a folder are each told
+# apart, a file copied by reference from one tree to the other is shared
+# by both and no tree's own until the copy is deleted, a quest's scratch
+# is counted by the quest however deep its files lie, the swap file is a
+# class of its own, and what the classes hold comes to the data the disk
+# stores. A quest of more small files than one search of a tree gives
+# back is counted whole. A root that is a file, the first the guard
+# meets, keeps no disk from being counted, and one that is a link is
+# said to be one and counts nothing. A subvolume nothing changed isn't
+# read again, and one written to is. The runs kept are root's alone, and
+# an account may neither count nor read them; the count kept stays any
+# account's to read when the machine's guard starts again. A count asked
+# for while another is under way is told to try again, and one of a disk
+# that isn't Btrfs is refused before anything is kept. The account's
+# guard keeps the day's most swap in use.
+# Each turns on Btrfs's own trees, runs shared by reference and stamps,
+# so only a mounted Btrfs disk shows them. The tests are
+# disk-account-vm-test.py, which pytest runs inside the driver
+# (tests/lib/vm_pytest.py); one runs alone with
+# `run-subtests vm-disk-guard-counts-the-disk <words>`.
+{ self, pkgs }:
+import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
+  name = "disk-account";
+
+  nodes.machine = {
+    imports = [ (import ./guarded-account.nix { inherit self; }) ];
+
+    virtualisation = {
+      memorySize = 2048;
+      cores = 2;
+      emptyDiskImages = [
+        {
+          size = 4096;
+          driveConfig.deviceExtraOpts.serial = "home";
+        }
+      ];
+      fileSystems."/home" = {
+        device = "/dev/disk/by-id/virtio-home";
+        fsType = "btrfs";
+        autoFormat = true;
+        options = [
+          "compress=zstd:1"
+          "noatime"
+        ];
+      };
+    };
+
+    # There before the guard starts, so its first count meets it.
+    systemd.tmpfiles.rules = [ "f /home/joel/lone 0644 joel users -" ];
+
+    environment.systemPackages = [
+      pkgs.btrfs-progs
+      pkgs.jq
+    ];
+
+    # The classes a machine with work trees and quests' scratch declares
+    # beside the module's own, counted at any hour so the guard's first
+    # count shows as the machine starts.
+    jitsusama.disk-guard.settings.account = {
+      hours = null;
+      classes = {
+        # First by its name of every class, and a file: the guard
+        # searches the disk through the folder it lies in.
+        "A lone file" = {
+          roots = [ "/home/joel/lone" ];
+          made_by = "the test";
+          for = "a root that is a file";
+        };
+        "through a link" = {
+          roots = [ "/home/joel/linked" ];
+          made_by = "the test";
+          for = "a root that is a link, which counts nothing";
+        };
+        "work trees" = {
+          roots = [ "/home/joel/trees" ];
+          each = true;
+          made_by = "the test";
+          for = "one for each piece of work";
+        };
+        "quests' scratch" = {
+          roots = [ "/home/joel/scratch" ];
+          each = true;
+          made_by = "the test";
+          for = "what a quest builds and throws away";
+        };
+      };
+    };
+  };
+
+  tests = ./disk-account-vm-test.py;
+}

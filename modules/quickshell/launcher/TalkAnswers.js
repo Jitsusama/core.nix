@@ -19,6 +19,11 @@ const KEPT = 3;
 // on a thread of its own (main.rs's slow), so one still sent after this never heard back, and
 // shouldn't hold every later answer; one not known may have gone, so it holds as long.
 const SENT_STANDS_MS = 30000;
+// How much of a session's own why the journal keeps: its words, of any length.
+const WHY_KEPT = 120;
+// What the journal says the node had said of an answer, by the stage it stood at.
+const NODE_SAID = { sent: "hadn't yet said it put", unheard: "never said it put",
+    failed: "said it hadn't put", answered: "said it put" };
 
 // What a session asks that Joel's words to it answer: its want's answers as the agents
 // daemon serves them (modules/agents/src/wants.rs), while it runs `asking` him. Null for a
@@ -205,6 +210,20 @@ function kept(list, one) {
         return all.map(other => (same(other) ? carrying(other, one) : other));
     }
     return one.stage === "sent" ? [one].concat(all).slice(0, KEPT) : all;
+}
+
+// A session's answers (`list`) once the node's word of the answer `sent` (`node`'s put,
+// why and unheard) is laid in its place (`kept`), and what whoever gave it is `told`:
+// that word, or, where its session had said first that it took it, that it's answered:
+// told the node's there, the foot said it may not have arrived under a Talk reading
+// answered (#9277's round). One its session took nothing of is told as the node's still,
+// that it went: told the session's, his words stayed in his field where its ask still
+// read the same, and nothing let them go after (#9285's round).
+function laid(list, sent, node) {
+    const all = kept(list, put(sent, node.put, node.why, node.unheard));
+    const now = all.find(other => other.at === sent.at && other.want === sent.want);
+    const took = now !== undefined && now.taken === true && now.untaken !== true;
+    return { kept: all, told: took ? { put: true, why: "", unheard: false } : node };
 }
 
 // Whether the answer `one` was given to the ask `want` names that says `says` (asksOf's): to
@@ -411,16 +430,17 @@ function receiptId(atMs, ordinal) {
 // not delivered, `why`, whatever the node said of putting it, since the node says an answer
 // is put as its steer is written and its session reads it after, taking nothing of one to
 // an ask it has raised again or lowered by then. Let go already, so its words are never
-// given back to answer what it asks since. One it took, where the node hadn't said it was
-// put (sent still, or unheard), reads answered: left not known to have arrived, it let a
-// second Return go to an ask already answered once SENT_STANDS_MS passed. `list` itself
-// where none of them turns.
+// given back to answer what it asks since. One it took reads answered, whatever the node
+// said of putting it, sent still, unheard or not put, since its session has it: left not
+// known to have arrived, it let a second Return go to an ask already answered once
+// SENT_STANDS_MS passed, and read by which word came first, one the node said it hadn't
+// put stayed not delivered (#9277's round). `list` itself where none of them turns.
 function receipted(list, receipts, why) {
     const stageOf = one => (one.talk === undefined ? undefined
         : (receipts ?? []).find(each => each?.id === one.talk)?.stage);
     const untaken = one => stageOf(one) === "failed" && one.untaken !== true;
     const taken = one => stageOf(one) === "taken" && one.untaken !== true
-        && (one.stage === "sent" || one.stage === "unheard");
+        && one.stage !== "answered";
     if (!(list ?? []).some(one => untaken(one) || taken(one))) {
         return list;
     }
@@ -432,6 +452,33 @@ function receipted(list, receipts, why) {
         return taken(one) ? Object.assign({}, one, { stage: "answered", why: "", taken: true })
             : one;
     });
+}
+
+// The answers receipted turned, `now` against `before`, of the session at `to`: the talk
+// each named, the journal's `line` for it, and the words to take `back` from his field.
+// The line says what the node had said of it by then and, of one it took nothing of, the
+// session's own why, by that talk's receipt among `receipts`, cut to WHY_KEPT letters.
+// The words are those of one the node said it hadn't put, given back to his field then,
+// which its session took: left there, they'd answer what it asks next (#9285's round).
+function turned(before, now, receipts, to) {
+    const lineOf = (one, was) => {
+        const node = NODE_SAID[was];
+        if (one.untaken !== true) {
+            return `launcher: ${to} took the answer ${one.talk}, which the node ${node}: its`
+                + " Talk says answered";
+        }
+        const gave = String((receipts ?? []).find(heard => heard?.id === one.talk)?.why ?? "");
+        return `launcher: ${to} took nothing of the answer ${one.talk}, which the node ${node}`
+            + `, saying ${JSON.stringify(gave.slice(0, WHY_KEPT))}: its Talk says it wasn't`
+            + " delivered";
+    };
+    const backOf = (one, was) => (one.untaken !== true && was === "failed"
+        ? String(one.typed ?? one.words) : "");
+    return (now ?? []).map((one, at) => ({ one, was: (before ?? [])[at] }))
+        .filter(each => each.one !== each.was)
+        .map(each => ({ one: each.one, was: each.was?.stage ?? "" }))
+        .map(each => ({ talk: each.one.talk, line: lineOf(each.one, each.was),
+            back: backOf(each.one, each.was) }));
 }
 
 // How an answer of his reads under the field: his words, with when at their right; sent

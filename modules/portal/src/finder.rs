@@ -900,6 +900,36 @@ pub fn draw(frame: &mut Frame, rows: u16, shows: &Shows, theme: &Theme) -> Optio
     })
 }
 
+/// Says at the end of the prompt's row of the float `draw` drew how
+/// many cells what's typed wasn't looked for in, `cells` of them,
+/// each with no log on this machine and no answer from the node
+/// (far.rs): quietly, since it is no row to choose, in fewer words
+/// where the row is narrow, and not at all where what's typed leaves
+/// it no room, which is never cut for it.
+pub fn unsearched(frame: &mut Frame, rows: u16, shows: &Shows, cells: usize, theme: &Theme) {
+    let Some(laid) = laid(frame.columns, rows).filter(|_| cells > 0) else {
+        return;
+    };
+    let across = usize::from(laid.list.0);
+    // What's typed keeps its mark, its own squares and two after.
+    let mark = width(theme.mark(&["cursor"]));
+    let taken = mark + usize::from(mark > 0) + width(&one_line(shows.typed)) + 2;
+    let whole = if cells == 1 {
+        "1 cell on another machine not searched".to_owned()
+    } else {
+        format!("{} cells on other machines not searched", counted(cells))
+    };
+    let brief = format!("{} not searched", counted(cells));
+    let fits = |said: &String| taken + width(said) <= across;
+    let Some(said) = [whole, brief].into_iter().find(fits) else {
+        return;
+    };
+    let before = u16::try_from(across - width(&said)).unwrap_or(0);
+    let (first, prompt) = (laid.float.left + STEP.0, laid.float.top + STEP.1 + 1);
+    let muted = Inks::of(theme).muted;
+    frame.write(first + before, prompt, &said, muted, laid.list.0);
+}
+
 /// The end of some words that fits `room` squares.
 fn tail(words: &str, room: usize) -> &str {
     let mut from = words.len();
@@ -1689,6 +1719,39 @@ mod tests {
         let mut frame = Frame::new(columns, rows + 1);
         let caret = draw(&mut frame, rows, shows, &theme());
         ((0..=rows).map(|row| frame.row_text(row)).collect(), caret)
+    }
+
+    #[test]
+    fn the_cells_a_word_wasn_t_looked_for_in_are_said_at_the_end_of_the_prompt_s_row() {
+        let said = |columns: u16, typed: &str, cells: usize| {
+            let shows = Shows {
+                lists: Lists::Search,
+                typed,
+                ..resting(&[], None)
+            };
+            let mut frame = Frame::new(columns, 25);
+            draw(&mut frame, 24, &shows, &theme());
+            unsearched(&mut frame, 24, &shows, cells, &theme());
+            frame.row_text(4).trim().to_owned()
+        };
+        let across = |words: &str, end: &str| {
+            let gap = " ".repeat(60 - words.len() - end.len());
+            format!("{words}{gap}{end}")
+        };
+        assert_eq!(said(80, "keys", 0), "> keys", "every cell was searched");
+        let many = "12 cells on other machines not searched";
+        assert_eq!(said(80, "keys", 12), across("> keys", many));
+        let one = "1 cell on another machine not searched";
+        assert_eq!(said(80, "keys", 1), across("> keys", one));
+        let more = "1,200 cells on other machines not searched";
+        assert_eq!(said(80, "keys", 1200), across("> keys", more));
+        // A narrow row says it in fewer words, and one what's typed
+        // fills says none of it: what he types is never cut for it.
+        let narrow = said(40, "keys", 12);
+        assert!(narrow.ends_with("  12 not searched"), "in brief: {narrow}");
+        assert!(!narrow.contains("machines"), "no room for it: {narrow}");
+        let wordy = "k".repeat(44);
+        assert_eq!(said(80, &wordy, 12), format!("> {wordy}"), "typed alone");
     }
 
     /// What a finder over `found` shows at rest on its second cell.
