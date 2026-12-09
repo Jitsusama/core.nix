@@ -23561,6 +23561,82 @@ mod tests {
         );
     }
 
+    // Our council on the change that had such a file wait as a path
+    // passed over does (000053, F3, F11, F19, F23): to have a scan
+    // read it, the ledger kept it with no size and time, and the
+    // ledger is the machine's. So every other link of this machine
+    // read the file too and passed it over, was kept from saying it
+    // had handed over, and failed a wait for the quest to reach a
+    // machine, for a file that one link alone was owed.
+    #[test]
+    fn a_file_owed_that_cannot_be_read_costs_no_other_link_of_this_machine() {
+        use super::super::tree::shut::Shut;
+        const PLAN: &str = "record/plans/PLAN-20261120-BESIDE.md";
+        const NEAR: &str = "record/plans/PLAN-20261120-NEARBY.md";
+        let (first, second) = ("# A plan as it was first\n", "# A plan as it now reads\n");
+        let (kestrel, wren) = (Machine::new("kestrel"), Machine::new("wren"));
+        let skiff = Machine::new("skiff");
+        kestrel.write("README.md", "# Shared\n");
+        written_long_since(&kestrel, "plans/PLAN-20261120-BESIDE.md", first);
+        written_long_since(&kestrel, "plans/PLAN-20261120-NEARBY.md", first);
+        share(&kestrel, QUEST);
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        let said = states_said(&mut near);
+        assert!(
+            said.contains_key(PLAN) && said.contains_key(NEAR),
+            "both said at first: {said:?}"
+        );
+        // Two files owed, so the try that can't read the one enters
+        // the other and keeps the ledger they share.
+        written_long_since(&kestrel, "plans/PLAN-20261120-BESIDE.md", second);
+        written_long_since(&kestrel, "plans/PLAN-20261120-NEARBY.md", second);
+        let mut near = kestrel.exchange(&wren).for_keeper();
+        let said = states_said(&mut near);
+        assert!(
+            !said.contains_key(PLAN) && !said.contains_key(NEAR),
+            "both home as parted, and owed to the next look: {said:?}"
+        );
+        let seen = || {
+            let ledger = kestrel.places.ledgers().read(QUEST).expect("read");
+            ledger.files.get(PLAN).and_then(|entry| entry.seen)
+        };
+        let stood = seen();
+        assert!(stood.is_some(), "the ledger holds its size and time");
+        let plan = kestrel.places.quests.join(QUEST);
+        let plan = plan.join("plans/PLAN-20261120-BESIDE.md");
+        let Some(shut) = Shut::at(&plan) else {
+            return;
+        };
+        let says = near.look().expect("it looks, having heard nothing");
+        let holds = |say: &Say, key: &str| matches!(say, Say::Holds { files, .. } if files.contains_key(key));
+        assert!(
+            !says.iter().any(|say| holds(say, PLAN)) && says.iter().any(|say| holds(say, NEAR)),
+            "the one that can't be read stays home and the other is entered and said: {says:?}"
+        );
+        // Another link of this machine, an ordinary one, looks at
+        // the quest whole.
+        let mut other = kestrel.exchange(&skiff);
+        other.watch.hear_anything();
+        other.look().expect("the other link looks");
+        let path = plan.to_str().expect("a path in words");
+        let naming = said_holding(path);
+        assert_eq!(
+            times(&naming, "may not read"),
+            0,
+            "no link passes the file over for what that one link is owed: {naming:?}"
+        );
+        assert!(
+            !other.keeps_unsaid(),
+            "and none is kept from saying it has handed over"
+        );
+        assert_eq!(
+            seen(),
+            stood,
+            "the ledger keeps the size and time it held of the file"
+        );
+        shut.open();
+    }
+
     // Our council on the change that kept such a file owed (000051,
     // F1, F8, F14, F21, F23, F25), and the keeper of the ledger: one
     // that stayed unreadable was tried at every look, each holding
