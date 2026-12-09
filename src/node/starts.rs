@@ -198,14 +198,18 @@ pub struct Kept {
     /// within [`RESUMED_AN_HOUR`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub carried: Option<String>,
-    /// The cell that started, where it ran on this node's machine, the
-    /// session this start carries to another: the starter this node's
-    /// own book named of the hold that session ran in here as its
-    /// carry was kept, read off that carry's line, on the start of a
-    /// carry's arrival alone. A carry moves a session and starts
-    /// none, so the book names this cell the starter of the start
-    /// that brings it in ([`Starts::starters`]), in place of the cell
-    /// that asked it, and it ends it there as it could have here.
+    /// The cell the book of the machine it left names the starter
+    /// of the session this start carries in, on the start of a
+    /// carry's arrival alone. Of one asked of this node it is the
+    /// starter this node's own book named of the hold that session
+    /// ran in here as its carry was kept, read off that carry's
+    /// line. Of one relayed here it is what the relaying node said
+    /// of its own book ([`crate::wire::Start::starter`]), kept only
+    /// of that machine's carry's arrival, relayed over a link a key
+    /// proved by the end holding this node's claim on that machine.
+    /// A carry moves a session and starts none, so the book names
+    /// this cell the starter of the start that brings it in
+    /// ([`Starts::starters`]), in place of the cell that asked it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub left_started_by: Option<String>,
     /// Whether its command had the shape of a carried session's
@@ -1311,10 +1315,10 @@ impl Starts {
             let landed = (machine.clone(), held.clone());
             // Only an agent's start names its starter, so no cell ends a
             // start booked as the person's, whatever its line says of
-            // who asked. A carry's arrival names the cell the book said
-            // started its session where it left: alone where the start
-            // is the person's, and before the cell that asked it where
-            // an agent's, which gains no end by carrying.
+            // who asked. A carry's arrival names the cell its line keeps
+            // as its session's starter where it left: alone where the
+            // start is the person's, and before the cell that asked it
+            // where an agent's, which gains no end by carrying.
             let left = one.left_started_by.as_ref();
             let starter = match one.by {
                 By::Agent(_) => left.or(one.started_by.as_ref()),

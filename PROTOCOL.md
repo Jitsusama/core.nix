@@ -12075,9 +12075,11 @@ counts toward no number, `resumes` the id of the session it brings back
 uncounted,
 `reopens` the id of the session it brings back, counted or not,
 `carried` the id of the session a carry takes uncounted, as below,
-`left_started_by` the cell this node's book named as starting, on
-this machine, the session a carry takes to another, which the book
-then names as the starter of that start, as below,
+`left_started_by` the cell the book of the machine a carried session
+left names the starter of its hold there: this node's book's own
+reading where the carry leaves this machine, and the relaying node's
+word, kept as a start's `starter` below says, where the carry arrives
+here; the book then names it as the starter of that start, as below,
 `arrives` true where the node read the start's command as shaped like
 a carried session's arrival, whoever asked it and however it counted,
 which only a node that keeps it writes, so a line an older node wrote,
@@ -12339,6 +12341,27 @@ relays a start without it and passes over it on one relayed to it, so
 between a newer node and an older one a start begins as it did and no
 session is told who asked. A session reads it by `StartedOwn` (The
 Worker Socket).
+
+A start a node relays for a carry's arrival may carry `starter`, the
+cell that node's book of starts names the starter of the hold the
+session ran in there as the carry took it, which of a session a
+carry brought there is the cell its arrival's line keeps, where it
+keeps one (`left_started_by`, The Book of Starts): `{"cell":
+ADDRESS}`. It is never an asker's word: the node that counts a start
+drops whatever `starter` a client or a worker's session handed it
+and says its own, or none. The node a start is relayed to keeps it
+on its own line as
+`"left_started_by"` only where the start is, word for word, the
+arrival of a session a carry brings from the machine that relayed it,
+a link's key proved that machine, and the asker that relayed it is
+the end holding this node's claim on that machine, where its sessions
+run as an account of their own: the proof by which it books a relay
+as `relay_proven`. Of every other relay it drops it, so a machine
+whose sessions run as its node's account keeps none. Anything but a
+cell that could be an address is read as none,
+as a `made_by` is, costing the start this word alone, and one left
+out says nothing: a node older than `starter` relays an arrival
+without it and passes over it on one relayed to it.
 
 A session's record says `asked_by`, who the node that counted its
 start found asking it, in the shape a `made_by` is said: `"person"` or
@@ -21542,6 +21565,14 @@ the cell that asked. The arrival is the person's carry's where the
 person asks it, and an ordered carry's where its command is word
 for word what that carry gives its session, whoever asks it; the
 carry is the newest the node kept of the session, within the hour.
+The node says that cell on the arrival it relays (a start's
+`starter`), and the node that takes the arrival names it in its own
+book where it keeps that word, so that book says it the starter of
+the hold there to whatever reads it, and a carry on from there keeps
+it on its line in turn. It lets no session there ask that hold's
+end: the word is kept only where sessions run as an account of their
+own and ask the worker socket, which ends for a session its own hold
+and a lane it sprouted beside (The Worker Socket).
 The cell the book
 names as having asked a start that landed on another machine,
 proved to be that cell, ends it there as its starter: the link sends
