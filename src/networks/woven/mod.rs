@@ -14,8 +14,9 @@
 //! whichever node. A network is named for the cell that carries the
 //! most weight within it, so its name moves only when another cell
 //! carries more of its talk, and no word a cell says of itself moves
-//! it. A tie to a receptor, or to any name only a node speaks as, is
-//! passed over: a source that feeds two cells is no talk between
+//! it. A tie to a receptor, or to any name only a node speaks as
+//! ([`fed_by`]), is passed over: a source that feeds two cells is no
+//! talk between
 //! them. `read` takes a network back from the
 //! node's record of it.
 
@@ -107,14 +108,18 @@ pub fn read(record: &Value) -> Option<Woven> {
     })
 }
 
-/// Whether a tie's `end` is a receptor's, or a name only a node
-/// speaks as, which no weaving ties a cell by: one that opens
-/// [`RECEPTOR`], or a `NAME@MACHINE`, as a receptor's cell and a
-/// node's own name are and no cell's address is. A feeding is said
-/// under one, so a weaving that took it named a cell with its source.
-fn fed_by(end: &str) -> bool {
+/// Whether a tie's `end` is no cell's, which no weaving ties a cell
+/// by and a room's door hands no hold: a receptor's, which opens
+/// [`RECEPTOR`] in any case, or a name only a node speaks as, a
+/// `NAME@MACHINE`, as a receptor's cell and a node's own name are, or
+/// one outside ASCII, which reads as one. No cell's address is any of
+/// them. A feeding is said under one, so a weaving that took it named
+/// a cell with its source.
+#[must_use]
+pub fn fed_by(end: &str) -> bool {
     (end.get(..RECEPTOR.len())).is_some_and(|opens| opens.eq_ignore_ascii_case(RECEPTOR))
         || end.contains('@')
+        || !end.is_ascii()
 }
 
 /// The cells the ties name, in their names' order, and each cell's ties

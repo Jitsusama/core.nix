@@ -20,29 +20,25 @@ use super::super::super::{Shared, as_line, tie};
 use crate::daemon;
 use crate::feed::Desked;
 use crate::group::Pattern;
-use crate::networks::woven::RECEPTOR;
+use crate::networks::woven;
 use crate::record::Message;
 use crate::stimuli;
 use crate::store::Store;
 use crate::unanswered;
 use crate::wire::{Answer, Response};
 
-/// Whether `key` is a tie's with an end that is no cell's: one of
-/// what was found, whose end opens `receptor:` in any case, or one of
-/// talk with a receptor's cell or a node's own name, `NAME@MACHINE`,
-/// or a name outside ASCII, which reads as one. A feeding makes such
-/// a tie, said as its receptor's cell or, where it starts a desk's
-/// turn, as the node itself. This socket lists no kind of what was
-/// fed or wanted, so no such tie is handed on here, and a need walks
-/// ties between cells without them.
+/// Whether `key` is a tie's with an end that is no cell's, as the
+/// weaving reads one ([`woven::fed_by`]): one of what was found,
+/// whose end opens `receptor:` in any case, or one of talk with a
+/// receptor's cell or a node's own name, `NAME@MACHINE`, or a name
+/// outside ASCII, which reads as one. A feeding makes such a tie,
+/// said as its receptor's cell or, where it starts a desk's turn, as
+/// the node itself. This socket lists no kind of what was fed or
+/// wanted, so no such tie is handed on here, and a need walks ties
+/// between cells without them.
 fn found(key: &str) -> bool {
-    let no_cells = |end: &str| {
-        let named =
-            (end.get(..RECEPTOR.len())).is_some_and(|opens| opens.eq_ignore_ascii_case(RECEPTOR));
-        named || end.contains('@') || !end.is_ascii()
-    };
     key.strip_prefix("tie:")
-        .is_some_and(|ends| ends.split('~').any(no_cells))
+        .is_some_and(|ends| ends.split('~').any(woven::fed_by))
 }
 
 /// Whether a message from `from` that says `text` is a feeding: one a

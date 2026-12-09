@@ -340,7 +340,10 @@ pub fn titles(
         .collect()
 }
 
-/// When each cell's latest tie in `ties` was heard, by the cell.
+/// When each cell's latest tie in `ties` was heard, by the cell. A tie
+/// with an end that is no cell's ([`woven::fed_by`]) is passed over, as
+/// the weaving passes over it: a network was heard when its cells last
+/// talked with a cell, never when one of them was fed.
 fn heard(ties: &BTreeMap<String, daemon::Record>) -> HashMap<String, i64> {
     let mut heard: HashMap<String, i64> = HashMap::new();
     for record in ties.values() {
@@ -352,6 +355,9 @@ fn heard(ties: &BTreeMap<String, daemon::Record>) -> HashMap<String, i64> {
         else {
             continue;
         };
+        if woven::fed_by(one) || woven::fed_by(other) {
+            continue;
+        }
         let at = record["heard"].as_i64().unwrap_or_default();
         for cell in [one, other] {
             let latest = heard.entry(cell.to_owned()).or_insert(at);

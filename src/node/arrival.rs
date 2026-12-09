@@ -31,6 +31,7 @@ use super::tie;
 use crate::carry::cell::{self, Brought};
 use crate::carry::through;
 use crate::daemon;
+use crate::forage;
 use crate::record::{Session, State};
 
 /// How long a tie a cell brought is kept from when it was heard, in
@@ -355,7 +356,11 @@ impl Arrivals {
 
     /// `aliases`, as the tie kind names cells, with each session's
     /// address, and every alias of it, naming the cell it arrived with
-    /// instead, as `sessions` say each session's address.
+    /// instead, as `sessions` say each session's address. A session
+    /// whose address is none ([`forage::is_address`]) is passed over,
+    /// as [`tie::aliases`] passes over it: its address is the first
+    /// name its presence says, and one that said a receptor's would
+    /// have that receptor's ties told as the cell it brought.
     pub(super) fn alias<'a>(
         &self,
         sessions: impl IntoIterator<Item = &'a Session>,
@@ -366,6 +371,9 @@ impl Arrivals {
             let Some(cell) = cells.get(&session.id) else {
                 continue;
             };
+            if !forage::is_address(&session.address) {
+                continue;
+            }
             let address = session.address.to_ascii_uppercase();
             for named in aliases.values_mut() {
                 if *named == address {
