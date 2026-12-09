@@ -286,8 +286,9 @@ enum Action {
     /// beside it are not weighed. Read it once the node has been up
     /// some minutes: a link says its machine before its sessions.
     /// Nothing is ended or dialled by asking. A node started before
-    /// it took this word refuses it, and one that weighs more than
-    /// this build reads is not printed short: both fail, saying why.
+    /// it took this word refuses it, an answer that names nothing it
+    /// weighed is not printed, and one that weighs more than this
+    /// build reads is not printed short: each fails, saying why.
     #[command(after_help = "Example:\n  mycelium business")]
     Business(Lines),
     /// Prints the questions and holds the mesh waits on.
@@ -7016,20 +7017,26 @@ fn print_read(socket: &Path, request: &Request) -> io::Result<()> {
 /// answer. A node of a later build may weigh what this one reads
 /// none of: printed through this build's words its rows would lose
 /// that, beside a `weighs` that still named it, so a machine with
-/// something on it would read as weighed and empty. That fails too.
+/// something on it would read as weighed and empty. That fails too,
+/// naming the words this build reads none of, as does an answer that
+/// names nothing it weighed, of which no row can be told whole.
 fn print_business(socket: &Path) -> io::Result<()> {
     use mycelium::wire::Linked;
+    let unread = |said: &mycelium::wire::Business| -> Vec<String> {
+        let unknown = |one: &&String| !Linked::WEIGHS.contains(&one.as_str());
+        said.weighs.iter().filter(unknown).cloned().collect()
+    };
     match Client::connect(socket)?.ask(&Request::Business)? {
-        Ok(Response::Business(said))
-            if said
-                .weighs
-                .iter()
-                .any(|one| !Linked::WEIGHS.contains(&one.as_str())) =>
-        {
+        Ok(Response::Business(said)) if said.weighs.is_empty() => Err(io::Error::other(
+            "the node here names nothing it weighed, so no row of its answer can be told \
+             whole: ask it with the build it runs",
+        )),
+        Ok(Response::Business(said)) if !unread(&said).is_empty() => {
             Err(io::Error::other(format!(
-                "the node here weighs {}, more than this build of mycelium reads: ask it \
-                 with the build it runs",
-                said.weighs.join(", ")
+                "the node here weighs {}, more than this build of mycelium reads: it reads \
+                 none of {}, so ask the node with the build it runs",
+                said.weighs.join(", "),
+                unread(&said).join(", ")
             )))
         }
         answer @ Ok(Response::Business(_)) => print_line(&answer),

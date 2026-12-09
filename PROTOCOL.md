@@ -9327,9 +9327,11 @@ machine's sessions are heard, so one read just after the node started
 may say none where some are. `says` is the whole in one line. Nothing
 is ended, rested or dialled by this: it is read first, so the number
 is known where it matters. The reply is made apart from the node's one
-thread. `mycelium business` prints it, and fails where the node
-refuses the word, saying to restart a node started before it, and
-where the node's `weighs` names what its own build reads none of.
+thread. `mycelium business` prints it, and fails, printing no row,
+where the node refuses the word, saying to restart a node started
+before it; where the answer names nothing in `weighs`, since no row
+of it can then be told whole; and where the node's `weighs` names
+what its own build reads none of, saying which words those are.
 
 A `Present` connection counts the process at its other end, as the
 kernel names it, present until the connection closes; then every session
