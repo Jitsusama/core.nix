@@ -637,7 +637,11 @@ enum Action {
     /// node noted reads so while the node keeps it and as no
     /// end taken after, and its tree is freed by hand, once no other
     /// machine says the session stands there. What removes a
-    /// tree holds each session's `by` to those two itself.
+    /// tree holds each session's `by` to those two itself. One
+    /// end by the two is still wrong: a session that left more
+    /// than an hour after its carry was ordered, whose hold
+    /// outlived it, unheard of here since; only `--grace`
+    /// stands between that and a tree said free.
     /// `--socket` is always named: the node's own, or on a room
     /// its worker socket, never one this process is only told
     /// of. `-o json` prints each as a JSON line, the sessions as

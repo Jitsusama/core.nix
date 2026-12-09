@@ -18287,7 +18287,12 @@ as the command's help says. Every end a node noted before it said `seen`
 reads so for as long as the node keeps it, and as no end taken once it
 doesn't, those that flaw never touched among them, so their trees are
 never said free here and are freed by hand, once no other machine says
-the session stands there.
+the session stands there. An end by `own` then `seen` is still wrong of
+one session: where sessions run as the node's own account, one that left
+more than an hour after its carry was ordered, whose hold outlived it,
+is noted ended with that hold, and is told so while no machine's word of
+it has reached this node since. Only the grace stands between that end
+and a tree said free.
 
 The `unanswered` kind holds what waits on the mesh, keyed by the
 message's id, as `mesh_read unanswered` and the hold leases judge it:
