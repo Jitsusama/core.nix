@@ -516,4 +516,60 @@ mod tests {
             "one made again under the name rests as any"
         );
     }
+
+    /// Wren, its rest taken back as one that couldn't be marked: the
+    /// hour stands and its dial is awaited.
+    fn wren_unmarked(at_rest: &AtRest) {
+        assert!(at_rest.ask("wren", "nothing is on it"));
+        at_rest.taken("wren", 7).expect("the first takes it");
+        assert!(at_rest.unmarkable("wren"), "its rest is taken back");
+        assert!(at_rest.awaited("wren"), "its dial is awaited");
+    }
+
+    // Council 000033 (F2, F7, F16): every way a test kept named wren
+    // from its first look, so what tells a way to this machine from
+    // one to another, or to none yet, could be taken out with every
+    // test green: any way kept then held the hour and the dial of a
+    // machine no way reaches.
+    #[tokio::test(start_paused = true)]
+    async fn a_way_to_another_machine_or_to_none_yet_holds_nothing_of_this_one() {
+        let at_rest = AtRest::default();
+        let _other = at_rest.kept(named("gull"));
+        let _unnamed = at_rest.kept(|| None);
+        wren_unmarked(&at_rest);
+        assert!(!at_rest.forget("wren"), "it rests no longer");
+        assert!(!at_rest.awaited("wren"), "no way kept brings its link");
+        assert!(
+            at_rest.ask("wren", "nothing is on it"),
+            "and one made again under the name rests as any"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_way_kept_to_a_machine_holds_its_hour_and_its_dial_until_it_goes() {
+        let at_rest = AtRest::default();
+        let kept = at_rest.kept(named("wren"));
+        wren_unmarked(&at_rest);
+        assert!(!at_rest.forget("wren"), "it rests no longer");
+        assert!(at_rest.awaited("wren"), "the way kept brings its link");
+        assert!(!at_rest.ask("wren", "said again"), "and its hour stands");
+
+        drop(kept);
+        assert!(!at_rest.forget("wren"));
+        assert!(!at_rest.awaited("wren"), "no way is left to bring it");
+        assert!(at_rest.ask("wren", "nothing is on it"), "nor its hour");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_way_is_counted_for_a_machine_from_when_it_names_it() {
+        let at_rest = AtRest::default();
+        let said = Arc::new(Mutex::new(None));
+        let names = Arc::clone(&said);
+        let _kept = at_rest.kept(move || names.lock().expect("the name").clone());
+        wren_unmarked(&at_rest);
+        *said.lock().expect("the name") = Some("wren".to_owned());
+        assert!(!at_rest.forget("wren"), "it rests no longer");
+        assert!(at_rest.awaited("wren"), "the way names it now");
+        assert!(!at_rest.ask("wren", "said again"), "so its hour stands");
+    }
 }
