@@ -479,8 +479,8 @@ holding a space, as one broken across two lines does, is counted too.
   children that no cell took up count once, as one line to the parent's cell, which starts,
   benches or closes each. A quest whose cell is listed nowhere an hour after one sat on it
   waits one read, since a machine starting again drops its cells from the list until each is
-  back. A session the node holds under no hold, which its host's roster holds no more, has
-  ended, whatever its last presence says: nothing is left to wake or to end.
+  back. A session the node holds under no hold, which no host's roster on its machine holds
+  any more, has ended, whatever its last presence says: nothing is left to wake or to end.
 - Joel, 23 Oct: "i need for them to all run autonomously ... make as much progress as possible
   ... without stopping unless they literally have nothing left to do"
 - Over costs him: work he expects done overnight that nobody is doing.
