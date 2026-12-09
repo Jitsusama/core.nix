@@ -32,12 +32,31 @@ nl='
 '
 
 # A resume of a stop that never reached this machine has nothing to undo
-# here, and letting its starts go would undo Joel's own refusal. A stop
-# notes that it names its realms before its record lands, so no stop cut
-# off between them reads as one made before stops noted theirs.
+# here, and letting its starts go would undo Joel's own refusal. It
+# leaves its mark all the same, as each resume that ends well does: a
+# stop is run once on a machine, so one that finds its resume ran here
+# first came late, its run held up on the way or still asking when the
+# resume was sent, and nothing would be sent after it to let go what it
+# refused or to end the record it put back. Such a stop does nothing:
+# the record stays as its resume left it, or unwritten, and no start is
+# refused. One whose resume runs between its look for that mark and its
+# record's write, a few lines on, still leaves the record standing: that
+# is left open. A stop notes that it names its realms before its record
+# lands, so no stop cut off between them reads as one made before stops
+# noted theirs.
 case ${act:?} in
-resume) [ -e "$d/$file.json" ] || exit 0 ;;
-*) : >"$noted" ;;
+resume)
+	if [ ! -e "$d/$file.json" ]; then
+		: >"$resumed"
+		exit 0
+	fi
+	;;
+*)
+	if [ -e "$resumed" ]; then
+		exit 0
+	fi
+	: >"$noted"
+	;;
 esac
 # The record takes its place at once, so a stop holds however slow the
 # disk is, which is slowest when agents write hardest. A sync of it and
@@ -238,6 +257,18 @@ resume)
 	ask stop "$@"
 	says true "$a"
 	if [ "$said" = yes ]; then
+		# Its resume ran here while it asked: whether that let the starts
+		# go before this refused them or found none refused yet, they are
+		# refused now and nothing more is sent, so they are let go here,
+		# which is harmless twice. Where they can't be the run ends
+		# failed, after the resume that was answered well.
+		if [ -e "$resumed" ]; then
+			ask resume "$@"
+			says false "$a"
+			if [ "$said" = no ]; then
+				untold "agents' starts, refused after the stop's resume ran, weren't let go" "$a"
+			fi
+		fi
 		exit 0
 	fi
 	# A hold the node refused is kept or forgotten as pineapple does on
