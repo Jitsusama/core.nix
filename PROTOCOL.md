@@ -15336,21 +15336,29 @@ than one finding is told in five minutes, since a program below a
 hold chooses which sessions present there and whom each names. What
 that pace holds back the log says, and the last finding held back of
 a hold is told as its pace ends, at the node's look or as the next
-finding of that hold comes, saying that it was held back and how
-many before it the log alone holds. It is told to the orchestrator
+finding of that hold comes, saying from when it was held back and
+how many before it were told to nobody, which the log counts,
+naming the first held back of a minute alone. It is told so
+whether its hold then lives or not, and one still held back as the
+node stops is told to nobody. It is told to the orchestrator
 its last presence names as `orchestratedBy`, where that reads as an
 address that is none of its own, else to the cells the book of
 starts names as its hold's starter and owner, else to nobody, which
-the log says, and never to the session itself. The finding names
+the log says, and never to the session itself: its own are the
+names its connection answered to, its id and each address its
+presence listed. The finding names
 the session's address, no more than 80 characters of its title,
 its hold and when its connection closed, says that the address, the
 title and a named orchestrator are the session's own words, and
 says outside the title's quotes where it is cut. A look whose
 reading of the presences came up short and holds none of the
 session tells nothing at five minutes and leaves it for the next,
-for five minutes more; one still unread then is told by the book.
-A five-minute finding the store took for no cell is tried again
-once its hold's pace is over. A hold's end tells nothing here. The
+for five minutes more; one still unread then is told by the book,
+or to nobody where the book names none, the log saying that the
+node can't read it. A five-minute finding waits its hold's pace
+out, so it can come as much as five minutes later, and one the
+store took for no cell is tried again once that pace is over. A
+hold's end tells nothing here. The
 node wakes, starts and ends nothing by it, and keeps once with the
 standing connection alone, so a node started again tells of no close
 it never saw. A presence kept for a parked hold, below, waits on

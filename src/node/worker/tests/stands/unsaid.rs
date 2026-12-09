@@ -55,7 +55,7 @@ pub(super) fn hangs_up(shared: &Shared<Memory>, holdings: &Holdings, lead: Optio
 
 /// Has the book of `shared` say OAR001 started what is held here as
 /// 5e551011, for the owner OWN001.
-fn booked(shared: &Shared<Memory>) {
+pub(super) fn booked(shared: &Shared<Memory>) {
     let at = jiff::Timestamp::now().as_millisecond();
     let line = json!({"at": at, "by": {"Agent": "fence"}, "started_by": "OAR001",
                       "owner": "OWN001"});
@@ -417,7 +417,8 @@ async fn a_seat_told_at_five_minutes_is_told_of_no_more() {
 // and whom each names as its lead, so with no pace it had the node
 // speak a finding to any cell at each turn (council 000049, and the
 // risk reader's row). Of one hold one finding is told in five
-// minutes; what the pace holds back is said in the log alone.
+// minutes. What the pace holds back the log says, and the last of
+// it is told as the pace ends, which the tests beside this hold.
 #[tokio::test(start_paused = true)]
 async fn of_one_hold_one_finding_is_told_in_five_minutes() {
     let room = tempfile::tempdir().expect("a temporary folder");
