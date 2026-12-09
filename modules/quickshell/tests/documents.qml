@@ -713,6 +713,22 @@ ShellRoot {
             Expect.expect("and is asked once more a minute from its making",
                 link.asked === spacedFrom + 4 && borrower.onTheirWay.get("spaced").again,
                 JSON.stringify([link.asked - spacedFrom, borrower.onTheirWay.get("spaced")]));
+            // The ask made a minute on is weighed as the one before it was: unanswered past
+            // its bound too it's left, and says so itself, once, the saying kept on the
+            // ask's own mark. Kept by its words, the first leaving said was the last,
+            // however many minutes a daemon sat on them, and no case asked: every one
+            // ended at the fourth ask (a council, 2026-12-09). The check reads both
+            // lines, each by how long ago its ask was made (documents-heard.sh).
+            const fourth = borrower.onTheirWay.get("spaced");
+            const saidFresh = fourth.leftSaid;
+            fourth.at -= borrower.onTheirWayFor;
+            borrower.search("spaced");
+            borrower.search("spaced");
+            Expect.expect("and that ask, unanswered past its bound too, is left and says so itself",
+                link.asked === spacedFrom + 4 && saidFresh === undefined
+                    && fourth.leftSaid === true && borrower.onTheirWay.get("spaced") === fourth
+                    && coming() === "[false,false,false]",
+                JSON.stringify([link.asked - spacedFrom, saidFresh, fourth, coming()]));
             borrower.ended();
             spaced.forEach(answer => answer());
             link.wire = null;

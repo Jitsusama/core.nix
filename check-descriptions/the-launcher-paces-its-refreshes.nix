@@ -14,6 +14,10 @@
   its draw shows, and said a place a line, with where their time went as a key's is, a refresh
   held for home's find said apart from the pace and held from when it was first due; and y's
   flash starts its time a turn after the frame that draws it, and only for the newest yank;
+  and a closing makes again only the details of things whose stamp moved, and a source's
+  answer leaves the details owed only where a place of its own couldn't be made before and
+  can be now, which is made again whatever its stamp, an answer during a making weighed
+  once it has ended;
   and a chord into a kept place draws the rows it kept only once niri has said nothing casts
   the screen, unless its source, a mark or what it's led to lists them afresh, and a share
   begun before a kept opening is filled in, or before home is found after it, is judged to
