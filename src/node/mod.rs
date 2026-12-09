@@ -37399,9 +37399,11 @@ esac
         }
     }
 
-    /// tern, ready with room for more, as it said `at`.
+    /// tern, ready with room for more, as it said `at`: cloud ground,
+    /// as a machine of the person's own that says it is paid for is,
+    /// since easing carries to no other of the person's own.
     fn tern_with_room(at: jiff::Timestamp) -> facts::Machine {
-        let mut tern = fenced("tern", &["remote"]);
+        let mut tern = paid_room("tern", &["remote"]);
         tern.state = Readiness::Ready;
         tern.cpu.cores = Some(16);
         tern.memory = Some(64 << 30);
@@ -39425,6 +39427,11 @@ esac
                 .put_machine(&wren)
                 .expect("what it said is kept");
             if case == "doubted" {
+                // tern, paid for as well, is a make of this run's, ending
+                // a year on, so the doubt is over wren alone.
+                let year = jiff::SignedDuration::from_hours(24 * 365);
+                let ends = jiff::Timestamp::now() + year;
+                shared.lock().ends.insert("tern".to_owned(), ends);
                 // A make cut short by a crash, which may have been wren's.
                 fs::OpenOptions::new()
                     .append(true)

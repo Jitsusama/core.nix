@@ -1642,8 +1642,18 @@ pub(super) mod tests {
     }
 
     /// A ready machine of 16 cores and 64 GiB, with processor pressure
-    /// `cpu`, declaring a session fenced.
+    /// `cpu`, declaring a session fenced: cloud ground, as a room its
+    /// node names for agents is, since easing carries to no other of
+    /// the person's own.
     fn machine(name: &str, cpu: f64) -> Machine {
+        let mut machine = laptop(name, cpu);
+        machine.held_for = facts::HeldFor::Agents;
+        machine
+    }
+
+    /// As [`machine`], one of the person's own outside the cloud, as a
+    /// laptop or a Mac is.
+    fn laptop(name: &str, cpu: f64) -> Machine {
         let mut machine = facts::measure(name, &Sources::nowhere());
         // Measured on whatever runs the test, so said only where a test
         // says it.
@@ -1686,6 +1696,11 @@ pub(super) mod tests {
     /// Skiff over, tern with room.
     pub(in crate::carry) fn realm() -> Vec<Machine> {
         vec![machine("skiff", 86.0), machine("tern", 4.6)]
+    }
+
+    /// As [`realm`], each one of the person's own outside the cloud.
+    fn laptops() -> Vec<Machine> {
+        vec![laptop("skiff", 86.0), laptop("tern", 4.6)]
     }
 
     /// `machines` as a node looking `at` a time holds them: each time
@@ -2007,7 +2022,7 @@ pub(super) mod tests {
 
     #[test]
     fn a_carry_needs_room_both_as_the_watch_holds_it_and_in_the_latest_reading() {
-        let history = hot_for(&realm(), 11);
+        let history = hot_for(&laptops(), 11);
         let declared = declaring(&[Kind::Fence]);
         let awake = [Cell {
             asleep: false,
@@ -2027,16 +2042,16 @@ pub(super) mod tests {
             choose(&here, &awake, &on, &history, now())
         };
         let roomy = [
-            machine("skiff", 86.0),
-            machine("tern", 4.6),
-            machine("osprey", 4.6),
+            laptop("skiff", 86.0),
+            laptop("tern", 4.6),
+            laptop("osprey", 4.6),
         ];
         // Tern has just filled up, which the watch holds back for a few
         // readings.
         let filled = [
-            machine("skiff", 86.0),
-            machine("tern", 86.0),
-            machine("osprey", 4.6),
+            laptop("skiff", 86.0),
+            laptop("tern", 86.0),
+            laptop("osprey", 4.6),
         ];
         assert_eq!(
             carries(&choosing(&roomy, &filled)),
@@ -2045,9 +2060,9 @@ pub(super) mod tests {
              room both as held and now"
         );
         let full = [
-            machine("skiff", 86.0),
-            machine("tern", 86.0),
-            machine("osprey", 86.0),
+            laptop("skiff", 86.0),
+            laptop("tern", 86.0),
+            laptop("osprey", 86.0),
         ];
         assert!(
             why_not(&choosing(&roomy, &full)).starts_with("skiff isn't held past its memory limit"),
@@ -2082,15 +2097,15 @@ pub(super) mod tests {
             );
         }
         let tern_only = [
-            machine("skiff", 86.0),
-            machine("tern", 4.6),
-            machine("osprey", 86.0),
+            laptop("skiff", 86.0),
+            laptop("tern", 4.6),
+            laptop("osprey", 86.0),
         ];
         assert!(
             why_not(&choosing(&tern_only, &filled)).starts_with("no machine with room is a peer"),
             "nor one with room in a reading the watch doesn't hold yet"
         );
-        let mut worker = realm();
+        let mut worker = laptops();
         worker[1].worker = true;
         assert!(
             why_not(&choosing(&worker, &worker)).starts_with("no machine with room is a peer"),
@@ -2882,7 +2897,7 @@ pub(super) mod tests {
             sleeps(&["s1"], None),
             "a sleep moves no tree, so it is put to sleep as any is"
         );
-        let own = vec![machine("skiff", 86.0), machine("wren", 20.0)];
+        let own = vec![laptop("skiff", 86.0), laptop("wren", 20.0)];
         assert_eq!(
             carries(&chose(&own, &[cell("s1")], &hot_for(&own, 11))),
             Some(("s1", "wren")),
@@ -3167,8 +3182,8 @@ pub(super) mod tests {
 
     #[test]
     fn a_worker_with_room_takes_a_session_only_where_it_says_it_takes_carries() {
-        let history = hot_for(&realm(), 11);
-        let mut paid = realm();
+        let history = hot_for(&laptops(), 11);
+        let mut paid = laptops();
         let lent = paid[1].declared.as_mut().expect("declared");
         lent.costs_money = true;
         lent.reach.push("aquifer".to_owned());
@@ -3187,20 +3202,20 @@ pub(super) mod tests {
         );
         let mut both = paid;
         // Under a quarter stalled, so with room.
-        both.push(machine("wren", 20.0));
+        both.push(laptop("wren", 20.0));
         assert_eq!(
             carries(&chose(&both, &[cell("s1")], &hot_for(&both, 11))),
             Some(("s1", "wren")),
             "one of the person's own with room goes before a worker with more"
         );
-        let mut linked = realm();
+        let mut linked = laptops();
         linked[1].worker = true;
         assert!(
             why_not(&chose(&linked, &[cell("s1")], &history))
                 .starts_with("no machine with room is a peer"),
             "a machine its link marks a worker takes none unsaid"
         );
-        let mut lent = realm();
+        let mut lent = laptops();
         let leaving = lent[1].declared.as_mut().expect("declared");
         leaving.leaves_at = Some(now() + PIN);
         leaving.takes_carries = true;
@@ -3209,7 +3224,7 @@ pub(super) mod tests {
             why_not(&chose(&lent, &[cell("s1")], &history)).contains("tern leaves at"),
             "a worker that leaves takes none, since a carried session lasts"
         );
-        let mut untold = realm();
+        let mut untold = laptops();
         untold[1].declared = None;
         assert!(
             why_not(&chose(&untold, &[cell("s1")], &history))
@@ -3241,7 +3256,7 @@ pub(super) mod tests {
         // puts it first.
         let mut both = cloud;
         both[1].room.as_mut().expect("room").pressure.cpu = 20.0;
-        both.push(machine("wren", 4.6));
+        both.push(laptop("wren", 4.6));
         assert_eq!(
             carries(&chose(&both, &[cell("s1")], &hot_for(&both, 11))),
             Some(("s1", "tern")),
@@ -3254,8 +3269,8 @@ pub(super) mod tests {
     // machines full places for sessions, with no opt-in, so it does.
     #[test]
     fn a_room_its_node_names_takes_a_session_eased_with_no_word_of_its_own() {
-        let history = hot_for(&realm(), 11);
-        let mut rooms = realm();
+        let history = hot_for(&laptops(), 11);
+        let mut rooms = laptops();
         rooms[1].worker = true;
         let said = rooms[1].declared.as_mut().expect("declared");
         said.costs_money = true;
@@ -3309,18 +3324,18 @@ pub(super) mod tests {
 
     #[test]
     fn it_carries_to_no_room_or_worker_where_a_carried_session_starts_nowhere() {
-        let silent = vec![machine("skiff", 86.0), wordless(a_room("tern", 4.6))];
+        let silent = vec![laptop("skiff", 86.0), wordless(a_room("tern", 4.6))];
         assert_eq!(
             why_not(&chose(&silent, &[cell("s1")], &hot_for(&silent, 11))),
             nowhere("tern", 0),
             "a carry to a room that says nothing of starting one is refused as it is \
              asked, so none is chosen for it"
         );
-        let mut worker = machine("wren", 4.6);
+        let mut worker = laptop("wren", 4.6);
         worker.worker = true;
         worker.declared.as_mut().expect("declared").takes_carries = true;
         let several = vec![
-            machine("skiff", 86.0),
+            laptop("skiff", 86.0),
             wordless(a_room("tern", 4.6)),
             worker.clone(),
             wordless(a_room("osprey", 4.6)),
@@ -3347,7 +3362,7 @@ pub(super) mod tests {
              first by name is named and the rest counted"
         );
         let one_starts = vec![
-            machine("skiff", 86.0),
+            laptop("skiff", 86.0),
             wordless(a_room("tern", 1.0)),
             a_room("osprey", 4.6),
         ];
@@ -3362,9 +3377,9 @@ pub(super) mod tests {
              other is lighter"
         );
         let own = vec![
-            machine("skiff", 86.0),
+            laptop("skiff", 86.0),
             wordless(a_room("tern", 1.0)),
-            machine("wren", 20.0),
+            laptop("wren", 20.0),
         ];
         assert_eq!(
             why_not(&chose(&own, &[cell("s1")], &hot_for(&own, 11))),
@@ -3373,9 +3388,9 @@ pub(super) mod tests {
              none goes to one of the person's own instead"
         );
         let own = vec![
-            machine("skiff", 86.0),
+            laptop("skiff", 86.0),
             a_room("tern", 86.0),
-            machine("wren", 20.0),
+            laptop("wren", 20.0),
         ];
         assert_eq!(
             carries(&chose(&own, &[cell("s1")], &hot_for(&own, 11))),
@@ -3438,7 +3453,7 @@ pub(super) mod tests {
     #[test]
     fn any_lent_machine_saying_no_start_holds_the_persons_own_and_is_named() {
         let choosing = |silent: Vec<Machine>| {
-            let mut realm = vec![machine("skiff", 86.0), machine("wren", 20.0)];
+            let mut realm = vec![laptop("skiff", 86.0), laptop("wren", 20.0)];
             realm.extend(silent);
             let history = hot_for(&realm, 11);
             chose(&realm, &[cell("s1")], &history)
@@ -3457,7 +3472,7 @@ pub(super) mod tests {
             nowhere("tern", 0),
             "as does one out of reach, while the node keeps it"
         );
-        let mut worker = machine("tern", 86.0);
+        let mut worker = laptop("tern", 86.0);
         worker.worker = true;
         assert_eq!(
             carries(&choosing(vec![worker.clone()])),
@@ -3486,8 +3501,8 @@ pub(super) mod tests {
             "the first by name is named, whatever its room, and the rest counted"
         );
         let mut realm = vec![
-            machine("skiff", 86.0),
-            machine("wren", 20.0),
+            laptop("skiff", 86.0),
+            laptop("wren", 20.0),
             a_room("tern", 86.0),
         ];
         assert_eq!(
@@ -3572,8 +3587,8 @@ pub(super) mod tests {
     #[test]
     fn a_room_takes_a_session_before_the_persons_own_machine_with_more_room() {
         let realm = vec![
-            machine("skiff", 86.0),
-            machine("osprey", 4.6),
+            laptop("skiff", 86.0),
+            laptop("osprey", 4.6),
             a_room("tern", 20.0),
         ];
         assert_eq!(
@@ -3585,11 +3600,11 @@ pub(super) mod tests {
 
     #[test]
     fn a_session_a_room_refuses_goes_to_other_cloud_ground_then_the_persons_own() {
-        let mut cloud = machine("wren", 20.0);
+        let mut cloud = laptop("wren", 20.0);
         cloud.declared.as_mut().expect("declared").costs_money = true;
         let mut realm = vec![
-            machine("skiff", 86.0),
-            machine("osprey", 4.6),
+            laptop("skiff", 86.0),
+            laptop("osprey", 4.6),
             a_room("tern", 4.6),
             cloud,
         ];
@@ -3642,13 +3657,13 @@ pub(super) mod tests {
             });
             machine
         };
-        let mut worker = machine("osprey", 20.0);
+        let mut worker = laptop("osprey", 20.0);
         worker.worker = true;
         worker.declared.as_mut().expect("declared").takes_carries = true;
         worker.declared.as_mut().expect("declared").starts_carried = StartsCarried::Yes;
         let realm = vec![
-            machine("skiff", 86.0),
-            serviced(machine("wren", 4.6)),
+            laptop("skiff", 86.0),
+            serviced(laptop("wren", 4.6)),
             worker,
             serviced(a_room("tern", 4.6)),
         ];
@@ -3681,14 +3696,14 @@ pub(super) mod tests {
             });
             machine
         };
-        let mut worker = machine("osprey", 20.0);
+        let mut worker = laptop("osprey", 20.0);
         worker.worker = true;
         worker.declared.as_mut().expect("declared").takes_carries = true;
         worker.declared.as_mut().expect("declared").starts_carried = StartsCarried::Yes;
         let realm = vec![
-            machine("skiff", 86.0),
-            serviced(machine("kestrel", 4.6)),
-            serviced(machine("wren", 4.6)),
+            laptop("skiff", 86.0),
+            serviced(laptop("kestrel", 4.6)),
+            serviced(laptop("wren", 4.6)),
             worker,
         ];
         let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
@@ -3773,7 +3788,7 @@ pub(super) mod tests {
     #[test]
     fn the_persons_own_machine_heard_and_idle_takes_a_session_before_a_tainted_room() {
         for (room, said) in tainted_rooms() {
-            let realm = vec![machine("skiff", 86.0), machine("osprey", 20.0), room];
+            let realm = vec![laptop("skiff", 86.0), laptop("osprey", 20.0), room];
             let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
             else {
                 panic!("expected a carry");
@@ -3891,8 +3906,8 @@ pub(super) mod tests {
     #[test]
     fn a_cordoned_room_is_passed_over_for_one_of_the_persons_own_standing_clear() {
         let realm = vec![
-            machine("skiff", 86.0),
-            machine("osprey", 4.6),
+            laptop("skiff", 86.0),
+            laptop("osprey", 4.6),
             cordoned(a_room("tern", 20.0)),
         ];
         let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
@@ -3917,16 +3932,16 @@ pub(super) mod tests {
             "a room that isn't cordoned still goes before the person's own machine"
         );
         let theirs = [
-            (unheard(machine("osprey", 4.6)), "unheard"),
-            (saturated(machine("osprey", 4.6)), "saturated"),
-            (over(machine("osprey", 4.6)), "over a limit"),
-            (cordoned(machine("osprey", 4.6)), "cordoned too"),
-            (kept_within(machine("osprey", 4.6)), "kept lively"),
-            (on_battery(machine("osprey", 4.6)), "on its battery"),
-            (minding(machine("osprey", 4.6)), "minding by its own word"),
+            (unheard(laptop("osprey", 4.6)), "unheard"),
+            (saturated(laptop("osprey", 4.6)), "saturated"),
+            (over(laptop("osprey", 4.6)), "over a limit"),
+            (cordoned(laptop("osprey", 4.6)), "cordoned too"),
+            (kept_within(laptop("osprey", 4.6)), "kept lively"),
+            (on_battery(laptop("osprey", 4.6)), "on its battery"),
+            (minding(laptop("osprey", 4.6)), "minding by its own word"),
         ];
         for (own, stands) in theirs {
-            let realm = vec![machine("skiff", 86.0), own, cordoned(a_room("tern", 20.0))];
+            let realm = vec![laptop("skiff", 86.0), own, cordoned(a_room("tern", 20.0))];
             let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
             else {
                 panic!("expected a carry");
@@ -3954,8 +3969,8 @@ pub(super) mod tests {
         // clear goes before that one and the room kept lively isn't
         // weighed against theirs.
         let realm = vec![
-            machine("skiff", 86.0),
-            machine("osprey", 20.0),
+            laptop("skiff", 86.0),
+            laptop("osprey", 20.0),
             cordoned(with_free(a_room("wren", 20.0), 16, 10)),
             kept_within(with_free(a_room("tern", 4.6), 64, 100)),
         ];
@@ -3978,8 +3993,8 @@ pub(super) mod tests {
         // reader needs first, as any room standing so is.
         for (room, said) in tainted_rooms() {
             let realm = vec![
-                machine("skiff", 86.0),
-                machine("osprey", 20.0),
+                laptop("skiff", 86.0),
+                laptop("osprey", 20.0),
                 cordoned(room),
             ];
             let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
@@ -4000,7 +4015,7 @@ pub(super) mod tests {
         // Round 000091, F8: one of theirs that refuses the session is
         // tried before the cordoned room takes it, so its refusal is
         // said after how the room stands.
-        let mut refusing = machine("osprey", 4.6);
+        let mut refusing = laptop("osprey", 4.6);
         let taints = &mut refusing.declared.as_mut().expect("declared").taints;
         taints.push(crate::declared::Taint {
             key: "serviced".to_owned(),
@@ -4008,7 +4023,7 @@ pub(super) mod tests {
             why: "it is being serviced".to_owned(),
         });
         let realm = vec![
-            machine("skiff", 86.0),
+            laptop("skiff", 86.0),
             refusing,
             cordoned(a_room("tern", 20.0)),
         ];
@@ -4040,13 +4055,13 @@ pub(super) mod tests {
         let passes_tern = " while osprey has room; \"tern passed over, as it is cordoned, so \
                            being emptied\"";
         for (other, said) in [
-            (kept_within(machine("kestrel", 4.6)), "kept lively"),
-            (cordoned(machine("kestrel", 4.6)), "cordoned too"),
+            (kept_within(laptop("kestrel", 4.6)), "kept lively"),
+            (cordoned(laptop("kestrel", 4.6)), "cordoned too"),
         ] {
             let realm = [
-                machine("skiff", 86.0),
+                laptop("skiff", 86.0),
                 other,
-                machine("osprey", 20.0),
+                laptop("osprey", 20.0),
                 cordoned(a_room("tern", 20.0)),
             ];
             let (to, why) = eased(&realm);
@@ -4063,9 +4078,9 @@ pub(super) mod tests {
         // though placement would choose it for its room, hides none
         // that minds nothing.
         let realm = [
-            machine("skiff", 86.0),
-            with_free(on_battery(machine("kestrel", 4.6)), 64, 100),
-            with_free(machine("osprey", 20.0), 16, 10),
+            laptop("skiff", 86.0),
+            with_free(on_battery(laptop("kestrel", 4.6)), 64, 100),
+            with_free(laptop("osprey", 20.0), 16, 10),
             cordoned(a_room("tern", 20.0)),
         ];
         let (to, why) = eased(&realm);
@@ -4075,7 +4090,7 @@ pub(super) mod tests {
         );
         assert!(why.ends_with(passes_tern), "said as passed over: {why}");
         let room = || a_room("tern", 4.6);
-        let theirs = || machine("osprey", 20.0);
+        let theirs = || laptop("osprey", 20.0);
         let crossed = [
             (
                 cordoned(over(room())),
@@ -4103,16 +4118,16 @@ pub(super) mod tests {
             ),
         ];
         for (room, own, takes, said) in crossed {
-            let (to, _) = eased(&[machine("skiff", 86.0), own, room]);
+            let (to, _) = eased(&[laptop("skiff", 86.0), own, room]);
             assert_eq!(to, takes, "{said}");
         }
         // Round 000096, F45: a cordoned room standing other than clear
         // is weighed against the one placement chooses of them all,
         // one that minds among them, as it was.
         let realm = [
-            machine("skiff", 86.0),
-            with_free(on_battery(machine("kestrel", 4.6)), 64, 100),
-            with_free(machine("osprey", 20.0), 16, 10),
+            laptop("skiff", 86.0),
+            with_free(on_battery(laptop("kestrel", 4.6)), 64, 100),
+            with_free(laptop("osprey", 20.0), 16, 10),
             cordoned(over(a_room("tern", 20.0))),
         ];
         let (to, _) = eased(&realm);
@@ -4258,8 +4273,8 @@ pub(super) mod tests {
     fn a_room_passed_over_is_said_though_more_rooms_refuse_than_are_named() {
         use crate::declared::{Effect, Taint};
         let mut realm = vec![
-            machine("skiff", 86.0),
-            machine("osprey", 20.0),
+            laptop("skiff", 86.0),
+            laptop("osprey", 20.0),
             unheard(a_room("tern", 4.6)),
         ];
         for n in 0..MOST_REFUSALS_TOLD + 2 {
@@ -4299,16 +4314,16 @@ pub(super) mod tests {
         for (room, own, says) in [
             (
                 unheard(a_room("tern", 4.6)),
-                saturated(machine("osprey", 20.0)),
+                saturated(laptop("osprey", 20.0)),
                 "osprey, saturated, goes before a room unheard",
             ),
             (
                 saturated(a_room("tern", 4.6)),
-                over(machine("osprey", 20.0)),
+                over(laptop("osprey", 20.0)),
                 "osprey, only over a limit, goes before a room saturated",
             ),
         ] {
-            let realm = vec![machine("skiff", 86.0), own, room];
+            let realm = vec![laptop("skiff", 86.0), own, room];
             assert_eq!(
                 carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
                 Some(("s1", "osprey")),
@@ -4325,16 +4340,16 @@ pub(super) mod tests {
         for (room, own, says) in [
             (
                 over(a_room("tern", 4.6)),
-                unheard(machine("osprey", 20.0)),
+                unheard(laptop("osprey", 20.0)),
                 "a room only over a limit goes before osprey, unheard",
             ),
             (
                 saturated(a_room("tern", 4.6)),
-                saturated(machine("osprey", 20.0)),
+                saturated(laptop("osprey", 20.0)),
                 "a saturated room goes before osprey, saturated too",
             ),
         ] {
-            let realm = vec![machine("skiff", 86.0), own, room];
+            let realm = vec![laptop("skiff", 86.0), own, room];
             assert_eq!(
                 carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
                 Some(("s1", "tern")),
@@ -4988,20 +5003,20 @@ pub(super) mod tests {
     #[test]
     fn a_tainted_room_goes_before_a_worker_where_none_of_the_persons_own_takes_it() {
         use crate::declared::{Effect, Taint};
-        let mut serviced = machine("wren", 20.0);
+        let mut serviced = laptop("wren", 20.0);
         let taints = &mut serviced.declared.as_mut().expect("declared").taints;
         taints.push(Taint {
             key: "serviced".to_owned(),
             effect: Effect::Never,
             why: "it is being serviced".to_owned(),
         });
-        let mut worker = machine("osprey", 4.6);
+        let mut worker = laptop("osprey", 4.6);
         worker.worker = true;
         worker.declared.as_mut().expect("declared").takes_carries = true;
         worker.declared.as_mut().expect("declared").starts_carried = StartsCarried::Yes;
         for (room, _) in tainted_rooms() {
             let realm = vec![
-                machine("skiff", 86.0),
+                laptop("skiff", 86.0),
                 serviced.clone(),
                 worker.clone(),
                 room,
@@ -5023,7 +5038,7 @@ pub(super) mod tests {
             machine.declared.as_mut().expect("declared").starts_carried = StartsCarried::Yes;
             machine
         };
-        let mut serviced = machine("wren", 20.0);
+        let mut serviced = laptop("wren", 20.0);
         let taints = &mut serviced.declared.as_mut().expect("declared").taints;
         taints.push(Taint {
             key: "serviced".to_owned(),
@@ -5031,9 +5046,9 @@ pub(super) mod tests {
             why: "it is being serviced".to_owned(),
         });
         let realm = vec![
-            machine("skiff", 86.0),
-            taking(machine("osprey", 20.0)),
-            taking(machine("tern", 4.6)),
+            laptop("skiff", 86.0),
+            taking(laptop("osprey", 20.0)),
+            taking(laptop("tern", 4.6)),
             serviced,
         ];
         let history = hot_for(&realm, 11);
@@ -5066,7 +5081,7 @@ pub(super) mod tests {
             "a worker that refuses leaves the next to take it"
         );
         let mut unfenced = realm;
-        unfenced[3] = machine("wren", 20.0);
+        unfenced[3] = laptop("wren", 20.0);
         unfenced[3].declared = Some(declaring(&[Kind::None]));
         assert_eq!(
             carries(&chose(&unfenced, &[cell("s1")], &hot_for(&unfenced, 11))),
@@ -5080,7 +5095,7 @@ pub(super) mod tests {
     #[test]
     fn a_strict_session_never_goes_to_a_worker() {
         let kinds = [Kind::None, Kind::Fence, Kind::Strict];
-        let mut realm = realm();
+        let mut realm = laptops();
         for one in &mut realm {
             one.declared = Some(declaring(&kinds));
             one.system = Some("linux".to_owned());
