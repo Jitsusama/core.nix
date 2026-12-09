@@ -4,7 +4,8 @@
 //! and a stop said now is still heard. And a round weighed again, its
 //! mark never kept, writes each stop down as heard when its record says
 //! and ages, counts and dates its reply by the reader's own clock; and a
-//! stop with no record in place to read has its thread told nothing.
+//! stop with no record in place to read has its reply held, as no
+//! other reply let through is.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -13,10 +14,16 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde_json::{Value, json};
 
 use super::live::{millis, records};
-use super::{decisions, each, home, journal, reader, stand_in, until_decided, until_marked_anew};
+use super::{
+    JOEL, answer, answering, decisions, each, holds_a_line, home, journal, reader, stand_in,
+    the_one_reply, until, until_decided, until_marked_anew,
+};
 
-/// What the journal says of a stop whose record couldn't be read.
-const UNREAD: &str = "<3>couldn't read a stop's record, so its thread is told nothing: https://";
+/// What the journal says of a stop whose record couldn't be read, and
+/// of one whose record couldn't be kept, before where it was said.
+const UNREAD: &str =
+    "<3>couldn't read a stop's record, which lets no reply to it through: https://";
+const UNKEPT: &str = "<3>couldn't keep a stop's record: https://";
 
 /// The three warnings, one for each way the mark can't be trusted.
 const UNREADABLE: &str = "how far Slack was read can't all be read";
@@ -86,8 +93,9 @@ fn a_mark_that_cant_be_trusted_is_said_once_and_a_stop_is_still_heard() {
 }
 
 /// A home whose round the stand-in at `origin` answers was weighed
-/// once, each stop kept and its line written, by a reader stopped
-/// before the round was kept as judged: the home, and its state.
+/// once, each stop kept and its line written, its mark then put back
+/// as it was, as a reader stopped before the round was kept as judged
+/// leaves it: the home, and its state.
 fn weighed_once(origin: &str) -> (PathBuf, PathBuf) {
     let home = home();
     let state = home.join("state/pineapple");
@@ -192,53 +200,121 @@ fn a_stop_weighed_again_has_its_reply_aged_counted_and_dated_by_the_readers_cloc
     std::fs::remove_dir_all(&home).expect("the case's home goes");
 }
 
+/// A link to nowhere at `stops`: no record is kept through it, and
+/// none is there to read.
+fn a_link_to_nowhere(stops: &Path) {
+    std::os::unix::fs::symlink(stops.with_file_name("nowhere"), stops)
+        .expect("a link in the folder's place");
+}
+
+/// A file at `stops`: no record is kept in it, and none can be read
+/// out of it.
+fn a_file(stops: &Path) {
+    std::fs::write(stops, "").expect("a file in the folder's place");
+}
+
 #[test]
-fn a_stop_with_no_record_in_place_has_its_thread_told_nothing_and_one_unread_is_said() {
+fn a_stop_never_kept_has_its_reply_held_whether_no_record_is_there_or_none_can_be_read() {
     let (origin, _) = stand_in();
+    // Where the stops' folder goes; and how many of the three stops the
+    // journal says couldn't be read.
+    for (bar, unread) in [(a_link_to_nowhere as fn(&Path), 0), (a_file, 3)] {
+        let home = home();
+        bar(&home.join("state/pineapple/stops"));
+        let before = millis();
+        let mut reader = reader(&home, &origin);
+        until_decided(&home, 4);
+        reader.kill().expect("the reader stops");
+        reader.wait().expect("the reader is gone");
+        let after = millis();
+
+        let said = decisions(&home);
+        let journal = journal(&home);
+        let stops: Vec<Value> = said
+            .iter()
+            .filter(|line| line["verdict"] == "stop")
+            .cloned()
+            .collect();
+        assert_eq!(
+            each(&stops, "gate"),
+            ["held:too-old", "held:not-kept", "held:not-kept"],
+            "a stop whose record couldn't be kept has its reply held, as no record \
+             says his agents have stopped for it, and so holds no later stop's reply \
+             back as said already: {said:?} {journal}"
+        );
+        // How many lines open so, and how many of them differ.
+        let told = |opens: &str| {
+            let lines: Vec<&str> = journal
+                .lines()
+                .filter(|line| line.starts_with(opens))
+                .collect();
+            (lines.len(), lines.iter().collect::<BTreeSet<_>>().len())
+        };
+        let heard = |line: &Value| line["heard_at"].as_u64();
+        assert!(
+            told(UNKEPT) == (3, 3)
+                && told(UNREAD) == (unread, unread)
+                && stops
+                    .iter()
+                    .all(|line| heard(line).is_some_and(|at| before <= at && at <= after)),
+            "each is written down as a stop heard while this reader ran, and the \
+             journal says of each once, by where it was said, that its record couldn't \
+             be kept, and that it couldn't be read only where what is there can't be, \
+             {unread} times: {before} {after} {said:?} {journal}"
+        );
+        std::fs::remove_dir_all(&home).expect("the case's home goes");
+    }
+}
+
+/// What Slack would answer when someone other than Joel asks him, by
+/// his tag, to resume, a minute ago in the thread about example/shop#12.
+fn another_asks_him_to_resume(line: &str, now: u64) -> Value {
+    let ts = format!("{}.000500", now - 60);
+    let ask = json!({
+        "channel": {"id": "C0ONE00001"}, "ts": ts, "user": "U0OTHER001",
+        "text": format!("<@{JOEL}> pineapple resume"),
+        "permalink": format!(
+            "https://example.slack.com/archives/C0ONE00001/p{}\
+             ?thread_ts=1700000000.000001&cid=C0ONE00001",
+            ts.replace('.', "")
+        ),
+    });
+    if line.contains("/api/search.messages") {
+        json!({"ok": true, "messages": {"matches": [ask]}})
+    } else {
+        answer(line, now)
+    }
+}
+
+#[test]
+fn an_ask_of_joel_to_resume_keeps_no_record_and_is_answered_all_the_same() {
+    let (origin, _) = answering(another_asks_him_to_resume);
     let home = home();
-    // A file where the stops' folder goes: no record is kept in it, and
-    // none is read out of it.
-    std::fs::write(home.join("state/pineapple/stops"), "").expect("a file in the folder's place");
-    let before = millis();
     let mut reader = reader(&home, &origin);
-    until_decided(&home, 4);
+    until_decided(&home, 1);
+    until("no reply to the ask was kept", || {
+        holds_a_line(&home.join("state/pineapple/replies.jsonl"))
+    });
     reader.kill().expect("the reader stops");
     reader.wait().expect("the reader is gone");
-    let after = millis();
 
     let said = decisions(&home);
-    let journal = journal(&home);
-    let stops: Vec<Value> = said
-        .iter()
-        .filter(|line| line["verdict"] == "stop")
-        .cloned()
-        .collect();
-    assert_eq!(
-        each(&stops, "gate"),
-        ["held:too-old", "held:not-kept", "held:not-kept"],
-        "a stop whose record couldn't be kept has its thread told nothing, as no \
-         record says his agents have stopped for it, and so holds no later stop's \
-         reply back as said already: {said:?} {journal}"
-    );
-    let unread: BTreeSet<&str> = journal
-        .lines()
-        .filter(|line| line.starts_with(UNREAD))
-        .collect();
-    let heard = |line: &Value| line["heard_at"].as_u64();
+    let reply = the_one_reply(&home);
     assert!(
-        unread.len() == 3
-            && stops
-                .iter()
-                .all(|line| heard(line).is_some_and(|at| before <= at && at <= after)),
-        "each is written down as a stop heard as it was weighed, and the journal says \
-         of each, by where it was said, that its record couldn't be read: {before} \
-         {after} {unread:?} {said:?} {journal}"
+        each(&said, "verdict") == ["resume-asked"]
+            && each(&said, "gate") == ["through:first-in-thread"]
+            && reply["reply"] == "joel-asked"
+            && reply["key"] == said[0]["key"]
+            && !home.join("state/pineapple/stops").exists(),
+        "an ask to resume says no stop, so it has no record to read and none is \
+         kept, and its reply isn't held for want of one: the thread is told Joel \
+         was asked: {said:?} {reply}"
     );
     std::fs::remove_dir_all(&home).expect("the case's home goes");
 }
 
 #[test]
-fn a_stop_whose_record_in_place_cant_be_read_has_its_thread_told_nothing_and_is_said() {
+fn a_stop_whose_record_in_place_cant_be_read_has_its_reply_held_and_is_said() {
     let (origin, _) = stand_in();
     let (home, state) = weighed_once(&origin);
     // No reply went out yet, as far as the ledger says, and the stop
@@ -254,9 +330,9 @@ fn a_stop_whose_record_in_place_cant_be_read_has_its_thread_told_nothing_and_is_
     assert_eq!(
         each(&again, "gate"),
         ["held:too-old", "held:not-kept", "through:first-in-thread"],
-        "the stop whose record can't be read has its thread told nothing, as it may \
-         have been resumed, and the one said after it in its thread, its record \
-         read, is answered as the first there: {again:?}"
+        "the stop whose record can't be read has its reply held, as it may have \
+         been resumed, and the one said after it in its thread, its record read, is \
+         answered as the first there: {again:?}"
     );
     let journal = journal(&home);
     let unread: Vec<&str> = journal

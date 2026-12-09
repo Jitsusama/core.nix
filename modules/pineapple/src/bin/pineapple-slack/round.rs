@@ -387,8 +387,9 @@ fn keep(reader: &Reader, state: &Path, weighed: &Weighed<'_>) {
 /// before this one in the round counts against this one's; and a stop
 /// resumed since it was kept, as by Joel's press while the rest of
 /// the round was weighed and answered, has its reply held, since his
-/// agents are no longer stopped for it. So has one with no record in
-/// place to read, since nothing is known to be stopped for it.
+/// agents are no longer stopped for it. So has one with no record of
+/// its own in place to read, since nothing is known to be stopped as
+/// its reply would say.
 fn follow(reader: &Reader, account: Option<&Account>, state: &Path, weighed: &Weighed<'_>) {
     let (message, decision) = (weighed.message, &weighed.decision);
     // The stop this says, as its record in place has it: as this
@@ -403,7 +404,7 @@ fn follow(reader: &Reader, account: Option<&Account>, state: &Path, weighed: &We
         .and_then(|read| {
             read.unwrap_or_else(|error| {
                 eprintln!(
-                    "<3>couldn't read a stop's record, so its thread is told nothing: \
+                    "<3>couldn't read a stop's record, which lets no reply to it through: \
                      {}: {error}",
                     message.link
                 );
@@ -446,8 +447,9 @@ fn follow(reader: &Reader, account: Option<&Account>, state: &Path, weighed: &We
     };
     let mute = account.is_none() && !reader.shadow;
     // The reply says his agents have stopped, so it goes only where
-    // a record in place says they have and still are: a thread told so
-    // of a stop nothing holds would stop watching what runs on.
+    // the stop's own record in place says they have and still are: a
+    // thread told so of a stop nothing holds would stop watching what
+    // runs on.
     let gated = match reply_gate(&asked, &sent, (read_at, state), mute) {
         Gate::Through(_) if decision.stops() && stood.is_none() => Gate::Held(UNKEPT),
         Gate::Through(_) if stood.as_ref().is_some_and(resume::ended) => Gate::Held(RESUMED),
@@ -526,7 +528,12 @@ fn keep_stop(
             if agreed { message.link.as_str() } else { key }
         ),
         Ok(false) => {}
-        Err(error) => eprintln!("<3>couldn't keep a stop's record: {error}"),
+        // Named as one kept is, so the stop whose reply is held for
+        // want of a record can be told from the journal.
+        Err(error) => eprintln!(
+            "<3>couldn't keep a stop's record: {}: {error}",
+            if agreed { message.link.as_str() } else { key }
+        ),
     }
     if agreed
         && kept.is_ok()
@@ -617,10 +624,14 @@ fn answer(
 /// The rule that holds the reply to a stop resumed since it was kept.
 const RESUMED: &str = "resumed-since";
 
-/// The rule that holds the reply to a stop with no record in place to
-/// read, whether it couldn't be kept or can't be read: its thread
-/// isn't told his agents have stopped where nothing is known to hold
-/// them. Judged, it isn't weighed again, so its thread stays untold.
+/// The rule that holds the reply to a stop with no record of its own
+/// in place to read, whether it couldn't be kept or can't be read: its
+/// thread isn't told his agents have stopped where nothing is known
+/// to hold them as the reply would name. An unconfirmed copy left
+/// standing for it, its own record not kept, lets no reply through
+/// either: it holds what an answer no second ask agreed with said,
+/// which needn't be what this one names. Judged, the stop isn't
+/// weighed again, so its reply is never said.
 const UNKEPT: &str = "not-kept";
 
 /// The rule held to tell no thread anything, live over a gateway, which

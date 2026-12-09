@@ -396,19 +396,23 @@ mod tests {
         fs::write(folder.join("whole.json"), r#"{"id": "whole"}"#).expect("one whole");
         fs::write(folder.join("torn.json"), r#"{"id": "to"#).expect("one torn");
         fs::write(folder.join("cut.json"), b"{\"words\": \"caf\xc3").expect("one cut");
+        fs::write(folder.join("shut.json"), b"{\"words\": \"caf\xc3\"}").expect("one shut");
         let read = |name: &str| in_place(&folder, name);
         assert!(
             matches!(read("whole"), Ok(Some(record)) if record["id"] == "whole")
                 && matches!(read("torn"), Ok(None))
                 && matches!(read("cut"), Ok(None))
+                && matches!(read("shut"), Ok(None))
                 && matches!(read("absent"), Ok(None))
                 && read("barred").is_err(),
-            "a record reads as it stands, a torn one, one cut short inside a character \
-             and none at all read as none, and one the machine can't read says why, not \
-             that none is there: {:?} {:?} {:?} {:?} {:?}",
+            "a record reads as it stands, a torn one, one cut short inside a character, \
+             one whole but for bytes that are no text, as nothing that lists the stops \
+             reads it, and none at all read as none, and one the machine can't read \
+             says why, not that none is there: {:?} {:?} {:?} {:?} {:?} {:?}",
             read("whole"),
             read("torn"),
             read("cut"),
+            read("shut"),
             read("absent"),
             read("barred")
         );
