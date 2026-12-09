@@ -3955,6 +3955,12 @@ Three seams shape a link:
   as its link says hello, as it ends, or 3 seconds on where it has
   said nothing, whichever is first, so a dial that hangs holds one
   turn that long and no longer, and goes on waiting for its hello.
+  No more than 32 dials are out at once that the node began and has
+  neither heard say hello nor seen end, those in flight among them,
+  since each is a program alive on its machine: past 32 none starts
+  until one is heard or ends. A way that names its machine counts
+  until its hello or its end, 5 minutes at the most; one that names
+  none, whose link the node can't see stand, for 30 seconds.
   No more than seven dials of one machine start in any fifteen
   seconds, of those not known to have reached their login: a dial
   counts from its start until its link says hello, and for fifteen
@@ -3963,8 +3969,9 @@ Three seams shape a link:
   refuses the address for minutes once fifteen are summed.
   The ways that wait are dialled in the order they asked, those to a
   machine a window watches first (`"DialTurn"`, The Socket), and the
-  node's log says once, while any waits for one of the four, that the
-  first of them does, and no oftener than every ten minutes. Until
+  node's log says once, while any waits for one of the four or
+  behind the 32, that the first of them does, and no oftener than
+  every ten minutes. Until
   the change after 9 December 2026 a way over SSH took no turn, and a
   room that started dialled every room beside it at once. A program's
   error
@@ -11978,11 +11985,14 @@ took to say so. One that came up once keeps to a minute, so a laptop
 asleep or cut off links again within a minute of its waking, and one
 that comes up and stands over a minute starts the waits over. Each
 wait is drawn (RETRIES.md), so ways that failed together are not
-dialled together again: evenly from two seconds, which what the last
-dial started is always given to end, up to the wait, or from half
-the wait where that is past a minute, so a machine never reached is
-dialled no oftener for it; the wait after is doubled from the whole
-and never from the part drawn. A node that keeps more ways than one
+dialled together again: evenly from half the wait, or from two
+seconds where that is more, which what the last dial started is
+always given to end, up to the wait, so a machine that stays down
+is dialled a third oftener than its waits say, as a mean, where
+drawn from two seconds, as every wait up to a minute was until the
+second change after 9 December 2026, one at its longest wait was
+dialled about twice as often; the wait after is doubled from the
+whole and never from the part drawn. A node that keeps more ways than one
 draws up to no less than two seconds and a fifth of a second for
 each way it keeps and one more, since each machine it dials is
 dialled by as many others: one keeping 55 ways draws its wait after
@@ -11999,7 +12009,11 @@ has stood four seconds is the one they run from, and one taken as
 the network's return while the ways the last return woke are still
 being dialled wakes none and starts no wait over. Until the change
 after 9 December 2026 a way was dialled the moment a move was seen.
-A move to no address ends no wait. A move
+A move to no address ends no wait, and one that comes before the
+last move has stood four seconds has no way dialled for that move:
+the next address to come is waited on afresh, where until that same
+change the ways were dialled into no network and the address back
+for good, finding those dials running, woke none. A move
 hurries one way three times in ten minutes and no more, so under an
 address that flaps on, a way that came up before is dialled
 twenty-two times in the ten minutes from its first hurry where the
@@ -12066,10 +12080,14 @@ nowhere: the node keeps no name but those of its own ways. Asking
 marks a machine the node keeps a way to as one a window watches, for
 ten minutes from the last ask: its way goes ahead of the others that
 wait for a turn, draws no window after a drop, and, where it waits
-out more than two seconds as the machine's first ask in ten minutes
-comes, is dialled two seconds after its wait began, which spends one
-of its three hurries in ten minutes as a move does; an ask after the
-first in those ten minutes has it dialled no sooner. Any process
+out more than two seconds as an ask comes, the stretch drawn after
+a drop among them, is dialled two seconds after its wait began,
+which spends one of its three hurries in ten minutes as a move
+does; an ask in the ten minutes after has it dialled no sooner. An
+ask that found no way waiting, as one that comes while the link
+stands, hurried none and leaves the next its early dial: until the
+second change after 9 December 2026 a machine's first ask in ten
+minutes spent it whether or not a way waited. Any process
 that reaches the node's socket may ask, and changes nothing else by
 it. Until the change after head 2 of 9 December 2026 each ask took a
 start of its own under whatever name it said, and two a second held

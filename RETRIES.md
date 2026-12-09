@@ -45,22 +45,29 @@ it to its sshd inside about two seconds.
    Starting numbers, each a named constant with its reason in
    `src/link/budget.rs`, tuned by the red case: 4 in flight (`IN_FLIGHT`),
    2 starts a second in all (`STARTS_APART`, half a second), 1 a second to
-   any one machine (`STARTS_APART_TO_ONE`).
-2. BACK-OFF WITH FULL JITTER. Every wait is drawn evenly up to the doubled
-   wait, under a cap (links 60 s, `REDIAL_MOST`; joins 30 s). A link draws
-   from 2 s (`REDIAL_FIRST`) and not from nothing, since what its last dial
-   started is always given that long to end; a link to a machine never
-   reached, whose waits run past a minute to ten (`REDIAL_UNHEARD_MOST`),
-   draws from half its wait, so a room that is gone is not dialled oftener
-   for it. The wait after is doubled from the whole and never from the
-   part drawn. No two loops share a fixed tick.
+   any one machine (`STARTS_APART_TO_ONE`), 32 out unheard at the most
+   (`ALIVE_MOST`, §8 item 9).
+2. BACK-OFF WITH JITTER FROM HALF. Every wait is drawn evenly from half of
+   the doubled wait up to the whole of it, under a cap (links 60 s,
+   `REDIAL_MOST`; joins 30 s). A link draws from 2 s (`REDIAL_FIRST`) where
+   that is more than half, since what its last dial started is always
+   given that long to end. Drawn so, a machine that stays down is dialled
+   a third oftener than its waits say, as a mean. Head 2 drew every wait
+   up to a minute from 2 s, so a way at the cap was dialled every 31 s as
+   a mean, about twice as often as its waits said (council 000041). The
+   wait after is doubled from the whole and never from the part drawn. No
+   two loops share a fixed tick.
 3. «THE NETWORK IS BACK» SPREADS, IT DOES NOT FIRE. The hurry marks the way
    as maybe back and each waiter is given a slot across a window sized by
    how many wait (count over the rate): each takes its turn from the
    budget, so the window is half a second a waiter. Machines a window
    watches go first, their link then their window: a machine is watched
    for ten minutes (`WATCHED_FOR`) after a window last asked its turn
-   there.
+   there. An ask at a machine has its waiting way dialled 2 s after
+   its wait began, once in ten minutes (§8), whatever was drawn, the
+   stretch after a drop too (rule 10): head 2 left that stretch to run,
+   up to 13.2 s for a node of 55 ways, with the person's window waiting
+   on it.
 4. A WINDOW ASKS THE NODE FOR ITS TURN. One read, `{"DialTurn":
    {"machine", "within"}}`, at the ask a join already makes after each
    drop (`Turn` was a session's turn to resume already): the node answers
@@ -83,7 +90,11 @@ it to its sshd inside about two seconds.
    inside a spread fires no waiter again and resets no wait to its least:
    the return is declared only once the address has stood still a short
    stated time, 4 s (`STOOD_STILL`: a look and a second over), and a
-   waiter keeps its slot.
+   waiter keeps its slot. An address that leaves again before it has
+   stood is no return: no way is dialled for it, and the next to come is
+   waited on afresh. Head 2 acted four seconds after the count whatever
+   the address had done since, dialled every way into no network, and
+   the address back for good found those dials running and woke none.
 9. SLEEP AND RESTART ARE RETURNS TOO. A resume from suspend expires every
    timer in one instant, and a node starting brings every link at once:
    both get rule 3's spread, since every dial takes its turn from the
@@ -265,9 +276,11 @@ case, and none of it by knowing who asks:
    one machine (`NO_WAY`) and watched nowhere, so the budget keeps no
    name but those of the node's own ways, however long and however many
    are asked.
-4. ONE HURRY IN TEN MINUTES FOR A MACHINE. The first ask at a machine in
-   `WATCHED_FOR` has its waiting way dialled early; one after it in that
-   time keeps the machine watched and hurries nothing.
+4. ONE HURRY IN TEN MINUTES FOR A MACHINE. An ask at a machine has its
+   waiting way dialled early; one in the `WATCHED_FOR` after that keeps
+   the machine watched and hurries nothing. An ask that found no way
+   waiting, as one that comes while the link stands, hurried none and
+   leaves the next its early dial.
 5. THE LOG SAYS IT. A way that waited while ten starts or more went to
    turns asked (`ASKED_SAID_FROM`) says so as it is dialled, once in ten
    minutes for the node, so a stuck asker shows.
@@ -280,5 +293,28 @@ case, and none of it by knowing who asks:
    four minutes each. Held 30 s each, those 27 would have kept the 29
    waiting minutes behind them. The number: a living dial at home said
    hello 1.5 s after it started, and a connect is given 5 s; 3 s is twice
-   the first and under the second. Its cost: where every dial is slow to
-   say hello, six fly at a time and not four (two a second by 3 s).
+   the first and under the second. Its cost: where every dial hangs, four
+   start each 3 s and each runs until it ends by itself, so what bounds
+   the dials out at once is no count in flight but item 9's.
+8. LOOKED AT AND COUNTED IN ONE TAKE. An ask's look at a machine's count
+   and its own count are one take of the budget's lock
+   (`Budget::counted`), so asks that come together are never each told
+   there is room and all counted, past five. The cure took the lock
+   twice (HBZALA, read on 9 December).
+9. NO MORE THAN 32 DIALS ARE OUT UNHEARD AT ONCE (`ALIVE_MOST`). The node
+   counts each dial it began and has neither heard say hello nor seen
+   end, whether or not it still holds a turn, and starts none past 32
+   until one is heard or ends. RAW (K205V7 9f1f840b): a tunnel's program
+   weighed 62 MiB at home on 9 December; with every dial silent, two
+   starts a second for a dial's 30 s were sixty programs, 3.7 GiB. The
+   number (KP0L6A f00e2740): the 27 that hung that day and 4 in flight
+   fit, so the living ways are never made to wait behind the hung, and
+   the worst is 2 GiB. A dozen, reasoned from memory alone, would have
+   held 17 of the 29 that answered four minutes. WEIGHED AGAIN once a
+   connect bound of 13 s is live at home: a dial that hangs before the
+   far banner then ends in 13 s and not four minutes, and the number
+   comes down toward a dozen on a count read at home. Its limits: a way
+   that names no machine is counted 30 s, since the node can't see its
+   link stand; a named one is counted five minutes at the most; a turn
+   asked at the socket is not counted, since the node can't see a
+   window's program; ending a dial early is a rule of its own, not made.

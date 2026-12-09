@@ -26,7 +26,7 @@ use std::time::Duration;
 
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader};
 
-use super::budget::{Budget, Flight, IN_FLIGHT};
+use super::budget::{ALIVE_MOST, Budget, Flight, IN_FLIGHT};
 
 /// The most of a line kept, so a pipe that never ends a line can't grow
 /// the node: a longer one is said once, cut there and marked, and the
@@ -235,11 +235,13 @@ impl Drop for Carrying {
     }
 }
 
-/// How long a way's dial is watched for its link's hello, which
-/// uncounts it as one that ended before its login: what an end that
-/// answers at once has to say hello ([`super::dial::HELLO_WITHIN`]).
-/// Until the change after head 2 of 9 December 2026 a way held its
-/// turn that long too.
+/// How long a way's dial is watched for its link's hello at the
+/// least, which uncounts it as one that ended before its login and
+/// as one out unheard: what an end that answers at once has to say
+/// hello ([`super::dial::HELLO_WITHIN`]). A way that names its
+/// machine is watched for as long as such a machine has
+/// ([`super::dial::NAMED_HELLO_WITHIN`]). Until the change after
+/// head 2 of 9 December 2026 a way held its turn that long too.
 pub const BROUGHT_UP_WITHIN: Duration = super::dial::HELLO_WITHIN;
 
 /// How long a dial that has said nothing holds its turn at the
@@ -252,9 +254,11 @@ pub const BROUGHT_UP_WITHIN: Duration = super::dial::HELLO_WITHIN;
 /// whose path had moved, and held thirty seconds each they would
 /// have kept the 29 that answered waiting behind them. Three
 /// seconds is twice what a living dial takes and under the five a
-/// connect is given. It costs the four their hold over slow
-/// starts: where every dial is slow, six fly at a time and not
-/// four, two a second by three seconds.
+/// connect is given. It costs the four their hold over dials that
+/// hang: where every dial does, four start each three seconds and
+/// each runs until it ends by itself, so what bounds the dials out
+/// at once is no count in flight but the count of those out
+/// unheard ([`super::budget::ALIVE_MOST`]).
 pub const SILENT_WITHIN: Duration = Duration::from_secs(3);
 
 /// How often the log says at the most that a way waits its turn: ways
@@ -381,8 +385,8 @@ impl Bringing {
     /// Waits for a turn for the way `described` to dial `machine`,
     /// held until what is returned is dropped ([`Budget::turn`]). The
     /// log says that the first way to find as many in flight as may
-    /// be waits, once while any does and no more than once every
-    /// [`WAIT_SAID_EVERY`], so ways that are dialled again and again
+    /// be, or as many out unheard, waits, once while any does and
+    /// no more than once every [`WAIT_SAID_EVERY`], so ways that are dialled again and again
     /// say it no oftener; a way that waits only for the pace between
     /// two starts says nothing. A wait let go, as its link is, takes
     /// no turn. A way that waited while
@@ -398,7 +402,8 @@ impl Bringing {
                 said!(
                     "{described} waits its turn to be dialled: {IN_FLIGHT} dials are in \
                      flight at a time, each giving its turn on as its link says hello or \
-                     ends, or {} seconds on; said once while any way waits, and no more \
+                     ends, or {} seconds on, and no more than {ALIVE_MOST} are out at once \
+                     that have said no hello; said once while any way waits, and no more \
                      than once every {} seconds",
                     self.0.silent.as_secs(),
                     WAIT_SAID_EVERY.as_secs()

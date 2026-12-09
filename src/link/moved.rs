@@ -117,14 +117,8 @@ fn sends_from(near: IpAddr, far: IpAddr) -> io::Result<Option<IpAddr>> {
 /// How often this machine's addresses have moved to where it has one
 /// to send from, since its node started, and when they last did. One
 /// for the node: every copy counts and reads the same.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Moved(Arc<(watch::Sender<u64>, watch::Sender<Option<Instant>>)>);
-
-impl Default for Moved {
-    fn default() -> Self {
-        Self(Arc::new((watch::channel(0).0, watch::channel(None).0)))
-    }
-}
 
 impl Moved {
     /// The count of moves, which whoever holds it is woken by.
@@ -133,7 +127,9 @@ impl Moved {
         self.0.0.subscribe()
     }
 
-    /// When the last move was counted ([`super::budget::STOOD_STILL`]).
+    /// When the last move was counted ([`super::budget::STOOD_STILL`]):
+    /// none while the machine has no address to send from, or has
+    /// had the one it started with ever since.
     #[must_use]
     pub fn last(&self) -> Option<Instant> {
         *self.0.1.borrow()
@@ -181,8 +177,9 @@ impl Moved {
                     "this machine's own addresses moved: it sends from {now} now, where it \
                      sent from {from}"
                 );
-                if now != Sends::default() {
-                    moved.1.send_replace(Some(Instant::now()));
+                let back = (now != Sends::default()).then(Instant::now);
+                moved.1.send_replace(back);
+                if back.is_some() {
                     moved.0.send_modify(|moves| *moves += 1);
                 }
                 from = now;

@@ -48,17 +48,20 @@ impl<S: Store> Shared<S> {
         let until = tokio::time::Instant::now() + held;
         loop {
             let down = kept && !self.store.claimed_here().contains(machine);
-            let spent = budget.spent(machine);
-            if !down && spent.is_none() {
-                let millis = budget.counted(machine).as_millis();
-                return DialTurn::In {
-                    millis: u64::try_from(millis).unwrap_or(u64::MAX),
-                };
-            }
             // A link that is down is waited on first: the count of a
-            // machine's dead dials is looked at again once it stands.
+            // machine's dead dials is looked at once it stands, and
+            // the turn counted in the same look.
+            let spent = match (!down).then(|| budget.counted(machine)) {
+                Some(Ok(wait)) => {
+                    return DialTurn::In {
+                        millis: u64::try_from(wait.as_millis()).unwrap_or(u64::MAX),
+                    };
+                }
+                Some(Err(spent)) => Some(spent),
+                None => None,
+            };
             let clears = async {
-                match spent.filter(|_| !down) {
+                match spent {
                     Some(spent) => tokio::time::sleep(spent).await,
                     None => std::future::pending().await,
                 }
