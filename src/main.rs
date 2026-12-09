@@ -13171,6 +13171,10 @@ mod tests {
         #[test]
         fn a_room_opens_a_hold_on_another_for_the_machine_that_made_it_in_its_nodes_own_words() {
             let unwrapped = "aquifer-link run sandbox-2 -- mycelium --realm work attach 7bf12940";
+            // What a node says of a hold it reaches by a provider's
+            // program, once that join is served as one that joins again.
+            let wrapped = "mycelium --realm work attach --on tern 7bf12940 -- aquifer-link run \
+                           sandbox-2 -- mycelium --realm work attach 7bf12940";
             let bare = "mycelium --realm work attach --on tern 7bf12940 --";
             let anothers = "mycelium --realm work attach --on tern 22222222 -- ssh -t -- \
                             worker@192.0.2.9 mycelium --realm work attach 22222222";
@@ -13215,6 +13219,11 @@ mod tests {
                 (OVER_ITS_LINK, Ok(unasked), "words with no wrap"),
                 (typed, Ok(passed), "no word past its options is changed"),
                 (unwrapped, Ok(unwrapped), "a program's words, whole"),
+                (
+                    wrapped,
+                    Ok(unwrapped),
+                    "a program's words, their wrap left off",
+                ),
                 (bare, unread(bare), "a wrap round nothing"),
                 (anothers, unread(anothers), "a wrap that names another hold"),
             ] {

@@ -578,6 +578,70 @@ mod tests {
         assert_eq!(joining.tried.len(), 1, "with nobody left to join it again");
     }
 
+    #[tokio::test(start_paused = true)]
+    async fn a_session_that_ended_with_its_join_closes_its_window_saying_no_more() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::new()),
+            ends_at: Some(3),
+            ..Scripted::ending(&[(0, 0)])
+        };
+
+        let ended = rejoin("skiff", &mut joining, Waits::default(), never()).await;
+
+        assert_eq!(ended.expect("it ends"), 0, "as the join there ended");
+        assert_eq!(
+            joining.told, [""; 0],
+            "its end reaching the node a moment after the join's keeps no window"
+        );
+        assert_eq!(joining.tried.len(), 1, "nor is it joined again");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_session_the_node_doesn_t_list_closes_its_window_as_its_join_ended() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::new()),
+            unlisted: true,
+            ..Scripted::ending(&[(7, 0)])
+        };
+
+        let ended = rejoin("skiff", &mut joining, Waits::default(), never()).await;
+
+        assert_eq!(ended.expect("it ends"), 7, "as the join there ended");
+        assert_eq!(
+            joining.told, [""; 0],
+            "a node that doesn't say keeps no window"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_try_that_ctrl_c_ended_closes_its_window_unasked() {
+        let mut joining = Scripted {
+            keys: Some(VecDeque::new()),
+            ..Scripted::ending(&[(i32::from(INTERRUPTED), 0)])
+        };
+
+        let ended = rejoin("skiff", &mut joining, Waits::default(), never()).await;
+
+        assert_eq!(
+            ended.expect("it ends"),
+            INTERRUPTED,
+            "as a shell says Ctrl+C"
+        );
+        assert_eq!(joining.asked, 0, "the node is asked nothing of its session");
+        assert_eq!(joining.told, [""; 0], "and the window says nothing");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_join_nobody_is_at_ends_as_it_did_though_its_session_runs() {
+        let mut joining = Scripted::ending(&[(7, 0)]);
+
+        let ended = rejoin("skiff", &mut joining, Waits::default(), never()).await;
+
+        assert_eq!(ended.expect("it ends"), 7, "as the join there ended");
+        assert_eq!(joining.asked, 0, "the node is asked nothing of its session");
+        assert_eq!(joining.told, [""; 0], "with nobody to say anything to");
+    }
+
     fn words(words: &[&str]) -> Vec<String> {
         words.iter().map(|&word| word.to_owned()).collect()
     }
