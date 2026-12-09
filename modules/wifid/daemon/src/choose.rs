@@ -479,6 +479,11 @@ pub struct Chooser {
     /// Whether the call's link was last found fading with nowhere to give
     /// way to, so that's said once a spell.
     stranded: bool,
+    /// What was last told of the machine's cable (`cable_fell`).
+    cable: Cable,
+    /// The access point the last choice held a losing link on, as the
+    /// cable fell within its span, for the journal.
+    held_as_fell: Option<String>,
     /// The network the card was last found on (`on_network`).
     network: Option<String>,
 }
@@ -657,6 +662,19 @@ struct Trial {
     made: Made,
 }
 
+/// What a chooser was last told of the machine's cable.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Cable {
+    /// It lost no reach within the span.
+    #[default]
+    Steady,
+    /// It lost its reach within the span.
+    Fell,
+    /// It lost its reach within the span, and the call's give-way was
+    /// last held for it, which is said once a spell.
+    FellHoldingCall,
+}
+
 /// Where a trial's move went, as each is judged its own way.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Made {
@@ -711,9 +729,12 @@ impl Chooser {
             lately
         };
         let bad = carried_badly && (failing || lately.as_deref() == Some(point));
+        // A link losing as the machine's cable fell is held, whatever else
+        // is heard, a trial unjudged meanwhile as through a call.
         // A failing call isn't moved while a move is under way either, as
         // a give-way's may be (fading.rs), so the two don't race.
-        if calling && (!failing || self.lately_moved(now)) {
+        let as_fell = self.holds_as_the_cable_fell(point, measured, signal);
+        if as_fell || (calling && (!failing || self.lately_moved(now))) {
             return Choice::Stay;
         }
         // A wider band losing at most `LOSSY` and heard at `FAINTEST` or
@@ -880,6 +901,25 @@ impl Chooser {
             },
         });
         Choice::Try(to.to_owned())
+    }
+
+    /// Whether a losing link is held as the machine's cable lost its reach
+    /// within the span, keeping its point for the journal to say once.
+    /// Echoes lost in such a span are likely lost past every access
+    /// point, which no move escapes: the cable most often runs to the
+    /// network the card is on. At 12:50 and 12:51 on 9 Dec 2026 the card
+    /// left a point heard at -41 dBm as 37.0% and then 58.4% of its
+    /// echoes were lost, a dock's cable having lost its carrier at
+    /// 12:49:27, the second the echoes stopped; the first move never got
+    /// there, and the card was off its network about 5 s. A link fainter
+    /// than `fading::FADED` isn't held: a card carried off its cable loses
+    /// echoes to the distance.
+    fn holds_as_the_cable_fell(&mut self, point: &str, measured: &Measured, signal: i16) -> bool {
+        let holds = self.cable != Cable::Steady
+            && measured.lost > LOSSY
+            && heard(measured, signal) >= fading::FADED;
+        self.held_as_fell = holds.then(|| point.to_owned());
+        holds
     }
 
     /// Whether the card stays where it is whatever else it hears: a link
@@ -1096,6 +1136,41 @@ impl Chooser {
     /// card was just sent back there, if it did, said once.
     pub fn held(&mut self) -> Option<String> {
         self.held.take()
+    }
+
+    /// Takes in whether the machine's cable lost its reach within the
+    /// span (`State::cable_fell_within`), told before each choice and each
+    /// give-way, so neither moves the card for echoes lost as it fell.
+    pub fn cable_fell(&mut self, lately: bool) {
+        self.cable = match (lately, self.cable) {
+            (false, _) => Cable::Steady,
+            (true, Cable::Steady) => Cable::Fell,
+            (true, fell) => fell,
+        };
+    }
+
+    /// Whether the machine's cable lost its reach within the span, as last
+    /// told.
+    pub fn cable_has_fallen(&self) -> bool {
+        self.cable != Cable::Steady
+    }
+
+    /// The access point the last choice held a losing link on as the cable
+    /// fell within its span, if it did, said once.
+    pub fn held_as_the_cable_fell(&mut self) -> Option<String> {
+        self.held_as_fell.take()
+    }
+
+    /// Whether the call's give-way is now held as the cable fell,
+    /// answering whether that began now, so it's said once a spell.
+    pub fn call_held_as_the_cable_fell(&mut self, held: bool) -> bool {
+        let begun = held && self.cable == Cable::Fell;
+        self.cable = match (held, self.cable) {
+            (_, Cable::Steady) => Cable::Steady,
+            (true, _) => Cable::FellHoldingCall,
+            (false, _) => Cable::Fell,
+        };
+        begun
     }
 
     /// The access point kept off that the last choice tried anyway, as
@@ -2373,6 +2448,150 @@ pub(crate) mod tests {
         let choice = chooser.choose(Instant::now(), (DESK, &failing, -50, CH52), &[near], false);
 
         assert_eq!(choice, Choice::Try(HALL.into()), "15% lost is left at once");
+    }
+
+    /// What the card carried over the span to 12:50 on 9 Dec 2026, on a
+    /// 5 GHz radio heard at -41 dBm: its gateway answered no echo from the
+    /// second the machine's cable lost its carrier.
+    fn lost_as_the_cable_fell() -> Measured {
+        Measured {
+            echoes: 119,
+            p50: Some(Duration::from_micros(5400)),
+            p95: Some(Duration::from_micros(18_800)),
+            lost: 37.0,
+            retried: Some(0.0),
+            failed: Some(14.54),
+            signal: Some(-41),
+            moving: Some(0),
+            room: None,
+        }
+    }
+
+    /// The radio the card tried in that minute: another access point's,
+    /// on 2.4 GHz, untried.
+    fn untried_on_ch6() -> Other {
+        Other {
+            point: NEAR.into(),
+            signal: -57,
+            busy: None,
+            frequency: CH6,
+            measured: None,
+        }
+    }
+
+    #[test]
+    fn a_span_losing_as_the_cable_fell_tries_no_other() {
+        let (lost, near) = (lost_as_the_cable_fell(), [untried_on_ch6()]);
+        let (now, on) = (Instant::now(), (DESK, &lost_as_the_cable_fell(), -41, CH52));
+        let mut chooser = Chooser::default();
+
+        let unfallen = Chooser::default().choose(now, on, &near, false);
+        chooser.cable_fell(true);
+        let fallen = chooser.choose(now, (DESK, &lost, -41, CH52), &near, false);
+        let said = chooser.held_as_the_cable_fell();
+        let again = chooser.held_as_the_cable_fell();
+
+        assert_eq!(
+            unfallen,
+            Choice::Try(NEAR.into()),
+            "with no cable fallen, 37% lost wasn't left at once"
+        );
+        assert_eq!(
+            fallen,
+            Choice::Stay,
+            "the card was moved for echoes lost as the cable fell"
+        );
+        assert_eq!(said, Some(DESK.into()), "why it stayed went unsaid");
+        assert_eq!(again, None, "why it stayed was said twice");
+    }
+
+    #[test]
+    fn a_span_still_losing_once_the_fall_is_out_of_it_is_left() {
+        let (lost, near) = (lost_as_the_cable_fell(), [untried_on_ch6()]);
+        let (now, mut chooser) = (Instant::now(), Chooser::default());
+        chooser.cable_fell(true);
+        chooser.choose(now, (DESK, &lost, -41, CH52), &near, false);
+
+        chooser.cable_fell(false);
+        let later = chooser.choose(now + SPAN, (DESK, &lost, -41, CH52), &near, false);
+
+        assert_eq!(
+            later,
+            Choice::Try(NEAR.into()),
+            "a span losing with no fall in it was held as one with"
+        );
+        assert_eq!(
+            chooser.held_as_the_cable_fell(),
+            None,
+            "a move was said as a hold"
+        );
+    }
+
+    #[test]
+    fn a_faint_link_losing_as_the_cable_fell_is_left_all_the_same() {
+        let faint = Measured {
+            signal: Some(-75),
+            ..lost_as_the_cable_fell()
+        };
+        let mut chooser = Chooser::default();
+        chooser.cable_fell(true);
+
+        let choice = chooser.choose(
+            Instant::now(),
+            (DESK, &faint, -75, CH52),
+            &[untried_on_ch6()],
+            false,
+        );
+
+        assert_eq!(
+            choice,
+            Choice::Try(NEAR.into()),
+            "a card carried off its cable, its link faded, was held on it"
+        );
+    }
+
+    #[test]
+    fn a_span_losing_nothing_as_the_cable_fell_is_chosen_for_as_ever() {
+        let mut chooser = after_a_bad_minute(DESK);
+        chooser.cable_fell(true);
+        let badly = carried(119, 0.5);
+        let near = hall(-53, Some(20), None);
+
+        let choice = chooser.choose(Instant::now(), (DESK, &badly, -50, CH52), &[near], false);
+
+        assert_eq!(
+            choice,
+            Choice::Try(HALL.into()),
+            "a slow link losing no echoes was held as the cable fell"
+        );
+    }
+
+    #[test]
+    fn a_trial_losing_as_the_cable_fell_is_judged_only_once_the_fall_is_out_of_its_span() {
+        let mut chooser = after_a_bad_minute(DESK);
+        let start = Instant::now();
+        let near = [hall(-53, Some(20), None)];
+        let tried = chooser.choose(start, (DESK, &carried(119, 0.5), -50, CH52), &near, false);
+        assert_eq!(tried, Choice::Try(HALL.into()), "the hall wasn't tried");
+        let (worse, losing) = (carried(200, 1.0), carried(200, 30.0));
+        let minute = start + Duration::from_secs(60);
+        chooser.choose(minute, (HALL, &worse, -53, CH52), &[], false);
+
+        chooser.cable_fell(true);
+        let held = chooser.choose(start + TRIAL, (HALL, &losing, -53, CH52), &[], false);
+        chooser.cable_fell(false);
+        let judged = chooser.choose(start + TRIAL + SPAN, (HALL, &worse, -53, CH52), &[], false);
+
+        assert_eq!(
+            held,
+            Choice::Stay,
+            "a trial was sent back for echoes lost as the cable fell"
+        );
+        assert_eq!(
+            judged,
+            Choice::Back(DESK.into()),
+            "a trial held as the cable fell was never judged after"
+        );
     }
 
     #[test]

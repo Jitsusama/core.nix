@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::net::Ipv4Addr;
 
 use serde::{Deserialize, Serialize};
-use tokio::time::Instant;
+use tokio::time::{Duration, Instant};
 use zlink::introspect::{CustomType, Type};
 
 use crate::air::Heard;
@@ -39,6 +39,10 @@ pub struct State {
     heard_when: BTreeMap<String, (boot::Instant, u32)>,
     radio_off: bool,
     wired: bool,
+    /// When a cable that reached beyond the machine last stopped reaching:
+    /// echoes a card loses about then are likely lost past its access
+    /// point (`cable_fell_within`).
+    cable_fell: Option<Instant>,
     /// How many times each card, by name, has begun joining a network,
     /// and which of those its trouble came in, since wpa_supplicant can say
     /// how one attempt went after the next has been asked for.
@@ -344,9 +348,26 @@ impl State {
         }
     }
 
-    /// Takes in whether a cable reaches beyond the machine.
+    /// Takes in whether a cable reaches beyond the machine, keeping when
+    /// one that did stopped.
     pub fn wired(&mut self, wired: bool) {
+        if self.wired && !wired {
+            self.cable_fell = Some(Instant::now());
+        }
         self.wired = wired;
+    }
+
+    /// Whether a cable that reached beyond the machine stopped reaching
+    /// within `span` before `now`, pulled out or its carrier lost: what
+    /// the cable was plugged into is most often the network the cards
+    /// are on, so echoes a card loses in that span are likely lost past
+    /// every access point, and no move escapes them. At 12:49:27 on
+    /// 9 Dec 2026 a dock's cable lost its carrier for 18 s, and from that
+    /// second the card's gateway answered none of 44 echoes, its access
+    /// point heard at -41 dBm throughout.
+    pub fn cable_fell_within(&self, now: Instant, span: Duration) -> bool {
+        self.cable_fell
+            .is_some_and(|at| now.saturating_duration_since(at) <= span)
     }
 
     /// Says what went wrong on the card of that name, or clears it.
@@ -986,6 +1007,31 @@ mod tests {
 
         assert!(at_first);
         assert!(!state.described().radio);
+    }
+
+    #[test]
+    fn a_cable_that_stopped_reaching_fell_within_the_span_after_and_no_longer() {
+        let mut state = State::default();
+        let span = Duration::from_secs(120);
+        state.wired(false);
+        let never = state.cable_fell_within(Instant::now(), span);
+        state.wired(true);
+        let reaching = state.cable_fell_within(Instant::now(), span);
+
+        let fell = Instant::now();
+        state.wired(false);
+        state.wired(true);
+
+        assert!(!never, "a cable that never reached was taken as fallen");
+        assert!(!reaching, "a cable come to reach was taken as fallen");
+        assert!(
+            state.cable_fell_within(fell + span, span),
+            "a cable back within the span wasn't taken as fallen in it"
+        );
+        assert!(
+            !state.cable_fell_within(fell + span + Duration::from_secs(1), span),
+            "a fall before the span was taken as within it"
+        );
     }
 
     #[test]
