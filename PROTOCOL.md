@@ -18045,8 +18045,20 @@ judged it by, each by its word, kept with the end from when it was
 noted: `seat` and `spoke` where sessions run as another account than
 the node, that a hold's end is the end only of the session that hold
 is for, and no word of that session later than it last said anything
-there; `own` where they run as the node's own, that a hold's end is
-the end of the session last seen running in it. An end a node older
+there; `own` and `seen` where they run as the node's own, that a
+hold's end is the end of the session last seen running in it, and no
+word of that session later than the node last saw it running in a
+hold on that machine: a hold may outlive the session it ran, as one a
+hosted session stays joined to does, so a session carried away that
+the node last saw running before what says it left ran out is kept
+as having left though its hold ends hours on; one seen running after
+that is noted ended with its hold, as before. The time is the node's
+own clock at the latest look that saw it so, kept in memory alone
+and taken in at every look, one that notes no end or can't read the
+carries among them. An end that says `own` alone
+was noted by a node older than `seen`, which took the hold's end as
+the session's last word, and is kept and told as it was noted:
+whoever purges by `own` asks for `seen` beside it. An end a node older
 than these noted says no `by`. `{"is": "unknown"}` is everything else:
 an id of no session here, another machine's session, one that left
 with no start marked, one that ended before the record began or less

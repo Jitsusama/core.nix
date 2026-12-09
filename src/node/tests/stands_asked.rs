@@ -106,7 +106,7 @@ async fn an_end_is_answered_with_the_rules_it_was_noted_by() {
     let stands = stands(&skiff, &["0e57", "0e58", "0e99"]);
     assert_eq!(
         stands["0e57"]["by"],
-        json!(["own"]),
+        json!(["own", "seen"]),
         "each rule by its word: {stands}"
     );
     for other in ["0e58", "0e99"] {

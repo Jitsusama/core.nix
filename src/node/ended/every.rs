@@ -101,8 +101,10 @@ pub const SEATED: [&str; 2] = ["seat", "spoke"];
 
 /// Where sessions run as the node's own account, so a presence is
 /// that account's own word: `own`, a hold's end is the end of the
-/// session last seen running in it.
-pub const OWN: [&str; 1] = ["own"];
+/// session last seen running in it; and `seen`, it is no word of
+/// that session later than this node last saw it running there
+/// ([`super::Ran`]). An end that says `own` alone took it as one.
+pub const OWN: [&str; 2] = ["own", "seen"];
 
 /// Why a session counts as ended, as the record beside this one says.
 pub const ENDED: &str = "ended";
@@ -119,9 +121,9 @@ pub struct Gone {
     /// it.
     pub at: String,
     /// What it last said in its seat, as this node last read its
-    /// presence there, where a hold's end is what says it went: a
-    /// hold may outlive the session it was for, and its end is no
-    /// word of that session.
+    /// presence there, or when this node last saw it running in a
+    /// hold where there are no seats ([`super::Ran`]), where a hold's
+    /// end says it went: a hold may outlive the session it ran.
     pub spoke: Option<jiff::Timestamp>,
     /// Why it counts ([`ENDED`], [`PARKED_UNWAKEABLE`]).
     pub why: &'static str,
@@ -134,8 +136,8 @@ impl Gone {
     }
 
     /// The latest it could have said anything here: when it last
-    /// said anything, and no later than it spoke in its seat where
-    /// that is kept of it.
+    /// said anything, and no later than [`Self::spoke`] where that
+    /// is kept of it.
     fn last(&self) -> Option<jiff::Timestamp> {
         let said = self.said()?;
         Some(self.spoke.map_or(said, |spoke| spoke.min(said)))

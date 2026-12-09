@@ -38,6 +38,7 @@
 //! orchestrator hears only of a quest served here.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::{Mutex, PoisonError};
 
 use serde_json::{Value, json};
 
@@ -337,6 +338,63 @@ impl Unended {
 /// with what is no end: nothing of that answer, which is its own.
 fn no_end(machine: &str, held: &str) -> String {
     format!("{machine} answered the end of {held} with no end")
+}
+
+/// When this node last saw each session running in any hold here,
+/// on a machine whose sessions have no seats. There a hold's end names
+/// the session last seen running in it ([`lost::Telling::seen_in`]),
+/// and until 8 December 2026 that end was taken as when the session
+/// last said anything. A hold may outlive the session it ran: one
+/// carried away whose hold ended past its carry's hour was noted
+/// ended, where no other machine's word of it reached this node at
+/// that look (EBA482F1, 2227881e). The time is this node's clock at
+/// the look, never the presence's own word of when it was written.
+/// Kept in memory alone, as which session a hold ran is, and taken
+/// in at every look ([`saw`](Self::saw)), one that takes in no
+/// hold's session among them, so a hold names no session this keeps
+/// no time of, or an older one than the node saw: a node started
+/// again sees a session in a hold only where it still runs. The
+/// time of the latest look stands, whatever one before it said, so
+/// a clock that once ran ahead is forgotten at the next.
+#[derive(Debug, Default)]
+pub struct Ran(Mutex<HashMap<String, jiff::Timestamp>>);
+
+impl Ran {
+    /// Takes in each of `running`, the sessions seen running in a
+    /// hold here at `now`, and lets none go: what a look does that
+    /// can't tell which session each hold last ran.
+    pub fn saw<'a>(&self, running: impl Iterator<Item = &'a str>, now: jiff::Timestamp) {
+        let mut seen = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        for session in running {
+            seen.insert(session.to_owned(), now);
+        }
+    }
+
+    /// Takes in each of `running` as [`saw`](Self::saw) does, and
+    /// lets go each that neither runs so nor is among `last`, the
+    /// sessions the holds here last ran.
+    pub fn look<'a>(
+        &self,
+        running: impl Iterator<Item = &'a str> + Clone,
+        last: &HashSet<&str>,
+        now: jiff::Timestamp,
+    ) {
+        self.saw(running.clone(), now);
+        let runs: HashSet<&str> = running.collect();
+        let mut seen = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        seen.retain(|session, _| {
+            runs.contains(session.as_str()) || last.contains(session.as_str())
+        });
+    }
+
+    /// When this node last saw `session` running in any hold here,
+    /// where a look did: no word of it here is later than that
+    /// ([`every::Gone::spoke`]).
+    #[must_use]
+    pub fn spoke(&self, session: &str) -> Option<jiff::Timestamp> {
+        let seen = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        seen.get(session).copied()
+    }
 }
 
 /// The records `ended` makes, by key.
