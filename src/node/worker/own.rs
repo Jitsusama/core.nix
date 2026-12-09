@@ -509,7 +509,9 @@ enum Starter {
 /// the person asked it, which only a node on a machine of the person's
 /// own may say, on proof (the desk's ruling of 7 December); and the node
 /// that relays a start says who asked it at its own socket, which this
-/// one keeps only of its maker's relay and answers as `asked`, beside
+/// one keeps only of its maker's relay and answers as `asked`, until
+/// the node marks the hold for a process below its program that
+/// asked to name what it starts next ([`Shared::is_marked`]), beside
 /// a `by` that says of such a start what it always did. It writes
 /// nothing, and the log says nothing of a read.
 pub(super) fn started<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Reply {
@@ -520,7 +522,15 @@ pub(super) fn started<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) 
         .filter(|one| matches!(one.by, crate::wire::By::Agent(_)))
         .and_then(|one| one.started_by.clone())
         .map_or(Starter::Unknown, Starter::Cell);
-    let asked = kept.as_ref().and_then(|one| {
+    // A hold's line is of its first start. A program named for it to
+    // start next is a held process's own word, any session's, and
+    // the book writes no line for it, so nobody vouched who asked
+    // that one. The hold is marked once it and its agent fence are
+    // found for a naming, before the command is judged as pi's or
+    // anything is written, and no ask unmarks it: which naming
+    // began another program is not this node's to tell.
+    let marked = shared.is_marked(&held);
+    let asked = kept.as_ref().filter(|_| !marked).and_then(|one| {
         let said = one.asked.clone()?;
         Some(SaidAsked {
             by: said.by,

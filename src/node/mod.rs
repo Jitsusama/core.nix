@@ -9562,6 +9562,15 @@ impl<S: Store> Shared<S> {
         }
     }
 
+    /// Whether `hold` is marked as one this node found for a
+    /// process below its program that asked to name its next command
+    /// ([`Self::named_own`]), or this node couldn't read its seats:
+    /// what its book keeps of the hold's first start, who asked it
+    /// among that, is then no word of what runs there now.
+    pub(crate) fn is_marked(&self, hold: &str) -> bool {
+        self.seats.is_marked(hold)
+    }
+
     /// Adds to `gone` each session of `ran`, those the holds that
     /// are over ran with when the latest ended, that neither stands
     /// nor is among them. A room's node lets a seat's presence go as
