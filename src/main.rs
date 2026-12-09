@@ -4539,8 +4539,14 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
             detached,
             command,
         } => hold(realm, folder, detached, &command),
-        Tree::Attach(id) => return attach_named(socket, realm, &held, &id),
-        Tree::AttachNext => return attach_next(socket, realm, &held),
+        Tree::Attach(id) => {
+            let this = rustix::process::geteuid().as_raw();
+            return attach_named(socket, realm, &held, &id, this);
+        }
+        Tree::AttachNext => {
+            let this = rustix::process::geteuid().as_raw();
+            return attach_next(socket, realm, &held, this);
+        }
         Tree::End(id, tree) => print_reply(socket, &Request::End { held: id, tree }),
         Tree::EndOwn => end_own(socket),
         Tree::ParkOwn => park_own(),
@@ -8986,7 +8992,13 @@ fn ended_for(dir: &Path, id: &str, joining: Joining) -> io::Error {
 /// in a gone hold's place, or its own without end, and where nothing is
 /// held as it, that no cell was looked for is said. Only one word that
 /// is no path is looked for among the holds at all.
-fn attach_named(socket: &Path, realm: &str, held: &Path, asked: &str) -> io::Result<ExitCode> {
+fn attach_named(
+    socket: &Path,
+    realm: &str,
+    held: &Path,
+    asked: &str,
+    _account: u32,
+) -> io::Result<ExitCode> {
     if asked.trim().is_empty() {
         return Err(not_found(
             "attach takes a hold's id or a cell's name, and was given neither".to_owned(),
@@ -9029,7 +9041,7 @@ fn attach_named(socket: &Path, realm: &str, held: &Path, asked: &str) -> io::Res
 /// after what was not. One whose want says no time it began is taken
 /// last, and of two that began together the one whose name sorts
 /// first.
-fn attach_next(socket: &Path, realm: &str, held: &Path) -> io::Result<ExitCode> {
+fn attach_next(socket: &Path, realm: &str, held: &Path, _account: u32) -> io::Result<ExitCode> {
     use mycelium::networks;
     let mycelium = networks::read(socket, realm, SWARM_WITHIN)
         .map_err(|error| not_found(format!("no cell that needs you is read: {error}")))?;
@@ -9413,7 +9425,13 @@ fn way_to(
 /// once it has said which session that is; or says why it isn't. A
 /// name of no letters is refused first, as `attach` refuses one: every
 /// cell's title holds it.
-fn attach_through(realm: &str, socket: &Path, room: &str, asked: &str) -> io::Result<ExitCode> {
+fn attach_through(
+    realm: &str,
+    socket: &Path,
+    room: &str,
+    asked: &str,
+    _account: u32,
+) -> io::Result<ExitCode> {
     if asked.trim().is_empty() {
         return Err(asked_wrongly_by("attach --through takes a cell's name"));
     }
@@ -9731,7 +9749,10 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
     }
     if let Some(room) = through {
         return match id {
-            Some(asked) => attach_through(realm, socket, &room, &asked),
+            Some(asked) => {
+                let this = rustix::process::geteuid().as_raw();
+                attach_through(realm, socket, &room, &asked, this)
+            }
             None => Err(asked_wrongly_by("attach --through takes a cell's name")),
         };
     }
@@ -14288,6 +14309,104 @@ mod tests {
                     "{both}"
                 );
             }
+        }
+    }
+
+    // Our council on the change that judged a socket by its folder
+    // (000103 of 9 December 2026): a join by a cell's name, through a
+    // room or not, and one of the cell that needs its person, run
+    // first the words that what answers at the socket says, and
+    // asked it whatever account it ran as. The system says the
+    // account the far end of a connection runs as, so a join asks
+    // nothing of another account's. No test can answer as another
+    // account, so each has the join hold itself to be another.
+    mod its_own_node {
+        use std::io::{BufRead as _, BufReader};
+        use std::os::unix::net::UnixListener;
+        use std::path::{Path, PathBuf};
+        use std::sync::{Arc, Mutex};
+
+        use super::super::{attach_named, attach_next, attach_through};
+
+        /// Each line asked at a socket.
+        type Asked = Arc<Mutex<Vec<String>>>;
+
+        /// A socket under `dir` where what answers keeps each line it
+        /// is asked, says nothing and hangs up; and a folder of holds
+        /// there that holds none.
+        fn answering_nothing(dir: &Path) -> (PathBuf, PathBuf, Asked) {
+            let (socket, held) = (dir.join("node.sock"), dir.join("held"));
+            std::fs::create_dir(&held).expect("a folder of holds");
+            let listener = UnixListener::bind(&socket).expect("a socket");
+            let asked = Asked::default();
+            let heard = Arc::clone(&asked);
+            std::thread::spawn(move || {
+                for asking in listener.incoming().map_while(Result::ok) {
+                    let mut line = String::new();
+                    let read = BufReader::new(asking).read_line(&mut line);
+                    if read.is_ok_and(|read| read > 0) {
+                        heard.lock().expect("what it was asked").push(line);
+                    }
+                }
+            });
+            (socket, held, asked)
+        }
+
+        /// This account, and another.
+        fn accounts() -> (u32, u32) {
+            let this = rustix::process::geteuid().as_raw();
+            (this, this.wrapping_add(1))
+        }
+
+        /// Holds that `refused` says both accounts and that nothing
+        /// was `asked`.
+        fn refused_as_anothers(refused: &std::io::Error, asked: &Asked) {
+            let (this, other) = accounts();
+            let said = refused.to_string();
+            assert!(
+                said.contains(&format!(
+                    "runs as account {this} and not this one's ({other})"
+                )),
+                "it says the account that answers and the one that asks: {said}"
+            );
+            let asked = asked.lock().expect("what it was asked");
+            assert!(
+                asked.is_empty(),
+                "and what answers there is asked nothing: {asked:?}"
+            );
+        }
+
+        #[test]
+        fn a_join_by_a_cells_name_asks_nothing_of_what_answers_as_another_account() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (socket, held, asked) = answering_nothing(dir.path());
+
+            let refused = attach_named(&socket, "work", &held, "HARBOR", accounts().1)
+                .expect_err("nothing is joined");
+
+            refused_as_anothers(&refused, &asked);
+        }
+
+        #[test]
+        fn a_join_of_the_cell_that_needs_its_person_asks_nothing_of_another_account() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (socket, held, asked) = answering_nothing(dir.path());
+
+            let refused =
+                attach_next(&socket, "work", &held, accounts().1).expect_err("nothing is joined");
+
+            refused_as_anothers(&refused, &asked);
+        }
+
+        #[test]
+        fn a_join_through_a_room_asks_nothing_of_what_answers_as_another_account() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (socket, _, asked) = answering_nothing(dir.path());
+
+            let refused = attach_through("work", &socket, "skiff", "HARBOR", accounts().1)
+                .expect_err("nothing is joined");
+
+            refused_as_anothers(&refused, &asked);
         }
     }
 }
