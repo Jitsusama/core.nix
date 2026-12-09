@@ -301,6 +301,7 @@ NO_FOLDER = "it is no folder of its own"
 NO_QUESTS = "it holds no quest now, and a list of none would take the place of the last"
 BUSY = "another pass is writing it"
 NOT_KEPT = "what this pass read can't be kept, so the next reads it again"
+FAILED_UNKEPT = "its list is laid, and it is failed for what it couldn't keep"
 NAMED_AS_ONE = "its name holds something shaped like a secret"
 TOO_MANY = f"it leaves more than {MOST_BOXES} lines open, past what a document may"
 NO_TIME = "this pass had gone on too long to read it afresh, so the next takes it up"
@@ -842,7 +843,7 @@ class Seen:
         self.was: Json = {}
         self.now: Json = {}
         self.read_now = 0
-        self.unkept = False
+        self.unkept = ""
         # What it kept is what this program made of each file, so another program's is no use.
         self.program = hashlib.sha256(pathlib.Path(__file__).read_bytes()).hexdigest()
         if path is None:
@@ -909,7 +910,8 @@ class Seen:
         only where the file stands as it did. A pass that asked after no file, as one
         whose quests have gone astray, leaves what was kept as it is. One that can't
         write it down says so and lays its list all the same, and is failed once that is
-        laid: with nothing kept the next pass reads no further than this one did.
+        laid: with nothing kept a pass reads no further than the last did, and a record
+        that takes no writing is better seen before the hour something moves.
         """
         if self.path is None or not self.now:
             return
@@ -922,7 +924,10 @@ class Seen:
             lay(self.path, json.dumps(kept).encode(), 0o600)
         except OSError as why:
             print(f"open-quests: {NOT_KEPT}: {why}", file=sys.stderr)
-            self.unkept = True
+            # Where the system was stopped, which may be the folder and not the record,
+            # and its few words for why.
+            at = why.filename2 or why.filename or self.path
+            self.unkept = f"{at}: {why.strerror or str(why)}"
 
 
 def there(name: str) -> bool:
@@ -935,6 +940,22 @@ def there(name: str) -> bool:
     except OSError:
         return True
     return True
+
+
+def sent() -> None:
+    """Send out what the pass has said so far, so that what it says next is its last word.
+
+    Where there is nowhere to send it, there is nothing to send. Where it can't be sent
+    it is let go: sent again as the program ends, its failure would be said after the
+    last word, and would end the pass as something other than what it was.
+    """
+    if not sys.stdout:
+        return
+    try:
+        sys.stdout.flush()
+    except OSError:
+        with pathlib.Path(os.devnull).open("wb") as nowhere:
+            os.dup2(nowhere.fileno(), sys.stdout.fileno())
 
 
 def lay(path: pathlib.Path, holds: bytes, mode: int = 0o644) -> None:
@@ -1531,9 +1552,13 @@ def main() -> int:
             if lines["there"]
             else "no record of what was said is there yet"
         )
-    # A pass that couldn't keep what it read has laid its list and fails all the same: a
-    # failed unit is seen, and one line among an hour's is not.
-    return int(seen.unkept)
+    if seen.unkept:
+        # A pass that couldn't keep what it read has laid its list and fails all the same: a
+        # failed unit is seen, and one line among an hour's is not. Its last word is where
+        # and why, in the system's few words: a unit's state shows its last lines, cut to fit.
+        sent()
+        print(f"open-quests: {FAILED_UNKEPT}: {seen.unkept}", file=sys.stderr)
+    return int(bool(seen.unkept))
 
 
 if __name__ == "__main__":

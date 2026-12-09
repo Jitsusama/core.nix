@@ -552,7 +552,12 @@ or launchd, and [`home.nix`][2] the account's.
   (`read`) and what its survey did (`survey_read`), from Linux's count for
   the thread each ran on, or null on a Mac; what a pass hands a thread of
   its own, a command, a Nix delete or an ask of the system daemon, isn't
-  counted, nor are the git commands a survey runs. A read is what a walk
+  counted, nor are the git commands a survey runs. So it says as well
+  what the whole guard read while it ran (`whole_read`), from Linux's
+  count for the process: every thread of it, and each command it ran
+  and had waited for by the pass's end, a Nix delete among them. On 9
+  December three collects said they read 6 MB where their deletes read
+  8 GB. A read is what a walk
   pulled from the disk past the cache, so walks running at once split
   one cost by which came first. The walks no pass takes, measuring what
   holds the disks, marking the builds, and a survey for a clear,
@@ -1127,6 +1132,19 @@ or launchd, and [`home.nix`][2] the account's.
   following a link or leaving their subvolume, one walk at a time and at
   most two million entries. Each run counts once, but a run shared with a
   file outside the paths counts too, so what clearing frees can be less.
+- **Account.** `disk-guard account [PATH]` says where a disk's bytes are by
+  the filesystem's own count, not by files' sizes, which count a shared run
+  once for each file and nothing of what no file holds. First the disk's
+  own lines, which sum to its size: on Btrfs, from sysfs, what the data,
+  metadata and system chunks store, the room those chunks hold empty and
+  what's unallocated. `f_bavail`, which the bands read, is the data
+  chunks' empty room and what's unallocated, so metadata chunks' empty
+  room counts as used until a balance hands those chunks back: 56 GB of a
+  1 TB disk on 9 December. Then the stored data by class, each in the
+  bytes only it holds and those it shares, and what no class has counted
+  as a line of its own, never left out. Swap files are the one class so
+  far, read from `/proc/swaps` with what each holds now. Anyone may ask;
+  nothing is walked.
 - **Status.** Each daemon keeps a status file, the account's in its
   runtime directory and the system's in `/run/disk-guard`, which the
   desktop and `disk-guard status` read. A thread of its own writes it
@@ -1417,6 +1435,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/clears.rs`           | the folders Joel asked cleared now                       |
 | `src/anchor.rs`           | removal that never leaves its root                       |
 | `src/footprint.rs`        | what files take on a compressed disk, read as root       |
+| `src/accounting.rs`       | a disk's own lines and what holds its data, by class      |
 | `src/activity.rs`, `locks.rs` | whether something is in use                          |
 | `src/host.rs`, `linux.rs`, `macos.rs` | the machine the guard runs on, through `crate::sys` |
 | `src/collected.rs`        | what a pass's Nix deletes came to, kept past the pass    |

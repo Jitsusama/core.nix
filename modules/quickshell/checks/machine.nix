@@ -74,9 +74,10 @@
       touch $out
     '';
 
-  # Receptors says every receptor of the realms' nodes, those failing and
-  # off first, each with what it took in and how it stands in the node's
-  # own word, its drawer leaving out what no node said, as
+  # Receptors says every receptor of the realms' nodes, those whose node
+  # isn't answering, failing and off first, each with what it took in and
+  # how it stands in the node's own word, its drawer leaving out what no
+  # node said and a field that holds no word read as nothing said, as
   # modules/quickshell/tests/receptors.qml holds launcher/ReceptorRows.js
   # to it in Qt's own engine.
   the-launcher-says-how-each-receptor-stands =
@@ -95,8 +96,9 @@
     '';
 
   # Receptors lists the realm's receptors over a stand-in for its node,
-  # the one failing first, and makes again only the row a change moves,
-  # none for a reading in the same minute
+  # the one failing first, makes again only the row a change moves, none
+  # for a reading in the same minute, and says a node gone as not
+  # answering, its rows held
   # (modules/quickshell/tests/receptors-rows.qml), with the launcher stood
   # in.
   receptors-are-listed-as-their-node-says-them =

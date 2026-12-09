@@ -5,6 +5,11 @@
 //! named here runs on one, so another thread's walk at the same time is
 //! never counted to it. What a step hands to a thread of its own, a
 //! command, a Nix delete or an ask of the system daemon, isn't counted.
+//!
+//! So a pass says beside it what the whole guard read while it ran
+//! (`whole_so_far`): on 9 December the machine's guard read 8.3 GB in two
+//! hours by its unit's count while its journal's lines came to 0.2 GB,
+//! the rest read by the deletes Nix ran for three passes.
 
 use std::time::Instant;
 
@@ -15,6 +20,27 @@ pub fn so_far() -> Option<u64> {
     #[cfg(target_os = "linux")]
     {
         std::fs::read_to_string("/proc/thread-self/io")
+            .ok()
+            .and_then(|io| read_bytes(&io))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        None
+    }
+}
+
+/// The bytes the whole guard has had read from storage so far, from
+/// `/proc/self/io`: every thread of it, and each command it ran once it
+/// has waited for it, as Linux adds a child's count to its parent's when
+/// the parent takes its end. A command still running isn't in it yet.
+/// None where that can't be read, as on a Mac.
+#[must_use]
+pub fn whole_so_far() -> Option<u64> {
+    #[cfg(target_os = "linux")]
+    {
+        // A count that can't be read is said as none, never as nothing
+        // read: the pass's line then leaves the figure out.
+        std::fs::read_to_string("/proc/self/io")
             .ok()
             .and_then(|io| read_bytes(&io))
     }
@@ -119,6 +145,17 @@ mod tests {
     #[test]
     fn a_file_without_read_bytes_says_nothing() {
         assert_eq!(read_bytes("rchar: 1\n"), None, "a count was made up");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_whole_guard_on_linux_has_read_at_least_what_this_thread_has() {
+        // Read in this order, so a read between the two only widens it.
+        let (thread, whole) = (so_far(), whole_so_far());
+        assert!(
+            whole.is_some() && whole >= thread,
+            "the whole guard's reads ({whole:?}) don't hold this thread's ({thread:?})"
+        );
     }
 
     #[cfg(target_os = "linux")]

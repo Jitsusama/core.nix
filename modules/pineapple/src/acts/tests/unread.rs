@@ -1,0 +1,247 @@
+//! What a press that resumes says in the journal of a stop's record
+//! that couldn't be read: no press ends it, and it may stand whatever
+//! the press answers, which the answer alone doesn't say.
+
+use super::*;
+
+/// Why a folder in a record's place can't be read.
+const A_FOLDER: &str = "Is a directory (os error 21)";
+
+/// Puts a folder in a record's place among the stops of `dir`, under
+/// `name`, which reads as no record and as nothing gone, and answers
+/// its path.
+fn unreadable(dir: &Path, name: &str) -> String {
+    let folder = dir.join("stops").join(name);
+    fs::create_dir_all(&folder).expect("a folder in a record's place");
+    folder.display().to_string()
+}
+
+/// What a press says in the journal of `what` that went unread.
+fn warned(what: &str) -> String {
+    warned_it("resumes", what)
+}
+
+/// As [`warned`], of a press that `does` something else to a stop.
+fn warned_it(does: &str, what: &str) -> String {
+    format!(
+        "<4>a stop that couldn't be read here may stand ({what}); a press {does} none it \
+         can't read"
+    )
+}
+
+/// The refusal of a press on the row `key`, which isn't offered.
+fn not_offered(key: &str) -> Result<Value, Refused> {
+    Err(Refused::new(
+        "gone",
+        format!("no row {key:?} is offered now"),
+    ))
+}
+
+/// What a press of `verb` on the row `key` of `dir` answers, whole,
+/// and what it said in the journal.
+fn pressed(dir: &Path, verb: &str, key: &str) -> (Result<Value, Refused>, Vec<String>) {
+    SAID.take();
+    let answer = press(dir, &ask(verb, key), 20, &Words::default());
+    (answer, SAID.take())
+}
+
+/// A resume someone else asked for in the thread `t` of `dir`, for
+/// each of `reaches`, which offers Joel an approval.
+fn asked(dir: &Path, reaches: &[&str]) {
+    decision(
+        dir,
+        &json!({"key": "slack:C1:3.0", "thread": "t", "verdict": "resume-asked",
+            "heard_at": 10, "by_joel": false, "shadow": false, "reaches": reaches}),
+    );
+}
+
+#[test]
+fn a_resume_pressed_beside_a_record_unread_says_one_may_stand() {
+    let dir = state("unread-resume");
+    stop(&dir, "s1", &["pr:example/shop#12"], false);
+    stop(&dir, "s2", &["pr:example/shop#13"], false);
+    let read = pressed(&dir, "resume", "pineapple:s1");
+    let folder = unreadable(&dir, "folder.json");
+    let beside = pressed(&dir, "resume", "pineapple:s2");
+    assert_eq!(
+        (read, beside),
+        (
+            (Ok(json!({"resumed": ["s1"]})), Vec::new()),
+            (
+                Ok(json!({"resumed": ["s2"]})),
+                vec![warned(&format!("{folder}: {A_FOLDER}"))]
+            )
+        ),
+        "a press that resumes with every record read says nothing more, and one \
+         beside a record that couldn't be read ends its row's stop as ever, answers \
+         as ever with no word more, and says once in the journal, as a warning, that \
+         a stop may stand there, by its path and why"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_approval_of_many_reaches_says_a_record_unread_once() {
+    let dir = state("unread-approve");
+    stop(&dir, "s1", &["quest:QEST-A"], false);
+    stop(&dir, "s2", &["quest:QEST-B"], false);
+    asked(&dir, &["quest:QEST-A", "quest:QEST-B"]);
+    let folder = unreadable(&dir, "folder.json");
+    let approved = pressed(&dir, "approve", "pineapple:resume:t");
+    assert_eq!(
+        approved,
+        (
+            Ok(json!({"resumed": ["s1", "s2"]})),
+            vec![warned(&format!("{folder}: {A_FOLDER}"))]
+        ),
+        "an approval reads the stops once for each reach it resumes, and says what \
+         those reads left unread once, not once a reach"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn what_went_unread_is_said_once_of_the_first_read_to_leave_something() {
+    let dir = state("unread-later");
+    let stops = dir.join("stops");
+    let read = || resume::Resumed {
+        ended: Vec::new(),
+        unkept: None,
+        unread: resume::read(&stops).1,
+    };
+    SAID.take();
+    let mut told = false;
+    ended(&stops, read(), &mut told);
+    let clean = (told, SAID.take());
+    let folder = unreadable(&dir, "folder.json");
+    ended(&stops, read(), &mut told);
+    unreadable(&dir, "ahead.json");
+    ended(&stops, read(), &mut told);
+    assert_eq!(
+        (clean, told, SAID.take()),
+        (
+            (false, Vec::new()),
+            true,
+            vec![warned(&format!("{folder}: {A_FOLDER}"))]
+        ),
+        "a read that read every record says nothing and leaves a later one of the \
+         same press to say what it left unread; that is then said once, of the first \
+         read to leave something, whatever a read after it leaves unread first"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_name_among_the_stops_writes_no_journal_line_of_its_own_at_a_press() {
+    let dir = state("unread-named");
+    stop(&dir, "s1", &["pr:example/shop#12"], false);
+    unreadable(&dir, "a\n<0>b.json");
+    let (_, said) = pressed(&dir, "resume", "pineapple:s1");
+    assert_eq!(
+        said,
+        [warned(&format!(
+            "{}/a <0>b.json: {A_FOLDER}",
+            dir.join("stops").display()
+        ))],
+        "a record unread under a name that breaks its line is said on the press's \
+         one line, the break made a blank, so what follows it starts no line of its \
+         own at a level of its choosing"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_resume_that_couldnt_be_kept_is_said_ahead_of_what_went_unread() {
+    let dir = state("unread-unkept");
+    stop(&dir, "s1", &["pr:example/shop#12"], false);
+    let folder = unreadable(&dir, "folder.json");
+    fs::create_dir_all(dir.join("resumes.jsonl")).expect("a folder where the resumes go");
+    let (answer, said) = pressed(&dir, "resume", "pineapple:s1");
+    let unkept = format!(
+        "<3>couldn't keep a resume in {}, so a stop said before it and heard late stands: ",
+        dir.join("resumes.jsonl").display()
+    );
+    assert!(
+        answer == Ok(json!({"resumed": ["s1"]}))
+            && said.len() == 2
+            && said[0].starts_with(&unkept)
+            && said[1] == warned(&format!("{folder}: {A_FOLDER}")),
+        "a press whose resume couldn't be kept still ends its row's stop, and says \
+         so in the journal as an error, ahead of its warning of what went unread: \
+         {answer:?} {said:?}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_press_beside_stops_that_couldnt_be_listed_says_a_stop_may_stand_there() {
+    let dir = state("unread-folder");
+    asked(&dir, &["everything"]);
+    fs::remove_dir(dir.join("stops")).expect("the stops' folder taken away");
+    fs::write(dir.join("stops"), "").expect("a file where the stops are kept");
+    let folder = format!(
+        "{}: Not a directory (os error 20)",
+        dir.join("stops").display()
+    );
+    let approved = pressed(&dir, "approve", "pineapple:resume:t");
+    let resume = pressed(&dir, "resume", "pineapple:s1");
+    assert_eq!(
+        (approved, resume),
+        (
+            (Ok(json!({"resumed": []})), vec![warned(&folder)]),
+            (not_offered("pineapple:s1"), vec![warned(&folder)])
+        ),
+        "an approval is offered whatever the stops' folder does, so where that \
+         couldn't be listed it resumes none and its journal says a stop may stand \
+         there, by the folder's path and why; a resume pressed on any stop then \
+         finds no row, is refused as gone, and says the same"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_press_on_a_row_gone_warns_only_where_its_own_stops_record_went_unread() {
+    let dir = state("unread-gone");
+    stop(&dir, "s1", &["pr:example/shop#12"], false);
+    stop(&dir, "s3", &["pr:example/shop#13"], true);
+    let resumed = json!({"id": "s2", "shadow": false, "reaches": ["everything"],
+        "heard_at": 1, "resumed": {"at": 5, "by": "joel"}});
+    fs::write(dir.join("stops/s2.json"), resumed.to_string()).expect("a stop resumed");
+    unreadable(&dir, "ahead.json");
+    fs::remove_file(dir.join("stops/s1.json")).expect("the record taken away");
+    let own = format!("{}: {A_FOLDER}", unreadable(&dir, "s1.json"));
+    // A reader's stop, whose id isn't the name its record is kept under.
+    let heard = format!("{}: {A_FOLDER}", unreadable(&dir, "slack-C1-2.0.json"));
+    let presses = [
+        ("resume", "pineapple:s1", Some(warned(&own))),
+        ("widen", "pineapple:s1", Some(warned_it("widens", &own))),
+        ("resume", "pineapple:slack:C1:2.0", Some(warned(&heard))),
+        ("dismiss", "pineapple:s1", None),
+        ("approve", "pineapple:s1", None),
+        ("stop", "pineapple:s1", None),
+        ("resume", "pineapple:s2", None),
+        ("resume", "pineapple:s3", None),
+        ("resume", "pineapple:s9", None),
+        ("resume", "pineapple:s1x", None),
+        ("resume", "pineapples1", None),
+        ("resume", "s1", None),
+    ];
+    for (verb, key, warning) in presses {
+        assert_eq!(
+            pressed(&dir, verb, key),
+            (not_offered(key), warning.into_iter().collect()),
+            "a resume or a widen pressed on a stop whose record has stopped reading, \
+             which is why it has no row, is refused as gone and warns the journal \
+             that the stop may stand, by that record's path, under the name its id \
+             is kept by, and not the one unread first; no other verb does, nor a \
+             resume on a stop already resumed, one in shadow, one no record is of, \
+             one whose id only starts as an unread record's name does, or a key of \
+             no stop, each beside those records unread: {verb} on {key}"
+        );
+    }
+    assert!(
+        !dir.join("acted.jsonl").exists(),
+        "no press refused as gone is kept as pressed"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}

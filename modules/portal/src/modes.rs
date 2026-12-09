@@ -1248,6 +1248,15 @@ impl Modes {
         let row = |end: i32| count.map_or(Step::By(end), Step::Row);
         let half = |on: i32| count.map_or(Step::Pages(on), |_| Step::By(times.saturating_mul(on)));
         let pages = |on: i32| Step::Pages(times.saturating_mul(2).saturating_mul(on));
+        // His editor's key for the buffer he was in before leaves a
+        // list for it, and after a count for the buffer of that
+        // number: the window opens it, or says why not and the list
+        // stays.
+        if first.is_none()
+            && let Some(does) = self.between(None, key, count, now)
+        {
+            return vec![does];
+        }
         let step = match (first, key.code) {
             // Escape lets a waiting key go and no more, or else
             // cancels a count and steps back out of a selection of
@@ -2403,6 +2412,45 @@ mod tests {
         let held = key(KeyCode::Char('-'), CONTROL);
         assert_eq!(pressed(&mut modes, &[held]), []);
         assert_eq!(noted(&modes), ["Ctrl+- not here", "i types", ":q closes"]);
+    }
+
+    #[test]
+    fn ctrl_and_caret_in_the_finder_s_list_asks_for_the_cell_before_or_a_buffer_by_its_number() {
+        let list = || {
+            let mut modes = normal();
+            pressed(&mut modes, &[letter(' '), letter('f')]);
+            pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
+            modes
+        };
+        // As a terminal says the key: the caret, the 6 it is on, or
+        // the caret with the Shift it takes.
+        for (code, held) in [('^', CONTROL), ('6', CONTROL), ('^', CONTROL | SHIFT)] {
+            let mut modes = list();
+            let caret = key(KeyCode::Char(code), held);
+            assert_eq!(pressed(&mut modes, from_ref(&caret)), [Does::Back]);
+            // The list keeps the keys until the window opens a cell.
+            assert_eq!(modes.mode, Mode::Listed(String::new()), "{code} left");
+            assert_eq!(modes.note, None, "{code} spoke");
+            pressed(&mut modes, &[letter('1'), letter('2')]);
+            assert_eq!(
+                pressed(&mut modes, from_ref(&caret)),
+                [Does::Numbered(12)],
+                "{code} after a count"
+            );
+            assert_eq!(
+                pressed(&mut modes, &[letter('j')]),
+                [Does::Choose(Step::By(1))],
+                "the count outlived {code}"
+            );
+        }
+        // After a pair's first key it is no key of the list's, and
+        // neither is the caret alone.
+        let mut modes = list();
+        pressed(&mut modes, &[letter('g')]);
+        assert_eq!(pressed(&mut modes, &[key(KeyCode::Char('^'), CONTROL)]), []);
+        assert_eq!(noted(&modes), ["g Ctrl+^ not here", "i types", ":q closes"]);
+        assert_eq!(pressed(&mut modes, &[letter('^')]), []);
+        assert_eq!(noted(&modes), ["^ not here", "i types", ":q closes"]);
     }
 
     #[test]
