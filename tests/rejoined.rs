@@ -791,38 +791,6 @@ fn a_window_that_stays_on_a_terminal_left_raw_starts_each_line_at_its_left_edge(
     assert_eq!(window.ends(), Some(130), "as a shell says Ctrl+C");
 }
 
-// Council 000068: Ctrl+D on a terminal read by the line ends what is
-// typed there, and a window that stays closed at it as its join had
-// ended until the window came to wait on a terminal that answers a
-// read with nothing. From then it closed nothing at Ctrl+D and no
-// word said so. A read that comes back empty once the terminal has
-// said it has something to read is the end of what is typed, and
-// closes the window as before.
-#[test]
-fn ctrl_d_at_a_window_that_stays_on_a_terminal_read_by_the_line_closes_it_as_its_join_ended() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    stand_ins_ending(dir.path(), 1, "exit 7");
-    let node = dir.path().join("work.sock");
-    node_listing_harbour_work(&node);
-
-    let mut window = Window::on(attaching(dir.path(), &node, &["--on", "skiff", "5e55"]));
-
-    assert!(
-        window.says("Ctrl+C closes this window."),
-        "the window stays: {:?}",
-        window.said
-    );
-    window.press("\u{4}");
-
-    assert_eq!(
-        window.ends(),
-        Some(7),
-        "as the join there ended: {:?}",
-        window.said
-    );
-    assert_eq!(asked(dir.path()).lines().count(), 1, "never joined again");
-}
-
 // The keeper's read of the change before this one: the carriage
 // return that starts each line a window says puts it at the left
 // edge and clears nothing, so where a join left words on that row

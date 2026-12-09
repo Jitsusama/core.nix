@@ -237,11 +237,13 @@ pub trait Joining {
     /// Drops what was typed at the try that ended, which was meant for
     /// the program joined, and answers what hears the person's next
     /// key that says anything ([`Key`]): Ctrl+C where the terminal
-    /// hands it over as a key, that the terminal has gone, as an
-    /// answer that never comes is read too, or Return, which joins
-    /// again, but only once `returns` says the person was asked: a
-    /// Return typed before answers nothing. It borrows nothing, so
-    /// the node is asked on while it waits.
+    /// hands it over as a key, the end of what is typed, that the
+    /// terminal has gone, as an answer that never comes is read too,
+    /// or Return, which joins again, but only once `returns` says
+    /// the person was asked: a Return typed before answers nothing.
+    /// A terminal the try left read by the character is left
+    /// answering each key as it comes, whatever least count it had.
+    /// It borrows nothing, so the node is asked on while it waits.
     fn hears(&mut self, returns: Arc<AtomicBool>) -> oneshot::Receiver<Key>;
 
     /// Says `line` to the person, dropping first what was typed and
@@ -257,6 +259,9 @@ pub enum Key {
     Return,
     /// Ctrl+C, handed over as a key rather than as a signal.
     CtrlC,
+    /// Ctrl+D at a terminal read by the line, which ends what is
+    /// typed there: the person's own close, as Ctrl+C is.
+    Ended,
     /// None: the terminal has gone.
     Gone,
 }
@@ -291,8 +296,9 @@ fn plain(byte: u8) -> Option<Key> {
 /// pressed or let go, and ends with `u`; the other gives 27, the
 /// modifiers and then the code, and ends with `~`. The modifiers are
 /// one more than the keys held, Control being 4, and count Caps Lock
-/// and Num Lock from 64 up, which are no key held. A key let go, and
-/// Ctrl+C with another key held, close nothing.
+/// and Num Lock from 64 up, which are no key held, above the six
+/// that are. A key let go, and Ctrl+C with another key held, close
+/// nothing.
 fn spells_ctrl_c(spelling: &[u8]) -> bool {
     let Some((last, fields)) = spelling.split_last() else {
         return false;
@@ -312,7 +318,7 @@ fn spells_ctrl_c(spelling: &[u8]) -> bool {
         b'~' if first == Some(27) => fields.next().and_then(|(number, _)| number),
         _ => None,
     };
-    let held = modifiers.unwrap_or(1).saturating_sub(1) & 0b1111;
+    let held = modifiers.unwrap_or(1).saturating_sub(1) & 0b11_1111;
     code == Some(u32::from(b'c')) && held == 4 && event != Some(3)
 }
 
@@ -344,22 +350,33 @@ fn heard(spelling: &mut Option<Vec<u8>>, byte: u8) -> Option<Key> {
 /// The next key typed at this terminal that says anything, each other
 /// passed over: Return once `returns` says the person was asked,
 /// Ctrl+C handed over as a key, as one byte or spelt out
-/// ([`spells_ctrl_c`]), or none where
-/// the terminal has gone or what is typed there has ended. The
+/// ([`spells_ctrl_c`]), the end of what is typed, or none where
+/// the terminal has gone. The
 /// terminal is waited on until it says it has something to read, and
 /// only then read: a join's program shares it, and may leave it
-/// answering a read at once though nothing is typed, by its flags or
-/// by modes that read by the character with no least count, which
-/// answer with nothing. One that has gone says so as it is waited
-/// on, by its hang-up. A read that comes back empty once the terminal
-/// said it had something is the end of what is typed: Ctrl+D on a
-/// terminal read by the line, or a terminal gone that says so in no
-/// other way, which read again would answer the same without end.
+/// answering a read at once though nothing is typed, by its flags.
+/// One that has gone says so as it is waited on, by its hang-up. A
+/// read that comes back empty once the terminal said it had
+/// something is the end of what is typed, Ctrl+D on a terminal read
+/// by the line, unless the terminal went between the two, which it
+/// says when asked again: read again, either would answer the same
+/// without end. One read by the character answers with nothing only
+/// where it is left no least count, which [`Joining::hears`] gives
+/// it.
 fn typed(returns: &AtomicBool) -> Key {
-    use rustix::event::{PollFd, PollFlags, poll};
+    use rustix::event::{PollFd, PollFlags, Timespec, poll};
     use rustix::io::Errno;
     let terminal = rustix::stdio::stdin();
     let gone = PollFlags::HUP | PollFlags::ERR | PollFlags::NVAL;
+    // Whether the terminal says, asked at once, that it has gone.
+    let went = || {
+        let mut asked = [PollFd::new(&terminal, PollFlags::IN)];
+        let at_once = Timespec {
+            tv_sec: 0,
+            tv_nsec: 0,
+        };
+        poll(&mut asked, Some(&at_once)).is_err() || asked[0].revents().intersects(gone)
+    };
     let mut key = [0_u8; 1];
     let mut spelling = None;
     loop {
@@ -379,9 +396,11 @@ fn typed(returns: &AtomicBool) -> Key {
                 Some(key) => return key,
                 None => {}
             },
-            // Another reader of the terminal took it first, or a
-            // signal came: it is waited on again.
+            // A signal came, or another reader took the key from a
+            // terminal that answers at once by its flags: it is
+            // waited on again.
             Err(Errno::INTR | Errno::AGAIN) => {}
+            Ok(_) if !went() => return Key::Ended,
             Ok(_) | Err(_) => return Key::Gone,
         }
     }
@@ -389,12 +408,13 @@ fn typed(returns: &AtomicBool) -> Key {
 
 /// What `key`, heard at a window that stays on a join that ended
 /// with `ended`, ends the command with: none at Return, which joins
-/// again, and the join's own code where the terminal has gone or
-/// what is typed there has ended.
+/// again; 130 at Ctrl+C and at the end of what is typed, each the
+/// person's own close and no failure of the join; and the join's
+/// own code where the terminal has gone.
 fn closes(key: Key, ended: u8) -> Option<u8> {
     match key {
         Key::Return => None,
-        Key::CtrlC => Some(INTERRUPTED),
+        Key::CtrlC | Key::Ended => Some(INTERRUPTED),
         Key::Gone => Some(ended),
     }
 }
@@ -521,10 +541,20 @@ impl Joining for Over {
     fn hears(&mut self, returns: Arc<AtomicBool>) -> oneshot::Receiver<Key> {
         // What was typed at a join that has ended was meant for the
         // program joined: a Ctrl+C among it closes no window.
-        let _ = rustix::termios::tcflush(
-            rustix::stdio::stdin(),
-            rustix::termios::QueueSelector::IFlush,
-        );
+        let terminal = rustix::stdio::stdin();
+        let _ = rustix::termios::tcflush(terminal, rustix::termios::QueueSelector::IFlush);
+        // A join may leave a terminal read by the character
+        // answering only once several keys are typed, or with
+        // nothing where another reader took the key: it is left
+        // answering each key as it comes.
+        if let Ok(mut modes) = rustix::termios::tcgetattr(terminal)
+            && !(modes.local_modes).contains(rustix::termios::LocalModes::ICANON)
+        {
+            modes.special_codes[rustix::termios::SpecialCodeIndex::VMIN] = 1;
+            modes.special_codes[rustix::termios::SpecialCodeIndex::VTIME] = 0;
+            let _ =
+                rustix::termios::tcsetattr(terminal, rustix::termios::OptionalActions::Now, &modes);
+        }
         let (answer, answered) = oneshot::channel();
         // Read on a thread of its own that nothing waits for, so Ctrl+C
         // or the session's end closes the window while it still reads.
@@ -574,10 +604,11 @@ async fn outlives(joining: &mut impl Joining, settles: Duration) -> Option<Strin
 /// it with [`INTERRUPTED`] whatever the try ended with, handed over
 /// as a signal or as a key: closing the window is the person's own
 /// choice, and what started the window must not read it as the
-/// join's failure. A terminal that has gone ends it with the code,
+/// join's failure. The end of what is typed there, as Ctrl+D is on
+/// a terminal read by the line, is the person's own close too and
+/// ends it the same. A terminal that has gone ends it with the code,
 /// where the hang-up signal it sends as it goes has not ended the
-/// command first, and so does the end of what is typed there, as
-/// Ctrl+D is on a terminal read by the line. A key is heard from
+/// command first. A key is heard from
 /// the moment the try has ended, so Ctrl+C closes the window while
 /// it still finds out whether the session runs, though a Return
 /// typed then joins nothing; it is heard while the node is asked
