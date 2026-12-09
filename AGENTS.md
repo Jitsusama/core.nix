@@ -76,7 +76,13 @@ How this repository keeps Joel's repository standard:
   `tests/sources.rs`, which read the source alone, and those of
   `tests/written.rs`, which read `PROTOCOL.md` against what the
   crate makes public, and no other test, so a red there is clippy's
-  or those tests', and its last lines say which. The other tests a
+  or those tests', and its last lines say which. Another,
+  `mycelium-type-checks-for-a-mac`, type-checks the crate for a Mac
+  on Linux, its tests and benches with it, linking nothing and
+  running no test, so a line only a Mac compiles is read before it
+  lands; what a Mac's linker and its tests say is still said only
+  by a Mac that builds `checks.aarch64-darwin.mycelium`.
+  The other tests a
   change can break are its writer's to run before it merges, and its
   pull's Validation says which it ran.
   A pass counts where nix-offload's keeper wrote it: in the keeper's
