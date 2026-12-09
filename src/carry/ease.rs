@@ -3674,6 +3674,35 @@ pub(super) mod tests {
         );
     }
 
+    // Our council on the look saying why machines were left out (9
+    // December 2026): a machine cordoned that refuses outright too, by
+    // the key said both ways or by any other taint, was said to be
+    // being emptied, so whoever lifted the cordon on that word found
+    // it still took nothing. The balance row says it refuses, and so
+    // does the look.
+    #[test]
+    fn a_machine_cordoned_that_refuses_too_is_refused_in_its_own_words() {
+        use crate::declared::{Effect, Taint};
+        let refusing = |key: &str| {
+            let mut tern = cordoned(a_room("tern", 4.6));
+            let taints = &mut tern.declared.as_mut().expect("declared").taints;
+            taints.push(Taint {
+                key: key.to_owned(),
+                effect: Effect::Never,
+                why: "drained for a kernel update".to_owned(),
+            });
+            tern
+        };
+        for key in [placement::CORDONED, "kernel"] {
+            let realm = vec![machine("skiff", 86.0), refusing(key)];
+            let why = why_not(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))).to_owned();
+            assert!(
+                why.contains("drained for a kernel update") && !why.contains("being emptied"),
+                "refusing by {key}: {why}"
+            );
+        }
+    }
+
     #[test]
     fn a_session_a_room_refuses_goes_to_other_cloud_ground_and_never_to_the_persons_own() {
         let mut cloud = laptop("wren", 20.0);
