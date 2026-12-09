@@ -52,6 +52,7 @@
         "launcher/Catalogue.js"
         "launcher/Provider.qml"
         "launcher/ReadyRows.qml"
+        "launcher/Showing.js"
         "launcher/Sound.qml"
         "launcher/words.json"
       ]}
