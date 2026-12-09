@@ -40,9 +40,9 @@ SMALL = 8192
 # it doesn't count.
 TRY_AGAIN = 75
 UNAVAILABLE = 69
-# The machine's guard's journal, and its starts in it.
+# The machine's guard's journal, and the status it writes at every step.
 JOURNAL = "/var/lib/disk-guard/journal.jsonl"
-STARTS = f"jq -s '[.[] | select(.event == \"start\")] | length' {JOURNAL}"
+STATUS = "/run/disk-guard/status.json"
 
 
 def held(said: dict[str, Any], name: str) -> dict[str, Any]:
@@ -146,9 +146,8 @@ def test_each_tree_and_quest_is_counted_in_what_only_it_holds_and_what_it_shares
     # What the classes hold is all but a little of what the disk stores.
     assert said["uncounted_bytes"] < 2 * MIB, said
     assert held(said, "through a link")["own_bytes"] == 0, said
-    assert any(
-        "/home/joel/linked is reached through a link" in note for note in said["count_notes"]
-    )
+    linked = "/home/joel/linked is reached through a link"
+    assert any(linked in note for note in said["count_notes"]), said
     words = as_account(laid_out, f"{GUARD} account /home")
     for line in (
         "THE LARGEST IN EACH",
@@ -193,10 +192,9 @@ def test_a_count_kept_is_any_accounts_to_read_after_the_machines_guard_starts_ag
 ) -> None:
     """The count kept stays readable by an account once the machine's guard has started again."""
     counted(laid_out)
-    starts = int(laid_out.succeed(STARTS))
-    laid_out.succeed("systemctl restart disk-guard.service")
-    # Its start is journalled once its state folder is made its own again.
-    laid_out.wait_until_succeeds(f"test $({STARTS}) -gt {starts}", timeout=SOON)
+    laid_out.succeed("systemctl restart disk-guard.service", "touch /run/started-again")
+    # It writes its status once its state folder is made its own again.
+    laid_out.wait_until_succeeds(f"test {STATUS} -nt /run/started-again", timeout=SOON)
     assert laid_out.succeed(f"stat -c %a {KEPT}").strip() == "644"
     said = json.loads(as_account(laid_out, f"{GUARD} account --json /home"))
     assert said["counted_at"] is not None, said
@@ -209,8 +207,11 @@ def test_a_count_asked_for_while_another_is_under_way_is_told_to_try_again(
     """A count asked for while the disk's lock is held ends at once, saying to try again."""
     counted(laid_out)
     lock = laid_out.succeed("ls /var/lib/disk-guard/account/*/lock").strip()
-    laid_out.succeed(f"systemd-run --unit=counts-the-disk flock {lock} sleep infinity")
+    # A unit's own path names neither, so each is named whole.
+    holding = f"$(command -v flock) {lock} $(command -v sleep) infinity"
+    laid_out.succeed(f"systemd-run --unit=counts-the-disk {holding}")
     laid_out.wait_until_succeeds(f"! flock --nonblock {lock} true", timeout=SOON)
+    laid_out.succeed("systemctl is-active counts-the-disk.service")
     status, said = laid_out.execute(f"{GUARD} account --count /home 2>&1")
     assert (status, "already under way" in said) == (TRY_AGAIN, True), said
     laid_out.succeed("systemctl stop counts-the-disk.service")

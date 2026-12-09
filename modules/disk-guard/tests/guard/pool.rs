@@ -283,3 +283,50 @@ fn what_isnt_an_apfs_volume_has_no_container() {
     assert_eq!(apfs_container("autofs", "map auto_home"), None);
     assert_eq!(apfs_container("apfs", "/dev/diskXs1"), None);
 }
+
+/// A folder made for a case, by its real path, with a folder `real` in
+/// it and a link `link` to that.
+#[cfg(target_os = "linux")]
+fn linked() -> (tempfile::TempDir, std::path::PathBuf) {
+    let made = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let at = fs::canonicalize(made.path()).unwrap();
+    fs::create_dir_all(at.join("real/below")).unwrap();
+    std::os::unix::fs::symlink(at.join("real"), at.join("link")).unwrap();
+    (made, at)
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn a_root_that_is_a_link_is_said_to_be_one() {
+    use disk_guard::linux::{Rooted, rooted};
+    let (_made, at) = linked();
+    assert_eq!(rooted(&at.join("link")).unwrap(), Rooted::Linked);
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn a_root_reached_through_a_link_is_said_to_be_linked() {
+    use disk_guard::linux::{Rooted, rooted};
+    let (_made, at) = linked();
+    assert_eq!(rooted(&at.join("link/below")).unwrap(), Rooted::Linked);
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn a_root_by_its_real_path_isnt_linked_whether_or_not_it_ends_in_a_slash() {
+    use disk_guard::linux::{Rooted, rooted};
+    let (_made, at) = linked();
+    let plain = rooted(&at.join("real/below")).unwrap();
+    assert_ne!(plain, Rooted::Linked);
+    let slashed = format!("{}/real/below/", at.display());
+    assert_eq!(rooted(Path::new(&slashed)).unwrap(), plain);
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn a_root_that_isnt_there_is_an_error_that_says_so() {
+    use disk_guard::linux::rooted;
+    let (_made, at) = linked();
+    let error = rooted(&at.join("real/absent")).unwrap_err();
+    assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
+}

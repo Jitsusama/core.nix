@@ -156,10 +156,16 @@ fn a_tally_told_to_stop_says_nothing_rather_than_a_part() {
     let sources = vec![source(dir.path(), "a.runs", &[1], &runs)];
     let stopped = tally(sources, &[0, 1], 2, &stop).unwrap();
     assert_eq!(stopped, None, "stopped the second time it asked");
-    assert_eq!(asked.get(), 2, "asked once every 65,536 runs");
+    assert_eq!(asked.get(), 2, "it was asked twice");
     let sources = vec![source(dir.path(), "a.runs", &[1], &runs)];
-    let whole = tally(sources, &[0, 1], 2, &|| false).unwrap().unwrap();
+    asked.set(0);
+    let never = || {
+        asked.set(asked.get() + 1);
+        false
+    };
+    let whole = tally(sources, &[0, 1], 2, &never).unwrap().unwrap();
     assert_eq!(whole.runs, 1 << 17, "and one never stopped counts all");
+    assert_eq!(asked.get(), 2, "asked once every 65,536 runs, not at each");
 }
 
 #[test]

@@ -566,11 +566,11 @@ mod by_the_guard {
     use std::fs;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
 
     /// How long a case waits for the count's thread before it fails: far
     /// longer than the thread takes on a loaded machine.
-    const PATIENCE: Duration = Duration::from_secs(60);
+    const PATIENCE: Duration = Duration::from_secs(10);
 
     /// A machine's config that declares its home's folder a class, to
     /// be counted at any hour.
@@ -631,10 +631,10 @@ mod by_the_guard {
 
     /// Steps `guard` at `wall` until `done`, failing when it never is.
     fn until(guard: &mut Guard, wall: f64, done: &dyn Fn() -> bool) {
-        let began = Instant::now();
+        let began = test_pace::Timed::start();
         let mut step = 0;
         while !done() {
-            assert!(began.elapsed() < PATIENCE, "the count never got there");
+            assert!(began.within(PATIENCE), "{}", began.said(PATIENCE));
             step += 1;
             guard.step(&tick(wall, step), &CALM).unwrap();
             std::thread::yield_now();
