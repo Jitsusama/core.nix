@@ -34,8 +34,12 @@ Provider {
 
     // What each search found, by its words: { state: "asking" | "found" |
     // "failed", records, code }, kept while the shell runs, so stepping
-    // out and in again asks nothing.
-    property var searches: ({})
+    // out and in again asks nothing. A table with no prototype, holding
+    // only what was kept in it: what's typed can name a member every
+    // object has ("constructor"), which a plain object read as a search
+    // already kept, so nothing was asked and listing it threw (a council,
+    // 2026-12-09).
+    property var searches: Object.create(null)
     // The messages around each, by key, once asked: a list, or null while
     // asked.
     property var near: ({})
@@ -135,20 +139,25 @@ Provider {
     }
 
     function keep(words, search) {
-        searches = Object.assign({}, searches, { [words]: search });
+        const kept = Object.assign(Object.create(null), searches);
+        kept[words] = search;
+        searches = kept;
         provider.changed();
     }
 
     // A dimmed row holding the first message's place: while Slack is asked
     // a Slack message "searching Slack", and once it couldn't answer, the
     // sentence saying why, over Try Again, or that nothing was found for
-    // `words`. Return on it does nothing.
+    // `words`. Return on it does nothing. The words are put in by a function:
+    // given as they are, replace reads "$&" or "$$" typed among them as a
+    // pattern of its own, and said "{words}" or one "$" for them (a council,
+    // 2026-12-09).
     function waiting(word, words) {
         const asking = word === "searching";
         return provider.thing({
             key: first,
             name: asking ? Words.name("slack:message")
-                : tells(word).replace("{words}", words ?? ""),
+                : tells(word).replace("{words}", () => words ?? ""),
             glyph: Words.glyph("slack:message"),
             hue: "program",
             side: asking ? said(word) : "",

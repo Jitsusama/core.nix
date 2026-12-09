@@ -19,7 +19,11 @@ or launchd, and [`home.nix`][2] the account's.
   folder is, and one that is what goes or lies in it, as each quest's
   scratch is made and as a work snapshot moved into one does, goes whole;
   a mount and a read-only snapshot aren't, and a removal that meets one
-  ends there, saying "another filesystem". Emptying stopped at every
+  ends there, saying "another filesystem" or "a read-only snapshot". A
+  subvolume the account may not write is no such end: it's gone into as
+  a folder it may not write is, its mode widened where it's the
+  account's own, and what still refuses is handed to the machine's
+  guard. Emptying stopped at every
   subvolume until 9 December, when a laptop's guard had three trashes,
   each holding a subvolume, that it had failed to empty on the 3rd and 4th.
   A filesystem in an image on another, mounted

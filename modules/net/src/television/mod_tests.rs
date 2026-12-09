@@ -25,6 +25,16 @@ fn never(_mac: &str) -> bool {
 }
 
 #[test]
+fn what_cant_be_kept_is_told_under_a_mark_the_kit_holds() {
+    // The kit draws no mark for a name it lacks, and says nothing of it.
+    let mark = terminal_kit::Pen::plain().mark(UNKEPT_MARK).to_owned();
+    assert!(
+        !mark.is_empty(),
+        "the kit holds no mark named {UNKEPT_MARK}"
+    );
+}
+
+#[test]
 fn each_key_is_found_by_its_word_in_any_case() {
     for (word, said) in KEYS {
         assert_eq!(code(word), Some(said));

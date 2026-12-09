@@ -37,10 +37,15 @@ function rowsOf(source, standIns, kept, ready) {
 // by the name as `plainly` says it (`namedAs`); and the rows that are
 // parts of another, by the key of what they're part of (`partsOfRows`).
 // Made in one walk, each name said plainly once for as long as `plain`
-// holds it: a joining names the same rows the one before it did.
+// holds it: a joining names the same rows the one before it did. The names
+// have no prototype, since the launcher reads them by what's typed, which
+// can name a member every object has: in a plain object "constructor" read
+// as Object itself, no list of keys, and the search of a word learnt and
+// latched threw on it, as the joining did of a row so named (a council,
+// 2026-12-09).
 function indexes(choices, plainly, plain) {
     const keyed = {};
-    const namedAs = {};
+    const namedAs = Object.create(null);
     const partsOfRows = {};
     for (const choice of choices) {
         keyed[choice.key] = choice;

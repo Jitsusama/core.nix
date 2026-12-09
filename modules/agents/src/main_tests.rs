@@ -381,3 +381,47 @@ fn the_daemons_socket_lists_no_places_for_anyone_but_the_shell() {
     );
     let _ = std::fs::remove_dir_all(&folder);
 }
+
+/// What the shell says of one session names its address and no more:
+/// whatever else an ask carries, none of it reaches the loop.
+#[test]
+fn a_join_shut_or_opened_is_told_the_loop_by_its_address_alone() {
+    let (told, heard) = mpsc::channel();
+    let shut = json!({"ask": "join-shut", "address": "SKIFF1",
+        "attach": ["sh", "-c", "anything"]});
+    assert_eq!(
+        by_address(&shut, 7, &told),
+        Some(json!({"join-shut": "SKIFF1"}))
+    );
+    assert!(
+        matches!(heard.try_recv(), Ok(Heard::JoinShut(address, 7)) if address == "SKIFF1"),
+        "the loop hears the join shut, at its address and time"
+    );
+    let joined = json!({"ask": "joined", "address": "SKIFF1"});
+    assert_eq!(
+        by_address(&joined, 8, &told),
+        Some(json!({"joined": "SKIFF1"}))
+    );
+    assert!(
+        matches!(heard.try_recv(), Ok(Heard::Joined(address)) if address == "SKIFF1"),
+        "the loop hears it joined, at its address"
+    );
+    let opened = json!({"ask": "heard", "address": "SKIFF1"});
+    assert_eq!(
+        by_address(&opened, 9, &told),
+        Some(json!({"heard": "SKIFF1"}))
+    );
+    assert!(
+        matches!(heard.try_recv(), Ok(Heard::Opened(address, 9)) if address == "SKIFF1"),
+        "the loop hears it opened, at its address and time"
+    );
+    for ask in ["heard", "join-shut", "joined"] {
+        let unnamed = by_address(&json!({"ask": ask, "address": ""}), 9, &told);
+        assert_eq!(
+            unnamed.map(|answer| answer["error"]["message"].clone()),
+            Some(json!(format!("a {ask} names no `address`"))),
+        );
+    }
+    assert_eq!(by_address(&json!({"ask": "forget"}), 9, &told), None);
+    assert!(heard.try_recv().is_err(), "nothing more was told");
+}

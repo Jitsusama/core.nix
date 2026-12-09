@@ -430,7 +430,7 @@ fn emptying_goes_on_into_a_writable_subvolume_and_leaves_a_read_only_one_whole()
     assert!(
         emptied
             .as_ref()
-            .is_err_and(|error| error.to_string().contains("another filesystem")),
+            .is_err_and(|error| error.to_string().contains("a read-only snapshot")),
         "a read-only snapshot: {emptied:?}"
     );
     assert_eq!(

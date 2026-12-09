@@ -714,12 +714,14 @@ fn one_file_writes_every_stand_in_and_no_test_makes_a_program_runnable_itself() 
         "a stand-in is written by the one file that has a shell write it"
     );
     // The pause's tests shut a notes folder to see a write refused, the
-    // pause folder and its lock to see the lock held for reading, and a
-    // record's folder to see it can't be opened to sync; they make
-    // nothing runnable.
+    // pause folder and its lock to see the lock held for reading, a
+    // record's folder to see it can't be opened to sync, and a stop's
+    // record or its folder to see a look that can't read it; they
+    // make nothing runnable.
     assert_eq!(
         holding(&by_the_test),
         [
+            "tests/pause/ends/unread.rs",
             "tests/pause/held.rs",
             "tests/pause/locked.rs",
             "tests/pause/synced.rs"
