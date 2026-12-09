@@ -403,7 +403,12 @@ impl Arrivals {
     /// whose address is none ([`forage::is_address`]) is passed over,
     /// as [`tie::aliases`] passes over it: one that lists no name
     /// that is an address goes by its id ([`crate::mesh::session`]),
-    /// which is no name a cell's ties are told by.
+    /// which is no name a cell's ties are told by. The address is
+    /// given to the cell whoever else `aliases` gave it to, so the
+    /// node passes no session whose address a holder elsewhere keeps
+    /// where the session holds no subject itself: this machine's own
+    /// address is laid first, yet among a subject's fits that address
+    /// is the holder's, and its talk is counted by it.
     pub(super) fn alias<'a>(
         &self,
         sessions: impl IntoIterator<Item = &'a Session>,
@@ -652,7 +657,11 @@ fn settled(mut brought: Brought, then: i64) -> Brought {
 /// machine the carry names, by its short name, as a leaving machine
 /// names its folder. The handover is its sessions' to write, so no
 /// folder of it is read through a link, nor any name that would leave
-/// the folder it names.
+/// the folder it names. A cell whose name is no address
+/// ([`forage::is_address`]) is none: a cell's file may name it with
+/// `-` or `_`, and a session named so would hold no subject's hub
+/// ([`super::hub::one_each`]) while the names it lists were folded to
+/// it as a holder's.
 fn left_for(scratch: &Path, carried: &Carried, id: &str) -> Option<Brought> {
     let machine = through::short_host(&carried.from);
     if ![carried.quest.as_str(), machine, id]
@@ -671,6 +680,7 @@ fn left_for(scratch: &Path, carried: &Carried, id: &str) -> Option<Brought> {
         return None;
     }
     cell::arrived(&from.join(format!("{id}{}", cell::FILE)), id)
+        .filter(|brought| forage::is_address(&brought.cell))
 }
 
 /// Whether `path` is a folder itself, never a link to one.
@@ -953,6 +963,55 @@ mod tests {
         assert_eq!(gone[0].address, "reef01", "and names no session of its");
         let mut aliases = HashMap::new();
         arrivals.alias(&gone, &mut aliases);
+        assert_eq!(aliases, HashMap::new(), "nor any name in the fold");
+    }
+
+    // A cell's file may name it with `-` and `_`, where a holder goes
+    // by an address alone (our round 000063 F1): a session named such
+    // a cell was no holder to the hubs, while the fold, asked before
+    // the naming, had given the names it lists away as a holder's.
+    #[test]
+    fn a_cell_whose_name_is_no_address_is_never_kept() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let said = json!({"session": "s-harbour", "cell": "HAR_BOR"});
+        left(scratch.path(), "tern", "s-harbour", &said);
+        let arrivals = Arrivals::default();
+        arrivals.carried("s-harbour", from("tern"));
+        let sessions = [session("s-harbour", "stand1", "skiff")];
+        arrivals.read(scratch.path(), "skiff", &sessions, NOW);
+        assert!(
+            arrivals.cells().is_empty(),
+            "a name that is no address is no cell's a session stands as"
+        );
+    }
+
+    // Each case above reads every cell kept, and the node reads only
+    // those that stand (our round 000063 F11): nothing failed where a
+    // cell stood down still named its session.
+    #[test]
+    fn a_cell_stood_down_names_no_session_and_goes_by_no_address() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        left(scratch.path(), "tern", "s-harbour", &harbour());
+        let arrivals = Arrivals::default();
+        arrivals.carried("s-harbour", from("tern"));
+        let mut sessions = vec![session("s-harbour", "stand1", "skiff")];
+        arrivals.read(scratch.path(), "skiff", &sessions, NOW);
+        assert_eq!(
+            arrivals.own(&sessions),
+            HashMap::from([("HARBOR".to_owned(), "stand1".to_owned())]),
+            "while it stands, its cell goes by its session's address"
+        );
+        sessions.push(session("s-real", "harbor", "tern"));
+        arrivals.read(scratch.path(), "skiff", &sessions, NOW + 1);
+        assert_eq!(
+            arrivals.own(&sessions),
+            HashMap::new(),
+            "stood down, it goes by none"
+        );
+        arrivals.named(&mut sessions);
+        assert_eq!(sessions[0].address, "stand1", "and names no session");
+        let mut aliases = HashMap::new();
+        arrivals.alias(&sessions, &mut aliases);
         assert_eq!(aliases, HashMap::new(), "nor any name in the fold");
     }
 

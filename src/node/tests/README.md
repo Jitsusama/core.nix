@@ -326,6 +326,11 @@ areas sharing one would hide one from a reader:
   asked of the node that holds it. The person's own login ends it, by
   the holder the kernel names at its socket; a session is told why it
   ends none such, and who does.
+- `names_folded.rs`: whose a name is where two sessions say it, as
+  the node's ties name cells. A holder elsewhere keeps its own
+  address from a session here that holds no subject, one that
+  listed it or one that arrived running under it; a session here
+  keeps a name it lists from one elsewhere that holds none.
 - `shared_once.rs`: what the kinds a watch is sent are made of. The
   teams are made once for their own records, the cells' and the
   networks' at one telling, and the sessions the model of the last

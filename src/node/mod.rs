@@ -11338,24 +11338,40 @@ impl<S: Store> Shared<S> {
     /// session's addresses its own, and a session that arrived as the
     /// cell it brought. The fold follows the hubs ([`hub::one_each`]):
     /// this machine's own addresses come first, then the names its
-    /// holders list, then the own addresses of sessions elsewhere,
-    /// then every other listed name, this machine's first. So no
-    /// session elsewhere takes a name a holder here goes by or lists,
-    /// and none here that holds no subject takes the own address of a
-    /// cell elsewhere, which stands among a subject's fits all the
-    /// same and would read as never heard.
+    /// holders list, then the own addresses of holders elsewhere,
+    /// then the names this machine's other sessions list, then the
+    /// own addresses of the other sessions elsewhere, then the names
+    /// sessions elsewhere list. So no session elsewhere takes a name
+    /// a holder here goes by or lists; none here that holds no
+    /// subject takes the own address of a holder elsewhere, which
+    /// stands among a subject's fits all the same and would read as
+    /// never heard; and none elsewhere that holds no subject takes a
+    /// name a session here lists, where the hubs seat neither. A
+    /// session that arrived and holds no subject is not named the
+    /// cell it brought where a holder elsewhere goes by the address
+    /// it runs under: that holder is the fit, counted by the address.
     fn who(&self) -> woven::Who {
+        type Two<'a> = (Vec<&'a Session>, Vec<&'a Session>);
         let inner = self.lock();
         let here = |session: &&Session| session.machine == self.machine;
-        let (own, far): (Vec<&Session>, Vec<&Session>) = inner.state.each_session().partition(here);
-        let (holders, others): (Vec<&Session>, Vec<&Session>) =
-            own.iter().copied().partition(|session| hub::holds(session));
+        let holds = |session: &&Session| hub::holds(session);
+        let (own, far): Two = inner.state.each_session().partition(here);
+        let (holders, others): Two = own.iter().copied().partition(holds);
+        let (seated, unseated): Two = far.iter().copied().partition(holds);
         let mut aliases = woven::Who::new();
         tie::lay_own(&mut aliases, own.iter().copied());
         tie::fold_listed(&mut aliases, holders);
-        tie::lay_own(&mut aliases, far.iter().copied());
-        tie::fold_listed(&mut aliases, others.into_iter().chain(far));
-        self.arrivals.alias(own, &mut aliases);
+        tie::lay_own(&mut aliases, seated.iter().copied());
+        tie::fold_listed(&mut aliases, others);
+        tie::lay_own(&mut aliases, unseated);
+        tie::fold_listed(&mut aliases, far);
+        let kept: HashSet<String> = (seated.iter())
+            .map(|session| session.address.to_ascii_uppercase())
+            .collect();
+        let stand = own.into_iter().filter(|session| {
+            hub::holds(session) || !kept.contains(&session.address.to_ascii_uppercase())
+        });
+        self.arrivals.alias(stand, &mut aliases);
         aliases
     }
 
@@ -27341,6 +27357,8 @@ mod tests {
     mod said_held;
     // And what the kinds a watch is sent are made of, read once.
     mod shared_once;
+    // And whose a name is where two sessions say it.
+    mod names_folded;
     // And that a judgement makes again only the sessions that moved.
     mod moved_alone;
     // And what a shut launcher's watch hears of a session that works.
