@@ -665,14 +665,14 @@ fn machines_counted_on_a_long_line_have_the_stops_only_they_are_owed_named() {
                 ", 17{long} (for one) and 22 more machines (also for two) {HOLDS_ON}"
             )),
         "where a line has no room to name every machine owed a record, a stop only \
-         the machines it counts are owed is named by their count, so which records \
-         to bring back is still all on the line: {}",
+         the machines it counts are owed is named by their count, so the record to \
+         bring back for them is still on the line: {}",
         line.chars().count()
     );
 }
 
 #[test]
-fn the_first_machine_owed_is_named_on_a_long_line_until_its_names_run_to_their_most() {
+fn the_first_machine_owed_gives_way_only_to_stops_the_rest_alone_are_owed() {
     let past = "n".repeat(pause::SAID_MOST + 100);
     // What a line keeps of a name that long: its start and its end.
     let cut = |said: &str| format!("{} ... {}", &said[..300], &said[said.len() - 100..]);
@@ -712,10 +712,11 @@ fn the_first_machine_owed_is_named_on_a_long_line_until_its_names_run_to_their_m
                 ours[..5].join(", ")
             )),
         "half a line has room for the first machine owed a record however long its \
-         name, its realm and its stops' ids are said, beside a count of the rest; \
-         only where the rest are owed other stops as long does it give way, and then \
-         every machine is counted and the stops named as far as a line names them: \
-         {} {}",
+         name, its realm and its stops' ids are said, beside a bare count of the \
+         rest, who are owed the same stops; where the rest are owed other stops \
+         that fill what a line names of them it gives way, and then every machine \
+         is counted with the stops named as far as a line names them, which half a \
+         line always has room for: {} {}",
         same.chars().count(),
         other.chars().count()
     );
@@ -726,13 +727,19 @@ fn a_stop_whose_id_says_nothing_is_said_as_one_beside_its_machine() {
     let took = [
         row("mac", HOLDS_ON.to_owned(), ""),
         row("mac", HOLDS_ON.to_owned(), "\u{200b} "),
+        row("mac", HOLDS_ON.to_owned(), "\u{ad}\u{fe0f}"),
+        row(
+            "mac",
+            HOLDS_ON.to_owned(),
+            &" ".repeat(pause::SAID_MOST + 1),
+        ),
         row("mac", HOLDS_ON.to_owned(), "stop-all-3"),
     ];
     assert_eq!(
         pause::said("resuming", &took, None),
         format!(
             "resuming nothing fully; mac (for a stop with no id, a stop with no id, \
-             stop-all-3) {HOLDS_ON}"
+             a stop with no id, a stop with no id, stop-all-3) {HOLDS_ON}"
         ),
         "an id that says nothing once made plain leaves no empty brackets by the \
          machine: each such stop is said as one with no id, beside those that have \

@@ -5,7 +5,7 @@
 
 use std::collections::BTreeSet;
 
-use super::words::{CUT, LINE_MOST, and, cut, listed, named, one_line};
+use super::words::{CUT, LINE_MOST, and, cut, listed, named, one_line, says};
 use super::{Took, undoing};
 
 /// What a stop whose id says nothing, once made plain, is called, so
@@ -14,11 +14,16 @@ const NO_ID: &str = "a stop with no id";
 
 /// The stops `ids` name, as [`named`] tells names, each id as the
 /// record of what its stop paused here gives it, which pineapple
-/// writes; one that says nothing is said as [`NO_ID`].
+/// writes; one that says nothing ([`says`]), however long it is and
+/// whatever never drawn it holds, is said as [`NO_ID`]. Two such are
+/// two stops, and each is said.
 fn stops_named(ids: &[String]) -> String {
-    let said = |id: &String| match one_line(id, " ").trim() {
-        "" => NO_ID.to_owned(),
-        _ => id.clone(),
+    let said = |id: &String| {
+        if says(id) {
+            id.clone()
+        } else {
+            NO_ID.to_owned()
+        }
     };
     named(&ids.iter().map(said).collect::<Vec<_>>())
 }
@@ -172,10 +177,14 @@ pub(super) fn said_held(act: &str, took: &[Took], sessions: Option<usize>, held:
 /// as fit with the rest counted ([`fitted`]), so the line keeps its
 /// bound, a cut falls among the steps alone, and the words that say a
 /// record is owed and what ends the wait are said whole. Half a line
-/// has room for the first machine owed, with its stops and a count of
-/// the rest, wherever its name and its stops' ids are no longer than
-/// pineapple and mycelium make them; one whose name, realm and stops
-/// each run to the most a line keeps of them is counted with the rest.
+/// has room for the first machine owed, with its stops and a bare
+/// count of the rest, however long its name, its realm and its stops'
+/// ids are said. It gives way, and every machine is counted, only
+/// where the stops the rest alone are owed, said beside their count,
+/// leave it no room, as names and ids of forty characters or fewer
+/// never do, however many the stops. Half a line always has
+/// room for every machine counted with their stops, since those are
+/// told in a quarter of a line at most (`NAMES_MOST`).
 fn owing(line: String, owed: &[Owed]) -> String {
     let names: Vec<String> = owed.iter().map(Owed::said).collect();
     let count = |said: &str| said.chars().count();
@@ -194,6 +203,10 @@ fn owing(line: String, owed: &[Owed]) -> String {
     };
     let room = LINE_MOST.saturating_sub(count(&line) + fixed);
     let machines = fitted(owed, &names, room);
+    debug_assert!(
+        count(&machines) <= room,
+        "half a line has room for every machine counted with their stops: {room}"
+    );
     format!("{line}; {machines} {}", undoing::NO_RECORD)
 }
 
@@ -215,7 +228,9 @@ fn fitted(owed: &[Owed], names: &[String], room: usize) -> String {
         listed(&told)
     };
     // No more are named than fit with nothing said after them, and
-    // not all, which is the whole that didn't fit.
+    // not all, which is the whole that didn't fit. Naming fewer can
+    // say more, since the count then names the stops only it holds,
+    // so each number is tried from the most down, not searched for.
     let mut spent = 0;
     let fit = |name: &&String| {
         spent += count(name) + ", ".len();
@@ -234,7 +249,10 @@ fn fitted(owed: &[Owed], names: &[String], room: usize) -> String {
 /// stops whose records only they are owed, as [`stops_named`] says
 /// them, so every stop a record is owed back for is on the line as
 /// far as that tells stops. Where a machine named is owed a stop too,
-/// it is said by that machine alone.
+/// it is left to that machine's own brackets, which name its first
+/// stops and count the rest as any names are told: a stop they only
+/// count is named by no count either, so no brackets on the line
+/// pass what a line names.
 fn counted(kept: &[Owed], rest: &[Owed]) -> String {
     let said: BTreeSet<&String> = kept.iter().flat_map(|one| &one.stops).collect();
     let mut unsaid: Vec<String> = Vec::new();
@@ -348,6 +366,35 @@ mod tests {
              each once and in the order met, so no stop a record is owed back for goes \
              unsaid where its machines go unnamed; one a machine named is owed too is \
              said by that machine alone, and an id that says nothing is said as such"
+        );
+    }
+
+    #[test]
+    fn the_most_machines_that_fit_are_named_though_naming_fewer_would_say_more() {
+        let owed = [
+            ("a", "x"),
+            ("b", "a-long-stop-id"),
+            ("a-machine-with-a-long-name", "x"),
+        ]
+        .map(|(machine, stop)| Owed {
+            machine,
+            realm: None,
+            stops: vec![stop.to_owned()],
+        });
+        let two = "a (for x), b (for a-long-stop-id) and 1 more machine";
+        let one = "a (for x) and 2 more machines (also for a-long-stop-id)";
+        let none = "3 machines (for x, a-long-stop-id)";
+        assert!(
+            one.len() > two.len(),
+            "naming one machine says more than naming two, since the count then names \
+             the second's stop: {one}"
+        );
+        assert_eq!(
+            fitted_in(&owed, &[two.len(), two.len() - 1, one.len()]),
+            [two, none, two],
+            "two machines are named where they fit though one named with the count's \
+             stop wouldn't, and where two don't fit and one with that stop doesn't \
+             either all are counted; where both fit the most are named"
         );
     }
 }
