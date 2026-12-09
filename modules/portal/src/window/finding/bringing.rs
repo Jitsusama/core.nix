@@ -46,6 +46,20 @@ pub(super) struct Shuts {
     coming: Option<(Vec<Cell>, Vec<String>)>,
 }
 
+impl Shuts {
+    /// Keeps the cells one close took as the last close, and lets
+    /// the oldest go once more are kept than `u` takes back. A close
+    /// that took none is no close.
+    fn keep(&mut self, shut: Vec<Shut>) {
+        if !shut.is_empty() {
+            self.closed.push(shut);
+        }
+        if self.closed.len() > KEPT {
+            self.closed.remove(0);
+        }
+    }
+}
+
 /// How a note names `cells`: the one by its name, cut to fit a
 /// narrow line, and several by how many.
 fn named(cells: &[&Cell]) -> String {
@@ -108,14 +122,8 @@ impl<Out: Write> Window<Out> {
             let gone = false;
             Some(Shut { cell, back, gone })
         };
-        let shut: Vec<Shut> = asked.into_iter().filter_map(shut).collect();
-        let closed = &mut self.finding.ends.shut.closed;
-        if !shut.is_empty() {
-            closed.push(shut);
-        }
-        if closed.len() > KEPT {
-            closed.remove(0);
-        }
+        let shut = asked.into_iter().filter_map(shut).collect();
+        self.finding.ends.shut.keep(shut);
     }
 
     /// Brings back the cells the last close from here took, `u`
@@ -165,7 +173,9 @@ impl<Out: Write> Window<Out> {
     /// shell took say no more: the line said they were coming, and
     /// their rows return as they run. Where it didn't, that is said
     /// in its words, over whatever the line says by then, and the
-    /// cells are kept as closed still, so `u` asks it again.
+    /// cells are kept as closed still, so `u` asks it again. One the
+    /// node holds again by then came back all the same, as a shell
+    /// too slow to answer may still have opened it, and isn't said.
     pub(in crate::window) fn reopened(
         &mut self,
         shut: Vec<(Cell, Back)>,
@@ -174,6 +184,12 @@ impl<Out: Write> Window<Out> {
         let Err(failure) = opened else {
             return;
         };
+        let held = &self.held;
+        let away = |(cell, _): &(Cell, Back)| cells::at(held, &cell.address).is_none();
+        let shut: Vec<(Cell, Back)> = shut.into_iter().filter(away).collect();
+        if shut.is_empty() {
+            return;
+        }
         let cells: Vec<&Cell> = shut.iter().map(|(cell, _)| cell).collect();
         let why = failure.why.as_ref().unwrap_or(&failure.what);
         self.modes.note = Some(vec![
@@ -185,9 +201,8 @@ impl<Out: Write> Window<Out> {
             back: Ok(back),
             gone: true,
         };
-        let shuts = &mut self.finding.ends.shut;
-        shuts.closed.push(shut.into_iter().map(again).collect());
-        shuts.coming = None;
+        let shut = shut.into_iter().map(again).collect();
+        self.finding.ends.shut.keep(shut);
     }
 
     /// Keeps what is held of cells closed true to the node, after
@@ -236,6 +251,38 @@ mod tests {
             standing: Standing::Quiet,
             quest: String::new(),
         }
+    }
+
+    /// One close that took the cell `name` names.
+    fn close_of(name: &str) -> Vec<Shut> {
+        vec![Shut {
+            cell: cell(name),
+            back: Err(String::new()),
+            gone: false,
+        }]
+    }
+
+    #[test]
+    fn as_many_closes_are_kept_as_u_takes_back_and_the_oldest_is_let_go_first() {
+        let mut shuts = Shuts::default();
+        // A close that took no cell is none to take back.
+        shuts.keep(Vec::new());
+        assert!(shuts.closed.is_empty(), "a close of nothing was kept");
+        for close in 0..KEPT {
+            shuts.keep(close_of(&format!("cell {close}")));
+        }
+        let names = |shuts: &Shuts| -> Vec<String> {
+            let name = |lot: &Vec<Shut>| lot[0].cell.name.clone();
+            shuts.closed.iter().map(name).collect()
+        };
+        assert_eq!(names(&shuts).len(), KEPT, "a close was let go too soon");
+        assert_eq!(names(&shuts)[0], "cell 0");
+        // One more than are kept: the oldest goes, the last is last.
+        shuts.keep(close_of("one more"));
+        let kept = names(&shuts);
+        assert_eq!(kept.len(), KEPT, "more closes are kept than are said to be");
+        assert_eq!(kept[0], "cell 1");
+        assert_eq!(kept[KEPT - 1], "one more");
     }
 
     #[test]

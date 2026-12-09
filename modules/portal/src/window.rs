@@ -7224,6 +7224,74 @@ mod tests {
             line_says(&opened),
             "can't bring Rooms Link to Rooms back \u{b7} the shell may not have reopened it"
         );
+        // A shell too slow to answer that opened it all the same: the
+        // node holds it again by then, so nothing more is said of it
+        // and it is closed no more.
+        opened.type_in("u");
+        let runs = turned("ROOMS1", "Rooms Link to Rooms", "quiet", 10);
+        node_says(&mut opened, &[runs]);
+        let handed = vec![(rooms[0].clone(), handed_back())];
+        let late = Failure::new(Exit::Unavailable, "the shell may not have reopened it");
+        let slow = Answered::Reopened(handed, Err(late));
+        opened.window.hear(Told::Reach(slow)).expect("it hears");
+        assert_eq!(line_says(&opened), "Rooms Link to Rooms is back");
+        opened.type_in("u");
+        assert_eq!(line_says(&opened), "no cell closed here to bring back");
+    }
+
+    #[test]
+    fn cells_brought_back_together_are_back_once_each_runs_and_why_not_is_the_first_s() {
+        let (mut opened, _) = over_three_cells_in(160);
+        closes_with(&mut opened, "2dd", works_here);
+        node_lets_go(&mut opened, "MIRROR");
+        node_lets_go(&mut opened, "GATE01");
+        opened.type_in("u");
+        let bringing = "bringing 2 cells back \u{b7} each opens in a window of its own \u{b7} \
+            their rows return once they run";
+        assert_eq!(line_says(&opened), bringing);
+        // One of the two runs again: the line waits for the other.
+        let mirror = turned("MIRROR", "The Mirror Builds", "quiet", 11);
+        node_says(&mut opened, &[mirror]);
+        assert_eq!(line_says(&opened), bringing);
+        let gate = turned("GATE01", "Gate on a Room", "quiet", 12);
+        node_says(&mut opened, &[gate]);
+        assert_eq!(line_says(&opened), "2 cells are back");
+        // Neither of two can come back, each for a reason of its own:
+        // the line names the first and says why of it.
+        let (mut opened, _) = over_three_cells_in(160);
+        let neither = |address: &str| match address {
+            "MIRROR" => json!({"here": false, "machine": "kestrel"}),
+            _ => Value::Null,
+        };
+        closes_with(&mut opened, "2dd", neither);
+        node_lets_go(&mut opened, "MIRROR");
+        node_lets_go(&mut opened, "GATE01");
+        opened.type_in("u");
+        assert_eq!(
+            line_says(&opened),
+            "can't bring 2 cells back \u{b7} The Mirror Builds \u{b7} it ran on kestrel, where \
+             nothing reopens one yet"
+        );
+    }
+
+    #[test]
+    fn a_close_is_taken_back_from_another_list_and_from_a_finder_floated_again() {
+        let (mut opened, _) = over_three_cells_in(160);
+        closes_with(&mut opened, "dd", works_here);
+        node_lets_go(&mut opened, "MIRROR");
+        // A level out, where the rows are lists, u takes it back.
+        opened.type_in("-u");
+        assert_eq!(opened.reopens(), ["MIRROR /home/joel/world/trees/mirror"]);
+        // A finder put away and floated again holds what was closed
+        // from the one before it: the closes are the window's.
+        let (mut opened, _) = over_three_cells_in(160);
+        closes_with(&mut opened, "dd", works_here);
+        node_lets_go(&mut opened, "MIRROR");
+        opened.type_in("ZZ");
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("u");
+        assert_eq!(opened.reopens(), ["MIRROR /home/joel/world/trees/mirror"]);
     }
 
     /// What brings the rooms' session back.
