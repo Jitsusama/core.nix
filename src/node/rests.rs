@@ -8,7 +8,8 @@
 //! be dialled again on need, but only where it is safe: this is the
 //! judgement, made and said before any link rests by it, so that the
 //! number, and what keeps each link that stays, is read at home first.
-//! Nothing here ends, rests or dials a link.
+//! Nothing here ends, rests or dials a link: a node started saying
+//! so acts on it ([`super::rested`]), and no other does.
 //!
 //! A link would rest where the machine is a worker of this node's;
 //! the node holds no session there, living or parked
@@ -65,7 +66,8 @@
 //! goes through the room; a program the room's node holds parked,
 //! which its count of those running leaves out; and the room's own
 //! load, since its harness's count holds only the runs that went
-//! through its door. No link rests until those are.
+//! through its door. No node is to be started letting links rest
+//! until those are.
 
 use std::collections::BTreeMap;
 
@@ -197,6 +199,32 @@ fn named_by(
             && one.stands.iter().any(|stood| stood == machine)
     };
     machines.iter().filter(names).count()
+}
+
+/// Whether `machine`, whose link the node let rest, is named still by
+/// a room among `linked` whose own link `said`, the node's judgement
+/// of those it links now, keeps for what is on it or as ground
+/// ([`named_by`]). One that none names is dialled again: nothing
+/// tells the node it is there.
+pub(super) fn named_at_rest(
+    machine: &str,
+    linked: &BTreeMap<String, Seen>,
+    said: &Rests,
+    machines: &[Machine],
+    now: jiff::Timestamp,
+) -> bool {
+    let kept = |one: &&Rest| one.keeps.iter().any(|name| name != "unnamed");
+    let stay: BTreeMap<&str, Seen> = (said.machines.iter().filter(kept))
+        .filter_map(|one| linked.get_key_value(&one.machine))
+        .map(|(machine, seen)| (machine.as_str(), *seen))
+        .collect();
+    named_by(machine, &stay, machines, now) > 0
+}
+
+/// How many of `said` are kept linked as ground.
+pub(super) fn ground(said: &Rests) -> usize {
+    let as_ground = |one: &&Rest| one.keeps.last().is_some_and(|last| last == "ground");
+    said.machines.iter().filter(as_ground).count()
 }
 
 /// What keeps the link with the machine `seen` is of, by the names of

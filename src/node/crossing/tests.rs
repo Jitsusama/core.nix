@@ -49,6 +49,7 @@ fn node(dir: &Path, realm: &str, to: &[&str], from: &[&str], heard: &[&str]) -> 
     let realms = |names: &[&str]| names.iter().map(|&name| name.to_owned()).collect();
     let given = Given {
         sharing: None,
+        rests: None,
         starter: None,
         fences_held: false,
         counts_busy: false,

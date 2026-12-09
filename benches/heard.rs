@@ -167,6 +167,7 @@ fn run_node(store: Folders, socket: &Path) -> io::Result<Running> {
             Listed::<Ssh>(Vec::new()),
             node::Given {
                 sharing: None,
+                rests: None,
                 starter: None,
                 fences_held: false,
                 counts_busy: false,

@@ -91,12 +91,13 @@ pub(super) fn read(
         return None;
     }
     let standing = |state: Readiness| paid.iter().filter(|one| one.state == state).count();
-    // One that holds this machine off for a while reads stopped in
+    // One that holds this machine off for a while, or whose link the
+    // node let rest, reads stopped in
     // what a node answers, and runs still, so it is counted as it was
     // before it read so: among those out of reach.
     let holding_off = |one: &&&Machine| {
         let stopped = one.stopped.as_ref();
-        one.state == Readiness::Stopped && stopped.is_some_and(Stopped::holds_off)
+        one.state == Readiness::Stopped && stopped.is_some_and(Stopped::runs_still)
     };
     let mut carried = Paid {
         machines: paid.len(),

@@ -21,6 +21,7 @@ use tokio::sync::{mpsc, oneshot};
 use crate::client::Client;
 use crate::hold::end::Asker;
 use crate::lend::{Lend, Lent};
+use crate::link::at_rest::AtRest;
 use crate::link::dial::{Dial, Ssh};
 use crate::placement::Need;
 use crate::share::exchange::Places;
@@ -288,6 +289,14 @@ impl Ask {
 /// is written, and where its answer comes.
 pub(super) type Word = (oneshot::Receiver<()>, oneshot::Receiver<Reply>);
 
+/// How long an ask waits for the link of a machine dialled again for
+/// it, whose link was let rest ([`Asks::dialled_first`]): as long as
+/// a start waits for a link that dropped lately.
+pub const DIALLED_WITHIN: Duration = Duration::from_secs(25);
+
+/// How often such an ask looks whether the link has come.
+const DIAL_LOOKED_EVERY: Duration = Duration::from_millis(100);
+
 /// How long a machine counts as one the node keeps a link to after
 /// the last such link went ([`Asks::kept_or_lately`]): two minutes
 /// and a half. A node dials a machine again after waits that double
@@ -336,6 +345,9 @@ struct Links {
     /// one goes, and as a link asks which went
     /// ([`Asks::kept_or_lately`]).
     dropped: HashMap<String, tokio::time::Instant>,
+    /// The machines whose link the node lets rest ([`Asks::resting`]):
+    /// none ever, where the node didn't say.
+    at_rest: AtRest,
     /// How a command runs on each machine the node has dialled, kept even
     /// when a link that machine dialled carries what it is asked instead.
     ways: HashMap<String, There>,
@@ -423,6 +435,42 @@ impl Asks {
         let asks = Self::default();
         asks.lock().realm = Some(realm.to_owned());
         asks
+    }
+
+    /// These, dialling again a machine of `at_rest`, those whose link
+    /// the node lets rest, before what someone asks of it is put to
+    /// its link ([`Self::dialled_first`]).
+    #[must_use]
+    pub fn resting(self, at_rest: AtRest) -> Self {
+        self.lock().at_rest = at_rest;
+        self
+    }
+
+    /// The machines whose link the node lets rest, as these were
+    /// given them ([`Self::resting`]).
+    #[must_use]
+    pub fn at_rest(&self) -> AtRest {
+        self.lock().at_rest.clone()
+    }
+
+    /// Has `machine` dialled again where its link was let rest, and
+    /// waits for the link, [`DIALLED_WITHIN`] at most, before
+    /// anything is asked of it ([`Self::send`]): a rest is the node's
+    /// own doing, so nothing asked of the machine by name is refused
+    /// for it, a start no more than a take or what a round reads of
+    /// how one went. Every ask names its machine for someone, and
+    /// the node asks none of every machine by itself, so no link is
+    /// dialled by a rest's own doing. One whose link didn't come by
+    /// then is asked as any machine no link reaches.
+    async fn dialled_first(&self, machine: &str) {
+        let at_rest = self.at_rest();
+        if !at_rest.dial(machine, "something is asked of it") {
+            return;
+        }
+        let until = tokio::time::Instant::now() + DIALLED_WITHIN;
+        while !self.lock().by_machine.contains_key(machine) && tokio::time::Instant::now() < until {
+            tokio::time::sleep(DIAL_LOOKED_EVERY).await;
+        }
     }
 
     /// The words that join, from a terminal here, what `machine`
@@ -1001,6 +1049,7 @@ impl Asks {
             why: format!("the link to {machine} dropped before it answered"),
             sent: true,
         };
+        self.dialled_first(machine).await;
         // Kept apart, as its wait is below, so an ask made once holds
         // no more for the one made again.
         let again = asked.again().map(Box::new);

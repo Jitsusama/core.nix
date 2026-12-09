@@ -49,6 +49,7 @@
 //! [`discovery`]'s.
 
 mod ahead;
+pub mod at_rest;
 mod beside;
 mod brake;
 mod build_said;
@@ -1683,6 +1684,11 @@ async fn run_paced(
     let (starters, mut learned) = started::Starters::new();
     let inboxes = starting.as_ref().map(|starting| starting.steers.clone());
     let gates = gates_of(starting.as_ref());
+    // Only an end the node keeps hears which links it lets rest.
+    let at_rest = match starting.as_ref().and_then(|s| s.asking.as_ref()) {
+        Some(Asking::Kept(asks, _)) => asks.at_rest(),
+        _ => at_rest::AtRest::default(),
+    };
     // A worker's alone: only its link lets a message wait, and what is
     // taken is labelled by the link that takes it, so a link of the
     // same name that is no worker's leaves what waited to lapse.
@@ -1895,6 +1901,7 @@ async fn run_paced(
         unjudged: 0,
         unjudged_next: tokio::time::Instant::now(),
         refusals: Refusals::default(),
+        at_rest,
         _claim: claim,
     };
     let mut fared_heard = end.fares();
@@ -5070,6 +5077,12 @@ struct End<S: Store> {
     /// The presences the other end sent that the store refused as not
     /// its to say, and that the log was told of.
     refusals: Refusals,
+    /// The machines whose link the node lets rest
+    /// ([`at_rest::AtRest`]), as an end the node keeps in its own
+    /// process hears of them: a rest marks no drop, so the store's
+    /// marks alone would read such a link as standing. None ever,
+    /// at an end another process keeps.
+    at_rest: at_rest::AtRest,
     exchange: Option<Exchange>,
     /// What this end has still to say of the quests it shares, each
     /// waiting on the pace its node's links send files at; an end given
@@ -6929,9 +6942,15 @@ impl<S: Store> End<S> {
             )
         })?;
         let lost = stubs::out_of_reach(&reading.presences);
+        // A link the node let rest marks no drop, and stands no more:
+        // a room's word of who lives on its machine is the node's one
+        // road to hearing of them, and what it dials the machine by.
+        let at_rest = self.at_rest.clone();
         let linked = |machine: &str| {
             store.claimed_here().contains(machine)
-                || (!lost.contains(machine) && link_stands(&store, machine))
+                || (!lost.contains(machine)
+                    && link_stands(&store, machine)
+                    && at_rest.of_machine(machine).is_none())
         };
         if told.heard_here(linked) {
             return Ok(Kept::HeardHere);
@@ -11992,7 +12011,11 @@ impl<S: Store> End<S> {
         // that drop and return by turns would else have the machine
         // said, and written where it is heard, at each.
         machine.stands = if self.names_standing() {
-            links_standing(&self.store, &self.other, now())
+            // But one the node let rest, whose link marks no drop.
+            let at_rest = &self.at_rest;
+            let mut stands = links_standing(&self.store, &self.other, now());
+            stands.retain(|name| at_rest.of_machine(name).is_none());
+            stands
         } else {
             Vec::new()
         };

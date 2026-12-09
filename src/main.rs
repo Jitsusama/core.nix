@@ -1545,6 +1545,8 @@ struct Node {
     own_build: Option<PathBuf>,
     #[command(flatten)]
     easing: EasesAsked,
+    #[command(flatten)]
+    resting: RestsAsked,
     /// The machine this one borrows model calls from, through the link
     /// it was accepted by, as a worker's image names its maker. Unnamed,
     /// the node refuses every lend asked of it, so a lender's own node
@@ -4697,6 +4699,26 @@ fn gates_given(
         .transpose()
 }
 
+/// Whether a node is asked to let the links nothing keeps rest.
+#[derive(clap::Args)]
+struct RestsAsked {
+    /// Let the link to a machine rest that nothing keeps: one this
+    /// node links itself whose row `mycelium rests` says would rest,
+    /// at every look for ten minutes, has its link dropped and reads
+    /// rested, and is dialled again before anything is asked of it.
+    /// Said as the node starts: a node started without it dials every
+    /// machine and lets none rest.
+    #[arg(long)]
+    rests_links: bool,
+}
+
+impl RestsAsked {
+    /// How the node paces the links it lets rest, if it lets any.
+    fn given(&self) -> Option<link::at_rest::Pace> {
+        self.rests_links.then_some(link::at_rest::Pace::USUAL)
+    }
+}
+
 /// What a node is asked to do to ease its machine.
 #[derive(clap::Args)]
 struct EasesAsked {
@@ -4927,6 +4949,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         health: node.health_socket,
         eases_onto: node.easing.eases_onto_file.clone(),
         eases: node.easing.given(&state),
+        rests: node.resting.given(),
         settles: Some(settles_kept(&state, &membership.name)),
         lends_from: node.lends_from,
         feeds_to: feeds_to(&node.feeds_dir)?,
