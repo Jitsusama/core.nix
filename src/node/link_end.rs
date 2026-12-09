@@ -228,23 +228,51 @@ impl<S: Store> Shared<S> {
     /// process from the person's there. No session's claim is
     /// counted here either. Where no person works
     /// every asker is judged an agent's, a link's end among them, so
-    /// any carries, as before a `Carry` was judged.
+    /// any carries, as before a `Carry` was judged. The refusal ends
+    /// with the step that judged it no person's
+    /// ([`not_the_persons_because`]): until 9 December 2026 it said
+    /// none, and a Mac's end refused once as its node started left
+    /// nothing to tell a slow listing from a pi above it.
     async fn relays_no_link_because(&self) -> Option<String> {
         if self.processes.is_unattended() {
             return None;
         }
         let (client, processes) = (self.client, self.processes.clone());
         // Apart from the node's one thread: it lists every process.
-        let judging = move || asker::judge(client, &processes, &[]);
+        let judging = move || {
+            let by = asker::judge(client, &processes, &[]);
+            (!asker::relays(client, by)).then(|| not_the_persons_because(client, &processes, &[]))
+        };
         match tokio::task::spawn_blocking(judging).await {
-            Ok(by) if asker::relays(client, by) => None,
-            Ok(_) => Some(
+            Ok(None) => None,
+            Ok(Some(step)) => Some(format!(
                 "the kernel's own folder tells no process here, and it isn't judged the \
-                 person's, as the end of a link an ssh login runs is"
-                    .to_owned(),
-            ),
+                 person's, as the end of a link an ssh login runs is: {step}"
+            )),
             Err(error) => Some(format!("it couldn't be judged: {error}")),
         }
+    }
+}
+
+/// Why process `asker` wasn't judged the person's on a machine whose
+/// processes a listing tells, as a Mac's, in words a refusal can end
+/// with: the nearest of `above`, the sessions claiming it, or the
+/// step [`asker::unclaimed_because`] names. That reads the listing
+/// again, so one that told nothing in time as the asker was judged
+/// may tell it unmarked now, which is said as it is: ask again.
+pub(super) fn not_the_persons_because(
+    asker: Option<i32>,
+    processes: &Processes,
+    above: &[String],
+) -> String {
+    if let Some(session) = above.first() {
+        return format!("session {session} claims it");
+    }
+    match asker::unclaimed_because(asker, processes) {
+        UNMARKED => "its listing told nothing of it as it asked, though nothing marks it an \
+                     agent's now: ask again"
+            .to_owned(),
+        step => step.to_owned(),
     }
 }
 
