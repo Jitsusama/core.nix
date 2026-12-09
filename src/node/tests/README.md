@@ -450,9 +450,12 @@ areas sharing one would hide one from a reader:
   a carry no start of which began yet, by the node carrying it on.
   The room starts so the trees of no quest whose trees' arrival runs
   there already, of none its words don't name by a quest's id, and no
-  more than four at once, counting each it is beginning; one past
-  those is weighed as any start, and a second of one quest asked as
-  the first begins is refused as a session being reopened is.
+  more than four at once, counting each it is beginning and every
+  hold whose words read as a trees' arrival, however it was weighed;
+  one past those is weighed as any start and said in the log, and a
+  second of one quest asked as the first begins is answered as the
+  first is under the name a carry gives it, and refused as a session
+  being reopened is under none.
 - `unnamed.rs`: a machine no way in names any more. One a way once
   named, that no way the node keeps names, no link reached this run,
   the book holds no make of and names no room, and no session is kept

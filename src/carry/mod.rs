@@ -7782,4 +7782,41 @@ mod tests {
             );
         }
     }
+
+    // What our council (000224) found no test beside it held: the
+    // arrival of a quest's own trees is read off a start's words
+    // only where they name a quest's id as both the quest and the
+    // session, ordered or not.
+    #[test]
+    fn the_arrival_of_a_quests_own_trees_is_read_only_of_a_quests_id() {
+        let trees = |quest: &str, session: &str, ordered: Option<&Ordered>| {
+            let one = Done {
+                session: session.to_owned(),
+                started_before: None,
+            };
+            super::arriving(quest, "tern", "skiff", &one, ordered).command
+        };
+        let ordered = Ordered {
+            by: "WCJQSG".to_owned(),
+            why: "it needs the lens".to_owned(),
+        };
+        let quest = "QEST-20261107-HARBOR";
+        for by in [None, Some(&ordered)] {
+            let own = trees(quest, quest, by);
+            let read = super::lays(&own).map(|arrives| arrives.quest);
+            assert_eq!(read, Some(quest), "a quest's own trees, ordered or not");
+            assert_eq!(
+                super::lays(&trees(quest, "s-heron", by)),
+                None,
+                "a session's arrival is no trees'"
+            );
+            for named in ["", "--help", "QEST-HARBOR", "QEST-20261107-harbor"] {
+                assert_eq!(
+                    super::lays(&trees(named, named, by)),
+                    None,
+                    "trees naming {named:?} name no quest's id"
+                );
+            }
+        }
+    }
 }
