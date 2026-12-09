@@ -1015,7 +1015,8 @@ enum Action {
     /// after `--`, or SSH to it by its name, run again each time SSH ends
     /// 255 as a dropped link does, after waiting a second, then twice as
     /// long each time up to 30, and saying as each try begins when the
-    /// link was lost and which try it is. It ends
+    /// link was lost and which try it is, each such try by the words
+    /// this machine's node says join it now, where it says any. It ends
     /// as the join there does, with its code; with 0 once this machine's
     /// node says the session has ended; and with 130 on Ctrl+C. A join
     /// that fails on a session the node still lists running keeps its
@@ -9778,6 +9779,7 @@ fn joined_on(realm: &str, socket: &Path, joined: Far<'_>, waits: rejoin::Waits) 
         } else {
             waits.first * 30
         },
+        reached: None,
     };
     let runtime = runtime()?;
     let ended = runtime.block_on(async {

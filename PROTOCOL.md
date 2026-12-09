@@ -10318,7 +10318,22 @@ same hold has as many of its rows erased as it is taller by.
 Before each try it asks this node's `Sessions`, and once they
 list the session `ended` and not parked, it says `TITLE has ended.`
 and exits 0; one they don't list, or a node that doesn't answer, is
-tried again. It exits with any other code the join ends with, and 130
+tried again. The same answer says the words that join each session
+from here (`attach`), which the node builds as it answers, by the way
+it reaches the session's machine then. Where those of a session
+joined by its hold are `attach --on MACHINE ID -- WORDS` for that
+machine and that hold, with words after the `--`, the try that
+follows runs those `WORDS`, kept alive and bound in connecting as
+above, and so does each try after it; where they are other than the
+words it ran last it says `Joining by the node's words of now.` as
+that try begins, beneath the two rows. So a window that stands
+through its node's restart dials, from its next drop, by the provider
+that node has now, where it ran the words it was first given for as
+long as it stood. The words it has stand where the node doesn't
+answer, lists no such session, says no words for it, as while no link
+of its own reaches the machine, or says words that are no such join;
+and a session joined by `--host` and `--session` keeps the words it
+was given. It exits with any other code the join ends with, and 130
 on Ctrl+C; but where its input and its standard error are a terminal
 and the code is neither 0 nor 130, it first asks this node's
 `Sessions` five times over 2 seconds, and where each time they list
