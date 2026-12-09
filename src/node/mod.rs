@@ -20710,7 +20710,6 @@ impl<S: Store> Shared<S> {
             .then(|| (quest.clone(), cut::waits_for(&asked, SPROUT_PRESENT_WITHIN)));
         let at = jiff::Timestamp::now().as_millisecond();
         asked.asked = said_asking((by, started_by.as_deref()), at, &asked.command, relayed);
-        let (left_started_by, unstarted, unmatched) = self.starter_carried(by, &mut asked, relayed);
         let once = asked.once.take();
         let (mut lead, again) = match &once {
             Some(said) => {
@@ -20724,6 +20723,10 @@ impl<S: Store> Shared<S> {
             }
             None => (None, None),
         };
+        // After the join, so a start answered another's under its
+        // name, which keeps no line of its own, reads no carry to
+        // name a starter and says nothing of one it missed.
+        let (left_started_by, unstarted, unmatched) = self.starter_carried(by, &mut asked, relayed);
         let dropped = self.drops_fence(by, reopening.as_ref(), within.as_ref(), whither);
         let run = run_held_as(&asked.command);
         asked.may_cost &= !dropped;
@@ -21288,7 +21291,8 @@ impl<S: Store> Shared<S> {
     /// starter of such a start: its asker would else gain an end of
     /// a session it only moved, by a word changed or one more said,
     /// and the node can't say the hold is the session of a line it
-    /// did not match. The log says each. None of the person's
+    /// did not match. The log says each whose line is kept, as
+    /// its start is counted ([`Self::counted`]). None of the person's
     /// start, which names no starter, nor of the quest's own trees'
     /// arrival, which is no session's (`carry::arrives`).
     fn arrives_matching_no_carry(&self, by: By, asked: &Start) -> Option<String> {

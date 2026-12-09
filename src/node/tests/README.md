@@ -246,7 +246,8 @@ areas sharing one would hide one from a reader:
   then ends the hold no more through this node. And a carry's line
   keeps what its node judged over any word its caller hands it. An
   agent's start worded as the arrival of a session the node carried,
-  and matching no carry it kept, names no starter.
+  and matching no carry it kept, names no starter, and is said in
+  the log only where its line is kept.
 - `named.rs`: who a link's end says asked for a quest. The node's log
   names that machine and session beside the end only where the asker
   is a link's end, never a session, each cut to one line, on thirty
