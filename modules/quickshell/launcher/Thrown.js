@@ -28,6 +28,32 @@ function shown(error) {
     }
 }
 
+// What `ask` makes, or null where it throws, the throw told to `said` as `shown` says it.
+// A source's answer to what's typed is asked of every source at each key, so one that
+// threw ended the answering of that text for all of them and the listing with it, as
+// "5 constructor" did in the measures and "255 in constructor" in the sums (a council,
+// 2026-12-09).
+function tried(ask, said) {
+    try {
+        return ask();
+    } catch (error) {
+        said(shown(error));
+        return null;
+    }
+}
+
+// Whether a throw by `name` over `words` is new, noting it in `told`: the same words are
+// asked of a source again at every refresh while they stand, and said each time, one
+// throw buried the journal. `told` is a table with no prototype, since it is read by a
+// name from outside.
+function newlyThrown(told, name, words) {
+    if (told[name] === words) {
+        return false;
+    }
+    told[name] = words;
+    return true;
+}
+
 // What waited on a frame, each run in turn, one that throws said in a line and the rest run
 // still: the list is let go before it runs, so a throw ending the loop would drop every
 // callback after it for good, among them Quests' made-ahead one, which alone clears its
