@@ -61,7 +61,7 @@ async fn skiff_seated(dir: &Path, store: &Memory) -> Seated {
 /// each stand in its realm as a room like it, a worker by its link
 /// here, that says it takes carries and that a carried session
 /// starts there, as a room made to take them says.
-fn skiff_room(dir: &Path, store: &Memory) -> Shared<Memory> {
+pub(super) fn skiff_room(dir: &Path, store: &Memory) -> Shared<Memory> {
     let socket = dir.join("work.sock");
     declares_a_room(&socket);
     let within = worker_within(dir, Some(P4242));
@@ -412,7 +412,7 @@ async fn a_session_its_node_never_took_from_a_hold_isnt_carried_as_its_seat() {
 }
 
 /// The session `id` as skiff's node lists it.
-fn listed(room: &Shared<Memory>, id: &str) -> Session {
+pub(super) fn listed(room: &Shared<Memory>, id: &str) -> Session {
     let mut sessions = room.lock().state.sessions().into_iter();
     sessions
         .find(|one| one.id == id)

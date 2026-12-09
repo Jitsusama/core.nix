@@ -6,6 +6,8 @@
 //! carry of that session says the same; and what a node names of a
 //! session it brings back itself once its carry failed.
 
+use super::super::worker::tests::presence;
+use super::carries_itself::{listed, skiff_room};
 use super::carry_failed::{carried_on, carry_fails};
 use super::far::{skiff_asking_tern, tern_keeping_what_it_is_asked};
 use super::makers::{BESIDE, Keeps, MAKER, a_room, declaring_none, relayed_as};
@@ -548,5 +550,71 @@ async fn a_session_brought_back_names_no_starter_where_its_failed_carry_kept_non
     assert!(
         why.starts_with("the person stopped") && refused["left_with_no_starter"].is_null(),
         "the same words with no mark are booked without the word: {asked:?} {refused}"
+    );
+}
+
+// Our round on the change that held a carry line's starter to the
+// node's own reading (000008): the line still took every other word
+// its caller handed it over what the node judged, and a hold where
+// the node names none. Our round on this mend (000010) added the
+// word a node lays on the line as it reads it, of a carry it settled.
+// No caller hands one of them yet.
+#[tokio::test]
+async fn a_carrys_line_keeps_what_its_node_judged_over_any_word_handed_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let mut room = skiff_room(dir.path(), &store);
+    // Its book says KESTRL started the hold the seat runs in.
+    let booked = json!({"at": 1, "by": {"Agent": "fence"}, "started_by": "KESTRL",
+                        "machine": "skiff", "held": "5e551011"});
+    let book = dir.path().join("starts.jsonl");
+    fs::write(&book, format!("{booked}\n")).expect("its book is written");
+    room.starts = Arc::new(starts::Starts::at(book));
+    store.start_here("01b2", presence("01b2", "7WRKR1"), true);
+    room.read_sessions();
+    let target = Session {
+        held: Some("5e551011".to_owned()),
+        ..listed(&room, "01b2")
+    };
+    let said = json!({"act": ordered::ACT, "to": "tern", "why": WHY});
+    let long_ago = json!("2020-01-01T00:00:00Z");
+    let handed = json!({"itself": true, "by": "OSPREY", "session": "02c3",
+                        "address": "OSPREY", "from": "tern", "to": "heron",
+                        "why": "any", "fence": "none", "ran": "none",
+                        "held": "h-9", "starter": "OSPREY", "at": &long_ago,
+                        "settle": {"did": "settled"}});
+    let mut lines = Vec::new();
+    for extra in [json!({"itself": true}), handed] {
+        let by = ("7WRKR1", ForWhom::ASeat(None, crate::declared::Kind::Fence));
+        let judged = room.carry_judged_from_here(&target, "7WRKR1", &said, by, extra);
+        lines.push(judged.await.expect("the carry is judged").2);
+    }
+    let (plain, kept) = (&lines[0], &lines[1]);
+    assert_eq!(
+        (&plain["starter"], &plain["by"], &plain["session"]),
+        (&json!("KESTRL"), &json!("7WRKR1"), &json!("01b2")),
+        "the node's own reading of the carry: {plain}"
+    );
+    assert_eq!(
+        (plain.get("held"), plain.get("settle")),
+        (None, None),
+        "which names no hold where a person works, and settles nothing: {plain}"
+    );
+    assert_ne!(kept["at"], long_ago, "its time is the node's own: {kept}");
+    let judged = [
+        "by", "session", "address", "from", "to", "why", "fence", "ran", "held", "starter",
+        "settle",
+    ];
+    for word in judged {
+        assert_eq!(
+            kept.get(word),
+            plain.get(word),
+            "`{word}` is as the node judged it, whatever it was handed: {kept}"
+        );
+    }
+    assert_eq!(
+        kept["itself"],
+        json!(true),
+        "and a word of its caller's own is kept"
     );
 }
