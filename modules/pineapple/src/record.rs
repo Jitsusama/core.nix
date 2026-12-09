@@ -372,7 +372,7 @@ pub fn forget(folder: &Path, name: &str) -> std::io::Result<()> {
 
 /// A key as a file's name: anything but letters, digits, `.` and `-`
 /// becomes `-`, so a key can't reach outside its folder.
-fn file_name(key: &str) -> String {
+pub(crate) fn file_name(key: &str) -> String {
     key.chars()
         .map(|c| {
             if c.is_ascii_alphanumeric() || c == '.' || c == '-' {

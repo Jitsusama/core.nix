@@ -654,6 +654,40 @@ mod tests {
     }
 
     #[test]
+    fn a_stop_pressed_over_one_resumed_stands_first_though_it_cant_be_synced() {
+        let state = scratch("pressed-unsynced");
+        let stops = state.join("stops");
+        let mut there = said_stop();
+        there["id"] = json!("slack:C1:2.0");
+        there["resumed"] = json!({"at": 7, "by": "joel"});
+        crate::record::keep(&stops, "slack:C1:2.0", &there).expect("a resumed stop is kept");
+        let joke = json!({"key": "slack:C1:2.0", "thread": "slack:C1:1.0",
+            "verdict": "waved:joke", "heard_at": 10, "by_joel": false, "shadow": false,
+            "text": "pineapple override jk", "author": "U0OTHER001", "link": "",
+            "reaches": [], "would_reach": ["pr:example/shop#12"], "would_fall_back": false});
+        crate::record::append(&state.join("decisions.jsonl"), &joke).expect("its alert");
+        let words = crate::vocabulary::Words::default();
+        let stop = json!({"ask": "stop", "key": "pineapple:joke:slack:C1:1.0"});
+        let (pressed, told, synced) = placing(Some(Refused::Records), || {
+            crate::acts::press(&state, &stop, 20, &words)
+        });
+        let made = read(&stops.join("slack-C1-2.0.json"));
+        let name = "slack-C1-2.0.json";
+        assert!(
+            pressed == Ok(json!({"stopped": "slack:C1:2.0"}))
+                && made["stopped_by"] == "joel"
+                && made["resumed"].is_null()
+                && synced == whole_syncs(&made, name, name)
+                && told.len() == 1
+                && told[0].contains("may not last, as it "),
+            "a stop Joel presses over one resumed takes its place before it is synced, as \
+             a stop said does, so it stands though the record can't be synced, and that \
+             it may not last is said: {pressed:?} {made} {synced:?} {told:?}"
+        );
+        let _ = fs::remove_dir_all(&state);
+    }
+
+    #[test]
     fn a_stop_said_over_a_record_that_isnt_one_is_kept_and_one_that_reads_is_left() {
         let folder = scratch("unread");
         let said = json!({"id": "slack:C1:1.0", "resumed": null});
