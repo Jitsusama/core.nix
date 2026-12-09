@@ -16,7 +16,8 @@
 #
 # It needs sh, mkdir, mv, tr and rm, and mycelium for what it asks; a
 # sync it uses where there is one, found on its path as they are and
-# trusted no more. It asks id for the login's name, to look in that
+# trusted no more, and a kill, which each sh it is run under has of its
+# own. It asks id for the login's name, to look in that
 # login's profile, and goes on without where id fails or isn't there,
 # saying so only where it then finds no mycelium.
 set -e
@@ -27,9 +28,40 @@ kept="$d/${file:?}.starts-kept${mark?}"
 stopped="$d/$file.stopped$mark"
 noted="$d/$file.realms-noted"
 resumed="$d/$file.resumed$mark"
+asking="$d/$file.asking$mark"
+resuming="$d/$file.resuming$mark"
 # A line's end, which parts how mycelium ended from what it said.
 nl='
 '
+# This boot's name where the kernel says one that a file's name can
+# hold, and nothing elsewhere.
+boot=
+if [ -r /proc/sys/kernel/random/boot_id ]; then
+	read -r boot </proc/sys/kernel/random/boot_id || boot=
+fi
+case $boot in
+*[!0-9a-f-]*) boot= ;;
+*) ;;
+esac
+
+# Sets `runs` to yes where a run that left a mark opening with $1 still
+# runs: its shell answers to its number, and it began in this boot.
+running() {
+	runs=no
+	for f in "$1".*; do
+		f=${f#"$1".}
+		p=${f%.*}
+		case $p in
+		'' | 0* | *[!0-9]*) ;;
+		*)
+			if [ "${f##*.}" = "$boot" ] && kill -0 "$p" 2>/dev/null; then
+				runs=yes
+				return 0
+			fi
+			;;
+		esac
+	done
+}
 
 # A resume of a stop that never reached this machine has nothing to undo
 # here, and letting its starts go would undo Joel's own refusal. It
@@ -43,30 +75,70 @@ nl='
 # the mark isn't its resume's, is told nothing stopped here. The mark of
 # a resume with nothing to undo is left as it can be: one that can't be
 # written fails no resume, and none is synced, so a power loss may take
-# it. Three things are left open. A stop already asking when its resume
-# runs, its asker gone at its limit, still ends with its starts refused
-# under a record resumed, as before: letting them go here could undo a
-# hold placed since. A resume that runs between a stop's look for the
-# mark and its record's write, a few lines on, leaves the record
-# standing with the resume's mark beside it, which a resume typed here
-# reads as that stop's starts let go. And the mark is only where a
-# resume ran: one mycelium says it never ran, after a stop it said it
-# never ran either, isn't sent again, so that stop come late lands as
-# before. One that only went unanswered is sent again each minute.
+# it.
+#
+# A stop and its resume take turns here, each realm's apart. A run
+# leaves a mark of its own while it runs, named for its shell's number
+# and this boot, and looks for the other's only once its own is there,
+# so of two that run at once one at least sees the other. A resume that
+# finds its stop still running ends as a failure of its own before it
+# writes a record or asks anything, and is sent again in a minute:
+# starts let go under a stop still asking would be refused once that
+# stop was answered, with nothing sent after to let them go, and a
+# record resumed under one not yet written would be put back standing. A
+# stop that finds its resume running came late, as one that finds that
+# resume's mark, and does nothing. A mark whose shell is gone, or that
+# was left in a boot since ended, holds no turn, so a run that was
+# killed keeps no resume waiting; a resume that ends well takes away
+# what marks of either are left, as a stop come after it does nothing
+# and a resume after it lets nothing go. A mark that can't be written
+# fails no run, which then takes its turn unseen, as each did before
+# there were turns. Where a run was killed and its number is given in
+# the same boot to a program that lives on, its resume waits while that
+# program lives; a machine that names no boot tells a mark by its number
+# alone.
+#
+# One thing is left open. The resume's mark is only where a resume ran:
+# one mycelium says it never ran, after a stop it said it never ran
+# either, isn't sent again, so that stop come late lands as before. One
+# that only went unanswered is sent again each minute.
 #
 # A stop notes that it names its realms before its record lands, so no
 # stop cut off between them reads as one made before stops noted
 # theirs.
 case ${act:?} in
 resume)
+	turn=$resuming
+	other=$asking
+	;;
+*)
+	turn=$asking
+	other=$resuming
+	;;
+esac
+turn="$turn.$$.$boot"
+trap 'rm -f "$turn" 2>/dev/null || :' EXIT
+true 2>/dev/null >"$turn" || :
+running "$other"
+case $act in
+resume)
+	if [ "$runs" = yes ]; then
+		echo "the stop still runs here, so its resume waits its turn" >&2
+		exit "${own:?}"
+	fi
 	if [ ! -e "$d/$file.json" ]; then
 		true 2>/dev/null >"$resumed" || :
+		rm -f "$asking".* "$resuming".* 2>/dev/null || :
 		exit 0
 	fi
 	;;
 *)
 	if [ -e "$resumed" ]; then
 		echo "the stop's resume ran here before it, so it stops nothing here" >&2
+		exit "${own:?}"
+	fi
+	if [ "$runs" = yes ]; then
+		echo "the stop's resume runs here, so it stops nothing here" >&2
 		exit "${own:?}"
 	fi
 	: >"$noted"
@@ -91,7 +163,8 @@ esac
 printf '%s\n' "${record:?}" >"$d/$file.new"
 mv "$d/$file.new" "$d/$file.json"
 sync "$d/$file.json" "$d" >/dev/null 2>&1 </dev/null &
-trap 'sync "$d" >/dev/null 2>&1 </dev/null &' EXIT
+trap 'rm -f "$turn" 2>/dev/null || :
+sync "$d" >/dev/null 2>&1 </dev/null &' EXIT
 
 # The login's name only where id ends well: GNU's and busybox's, where
 # it can't name the login, says its number in the name's place and
@@ -245,6 +318,7 @@ resume)
 	if [ -e "$resumed" ] || [ -e "$kept" ] ||
 		{ [ -e "$noted" ] && [ ! -e "$stopped" ]; }; then
 		: >"$resumed"
+		rm -f "$asking".* "$resuming".* 2>/dev/null || :
 		exit 0
 	fi
 	found
@@ -254,6 +328,7 @@ resume)
 		untold "agents' starts weren't let go" "$a"
 	fi
 	: >"$resumed"
+	rm -f "$asking".* "$resuming".* 2>/dev/null || :
 	;;
 *)
 	# Starts refused before the stop are kept so through its resume. A
