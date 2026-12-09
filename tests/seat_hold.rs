@@ -10,6 +10,7 @@ use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::fs::DirBuilderExt as _;
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
 use std::sync::{Arc, Mutex};
 
 mod room;
@@ -159,4 +160,111 @@ fn a_rooms_seat_asked_of_its_own_hold_that_ended_is_told_how_it_ended() {
         why.contains("never1 isn't read from here: this runs in 5e551011"),
         "as before: {why}"
     );
+}
+
+/// Has the account whose home is `home` hold `id` in the realm work
+/// since `since`: a record whose holder is this process, which runs,
+/// and a file where its socket would stand.
+fn holds(home: &Path, id: &str, since: &str) {
+    let held = home.join("mycelium").join("work.held");
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&held)
+        .expect("the held folder");
+    let record = serde_json::json!({
+        "id": id,
+        "command": ["pi"],
+        "folder": "/world/trees/other",
+        "holder": std::process::id(),
+        "pid": 4343,
+        "since": since,
+    });
+    fs::write(held.join(format!("{id}.json")), record.to_string()).expect("its record");
+    fs::write(held.join(format!("{id}.sock")), b"").expect("its socket's place");
+}
+
+/// `mycelium --realm work holds` run as [`roomed`] runs it, named the
+/// worker socket `worker` and told it is held in `told`, and told its
+/// hold is `held`, or told none where that is empty.
+fn listing(home: &Path, worker: &Path, told: &str, held: &str) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_mycelium"));
+    command
+        .args(["--realm", "work", "holds"])
+        .env("HOME", home)
+        .env("XDG_RUNTIME_DIR", home)
+        .env("XDG_STATE_HOME", home)
+        .env_remove("AGENTS_RUNTIME_DIR")
+        .env("MYCELIUM_WORKER_SOCKET", worker)
+        .env("MYCELIUM_REALM", told);
+    if held.is_empty() {
+        command.env_remove("MYCELIUM_HELD");
+    } else {
+        command.env("MYCELIUM_HELD", held);
+    }
+    command.output().expect("mycelium runs")
+}
+
+/// The id of each record `output` lists, in the order printed.
+fn ids(output: &[u8]) -> Vec<String> {
+    said(output)
+        .lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .filter_map(|record| record["id"].as_str().map(str::to_owned))
+        .collect()
+}
+
+// Our council on the notice that sends a room's reader here for its
+// own hold (000082 and 000085, F4, F9 and F23): that reader takes
+// the first record printed for its own, and no test listed a second
+// record, so nothing held which comes first. The hold its node
+// answers is printed ahead of each its account holds, an older one
+// too; and where its node answers none, what is printed first is
+// another hold, under the words that say its own wasn't read.
+#[test]
+fn a_rooms_seat_lists_its_own_hold_ahead_of_an_older_one_its_account_holds() {
+    let home = tempfile::tempdir().expect("a home");
+    let (worker, _) = worker(home.path(), format!(r#"{{"Ok":{{"HeldOwn":{OWN}}}}}"#));
+    holds(home.path(), "b0b0d1ce", "2026-12-01T05:00:00Z");
+
+    let listed = roomed(home.path(), &worker, "work", &["holds"], "");
+    assert!(listed.status.success(), "{}", said(&listed.stderr));
+    assert_eq!(
+        ids(&listed.stdout),
+        ["5e551011", "b0b0d1ce"],
+        "its own first, though the other is a week older"
+    );
+    assert!(said(&listed.stderr).is_empty(), "and nothing is said");
+}
+
+#[test]
+fn a_rooms_seat_whose_node_answers_none_lists_first_a_hold_that_is_not_its_own() {
+    let home = tempfile::tempdir().expect("a home");
+    let (worker, _) = worker(home.path(), OLDER.to_owned());
+    holds(home.path(), "b0b0d1ce", "2026-12-01T05:00:00Z");
+
+    let listed = roomed(home.path(), &worker, "work", &["holds"], "");
+    let why = said(&listed.stderr);
+    assert!(listed.status.success(), "the list ends well: {why}");
+    assert_eq!(ids(&listed.stdout), ["b0b0d1ce"], "another hold alone");
+    assert!(
+        why.contains("mycelium: the hold this runs in wasn't read of its node: "),
+        "under the words a notice names: {why}"
+    );
+}
+
+// A reader told its hold needs no record to tell it, so a list that
+// asked no worker socket says nothing of a hold it did not read.
+#[test]
+fn a_process_told_its_hold_is_told_nothing_where_its_node_is_not_asked() {
+    let home = tempfile::tempdir().expect("a home");
+    let (worker, asked) = worker(home.path(), format!(r#"{{"Ok":{{"HeldOwn":{OWN}}}}}"#));
+    holds(home.path(), "b0b0d1ce", "2026-12-01T05:00:00Z");
+
+    let listed = listing(home.path(), &worker, "play", "5e551011");
+    let why = said(&listed.stderr);
+    assert!(listed.status.success(), "the list ends well: {why}");
+    assert_eq!(ids(&listed.stdout), ["b0b0d1ce"], "what its account holds");
+    assert!(why.is_empty(), "and nothing is said: {why}");
+    assert!(asked.lock().expect("heard").is_empty(), "its node unasked");
 }

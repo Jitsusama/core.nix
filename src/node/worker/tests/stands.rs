@@ -18,6 +18,7 @@ use crate::store::Store;
 use crate::store::memory::Memory;
 
 mod asked;
+mod book_word;
 mod drawn;
 mod filed;
 mod held_back;
