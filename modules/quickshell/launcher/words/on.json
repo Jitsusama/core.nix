@@ -433,6 +433,7 @@
         "unanswered:unsent": "{choice} not answered \u00b7 the node isn't connected",
         "unanswered:unheard": "{choice} not answered yet \u00b7 no answer",
         "asksYou": "asks you",
+        "outOfReach": "out of reach",
         "followsUnsaid": "it doesn't say what follows",
         "heldBack": "{count} worded as the launcher's own acts, so not offered",
         "heldUnvouched": "{count} with a character the launcher can't vouch for, so not offered",
