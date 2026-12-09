@@ -4540,7 +4540,7 @@ Scope {
         const there = Rank.maybeThere(foundHere);
         for (let length = 1; length < letters.length; length++) {
             const start = letters.slice(0, length);
-            if (picks.latched(start, there, namedAs[start] ?? []) === row.key)
+            if (picks.latched(start, there, Joined.rowsNamed(namedAs, start)) === row.key)
                 return start;
         }
         return "";
@@ -7873,7 +7873,7 @@ Scope {
             for (const member of row.verbs())
                 here[member.key] = Rank.leastOf(member);
         const latched = picks.latched(letters, Rank.foundNow(here),
-            namedAs[Rank.plainly(letters)] ?? []);
+            Joined.rowsNamed(namedAs, Rank.plainly(letters)));
         const ordered = Rank.order(found, {
             latched: latched,
             picked: learned,

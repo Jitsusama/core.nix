@@ -42,11 +42,16 @@ function rowsOf(source, standIns, kept, ready) {
 // can name a member every object has: in a plain object "constructor" read
 // as Object itself, no list of keys, and the search of a word learnt and
 // latched threw on it, as the joining did of a row so named (a council,
-// 2026-12-09).
+// 2026-12-09). The other two have none either. A key is a daemon's to
+// choose and `keyed` is read by a thing's id too, so a plain one read
+// "constructor" as a row there, took a row keyed "__proto__" as its own
+// prototype, and threw at a part of "constructor"; and a throw anywhere
+// in this walk leaves the launcher all three indexes short until the row
+// goes.
 function indexes(choices, plainly, plain) {
-    const keyed = {};
+    const keyed = Object.create(null);
     const namedAs = Object.create(null);
-    const partsOfRows = {};
+    const partsOfRows = Object.create(null);
     for (const choice of choices) {
         keyed[choice.key] = choice;
         let name = plain.get(choice.name);
@@ -71,4 +76,12 @@ function indexes(choices, plainly, plain) {
         plain.clear();
     }
     return { keyed, namedAs, partsOfRows };
+}
+
+// The keys of the rows named `name`, a name as `plainly` says it, none
+// where no row is named it. What's typed is asked here, at each search
+// and for each shorter start of it, so the launcher reads the names in
+// this one place and tests/ranking.qml asks a latch through it.
+function rowsNamed(namedAs, name) {
+    return namedAs[name] ?? [];
 }

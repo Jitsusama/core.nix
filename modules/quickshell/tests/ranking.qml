@@ -7,6 +7,7 @@
 import QtQuick
 import "Expect.js" as Expect
 import "Fading.js" as Fading
+import "Joined.js" as Joined
 import "Member.js" as Member
 import "Parts.js" as Parts
 import "Rank.js" as Rank
@@ -375,13 +376,24 @@ QtObject {
         expect("latched at its own name, the latch of another member's left where it was",
             [relatched["__proto__"], relatched.constructor, Object.keys(relatched).length],
             ["program:members", "program:members", 10]);
-        // Asked as a search asks, with the keys of the rows named what's typed,
-        // none here: the names are a table with no prototype too (Joined.js),
-        // where a plain one gave Object itself for them and this threw.
+        // Asked as a search asks, with the keys of the rows named what's typed
+        // read from a joining's own names (Joined.js) by the one read the
+        // launcher makes, none named so here: the names are a table with no
+        // prototype too, where a plain one gave Object itself for them and
+        // the latch threw on it.
+        const joinedNames = rows => Joined.indexes(rows, Rank.plainly, new Map()).namedAs;
+        const noneNamed = joinedNames([{ key: "program:members", name: "Members" }]);
         expect("and a learnt member's name says its latch, no row named it",
-            ["constructor", "__proto__"].map(typed =>
-                latched(reread, typed, Rank.standing(memberRows), [])),
+            ["constructor", "__proto__"].map(typed => latched(reread, typed,
+                Rank.standing(memberRows), Joined.rowsNamed(noneNamed, typed))),
             ["program:members", "program:members"]);
+        // And with another row named the word whole, the read gives that row,
+        // as the latch is asked with it.
+        const oneNamed = joinedNames([{ key: "program:members", name: "Members" },
+            { key: "program:whole", name: "Constructor" }]);
+        expect("a row named a member's name is the one read as named it",
+            ["constructor", "__proto__"].map(typed => Joined.rowsNamed(oneNamed, typed)),
+            [["program:whole"], []]);
 
         // A shorter start counts every word it starts together, so a stray
         // pick for "light" holds neither "light" nor "l", and "l" is what
