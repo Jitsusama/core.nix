@@ -196,6 +196,7 @@ ShellRoot {
         asZoneDrawn();
         asKept();
         asUnkept();
+        asZoneMisnamed();
         asAsked();
         const stoodIn = Calendars.reading;
         // Its day as it is before sunset, whenever the check runs.
@@ -546,6 +547,29 @@ ShellRoot {
             expect(`the clock ${when} steps in, saying why it holds nothing`,
                 said === `more true ${side} 0 ${empty}`, said);
         }
+    }
+
+    // A clock's zone named for a member every object has is no zone, so the
+    // time is told by the machine's offset: Clocks' own read of it, for the
+    // zone's row, gave Object over its empty table when that was plain, and
+    // telling its time threw. It's handed that table, then its own back: over
+    // those Zones.js makes alone, a bare read passed (a council, 2026-12-09).
+    function asZoneMisnamed() {
+        const listed = clocks.loaded();
+        Location.clockZone = "constructor";
+        const told = [{ zones: {}, named: {} }, listed].map(table => {
+            clocks.table = table;
+            try {
+                const time = clocks.answer("time");
+                const zone = time.rows.find(row => row.key === "time:zone");
+                return `${/^\d\d:\d\d$/.test(time.headline)} ${/^UTC/.test(zone?.side)}`;
+            } catch (error) {
+                return `a throw, ${error}`;
+            }
+        });
+        Location.clockZone = "";
+        expect("a clock's zone named for a member every object has is told by its offset",
+            told.join("; ") === "true true; true true", told.join("; "));
     }
 
     function asKept() {

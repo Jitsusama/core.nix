@@ -8,6 +8,7 @@
 .import "ForYou.js" as ForYou
 .import "LookForm.js" as LookForm
 .import "Order.js" as Order
+.import "Raised.js" as Raised
 
 // What a look is about, and how it stands, as the harness writes them, and
 // the one version of its file this reads.
@@ -132,7 +133,9 @@ function offers(choices, wants) {
 // (85PKB2, 2026-11-12). A cell that is its leaver only by listing the
 // look's address among its own, which any session may claim, takes it at
 // the look's own address, as before cells, never at one of its choosing.
-// Null where neither is known.
+// Null where neither is known. It names the showing he was shown, the count
+// its record said (`raised`, Raised.js), where it says one: pointing at the
+// same thing again keeps a look's id, so the id alone told no two apart.
 function answer(one, choice, cell, at) {
     const quest = String(one.quest ?? "").split("-").pop();
     const live = leftIt(one, cell);
@@ -145,8 +148,9 @@ function answer(one, choice, cell, at) {
     if (address === "") {
         return null;
     }
-    return { address, steer: { act: "answer", look: one.id, value: choice.value,
-        from: "joel", at: new Date(at).toISOString() } };
+    const raised = Raised.count(one.raised);
+    return { address, steer: Object.assign({ act: "answer", look: one.id, value: choice.value,
+        from: "joel", at: new Date(at).toISOString() }, raised === null ? {} : { raised }) };
 }
 
 // The cell a look leads to, the session a look's Talk and Go To reach (Joel,
@@ -300,14 +304,14 @@ function cellFor(one, cells, running, parked) {
 
 // The words a Go To whose session isn't held says, `{ gone, why }`, from
 // its notice's `said` (words/notices.json's verb:notice:goTo): its `moved`
-// pair where the session has `moved` on to another quest, else its own, and
-// its own again where the moved pair says nothing, so the foot is never
-// bare.
+// pair where the session has `moved` on to another quest (true), its
+// `unheard` pair where no session here was heard yet ("unheard"), else its
+// own, and its own where that pair says nothing, so the foot is never bare.
 function goneWords(said, moved) {
     const pair = one => ({ gone: typeof one?.gone === "string" ? one.gone : "",
         why: typeof one?.why === "string" ? one.why : "" });
-    const onward = pair(said?.moved);
-    return moved === true && onward.gone !== "" ? onward : pair(said);
+    const other = pair(moved === "unheard" ? said?.unheard : said?.moved);
+    return (moved === true || moved === "unheard") && other.gone !== "" ? other : pair(said);
 }
 
 // Whether the session that left look `one` is still held, running or

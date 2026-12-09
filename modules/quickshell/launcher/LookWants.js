@@ -8,6 +8,7 @@
 .pragma library
 .import "ForYou.js" as ForYou
 .import "LookForm.js" as LookForm
+.import "Raised.js" as Raised
 .import "Shows.js" as Shows
 
 // What such a look may be about: a page or a pull request, on the web. A room's path, diff or
@@ -103,7 +104,9 @@ function shownThere(wants, address) {
 // raised over another keeps its id (reworded). It has no file, so nothing
 // settles it but the session lowering its want; `want`
 // names the session its answer goes to and the want it answers (`asks`), so an answer never
-// reaches a later want, and `cell` the session Talk reaches. It names no `address` of its own,
+// reaches a later want, with the count of its raising where its session says one (`raised`,
+// Raised.js), since a second look alike in every word is raised under the same id, and
+// `cell` the session Talk reaches. It names no `address` of its own,
 // by which ForYou.js's lookThing would count it as blocking that session, since raising it
 // never stops the session (look-want.ts).
 function look(session) {
@@ -122,6 +125,7 @@ function look(session) {
     const lines = String(wants.asked ?? "").split("\n").map(line => line.trim());
     const told = lines.filter(line => line !== "" && !line.startsWith(OPENS));
     const { presence } = session;
+    const raised = Raised.count(wants.ask?.raised);
     const one = Object.assign(pointed, {
         v: 1,
         id: `want:${address}:${asks}`,
@@ -135,7 +139,7 @@ function look(session) {
         cell: address,
         quest: String(presence.questInfo?.id ?? presence.quest ?? ""),
         file: "",
-        want: { address, asks }
+        want: Object.assign({ address, asks }, raised === null ? {} : { raised })
     });
     one.words = LookForm.wordsOf(one);
     // One that only shows him something asks nothing back, as one offering nothing does; one
@@ -197,10 +201,13 @@ function readAway(held, id, choice) {
 }
 
 // What look `one` says, in words that tell it from another its session raises under the same
-// id: what it's called, what it opens, why, the values it offers and whether it only shows.
+// id: what it's called, what it opens, why, the values it offers and whether it only shows,
+// and the count of its raising where its session says one, by which a second look alike in
+// every word is another.
 function saysOf(one) {
     return JSON.stringify([one.title, one.target, one.why,
-        (one.offers ?? []).map(each => each.value), one.shows === true]);
+        (one.offers ?? []).map(each => each.value), one.shows === true,
+        one.want?.raised ?? null]);
 }
 
 // The ids of the looks of `found` that read otherwise now than when Joel answered them

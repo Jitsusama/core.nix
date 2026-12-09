@@ -1754,7 +1754,10 @@ Provider {
     // to one want, whichever row gives it, keeps it so the session's Talk shows it went, and
     // the agents daemon steers it by the session's address. It names the want the look was
     // read from (`told.asks`), never the one asked now, so the daemon refuses it once the
-    // session asks something else, a gate's yes among them; `heard(put, answer, reached,
+    // session asks something else, a gate's yes among them, and the raising the look was
+    // read at where its session counts them (`told.raised`), so its second look alike in
+    // every word, raised under the same id, is never answered by his answer to the first
+    // (#9167's round); `heard(put, answer, reached,
     // refused)` hears it as a steer's is, one gone unheard as dropped, one the node refused
     // with its why, and one answerKept refused before it went with the shell's own.
     function wantAnswered(told, choice, heard) {
@@ -1763,8 +1766,9 @@ Provider {
             heard(false, null, false);
             return;
         }
-        const fields = { want: told.asks, value: choice.value };
-        const chose = { label: choice.label, typed: choice.label, answers: { want: told.asks } };
+        const drawn = TalkAnswers.drawnAt(told.asks, told.raised);
+        const fields = Object.assign(TalkAnswers.naming(drawn), { value: choice.value });
+        const chose = { label: choice.label, typed: choice.label, answers: drawn };
         agents.answerKept(told.address, fields, chose, (put, why, unheard, refused) => {
             if (refused === true)
                 heard(false, null, true, String(why ?? ""));

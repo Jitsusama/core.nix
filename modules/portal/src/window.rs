@@ -584,6 +584,7 @@ impl<Out: Write> Window<Out> {
                     match does {
                         Does::Send(bytes) => self.joined.write(bytes),
                         Does::Go(motion, times) => self.joined.go(motion, times),
+                        Does::Point { column, row } => self.joined.point(column, row),
                         Does::Scroll(by) => self.joined.scroll(by),
                         Does::Fold(fold) => self.folds(fold),
                         Does::Seek(seek) => self.seeks(&seek),
@@ -6594,6 +6595,41 @@ mod tests {
             rows[0], "asked got[<0;5;2M",
             "the cell wasn't sent the button pressed on it alone"
         );
+    }
+
+    #[test]
+    fn the_left_button_pressed_over_a_cell_in_normal_puts_the_block_under_it() {
+        // A cell that asked for the mouse, as pi does: the keys the
+        // window's, the button is too, and the cell is sent nothing.
+        let mut opened = opened(&format!("printf 'one two\\nthree\\n'; {}", pointed_at(9)));
+        opened.until("asked");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        let left = MouseEventKind::Down(MouseButton::Left);
+        let stands = |opened: &Opened| {
+            let caret = opened.window.frame().caret.expect("a cursor is shown");
+            (caret.column, caret.row)
+        };
+        opened.points(left, 0);
+        assert_eq!(stands(&opened), (4, 0), "the block isn't where he pressed");
+        opened.points(left, 1);
+        assert_eq!(stands(&opened), (4, 1), "nor on the row under it");
+        // What was selected is put out, on the screen as in the modes.
+        opened.type_in("v");
+        assert!(opened.window.joined.selects(), "v selected nothing");
+        opened.points(left, 0);
+        assert!(!opened.window.joined.selects(), "a click left it lit");
+        assert_eq!(stands(&opened), (4, 0), "the block didn't go with it");
+        opened.points(left, 1);
+        // On the window's own line the button is nobody's.
+        opened.points(left, 7);
+        assert_eq!(stands(&opened), (4, 1), "the window's line moved it");
+        assert_eq!(opened.window.modes.mode, Mode::Normal, "the keys moved");
+        // The keys the cell's again, a button is the cell's, and it
+        // was told of none of those.
+        opened.type_in("i");
+        opened.points(left, 1);
+        let (rows, _) = opened.until("got");
+        assert_eq!(rows[2], "asked got[<0;5;2M", "the cell heard a click");
     }
 
     #[test]

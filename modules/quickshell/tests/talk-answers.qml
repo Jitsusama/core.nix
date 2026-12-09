@@ -370,6 +370,16 @@ QtObject {
                     Answers.naming(Answers.asked(counted(0), true))],
                 [{ want: answers.want, raised: 7 }, { want: answers.want },
                     { want: answers.want }, { want: answers.want }]);
+            // A row that read an ask off its session's presence, as a look raised as a want
+            // is, draws it by its id and count: held then to the raising as the Talk's is.
+            Expect.same("a row drawing an ask by its id and count is held to that raising, as"
+                + " one drawn off the daemon's want; with no count, to the id alone",
+                [Answers.drawnAt(answers.want, 7), Answers.drawnAt(answers.want, 7).says
+                    === shown.says, Answers.askMoved(Answers.drawnAt(answers.want, 7),
+                    Answers.asksOf(counted(8))), Answers.drawnAt(answers.want, "7"),
+                    Answers.drawnAt(answers.want, undefined)],
+                [{ want: answers.want, raised: 7, says: "{\"raised\":7}" }, true, true,
+                    { want: answers.want }, { want: answers.want }]);
 
             // Whether his words stay to be given back (Agents.qml's answerIn).
             Expect.same("words refused under the same ask stay",
