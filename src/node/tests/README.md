@@ -137,11 +137,14 @@ areas sharing one would hide one from a reader:
   both, one the node tells as ended for good barring no end where
   the hold's program runs as another found there and the kernel
   says its own process runs no more, which the log names.
-- `shared_afar.rs`: a hold on another machine that two living
-  sessions claim is ended for no starter from here, as one held
-  here is, since the book can't say which of them its starter
-  started: the cell it names is refused in words that say so, and
-  nothing is asked of the machine that holds it.
+- `shared_afar.rs`: a hold on another machine that two sessions
+  claim is ended for no starter from here, as one held here is,
+  since the book can't say which of them its starter started: the
+  cell it names is refused in words that say so, a cell it doesn't
+  name hears no more than of any other's start, and nothing is
+  asked of the machine that holds it. The log says who asked and
+  which sessions claim it, since only the person ends it then, and
+  it ends for its starter again once one session claims it.
 - `moved_alone.rs`: a judgement of the sessions makes again and
   compares only those that moved. Each thing that shapes a session
   makes it again where it moves alone: its presence's body, whether
