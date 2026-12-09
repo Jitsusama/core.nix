@@ -3333,8 +3333,8 @@ pub(super) mod tests {
         );
         assert_eq!(
             why_not(&chose(&silent, &[], &history)),
-            "no session runs on skiff",
-            "with no session to carry, the rooms aren't the reason"
+            format!("no session runs on skiff; {}", nowhere("tern", 0)),
+            "with no session to choose, the rooms set aside are said all the same"
         );
         let mut leaving = a_room("osprey", 4.6);
         leaving.declared.as_mut().expect("declared").leaves_at = Some(now() + PIN);
@@ -3597,11 +3597,6 @@ pub(super) mod tests {
              which easing keeps light, so no session is carried there\"",
             "a session's own stop is said first, then the machine left out, once"
         );
-        assert_eq!(
-            why_not(&chose(&own, &[], &history)),
-            "no session runs on skiff",
-            "with no session to carry, the machine left out isn't the reason"
-        );
         let ahead = ago(-30).to_string();
         let lent = [
             laptop("skiff", 86.0),
@@ -3611,6 +3606,61 @@ pub(super) mod tests {
         assert!(
             why.starts_with("S2 is in a turn; ") && why.contains("tern is lent whole to bench-run"),
             "as beside only a room lent whole: {why}"
+        );
+    }
+
+    // Our council on the look leaving silent and cordoned ground out
+    // (9 December 2026): the sessions a look is handed aren't all the
+    // machine runs, one it chose within the day being kept from it, so
+    // with none to choose it said «no session runs on skiff» while one
+    // did, and dropped why each machine was left out, which is what
+    // its reader waits on.
+    #[test]
+    fn a_look_with_no_session_to_choose_still_says_why_each_machine_was_left_out() {
+        let own = laptops();
+        assert_eq!(
+            why_not(&chose(&own, &[], &hot_for(&own, 11))),
+            "no session runs on skiff; \"tern is one of the person's own machines outside \
+             the cloud, which easing keeps light, so no session is carried there\""
+        );
+        let ahead = ago(-30).to_string();
+        let lent = [
+            laptop("skiff", 86.0),
+            lent_whole(a_room("tern", 4.6), &ahead),
+        ];
+        let why = why_not(&chose(&lent, &[], &hot_for(&lent, 11))).to_owned();
+        assert!(
+            why.starts_with("no session runs on skiff; ")
+                && why.contains("tern is lent whole to bench-run"),
+            "as beside a room lent whole: {why}"
+        );
+        let clear = realm();
+        assert_eq!(
+            why_not(&chose(&clear, &[], &hot_for(&clear, 11))),
+            "no session runs on skiff",
+            "with no machine left out, that is all there is to say"
+        );
+    }
+
+    // The same council: a machine that refuses by the cordon's key,
+    // said as `never`, isn't one a packer is emptying, and placement
+    // refuses it in the machine's own words. The look said it was
+    // being emptied and dropped why it refuses.
+    #[test]
+    fn a_machine_refusing_by_the_cordons_key_is_refused_in_its_own_words() {
+        use crate::declared::{Effect, Taint};
+        let mut tern = a_room("tern", 4.6);
+        let taints = &mut tern.declared.as_mut().expect("declared").taints;
+        taints.push(Taint {
+            key: placement::CORDONED.to_owned(),
+            effect: Effect::Never,
+            why: "drained for a kernel update".to_owned(),
+        });
+        let realm = vec![machine("skiff", 86.0), tern];
+        let why = why_not(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))).to_owned();
+        assert!(
+            why.contains("drained for a kernel update") && !why.contains("being emptied"),
+            "{why}"
         );
     }
 
