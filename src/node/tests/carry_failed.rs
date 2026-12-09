@@ -2353,15 +2353,20 @@ async fn arrival_answered(skiff: &Shared<Memory>) -> Result<Response, String> {
     }
 }
 
-/// Has HARBOR's session's last presence say which steps of a failed
-/// carry's word its harness believes, the step of a start that never
-/// left the machine among them, as a harness that knows that word
-/// says in every presence it publishes.
-fn harness_knows_unsent(skiff: &Shared<Memory>) {
+/// Has HARBOR's session's last presence say that its harness believes
+/// a failed carry's word at each of `steps`, as a harness says in
+/// every presence it publishes once it says any.
+fn harness_believes(skiff: &Shared<Memory>, steps: &[&str]) {
     let ended = json!({"session": "s-harbour", "addresses": ["HARBOR"], "fence": "none",
-                       "carryFailedSteps": ["push", "share", "start-unsent"]});
+                       "carryFailedSteps": steps});
     skiff.store.start_here("s-harbour", ended, false);
     skiff.read_sessions();
+}
+
+/// Has HARBOR's session's last presence say its harness believes the
+/// step of a start that never left the machine, among the others.
+fn harness_knows_unsent(skiff: &Shared<Memory>) {
+    harness_believes(skiff, &["push", "share", "start-unsent"]);
 }
 
 /// What skiff's placement answers a start at tern, a machine it
@@ -2449,12 +2454,15 @@ async fn a_carry_whose_every_start_this_node_answered_nowhere_brings_its_session
 // session closed (a lead's term of 9 December 2026). So it starts
 // one only where the session's last presence says its harness
 // believes the step, and tells everyone otherwise why none started.
+// Here its harness names the push and the share alone, as one that
+// says what it believes and doesn't know this step.
 #[tokio::test]
 async fn a_session_whose_harness_never_said_it_knows_an_unsent_start_is_started_by_nobody() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut skiff, session, began) = carried_on(dir.path(), "OSPREY");
     orchestrated(&mut skiff, dir.path());
     started_by(&skiff, "KESTRL");
+    harness_believes(&skiff, &["push", "share"]);
     let why = arrival_answered(&skiff)
         .await
         .expect_err("skiff knows no tern to start it on");
