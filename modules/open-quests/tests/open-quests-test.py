@@ -28,6 +28,8 @@ Json = dict[str, Any]
 # How large a part may be, and how long a line's words may run before they are cut.
 PART = 200 * 1024
 MOST = 600
+# How far past a line's cut its words are weighed.
+WEIGHED = 1024
 # How large a document may be and how many lines one may leave open, to be read at all.
 MOST_READ = 4 * 1024 * 1024
 MOST_BOXES = 5000
@@ -629,11 +631,29 @@ def a_box_inside_a_fence_is_no_open_line(kept: Kept) -> None:
 
 
 def what_shows_as_nothing_is_left_out(kept: Kept) -> None:
-    kept.quest(OPEN, readme(OPEN, "Tit\u202ele\x1b[31m", "- [ ] 1.\tA\u200b line\x07"))
+    # Joined here, so the source never holds the shape of a token.
+    token = "gh" + "p_" + "A1b2C3d4" * 3
+    # Past its cut a line is weighed a little further, and what shows as nothing takes none
+    # of that room: weighed with those marks counted, this token's head alone would be in it.
+    behind = f"- [ ] 2. {'x' * (MOST - 30)} {'\u200b' * (WEIGHED + 15)}{token}"
+    # A terminal's order goes whole, so a token against a colour is weighed as one.
+    coloured = f"- [ ] 3. use \x1b[32m{token}\x1b[0m for it"
+    # And what reads as an order that would take a token's first letter with it lets none
+    # of it through: a line is weighed as a page shows it too.
+    eaten = f"- [ ] 5. use \x1b[{token} for it"
+    lines = ["- [ ] 1.\tA\u200b line\x07", behind, coloured, "- [ ] 4. \x1b[1mBold\x1b[0m words"]
+    lines.append(eaten)
+    kept.quest(OPEN, readme(OPEN, "Tit\u202ele\x1b[31m", *lines))
     assert kept.run().returncode == 0
     quest = kept.listed()[OPEN]
-    assert quest["title"] == "Title[31m"
-    assert quest["documents"][0]["items"][0]["text"] == "1. A line"
+    assert quest["title"] == "Title"
+    first, second, third, fourth, fifth = quest["documents"][0]["items"]
+    assert (first["text"], fourth["text"]) == ("1. A line", "4. Bold words")
+    for withheld in (second, third, fifth):
+        assert "text" not in withheld, "a line holding a token went out"
+        assert withheld["withheld"] == "it holds something shaped like a secret"
+    written = b"".join(path.read_bytes() for path in kept.into.iterdir())
+    assert written.count(token[1:10].encode()) == 0, "part of a token went out"
 
 
 def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
