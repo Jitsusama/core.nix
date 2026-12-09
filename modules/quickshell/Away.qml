@@ -9,6 +9,23 @@ pragma Singleton
 // opened two viewers on a new workspace while he was (OSPHT4 [0762284c],
 // 13:41:38 on 11 November).
 //
+// Unless the shell before it said him away as it ended. The compositor
+// counts a monitor's ten minutes from its making, so a shell a switch
+// restarted while he was gone said "here" for ten minutes more, and what
+// waits for him to be away waited with it at every switch: on 9 December
+// the mark read "here" from 12:08:35Z to 12:18:34Z and from 14:12:31Z to
+// 14:22:35Z with nobody there. So the shell keeps its last word past its
+// end, in quickshell-away-kept beside the mark, which nothing but a
+// starting shell reads. One starting where that says "away" owes him a
+// look: once a second has passed with no key, and nobody is marked at the
+// machine, he's away still, until his next key. The mark of someone there
+// is swayidle-away's someone-at-the-machine, kept by a watcher a switch
+// leaves running, there from a key until two minutes after the last, so a
+// key between the old shell's last word and this one's first second shows
+// in it. A key, that mark, or a shell before that said "here" leaves him
+// there, as any start did. Where no watcher keeps that mark, such a key
+// isn't seen, and he's away until his next.
+//
 // It says so in $XDG_RUNTIME_DIR/quickshell-away too, "away" or "here",
 // written as the shell starts and whenever it changes, for what outside
 // the shell waits on him: an agent's question parks on his look list
@@ -16,7 +33,8 @@ pragma Singleton
 // tool). A locked screen isn't folded in, since that would also gate
 // Reopen Them All; readers read quickshell-locked beside it. The unit
 // removes the file when the shell stops (home.nix), so a dead shell
-// never says he's away.
+// never says he's away; the word kept beside it stays, for the next shell
+// alone.
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -25,19 +43,84 @@ import QtQuick
 Singleton {
     id: root
 
-    readonly property bool now: idle.isIdle
+    readonly property bool now: idle.isIdle || before
+    // Away since before this shell started, by the shell before it (above).
+    property bool before: false
+    // The shell before said him away, and this one's first second hasn't yet said whether
+    // he still is.
+    property bool owed: false
 
     onNowChanged: say()
-    Component.onCompleted: say()
+    Component.onCompleted: {
+        owed = kept.text().trim() === "away";
+        say();
+    }
 
     function say(): void {
-        mark.setText(root.now ? "away\n" : "here\n");
+        const word = root.now ? "away\n" : "here\n";
+        mark.setText(word);
+        kept.setText(word);
+    }
+
+    // A second with no key, or a key after one. A key ends what held from before and what was
+    // owed; the first second without one asks who's marked at the machine.
+    function stilled(still: bool): void {
+        if (still) {
+            if (owed) {
+                someone.reload();
+            }
+            return;
+        }
+        if (before) {
+            console.info("away: a key, so Joel is here again");
+        }
+        owed = false;
+        before = false;
+    }
+
+    // Whether someone is marked at the machine, heard once that's asked. Asked only while a
+    // look is owed and no key has come, so a read made as the shell starts settles nothing.
+    function settle(there: bool): void {
+        if (!owed || !quiet.isIdle) {
+            return;
+        }
+        owed = false;
+        before = !there;
+        console.info(there
+            ? "away: the shell before said Joel away, but someone is marked at the machine,"
+            + " so he's here"
+            : "away: the shell before said Joel away and nobody is marked at the machine, so"
+            + " he's away still");
     }
 
     IdleMonitor {
         id: idle
         timeout: 600
         respectInhibitors: true
+    }
+
+    IdleMonitor {
+        id: quiet
+        timeout: 1
+        respectInhibitors: true
+        onIsIdleChanged: root.stilled(isIdle)
+    }
+
+    FileView {
+        id: kept
+        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/quickshell-away-kept`
+        printErrors: false
+        // Read as the shell starts, before its own first word goes over it.
+        blockLoading: true
+        blockWrites: true
+    }
+
+    FileView {
+        id: someone
+        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/someone-at-the-machine`
+        printErrors: false
+        onLoaded: root.settle(true)
+        onLoadFailed: root.settle(false)
     }
 
     FileView {
