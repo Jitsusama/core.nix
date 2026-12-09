@@ -43,6 +43,16 @@ fn before_its_tests(text: &str) -> String {
     before.join("\n")
 }
 
+/// `code` without the lines that are a comment alone, so what a
+/// test counts there is what the program runs.
+fn uncommented(code: &str) -> String {
+    let runs: Vec<&str> = code
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .collect();
+    runs.join("\n")
+}
+
 // #711's round (B): a test module nested in code ended the read, so
 // the code after it went unread.
 #[test]
@@ -441,22 +451,29 @@ fn the_command_writes_the_words_of_a_hold_its_node_did_not_answer_once() {
 // Our council on that test (000090, F2, F5, F12 and F17): it counts
 // the words as they are, so one of the two places could say them
 // otherwise, off the constant, and both tests above would pass on
-// the constant alone. Each place says the line by the constant.
+// the constant alone. Each place says the line by the constant. Our
+// council on this test (000092, F5, F8, F12, F16 and F17): it read
+// comments as code, so a place left in a comment kept it passing
+// where the place that runs said other words, and its messages said
+// nothing of what to look for. It reads the lines that run.
 #[test]
 fn each_place_that_says_a_hold_was_not_read_says_it_by_the_one_constant() {
     let text = std::fs::read_to_string(src().join("main.rs")).expect("a source");
-    let code = before_its_tests(&text);
+    let code = uncommented(&before_its_tests(&text));
+    let said = r#"tell!("{HOLD_UNREAD}: {why}")"#;
     assert_eq!(
-        code.matches(r#"tell!("{HOLD_UNREAD}: {why}")"#).count(),
+        code.matches(said).count(),
         2,
-        "where its node was not asked, and where a room's node answered none"
+        "main.rs says a hold unread in two places, each as {said}: where its node was \
+         not asked, and where a room's node answered none; a third place, or one that \
+         says it otherwise, is to be held here too"
     );
     for says in ["fn held_roomed(", "own_hold_unasked(named.is_some(), held)"] {
         let (_, after) = code.split_once(says).expect("the place is there");
         let near: String = after.lines().take(6).collect();
         assert!(
             near.contains("{HOLD_UNREAD}"),
-            "said by the constant at {says}"
+            "within six lines of {says} the line is said by the constant"
         );
     }
 }
