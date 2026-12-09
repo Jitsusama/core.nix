@@ -6,6 +6,7 @@
   holds,
   lib,
   onLinux,
+  passesClippy,
   pkgs,
   self,
   workstation,
@@ -18,6 +19,18 @@ let
     self.nixosModules.workstation
     { home-manager.users.someone.jitsusama.open-quests.into = "/kept/ledger"; }
   ]);
+  # One that serves local sites too, so the record that comes back is
+  # laid as their page and kept.
+  served = account (bareNixos [
+    self.nixosModules.workstation
+    {
+      home-manager.users.someone = {
+        imports = [ self.homeModules.local-sites ];
+        jitsusama.open-quests.into = "/kept/ledger";
+      };
+    }
+  ]);
+  carries = home: lib.any (package: lib.getName package == "open-work") home.home.packages;
 in
 onLinux {
   # A pass lists each open quest with its unticked lines, each under its
@@ -126,15 +139,6 @@ onLinux {
   # or names no folder, lays neither the unit nor the timer.
   open-work-is-laid-as-a-page-as-it-comes =
     let
-      served = account (bareNixos [
-        self.nixosModules.workstation
-        {
-          home-manager.users.someone = {
-            imports = [ self.homeModules.local-sites ];
-            jitsusama.open-quests.into = "/kept/ledger";
-          };
-        }
-      ]);
       # One that serves the sites and names no folder, which no other
       # machine here is.
       unnamed =
@@ -184,4 +188,18 @@ onLinux {
         && !(unnamed.services ? open-work-page)
         && !(unnamed.timers ? open-work-page)
       );
+
+  # Typed in a terminal, open-work says the record its page keeps, so
+  # wherever that record is kept it's on the account's path, and nowhere
+  # else. commands-agree runs it against a stand-in of the kept record,
+  # at each width a terminal is opened at.
+  open-work-is-on-the-path =
+    holds "open-work-is-on-the-path"
+      "open-work should be on the path of every account that keeps the record of open work for its page, and of no other"
+      (served.systemd.user.services ? open-work-page && carries served && !carries named);
+
+  # clippy finds nothing in open-work, its tests included.
+  open-work-passes-clippy = passesClippy "open-work-passes-clippy" (
+    pkgs.callPackage ./open-work/package.nix { }
+  );
 }
