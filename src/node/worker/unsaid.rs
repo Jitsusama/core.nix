@@ -97,7 +97,7 @@ use crate::node::Shared;
 use crate::node::ended::lost::plain_id;
 use crate::node::stood;
 use crate::record::{Intent, Session};
-use crate::store::{Reading, Store};
+use crate::store::{Presence, Reading, Store};
 use crate::wire::Draft;
 
 /// How long a presence stands, its hold living and nothing presenting
@@ -180,12 +180,13 @@ struct Pace {
 }
 
 /// A finding of a seat: the cells it is told, its words, the seat as
-/// the log says it, and when it was written, by the clock.
+/// the log says it, and when it was written, by the node's own
+/// count of time.
 struct Finding {
     cells: BTreeSet<String>,
     text: String,
     of: String,
-    at: jiff::Timestamp,
+    written: Instant,
 }
 
 impl Finding {
@@ -195,11 +196,15 @@ impl Finding {
     /// many of its hold `held_back` before it, told to nobody.
     fn say<S: Store>(mut self, shared: &Shared<S>, held_back: Option<u32>) -> usize {
         if let Some(more) = held_back {
+            // By the clock as it stands, less how long ago the node
+            // counts that it was written.
+            let ago = i64::try_from(self.written.elapsed().as_secs()).unwrap_or_default();
+            let from = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(ago);
             // Writing to a string can't fail.
             let _ = write!(
                 self.text,
                 "\nThis node held this back from {}: of one hold it tells one finding in 5 min.",
-                self.at.strftime("%Y-%m-%dT%H:%M:%SZ")
+                from.strftime("%Y-%m-%dT%H:%M:%SZ")
             );
             if more > 0 {
                 let _ = write!(
@@ -289,6 +294,17 @@ pub(super) enum Became<'a> {
     Another(&'a str),
     /// Its hold parked, its last word not that it parked.
     Parked,
+}
+
+/// Who the cells told of a seat are ([`Present::led_by`]).
+enum By {
+    /// The orchestrator its last presence named.
+    Lead,
+    /// Those the book of starts names for its hold, or nobody where
+    /// it names none.
+    Book,
+    /// Nobody: the book names none but the seat itself.
+    Itself,
 }
 
 /// A seat that stood, as a notice says it.
@@ -467,24 +483,29 @@ impl<S: Store> Present<'_, S> {
             return;
         }
         let last = own.and_then(|one| crate::mesh::session(one, &shared.machine));
-        let (cells, lead_named) = self.led_by(&answered.names, last.as_ref(), held);
+        let (cells, by) = self.led_by(own, &answered.names, last.as_ref(), held);
         let seat = Seat {
             session: &session,
             machine: &shared.machine,
             held,
             last: last.as_ref(),
-            lead_named,
+            lead_named: matches!(by, By::Lead),
             closed,
         };
         let of = format!("{session}, which hung up in the hold {held}, was not said again there");
         let spent = if cells.is_empty() {
-            // What it named is known only of a presence that reads.
-            let why = if own.is_some() {
+            // What it named is known only of a presence that reads
+            // as a session's, and the book may name the seat alone.
+            let known = if last.is_some() {
                 "its last presence names no orchestrator but itself and the book"
             } else {
                 "this node can't read its last presence and the book names"
             };
-            said!("nobody is told that {of}: {why} no starter or owner of its hold");
+            let whom = match by {
+                By::Itself => "none but the seat itself as",
+                By::Lead | By::Book => "no",
+            };
+            said!("nobody is told that {of}: {known} {whom} starter or owner of its hold");
             true
         } else {
             let text = seat.told(became);
@@ -492,7 +513,7 @@ impl<S: Store> Present<'_, S> {
                 cells,
                 text,
                 of: of.clone(),
-                at: jiff::Timestamp::now(),
+                written: Instant::now(),
             };
             let (now, held_back) = self.holdings.lock().told.turn(&wake, new);
             if held_back {
@@ -515,43 +536,57 @@ impl<S: Store> Present<'_, S> {
     }
 
     /// The cells told of a seat whose presence last said `last`, held
-    /// here as `held`, and whether that is the orchestrator it named:
-    /// that one, where it reads as an address that is none of the
+    /// here as `held`, and who they are ([`By`]): the orchestrator it
+    /// named, where that reads as an address that is none of the
     /// seat's own, else its hold's starter and owner by the book of
     /// starts, and never the seat itself. Its own are what its
-    /// connection `answers` to, its session's id and each address its
-    /// presence listed, which stand where the store reads no
-    /// presence of it.
+    /// connection `answers` to, its session's id and the addresses
+    /// kept of it as it presented, which stand where the store reads
+    /// no presence of it, and each address the presence `presence`
+    /// the store reads lists, which may be more or another's writing.
     fn led_by(
         &self,
+        presence: Option<&Presence>,
         answers: &[String],
         last: Option<&Session>,
         held: &str,
-    ) -> (BTreeSet<String>, bool) {
+    ) -> (BTreeSet<String>, By) {
         let shared = self.shared;
         let address = |said: &str| forage::is_address(said).then(|| said.to_ascii_uppercase());
-        // Each name it answered to is its own, not its first address
-        // alone: a finding to `peer.<name>` reaches it by any.
-        let own: BTreeSet<String> = (answers.iter())
-            .filter_map(|name| address(name))
-            .chain(last.and_then(|last| address(&last.address)))
+        // Each name it answers to or lists is its own, not its first
+        // address alone: a finding to `peer.<name>` reaches it by any.
+        let own: BTreeSet<String> = (presence.and_then(|said| said.body["addresses"].as_array()))
+            .into_iter()
+            .flatten()
+            .filter_map(serde_json::Value::as_str)
+            .chain(answers.iter().map(String::as_str))
+            .chain(last.map(|last| last.address.as_str()))
+            .filter_map(address)
             .collect();
         let lead = last
             .and_then(|last| last.orchestrated_by.as_deref())
             .and_then(address)
             .filter(|lead| !own.contains(lead));
         if let Some(lead) = lead {
-            return (BTreeSet::from([lead]), true);
+            return (BTreeSet::from([lead]), By::Lead);
         }
         let starter = shared.starts.starters();
         let named = shared.starts.named();
         let owner = (named.of(&shared.machine, held)).and_then(|naming| naming.owner.as_deref());
-        let cells = (starter.of(&shared.machine, held).into_iter())
+        let booked: Vec<String> = (starter.of(&shared.machine, held).into_iter())
             .chain(owner)
             .filter_map(address)
-            .filter(|cell| !own.contains(cell))
             .collect();
-        (cells, false)
+        let cells: BTreeSet<String> = (booked.iter())
+            .filter(|cell| !own.contains(*cell))
+            .cloned()
+            .collect();
+        let by = if cells.is_empty() && !booked.is_empty() {
+            By::Itself
+        } else {
+            By::Book
+        };
+        (cells, by)
     }
 }
 

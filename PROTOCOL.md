@@ -15462,8 +15462,10 @@ its last presence names as `orchestratedBy`, where that reads as an
 address that is none of its own, else to the cells the book of
 starts names as its hold's starter and owner, else to nobody, which
 the log says, and never to the session itself: its own are the
-names its connection answered to, its id and each address its
-presence listed. The finding names
+names its connection answered to, its id and the addresses kept
+of those its presence listed, and each address the presence the
+store reads of it lists. Where the book names none but the seat
+itself the log says that. The finding names
 the session's address, no more than 80 characters of its title,
 its hold and when its connection closed, says that the address, the
 title and a named orchestrator are the session's own words, and
