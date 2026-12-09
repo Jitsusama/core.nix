@@ -15689,9 +15689,12 @@ address another session answers to that is none of its own, else to
 the cells the book of starts names as its hold's starter and owner,
 else to nobody, which the log says, and never to the session
 itself: its own are its id and the first address its connection
-took, and each other name its connection answered to or the
-presence the store reads of it lists, where no other session
-answers to that name. Another session answers to its id and each
+took, and each other name its connection answered to, as this node
+itself saw it, where no other session answers to that name. What
+the presence the store reads of it lists beside is heeded for the
+orchestrator alone: a name listed so that no other session answers
+to is no orchestrator of the seat, and is still told as a cell of
+the book. Another session answers to its id and each
 address its presence lists, by a presence the store reads, on any
 machine and living or not, and to what its connection to this node
 answers to. An orchestrator it names is answered by a connection to
@@ -15710,8 +15713,7 @@ told, the finding naming the orchestrator and saying so, or that
 the orchestrator alone is told where the book names nobody else,
 and the log saying at each such telling that the reading was
 short. Where the book names none but the seat
-itself the log says that, and how many of them it names by a name
-that is the seat's on its presence's word alone. The finding names
+itself the log says that. The finding names
 the session's address, no more than 80 characters of its title,
 its hold and when its connection closed, says that the address, the
 title and a named orchestrator are the session's own words, and
