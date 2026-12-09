@@ -538,6 +538,31 @@ ShellRoot {
                 borrower.found.words === "twice" && borrower.foundKept.size === 0,
                 JSON.stringify([borrower.found.words, [...borrower.foundKept.keys()]]));
             borrower.ended();
+            // An ask made again that goes unanswered past its bound too is left a minute
+            // from its making, then asked once more: asked at every search past the bound,
+            // words a live daemon sat on were sent it every ten seconds while they stayed
+            // typed, the link holding every one of those asks till it's answered.
+            const spacedFrom = link.asked;
+            const spaced = [asked("spaced")];
+            borrower.onTheirWay.get("spaced").at -= borrower.onTheirWayFor;
+            spaced.push(asked("spaced"));
+            borrower.onTheirWay.get("spaced").at -= borrower.onTheirWayFor;
+            borrower.search("spaced");
+            Expect.expect("an ask made again, unanswered past its bound too, is left",
+                link.asked === spacedFrom + 2 && borrower.asking === "spaced",
+                JSON.stringify([link.asked - spacedFrom, borrower.asking]));
+            spaced.push(asked("spacer"));
+            borrower.search("spaced");
+            Expect.expect("come back to from other words as it is while still asked",
+                link.asked === spacedFrom + 3 && borrower.asking === "spaced",
+                JSON.stringify([link.asked - spacedFrom, borrower.asking]));
+            borrower.onTheirWay.get("spaced").at -= borrower.searchlessFor;
+            spaced.push(asked("spaced"));
+            Expect.expect("and is asked once more a minute from its making",
+                link.asked === spacedFrom + 4 && borrower.onTheirWay.get("spaced").again,
+                JSON.stringify([link.asked - spacedFrom, borrower.onTheirWay.get("spaced")]));
+            borrower.ended();
+            spaced.forEach(answer => answer());
             link.wire = null;
             // Ended, what was typed inside a row is asked anew too, and its
             // answer still to come let go.
