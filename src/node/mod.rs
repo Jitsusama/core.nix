@@ -3588,7 +3588,11 @@ async fn keep_up(
     let (ending, marking) = (Arc::clone(&dial), store.clone());
     let resting = carries.2.clone();
     tokio::select! {
-        linked = linking(dial, store, membership, carries, whose, kept) => linked,
+        // Looked at first: a way named no longer while its machine
+        // rested comes here to end, and looked at second it dialled
+        // by a toss, a provider's program started for a line taken
+        // out, to be dropped a moment on (council 000035: F1).
+        biased;
         () = named.unnamed() => {
             said!("nothing names {described} now, so its link ends");
             // What its way in said that rested it goes with what named
@@ -3610,6 +3614,7 @@ async fn keep_up(
             }
             Linked::Unnamed
         }
+        linked = linking(dial, store, membership, carries, whose, kept) => linked,
     }
 }
 
