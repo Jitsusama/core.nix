@@ -1772,8 +1772,27 @@ mod tests {
 
     #[test]
     fn an_empty_read_of_a_terminal_whose_other_end_went_is_no_end_of_what_is_typed() {
+        use rustix::event::{PollFd, PollFlags, Timespec, poll};
         let (other_end, terminal) = pty_process::blocking::open().expect("a terminal");
         drop(other_end);
+        // A program another test starts while this pair stands holds
+        // the other end too until it is under way, and the terminal
+        // has not gone until then (seen once, in a gate under load).
+        // The terminal is waited on until it says it went, as a
+        // window waits on its own, so such a program delays this test
+        // and fails nothing.
+        let mut waited = [PollFd::new(&terminal, PollFlags::IN)];
+        let within = Timespec {
+            tv_sec: 60,
+            tv_nsec: 0,
+        };
+        while let Err(error) = poll(&mut waited, Some(&within)) {
+            assert_eq!(error, rustix::io::Errno::INTR, "the terminal is waited on");
+        }
+        assert!(
+            waited[0].revents().intersects(gone()),
+            "the terminal says it went within a minute of its other end dropped"
+        );
         assert!(
             !ended(&terminal),
             "a terminal gone is not the person's own close, though it was read by the line"
