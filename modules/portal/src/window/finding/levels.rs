@@ -64,9 +64,8 @@ impl<Out: Write> Window<Out> {
             return;
         };
         let all = cells::sessions(&self.held);
-        let read = self
-            .far
-            .beside(wrote::alone(&self.wrote, &all), &all, typed);
+        let here = wrote::alone(&self.wrote, &all);
+        let read = self.far.beside(here, &all, typed);
         let needs = |cell: &Cell| cell.standing == Standing::NeedsYou;
         // The cell shown is never one: each turn it takes is seen as
         // the node says it.

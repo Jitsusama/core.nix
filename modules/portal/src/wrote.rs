@@ -1397,7 +1397,9 @@ mod tests {
         let words = ["keys".to_owned()];
         let far = vec![
             Wrote::older("5", &words),
-            Wrote::afar(Who::Person, "e1 0".to_owned(), "  Cut\tthe KEYS\u{7} "),
+            // What isn't drawn is dropped before the ends are
+            // trimmed, so a blank it stood before leads no row.
+            Wrote::afar(Who::Person, "e1 0".to_owned(), "\u{7}  Cut\tthe KEYS \u{7}"),
             Wrote::afar(Who::Model, "e2 3".to_owned(), &"keys ".repeat(200)),
         ];
         assert_eq!(far[1].words, "Cut the KEYS", "one printable line");
